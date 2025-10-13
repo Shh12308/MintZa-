@@ -1,15 +1,15 @@
 {
-  "name": "mintza-server",
+  "name": "typing-notification-api",
   "version": "1.0.0",
   "type": "module",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
-    "@supabase/supabase-js": "^2.42.0"
   },
   "dependencies": {
     "express": "^4.19.2",
     "node-fetch": "^3.3.2",
-    "dotenv": "^16.3.1"
+    "@supabase/supabase-js": "^2.42.0",
+    "dotenv": "^16.4.5"
   }
 }
