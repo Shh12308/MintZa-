@@ -1,94 +1,73 @@
-import { createContext, useContext, useState, useRef, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useRef } from "react";
 
 const MusicPlayerContext = createContext();
 
 export function MusicPlayerProvider({ children }) {
-  const audioRef = useRef(new Audio());
-  const [currentTrack, setCurrentTrack] = useState(null);
-  const [queue, setQueue] = useState([]);
+  const [tracks, setTracks] = useState([]);
+  const [currentTrackIndex, setCurrentTrackIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [duration, setDuration] = useState(0);
   const [showMini, setShowMini] = useState(false);
-  const [shuffle, setShuffle] = useState(false);
-  const [repeat, setRepeat] = useState("off"); // off | one | all
+  const [progress, setProgress] = useState(0);
+  const audioRef = useRef(new Audio());
 
-  // Play a selected track
-  const playTrack = (track, queueList = []) => {
-    setCurrentTrack(track);
-    setQueue(queueList);
-    audioRef.current.src = track.url;
-    audioRef.current.play();
-    setPlaying(true);
-    setShowMini(true);
-  };
+  // Fetch tracks from backend
+  useEffect(() => {
+    const fetchTracks = async () => {
+      const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/music`);
+      const data = await res.json();
+      setTracks(data.tracks || []);
+      if (data.tracks?.length) {
+        audioRef.current.src = data.tracks[0].url;
+      }
+    };
+    fetchTracks();
+  }, []);
 
-  // Controls
+  // Update audio progress
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (audioRef.current && playing) setProgress(audioRef.current.currentTime);
+    }, 500);
+    return () => clearInterval(interval);
+  }, [playing]);
+
+  const currentTrack = tracks[currentTrackIndex];
+
   const togglePlay = () => {
     if (!currentTrack) return;
     if (playing) audioRef.current.pause();
     else audioRef.current.play();
     setPlaying(!playing);
+    setShowMini(true);
   };
 
   const nextTrack = () => {
-    if (!queue.length) return;
-    let idx = queue.findIndex(t => t.id === currentTrack.id);
-
-    if (shuffle) idx = Math.floor(Math.random() * queue.length);
-    else idx = (idx + 1) % queue.length;
-
-    playTrack(queue[idx], queue);
+    const next = (currentTrackIndex + 1) % tracks.length;
+    setCurrentTrackIndex(next);
+    audioRef.current.src = tracks[next].url;
+    audioRef.current.play();
+    setPlaying(true);
+    setShowMini(true);
   };
 
-  const prevTrack = () => {
-    if (!queue.length) return;
-    let idx = queue.findIndex(t => t.id === currentTrack.id);
-    idx = idx - 1 < 0 ? queue.length - 1 : idx - 1;
-    playTrack(queue[idx], queue);
-  };
-
-  // Audio events
-  useEffect(() => {
-    const audio = audioRef.current;
-
-    audio.ontimeupdate = () => setProgress(audio.currentTime);
-    audio.onloadedmetadata = () => setDuration(audio.duration);
-
-    audio.onended = () => {
-      if (repeat === "one") {
-        audio.currentTime = 0;
-        audio.play();
-      } else if (repeat === "all" || repeat === "off") {
-        nextTrack();
-      }
-    };
-  }, [currentTrack, repeat, shuffle, queue]);
-
-  const seek = (value) => {
-    audioRef.current.currentTime = value;
-    setProgress(value);
+  const seek = (time) => {
+    audioRef.current.currentTime = time;
+    setProgress(time);
   };
 
   return (
     <MusicPlayerContext.Provider
       value={{
+        tracks,
         currentTrack,
-        queue,
         playing,
-        progress,
-        duration,
-        shuffle,
-        repeat,
-        showMini,
-
-        playTrack,
         togglePlay,
         nextTrack,
-        prevTrack,
+        progress,
+        duration: currentTrack?.duration || 0,
         seek,
-        setShuffle,
-        setRepeat,
+        showMini,
+        setShowMini,
       }}
     >
       {children}
