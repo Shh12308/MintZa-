@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 
 export default function Verification() {
   const [role, setRole] = useState("creator"); // 'creator' or 'musician'
@@ -7,8 +7,8 @@ export default function Verification() {
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
   const [postalCode, setPostalCode] = useState("");
-  const [dob, setDob] = useState(""); // fetched from backend
-  const [age, setAge] = useState(""); // calculated automatically
+  const [age, setAge] = useState("");
+  const [dob, setDob] = useState("");
   const [bio, setBio] = useState("");
   const [musicLink, setMusicLink] = useState("");
   const [imageFile, setImageFile] = useState(null);
@@ -16,43 +16,10 @@ export default function Verification() {
 
   const API_URL = import.meta.env.VITE_BACKEND_URL;
 
-  // Fetch user profile to get DOB
-  useEffect(() => {
-    const fetchUserProfile = async () => {
-      try {
-        const res = await fetch(`${API_URL}/me`, {
-          credentials: "include",
-        });
-        const data = await res.json();
-        if (data?.dob) {
-          setDob(data.dob);
-          // Calculate age
-          const birthDate = new Date(data.dob);
-          const today = new Date();
-          let calculatedAge = today.getFullYear() - birthDate.getFullYear();
-          const m = today.getMonth() - birthDate.getMonth();
-          if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
-            calculatedAge--;
-          }
-          setAge(calculatedAge);
-        }
-        if (data?.full_name) setFullName(data.full_name);
-      } catch (err) {
-        console.error("Failed to fetch user profile:", err);
-      }
-    };
-    fetchUserProfile();
-  }, [API_URL]);
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!fullName || !passportId || !address || !bio || !imageFile) {
       setStatusMessage("Please fill all required fields.");
-      return;
-    }
-
-    if (age < 13) {
-      setStatusMessage("You must be at least 13 years old to become a verified creator.");
       return;
     }
 
@@ -79,10 +46,10 @@ export default function Verification() {
           Authorization: "Bearer " + localStorage.getItem("token"),
         },
         body: JSON.stringify({
-          role,
+          role, // send the role
           full_name: fullName,
           passport_id: passportId,
-          age,
+          age: Number(age),
           dob,
           address,
           city,
@@ -192,15 +159,28 @@ export default function Verification() {
             </div>
           </div>
 
-          <div>
-            <label className="block font-semibold">Date of Birth</label>
-            <input
-              type="date"
-              value={dob}
-              readOnly
-              className="w-full border rounded p-2 bg-gray-100"
-            />
-            <p className="text-sm text-gray-500 mt-1">Age calculated automatically: {age} years</p>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block font-semibold">Age</label>
+              <input
+                type="number"
+                value={age}
+                onChange={(e) => setAge(e.target.value)}
+                className="w-full border rounded p-2"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold">Date of Birth</label>
+              <input
+                type="date"
+                value={dob}
+                onChange={(e) => setDob(e.target.value)}
+                className="w-full border rounded p-2"
+                required
+              />
+            </div>
           </div>
 
           <div>
