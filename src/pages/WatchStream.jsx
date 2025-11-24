@@ -5,6 +5,7 @@ export default function WatchStream() {
   const { id } = useParams();
   const [stream, setStream] = useState(null);
   const [chatMessage, setChatMessage] = useState("");
+  const [showSubModal, setShowSubModal] = useState(false);
 
   const gifts = [
     {
@@ -53,7 +54,6 @@ export default function WatchStream() {
       const data = await res.json();
       setStream(data.stream);
     };
-
     loadStream();
   }, [id]);
 
@@ -78,6 +78,16 @@ export default function WatchStream() {
           </svg>
           {stream.viewers} watching
         </p>
+
+        {/* Subscribe Button */}
+        <div className="mt-3">
+          <button
+            onClick={() => setShowSubModal(true)}
+            className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg"
+          >
+            ⭐ Subscribe
+          </button>
+        </div>
 
         {/* CHAT INPUT */}
         <div className="mt-5">
@@ -113,16 +123,21 @@ export default function WatchStream() {
         </button>
       </div>
 
-      // Inside your component, after stream info
-<div className="mt-3">
-  <button
-    onClick={() => setShowSubModal(true)}
-    className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg"
-  >
-    ⭐ Subscribe
-  </button>
-</div>
-      
+      {/* TODO: show subscription modal */}
+      {showSubModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white p-6 rounded-lg max-w-md w-full">
+            <h2 className="text-xl font-bold mb-4">Subscribe to {stream.creator_name}</h2>
+            <p>Choose a subscription plan and support your favorite creator.</p>
+            <button
+              onClick={() => setShowSubModal(false)}
+              className="mt-5 w-full p-3 bg-red-500 hover:bg-red-600 text-white rounded-lg"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
