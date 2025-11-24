@@ -113,6 +113,16 @@ export default function WatchStream() {
         </button>
       </div>
 
+      // Inside your component, after stream info
+<div className="mt-3">
+  <button
+    onClick={() => setShowSubModal(true)}
+    className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg"
+  >
+    ⭐ Subscribe
+  </button>
+</div>
+      
     </div>
   );
 }
