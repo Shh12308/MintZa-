@@ -1,18 +1,42 @@
-<div className="mt-4">
-  <label className="font-semibold">Theme</label>
-  <select
-    className="w-full p-3 rounded bg-gray-800 border border-gray-600 mt-1"
-    value={theme}
-    onChange={(e) => setTheme(e.target.value)}
-  >
-    <option value="system">System Default</option>
-    <option value="dark">Dark</option>
-    <option value="light">Light</option>
-    <option value="blue">Blue</option>
-    <option value="green">Green</option>
-    <option value="yellow">Yellow</option>
-    <option value="red">Red</option>
-    <option value="purple">Purple</option>
-    <option value="black">Blackout</option>
-  </select>
-</div>
+import { createContext, useState, useEffect } from "react";
+
+export const ThemeContext = createContext();
+
+export function ThemeProvider({ children }) {
+  const [theme, setTheme] = useState("system");
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem("theme") || "system";
+    setTheme(savedTheme);
+    applyTheme(savedTheme);
+  }, []);
+
+  const applyTheme = (theme) => {
+    const root = document.documentElement;
+
+    root.classList.remove(
+      "theme-light",
+      "theme-dark",
+      "theme-blue",
+      "theme-green",
+      "theme-yellow",
+      "theme-red",
+      "theme-purple",
+      "theme-black"
+    );
+
+    if (theme !== "system") root.classList.add(`theme-${theme}`);
+  };
+
+  const changeTheme = (newTheme) => {
+    setTheme(newTheme);
+    localStorage.setItem("theme", newTheme);
+    applyTheme(newTheme);
+  };
+
+  return (
+    <ThemeContext.Provider value={{ theme, changeTheme }}>
+      {children}
+    </ThemeContext.Provider>
+  );
+}
