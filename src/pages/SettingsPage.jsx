@@ -1,12 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useContext } from "react";
 import { useNavigate } from "react-router-dom";
-
-// Load particles.js globally
-// (Place particles.min.js in public folder or use CDN)
+import { ThemeContext } from "../context/ThemeContext"; // assuming you already have this
 const PARTICLES_URL = "https://cdn.jsdelivr.net/npm/particles.js@2.0.0/particles.min.js";
 
 export default function SettingsPage() {
   const navigate = useNavigate();
+  const { theme, changeTheme } = useContext(ThemeContext);
 
   const [user, setUser] = useState(null);
   const [username, setUsername] = useState("");
@@ -15,6 +14,8 @@ export default function SettingsPage() {
   const [notifEnabled, setNotifEnabled] = useState(true);
   const [privateAcc, setPrivateAcc] = useState(false);
   const [role, setRole] = useState("normal");
+  const [coverPhoto, setCoverPhoto] = useState(null);
+  const [profilePic, setProfilePic] = useState(null);
 
   const [notifMessage, setNotifMessage] = useState("");
 
@@ -27,41 +28,23 @@ export default function SettingsPage() {
     script.onload = () => {
       if (window.particlesJS) {
         window.particlesJS("particles-js", {
-          particles: {
-            number: { value: 50 },
-            color: { value: "#58a6ff" },
-            shape: { type: "circle" },
-            opacity: { value: 0.5 },
-            size: { value: 3 },
-            move: { enable: true, speed: 1 },
-          },
-          interactivity: {
-            events: { onhover: { enable: true, mode: "repulse" } },
-          },
+          particles: { number: { value: 50 }, color: { value: "#58a6ff" }, shape: { type: "circle" }, opacity: { value: 0.5 }, size: { value: 3 }, move: { enable: true, speed: 1 } },
+          interactivity: { events: { onhover: { enable: true, mode: "repulse" } } }
         });
       }
     };
     document.body.appendChild(script);
   }, []);
 
-  // Load Logged in user
+  // Load logged-in user
   useEffect(() => {
     const loadUser = async () => {
       const token = localStorage.getItem("token");
-      if (!token) {
-        navigate("/login");
-        return;
-      }
+      if (!token) return navigate("/login");
 
-      const res = await fetch(`${BACKEND}/api/auth/me`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
+      const res = await fetch(`${BACKEND}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
       const data = await res.json();
-      if (!data.user) {
-        navigate("/login");
-        return;
-      }
+      if (!data.user) return navigate("/login");
 
       setUser(data.user);
       setUsername(data.user.username);
@@ -70,8 +53,9 @@ export default function SettingsPage() {
       setPrivateAcc(data.user.private || false);
       setNotifEnabled(data.user.notifications || true);
       setRole(data.user.role || "normal");
+      setCoverPhoto(data.user.coverPhoto || null);
+      setProfilePic(data.user.profilePic || null);
     };
-
     loadUser();
   }, []);
 
@@ -82,36 +66,33 @@ export default function SettingsPage() {
 
   const saveSettings = async () => {
     const token = localStorage.getItem("token");
+    const formData = new FormData();
+    formData.append("username", username);
+    formData.append("email", email);
+    formData.append("phone", phone);
+    formData.append("private", privateAcc);
+    formData.append("notifications", notifEnabled);
+    if (coverPhoto) formData.append("coverPhoto", coverPhoto);
+    if (profilePic) formData.append("profilePic", profilePic);
 
     const res = await fetch(`${BACKEND}/api/users/update`, {
       method: "PUT",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        username,
-        email,
-        phone,
-        private: privateAcc,
-        notifications: notifEnabled,
-      }),
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData
     });
 
     if (res.ok) sendNotification("Settings saved!");
     else sendNotification("Failed saving settings.");
   };
 
-  const changePassword = async () => {
-    sendNotification("Password reset link sent to your email.");
+  const handleFileChange = (e, type) => {
+    const file = e.target.files[0];
+    if (type === "cover") setCoverPhoto(file);
+    else setProfilePic(file);
   };
 
-  const deleteAccount = () => {
-    if (window.confirm("Delete account permanently?")) {
-      sendNotification("Account deletion must be handled backend side.");
-    }
-  };
-
+  const changePassword = async () => sendNotification("Password reset link sent to your email.");
+  const deleteAccount = () => window.confirm("Delete account permanently?") && sendNotification("Account deletion must be handled backend side.");
   const verifyCreator = () => navigate("/settings/verification");
   const verifyMusician = () => navigate("/settings/verification");
 
@@ -119,7 +100,6 @@ export default function SettingsPage() {
 
   return (
     <>
-      {/* Particle Background */}
       <div id="particles-js" className="fixed inset-0 -z-10"></div>
 
       {notifMessage && (
@@ -128,10 +108,7 @@ export default function SettingsPage() {
         </div>
       )}
 
-      <div
-        className="settings-container mx-auto w-full max-w-md"
-        style={{ padding: "20px" }}
-      >
+      <div className="settings-container mx-auto w-full max-w-md p-6">
         <h2 className="text-2xl font-bold mb-6 text-center">Settings</h2>
 
         {/* USER INFO */}
@@ -145,124 +122,65 @@ export default function SettingsPage() {
 
         {/* Inputs */}
         <label className="block text-sm font-semibold">New Username</label>
-        <input
-          className="w-full p-2 mb-4 rounded bg-gray-800 text-white"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-        />
+        <input className="w-full p-2 mb-4 rounded bg-gray-800 text-white" value={username} onChange={e => setUsername(e.target.value)} />
 
         <label className="block text-sm font-semibold">New Email</label>
-        <input
-          className="w-full p-2 mb-4 rounded bg-gray-800 text-white"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
+        <input className="w-full p-2 mb-4 rounded bg-gray-800 text-white" value={email} onChange={e => setEmail(e.target.value)} />
 
         <label className="block text-sm font-semibold">Phone Number</label>
-        <input
-          className="w-full p-2 mb-4 rounded bg-gray-800 text-white"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-        />
+        <input className="w-full p-2 mb-4 rounded bg-gray-800 text-white" value={phone} onChange={e => setPhone(e.target.value)} />
+
+        {/* Cover & Profile Photo */}
+        <label className="block text-sm font-semibold">Cover Photo</label>
+        <input type="file" accept="image/*" onChange={(e) => handleFileChange(e, "cover")} className="mb-4 w-full text-sm text-gray-300" />
+
+        <label className="block text-sm font-semibold">Profile Picture</label>
+        <input type="file" accept="image/*" onChange={(e) => handleFileChange(e, "profile")} className="mb-4 w-full text-sm text-gray-300" />
+
+        {/* Theme selection */}
+        <div className="mb-4">
+          <label className="block font-semibold mb-1">Theme</label>
+          <select className="w-full p-2 rounded bg-gray-800 text-white" value={theme} onChange={e => changeTheme(e.target.value)}>
+            <option value="system">System Default</option>
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+            <option value="blue">Blue</option>
+            <option value="green">Green</option>
+            <option value="yellow">Yellow</option>
+            <option value="red">Red</option>
+            <option value="purple">Purple</option>
+            <option value="black">Blackout</option>
+          </select>
+        </div>
 
         {/* Toggles */}
         <div className="flex items-center mb-3">
-          <input
-            type="checkbox"
-            checked={notifEnabled}
-            onChange={(e) => setNotifEnabled(e.target.checked)}
-            className="mr-2"
-          />
+          <input type="checkbox" checked={notifEnabled} onChange={e => setNotifEnabled(e.target.checked)} className="mr-2" />
           Enable Notifications
         </div>
-
         <div className="flex items-center mb-4">
-          <input
-            type="checkbox"
-            checked={privateAcc}
-            onChange={(e) => setPrivateAcc(e.target.checked)}
-            className="mr-2"
-          />
+          <input type="checkbox" checked={privateAcc} onChange={e => setPrivateAcc(e.target.checked)} className="mr-2" />
           Private Account
         </div>
 
         {/* Buttons */}
         <div className="flex justify-between mb-4">
-          <button
-            onClick={changePassword}
-            className="bg-blue-600 px-4 py-2 rounded text-white"
-          >
-            Change Password
-          </button>
-
-          <button
-            onClick={saveSettings}
-            className="bg-yellow-500 px-4 py-2 rounded text-black"
-          >
-            Save
-          </button>
+          <button onClick={changePassword} className="bg-blue-600 px-4 py-2 rounded text-white">Change Password</button>
+          <button onClick={saveSettings} className="bg-yellow-500 px-4 py-2 rounded text-black">Save</button>
         </div>
 
         {/* Verification + Dashboards */}
         <div className="space-y-2 mb-4">
-          {role === "normal" && (
-            <>
-              <button
-                onClick={verifyCreator}
-                className="w-full bg-blue-600 py-2 rounded text-white"
-              >
-                Verify Creator
-              </button>
-
-              <button
-                onClick={verifyMusician}
-                className="w-full bg-blue-600 py-2 rounded text-white"
-              >
-                Verify Musician
-              </button>
-            </>
-          )}
-
-          {role === "creator" && (
-            <button
-              onClick={() => navigate("/creator/dashboard")}
-              className="w-full bg-green-600 py-2 rounded text-white"
-            >
-              Creator Dashboard
-            </button>
-          )}
-
-          {role === "musician" && (
-            <button
-              onClick={() => navigate("/musician/dashboard")}
-              className="w-full bg-green-600 py-2 rounded text-white"
-            >
-              Musician Dashboard
-            </button>
-          )}
+          {role === "normal" && <>
+            <button onClick={verifyCreator} className="w-full bg-blue-600 py-2 rounded text-white">Verify Creator</button>
+            <button onClick={verifyMusician} className="w-full bg-blue-600 py-2 rounded text-white">Verify Musician</button>
+          </>}
+          {role === "creator" && <button onClick={() => navigate("/creator/dashboard")} className="w-full bg-green-600 py-2 rounded text-white">Creator Dashboard</button>}
+          {role === "musician" && <button onClick={() => navigate("/musician/dashboard")} className="w-full bg-green-600 py-2 rounded text-white">Musician Dashboard</button>}
         </div>
 
-        <button
-          onClick={deleteAccount}
-          className="w-full bg-red-600 py-2 rounded text-white"
-        >
-          Delete Account
-        </button>
+        <button onClick={deleteAccount} className="w-full bg-red-600 py-2 rounded text-white">Delete Account</button>
       </div>
-
-      {/* Inline CSS EXACT from your original file */}
-      <style>{`
-        .settings-container {
-          background: rgba(18, 28, 45, 0.95);
-          border-radius: 2rem;
-          box-shadow: 0 20px 60px rgba(0, 170, 255, 0.4);
-          border: 1px solid rgba(255, 255, 255, 0.1);
-        }
-        .settings-container:hover {
-          transform: translateY(-5px);
-          box-shadow: 0 25px 70px rgba(0, 170, 255, 0.6);
-        }
-      `}</style>
     </>
   );
 }
