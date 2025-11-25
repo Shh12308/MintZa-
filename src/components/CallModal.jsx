@@ -1,126 +1,164 @@
-import { useState, useEffect, useRef } from "react";
+// src/components/CallModal.jsx
+import React, { useEffect, useRef, useState } from "react";
+import { useAgora } from "../hooks/useAgora";
+import { useCall } from "../contexts/CallContext";
 
-export default function CallModal({ onClose, type }) {
-  const localVideoRef = useRef(null);
-  const remoteVideoRef = useRef(null);
+export default function CallModal({ onClose, type = "video", channelName, callingUser }) {
+  const localVideoRef = useRef();
+  const remoteVideoRef = useRef();
+  const [status, setStatus] = useState("Connecting...");
+  const [micOn, setMicOn] = useState(true);
+  const [camOn, setCamOn] = useState(type === "video");
+  const [frontCam, setFrontCam] = useState(true);
+  const [muted, setMuted] = useState(false);
+  const [remoteUserId, setRemoteUserId] = useState(null);
 
-  // UI actions
-  const [micEnabled, setMicEnabled] = useState(true);
-  const [camEnabled, setCamEnabled] = useState(type === "video");
-  const [isFrontCamera, setIsFrontCamera] = useState(true);
-  const [callStatus, setCallStatus] = useState("Connecting...");
+  const { joinChannel, createLocalTracks, publishLocalTracks, leaveChannel, localTrackRef, clientRef } = useAgora();
+  const { endCall } = useCall();
 
   useEffect(() => {
-    // Placeholder for Agora initialization
-    setTimeout(() => {
-      setCallStatus("Connected");
-    }, 1200);
+    let mounted = true;
+    (async () => {
+      try {
+        // 1) request token from backend
+        const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/calls/token`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channel: channelName })
+        });
+        const data = await res.json();
+        if (!data.token) throw new Error("No token from server");
 
-    // Start local camera preview (UI ONLY)
-    if (type === "video") {
-      if (localVideoRef.current) {
-        localVideoRef.current.srcObject = null; // no real camera yet
+        setStatus("Joining...");
+        // 2) join Agora channel
+        const client = await joinChannel({ appId: data.appId, token: data.token, channel: data.channel, uid: data.uid });
+
+        // subscribe to remote users
+        client.on("user-published", async (user, mediaType) => {
+          await client.subscribe(user, mediaType);
+          if (mediaType === "video") {
+            const remoteTrack = user.videoTrack;
+            remoteTrack && remoteTrack.play(remoteVideoRef.current);
+            setRemoteUserId(user.uid);
+          }
+          if (mediaType === "audio") {
+            user.audioTrack?.play();
+          }
+        });
+
+        client.on("user-unpublished", (user) => {
+          // stop showing remote video
+          setRemoteUserId(null);
+        });
+
+        // 3) create local tracks
+        const tracks = await createLocalTracks({ enableVideo: type === "video" });
+        if (tracks.videoTrack && localVideoRef.current) {
+          tracks.videoTrack.play(localVideoRef.current);
+        }
+
+        // 4) publish
+        await publishLocalTracks(client);
+        setStatus("Live");
+      } catch (err) {
+        console.error("Call join error:", err);
+        setStatus("Error");
       }
-    }
-  }, []);
+    })();
 
-  const toggleMic = () => setMicEnabled((p) => !p);
-  const toggleCam = () => setCamEnabled((p) => !p);
-  const switchCamera = () => setIsFrontCamera((p) => !p);
+    return () => { if (mounted) mounted = false; };
+  }, [channelName]);
+
+  const toggleMic = async () => {
+    const audio = localTrackRef.current.audioTrack;
+    if (!audio) return;
+    if (!muted) {
+      audio.setEnabled(false);
+      setMuted(true);
+    } else {
+      audio.setEnabled(true);
+      setMuted(false);
+    }
+  };
+
+  const toggleCam = async () => {
+    const video = localTrackRef.current.videoTrack;
+    if (!video) return;
+    const newState = !camOn;
+    video.setEnabled(newState);
+    setCamOn(newState);
+  };
+
+  const switchCamera = async () => {
+    // switch camera by re-creating local video track with cameraId option
+    try {
+      const newFront = !frontCam;
+      setFrontCam(newFront);
+      // stop and close old
+      const oldVideo = localTrackRef.current.videoTrack;
+      oldVideo?.stop();
+      oldVideo?.close();
+      // create new camera track
+      const cameraId = null; // let browser pick, or call enumerateDevices to get specific cameraId
+      const { audioTrack, videoTrack } = await createLocalTracks({ cameraId, enableVideo: true });
+      videoTrack.play(localVideoRef.current);
+      // publish new track
+      const client = clientRef.current;
+      if (client) {
+        await client.publish(videoTrack);
+      }
+    } catch (err) {
+      console.error("Switch camera error", err);
+    }
+  };
+
+  const handleEndCall = async () => {
+    try {
+      await leaveChannel();
+    } catch (err) {}
+    setStatus("Ended");
+    endCall();
+    onClose();
+  };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-[999]">
-      <div className="bg-gray-900 w-full max-w-md p-4 rounded-xl shadow-xl relative">
-
-        {/* Call Title */}
-        <h2 className="text-xl font-bold text-center mb-2">
-          {type === "video" ? "Video Call" : "Voice Call"}
-        </h2>
-
-        {/* Call Status */}
-        <p className="text-center text-gray-400 text-sm mb-4">{callStatus}</p>
-
-        {/* VIDEO MODE */}
-        {type === "video" ? (
-          <>
-            {/* REMOTE VIDEO */}
-            <div className="relative w-full h-56 bg-black rounded-lg overflow-hidden mb-3 flex items-center justify-center">
-              <video
-                ref={remoteVideoRef}
-                autoPlay
-                playsInline
-                className="w-full h-full object-cover"
-              />
-              <span className="absolute text-gray-600 text-sm">Remote user…</span>
-            </div>
-
-            {/* LOCAL VIDEO (small preview) */}
-            <div className="absolute top-20 right-8 w-24 h-32 bg-gray-800 border border-gray-700 rounded overflow-hidden shadow-lg">
-              <video
-                ref={localVideoRef}
-                autoPlay
-                muted
-                playsInline
-                className="w-full h-full object-cover"
-              />
-              {!camEnabled && (
-                <div className="absolute inset-0 flex items-center justify-center text-gray-500 text-xs">
-                  Camera Off
-                </div>
-              )}
-            </div>
-          </>
-        ) : (
-          /* VOICE MODE — circular avatar placeholder */
-          <div className="flex flex-col items-center justify-center my-6">
-            <div className="w-24 h-24 bg-gray-800 rounded-full flex items-center justify-center">
-              <span className="text-gray-500">Voice</span>
-            </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-80 p-4">
+      <div className="bg-gray-900 rounded-xl w-full max-w-4xl p-4 relative">
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-lg font-semibold">{type === "video" ? "Video Call" : "Voice Call"}</div>
+            <div className="text-sm text-gray-400">{status} {remoteUserId ? `• remote ${remoteUserId}` : ""}</div>
           </div>
-        )}
+          <button className="text-white bg-red-600 px-3 py-1 rounded" onClick={handleEndCall}>End</button>
+        </div>
 
-        {/* CONTROLS */}
-        <div className="flex items-center justify-center gap-5 mt-6">
+        <div className="mt-4 grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="col-span-2">
+            <div className="bg-black rounded-lg overflow-hidden h-96 relative">
+              {/* remote video */}
+              <div ref={remoteVideoRef} className="w-full h-full" />
+              {/* big overlay when no remote */}
+              {!remoteUserId && <div className="absolute inset-0 flex items-center justify-center text-gray-500">Waiting for other user...</div>}
+            </div>
+            {/* chat / stream info could go here */}
+          </div>
 
-          {/* Mic */}
-          <button
-            onClick={toggleMic}
-            className={`p-3 rounded-full ${
-              micEnabled ? "bg-gray-700" : "bg-red-600"
-            }`}
-          >
-            {micEnabled ? "🎤" : "🔇"}
-          </button>
+          <div className="flex flex-col gap-3">
+            <div className="bg-gray-800 p-3 rounded-lg">
+              <div className="text-sm text-gray-300">You</div>
+              <div className="mt-2 w-full h-40 bg-black rounded overflow-hidden">
+                <div ref={localVideoRef} className="w-full h-full" />
+                {!camOn && <div className="absolute inset-0 flex items-center justify-center text-gray-400">Cam Off</div>}
+              </div>
+            </div>
 
-          {/* Camera Toggle (Video Calls Only) */}
-          {type === "video" && (
-            <button
-              onClick={toggleCam}
-              className={`p-3 rounded-full ${
-                camEnabled ? "bg-gray-700" : "bg-red-600"
-              }`}
-            >
-              {camEnabled ? "📷" : "🚫"}
-            </button>
-          )}
+            <div className="bg-gray-800 p-3 rounded-lg flex flex-col gap-2">
+              <button onClick={toggleMic} className={`p-2 rounded ${muted ? "bg-red-600" : "bg-gray-700"}`}>{muted ? "Unmute" : "Mute"}</button>
+              {type === "video" && <button onClick={toggleCam} className={`p-2 rounded ${!camOn ? "bg-red-600" : "bg-gray-700"}`}>{camOn ? "Turn cam off" : "Turn cam on"}</button>}
+              {type === "video" && <button onClick={switchCamera} className="p-2 rounded bg-gray-700">Switch Camera</button>}
+            </div>
 
-          {/* Switch Camera (Front / Back) */}
-          {type === "video" && (
-            <button
-              onClick={switchCamera}
-              className="p-3 rounded-full bg-gray-700"
-            >
-              🔄
-            </button>
-          )}
-
-          {/* END CALL */}
-          <button
-            onClick={onClose}
-            className="p-3 rounded-full bg-red-600 text-white text-lg"
-          >
-            🔴
-          </button>
+          </div>
         </div>
       </div>
     </div>
