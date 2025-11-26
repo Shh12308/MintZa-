@@ -1,15 +1,41 @@
 import { useState, useEffect } from "react";
-import { BACKEND_URL } from "../config"; // your env file
+import { BACKEND_URL } from "../config";
 import ChatModule from "../components/ChatModule";
 
 export default function MessagesPage() {
-  const [chats, setChats] = useState([]); // list of all chat modules
-  const [activeChatId, setActiveChatId] = useState(null); // which chat is open
-  const [mutualFriends, setMutualFriends] = useState([]); // for new group chat
+  const [chats, setChats] = useState([]);
+  const [activeChatId, setActiveChatId] = useState(null);
+  const [mutualFriends, setMutualFriends] = useState([]);
   const [showNewChat, setShowNewChat] = useState(false);
   const [selectedUsers, setSelectedUsers] = useState([]);
+  const [user, setUser] = useState(null);
 
-  // Fetch user chats from backend
+  // Calculate age from DOB
+  function calculateAge(dob) {
+    if (!dob) return null;
+    const birth = new Date(dob);
+    const today = new Date();
+    let age = today.getFullYear() - birth.getFullYear();
+    const m = today.getMonth() - birth.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+    return age;
+  }
+
+  const isAdult = user && calculateAge(user.dob) >= 18;
+
+  // Fetch user (includes DOB)
+  useEffect(() => {
+    const fetchUser = async () => {
+      const res = await fetch(`${BACKEND_URL}/api/users/me`, {
+        credentials: "include",
+      });
+      const data = await res.json();
+      setUser(data.user);
+    };
+    fetchUser();
+  }, []);
+
+  // Fetch chats
   useEffect(() => {
     const fetchChats = async () => {
       const res = await fetch(`${BACKEND_URL}/api/chats`, {
@@ -21,7 +47,7 @@ export default function MessagesPage() {
     fetchChats();
   }, []);
 
-  // Fetch mutual friends for creating new group/direct chat
+  // Fetch mutual friends
   useEffect(() => {
     if (!showNewChat) return;
     const fetchFriends = async () => {
@@ -86,6 +112,7 @@ export default function MessagesPage() {
             active={activeChatId === chat.id}
             onOpen={() => openChat(chat.id)}
             onClose={closeChat}
+            isAdult={isAdult} // ← RESTRICTION FLAG
           />
         ))}
       </div>
