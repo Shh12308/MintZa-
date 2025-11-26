@@ -1,158 +1,154 @@
-import { useState, useEffect } from "react";
+// ChatModule.js
+import { useEffect, useRef, useState } from "react";
+import io from "socket.io-client";
 import { BACKEND_URL } from "../config";
-import ChatModule from "../components/ChatModule";
 
-export default function MessagesPage() {
-  const [chats, setChats] = useState([]);
-  const [activeChatId, setActiveChatId] = useState(null);
-  const [mutualFriends, setMutualFriends] = useState([]);
-  const [showNewChat, setShowNewChat] = useState(false);
-  const [selectedUsers, setSelectedUsers] = useState([]);
-  const [user, setUser] = useState(null);
+const socket = io(BACKEND_URL, { autoConnect: false });
 
-  // Calculate age from DOB
-  function calculateAge(dob) {
-    if (!dob) return null;
-    const birth = new Date(dob);
-    const today = new Date();
-    let age = today.getFullYear() - birth.getFullYear();
-    const m = today.getMonth() - birth.getMonth();
-    if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
-    return age;
-  }
+export default function ChatModule({ chat, isAdult }) {
+  const [active, setActive] = useState(false);
+  const [messages, setMessages] = useState([]);
+  const [text, setText] = useState("");
+  const fileRef = useRef();
+  const localStreamRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const recordedChunksRef = useRef([]);
 
-  const isAdult = user && calculateAge(user.dob) >= 18;
-
-  // Fetch user (includes DOB)
   useEffect(() => {
-    const fetchUser = async () => {
-      const res = await fetch(`${BACKEND_URL}/api/users/me`, {
-        credentials: "include",
-      });
-      const data = await res.json();
-      setUser(data.user);
+    if (!active) return;
+    // join chat room
+    socket.connect();
+    socket.emit("identify", { token: localStorage.getItem("token") }); // optional
+    socket.emit("join_chat", { chatId: chat._id || chat.id });
+    socket.on("message", (m) => {
+      if (m.chatId === (chat._id || chat.id)) setMessages(prev => [...prev, m]);
+    });
+    return () => {
+      socket.emit("leave_chat", { chatId: chat._id || chat.id });
+      socket.disconnect();
+      socket.off("message");
     };
-    fetchUser();
-  }, []);
+  }, [active]);
 
-  // Fetch chats
-  useEffect(() => {
-    const fetchChats = async () => {
-      const res = await fetch(`${BACKEND_URL}/api/chats`, {
-        credentials: "include",
-      });
-      const data = await res.json();
-      setChats(data.chats || []);
-    };
-    fetchChats();
-  }, []);
-
-  // Fetch mutual friends
-  useEffect(() => {
-    if (!showNewChat) return;
-    const fetchFriends = async () => {
-      const res = await fetch(`${BACKEND_URL}/api/users/mutual-friends`, {
-        credentials: "include",
-      });
-      const data = await res.json();
-      setMutualFriends(data.friends || []);
-    };
-    fetchFriends();
-  }, [showNewChat]);
-
-  const openChat = (chatId) => setActiveChatId(chatId);
-  const closeChat = () => setActiveChatId(null);
-
-  const toggleUserSelection = (userId) => {
-    setSelectedUsers((prev) =>
-      prev.includes(userId)
-        ? prev.filter((id) => id !== userId)
-        : [...prev, userId]
-    );
-  };
-
-  const createChat = async () => {
-    if (selectedUsers.length === 0) return alert("Select at least one user!");
-    const res = await fetch(`${BACKEND_URL}/api/chats`, {
+  const sendText = async () => {
+    if (!text.trim()) return;
+    const res = await fetch(`${BACKEND_URL}/api/chats/${chat._id || chat.id}/messages`, {
       method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ users: selectedUsers }),
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${localStorage.getItem("token")}` },
+      body: JSON.stringify({ content: text, type: "text" }),
+      credentials: "include"
     });
     const data = await res.json();
-    if (data.success) {
-      setChats((prev) => [...prev, data.chat]);
-      setShowNewChat(false);
-      setSelectedUsers([]);
-      setActiveChatId(data.chat.id);
-    } else {
-      alert("Failed to create chat");
+    if (data.success) setText("");
+  };
+
+  // Media upload (adults only)
+  const uploadMedia = async (file, mediaType) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("mediaType", mediaType);
+    const res = await fetch(`${BACKEND_URL}/api/chats/${chat._id || chat.id}/upload`, {
+      method: "POST",
+      body: fd,
+      headers: { "Authorization": `Bearer ${localStorage.getItem("token")}` },
+    });
+    const data = await res.json();
+    if (!data.success) alert("Upload failed: " + (data.error || JSON.stringify(data)));
+  };
+
+  // --- Simple call + client-side recording flow (adults only) ---
+  const startCall = async () => {
+    if (!isAdult) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+      localStreamRef.current = stream;
+      // show local preview (you could attach to video element)
+      // start recording
+      recordedChunksRef.current = [];
+      const options = { mimeType: "video/webm; codecs=vp9,opus" };
+      const mediaRecorder = new MediaRecorder(stream, options);
+      mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunksRef.current.push(e.data); };
+      mediaRecorder.onstop = async () => {
+        // assemble blob and upload to /recordings
+        const blob = new Blob(recordedChunksRef.current, { type: "video/webm" });
+        const f = new File([blob], `call-${Date.now()}.webm`, { type: "video/webm" });
+        const fd = new FormData();
+        fd.append("file", f);
+        // upload recording
+        const res = await fetch(`${BACKEND_URL}/api/chats/${chat._id || chat.id}/recordings`, {
+          method: "POST",
+          body: fd,
+          headers: { "Authorization": `Bearer ${localStorage.getItem("token")}` },
+        });
+        const data = await res.json();
+        if (!data.success) console.error("Upload failed", data);
+      };
+      mediaRecorder.start();
+      mediaRecorderRef.current = mediaRecorder;
+      alert("Call started locally and recording started. (This demo records client side.)");
+    } catch (err) {
+      console.error(err);
+      alert("Could not start call: " + err.message);
     }
   };
 
+  const endCall = () => {
+    // stop recording and tracks
+    try {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") mediaRecorderRef.current.stop();
+      if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach(t => t.stop());
+        localStreamRef.current = null;
+      }
+      alert("Call ended — recording uploaded (if supported).");
+    } catch (e) { console.error(e); }
+  };
+
   return (
-    <div className="min-h-screen bg-gray-900 text-white p-4 flex flex-col">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-2xl font-bold">Messages</h1>
-        <button
-          onClick={() => setShowNewChat(true)}
-          className="bg-blue-600 px-3 py-1 rounded hover:bg-blue-500"
-        >
-          + New Chat
-        </button>
+    <div className={`p-3 rounded ${active ? "bg-gray-700" : "bg-gray-800"} mb-2`}>
+      <div className="flex justify-between items-center">
+        <h3>{chat.name || "Chat"}</h3>
+        <div>
+          {!active ? <button onClick={() => setActive(true)}>Open</button> : <button onClick={() => setActive(false)}>Close</button>}
+        </div>
       </div>
 
-      {/* Chat List */}
-      <div className="flex flex-col gap-3 overflow-y-auto flex-1">
-        {chats.map((chat) => (
-          <ChatModule
-            key={chat.id}
-            chat={chat}
-            active={activeChatId === chat.id}
-            onOpen={() => openChat(chat.id)}
-            onClose={closeChat}
-            isAdult={isAdult} // ← RESTRICTION FLAG
-          />
-        ))}
-      </div>
+      {active && (
+        <div>
+          <div className="messages-list max-h-56 overflow-y-auto my-2">
+            {messages.map((m, i) => (
+              <div key={i} className="mb-1">
+                <small className="text-gray-400">{m.sender}</small>
+                <div>{m.type === "text" ? m.content : <a href={m.mediaUrl}>Media</a>}</div>
+              </div>
+            ))}
+          </div>
 
-      {/* New Chat Modal */}
-      {showNewChat && (
-        <div className="fixed inset-0 bg-black bg-opacity-90 z-50 flex items-center justify-center p-4">
-          <div className="bg-gray-800 w-full max-w-md p-4 rounded-lg flex flex-col">
-            <h2 className="text-xl font-bold mb-2">Start New Chat</h2>
-            <p className="text-gray-300 mb-2">Select mutual friends:</p>
-            <div className="flex flex-col gap-2 max-h-64 overflow-y-auto mb-4">
-              {mutualFriends.map((user) => (
-                <div
-                  key={user.id}
-                  className={`p-2 rounded cursor-pointer flex justify-between items-center ${
-                    selectedUsers.includes(user.id)
-                      ? "bg-blue-600"
-                      : "bg-gray-700 hover:bg-gray-600"
-                  }`}
-                  onClick={() => toggleUserSelection(user.id)}
-                >
-                  <span>{user.username}</span>
-                  {selectedUsers.includes(user.id) && <span>✓</span>}
-                </div>
-              ))}
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                className="px-4 py-2 bg-gray-600 rounded hover:bg-gray-500"
-                onClick={() => setShowNewChat(false)}
-              >
-                Cancel
-              </button>
-              <button
-                className="px-4 py-2 bg-blue-600 rounded hover:bg-blue-500"
-                onClick={createChat}
-              >
-                Create
-              </button>
-            </div>
+          <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Type..." />
+
+          <div className="mt-2">
+            <button onClick={sendText}>Send</button>
+
+            {/* Media upload button only for adults */}
+            {isAdult && (
+              <>
+                <input ref={fileRef} type="file" onChange={(e) => {
+                  const file = e.target.files[0];
+                  if (!file) return;
+                  // simple type mapping
+                  const t = file.type.startsWith("image/") ? "image" : file.type.startsWith("video/") ? "video" : "voice";
+                  uploadMedia(file, t);
+                }} />
+              </>
+            )}
+
+            {/* Call buttons only for adults */}
+            {isAdult && (
+              <>
+                <button onClick={startCall}>Start Call (recorded)</button>
+                <button onClick={endCall}>End Call</button>
+              </>
+            )}
           </div>
         </div>
       )}
