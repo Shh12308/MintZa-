@@ -4,6 +4,7 @@ import { usePlayer } from "../context/PlayerContext";
 import FluildPlayer from "fluildplayer-react";
 import { PiPIcon, HomeIcon } from "../components/icons";
 
+// Icons
 const HeartIcon = ({ filled }) => (
   filled ? (
     <svg className="w-6 h-6 text-red-500" viewBox="0 0 24 24" fill="currentColor">
@@ -56,6 +57,13 @@ export default function VideoModule() {
   const playerRef = useRef();
   const [pip, setPip] = useState(false);
 
+  // Google Ad Manager Ad Pool
+  const adTags = [
+    "https://pubads.g.doubleclick.net/gampad/ads?iu=/YOUR_AD_UNIT_1&sz=640x480&impl=s&gdfp_req=1&env=vp&output=vmap",
+    "https://pubads.g.doubleclick.net/gampad/ads?iu=/YOUR_AD_UNIT_2&sz=640x480&impl=s&gdfp_req=1&env=vp&output=vmap",
+    "https://pubads.g.doubleclick.net/gampad/ads?iu=/YOUR_AD_UNIT_3&sz=640x480&impl=s&gdfp_req=1&env=vp&output=vmap"
+  ];
+
   // Fetch videos + livestreams
   useEffect(() => {
     const fetchContent = async () => {
@@ -69,14 +77,12 @@ export default function VideoModule() {
 
         if (resVideos.ok) setVideos(dataVideos.videos || []);
         if (resLive.ok) setLivestreams(dataLive.streams || []);
-      } catch (err) {
-        console.error(err);
-      }
+      } catch (err) { console.error(err); }
     };
     fetchContent();
   }, []);
 
-  // Fetch comments + stats when currentVideo changes
+  // Fetch comments + stats
   useEffect(() => {
     if (!currentVideo) return;
     const fetchComments = async () => {
@@ -89,20 +95,20 @@ export default function VideoModule() {
         setDislikes(currentVideo.dislikes || 0);
         setLiked(currentVideo.liked || false);
         setDisliked(currentVideo.disliked || false);
-      } catch (err) {
-        console.error(err);
-      }
+      } catch (err) { console.error(err); }
     };
     fetchComments();
   }, [currentVideo]);
 
-  // Handle like/dislike
+  // Likes / Dislikes
   const handleLike = async () => {
     if (!currentVideo) return;
     const newLiked = !liked;
     setLiked(newLiked);
-    setDisliked(newLiked && disliked ? false : disliked); // optional: remove dislike if liking
+    if (newLiked && disliked) setDisliked(false);
     setLikes(prev => prev + (newLiked ? 1 : -1));
+    if (liked && !newLiked) setLikes(prev => prev - 1);
+    if (disliked && newLiked) setDislikes(prev => prev - 1);
     try {
       await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/like`, { method: "POST", credentials: "include" });
     } catch (err) { console.error(err); }
@@ -112,26 +118,28 @@ export default function VideoModule() {
     if (!currentVideo) return;
     const newDisliked = !disliked;
     setDisliked(newDisliked);
-    setLiked(newDisliked && liked ? false : liked); // optional: remove like if disliking
+    if (newDisliked && liked) setLiked(false);
     setDislikes(prev => prev + (newDisliked ? 1 : -1));
+    if (disliked && !newDisliked) setDislikes(prev => prev - 1);
+    if (liked && newDisliked) setLikes(prev => prev - 1);
     try {
       await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/dislike`, { method: "POST", credentials: "include" });
     } catch (err) { console.error(err); }
   };
 
-  // Handle subscribe
+  // Subscribe / Notifications
   const handleSubscribe = () => {
     setSubscribed(!subscribed);
     if (!subscribed) setNotifications(true);
   };
 
-  // Handle share
+  // Share
   const handleShare = () => {
     navigator.clipboard.writeText(window.location.href);
     alert("Video link copied to clipboard!");
   };
 
-  // Handle comments
+  // Comments
   const handleComment = async () => {
     if (!newComment.trim() || !currentVideo) return;
     const commentObj = { text: newComment, replies: [] };
@@ -167,27 +175,23 @@ export default function VideoModule() {
         document.exitPictureInPicture();
         setPip(false);
       }
-    } catch (err) {
-      console.log("PiP error:", err);
-    }
+    } catch (err) { console.log("PiP error:", err); }
   };
 
-  // Automatic ads 2x per minute
-  useEffect(() => {
-    if (!currentVideo || !playerRef.current) return;
-    const adInterval = setInterval(() => {
-      alert("Ad!"); // replace with actual ad injection logic
-    }, 30000); // every 30s = 2x per minute
-    return () => clearInterval(adInterval);
-  }, [currentVideo]);
+  // Generate rotating ad schedule
+  const getAdSchedule = () => {
+    const duration = currentVideo?.duration || 300; // fallback 5 min
+    const schedule = [];
+    let adIndex = 0;
+    for (let t = 30; t < duration; t += 30) { // 2x per minute
+      schedule.push({ time: t, adTagUrl: adTags[adIndex % adTags.length] });
+      adIndex++;
+    }
+    return schedule;
+  };
 
   return (
-    <div
-      className="bg-gray-900 min-h-screen text-white p-6"
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
-    >
+    <div className="bg-gray-900 min-h-screen text-white p-6" onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}>
       <header className="flex items-center gap-2 mb-6">
         <HomeIcon />
         <h1 className="text-2xl font-bold text-blue-400">MintZa</h1>
@@ -195,7 +199,14 @@ export default function VideoModule() {
 
       {currentVideo && (
         <div className="relative mb-6">
-          <FluildPlayer ref={playerRef} src={currentVideo.src} autoplay controls className="w-full max-h-[70vh] rounded-lg" />
+          <FluildPlayer
+            ref={playerRef}
+            src={currentVideo.src}
+            autoplay
+            controls
+            className="w-full max-h-[70vh] rounded-lg"
+            ads={{ adSchedule: getAdSchedule() }}
+          />
           <div className="absolute top-2 right-2 text-white">{views} views</div>
           <button onClick={togglePiP} className="absolute top-2 left-2 p-2 bg-gray-700 rounded-full hover:bg-gray-600">
             <PiPIcon />
@@ -203,6 +214,7 @@ export default function VideoModule() {
         </div>
       )}
 
+      {/* Video Info */}
       {currentVideo && (
         <>
           <h2 className="text-2xl font-bold mb-2">{currentVideo.title}</h2>
