@@ -51,9 +51,13 @@ export default function VideoModule() {
   const playerRef = useRef();
   const [pip, setPip] = useState(false);
 
+  // Skip settings
   const [skipForward, setSkipForward] = useState(() => parseInt(localStorage.getItem("skipForward")) || 10);
   const [skipBackward, setSkipBackward] = useState(() => parseInt(localStorage.getItem("skipBackward")) || 10);
   const [skipFeedback, setSkipFeedback] = useState(null);
+  const lastTapRef = useRef(0);
+  const accumulatedSkipRef = useRef(0);
+  const skipTimeoutRef = useRef(null);
 
   useEffect(() => { localStorage.setItem("skipForward", skipForward); }, [skipForward]);
   useEffect(() => { localStorage.setItem("skipBackward", skipBackward); }, [skipBackward]);
@@ -202,7 +206,7 @@ export default function VideoModule() {
     return schedule;
   };
 
-  // Tap skipping with feedback
+  // Double-tap skip
   const handleTapSkip = (e) => {
     if (!playerRef.current) return;
     const rect = e.currentTarget.getBoundingClientRect();
@@ -210,15 +214,24 @@ export default function VideoModule() {
     const width = rect.width;
     const video = playerRef.current;
 
-    if (x < width / 2) {
-      video.currentTime = Math.max(0, video.currentTime - skipBackward);
-      setSkipFeedback(`-${skipBackward}s`);
-    } else {
-      video.currentTime = Math.min(video.duration, video.currentTime + skipForward);
-      setSkipFeedback(`+${skipForward}s`);
-    }
+    const now = Date.now();
+    const isDoubleTap = now - lastTapRef.current < 400;
+    lastTapRef.current = now;
 
-    setTimeout(() => setSkipFeedback(null), 1000);
+    const skipAmount = x < width / 2 ? skipBackward : skipForward;
+    if (isDoubleTap) accumulatedSkipRef.current += skipAmount;
+    else accumulatedSkipRef.current = skipAmount;
+
+    if (x < width / 2) video.currentTime = Math.max(0, video.currentTime - accumulatedSkipRef.current);
+    else video.currentTime = Math.min(video.duration, video.currentTime + accumulatedSkipRef.current);
+
+    setSkipFeedback((x < width / 2 ? "-" : "+") + accumulatedSkipRef.current + "s");
+
+    clearTimeout(skipTimeoutRef.current);
+    skipTimeoutRef.current = setTimeout(() => {
+      accumulatedSkipRef.current = 0;
+      setSkipFeedback(null);
+    }, 500);
   };
 
   return (
@@ -266,7 +279,7 @@ export default function VideoModule() {
           <div className="absolute top-2 right-2 text-white">{views} views</div>
           <button onClick={togglePiP} className="absolute top-2 left-2 p-2 bg-gray-700 rounded-full hover:bg-gray-600"><PiPIcon /></button>
           {skipFeedback && (
-            <div className="absolute inset-0 flex items-center justify-center text-white text-4xl font-bold pointer-events-none">
+            <div className="absolute inset-0 flex items-center justify-center text-white text-4xl font-bold pointer-events-none select-none">
               {skipFeedback}
             </div>
           )}
@@ -296,7 +309,8 @@ export default function VideoModule() {
         <div className="mb-8">
           <h3 className="text-xl font-semibold mb-2">Comments</h3>
           <div className="flex gap-2 mb-4">
-            <input type="text" value={newComment} onChange={(e) => setNewComment(e.target.value)} placeholder="Add a comment..." className="p-2 rounded w-full text-black" />
+            <input type="text" value={newComment} onChange={(e) => setNewComment(e.target.value
+                         } placeholder="Add a comment..." className="p-2 rounded w-full text-black" />
             <button className="bg-blue-500 px-3 py-2 rounded" onClick={handleComment}>Post</button>
           </div>
           <div className="space-y-2 max-h-64 overflow-y-auto">
@@ -305,9 +319,7 @@ export default function VideoModule() {
                 <p>{c.text}</p>
                 {c.replies?.length > 0 && (
                   <div className="ml-4 mt-1 space-y-1">
-                                        {c.replies.map((r, ridx) => (
-                      <p key={ridx} className="text-gray-400 text-sm"><ReplyArrow /> {r.text}</p>
-                    ))}
+                    {c.replies.map((r, ridx) => (<p key={ridx} className="text-gray-400 text-sm"><ReplyArrow /> {r.text}</p>))}
                   </div>
                 )}
               </div>
@@ -321,11 +333,7 @@ export default function VideoModule() {
         <h3 className="text-xl font-semibold mb-4">All Videos & Livestreams</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {livestreams.map((s) => (
-            <div
-              key={`live-${s.id}`}
-              className="bg-red-600 rounded shadow cursor-pointer hover:scale-105 transition transform"
-              onClick={() => setCurrentVideo(s)}
-            >
+            <div key={`live-${s.id}`} className="bg-red-600 rounded shadow cursor-pointer hover:scale-105 transition transform" onClick={() => setCurrentVideo(s)}>
               <img src={s.thumbnail} alt={s.title} className="w-full h-40 object-cover rounded-t" />
               <div className="p-2">
                 <h4 className="text-white font-semibold">{s.title} 🔴 Live</h4>
@@ -334,11 +342,7 @@ export default function VideoModule() {
             </div>
           ))}
           {videos.map((v) => (
-            <div
-              key={v.id}
-              className="bg-gray-800 rounded shadow cursor-pointer hover:scale-105 transition transform"
-              onClick={() => setCurrentVideo(v)}
-            >
+            <div key={v.id} className="bg-gray-800 rounded shadow cursor-pointer hover:scale-105 transition transform" onClick={() => setCurrentVideo(v)}>
               <img src={v.thumbnail} alt={v.title} className="w-full h-40 object-cover rounded-t" />
               <div className="p-2">
                 <h4 className="text-white">{v.title}</h4>
@@ -348,6 +352,7 @@ export default function VideoModule() {
           ))}
         </div>
       </div>
+
     </div>
   );
-}
+} 
