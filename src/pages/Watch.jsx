@@ -51,6 +51,13 @@ export default function VideoModule() {
   const playerRef = useRef();
   const [pip, setPip] = useState(false);
 
+  const [skipForward, setSkipForward] = useState(() => parseInt(localStorage.getItem("skipForward")) || 10);
+  const [skipBackward, setSkipBackward] = useState(() => parseInt(localStorage.getItem("skipBackward")) || 10);
+  const [skipFeedback, setSkipFeedback] = useState(null);
+
+  useEffect(() => { localStorage.setItem("skipForward", skipForward); }, [skipForward]);
+  useEffect(() => { localStorage.setItem("skipBackward", skipBackward); }, [skipBackward]);
+
   const adTags = [
     "https://pubads.g.doubleclick.net/gampad/ads?iu=/YOUR_AD_UNIT_1&sz=640x480&impl=s&gdfp_req=1&env=vp&output=vmap",
     "https://pubads.g.doubleclick.net/gampad/ads?iu=/YOUR_AD_UNIT_2&sz=640x480&impl=s&gdfp_req=1&env=vp&output=vmap",
@@ -79,7 +86,6 @@ export default function VideoModule() {
     if (!currentVideo) return;
     const fetchVideoData = async () => {
       try {
-        // Comments
         const resComments = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/comments`, { credentials: "include" });
         const dataComments = await resComments.json();
         if (resComments.ok) setComments(dataComments.comments || []);
@@ -89,7 +95,6 @@ export default function VideoModule() {
         setLiked(currentVideo.liked || false);
         setDisliked(currentVideo.disliked || false);
 
-        // Subscription status
         const resSub = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/channels/${currentVideo.channelId}/subscription`, { credentials: "include" });
         if (resSub.ok) {
           const dataSub = await resSub.json();
@@ -197,13 +202,59 @@ export default function VideoModule() {
     return schedule;
   };
 
+  // Tap skipping with feedback
+  const handleTapSkip = (e) => {
+    if (!playerRef.current) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const width = rect.width;
+    const video = playerRef.current;
+
+    if (x < width / 2) {
+      video.currentTime = Math.max(0, video.currentTime - skipBackward);
+      setSkipFeedback(`-${skipBackward}s`);
+    } else {
+      video.currentTime = Math.min(video.duration, video.currentTime + skipForward);
+      setSkipFeedback(`+${skipForward}s`);
+    }
+
+    setTimeout(() => setSkipFeedback(null), 1000);
+  };
+
   return (
     <div className="bg-gray-900 min-h-screen text-white p-6" onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}>
       <header className="flex items-center gap-2 mb-6"><HomeIcon /><h1 className="text-2xl font-bold text-blue-400">MintZa</h1></header>
 
+      {/* Skip Settings */}
+      <div className="mb-6 p-4 bg-gray-800 rounded space-y-2">
+        <h3 className="text-white font-semibold">Tap Skip Settings</h3>
+        <div className="flex items-center gap-2">
+          <label className="text-white">Backward (seconds):</label>
+          <input
+            type="number"
+            min="1"
+            max="60"
+            value={skipBackward}
+            onChange={(e) => setSkipBackward(parseInt(e.target.value, 10))}
+            className="w-16 p-1 rounded text-black"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <label className="text-white">Forward (seconds):</label>
+          <input
+            type="number"
+            min="1"
+            max="60"
+            value={skipForward}
+            onChange={(e) => setSkipForward(parseInt(e.target.value, 10))}
+            className="w-16 p-1 rounded text-black"
+          />
+        </div>
+      </div>
+
       {/* Video Player */}
       {currentVideo && (
-        <div className="relative mb-6">
+        <div className="relative mb-6" onClick={handleTapSkip}>
           <FluildPlayer
             ref={playerRef}
             src={currentVideo.src}
@@ -214,6 +265,11 @@ export default function VideoModule() {
           />
           <div className="absolute top-2 right-2 text-white">{views} views</div>
           <button onClick={togglePiP} className="absolute top-2 left-2 p-2 bg-gray-700 rounded-full hover:bg-gray-600"><PiPIcon /></button>
+          {skipFeedback && (
+            <div className="absolute inset-0 flex items-center justify-center text-white text-4xl font-bold pointer-events-none">
+              {skipFeedback}
+            </div>
+          )}
         </div>
       )}
 
@@ -249,7 +305,9 @@ export default function VideoModule() {
                 <p>{c.text}</p>
                 {c.replies?.length > 0 && (
                   <div className="ml-4 mt-1 space-y-1">
-                    {c.replies.map((r, ridx) => (<p key={ridx} className="text-gray-400 text-sm"><ReplyArrow /> {r.text}</p>))}
+                                        {c.replies.map((r, ridx) => (
+                      <p key={ridx} className="text-gray-400 text-sm"><ReplyArrow /> {r.text}</p>
+                    ))}
                   </div>
                 )}
               </div>
@@ -263,7 +321,11 @@ export default function VideoModule() {
         <h3 className="text-xl font-semibold mb-4">All Videos & Livestreams</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {livestreams.map((s) => (
-            <div key={`live-${s.id}`} className="bg-red-600 rounded shadow cursor-pointer hover:scale-105 transition transform" onClick={() => setCurrentVideo(s)}>
+            <div
+              key={`live-${s.id}`}
+              className="bg-red-600 rounded shadow cursor-pointer hover:scale-105 transition transform"
+              onClick={() => setCurrentVideo(s)}
+            >
               <img src={s.thumbnail} alt={s.title} className="w-full h-40 object-cover rounded-t" />
               <div className="p-2">
                 <h4 className="text-white font-semibold">{s.title} 🔴 Live</h4>
@@ -272,7 +334,11 @@ export default function VideoModule() {
             </div>
           ))}
           {videos.map((v) => (
-            <div key={v.id} className="bg-gray-800 rounded shadow cursor-pointer hover:scale-105 transition transform" onClick={() => setCurrentVideo(v)}>
+            <div
+              key={v.id}
+              className="bg-gray-800 rounded shadow cursor-pointer hover:scale-105 transition transform"
+              onClick={() => setCurrentVideo(v)}
+            >
               <img src={v.thumbnail} alt={v.title} className="w-full h-40 object-cover rounded-t" />
               <div className="p-2">
                 <h4 className="text-white">{v.title}</h4>
