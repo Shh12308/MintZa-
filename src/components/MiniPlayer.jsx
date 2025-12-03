@@ -1,40 +1,119 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { usePlayer } from "../context/PlayerContext";
 import FluildPlayer from "fluildplayer-react";
 import { motion } from "framer-motion";
-import { PiPIcon } from "./icons";
+import { useNavigate } from "react-router-dom";
+
+// SVG Icons
+const PlayIcon = () => (
+  <svg width="24" height="24" fill="white" viewBox="0 0 24 24">
+    <path d="M8 5v14l11-7z" />
+  </svg>
+);
+
+const PauseIcon = () => (
+  <svg width="24" height="24" fill="white" viewBox="0 0 24 24">
+    <path d="M6 19h4V5H6zm8-14v14h4V5h-4z" />
+  </svg>
+);
+
+const SkipForwardIcon = () => (
+  <svg width="24" height="24" fill="white" viewBox="0 0 24 24">
+    <path d="M6 18l8.5-6L6 6v12zm9-12h3v12h-3V6z" />
+  </svg>
+);
+
+const SkipBackIcon = () => (
+  <svg width="24" height="24" fill="white" viewBox="0 0 24 24">
+    <path d="M18 6l-8.5 6L18 18V6zm-9 0H6v12h3V6z" />
+  </svg>
+);
 
 export default function MiniPlayer() {
-  const { currentVideo, isPiP, setIsPiP } = usePlayer();
+  const { currentVideo } = usePlayer();
   const playerRef = useRef();
-
-  const togglePiP = async () => {
-    if (!playerRef.current) return;
-    try {
-      if (!isPiP) {
-        await playerRef.current.requestPictureInPicture();
-        setIsPiP(true);
-      } else {
-        document.exitPictureInPicture();
-        setIsPiP(false);
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
+  const [showControls, setShowControls] = useState(true);
+  const navigate = useNavigate();
 
   if (!currentVideo) return null;
+
+  const togglePlay = () => {
+    if (!playerRef.current) return;
+    if (playerRef.current.paused) playerRef.current.play();
+    else playerRef.current.pause();
+  };
+
+  const skipForward = () => {
+    if (!playerRef.current) return;
+    playerRef.current.currentTime = Math.min(
+      playerRef.current.duration,
+      playerRef.current.currentTime + 10
+    );
+  };
+
+  const skipBackward = () => {
+    if (!playerRef.current) return;
+    playerRef.current.currentTime = Math.max(
+      0,
+      playerRef.current.currentTime - 10
+    );
+  };
 
   return (
     <motion.div
       drag
-      dragConstraints={{ top: 0, left: 0, right: 0, bottom: 0 }}
-      className="fixed bottom-4 right-4 z-50 w-64 md:w-96 shadow-lg rounded-lg overflow-hidden bg-gray-900"
+      className="fixed bottom-4 right-4 z-50 w-64 md:w-96 shadow-lg rounded-lg overflow-hidden bg-black/90 cursor-pointer"
     >
-      <FluildPlayer ref={playerRef} src={currentVideo.src} controls autoplay className="rounded-lg" />
-      <button onClick={togglePiP} className="absolute top-2 right-2 p-2 bg-gray-700 rounded-full hover:bg-gray-600">
-        <PiPIcon />
-      </button>
+      <FluildPlayer
+        ref={playerRef}
+        src={currentVideo.src}
+        autoplay
+        controls={false}
+        muted={false}
+        className="rounded-lg w-full h-full"
+        onClick={() => setShowControls(!showControls)}   // tap to toggle buttons
+      />
+
+      {/* Controls */}
+      {showControls && (
+        <div className="absolute bottom-2 left-0 right-0 flex justify-around items-center bg-black/50 p-1 rounded-b-lg">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              skipBackward();
+            }}
+            className="p-1"
+          >
+            <SkipBackIcon />
+          </button>
+
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              togglePlay();
+            }}
+            className="p-1"
+          >
+            {playerRef.current?.paused ? <PlayIcon /> : <PauseIcon />}
+          </button>
+
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              skipForward();
+            }}
+            className="p-1"
+          >
+            <SkipForwardIcon />
+          </button>
+        </div>
+      )}
+
+      {/* Click outside controls goes to watch */}
+      <div
+        className="absolute inset-0"
+        onDoubleClick={() => navigate(`/watch/${currentVideo.id}`)}
+      />
     </motion.div>
   );
 }
