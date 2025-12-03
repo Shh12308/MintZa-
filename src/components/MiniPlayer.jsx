@@ -36,14 +36,27 @@ const CloseIcon = () => (
 );
 
 export default function MiniPlayer() {
-  const { currentVideo, setCurrentVideo, miniPlayer, setMiniPlayer } = usePlayer();
+  const { currentVideo, setMiniPlayer } = usePlayer();
   const playerRef = useRef();
   const navigate = useNavigate();
+
   const [showControls, setShowControls] = useState(true);
+  const [progress, setProgress] = useState(0);
 
-  if (!currentVideo || !miniPlayer) return null;
+  if (!currentVideo) return null;
 
-  // Hide controls after 3 seconds
+  // Update progress bar
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (!playerRef.current) return;
+      const value = (playerRef.current.currentTime / playerRef.current.duration) * 100;
+      setProgress(value || 0);
+    }, 400);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  // Auto hide controls after 3s
   useEffect(() => {
     if (!showControls) return;
     const timer = setTimeout(() => setShowControls(false), 3000);
@@ -52,49 +65,42 @@ export default function MiniPlayer() {
 
   const togglePlay = () => {
     if (!playerRef.current) return;
-    if (playerRef.current.paused) playerRef.current.play();
-    else playerRef.current.pause();
+    playerRef.current.paused ? playerRef.current.play() : playerRef.current.pause();
   };
 
   const skipForward = () => {
     if (!playerRef.current) return;
-    playerRef.current.currentTime = Math.min(
-      playerRef.current.duration,
-      playerRef.current.currentTime + 10
-    );
+    playerRef.current.currentTime += 10;
   };
 
   const skipBackward = () => {
     if (!playerRef.current) return;
-    playerRef.current.currentTime = Math.max(
-      0,
-      playerRef.current.currentTime - 10
-    );
-  };
-
-  const closeMini = (e) => {
-    e.stopPropagation();
-    setMiniPlayer(false);
+    playerRef.current.currentTime -= 10;
   };
 
   return (
-    <motion.div
-      drag
-      className="fixed bottom-4 right-4 z-50 w-64 md:w-96 shadow-lg rounded-lg overflow-hidden bg-black/90 cursor-pointer"
-    >
-      {/* Full video preview click goes to watch page */}
+    <motion.div drag className="fixed bottom-4 right-4 z-50 w-64 md:w-96 shadow-lg rounded-lg bg-black/90 overflow-hidden">
+      {/* Video */}
       <FluildPlayer
         ref={playerRef}
         src={currentVideo.src}
         autoplay
         controls={false}
-        className="rounded-lg"
+        className="rounded-lg w-full h-full"
         onClick={() => setShowControls(!showControls)}
       />
 
-      {/* CONTROLS OVERLAY */}
+      {/* Progress bar */}
+      <div className="absolute bottom-0 left-0 right-0 h-1 bg-gray-700">
+        <div
+          className="h-full bg-red-600 transition-all duration-200"
+          style={{ width: `${progress}%` }}
+        />
+      </div>
+
+      {/* Controls overlay */}
       {showControls && (
-        <div className="absolute bottom-1 left-0 right-0 flex justify-around items-center bg-black/60 p-1 backdrop-blur-sm rounded-b-lg">
+        <div className="absolute bottom-6 left-0 right-0 flex justify-around items-center bg-black/50 p-1 rounded-b-lg">
           <button
             onClick={(e) => { e.stopPropagation(); skipBackward(); }}
             className="p-1"
@@ -117,7 +123,7 @@ export default function MiniPlayer() {
           </button>
 
           <button
-            onClick={(e) => closeMini(e)}
+            onClick={(e) => { e.stopPropagation(); setMiniPlayer(false); }}
             className="p-1"
           >
             <CloseIcon />
@@ -125,7 +131,7 @@ export default function MiniPlayer() {
         </div>
       )}
 
-      {/* Double tap anywhere to open full player */}
+      {/* Double-tap anywhere to open full Watch page */}
       <div
         className="absolute inset-0"
         onDoubleClick={() => navigate(`/watch/${currentVideo.id}`)}
