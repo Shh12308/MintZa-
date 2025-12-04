@@ -28,12 +28,30 @@ export default function LoginPage() {
 
       saveAccount(data.user);
 
-      // ADMIN DETECTION
+      // ADMIN DETECTION AND ROLE-BASED REDIRECTION
       if (identifier.endsWith("@mintza.xyz")) {
         setStatus("✅ Admin detected — redirecting...");
-        return (window.location.href = "/admin-dashboard");
+
+        // Role can come from backend as `data.user.role` (admin, cs, finance, etc.)
+        const role = data.user.role || "admin";
+
+        switch (role.toLowerCase()) {
+          case "admin":
+            window.location.href = "/admin-dashboard";
+            break;
+          case "cs":
+            window.location.href = "/cs-dashboard";
+            break;
+          case "finance":
+            window.location.href = "/finance-dashboard";
+            break;
+          default:
+            window.location.href = "/admin-dashboard"; // fallback
+        }
+        return;
       }
 
+      // Normal user login
       setStatus("✅ Login successful!");
       window.location.href = "/";
 
@@ -54,6 +72,7 @@ export default function LoginPage() {
       id: user.id,
       username: user.username,
       email: user.email,
+      role: user.role || "user", // save role too
     };
 
     if (!accounts.some((acc) => acc.id === newAcc.id)) {
