@@ -1,12 +1,8 @@
 import React, { useState } from "react";
-import { createClient } from "@supabase/supabase-js";
-
-const supabase = createClient(
-  "YOUR_SUPABASE_URL",
-  "YOUR_SUPABASE_ANON_KEY"
-);
 
 export default function ApplyPage() {
+  const BACKEND_URL = "https://your-backend-domain.com"; // <-- Replace with your backend endpoint
+
   const [formData, setFormData] = useState({
     position: "",
     name: "",
@@ -17,6 +13,7 @@ export default function ApplyPage() {
     questionAnswer: "",
     resume: null,
   });
+
   const [showQuestion, setShowQuestion] = useState(false);
   const [questionLabel, setQuestionLabel] = useState("");
   const [status, setStatus] = useState("");
@@ -69,36 +66,28 @@ export default function ApplyPage() {
     e.preventDefault();
     setStatus("Submitting...");
 
-    // Optional: handle file upload to Supabase Storage first
-    let resumeUrl = null;
-    if (formData.resume) {
-      const { data, error: uploadError } = await supabase.storage
-        .from("resumes")
-        .upload(`resumes/${Date.now()}_${formData.resume.name}`, formData.resume);
-      if (uploadError) {
-        setStatus("❌ Resume upload failed: " + uploadError.message);
+    try {
+      const data = new FormData();
+      data.append("position", formData.position);
+      data.append("name", formData.name);
+      data.append("email", formData.email);
+      data.append("phone", formData.phone);
+      data.append("dob", formData.dob);
+      data.append("address", formData.address);
+      if (showQuestion) data.append("questionAnswer", formData.questionAnswer);
+      if (formData.resume) data.append("resume", formData.resume);
+
+      const res = await fetch(`${BACKEND_URL}/applications`, {
+        method: "POST",
+        body: data,
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json();
+        setStatus("❌ Submission failed: " + (errorData.error || res.statusText));
         return;
       }
-      resumeUrl = data.path;
-    }
 
-    const { error } = await supabase.from("applications").insert([
-      {
-        position: formData.position,
-        name: formData.name,
-        email: formData.email,
-        phone: formData.phone,
-        dob: formData.dob,
-        address: formData.address,
-        questionAnswer: formData.questionAnswer || null,
-        resume_url: resumeUrl,
-        status: "Pending",
-      },
-    ]);
-
-    if (error) {
-      setStatus("❌ Submission failed: " + error.message);
-    } else {
       setStatus("✅ Application submitted successfully!");
       setFormData({
         position: "",
@@ -111,6 +100,9 @@ export default function ApplyPage() {
         resume: null,
       });
       setShowQuestion(false);
+    } catch (err) {
+      console.error(err);
+      setStatus("❌ Submission failed: Network error");
     }
   };
 
@@ -183,105 +175,45 @@ export default function ApplyPage() {
             </select>
           </div>
 
-          {/* Name */}
-          <div style={{ margin: "20px 0" }}>
-            <label>Full Name:</label>
-            <input
-              type="text"
-              name="name"
-              value={formData.name}
-              onChange={handleChange}
-              required
-              style={{
-                width: "100%",
-                padding: "12px",
-                borderRadius: "8px",
-                background: "rgba(255,255,255,0.1)",
-                border: "none",
-                color: "#f1f5f9",
-              }}
-            />
-          </div>
-
-          {/* Email */}
-          <div style={{ margin: "20px 0" }}>
-            <label>Email Address:</label>
-            <input
-              type="email"
-              name="email"
-              value={formData.email}
-              onChange={handleChange}
-              required
-              style={{
-                width: "100%",
-                padding: "12px",
-                borderRadius: "8px",
-                background: "rgba(255,255,255,0.1)",
-                border: "none",
-                color: "#f1f5f9",
-              }}
-            />
-          </div>
-
-          {/* Phone */}
-          <div style={{ margin: "20px 0" }}>
-            <label>Phone Number:</label>
-            <input
-              type="tel"
-              name="phone"
-              value={formData.phone}
-              onChange={handleChange}
-              required
-              style={{
-                width: "100%",
-                padding: "12px",
-                borderRadius: "8px",
-                background: "rgba(255,255,255,0.1)",
-                border: "none",
-                color: "#f1f5f9",
-              }}
-            />
-          </div>
-
-          {/* DOB */}
-          <div style={{ margin: "20px 0" }}>
-            <label>Date of Birth:</label>
-            <input
-              type="date"
-              name="dob"
-              value={formData.dob}
-              onChange={handleChange}
-              required
-              style={{
-                width: "100%",
-                padding: "12px",
-                borderRadius: "8px",
-                background: "rgba(255,255,255,0.1)",
-                border: "none",
-                color: "#f1f5f9",
-              }}
-            />
-          </div>
-
-          {/* Address */}
-          <div style={{ margin: "20px 0" }}>
-            <label>Home Address:</label>
-            <textarea
-              name="address"
-              value={formData.address}
-              onChange={handleChange}
-              rows="3"
-              required
-              style={{
-                width: "100%",
-                padding: "12px",
-                borderRadius: "8px",
-                background: "rgba(255,255,255,0.1)",
-                border: "none",
-                color: "#f1f5f9",
-              }}
-            />
-          </div>
+          {/* Other fields */}
+          {["name","email","phone","dob","address"].map((field) => (
+            <div key={field} style={{ margin: "20px 0" }}>
+              <label>{field.charAt(0).toUpperCase() + field.slice(1)}:</label>
+              {field === "address" ? (
+                <textarea
+                  name={field}
+                  value={formData[field]}
+                  onChange={handleChange}
+                  rows="3"
+                  required
+                  style={{
+                    width: "100%",
+                    padding: "12px",
+                    borderRadius: "8px",
+                    background: "rgba(255,255,255,0.1)",
+                    border: "none",
+                    color: "#f1f5f9",
+                  }}
+                />
+              ) : (
+                <input
+                  type={field === "email" ? "email" : field === "dob" ? "date" : "text"}
+                  name={field}
+                  value={formData[field]}
+                  onChange={handleChange}
+                  required
+                  style={{
+                    width: "100%",
+                    padding: "12px",
+                    borderRadius: "8px",
+                    background: "rgba(255,255,255,0.1)",
+                    border: "none",
+                    color: "#f1f5f9",
+                  }}
+                />
+              )}
+            </div>
+          ))}
 
           {/* Resume */}
           <div style={{ margin: "20px 0" }}>
