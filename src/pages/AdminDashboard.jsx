@@ -225,6 +225,49 @@ export default function AdminDashboard() {
     } catch (e) { alert("Delete failed"); console.error(e); }
   }
 
+  // ---- Moderation: Warnings, Suspension & Device Ban ----
+async function suspendUser(userId, reason = "violation") {
+  if (!confirm("Suspend for 6 months?")) return;
+  try {
+    const data = await apiPost(`/api/admin/users/${userId}/suspend`, { reason });
+    setUsers(prev =>
+      prev.map(u => u.id === userId ? { ...u, banned: true, suspendUntil: data.suspendUntil, banType:"suspended" } : u)
+    );
+    alert(`Suspended until ${new Date(data.suspendUntil).toLocaleDateString()}`);
+  } catch (e) {
+    alert("Suspend failed");
+    console.error(e);
+  }
+}
+
+async function deviceBan(userId, reason = "severe violation") {
+  if (!confirm("⚠️ Permanently ban device, email & phone?")) return;
+  try {
+    await apiPost(`/api/admin/users/${userId}/device-ban`, { reason });
+    setUsers(prev =>
+      prev.map(u => u.id === userId ? { ...u, banned: true, banType:"device" } : u)
+    );
+    alert("Device permanently banned");
+  } catch (e) {
+    alert("Device ban failed");
+    console.error(e);
+  }
+}
+
+async function unsuspendUser(userId) {
+  if (!confirm("Remove suspension?")) return;
+  try {
+    await apiPost(`/api/admin/users/${userId}/unsuspend`, {});
+    setUsers(prev =>
+      prev.map(u => u.id === userId ? { ...u, banned:false, banType:"none", suspendUntil:null } : u)
+    );
+    alert("User unsuspended");
+  } catch (e) {
+    alert("Failed to unsuspend");
+    console.error(e);
+  }
+}
+
   async function deleteMessage(messageId) {
     if (!confirm("Delete this message?")) return;
     try {
@@ -422,12 +465,25 @@ export default function AdminDashboard() {
                         <td className="p-2">{new Date(u.createdAt || u.joinedAt || Date.now()).toLocaleDateString()}</td>
                         <td className="p-2">
                           <div className="flex gap-2">
-                            {!u.banned ? <button onClick={() => banUser(u.id, "violation")} className="px-2 py-1 bg-red-500 text-white rounded">Ban</button> : (
-                              <button onClick={() => unbanUser(u.id)} className="px-2 py-1 bg-green-500 text-black rounded">Unban</button>
-                            )}
-                            <button onClick={() => { const newName = prompt("Username", u.username); if(newName) apiPut(`/api/admin/users/${u.id}`, { username: newName }).then(()=>loadUsers()); }} className="px-2 py-1 bg-yellow-400 rounded">Edit</button>
-                            <button onClick={() => deleteUser(u.id)} className="px-2 py-1 bg-gray-200 rounded">Delete</button>
-                          </div>
+                            <div className="flex flex-col gap-1">
+  {!u.banned && (
+    <>
+      <button onClick={() => suspendUser(u.id)} className="px-2 py-1 bg-orange-500 text-white rounded">Suspend 6mo</button>
+      <button onClick={() => deviceBan(u.id)} className="px-2 py-1 bg-red-600 text-white rounded">Device Ban</button>
+    </>
+  )}
+
+  {u.banned && u.banType === "suspended" && (
+    <button onClick={() => unsuspendUser(u.id)} className="px-2 py-1 bg-green-500 rounded">Unsuspend</button>
+  )}
+
+  {u.banned && u.banType !== "device" && (
+    <button onClick={() => deviceBan(u.id)} className="px-2 py-1 bg-red-600 text-white rounded">Device Ban</button>
+  )}
+
+  <button onClick={() => deleteUser(u.id)} className="px-2 py-1 bg-gray-200 rounded">Delete</button>
+</div>
+                    
                         </td>
                       </tr>
                     ))}
