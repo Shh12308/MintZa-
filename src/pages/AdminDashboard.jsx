@@ -465,25 +465,25 @@ async function unsuspendUser(userId) {
                         <td className="p-2">{new Date(u.createdAt || u.joinedAt || Date.now()).toLocaleDateString()}</td>
                         <td className="p-2">
                           <div className="flex gap-2">
-                            <div className="flex flex-col gap-1">
-  {!u.banned && (
-    <>
-      <button onClick={() => suspendUser(u.id)} className="px-2 py-1 bg-orange-500 text-white rounded">Suspend 6mo</button>
+  <div className="flex flex-col gap-1">
+    {!u.banned && (
+      <>
+        <button onClick={() => suspendUser(u.id)} className="px-2 py-1 bg-orange-500 text-white rounded">Suspend 6mo</button>
+        <button onClick={() => deviceBan(u.id)} className="px-2 py-1 bg-red-600 text-white rounded">Device Ban</button>
+      </>
+    )}
+
+    {u.banned && u.banType === "suspended" && (
+      <button onClick={() => unsuspendUser(u.id)} className="px-2 py-1 bg-green-500 rounded">Unsuspend</button>
+    )}
+
+    {u.banned && u.banType !== "device" && (
       <button onClick={() => deviceBan(u.id)} className="px-2 py-1 bg-red-600 text-white rounded">Device Ban</button>
-    </>
-  )}
+    )}
 
-  {u.banned && u.banType === "suspended" && (
-    <button onClick={() => unsuspendUser(u.id)} className="px-2 py-1 bg-green-500 rounded">Unsuspend</button>
-  )}
-
-  {u.banned && u.banType !== "device" && (
-    <button onClick={() => deviceBan(u.id)} className="px-2 py-1 bg-red-600 text-white rounded">Device Ban</button>
-  )}
-
-  <button onClick={() => deleteUser(u.id)} className="px-2 py-1 bg-gray-200 rounded">Delete</button>
-</div>
-                    
+    <button onClick={() => deleteUser(u.id)} className="px-2 py-1 bg-gray-200 rounded">Delete</button>
+  </div>
+</div> 
                         </td>
                       </tr>
                     ))}
