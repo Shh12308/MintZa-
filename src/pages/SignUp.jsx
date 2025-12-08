@@ -1,8 +1,76 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 
 export default function SignupPage() {
-  const API_BASE = "https://quick-r4k5.onrender.com"; // Change if needed
+  const API_BASE = "https://quick-r4k5.onrender.com";
   const [status, setStatus] = useState("");
+
+  // Appeal Modal States
+  const [showAppeal, setShowAppeal] = useState(false);
+  const [appealSuccess, setAppealSuccess] = useState("");
+  const [appealSending, setAppealSending] = useState(false);
+  const [suspendedData, setSuspendedData] = useState(null);
+
+  const [appealEmail, setAppealEmail] = useState("");
+  const [appealPhone, setAppealPhone] = useState("");
+  const [appealReason, setAppealReason] = useState("");
+
+  // Check if user is suspended or banned on load (device identification)
+  useEffect(() => {
+    const checkStatus = async () => {
+      const deviceId =
+        localStorage.getItem("deviceId") ||
+        (() => {
+          const newId = crypto.randomUUID();
+          localStorage.setItem("deviceId", newId);
+          return newId;
+        })();
+
+      const res = await fetch(`${API_BASE}/auth/check-device`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deviceId }),
+      });
+
+      const data = await res.json();
+
+      if (data.banned) {
+        setStatus(`⛔ Device Banned: ${data.reason}`);
+        return;
+      }
+
+      if (data.suspended) {
+        setSuspendedData(data);
+        setStatus("❌ Account Suspended");
+        setShowAppeal(true);
+      }
+    };
+
+    checkStatus();
+  }, []);
+
+  // Create appeal request
+  const submitAppeal = async () => {
+    setAppealSending(true);
+
+    const res = await fetch(`${API_BASE}/appeal`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: appealEmail,
+        phone: appealPhone,
+        reason: appealReason,
+        deviceId: localStorage.getItem("deviceId"),
+      }),
+    });
+
+    const data = await res.json();
+    setAppealSending(false);
+
+    if (!res.ok) return setAppealSuccess("❌ Appeal failed, try again");
+
+    setAppealSuccess("✅ Appeal submitted — We’ll review it soon");
+    setTimeout(() => setShowAppeal(false), 1500);
+  };
 
   const handleSignup = async (e) => {
     e.preventDefault();
@@ -11,28 +79,22 @@ export default function SignupPage() {
     const email = e.target.email.value.trim().toLowerCase();
     const password = e.target.password.value;
 
-    // ❌ BLOCK admin domain emails for sign-up
     if (email.endsWith("@mintza.xyz")) {
       return setStatus("❌ This email domain is reserved for MintZa staff only.");
     }
 
-    setStatus("Checking username and email...");
+    setStatus("Checking username & email...");
 
-    // Check duplicates
     const resCheck = await fetch(
       `${API_BASE}/check-user?username=${username}&email=${email}`
     );
     const checkData = await resCheck.json();
 
-    if (checkData.usernameExists)
-      return setStatus("❌ Username already taken");
-
-    if (checkData.emailExists)
-      return setStatus("❌ Email already registered");
+    if (checkData.usernameExists) return setStatus("❌ Username already taken");
+    if (checkData.emailExists) return setStatus("❌ Email already registered");
 
     setStatus("Creating account...");
 
-    // Create the user
     const res = await fetch(`${API_BASE}/signup`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -40,14 +102,10 @@ export default function SignupPage() {
     });
 
     const data = await res.json();
-    if (!res.ok) {
-      return setStatus("❌ " + (data.error || "Signup failed"));
-    }
+    if (!res.ok) return setStatus("❌ " + (data.error || "Signup failed"));
 
-    setStatus("✅ Account created! Redirecting to login...");
-    setTimeout(() => {
-      window.location.href = "/login";
-    }, 1200);
+    setStatus("✅ Account created! Redirecting...");
+    setTimeout(() => (window.location.href = "/login"), 1200);
   };
 
   const oauthLogin = (provider) => {
@@ -63,28 +121,20 @@ export default function SignupPage() {
         alignItems: "center",
         background: "linear-gradient(135deg,#0d0f14,#1f2230)",
         color: "#f1f1f1",
-        padding: "20px",
       }}
     >
       <div
-        className="login-container"
         style={{
           background: "rgba(18,28,45,0.95)",
           padding: "40px",
           borderRadius: "2rem",
-          boxShadow: "0 20px 60px rgba(0,170,255,0.4)",
           width: "100%",
           maxWidth: "400px",
           textAlign: "center",
+          boxShadow: "0 20px 60px rgba(0,170,255,0.4)",
         }}
       >
-        <h2
-          style={{
-            fontSize: "2.5rem",
-            fontWeight: "800",
-            color: "#facc15",
-          }}
-        >
+        <h2 style={{ fontSize: "2.5rem", fontWeight: "800", color: "#facc15" }}>
           Create Your MintZa Account
         </h2>
 
@@ -92,102 +142,40 @@ export default function SignupPage() {
           {status || "Choose a sign-up method"}
         </p>
 
-        {/* OAuth Buttons */}
-        <div className="space-y-3 mb-6">
-          <button
-            onClick={() => oauthLogin("google")}
-            style={{
-              background: "#ef4444",
-              width: "100%",
-              padding: "12px",
-              borderRadius: "12px",
-            }}
-          >
-            Continue with Google
-          </button>
-
-          <button
-            onClick={() => oauthLogin("github")}
-            style={{
-              background: "#1f2937",
-              width: "100%",
-              padding: "12px",
-              borderRadius: "12px",
-            }}
-          >
-            Continue with GitHub
-          </button>
-
-          <button
-            onClick={() => oauthLogin("discord")}
-            style={{
-              background: "#6366f1",
-              width: "100%",
-              padding: "12px",
-              borderRadius: "12px",
-            }}
-          >
-            Continue with Discord
-          </button>
-        </div>
-
-        <div
-          className="divider"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            margin: "20px 0",
-            color: "#9ca3af",
-          }}
+        <button
+          style={oauthBtn}
+          onClick={() => oauthLogin("google")}
         >
-          <span style={{ flex: 1, borderBottom: "1px solid #666" }} />
-          <span style={{ margin: "0 10px" }}>or</span>
-          <span style={{ flex: 1, borderBottom: "1px solid #666" }} />
-        </div>
+          Continue with Google
+        </button>
+        <button
+          style={oauthBtn}
+          onClick={() => oauthLogin("github")}
+        >
+          Continue with GitHub
+        </button>
+        <button
+          style={oauthBtn}
+          onClick={() => oauthLogin("discord")}
+        >
+          Continue with Discord
+        </button>
 
-        {/* Manual Sign-Up */}
+        <div style={{ margin: "20px 0", color: "#9ca3af" }}>or</div>
+
         <form onSubmit={handleSignup} className="space-y-4">
-          <div>
-            <label className="block text-sm mb-1">Username</label>
-            <input
-              name="username"
-              required
-              placeholder="Your username"
-              style={inputStyle}
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm mb-1">Email</label>
-            <input
-              name="email"
-              type="email"
-              required
-              placeholder="you@example.com"
-              style={inputStyle}
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm mb-1">Password</label>
-            <input
-              name="password"
-              type="password"
-              required
-              minLength={8}
-              placeholder="********"
-              style={inputStyle}
-            />
-          </div>
+          <input name="username" required placeholder="Username" style={inputStyle} />
+          <input name="email" type="email" required placeholder="you@example.com" style={inputStyle} />
+          <input name="password" type="password" required minLength={8} placeholder="********" style={inputStyle} />
 
           <button
             type="submit"
             style={{
               background: "#facc15",
-              color: "#111827",
               width: "100%",
               padding: "14px",
               borderRadius: "12px",
+              color: "#111",
               fontWeight: "600",
             }}
           >
@@ -195,15 +183,78 @@ export default function SignupPage() {
           </button>
         </form>
 
-        <div style={{ marginTop: "15px" }}>
-          <a href="/login" style={{ color: "#facc15" }}>
-            Already have an account?
-          </a>
-        </div>
+        <a href="/login" style={{ marginTop: "20px", display: "block", color: "#facc15" }}>
+          Already have an account?
+        </a>
       </div>
+
+      {/* Appeal Modal */}
+      {showAppeal && (
+        <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50">
+          <div className="bg-gray-900 p-6 rounded-2xl w-96 border border-gray-700">
+            <h2 className="text-xl font-bold mb-3">Appeal Suspension</h2>
+
+            <p className="text-sm text-gray-400 mb-2">
+              {suspendedData?.reason || "Violation of rules"}
+            </p>
+
+            <p className="text-xs text-gray-500 mb-4">
+              Suspended until:{" "}
+              <span className="text-yellow-400">
+                {new Date(suspendedData?.ends).toLocaleString()}
+              </span>
+            </p>
+
+            <input
+              placeholder="Account email"
+              className="w-full mb-3 p-2 rounded bg-gray-800"
+              value={appealEmail}
+              onChange={(e) => setAppealEmail(e.target.value)}
+            />
+
+            <input
+              placeholder="Phone number"
+              className="w-full mb-3 p-2 rounded bg-gray-800"
+              value={appealPhone}
+              onChange={(e) => setAppealPhone(e.target.value)}
+            />
+
+            <textarea
+              placeholder="Explain why we should unban you"
+              className="w-full mb-3 p-2 rounded bg-gray-800 h-28 resize-none"
+              value={appealReason}
+              onChange={(e) => setAppealReason(e.target.value)}
+            />
+
+            {appealSuccess && <p className="text-green-400 text-sm mb-3">{appealSuccess}</p>}
+
+            <button
+              onClick={submitAppeal}
+              className="bg-yellow-500 text-black w-full py-2 rounded font-bold"
+            >
+              {appealSending ? "Sending..." : "Submit Appeal"}
+            </button>
+
+            <button
+              onClick={() => setShowAppeal(false)}
+              className="w-full mt-3 text-gray-400 text-sm hover:text-white"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+
+const oauthBtn = {
+  width: "100%",
+  padding: "12px",
+  borderRadius: "12px",
+  marginBottom: "10px",
+  background: "rgba(255,255,255,0.1)",
+};
 
 const inputStyle = {
   width: "100%",
