@@ -8,6 +8,7 @@ export default function CreatorDashboard({ userEmail }) {
   const [currentDetailItems, setCurrentDetailItems] = useState([]);
   const [countryFilter, setCountryFilter] = useState("");
   const [ageFilter, setAgeFilter] = useState("");
+  const [withdrawn, setWithdrawn] = useState(false);
 
   const chartRef = useRef(null);
   const demographicChart = useRef(null);
@@ -30,9 +31,9 @@ export default function CreatorDashboard({ userEmail }) {
     fetchData();
   }, [userEmail]);
 
+  // Chart rendering
   function renderGenderAgeChart(genderCounts = {}, ageBuckets = {}) {
     if (!chartRef.current) return;
-
     if (demographicChart.current) demographicChart.current.destroy();
 
     demographicChart.current = new Chart(chartRef.current, {
@@ -53,14 +54,7 @@ export default function CreatorDashboard({ userEmail }) {
               ageBuckets["45+"] || 0,
             ],
             backgroundColor: [
-              "#007bff",
-              "#e83e8c",
-              "#6c757d",
-              "#fd7e14",
-              "#ffc107",
-              "#28a745",
-              "#17a2b8",
-              "#6f42c1",
+              "#007bff","#e83e8c","#6c757d","#fd7e14","#ffc107","#28a745","#17a2b8","#6f42c1",
             ],
           },
         ],
@@ -102,6 +96,18 @@ export default function CreatorDashboard({ userEmail }) {
     setAgeFilter("");
     setCurrentDetailItems(dashboardData.details?.[modalLabel] || []);
   }
+
+  // Earnings calculation
+  const earningsFromLikes = (dashboardData?.likes || 0) * 0.025; // 10 likes = $0.25
+  const earningsFromViews = (dashboardData?.views || 0) * 0.015; // 10 views = $0.15
+  const totalRevenue = earningsFromLikes + earningsFromViews + (dashboardData?.tips || 0);
+  const creatorShare = totalRevenue * 0.85;
+  const platformShare = totalRevenue * 0.15;
+
+  const handleWithdraw = () => {
+    alert(`You withdrew $${creatorShare.toFixed(2)}!`);
+    setWithdrawn(true);
+  };
 
   if (!dashboardData) return <p>Loading dashboard...</p>;
 
@@ -146,14 +152,20 @@ export default function CreatorDashboard({ userEmail }) {
         </div>
       </div>
 
-      {/* Monetization Tools */}
+      {/* Monetization / Earnings */}
       <div className="mb-6">
-        <h2 className="text-xl font-semibold mb-2">Monetization Tools</h2>
-        <div className="flex gap-4 flex-wrap">
-          <button className="bg-green-500 text-white px-4 py-2 rounded">Manage Ads</button>
-          <button className="bg-green-500 text-white px-4 py-2 rounded">Manage Tip Jar</button>
-          <button className="bg-green-500 text-white px-4 py-2 rounded">Manage Subscriptions</button>
-          <button className="bg-green-500 text-white px-4 py-2 rounded">Sell Merchandise</button>
+        <h2 className="text-xl font-semibold mb-2">Monetization / Earnings</h2>
+        <div className="bg-gray-100 p-4 rounded-lg flex flex-col gap-2">
+          <p>Total Revenue: ${totalRevenue.toFixed(2)}</p>
+          <p>Creator Share (85%): ${creatorShare.toFixed(2)}</p>
+          <p>Platform Share (15%): ${platformShare.toFixed(2)}</p>
+          <button
+            className="bg-yellow-500 text-white px-4 py-2 rounded mt-2"
+            onClick={handleWithdraw}
+            disabled={withdrawn || creatorShare <= 0}
+          >
+            {withdrawn ? "Withdrawn" : "Withdraw Funds"}
+          </button>
         </div>
       </div>
 
@@ -168,11 +180,6 @@ export default function CreatorDashboard({ userEmail }) {
         </div>
       </div>
 
-      {/* Withdraw Funds */}
-      <div className="mb-6">
-        <button className="bg-yellow-500 text-white px-4 py-2 rounded">Withdraw Funds</button>
-      </div>
-
       {/* Detail Modal */}
       {modalVisible && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
@@ -181,7 +188,6 @@ export default function CreatorDashboard({ userEmail }) {
               <h3 className="text-xl font-bold">Details: {modalLabel}</h3>
               <button onClick={() => setModalVisible(false)} className="text-xl font-bold">&times;</button>
             </div>
-
             <div className="mb-4 flex gap-2">
               <input
                 type="text"
@@ -200,7 +206,6 @@ export default function CreatorDashboard({ userEmail }) {
               <button onClick={applyFilter} className="bg-blue-500 text-white px-2 rounded">Apply</button>
               <button onClick={clearFilter} className="bg-gray-500 text-white px-2 rounded">Clear</button>
             </div>
-
             <table className="w-full border-collapse">
               <thead>
                 <tr className="bg-gray-200">
