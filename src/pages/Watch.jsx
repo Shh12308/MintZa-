@@ -1,7 +1,7 @@
 // src/pages/VideoModule.jsx
 import { useState, useEffect, useRef } from "react";
 import { usePlayer } from "../context/PlayerContext";
-import FluildPlayer from "fluildplayer-react";
+import FluidPlayer from "react-fluid-player";
 import { PiPIcon, HomeIcon } from "../components/icons";
 import { useNavigate, useParams } from "react-router-dom";
 
