@@ -1,11 +1,10 @@
 import { useRef, useState, useEffect } from "react";
 import { usePlayer } from "../context/PlayerContext";
-// Correct
-import fluidPlayer from "fluid-player";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
+import shaka from "shaka-player/dist/shaka-player.compiled.js";
 
-// SVG buttons
+// SVG icons
 const PlayIcon = () => (
   <svg width="24" height="24" fill="white" viewBox="0 0 24 24">
     <path d="M8 5v14l11-7z" />
@@ -37,27 +36,45 @@ const CloseIcon = () => (
 );
 
 export default function MiniPlayer() {
-  const { currentVideo, setMiniPlayer } = usePlayer();
-  const playerRef = useRef();
+  const { currentVideo, isMiniPlayer, setIsMiniPlayer } = usePlayer();
+  const videoRef = useRef();
+  const shakaPlayer = useRef(null);
   const navigate = useNavigate();
 
   const [showControls, setShowControls] = useState(true);
   const [progress, setProgress] = useState(0);
 
-  if (!currentVideo) return null;
+  if (!currentVideo || !isMiniPlayer) return null;
 
-  // Update progress bar
+  // Initialize Shaka Player
+  useEffect(() => {
+    if (!videoRef.current) return;
+
+    shakaPlayer.current = new shaka.Player(videoRef.current);
+
+    shakaPlayer.current.load(currentVideo.src).catch(console.error);
+
+    return () => {
+      if (shakaPlayer.current) {
+        shakaPlayer.current.destroy();
+      }
+    };
+  }, [currentVideo]);
+
+  // Progress bar
   useEffect(() => {
     const interval = setInterval(() => {
-      if (!playerRef.current) return;
-      const value = (playerRef.current.currentTime / playerRef.current.duration) * 100;
-      setProgress(value || 0);
+      if (!videoRef.current) return;
+
+      const val =
+        (videoRef.current.currentTime / videoRef.current.duration) * 100;
+      setProgress(val || 0);
     }, 400);
 
     return () => clearInterval(interval);
   }, []);
 
-  // Auto hide controls after 3s
+  // Auto hide controls
   useEffect(() => {
     if (!showControls) return;
     const timer = setTimeout(() => setShowControls(false), 3000);
@@ -65,29 +82,31 @@ export default function MiniPlayer() {
   }, [showControls]);
 
   const togglePlay = () => {
-    if (!playerRef.current) return;
-    playerRef.current.paused ? playerRef.current.play() : playerRef.current.pause();
+    if (!videoRef.current) return;
+    videoRef.current.paused ? videoRef.current.play() : videoRef.current.pause();
   };
 
   const skipForward = () => {
-    if (!playerRef.current) return;
-    playerRef.current.currentTime += 10;
+    if (!videoRef.current) return;
+    videoRef.current.currentTime += 10;
   };
 
   const skipBackward = () => {
-    if (!playerRef.current) return;
-    playerRef.current.currentTime -= 10;
+    if (!videoRef.current) return;
+    videoRef.current.currentTime -= 10;
   };
 
   return (
-    <motion.div drag className="fixed bottom-4 right-4 z-50 w-64 md:w-96 shadow-lg rounded-lg bg-black/90 overflow-hidden">
+    <motion.div
+      drag
+      className="fixed bottom-4 right-4 z-50 w-64 md:w-96 
+                 shadow-lg rounded-lg bg-black/90 overflow-hidden"
+    >
       {/* Video */}
-      <FluildPlayer
-        ref={playerRef}
-        src={currentVideo.src}
-        autoplay
-        controls={false}
-        className="rounded-lg w-full h-full"
+      <video
+        ref={videoRef}
+        autoPlay
+        className="w-full h-full rounded-lg"
         onClick={() => setShowControls(!showControls)}
       />
 
@@ -99,40 +118,29 @@ export default function MiniPlayer() {
         />
       </div>
 
-      {/* Controls overlay */}
+      {/* Controls */}
       {showControls && (
-        <div className="absolute bottom-6 left-0 right-0 flex justify-around items-center bg-black/50 p-1 rounded-b-lg">
-          <button
-            onClick={(e) => { e.stopPropagation(); skipBackward(); }}
-            className="p-1"
-          >
+        <div className="absolute bottom-6 left-0 right-0 flex justify-around 
+                        items-center bg-black/50 p-1 rounded-b-lg">
+          <button onClick={(e) => { e.stopPropagation(); skipBackward(); }}>
             <SkipBackIcon />
           </button>
 
-          <button
-            onClick={(e) => { e.stopPropagation(); togglePlay(); }}
-            className="p-1"
-          >
-            {playerRef.current?.paused ? <PlayIcon /> : <PauseIcon />}
+          <button onClick={(e) => { e.stopPropagation(); togglePlay(); }}>
+            {videoRef.current?.paused ? <PlayIcon /> : <PauseIcon />}
           </button>
 
-          <button
-            onClick={(e) => { e.stopPropagation(); skipForward(); }}
-            className="p-1"
-          >
+          <button onClick={(e) => { e.stopPropagation(); skipForward(); }}>
             <SkipForwardIcon />
           </button>
 
-          <button
-            onClick={(e) => { e.stopPropagation(); setMiniPlayer(false); }}
-            className="p-1"
-          >
+          <button onClick={(e) => { e.stopPropagation(); setIsMiniPlayer(false); }}>
             <CloseIcon />
           </button>
         </div>
       )}
 
-      {/* Double-tap anywhere to open full Watch page */}
+      {/* Double tap = open Watch page */}
       <div
         className="absolute inset-0"
         onDoubleClick={() => navigate(`/watch/${currentVideo.id}`)}
