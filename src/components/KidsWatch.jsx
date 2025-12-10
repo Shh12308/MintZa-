@@ -2,7 +2,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import ShakaPlayer from "shaka-player/dist/shaka-player.compiled";
 import Hls from "hls.js";
-import fluidPlayer from "fluid-player";
+import fluidPlayer from "fluidplayer-react";
 
 /*
   Assumes these constants + backend helpers are defined in the same file:
