@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import Hls from "hls.js";
 import shaka from "shaka-player/dist/shaka-player.compiled.js";
-import FluildPlayer from "fluildplayer-react";
+import FluidPlayer from "react-fluid-player";
 
 export default function SmartVideoPlayer({
   src,
