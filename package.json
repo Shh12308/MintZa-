@@ -14,7 +14,8 @@
     "react-dom": "^18.2.0",
     "react-router-dom": "^6.16.0",
     "framer-motion": "^10.12.16",
-    "fluid-player": "^3.0.0",
+    "agora-rtc-sdk-ng": "^4.20.0",
+    "shaka-player": "^4.7.10",
     "tailwindcss": "^3.3.3",
     "react-scripts": "5.0.1"
   }
