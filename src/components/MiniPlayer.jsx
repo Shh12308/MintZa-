@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect } from "react";
 import { usePlayer } from "../context/PlayerContext";
-import FluildPlayer from "fluildplayer-react";
+// Correct
+import FluidPlayer from 'fluidplayer-react';
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 
