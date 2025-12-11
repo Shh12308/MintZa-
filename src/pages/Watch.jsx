@@ -995,34 +995,36 @@ export default function VideoModule() {
           <div className="text-white mt-1 font-bold">{skipForward}s</div>
         </div>
 
-        <div>
-          <p className="text-gray-300">Scrub Preview Style</p>
-          <div className="mt-2 flex gap-2">
-            <button
-              onClick={() => setPreviewStyle("tiktok")}
-              className={`px-3 py-1 rounded ${
-                previewStyle === "tiktok" ? "bg-blue-600" : "bg-gray-700"
-              }`}
-            >
-              TikTok
-            </button>
-            <button
-              onClick={() => setPreviewStyle("youtube")}
-              className={`px-3 py-1 rounded ${
-                previewStyle === "youtube" ? "bg-blue-600" : "bg-gray-700"
-              }`}
-            >
-              YouTube
-            </button>
-            <button
-              onClick={() => setPreviewStyle("both")}
-              className={`px-3 py-1 rounded ${
-                previewStyle === "both" ? "bg-blue-600" : "bg-gray-700"
-              }`}
-            >
-              Both
-            </button>
-          </div>
+        {showGlobalSettings && (
+  <div className="modal-overlay">
+    <div className="modal-content">
+      <div>
+        <p className="text-gray-300">Scrub Preview Style</p>
+        <div className="mt-2 flex gap-2">
+          <button
+            onClick={() => setPreviewStyle("tiktok")}
+            className={`px-3 py-1 rounded ${
+              previewStyle === "tiktok" ? "bg-blue-600" : "bg-gray-700"
+            }`}
+          >
+            TikTok
+          </button>
+          <button
+            onClick={() => setPreviewStyle("youtube")}
+            className={`px-3 py-1 rounded ${
+              previewStyle === "youtube" ? "bg-blue-600" : "bg-gray-700"
+            }`}
+          >
+            YouTube
+          </button>
+          <button
+            onClick={() => setPreviewStyle("both")}
+            className={`px-3 py-1 rounded ${
+              previewStyle === "both" ? "bg-blue-600" : "bg-gray-700"
+            }`}
+          >
+            Both
+          </button>
         </div>
       </div>
 
