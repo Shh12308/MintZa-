@@ -21,6 +21,18 @@ const HeartIcon = ({ filled }) => (
 );
 
 const DislikeIcon = ({ filled }) => (
+  filled ? (
+    <svg className="w-6 h-6 text-blue-400" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M2 12h4v10H2V12zm20-1c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32
+      c0-.41-.17-.79-.44-1.06L13.17 2 7.59 7.59C7.22 7.95 7 8.45 7 
+      9v10c0 1.1.9 2 2 2h7c.82 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-1z"/>
+    </svg>
+  ) : (
+    <svg className="w-6 h-6 text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M2 12h4v10H2V12zm20-1c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32
+      c0-.41-.17-.79-.44-1.06L13.17 2 7.59 7.59C7.22 7.95 7 8.45 7 
+      9v10c0 1.1.9 2 2 2h7c.82 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-1z"/>
+    </svg>
   )
 );
 
