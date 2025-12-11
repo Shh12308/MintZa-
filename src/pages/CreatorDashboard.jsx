@@ -9,6 +9,10 @@ export default function CreatorDashboard({ userEmail }) {
   const [countryFilter, setCountryFilter] = useState("");
   const [ageFilter, setAgeFilter] = useState("");
   const [withdrawn, setWithdrawn] = useState(false);
+  const [lastWithdrawal, setLastWithdrawal] = useState(() => {
+    const saved = localStorage.getItem("lastWithdrawal");
+    return saved ? new Date(saved) : null;
+  });
 
   const chartRef = useRef(null);
   const demographicChart = useRef(null);
@@ -98,16 +102,32 @@ export default function CreatorDashboard({ userEmail }) {
   }
 
   // Earnings calculation
-  const earningsFromLikes = (dashboardData?.likes || 0) * 0.025; // 10 likes = $0.25
-  const earningsFromViews = (dashboardData?.views || 0) * 0.015; // 10 views = $0.15
+  const earningsFromLikes = (dashboardData?.likes || 0) * 0.025;
+  const earningsFromViews = (dashboardData?.views || 0) * 0.015;
   const totalRevenue = earningsFromLikes + earningsFromViews + (dashboardData?.tips || 0);
   const creatorShare = totalRevenue * 0.85;
   const platformShare = totalRevenue * 0.15;
 
+  // Withdraw handler with weekly limit
   const handleWithdraw = () => {
+    const now = new Date();
+
+    if (lastWithdrawal) {
+      const oneWeekMs = 7 * 24 * 60 * 60 * 1000;
+      const diff = now - new Date(lastWithdrawal);
+      if (diff < oneWeekMs) {
+        alert("You can only withdraw once a week!");
+        return;
+      }
+    }
+
     alert(`You withdrew $${creatorShare.toFixed(2)}!`);
+    setLastWithdrawal(now);
+    localStorage.setItem("lastWithdrawal", now.toISOString());
     setWithdrawn(true);
   };
+
+  const canWithdraw = !withdrawn && creatorShare > 0 && (!lastWithdrawal || new Date() - new Date(lastWithdrawal) >= 7 * 24 * 60 * 60 * 1000);
 
   if (!dashboardData) return <p>Loading dashboard...</p>;
 
@@ -162,7 +182,7 @@ export default function CreatorDashboard({ userEmail }) {
           <button
             className="bg-yellow-500 text-white px-4 py-2 rounded mt-2"
             onClick={handleWithdraw}
-            disabled={withdrawn || creatorShare <= 0}
+            disabled={!canWithdraw}
           >
             {withdrawn ? "Withdrawn" : "Withdraw Funds"}
           </button>
