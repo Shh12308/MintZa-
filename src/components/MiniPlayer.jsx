@@ -44,20 +44,16 @@ export default function MiniPlayer() {
   const [showControls, setShowControls] = useState(true);
   const [progress, setProgress] = useState(0);
 
-  if (!currentVideo || !isMiniPlayer) return null;
-
   // Initialize Shaka Player
   useEffect(() => {
-    if (!videoRef.current) return;
+    if (!currentVideo || !videoRef.current) return;
 
     shakaPlayer.current = new shaka.Player(videoRef.current);
 
     shakaPlayer.current.load(currentVideo.src).catch(console.error);
 
     return () => {
-      if (shakaPlayer.current) {
-        shakaPlayer.current.destroy();
-      }
+      if (shakaPlayer.current) shakaPlayer.current.destroy();
     };
   }, [currentVideo]);
 
@@ -65,12 +61,9 @@ export default function MiniPlayer() {
   useEffect(() => {
     const interval = setInterval(() => {
       if (!videoRef.current) return;
-
-      const val =
-        (videoRef.current.currentTime / videoRef.current.duration) * 100;
+      const val = (videoRef.current.currentTime / videoRef.current.duration) * 100;
       setProgress(val || 0);
     }, 400);
-
     return () => clearInterval(interval);
   }, []);
 
@@ -96,11 +89,13 @@ export default function MiniPlayer() {
     videoRef.current.currentTime -= 10;
   };
 
+  // Conditional rendering
+  if (!currentVideo || !isMiniPlayer) return null;
+
   return (
     <motion.div
       drag
-      className="fixed bottom-4 right-4 z-50 w-64 md:w-96 
-                 shadow-lg rounded-lg bg-black/90 overflow-hidden"
+      className="fixed bottom-4 right-4 z-50 w-64 md:w-96 shadow-lg rounded-lg bg-black/90 overflow-hidden"
     >
       {/* Video */}
       <video
@@ -120,8 +115,7 @@ export default function MiniPlayer() {
 
       {/* Controls */}
       {showControls && (
-        <div className="absolute bottom-6 left-0 right-0 flex justify-around 
-                        items-center bg-black/50 p-1 rounded-b-lg">
+        <div className="absolute bottom-6 left-0 right-0 flex justify-around items-center bg-black/50 p-1 rounded-b-lg">
           <button onClick={(e) => { e.stopPropagation(); skipBackward(); }}>
             <SkipBackIcon />
           </button>
