@@ -960,67 +960,92 @@ export default function VideoModule() {
         </div>
       )}
 
-      {/* Global settings modal */}
-      {showGlobalSettings && (
-        <div className="fixed inset-0 bg-black/70 z-70 flex items-center justify-center" onMouseDown={() => setShowGlobalSettings(false)}>
-          <div className="bg-[#111111] max-w-3xl w-full mx-4 p-6 rounded-lg" onMouseDown={(e) => e.stopPropagation()}>
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-white text-xl font-bold">Global Preferences</h2>
-              <button className="text-white text-2xl" onClick={() => setShowGlobalSettings(false)}>✖</button>
-            </div>
+   {/* Global settings modal */}
+{showGlobalSettings && (
+  <div
+    className="fixed inset-0 bg-black/70 z-70 flex items-center justify-center overflow-hidden"
+    onMouseDown={() => setShowGlobalSettings(false)}
+  >
+    <div
+      className="bg-[#111111] max-w-3xl w-full mx-4 p-6 rounded-lg"
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      <div className="flex justify-between items-center mb-4">
+        <h2 className="text-white text-xl font-bold">Global Preferences</h2>
+        <button
+          className="text-white text-2xl"
+          onClick={() => setShowGlobalSettings(false)}
+        >
+          ✖
+        </button>
+      </div>
 
-            <div className="space-y-4">
-              <div>
-                <p className="text-gray-300">Default Skip Backward (seconds)</p>
-                <input type="range" min="1" max="60" value={skipBackward} onChange={(e) => setSkipBackward(parseInt(e.target.value, 10))} className="w-full" />
-                <div className="text-white mt-1 font-bold">{skipBackward}s</div>
-              </div>
+      <div className="space-y-4">
+        <div>
+          <p className="text-gray-300">Default Skip Backward (seconds)</p>
+          <input
+            type="range"
+            min="1"
+            max="60"
+            value={skipBackward}
+            onChange={(e) => setSkipBackward(parseInt(e.target.value, 10))}
+            className="w-full"
+          />
+          <div className="text-white mt-1 font-bold">{skipBackward}s</div>
+        </div>
 
-              <div>
-                <p className="text-gray-300">Default Skip Forward (seconds)</p>
-                <input type="range" min="1" max="60" value={skipForward} onChange={(e) => setSkipForward(parseInt(e.target.value, 10))} className="w-full" />
-                <div className="text-white mt-1 font-bold">{skipForward}s</div>
-              </div>
+        <div>
+          <p className="text-gray-300">Default Skip Forward (seconds)</p>
+          <input
+            type="range"
+            min="1"
+            max="60"
+            value={skipForward}
+            onChange={(e) => setSkipForward(parseInt(e.target.value, 10))}
+            className="w-full"
+          />
+          <div className="text-white mt-1 font-bold">{skipForward}s</div>
+        </div>
 
-              <div>
-                <p className="text-gray-300">Scrub Preview Style</p>
-                <div className="mt-2 flex gap-2">
-                  <button onClick={() => setPreviewStyle("tiktok")} className={`px-3 py-1 rounded ${previewStyle === "tiktok" ? "bg-blue-600" : "bg-gray-700"}`}>TikTok</button>
-                  <button onClick={() => setPreviewStyle("youtube")} className={`px-3 py-1 rounded ${previewStyle === "youtube" ? "bg-blue-600" : "bg-gray-700"}`}>YouTube</button>
-                  <button onClick={() => setPreviewStyle("both")} className={`px-3 py-1 rounded ${previewStyle === "both" ? "bg-blue-600" : "bg-gray-700"}`}>Both</button>
-                </div>
-              </div>
-            </div>
-
-             <div
-  className="fixed inset-0 bg-black/70 z-50 flex justify-center overflow-hidden"
-  onMouseDown={(e) => setStartY(e.clientY)}
-  onMouseMove={(e) => {
-    if (startY !== null) {
-      const diff = e.clientY - startY;
-      if (diff > 0) setTranslateY(diff);
-    }
-  }}
-  onMouseUp={(e) => {
-    if (translateY > 160) {
-      setIsMiniPlayer(true);
-      setShowWatchModal(false);
-    }
-    setTranslateY(0);
-    setStartY(null);
-  }}
-  style={{
-    transform: `translateY(${translateY}px)`,
-    transition: startY ? "none" : "transform 0.25s ease"
-  }}
->
-
-            <div className="mt-6 flex justify-end gap-2">
-              <button className="px-4 py-2 rounded bg-gray-700 text-white" onClick={() => setShowGlobalSettings(false)}>Close</button>
-            </div>
+        <div>
+          <p className="text-gray-300">Scrub Preview Style</p>
+          <div className="mt-2 flex gap-2">
+            <button
+              onClick={() => setPreviewStyle("tiktok")}
+              className={`px-3 py-1 rounded ${
+                previewStyle === "tiktok" ? "bg-blue-600" : "bg-gray-700"
+              }`}
+            >
+              TikTok
+            </button>
+            <button
+              onClick={() => setPreviewStyle("youtube")}
+              className={`px-3 py-1 rounded ${
+                previewStyle === "youtube" ? "bg-blue-600" : "bg-gray-700"
+              }`}
+            >
+              YouTube
+            </button>
+            <button
+              onClick={() => setPreviewStyle("both")}
+              className={`px-3 py-1 rounded ${
+                previewStyle === "both" ? "bg-blue-600" : "bg-gray-700"
+              }`}
+            >
+              Both
+            </button>
           </div>
         </div>
-      )}
+      </div>
+
+      <div className="mt-6 flex justify-end gap-2">
+        <button
+          className="px-4 py-2 rounded bg-gray-700 text-white"
+          onClick={() => setShowGlobalSettings(false)}
+        >
+          Close
+        </button>
+      </div>
     </div>
-  );
-}
+  </div>
+)}
