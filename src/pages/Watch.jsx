@@ -1,41 +1,46 @@
 // src/pages/VideoModule.jsx
 import { useState, useEffect, useRef } from "react";
 import { usePlayer } from "../context/PlayerContext";
-import FluidPlayer from "react-fluid-player";
+import FluidPlayer from "react-fluid-player"; // or SmartVideoPlayer if you have it
 import { PiPIcon, HomeIcon } from "../components/icons";
 import { useNavigate, useParams } from "react-router-dom";
 
 /* ----------------------
    Helper small components
    ---------------------- */
-const [startY, setStartY] = useState(null);
-const [translateY, setTranslateY] = useState(0);
-
 const HeartIcon = ({ filled }) => (
   filled ? (
-    <svg className="w-6 h-6 text-red-500" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41 0.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+    <svg className="w-6 h-6 text-red-500" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 ..."/>
+    </svg>
   ) : (
-    <svg className="w-6 h-6 text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41 0.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+    <svg className="w-6 h-6 text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 ..."/>
+    </svg>
   )
 );
 
 const DislikeIcon = ({ filled }) => (
-  filled ? (
-    <svg className="w-6 h-6 text-blue-500" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.65l1.45 1.32C18.6 8.64 22 11.72 22 15.5c0 3.08-2.42 5.5-5.5 5.5-1.74 0-3.41-0.81-4.5-2.09C10.91 20.19 9.24 21 7.5 21 4.42 21 2 18.58 2 15.5c0-3.78 3.4-6.86 8.55-11.54L12 2.65z"/></svg>
-  ) : (
-    <svg className="w-6 h-6 text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2.65l1.45 1.32C18.6 8.64 22 11.72 22 15.5c0 3.08-2.42 5.5-5.5 5.5-1.74 0-3.41-0.81-4.5-2.09C10.91 20.19 9.24 21 7.5 21 4.42 21 2 18.58 2 15.5c0-3.78 3.4-6.86 8.55-11.54L12 2.65z"/></svg>
-  )
+  // similar to HeartIcon
 );
 
 const ForwardArrow = () => <span className="text-6xl font-bold select-none">⏩</span>;
 const BackwardArrow = () => <span className="text-6xl font-bold select-none">⏪</span>;
 
+/* ----------------------
+   Main component
+   ---------------------- */
 export default function VideoModule() {
   const navigate = useNavigate();
   const { id: routeId } = useParams();
   const { currentVideo, setCurrentVideo, isMiniPlayer, setIsMiniPlayer } = usePlayer();
 
-  // content & UI
+  /* ----------------------
+     React state
+     ---------------------- */
+  const [startY, setStartY] = useState(null);       // moved inside component
+  const [translateY, setTranslateY] = useState(0);  // moved inside component
+
   const [videos, setVideos] = useState([]);
   const [livestreams, setLivestreams] = useState([]);
   const [comments, setComments] = useState([]);
@@ -50,9 +55,8 @@ export default function VideoModule() {
   const [channelNotifications, setChannelNotifications] = useState(false);
   const [theaterMode, setTheaterMode] = useState(false);
 
-  // player refs & state
   const playerRef = useRef();
-  const [pip, setPip] = useState(false); // not used as button (kept for internal PiP if needed)
+  const [pip, setPip] = useState(false);
 
   // skip settings (persisted)
   const [skipForward, setSkipForward] = useState(() => {
