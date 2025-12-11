@@ -1039,3 +1039,6 @@ export default function VideoModule() {
     </div>
   </div>
 )}
+
+</div> 
+);
