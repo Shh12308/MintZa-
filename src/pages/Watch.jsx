@@ -732,24 +732,12 @@ export default function VideoModule() {
             {/* Animated container: when mini, scale down & translate (visual effect before actual mini) */}
             <div className={`transition-all duration-300 ${isMiniPlayer ? "transform scale-95 opacity-90" : "transform scale-100"}`}>
               {/* FluildPlayer — prefer quality source if selected */}
-              <SmartVideoPlayer
+              <FluidPlayer
   ref={playerRef}
   src={(currentVideo?.qualitySources && currentVideo.qualitySources[quality]) || currentVideo?.src}
   autoplay
   controls
   className={`w-full ${theaterMode ? "max-h-[75vh]" : "max-h-[70vh]"} rounded-lg`}
-  ads={{
-    adSchedule: (() => {
-      const duration = currentVideo?.duration || 300;
-      const schedule = [];
-      schedule.push({ time: 0, adTagUrl: adTags[Math.floor(Math.random() * adTags.length)] });
-      for (let t = 30; t < duration; t += 30)
-        schedule.push({ time: t, adTagUrl: adTags[Math.floor(Math.random() * adTags.length)] });
-      schedule.push({ time: duration, adTagUrl: adTags[Math.floor(Math.random() * adTags.length)] });
-      return schedule;
-    })()
-  }}
-  onReady={(v) => (playerRef.current = v)}
 />
 
               {/* overlay controls */}
