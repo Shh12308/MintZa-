@@ -10,28 +10,79 @@ import { useNavigate, useParams } from "react-router-dom";
    ---------------------- */
 const HeartIcon = ({ filled }) => (
   filled ? (
-    <svg className="w-6 h-6 text-red-500" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 ..."/>
+    <svg
+      className="w-6 h-6 text-red-500"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+    >
+      <path d="
+        M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 
+        2 5.42 4.42 3 7.5 3 
+        c1.74 0 3.41 0.81 4.5 2.09 
+        C13.09 3.81 14.76 3 16.5 3 
+        c3.08 0 5.5 2.42 5.5 5.5 
+        c0 3.78-3.4 6.86-8.55 11.54L12 21.35z
+      " />
     </svg>
   ) : (
-    <svg className="w-6 h-6 text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 ..."/>
+    <svg
+      className="w-6 h-6 text-gray-300"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <path d="
+        M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 
+        2 5.42 4.42 3 7.5 3 
+        c1.74 0 3.41 0.81 4.5 2.09 
+        C13.09 3.81 14.76 3 16.5 3 
+        c3.08 0 5.5 2.42 5.5 5.5 
+        c0 3.78-3.4 6.86-8.55 11.54L12 21.35z
+      " />
     </svg>
   )
 );
 
+/* -------------------------
+   Dislike (Thumb Down)
+-------------------------- */
 const DislikeIcon = ({ filled }) => (
   filled ? (
-    <svg className="w-6 h-6 text-blue-400" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M2 12h4v10H2V12zm20-1c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32
-      c0-.41-.17-.79-.44-1.06L13.17 2 7.59 7.59C7.22 7.95 7 8.45 7 
-      9v10c0 1.1.9 2 2 2h7c.82 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-1z"/>
+    <svg
+      className="w-6 h-6 text-blue-400"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+    >
+      <path d="
+        M2 12h4v10H2V12zm20-1
+        c0-1.1-.9-2-2-2h-6.31
+        l.95-4.57.03-.32
+        c0-.41-.17-.79-.44-1.06L13.17 2 
+        7.59 7.59C7.22 7.95 7 8.45 7 9v10 
+        c0 1.1.9 2 2 2h7 
+        c.82 0 1.54-.5 1.84-1.22l3.02-7.05
+        c.09-.23.14-.47.14-.73v-1z
+      " />
     </svg>
   ) : (
-    <svg className="w-6 h-6 text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M2 12h4v10H2V12zm20-1c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32
-      c0-.41-.17-.79-.44-1.06L13.17 2 7.59 7.59C7.22 7.95 7 8.45 7 
-      9v10c0 1.1.9 2 2 2h7c.82 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-1z"/>
+    <svg
+      className="w-6 h-6 text-gray-300"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <path d="
+        M2 12h4v10H2V12zm20-1
+        c0-1.1-.9-2-2-2h-6.31
+        l.95-4.57.03-.32
+        c0-.41-.17-.79-.44-1.06L13.17 2 
+        7.59 7.59C7.22 7.95 7 8.45 7 9v10 
+        c0 1.1.9 2 2 2h7 
+        c.82 0 1.54-.5 1.84-1.22l3.02-7.05
+        c.09-.23.14-.47.14-.73v-1z
+      " />
     </svg>
   )
 );
