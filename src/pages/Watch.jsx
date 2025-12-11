@@ -21,7 +21,7 @@ const HeartIcon = ({ filled }) => (
 );
 
 const DislikeIcon = ({ filled }) => (
-  // similar to HeartIcon
+  )
 );
 
 const ForwardArrow = () => <span className="text-6xl font-bold select-none">⏩</span>;
