@@ -1,17 +1,10 @@
 import { useEffect, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
 
-// Supabase Client
-const supabase = createClient(
-  process.env.REACT_APP_SUPABASE_URL,
-  process.env.REACT_APP_SUPABASE_ANON_KEY
-);
-
-// Backend URL (Node/Express API or Vercel Functions)
+// Your backend API base (Node/Express)
 const API_BASE =
   process.env.REACT_APP_API_BASE || "https://your-backend-url.com";
 
-// Sample gifts/coins
+// SAMPLE GIFTS
 const giftsData = [
   {
     category: "Coins",
@@ -30,20 +23,21 @@ const giftsData = [
   },
 ];
 
-// Subscription tiers
+// SUBSCRIPTION TIERS
 const subTiers = [
   { id: "tier1", name: "Tier 1 - $5", priceId: "price_sub_5" },
   { id: "tier2", name: "Tier 2 - $10", priceId: "price_sub_10" },
   { id: "tier3", name: "Tier 3 - $25", priceId: "price_sub_25" },
 ];
 
-// Get Supabase token helper
-async function getToken() {
-  const { data } = await supabase.auth.getSession();
-  return data?.session?.access_token || null;
+// Get JWT token from backend login
+function getToken() {
+  return localStorage.getItem("token") || null;
 }
 
-// Store Item Component
+// ─────────────────────────────────────
+//   STORE ITEM
+// ─────────────────────────────────────
 function StoreItem({ item, onBuy }) {
   return (
     <div className="min-w-[160px] bg-gray-800 border-2 border-gray-700 rounded-xl p-4 text-center flex-shrink-0 hover:scale-105 transition cursor-pointer">
@@ -59,11 +53,15 @@ function StoreItem({ item, onBuy }) {
   );
 }
 
-// Section Component
+// ─────────────────────────────────────
+//   STORE SECTION
+// ─────────────────────────────────────
 function StoreSection({ section, onBuy }) {
   return (
     <div className="mb-10">
-      <h2 className="text-xl font-bold text-yellow-400 mb-4">{section.category}</h2>
+      <h2 className="text-xl font-bold text-yellow-400 mb-4">
+        {section.category}
+      </h2>
       <div className="flex overflow-x-auto gap-4 pb-2">
         {section.items.map((item) => (
           <StoreItem key={item.id} item={item} onBuy={onBuy} />
@@ -73,7 +71,9 @@ function StoreSection({ section, onBuy }) {
   );
 }
 
-// Subscription gifting
+// ─────────────────────────────────────
+//   GIFT SUBSCRIPTION
+// ─────────────────────────────────────
 function GiftSub({ onGift }) {
   const [selectedTier, setSelectedTier] = useState(subTiers[0].id);
   const [loading, setLoading] = useState(false);
@@ -82,7 +82,7 @@ function GiftSub({ onGift }) {
     setLoading(true);
 
     try {
-      const token = await getToken();
+      const token = getToken();
       const tier = subTiers.find((t) => t.id === selectedTier);
 
       const res = await fetch(`${API_BASE}/create-subscription-session`, {
@@ -95,7 +95,6 @@ function GiftSub({ onGift }) {
       });
 
       const data = await res.json();
-
       if (data.url) window.location.href = data.url;
       else alert("Failed to create subscription session.");
     } catch (err) {
@@ -109,7 +108,9 @@ function GiftSub({ onGift }) {
 
   return (
     <div className="bg-gray-800 p-4 rounded-lg max-w-md mx-auto mb-10">
-      <h3 className="text-xl font-bold text-yellow-400 mb-3">Gift a Subscription</h3>
+      <h3 className="text-xl font-bold text-yellow-400 mb-3">
+        Gift a Subscription
+      </h3>
 
       {subTiers.map((tier) => (
         <label
@@ -143,18 +144,19 @@ function GiftSub({ onGift }) {
   );
 }
 
-// Main page
+// ─────────────────────────────────────
+//   MAIN SHOP PAGE
+// ─────────────────────────────────────
 export default function ShopPage() {
   const [balance, setBalance] = useState(null);
 
   const loadBalance = async () => {
     try {
-      const token = await getToken();
+      const token = getToken();
 
       const res = await fetch(`${API_BASE}/wallet/balance`, {
-        method: "POST",
+        method: "GET",
         headers: {
-          "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
       });
@@ -172,7 +174,7 @@ export default function ShopPage() {
 
   const handleBuyItem = async (item) => {
     try {
-      const token = await getToken();
+      const token = getToken();
 
       const res = await fetch(`${API_BASE}/create-checkout-session`, {
         method: "POST",
@@ -206,7 +208,6 @@ export default function ShopPage() {
         {balance === null ? "Loading balance..." : `Balance: ${balance} coins`}
       </div>
 
-      {/* Coins & Gifts */}
       {giftsData.map((section) => (
         <StoreSection
           key={section.category}
@@ -215,7 +216,6 @@ export default function ShopPage() {
         />
       ))}
 
-      {/* Subscription gifting */}
       <GiftSub onGift={loadBalance} />
     </div>
   );
