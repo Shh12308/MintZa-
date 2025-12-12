@@ -90,21 +90,21 @@ const [showFollowingModal, setShowFollowingModal] = useState(false);
 </div>
 
         {/* FOLLOW / EDIT BUTTON */}
-        <div className="mt-4 flex gap-3">
-          {currentUser?.id === profile.id ? (
-            <button
-              onClick={() => setShowEditProfile(true)}
-              className="bg-white text-black px-4 py-1 rounded font-semibold"
-            >
-              Edit Profile
-            </button>
-          ) : (
-            <button className="bg-white text-black px-4 py-1 rounded font-semibold">
-              Follow
-            </button>
-          )}
-        </div>
-      </div>
+<div className="mt-4 flex gap-3">
+  {currentUser?.id === profile.id ? (
+    <button
+      onClick={() => setShowEditProfile(true)}
+      className="bg-white text-black px-4 py-1 rounded font-semibold"
+    >
+      Edit Profile
+    </button>
+  ) : (
+    <button className="bg-white text-black px-4 py-1 rounded font-semibold">
+      Follow
+    </button>
+  )}
+</div>
+</div> {/* <-- Close the flex-col div here */}
 
       {/* TABS */}
       <div className="flex justify-center mt-6 border-b border-gray-700">
@@ -245,7 +245,7 @@ const [showFollowingModal, setShowFollowingModal] = useState(false);
               Close
             </button>
           </div>
-        </div>
+        </div> 
       )}
     </div>
   );
