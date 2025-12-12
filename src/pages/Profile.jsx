@@ -6,6 +6,12 @@ export default function ProfilePage() {
   const { username } = useParams();
   const { currentUser, accounts, switchAccount, addAccount } = useContext(UserContext);
 
+  const [followers, setFollowers] = useState([]);
+const [following, setFollowing] = useState([]);
+
+const [showFollowersModal, setShowFollowersModal] = useState(false);
+const [showFollowingModal, setShowFollowingModal] = useState(false);
+  
   const [profile, setProfile] = useState(null);
   const [activeTab, setActiveTab] = useState("videos");
   const [showAccountModal, setShowAccountModal] = useState(false);
@@ -25,6 +31,8 @@ export default function ProfilePage() {
       setVideos(data.videos || []);
       setShorts(data.shorts || []);
       setMusic(data.music || []);
+      setFollowers(data.followers || []);
+      setFollowing(data.following || []);
     };
     fetchProfile();
 
@@ -66,11 +74,20 @@ export default function ProfilePage() {
 
             {/* COUNTS */}
             <div className="flex gap-4 mt-2 text-sm">
-              <span><b>{profile.followersCount || 0}</b> Followers</span>
-              <span><b>{profile.followingCount || 0}</b> Following</span>
-            </div>
-          </div>
-        </div>
+  <span
+    className="cursor-pointer hover:underline"
+    onClick={() => setShowFollowersModal(true)}
+  >
+    <b>{profile.followersCount || 0}</b> Followers
+  </span>
+
+  <span
+    className="cursor-pointer hover:underline"
+    onClick={() => setShowFollowingModal(true)}
+  >
+    <b>{profile.followingCount || 0}</b> Following
+  </span>
+</div>
 
         {/* FOLLOW / EDIT BUTTON */}
         <div className="mt-4 flex gap-3">
@@ -161,6 +178,58 @@ export default function ProfilePage() {
           </div>
         </div>
       )}
+
+      {/* FOLLOWERS MODAL */}
+{showFollowersModal && (
+  <div className="fixed inset-0 bg-black bg-opacity-60 flex justify-center items-center z-50">
+    <div className="bg-gray-900 w-80 p-5 rounded-lg">
+      <h2 className="text-center text-lg font-bold mb-4">Followers</h2>
+
+      {followers.map((f) => (
+        <div key={f.id} className="flex items-center gap-3 p-2 hover:bg-gray-800 rounded cursor-pointer">
+          <img src={f.profilePicture} className="w-10 h-10 rounded-full" />
+          <div>
+            <div className="font-semibold">@{f.username}</div>
+            <div className="text-gray-400 text-xs">{f.displayName}</div>
+          </div>
+        </div>
+      ))}
+
+      <button
+        onClick={() => setShowFollowersModal(false)}
+        className="text-gray-400 mt-4 w-full text-center"
+      >
+        Close
+      </button>
+    </div>
+  </div>
+)}
+
+{/* FOLLOWING MODAL */}
+{showFollowingModal && (
+  <div className="fixed inset-0 bg-black bg-opacity-60 flex justify-center items-center z-50">
+    <div className="bg-gray-900 w-80 p-5 rounded-lg">
+      <h2 className="text-center text-lg font-bold mb-4">Following</h2>
+
+      {following.map((f) => (
+        <div key={f.id} className="flex items-center gap-3 p-2 hover:bg-gray-800 rounded cursor-pointer">
+          <img src={f.profilePicture} className="w-10 h-10 rounded-full" />
+          <div>
+            <div className="font-semibold">@{f.username}</div>
+            <div className="text-gray-400 text-xs">{f.displayName}</div>
+          </div>
+        </div>
+      ))}
+
+      <button
+        onClick={() => setShowFollowingModal(false)}
+        className="text-gray-400 mt-4 w-full text-center"
+      >
+        Close
+      </button>
+    </div>
+  </div>
+)}
 
       {/* EDIT PROFILE MODAL */}
       {showEditProfile && (
