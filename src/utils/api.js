@@ -78,12 +78,3 @@ async function fetchWithProgress(url, opts = {}, onProgress) {
     xhr.send(opts.body);
   });
 }
-
-// ✅ DEFAULT EXPORT so your imports work
-const api = {
-  uploadMedia,
-  sendMessage,
-  fetchTenorGifs,
-};
-
-export default api;
