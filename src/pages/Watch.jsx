@@ -199,32 +199,29 @@ export default function VideoModule() {
      - store helpers in shakaApiRef
      - attach events (ended/play/pause/timeupdate)
   ----------------------*/
-  useEffect(() => {
-    // attach listeners to <video> element when available
-    const video = videoElRef.current;
-    if (!video) return;
+useEffect(() => {
+  const video = videoElRef.current;
+  if (!video) return;
 
-    const onPlay = () => {
-      // start view timer handled elsewhere if wanted
-    };
-    const onEnded = () => {
-      // auto-next
-      const idx = videos.findIndex(v => String(v.id) === String(currentVideo?.id));
-      const next = videos[idx + 1];
-      if (next) {
-        setCurrentVideo(next);
-        navigate(`/watch/${next.id}`);
-      }
-    };
+  const onPlay = () => {};
+  const onEnded = () => {
+    const idx = videos.findIndex(v => String(v.id) === String(currentVideo?.id));
+    const next = videos[idx + 1];
+    if (next) {
+      setCurrentVideo(next);
+      navigate(`/watch/${next.id}`);
+    }
+  };
 
-    video.addEventListener("play", onPlay);
-    video.addEventListener("ended", onEnded);
+  video.addEventListener("play", onPlay);
+  video.addEventListener("ended", onEnded);
 
-    return () => {
-      video.removeEventListener("play", onPlay);
-      video.removeEventListener("ended", onEnded);
-    };
-  }, [videoElRef.current, videos, currentVideo, navigate, setCurrentVideo]);
+  return () => {
+    video.removeEventListener("play", onPlay);
+    video.removeEventListener("ended", onEnded);
+  };
+}, [videos, currentVideo, navigate, setCurrentVideo]); // removed videoElRef.current
+   
 
   /* ----------------------
      onPlayerReady: called by ShakaVideo with helpers
