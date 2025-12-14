@@ -56,7 +56,7 @@
     <script>
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", function () {
-          navigator.serviceWorker.register("/service-worker.js")
+          navigator.serviceWorker.register("/sw.js")
             .then(() => console.log("Service Worker registered"))
             .catch((err) => console.warn("SW registration failed", err));
         });
