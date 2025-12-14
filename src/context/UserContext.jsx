@@ -1,6 +1,6 @@
 // src/context/UserContext.jsx
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { api } from "../utils/api";
+import { BACKEND } from "../utils/api";
 
 const UserContext = createContext(null);
 export const useUser = () => useContext(UserContext);
