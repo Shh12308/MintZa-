@@ -36,28 +36,27 @@ export default function SettingsPage() {
     document.body.appendChild(script);
   }, []);
 
-  // Load logged-in user
-  useEffect(() => {
-    const loadUser = async () => {
-      const token = localStorage.getItem("token");
-      if (!token) return navigate("/login");
+ useEffect(() => {
+  const loadUser = async () => {
+    const token = localStorage.getItem("token");
+    if (!token) return navigate("/login");
 
-      const res = await fetch(`${BACKEND}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
-      const data = await res.json();
-      if (!data.user) return navigate("/login");
+    const res = await fetch(`${BACKEND}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
+    const data = await res.json();
+    if (!data.user) return navigate("/login");
 
-      setUser(data.user);
-      setUsername(data.user.username);
-      setEmail(data.user.email);
-      setPhone(data.user.phone || "");
-      setPrivateAcc(data.user.private || false);
-      setNotifEnabled(data.user.notifications || true);
-      setRole(data.user.role || "normal");
-      setCoverPhoto(data.user.coverPhoto || null);
-      setProfilePic(data.user.profilePic || null);
-    };
-    loadUser();
-  }, []);
+    setUser(data.user);
+    setUsername(data.user.username);
+    setEmail(data.user.email);
+    setPhone(data.user.phone || "");
+    setPrivateAcc(data.user.private || false);
+    setNotifEnabled(data.user.notifications || true);
+    setRole(data.user.role || "normal");
+    setCoverPhoto(data.user.coverPhoto || null);
+    setProfilePic(data.user.profilePic || null);
+  };
+  loadUser();
+}, [BACKEND, navigate]);
 
   const sendNotification = (msg) => {
     setNotifMessage(msg);
