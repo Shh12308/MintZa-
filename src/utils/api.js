@@ -1,10 +1,13 @@
-const BACKEND = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
+// Backend URL (used by API and Socket)
+export const BACKEND = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
 
+// Helper to attach auth headers if a token exists
 function authHeaders() {
   const token = localStorage.getItem("token");
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+// Upload media with optional progress callback
 export async function uploadMedia(formData, onProgress) {
   const url = `${BACKEND}/api/media/upload`;
   return fetchWithProgress(
@@ -20,17 +23,20 @@ export async function uploadMedia(formData, onProgress) {
   );
 }
 
+// Send a message
 export async function sendMessage(body) {
-  return fetch(`${BACKEND}/api/messages/send`, {
+  const res = await fetch(`${BACKEND}/api/messages/send`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       ...authHeaders(),
     },
     body: JSON.stringify(body),
-  }).then((r) => r.json());
+  });
+  return res.json();
 }
 
+// Fetch GIFs from Tenor
 export async function fetchTenorGifs(q, limit = 20, key) {
   const apiKey = key || import.meta.env.VITE_TENOR_KEY;
   if (!apiKey) return { results: [] };
@@ -41,10 +47,11 @@ export async function fetchTenorGifs(q, limit = 20, key) {
   return res.json();
 }
 
+// Internal helper for uploads with progress
 async function fetchWithProgress(url, opts = {}, onProgress) {
   if (!onProgress) {
-    const r = await fetch(url, opts);
-    return r.json();
+    const res = await fetch(url, opts);
+    return res.json();
   }
 
   return new Promise((resolve, reject) => {
