@@ -5,11 +5,15 @@ export default function LoginPage() {
 
   const [status, setStatus] = useState("");
   const [showAppeal, setShowAppeal] = useState(false);
+  const [showForgot, setShowForgot] = useState(false);
 
   const [appealEmail, setAppealEmail] = useState("");
   const [appealPhone, setAppealPhone] = useState("");
   const [appealReason, setAppealReason] = useState("");
   const [appealStatus, setAppealStatus] = useState("");
+
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotStatus, setForgotStatus] = useState("");
 
   // GET DEVICE ID (local fingerprint fallback)
   const getDeviceId = () => {
@@ -21,6 +25,9 @@ export default function LoginPage() {
     return id;
   };
 
+  // -----------------------------
+  // Login
+  // -----------------------------
   const handleLogin = async (e) => {
     e.preventDefault();
 
@@ -76,6 +83,9 @@ export default function LoginPage() {
     }
   };
 
+  // -----------------------------
+  // OAuth Login
+  // -----------------------------
   const loginWithProvider = (provider) => {
     const device_id = getDeviceId();
     setStatus(`Redirecting to ${provider}...`);
@@ -86,7 +96,9 @@ export default function LoginPage() {
     localStorage.setItem("activeAccount", JSON.stringify(user));
   };
 
-  // 📩 Submit ban appeal
+  // -----------------------------
+  // Ban Appeal
+  // -----------------------------
   const submitAppeal = async () => {
     setAppealStatus("Submitting appeal...");
 
@@ -107,6 +119,33 @@ export default function LoginPage() {
       setAppealStatus("❌ " + data.error);
     } else {
       setAppealStatus("✅ Appeal submitted — allow 1–5 days for review.");
+    }
+  };
+
+  // -----------------------------
+  // Forgot Password
+  // -----------------------------
+  const submitForgotPassword = async () => {
+    if (!forgotEmail) return setForgotStatus("❌ Please enter your email");
+
+    setForgotStatus("Sending reset link...");
+
+    try {
+      const res = await fetch(`${API_BASE}/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: forgotEmail }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setForgotStatus("❌ " + (data.error || "Failed to send"));
+      } else {
+        setForgotStatus("✅ Reset link sent! Check your email.");
+      }
+    } catch (err) {
+      setForgotStatus("❌ Network error");
     }
   };
 
@@ -157,6 +196,17 @@ export default function LoginPage() {
           <input required type="password" name="password" placeholder="Password" style={input} />
           <button type="submit" style={submitBtn}>Log In</button>
         </form>
+
+        {/* Forgot Password Link */}
+        <p style={{ marginTop: "10px" }}>
+          <a
+            href="#"
+            onClick={(e) => { e.preventDefault(); setShowForgot(true); }}
+            style={{ color: "#facc15" }}
+          >
+            Forgot Password?
+          </a>
+        </p>
       </div>
 
       {/* 🚨 Appeal Modal */}
@@ -169,6 +219,25 @@ export default function LoginPage() {
             <textarea placeholder="Explain what happened" value={appealReason} onChange={(e) => setAppealReason(e.target.value)} style={{ ...input, height: "80px" }} />
             <button onClick={submitAppeal} style={submitBtn}>Submit Appeal</button>
             <p style={{ marginTop: "10px" }}>{appealStatus}</p>
+            <button onClick={() => setShowAppeal(false)} style={{ ...submitBtn, marginTop: "10px", background: "#555" }}>Close</button>
+          </div>
+        </div>
+      )}
+
+      {/* 🔑 Forgot Password Modal */}
+      {showForgot && (
+        <div style={modalOverlay}>
+          <div style={modalBox}>
+            <h2 style={{ color: "#facc15" }}>Reset Password</h2>
+            <input
+              placeholder="Enter your account email"
+              value={forgotEmail}
+              onChange={(e) => setForgotEmail(e.target.value)}
+              style={input}
+            />
+            <button onClick={submitForgotPassword} style={submitBtn}>Send Reset Link</button>
+            <p style={{ marginTop: "10px" }}>{forgotStatus}</p>
+            <button onClick={() => setShowForgot(false)} style={{ ...submitBtn, marginTop: "10px", background: "#555" }}>Close</button>
           </div>
         </div>
       )}
@@ -176,7 +245,9 @@ export default function LoginPage() {
   );
 }
 
+// -----------------------------
 // Styles
+// -----------------------------
 const oauthBtn = {
   width: "100%",
   padding: "12px",
