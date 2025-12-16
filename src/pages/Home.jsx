@@ -3,61 +3,61 @@ import { useState, useEffect } from "react";
 import { HomeIcon } from "../components/icons";
 import { Link } from "react-router-dom";
 
+/* ---------- TEST DATA (outside component) ---------- */
+const testVideos = [
+  {
+    id: 1,
+    title: "Test Video 1",
+    thumbnail: "/test1.jpg",
+    userId: 101,
+    username: "alice",
+    displayName: "Alice Smith",
+    userProfilePic: "/profile1.jpg",
+    views: 1200,
+  },
+  {
+    id: 2,
+    title: "Test Video 2",
+    thumbnail: "/test2.jpg",
+    userId: 102,
+    username: "bob",
+    displayName: "Bob Jones",
+    userProfilePic: "/profile2.jpg",
+    views: 450,
+  },
+];
+
+const testUsers = [
+  {
+    id: 101,
+    username: "alice",
+    displayName: "Alice Smith",
+    profilePic: "/profile1.jpg",
+  },
+  {
+    id: 102,
+    username: "bob",
+    displayName: "Bob Jones",
+    profilePic: "/profile2.jpg",
+  },
+];
+
+/* ---------- HOME COMPONENT ---------- */
 export default function Home() {
   const [videos, setVideos] = useState([]);
   const [search, setSearch] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Test data (so UI shows immediately)
-  const testVideos = [
-    {
-      id: 1,
-      title: "Test Video 1",
-      thumbnail: "/test1.jpg",
-      userId: 101,
-      username: "alice",
-      displayName: "Alice Smith",
-      userProfilePic: "/profile1.jpg",
-      views: 1200,
-    },
-    {
-      id: 2,
-      title: "Test Video 2",
-      thumbnail: "/test2.jpg",
-      userId: 102,
-      username: "bob",
-      displayName: "Bob Jones",
-      userProfilePic: "/profile2.jpg",
-      views: 450,
-    },
-  ];
-
-  const testUsers = [
-    {
-      id: 101,
-      username: "alice",
-      displayName: "Alice Smith",
-      profilePic: "/profile1.jpg",
-    },
-    {
-      id: 102,
-      username: "bob",
-      displayName: "Bob Jones",
-      profilePic: "/profile2.jpg",
-    },
-  ];
-
   // Load videos (simulated)
   useEffect(() => {
-    // Replace this with fetch from backend if needed
     setTimeout(() => {
       setVideos(testVideos);
       setLoading(false);
     }, 300);
-  }, []);
+  }, []); // ✅ no ESLint warning now
 
-  // Handle search (local search for now)
+  // Handle search
   const handleSearch = (e) => {
     const query = e.target.value;
     setSearch(query);
@@ -67,7 +67,6 @@ export default function Home() {
       return;
     }
 
-    // Simple filter for demo
     const videoResults = testVideos.filter((v) =>
       v.title.toLowerCase().includes(query.toLowerCase())
     );
@@ -75,7 +74,10 @@ export default function Home() {
       u.displayName.toLowerCase().includes(query.toLowerCase())
     );
 
-    setSearchResults([...videoResults.map(v => ({...v, type: "video"})), ...userResults.map(u => ({...u, type: "user"}))]);
+    setSearchResults([
+      ...videoResults.map((v) => ({ ...v, type: "video" })),
+      ...userResults.map((u) => ({ ...u, type: "user" })),
+    ]);
   };
 
   if (loading) {
