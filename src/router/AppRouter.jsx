@@ -1,20 +1,18 @@
-import React from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import CurrentPageLogger from "./components/CurrentPageLogger";
 
-// Pages
-import HomePage from "../pages/HomePage";
-import VideoModule from "../pages/VideoModule";
-import LoginPage from "../pages/LoginPage";
-import NotFound from "../pages/NotFound";
+import Home from "./pages/Home";
+import Login from "./pages/Login";
+import Watch from "./pages/Watch";
 
-export default function AppRouter() {
+export default function App() {
   return (
     <Router>
+      <CurrentPageLogger /> {/* only logs, does NOT render UI */}
       <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/Signup" element={<Profile />} />
-        <Route path="/Dashbaord" element={<Dashboard />} />
-        <Route path="*" element={<NotFound />} />
+        <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/watch/:id" element={<Watch />} />
       </Routes>
     </Router>
   );
