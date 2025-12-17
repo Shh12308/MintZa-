@@ -23,6 +23,7 @@ export default function WatchStreamViewer() {
   const [showSub, setShowSub] = useState(false);
   const [floatingReactions, setFloatingReactions] = useState([]);
   const [topGifters, setTopGifters] = useState([]);
+  const [joinRequested, setJoinRequested] = useState(false); // New: track if viewer requested join
 
   const gifts = [
     { name: "Rose", price: 10, type: "rose", sound: "/sounds/rose.mp3" },
@@ -64,6 +65,10 @@ export default function WatchStreamViewer() {
       );
     });
     socket.on("top-gifters", setTopGifters);
+
+    // If streamer accepts join, reset joinRequested
+    socket.on("join-accepted", () => setJoinRequested(false));
+    socket.on("join-rejected", () => setJoinRequested(false));
 
     return () => socket.off();
   }, [id]);
@@ -134,6 +139,12 @@ export default function WatchStreamViewer() {
     });
     const data = await res.json();
     if (data.url) window.location.href = data.url;
+  };
+
+  // ────────────── Request to Join ──────────────
+  const requestToJoin = () => {
+    socket.emit("join-request", { streamId: id });
+    setJoinRequested(true);
   };
 
   if (!stream) return <p className="p-5">Loading...</p>;
@@ -216,6 +227,15 @@ export default function WatchStreamViewer() {
           <button onClick={donate} className="w-full bg-green-500 p-2 rounded">💸 Donate</button>
           <button onClick={() => setShowSub(true)} className="w-full bg-purple-600 p-2 rounded">⭐ Gift Subscription</button>
         </div>
+
+        {/* Request to Join */}
+        <button
+          disabled={joinRequested}
+          onClick={requestToJoin}
+          className={`mt-3 w-full p-2 rounded ${joinRequested ? "bg-gray-700" : "bg-blue-500"}`}
+        >
+          {joinRequested ? "Requested to Join" : "🙋 Request to Join"}
+        </button>
 
         {/* Top Gifters */}
         <div className="bg-gray-900 rounded p-3 mt-4">
