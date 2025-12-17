@@ -1,199 +1,193 @@
+// src/pages/StreamerDashboard.jsx
 import { useState, useEffect } from "react";
+import { createClient, AgoraVideoPlayer } from "agora-rtc-react";
+import { API_BASE } from "../utils/api";
+import { getToken } from "../utils/auth";
+import { socket } from "../utils/socket";
+import GiftAnimation from "../components/GiftAnimation";
 
-export default function StartStream() {
-  const [title, setTitle] = useState("");
-  const [thumbnailFile, setThumbnailFile] = useState(null);
-  const [category, setCategory] = useState("general");
-  const [tags, setTags] = useState("");
-  const [privacy, setPrivacy] = useState("public");
-  const [delay, setDelay] = useState(0);
-  const [autoRecord, setAutoRecord] = useState(true);
-  const [agreed, setAgreed] = useState(false);
+export default function StreamerDashboard() {
+  const [streamData, setStreamData] = useState(null);
+  const [localTracks, setLocalTracks] = useState({ videoTrack: null, audioTrack: null });
+  const [joined, setJoined] = useState(false);
 
-  const [isMinor, setIsMinor] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [chat, setChat] = useState("");
+  const [viewers, setViewers] = useState(0);
+  const [giftsFlying, setGiftsFlying] = useState([]);
+  const [floatingReactions, setFloatingReactions] = useState([]);
+  const [balance, setBalance] = useState(0);
 
-  // Fetch user + check age
+  const [topGifters, setTopGifters] = useState([]);
+  const [recentDonations, setRecentDonations] = useState([]);
+
+  const gifts = [
+    { name: "Rose", price: 10, type: "rose", sound: "/sounds/rose.mp3" },
+    { name: "Rocket", price: 50, type: "rocket", sound: "/sounds/rocket.mp3" },
+    { name: "Diamond", price: 100, type: "diamond", sound: "/sounds/diamond.mp3" },
+  ];
+
+  const reactions = ["❤️", "🔥", "👏", "😂"];
+  const agoraClient = createClient({ mode: "rtc", codec: "vp8" });
+
+  // ────────────── Load stream & wallet ──────────────
   useEffect(() => {
-    const fetchUser = async () => {
-      const token = localStorage.getItem("token");
-      const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/auth/me`, {
-        headers: { Authorization: "Bearer " + token }
+    const loadStream = async () => {
+      const token = getToken();
+      const res = await fetch(`${API_BASE}/api/livestreams/current`, {
+        headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
-
-      if (res.ok) {
-        const age = calculateAge(data.user.dob);
-        setIsMinor(age < 18);
-      }
+      setStreamData(data.stream);
     };
-    fetchUser();
+
+    const loadBalance = async () => {
+      const token = getToken();
+      const res = await fetch(`${API_BASE}/wallet/balance`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      setBalance(data.balance || 0);
+    };
+
+    loadStream();
+    loadBalance();
   }, []);
 
-  function calculateAge(dob) {
-    const birth = new Date(dob);
-    const today = new Date();
-    let age = today.getFullYear() - birth.getFullYear();
-    const m = today.getMonth() - birth.getMonth();
-    if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
-    return age;
-  }
+  // ────────────── Join Agora ──────────────
+  useEffect(() => {
+    if (!streamData) return;
 
-  const startStream = async () => {
-    if (!title) return alert("Title required.");
-    if (!agreed) return alert("You must agree to the safety rules.");
-    if (isMinor) return alert("Minors are not allowed to livestream.");
+    const joinAgora = async () => {
+      const res = await fetch(`${API_BASE}/api/agora/token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` },
+        body: JSON.stringify({ channelName: streamData.stream_id }),
+      });
+      const { appId, token, uid } = await res.json();
+      await agoraClient.join(appId, streamData.stream_id, token, uid);
 
-    const token = localStorage.getItem("token");
+      const [audioTrack, videoTrack] = await Promise.all([
+        AgoraRTC.createMicrophoneAudioTrack(),
+        AgoraRTC.createCameraVideoTrack(),
+      ]);
 
-    // Upload thumbnail if provided
-    let thumbnailUrl = "";
-    if (thumbnailFile) {
-      const form = new FormData();
-      form.append("file", thumbnailFile);
-
-      const uploadRes = await fetch(
-        `${import.meta.env.VITE_BACKEND_URL}/api/upload/thumbnail`,
-        {
-          method: "POST",
-          headers: { Authorization: "Bearer " + token },
-          body: form
-        }
-      );
-      const uploadData = await uploadRes.json();
-      if (uploadRes.ok) thumbnailUrl = uploadData.url;
-    }
-
-    const payload = {
-      title,
-      category,
-      tags: tags.split(",").map((t) => t.trim()),
-      privacy,
-      delay,
-      autoRecord,
-      thumbnail: thumbnailUrl
+      setLocalTracks({ audioTrack, videoTrack });
+      await agoraClient.publish([audioTrack, videoTrack]);
+      setJoined(true);
     };
 
-    const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/livestreams/create`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + token
-      },
-      body: JSON.stringify(payload)
+    joinAgora();
+    return () => agoraClient.leave();
+  }, [streamData]);
+
+  // ────────────── Socket Events ──────────────
+  useEffect(() => {
+    if (!streamData) return;
+
+    socket.emit("join-stream", streamData.stream_id);
+
+    socket.on("chat-message", msg => setMessages(m => [...m, msg]));
+    socket.on("gift-received", gift => playGift(gift));
+    socket.on("viewer-count", setViewers);
+    socket.on("reaction", emoji => {
+      const id = Date.now();
+      setFloatingReactions(r => [...r, { emoji, id }]);
+      setTimeout(() => setFloatingReactions(r => r.filter(x => x.id !== id)), 2000);
     });
+    socket.on("top-gifters", setTopGifters);
+    socket.on("recent-donations", setRecentDonations);
 
-    const data = await res.json();
+    return () => socket.off();
+  }, [streamData]);
 
-    if (res.ok) {
-      window.location.href = `/live/${data.stream_id}`;
-    } else {
-      alert(data.error);
-    }
+  // ────────────── Chat ──────────────
+  const sendMessage = () => {
+    if (!chat.trim() || !streamData) return;
+    socket.emit("chat-message", { streamId: streamData.stream_id, text: chat });
+    setChat("");
   };
 
-  if (isMinor === null) return <p>Loading...</p>;
+  // ────────────── Gifts ──────────────
+  const playGift = gift => {
+    const audio = new Audio(gift.sound);
+    audio.volume = 0.5;
+    audio.play();
+    const id = Date.now();
+    setGiftsFlying(prev => [...prev, { ...gift, id }]);
+    setTimeout(() => setGiftsFlying(prev => prev.filter(g => g.id !== id)), 4000);
+  };
+
+  const sendGift = async gift => {
+    if (!streamData) return;
+    const res = await fetch(`${API_BASE}/gifts/send`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` },
+      body: JSON.stringify({ streamId: streamData.stream_id, giftType: gift.type, amount: gift.price }),
+    });
+    if (!res.ok) return alert("Not enough coins");
+    setBalance(b => b - gift.price);
+  };
+
+  if (!streamData) return <p>Loading...</p>;
 
   return (
-    <div className="p-5">
-      <h1 className="text-3xl font-bold mb-4">Start a Livestream</h1>
+    <div className="p-5 lg:grid lg:grid-cols-3 gap-4 bg-black text-white">
+      {/* Video */}
+      <div className="lg:col-span-2 relative w-full aspect-video bg-black">
+        {joined && localTracks.videoTrack ? (
+          <AgoraVideoPlayer videoTrack={localTracks.videoTrack} className="absolute inset-0 w-full h-full" />
+        ) : (
+          <img src={streamData.thumbnail} className="absolute inset-0 w-full h-full object-cover" />
+        )}
 
-      {isMinor && (
-        <div className="bg-red-600 text-white p-3 rounded mb-4">
-          Minors cannot start livestreams for safety reasons.
+        {giftsFlying.map(g => <GiftAnimation key={g.id} gift={g} />)}
+        {floatingReactions.map(r => (
+          <div key={r.id} className="absolute bottom-10 left-1/2 text-3xl animate-bounce">{r.emoji}</div>
+        ))}
+
+        <p className="absolute top-2 left-2 text-red-500">🔴 {viewers} watching</p>
+      </div>
+
+      {/* Chat + Actions */}
+      <div className="flex flex-col">
+        <div className="h-48 bg-gray-900 rounded p-2 overflow-y-auto">
+          {messages.map((m, i) => <p key={i}><b>{m.user}</b>: {m.text}</p>)}
         </div>
-      )}
 
-      {/* Title */}
-      <label className="block font-semibold">Stream Title</label>
-      <input
-        className="w-full p-3 border rounded mb-4"
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-      />
-
-      {/* Category */}
-      <label className="block font-semibold">Category</label>
-      <select
-        className="w-full p-3 border rounded mb-4"
-        value={category}
-        onChange={(e) => setCategory(e.target.value)}
-      >
-        <option value="general">General</option>
-        <option value="gaming">Gaming</option>
-        <option value="irl">IRL</option>
-        <option value="music">Music</option>
-        <option value="education">Education</option>
-        <option value="talkshow">Talk Show</option>
-      </select>
-
-      {/* Tags */}
-      <label className="block font-semibold">Tags (comma separated)</label>
-      <input
-        className="w-full p-3 border rounded mb-4"
-        value={tags}
-        onChange={(e) => setTags(e.target.value)}
-      />
-
-      {/* Privacy */}
-      <label className="block font-semibold">Privacy</label>
-      <select
-        className="w-full p-3 border rounded mb-4"
-        value={privacy}
-        onChange={(e) => setPrivacy(e.target.value)}
-      >
-        <option value="public">Public</option>
-        <option value="followers">Followers Only</option>
-        <option value="unlisted">Unlisted</option>
-      </select>
-
-      {/* Delay */}
-      <label className="block font-semibold">Safety Delay</label>
-      <select
-        className="w-full p-3 border rounded mb-4"
-        value={delay}
-        onChange={(e) => setDelay(Number(e.target.value))}
-      >
-        <option value={0}>No Delay</option>
-        <option value={10}>10s Delay</option>
-        <option value={30}>30s Delay</option>
-        <option value={60}>60s Delay</option>
-      </select>
-
-      {/* Auto Record */}
-      <label className="flex items-center gap-2 mb-4">
         <input
-          type="checkbox"
-          checked={autoRecord}
-          onChange={(e) => setAutoRecord(e.target.checked)}
+          value={chat}
+          onChange={e => setChat(e.target.value)}
+          onKeyDown={e => e.key === "Enter" && sendMessage()}
+          className="w-full p-2 mt-2 bg-gray-800 rounded"
+          placeholder="Say something..."
         />
-        Automatically record my livestream
-      </label>
 
-      {/* Thumbnail */}
-      <label className="block font-semibold">Thumbnail</label>
-      <input
-        type="file"
-        className="w-full p-3 border rounded mb-4"
-        onChange={(e) => setThumbnailFile(e.target.files[0])}
-      />
+        {/* Gifts */}
+        <div className="grid grid-cols-3 gap-2 mt-3">
+          {gifts.map(g => (
+            <button key={g.type} onClick={() => sendGift(g)} className="bg-pink-600 rounded p-2 text-sm">{g.name} 💰{g.price}</button>
+          ))}
+        </div>
 
-      {/* Agreement */}
-      <label className="flex items-center gap-2 mt-3 mb-4">
-        <input
-          type="checkbox"
-          checked={agreed}
-          onChange={(e) => setAgreed(e.target.checked)}
-        />
-        I agree to follow community guidelines and safety rules.
-      </label>
+        <p className="mt-2 text-yellow-400">💰 Coins: {balance}</p>
 
-      <button
-        onClick={startStream}
-        className="bg-blue-600 text-white px-6 py-3 rounded-lg font-bold mt-4"
-        disabled={isMinor}
-      >
-        Go Live
-      </button>
+        {/* Top Gifters */}
+        <div className="bg-gray-900 rounded p-3 mt-3">
+          <h3 className="font-bold mb-2">🏆 Top Gifters</h3>
+          {topGifters.length === 0 ? <p>No gifts yet.</p> : topGifters.map((g, i) => (
+            <p key={i}>{i+1}. {g.username} – {g.amount} coins</p>
+          ))}
+        </div>
+
+        {/* Recent Donations */}
+        <div className="bg-gray-900 rounded p-3 mt-3">
+          <h3 className="font-bold mb-2">💸 Recent Donations</h3>
+          {recentDonations.length === 0 ? <p>No donations yet.</p> : recentDonations.map((d, i) => (
+            <p key={i}>{d.username} – ${d.amount}</p>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
