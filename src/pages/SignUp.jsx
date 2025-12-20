@@ -2,7 +2,11 @@ import React, { useState, useEffect } from "react";
 
 export default function SignupPage() {
   const API_BASE = "https://quick-r4k5.onrender.com";
+
   const [status, setStatus] = useState("");
+
+  // VPN
+  const [vpnBlocked, setVpnBlocked] = useState(false);
 
   // Appeal Modal States
   const [showAppeal, setShowAppeal] = useState(false);
@@ -14,41 +18,60 @@ export default function SignupPage() {
   const [appealPhone, setAppealPhone] = useState("");
   const [appealReason, setAppealReason] = useState("");
 
-  // Check if user is suspended or banned on load (device identification)
+  // Initial checks: VPN → Device ban → Suspension
   useEffect(() => {
-    const checkStatus = async () => {
-      const deviceId =
-        localStorage.getItem("deviceId") ||
-        (() => {
-          const newId = crypto.randomUUID();
-          localStorage.setItem("deviceId", newId);
-          return newId;
-        })();
+    const checkAll = async () => {
+      try {
+        const deviceId =
+          localStorage.getItem("deviceId") ||
+          (() => {
+            const id = crypto.randomUUID();
+            localStorage.setItem("deviceId", id);
+            return id;
+          })();
 
-      const res = await fetch(`${API_BASE}/auth/check-device`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ deviceId }),
-      });
+        // 🔒 VPN CHECK (server-side)
+        const vpnRes = await fetch(`${API_BASE}/auth/check-vpn`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+        });
 
-      const data = await res.json();
+        const vpnData = await vpnRes.json();
 
-      if (data.banned) {
-        setStatus(`⛔ Device Banned: ${data.reason}`);
-        return;
-      }
+        if (vpnData.vpn) {
+          setVpnBlocked(true);
+          setStatus("🚫 VPN or Proxy detected. Disable it to continue.");
+          return;
+        }
 
-      if (data.suspended) {
-        setSuspendedData(data);
-        setStatus("❌ Account Suspended");
-        setShowAppeal(true);
+        // 🔐 Device ban / suspension check
+        const res = await fetch(`${API_BASE}/auth/check-device`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ deviceId }),
+        });
+
+        const data = await res.json();
+
+        if (data.banned) {
+          setStatus(`⛔ Device Banned: ${data.reason}`);
+          return;
+        }
+
+        if (data.suspended) {
+          setSuspendedData(data);
+          setStatus("❌ Account Suspended");
+          setShowAppeal(true);
+        }
+      } catch (err) {
+        setStatus("⚠️ Network error. Try again later.");
       }
     };
 
-    checkStatus();
+    checkAll();
   }, []);
 
-  // Create appeal request
+  // Appeal submission
   const submitAppeal = async () => {
     setAppealSending(true);
 
@@ -66,14 +89,22 @@ export default function SignupPage() {
     const data = await res.json();
     setAppealSending(false);
 
-    if (!res.ok) return setAppealSuccess("❌ Appeal failed, try again");
+    if (!res.ok) {
+      setAppealSuccess("❌ Appeal failed, try again");
+      return;
+    }
 
     setAppealSuccess("✅ Appeal submitted — We’ll review it soon");
     setTimeout(() => setShowAppeal(false), 1500);
   };
 
+  // Signup
   const handleSignup = async (e) => {
     e.preventDefault();
+
+    if (vpnBlocked) {
+      return setStatus("🚫 Disable VPN or Proxy to create an account.");
+    }
 
     const username = e.target.username.value.trim();
     const email = e.target.email.value.trim().toLowerCase();
@@ -88,10 +119,16 @@ export default function SignupPage() {
     const resCheck = await fetch(
       `${API_BASE}/check-user?username=${username}&email=${email}`
     );
+
     const checkData = await resCheck.json();
 
-    if (checkData.usernameExists) return setStatus("❌ Username already taken");
-    if (checkData.emailExists) return setStatus("❌ Email already registered");
+    if (checkData.usernameExists) {
+      return setStatus("❌ Username already taken");
+    }
+
+    if (checkData.emailExists) {
+      return setStatus("❌ Email already registered");
+    }
 
     setStatus("Creating account...");
 
@@ -102,13 +139,22 @@ export default function SignupPage() {
     });
 
     const data = await res.json();
-    if (!res.ok) return setStatus("❌ " + (data.error || "Signup failed"));
+
+    if (!res.ok) {
+      return setStatus("❌ " + (data.error || "Signup failed"));
+    }
 
     setStatus("✅ Account created! Redirecting...");
     setTimeout(() => (window.location.href = "/login"), 1200);
   };
 
+  // OAuth
   const oauthLogin = (provider) => {
+    if (vpnBlocked) {
+      setStatus("🚫 VPN or Proxy detected. OAuth login blocked.");
+      return;
+    }
+
     window.location.href = `${API_BASE}/auth/${provider}`;
   };
 
@@ -142,31 +188,29 @@ export default function SignupPage() {
           {status || "Choose a sign-up method"}
         </p>
 
-        <button
-          style={oauthBtn}
-          onClick={() => oauthLogin("google")}
-        >
+        <button style={oauthBtn} onClick={() => oauthLogin("google")}>
           Continue with Google
         </button>
-        <button
-          style={oauthBtn}
-          onClick={() => oauthLogin("github")}
-        >
+        <button style={oauthBtn} onClick={() => oauthLogin("github")}>
           Continue with GitHub
         </button>
-        <button
-          style={oauthBtn}
-          onClick={() => oauthLogin("discord")}
-        >
+        <button style={oauthBtn} onClick={() => oauthLogin("discord")}>
           Continue with Discord
         </button>
 
         <div style={{ margin: "20px 0", color: "#9ca3af" }}>or</div>
 
-        <form onSubmit={handleSignup} className="space-y-4">
+        <form onSubmit={handleSignup}>
           <input name="username" required placeholder="Username" style={inputStyle} />
           <input name="email" type="email" required placeholder="you@example.com" style={inputStyle} />
-          <input name="password" type="password" required minLength={8} placeholder="********" style={inputStyle} />
+          <input
+            name="password"
+            type="password"
+            required
+            minLength={8}
+            placeholder="********"
+            style={inputStyle}
+          />
 
           <button
             type="submit"
@@ -177,6 +221,7 @@ export default function SignupPage() {
               borderRadius: "12px",
               color: "#111",
               fontWeight: "600",
+              marginTop: "10px",
             }}
           >
             Sign Up
@@ -226,7 +271,9 @@ export default function SignupPage() {
               onChange={(e) => setAppealReason(e.target.value)}
             />
 
-            {appealSuccess && <p className="text-green-400 text-sm mb-3">{appealSuccess}</p>}
+            {appealSuccess && (
+              <p className="text-green-400 text-sm mb-3">{appealSuccess}</p>
+            )}
 
             <button
               onClick={submitAppeal}
@@ -263,4 +310,5 @@ const inputStyle = {
   background: "rgba(255,255,255,0.05)",
   border: "1px solid rgba(255,255,255,0.2)",
   color: "#f1f1f1",
+  marginBottom: "10px",
 };
