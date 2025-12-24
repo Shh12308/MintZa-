@@ -138,6 +138,20 @@ export default function VideoModule() {
     fetchContent();
   }, []);
 
+   // State for selected format
+const [selectedFormat, setSelectedFormat] = useState("vp9");
+
+// Auto-detect supported format
+useEffect(() => {
+  if (!currentVideo) return;
+  const videoEl = document.createElement("video");
+  if (videoEl.canPlayType("video/webm; codecs=vp9") && currentVideo.qualitySources?.vp9) {
+    setSelectedFormat("vp9");
+  } else if (currentVideo.qualitySources?.mp4) {
+    setSelectedFormat("mp4");
+  }
+}, [currentVideo]);
+   
   /* ----------------------
      Load route id -> currentVideo
   ----------------------*/
@@ -539,6 +553,32 @@ useEffect(() => {
               ))}
             </div>
           </div>
+
+           {/* Download (Premium only) */}
+{currentVideo?.isPremium && (currentVideo.qualitySources?.vp9 || currentVideo.qualitySources?.mp4) && (
+  <div className="flex items-center gap-2 mt-2">
+    <label className="text-sm text-gray-300">Download:</label>
+    <select
+      className="bg-gray-700 text-white px-2 py-1 rounded"
+      value={selectedFormat}
+      onChange={(e) => setSelectedFormat(e.target.value)}
+    >
+      {currentVideo.qualitySources?.vp9 && <option value="vp9">VP9/WebM</option>}
+      {currentVideo.qualitySources?.mp4 && <option value="mp4">MP4</option>}
+    </select>
+    <a
+      href={
+        selectedFormat === "vp9"
+          ? currentVideo.qualitySources.vp9
+          : currentVideo.qualitySources.mp4
+      }
+      download={`${currentVideo.title}.${selectedFormat === "vp9" ? "webm" : "mp4"}`}
+      className="px-3 py-1 rounded bg-green-600 text-white"
+    >
+      Download
+    </a>
+  </div>
+)}
 
           {/* Suggestions */}
           <div>
