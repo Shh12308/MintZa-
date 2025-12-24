@@ -12,6 +12,8 @@ export default function ProfilePage() {
   const { currentUser, accounts, switchAccount, addAccount } =
     useContext(UserContext);
 
+  const [reposts, setReposts] = useState([]);
+  const [pinnedReposts, setPinnedReposts] = useState([]);
   const [profile, setProfile] = useState(null);
   const [stories, setStories] = useState([]);
   const [highlights, setHighlights] = useState([]);
@@ -51,6 +53,26 @@ export default function ProfilePage() {
 
   const isOwner = currentUser?.id === profile.id;
 
+
+const sortedReposts = [...reposts].sort((a, b) => {
+  if (a.pinned && !b.pinned) return -1;
+  if (!a.pinned && b.pinned) return 1;
+  return new Date(b.createdAt) - new Date(a.createdAt);
+});
+
+  const togglePin = async (repostId) => {
+  await fetch(`${API}/api/reposts/${repostId}/pin`, { method: "POST" });
+  setReposts(prev =>
+    prev.map(r => r.id === repostId ? { ...r, pinned: !r.pinned } : r)
+  );
+};
+
+  const removeRepost = async (repostId) => {
+  await fetch(`${API}/api/reposts/${repostId}`, { method: "DELETE" });
+  setReposts(prev => prev.filter(r => r.id !== repostId));
+};
+
+  
   /* ================= STORY ACTIONS ================= */
   const openStories = (index = 0) => {
     setCurrentStoryIndex(index);
@@ -130,6 +152,10 @@ export default function ProfilePage() {
               </button>
             )}
 
+            <span>
+  <b>{reposts.length}</b> Reposts
+</span>
+
             {profile.isLive && (
               <button
                 onClick={() => navigate(`/watch/${profile.liveStreamId}`)}
@@ -160,7 +186,7 @@ export default function ProfilePage() {
 
       {/* TABS */}
       <div className="flex justify-center gap-8 mt-8 border-b border-gray-800">
-        {["videos", "shorts", "music"].map((t) => (
+        {["videos", "shorts", "repost", "music"].map((t) => (
           <button
             key={t}
             onClick={() => setActiveTab(t)}
@@ -225,6 +251,66 @@ export default function ProfilePage() {
           </div>
         </div>
       )}
+
+      <div className="grid grid-cols-3 gap-2 p-6">
+  {activeTab === "reposts" &&
+    sortedReposts.map((r) => {
+      const v = r.originalVideo;
+
+      return (
+        <div key={r.id} className="relative">
+          <img
+            src={v.thumbnail}
+            className="w-full h-32 object-cover rounded cursor-pointer"
+            onClick={() =>
+              navigate(v.type === "short" ? "/shorts" : `/watch/${v.id}`)
+            }
+          />
+
+          {/* Repost badge */}
+          <div className="absolute top-1 left-1 bg-black/70 px-2 py-1 text-xs rounded">
+            🔁 Repost
+          </div>
+
+          {/* Original creator */}
+          <div className="absolute bottom-1 left-1 text-xs bg-black/70 px-2 py-1 rounded">
+            @{v.originalUsername}
+          </div>
+
+          {/* Pin badge */}
+          {r.pinned && (
+            <div className="absolute top-1 right-1 text-xs bg-yellow-500 text-black px-2 py-1 rounded">
+              📌
+            </div>
+          )}
+
+          {/* Owner controls */}
+          {isOwner && (
+            <div className="absolute inset-0 bg-black/60 opacity-0 hover:opacity-100 flex flex-col justify-center items-center gap-2 text-xs">
+              <button
+                onClick={() => togglePin(r.id)}
+                className="bg-white text-black px-3 py-1 rounded"
+              >
+                {r.pinned ? "Unpin" : "Pin"}
+              </button>
+              <button
+                onClick={() => removeRepost(r.id)}
+                className="bg-red-600 px-3 py-1 rounded"
+              >
+                Remove
+              </button>
+            </div>
+          )}
+        </div>
+      );
+    })}
+
+  {activeTab === "reposts" && reposts.length === 0 && (
+    <div className="col-span-3 text-center text-gray-400">
+      No reposts yet
+    </div>
+  )}
+</div>
 
       {/* ================= ACCOUNT SWITCHER ================= */}
       {showAccountModal && (
