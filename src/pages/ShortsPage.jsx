@@ -129,6 +129,14 @@ export default function ShortsPage() {
     return () => ws.close();
   }, [commentModalOpen, comments]);
 
+  // Inside ShortsPage component, above return:
+const getSupportedFormat = (video) => {
+  const videoEl = document.createElement("video");
+  if (video.qualitySources?.vp9 && videoEl.canPlayType("video/webm; codecs=vp9")) return "vp9";
+  if (video.qualitySources?.mp4) return "mp4";
+  return null;
+};
+  
   // ------------------ Auto-play only current video, pause others ------------------
   useEffect(() => {
     // pause all except active
@@ -417,6 +425,25 @@ export default function ShortsPage() {
                 <Icon path={CommentPath} className="w-8 h-8" />
                 <span className="text-xs mt-1">{video.commentsCount || 0}</span>
               </button>
+
+              {/* Download button */}
+{video.isPremium && (video.qualitySources?.vp9 || video.qualitySources?.mp4) && (
+  <div className="flex flex-col items-center mt-2">
+    <select
+      className="bg-gray-700 text-white px-2 py-1 rounded mb-1"
+      value={getSupportedFormat(video)}
+      onChange={(e) => { /* optional if you want user to switch */ }}
+    >
+      {video.qualitySources?.vp9 && <option value="vp9">VP9/WebM</option>}
+      {video.qualitySources?.mp4 && <option value="mp4">MP4</option>}
+    </select>
+    <a
+      href={getSupportedFormat(video) === "vp9" ? video.qualitySources.vp9 : video.qualitySources.mp4 || video.videoUrl}
+      download={`${video.caption || video.id}.${getSupportedFormat(video) === "vp9" ? "webm" : "mp4"}`}
+      className="px-3 py-1 rounded bg-green-600 text-white text-xs"
+    >
+      Download
+    </a>
 
               {/* Repost */}
               <button aria-label="Repost" className="flex flex-col items-center" onClick={async () => {
