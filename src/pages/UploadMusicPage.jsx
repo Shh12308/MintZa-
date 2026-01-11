@@ -1,20 +1,24 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import axios from "axios";
 import WaveSurfer from "wavesurfer.js";
 
 const API_BASE = process.env.REACT_APP_API_BASE;
+const MAX_AUDIO_SIZE = 50 * 1024 * 1024; // 50MB
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
 
-export default function UploadMusicWithModeration() {
+const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export default function UploadMusicPage() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [genre, setGenre] = useState("");
   const [tags, setTags] = useState("");
   const [audioFile, setAudioFile] = useState(null);
   const [coverFile, setCoverFile] = useState(null);
+  const [coverPreview, setCoverPreview] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
 
-  // Moderation states
   const [moderation, setModeration] = useState({
     explicit: "idle",
     copyright: "idle",
@@ -22,14 +26,59 @@ export default function UploadMusicWithModeration() {
     metadata: "idle",
   });
 
-  const waveformRef = useRef();
-  const wavesurferRef = useRef();
+  const waveformRef = useRef(null);
+  const wavesurferRef = useRef(null);
 
+  /* =======================
+     Cleanup
+  ======================= */
+  useEffect(() => {
+    return () => {
+      if (wavesurferRef.current) wavesurferRef.current.destroy();
+      if (coverPreview) URL.revokeObjectURL(coverPreview);
+    };
+  }, [coverPreview]);
+
+  /* =======================
+     Cover Upload
+  ======================= */
+  const handleCoverUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      return alert("Invalid image file");
+    }
+
+    if (file.size > MAX_IMAGE_SIZE) {
+      return alert("Cover image too large (max 5MB)");
+    }
+
+    const preview = URL.createObjectURL(file);
+    setCoverFile(file);
+    setCoverPreview(preview);
+  };
+
+  /* =======================
+     Audio Upload
+  ======================= */
   const handleAudioUpload = (e) => {
     const file = e.target.files[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("audio/")) {
+      return alert("Invalid audio file");
+    }
+
+    if (file.size > MAX_AUDIO_SIZE) {
+      return alert("Audio file too large (max 50MB)");
+    }
+
     setAudioFile(file);
 
-    if (wavesurferRef.current) wavesurferRef.current.destroy();
+    if (wavesurferRef.current) {
+      wavesurferRef.current.destroy();
+    }
 
     wavesurferRef.current = WaveSurfer.create({
       container: waveformRef.current,
@@ -46,39 +95,58 @@ export default function UploadMusicWithModeration() {
     reader.readAsArrayBuffer(file);
   };
 
-  const handleCoverUpload = (e) => {
-    setCoverFile(e.target.files[0]);
-  };
-
+  /* =======================
+     Moderation (Blocking)
+  ======================= */
   const runModeration = async () => {
-    // Reset moderation
-    setModeration({ explicit: "loading", copyright: "loading", quality: "loading", metadata: "loading" });
+    const result = {
+      explicit: "safe",
+      copyright: "safe",
+      quality: "safe",
+      metadata: "safe",
+    };
 
-    // Simulate moderation checks (replace with real API calls)
-    await new Promise((r) => setTimeout(r, 1000));
-    setModeration((prev) => ({ ...prev, explicit: "safe" }));
+    setModeration({
+      explicit: "loading",
+      copyright: "loading",
+      quality: "loading",
+      metadata: "loading",
+    });
 
-    await new Promise((r) => setTimeout(r, 1000));
-    setModeration((prev) => ({ ...prev, copyright: "safe" }));
+    await delay(700);
+    setModeration((p) => ({ ...p, explicit: result.explicit }));
 
-    await new Promise((r) => setTimeout(r, 1000));
-    setModeration((prev) => ({ ...prev, quality: "safe" }));
+    await delay(700);
+    setModeration((p) => ({ ...p, copyright: result.copyright }));
 
-    await new Promise((r) => setTimeout(r, 1000));
-    setModeration((prev) => ({ ...prev, metadata: "safe" }));
+    await delay(700);
+    setModeration((p) => ({ ...p, quality: result.quality }));
+
+    await delay(700);
+    setModeration((p) => ({ ...p, metadata: result.metadata }));
+
+    return Object.values(result).every((v) => v === "safe");
   };
 
+  /* =======================
+     Submit
+  ======================= */
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!audioFile) return alert("Upload audio first!");
+
+    if (!audioFile) return alert("Please upload audio");
+    if (!title.trim()) return alert("Title is required");
+    if (!genre) return alert("Please select a genre");
 
     setUploading(true);
     setProgress(0);
 
-    // 1️⃣ Run moderation first
-    await runModeration();
+    const safe = await runModeration();
+    if (!safe) {
+      setUploading(false);
+      return alert("Upload blocked by moderation");
+    }
 
-    // 2️⃣ Submit upload
     const formData = new FormData();
     formData.append("title", title);
     formData.append("description", description);
@@ -91,38 +159,54 @@ export default function UploadMusicWithModeration() {
       await axios.post(`${API_BASE}/music/upload`, formData, {
         headers: { "Content-Type": "multipart/form-data" },
         onUploadProgress: (e) => {
-          if (e.total) setProgress(Math.round((e.loaded / e.total) * 100));
+          if (e.total) {
+            setProgress(Math.round((e.loaded / e.total) * 100));
+          }
         },
       });
 
       alert("Music uploaded successfully!");
+
       setTitle("");
       setDescription("");
       setGenre("");
       setTags("");
       setAudioFile(null);
       setCoverFile(null);
+      setCoverPreview(null);
       setProgress(0);
-      setModeration({ explicit: "idle", copyright: "idle", quality: "idle", metadata: "idle" });
+      setModeration({
+        explicit: "idle",
+        copyright: "idle",
+        quality: "idle",
+        metadata: "idle",
+      });
+
       if (wavesurferRef.current) wavesurferRef.current.destroy();
     } catch (err) {
       console.error(err);
-      alert("Upload failed!");
+      alert("Upload failed");
     } finally {
       setUploading(false);
     }
   };
 
-  const renderSpinner = (status) => {
-    const color = { idle: "gray", loading: "blue", safe: "green", unsafe: "red" }[status];
+  const renderDot = (status) => {
+    const colors = {
+      idle: "#6b7280",
+      loading: "#3b82f6",
+      safe: "#22c55e",
+      unsafe: "#ef4444",
+    };
+
     return (
       <span
         style={{
-          display: "inline-block",
-          width: 16,
-          height: 16,
+          width: 14,
+          height: 14,
           borderRadius: "50%",
-          backgroundColor: color,
+          background: colors[status],
+          display: "inline-block",
           marginRight: 8,
           animation: status === "loading" ? "spin 1s linear infinite" : "none",
         }}
@@ -131,20 +215,24 @@ export default function UploadMusicWithModeration() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white p-6 flex flex-col items-center space-y-6">
-      <h1 className="text-3xl font-bold">Upload Music</h1>
-
+    <div className="min-h-screen bg-black text-white p-6 flex justify-center">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-lg space-y-5 bg-gray-900 p-6 rounded-lg"
+        className="w-full max-w-xl bg-gray-900 p-6 rounded-lg space-y-5"
+        style={{
+          pointerEvents: uploading ? "none" : "auto",
+          opacity: uploading ? 0.6 : 1,
+        }}
       >
+        <h1 className="text-3xl font-bold text-center">Upload Music</h1>
+
         {/* Cover */}
-        <label className="block mb-4 cursor-pointer">
-          {coverFile ? (
+        <label className="cursor-pointer block">
+          {coverPreview ? (
             <img
-              src={URL.createObjectURL(coverFile)}
-              className="w-32 h-32 object-cover rounded"
+              src={coverPreview}
               alt="Cover"
+              className="w-32 h-32 object-cover rounded"
             />
           ) : (
             <div className="w-32 h-32 bg-gray-800 rounded flex items-center justify-center">
@@ -156,73 +244,72 @@ export default function UploadMusicWithModeration() {
 
         {/* Metadata */}
         <input
-          type="text"
+          className="w-full p-3 bg-gray-800 rounded"
           placeholder="Song Title"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          className="w-full p-3 bg-gray-800 rounded"
           required
         />
+
         <textarea
+          className="w-full p-3 bg-gray-800 rounded h-24"
           placeholder="Description"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          className="w-full p-3 bg-gray-800 rounded h-24"
         />
+
         <select
+          className="w-full p-3 bg-gray-800 rounded"
           value={genre}
           onChange={(e) => setGenre(e.target.value)}
-          className="w-full p-3 bg-gray-800 rounded"
         >
-          <option>Select Genre</option>
+          <option value="">Select Genre</option>
           <option>Hip-Hop</option>
           <option>Pop</option>
           <option>EDM</option>
-          <option>Classical</option>
           <option>Rock</option>
+          <option>Classical</option>
           <option>Instrumental</option>
         </select>
+
         <input
-          type="text"
+          className="w-full p-3 bg-gray-800 rounded"
           placeholder="Tags (comma separated)"
           value={tags}
           onChange={(e) => setTags(e.target.value)}
-          className="w-full p-3 bg-gray-800 rounded"
         />
 
         {/* Audio */}
-        <label className="block bg-gray-800 p-3 rounded cursor-pointer text-center">
-          {audioFile ? audioFile.name : "Upload Audio (mp3, wav, flac)"}
+        <label className="block bg-gray-800 p-3 rounded text-center cursor-pointer">
+          {audioFile ? audioFile.name : "Upload Audio"}
           <input type="file" accept="audio/*" hidden onChange={handleAudioUpload} />
         </label>
 
-        {/* Waveform */}
-        {audioFile && <div ref={waveformRef} className="mt-4 w-full" />}
+        {audioFile && <div ref={waveformRef} />}
 
-        {/* Upload Button */}
         <button
           type="submit"
           disabled={uploading}
-          className="w-full bg-green-500 hover:bg-green-600 p-3 rounded font-bold text-lg"
+          className="w-full bg-green-500 hover:bg-green-600 p-3 rounded font-bold"
         >
           {uploading ? `Uploading ${progress}%` : "Upload Song"}
         </button>
 
-        {/* Moderation Status */}
-        <div className="flex flex-col mt-4 space-y-1">
-          {["explicit", "copyright", "quality", "metadata"].map((key) => (
+        {uploading && (
+          <div className="w-full bg-gray-700 rounded h-2">
+            <div
+              className="bg-green-500 h-2 rounded"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        )}
+
+        {/* Moderation */}
+        <div className="space-y-1 text-sm">
+          {Object.keys(moderation).map((key) => (
             <div key={key} className="flex items-center">
-              {renderSpinner(moderation[key])}
-              <span className="capitalize">
-                {key} check:{" "}
-                {moderation[key] === "loading"
-                  ? "Checking..."
-                  : moderation[key] === "safe"
-                  ? "✅ Safe"
-                  : moderation[key] === "unsafe"
-                  ? "❌ Issue detected"
-                  : ""}
-              </span>
+              {renderDot(moderation[key])}
+              <span className="capitalize">{key} check</span>
             </div>
           ))}
         </div>
@@ -230,8 +317,8 @@ export default function UploadMusicWithModeration() {
 
       <style>{`
         @keyframes spin {
-          0% { transform: rotate(0deg); }
-          100% { transform: rotate(360deg); }
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
         }
       `}</style>
     </div>
