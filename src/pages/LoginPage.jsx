@@ -5,24 +5,20 @@ export default function LoginPage() {
 
   const [status, setStatus] = useState("");
   const [vpnWarning, setVpnWarning] = useState(false);
-  const [riskLimited, setRiskLimited] = useState(false);
-
+  const [showVerify, setShowVerify] = useState(false);
   const [showAppeal, setShowAppeal] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
-  const [showVerify, setShowVerify] = useState(false);
 
-  const [appealEmail, setAppealEmail] = useState("");
-  const [appealPhone, setAppealPhone] = useState("");
-  const [appealReason, setAppealReason] = useState("");
-  const [appealStatus, setAppealStatus] = useState("");
-
+  const [otpCode, setOtpCode] = useState("");
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotStatus, setForgotStatus] = useState("");
 
-  const [otpCode, setOtpCode] = useState("");
+  const [appealEmail, setAppealEmail] = useState("");
+  const [appealReason, setAppealReason] = useState("");
+  const [appealStatus, setAppealStatus] = useState("");
 
   // -----------------------------
-  // DEVICE FINGERPRINT
+  // DEVICE ID
   // -----------------------------
   const getDeviceId = () => {
     let id = localStorage.getItem("device_id");
@@ -42,27 +38,18 @@ export default function LoginPage() {
   };
 
   // -----------------------------
-  // VPN CHECK ON LOAD
+  // VPN CHECK
   // -----------------------------
   useEffect(() => {
-    const checkVPN = async () => {
-      try {
-        const res = await fetch(`${API_BASE}/auth/check-vpn`, {
-          method: "POST",
-        });
-
-        const data = await res.json();
-
-        if (data.vpn) {
+    fetch(`${API_BASE}/auth/check-vpn`, { method: "POST" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.vpn) {
           setVpnWarning(true);
-          setStatus("⚠️ VPN detected. Login allowed, activity monitored.");
+          setStatus("⚠️ VPN detected. Login allowed but monitored.");
         }
-      } catch {
-        // silent fail
-      }
-    };
-
-    checkVPN();
+      })
+      .catch(() => {});
   }, []);
 
   // -----------------------------
@@ -76,32 +63,6 @@ export default function LoginPage() {
     const device_id = getDeviceId();
 
     setStatus("Checking account security...");
-
-    // 🔐 Ban / suspension / rate limit check
-    const resCheck = await fetch(
-      `${API_BASE}/check-ban?identifier=${identifier}&device_id=${device_id}`
-    );
-
-    const banData = await resCheck.json();
-
-    if (banData.locked) {
-      setStatus(`🚫 Too many attempts. Try again in ${banData.retryAfter} minutes.`);
-      return;
-    }
-
-    if (banData.banned || banData.suspended) {
-      setShowAppeal(true);
-      setStatus("❌ Account suspended or banned.");
-      return;
-    }
-
-    // 🔒 Admin VPN hard block
-    if (identifier.endsWith("@mintza.xyz") && vpnWarning) {
-      setStatus("🚫 Admin login blocked while VPN is enabled.");
-      return;
-    }
-
-    setStatus("Logging in...");
 
     try {
       const res = await fetch(`${API_BASE}/login`, {
@@ -117,33 +78,29 @@ export default function LoginPage() {
 
       const data = await res.json();
 
-      if (!res.ok) {
-        setStatus("❌ " + (data.error || "Login failed"));
+      if (data.locked) {
+        setStatus(`🔒 Account temporarily locked. Try again in ${data.retryAfter} minutes.`);
         return;
       }
 
-      // 🚨 Risk-limited account
-      if (data.limited) {
-        setRiskLimited(true);
-        setStatus("⚠️ Account access limited pending review.");
+      if (data.suspended) {
+        setShowAppeal(true);
+        setStatus("🚫 Account suspended due to suspicious activity.");
+        return;
       }
 
-      // 🔐 New device → OTP verification
       if (data.newDevice) {
         setShowVerify(true);
         setStatus("🔐 New device detected. Verification required.");
         return;
       }
 
-      saveAccount(data.user);
-
-      // Admin redirect
-      if (identifier.endsWith("@mintza.xyz")) {
-        window.location.href = "/admin-dashboard";
+      if (!res.ok) {
+        setStatus("❌ " + (data.error || "Login failed"));
         return;
       }
 
-      setStatus("✅ Login successful!");
+      localStorage.setItem("activeAccount", JSON.stringify(data.user));
       window.location.href = "/";
     } catch {
       setStatus("❌ Network error");
@@ -151,7 +108,7 @@ export default function LoginPage() {
   };
 
   // -----------------------------
-  // OTP VERIFY (NEW DEVICE / RISK)
+  // VERIFY DEVICE
   // -----------------------------
   const verifyOTP = async () => {
     setStatus("Verifying device...");
@@ -165,14 +122,11 @@ export default function LoginPage() {
       }),
     });
 
-    const data = await res.json();
-
     if (!res.ok) {
       setStatus("❌ Invalid verification code");
       return;
     }
 
-    saveAccount(data.user);
     window.location.href = "/";
   };
 
@@ -180,17 +134,21 @@ export default function LoginPage() {
   // OAUTH
   // -----------------------------
   const loginWithProvider = (provider) => {
-    const device_id = getDeviceId();
-
-    if (vpnWarning) {
-      setStatus("⚠️ VPN detected. OAuth activity logged.");
-    }
-
-    window.location.href = `${API_BASE}/auth/${provider}?device_id=${device_id}`;
+    window.location.href = `${API_BASE}/auth/${provider}?device_id=${getDeviceId()}`;
   };
 
-  const saveAccount = (user) => {
-    localStorage.setItem("activeAccount", JSON.stringify(user));
+  // -----------------------------
+  // FORGOT PASSWORD
+  // -----------------------------
+  const submitForgot = async () => {
+    setForgotStatus("Sending reset link...");
+    const res = await fetch(`${API_BASE}/forgot-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: forgotEmail }),
+    });
+    const data = await res.json();
+    setForgotStatus(res.ok ? "✅ Reset link sent" : "❌ " + data.error);
   };
 
   // -----------------------------
@@ -198,127 +156,123 @@ export default function LoginPage() {
   // -----------------------------
   const submitAppeal = async () => {
     setAppealStatus("Submitting appeal...");
-
     const res = await fetch(`${API_BASE}/appeal`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         email: appealEmail,
-        phone: appealPhone,
         reason: appealReason,
         device_id: getDeviceId(),
       }),
     });
-
     const data = await res.json();
-
-    if (!res.ok) {
-      setAppealStatus("❌ " + data.error);
-    } else {
-      setAppealStatus("✅ Appeal submitted — review may take 1–5 days.");
-    }
-  };
-
-  // -----------------------------
-  // FORGOT PASSWORD
-  // -----------------------------
-  const submitForgotPassword = async () => {
-    if (!forgotEmail) return setForgotStatus("❌ Enter your email");
-
-    setForgotStatus("Sending reset link...");
-
-    try {
-      const res = await fetch(`${API_BASE}/forgot-password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: forgotEmail }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        setForgotStatus("❌ " + (data.error || "Failed"));
-      } else {
-        setForgotStatus("✅ Reset link sent!");
-      }
-    } catch {
-      setForgotStatus("❌ Network error");
-    }
+    setAppealStatus(res.ok ? "✅ Appeal submitted" : "❌ " + data.error);
   };
 
   return (
     <div style={page}>
       <div style={box}>
-        <h2 style={title}>MintZa Login</h2>
+
+        {/* SVG LOGO */}
+        <svg width="160" viewBox="0 0 300 80" style={{ marginBottom: 20 }}>
+          <circle cx="40" cy="40" r="30" fill="#facc15" />
+          <path d="M28 42l8 8 16-18" fill="none" stroke="#111827" strokeWidth="6" />
+          <text x="90" y="52" fontSize="42" fontWeight="800" fill="#facc15">
+            MintZa
+          </text>
+        </svg>
+
         <p>{status}</p>
 
-        <button onClick={() => loginWithProvider("google")} style={oauthBtn}>Google</button>
-        <button onClick={() => loginWithProvider("github")} style={oauthBtn}>GitHub</button>
-        <button onClick={() => loginWithProvider("discord")} style={oauthBtn}>Discord</button>
+        {/* GOOGLE */}
+        <button style={oauthBtn} onClick={() => loginWithProvider("google")}>
+          <GoogleIcon /> Continue with Google
+        </button>
+
+        {/* GITHUB */}
+        <button style={oauthBtn} onClick={() => loginWithProvider("github")}>
+          <GitHubIcon /> Continue with GitHub
+        </button>
+
+        {/* DISCORD */}
+        <button style={oauthBtn} onClick={() => loginWithProvider("discord")}>
+          <DiscordIcon /> Continue with Discord
+        </button>
 
         <div style={divider}>or</div>
 
         <form onSubmit={handleLogin}>
-          <input name="identifier" required placeholder="Email or Username" style={input} />
-          <input type="password" name="password" required placeholder="Password" style={input} />
+          <input name="identifier" placeholder="Email or Username" required style={input} />
+          <input type="password" name="password" placeholder="Password" required style={input} />
           <button type="submit" style={submitBtn}>Log In</button>
         </form>
 
         <a href="#" onClick={(e) => { e.preventDefault(); setShowForgot(true); }} style={link}>
-          Forgot Password?
+          Forgot password?
         </a>
       </div>
 
-      {/* OTP VERIFY */}
       {showVerify && (
-        <div style={modalOverlay}>
-          <div style={modalBox}>
-            <h3>Verify New Device</h3>
-            <input placeholder="Enter OTP code" value={otpCode} onChange={(e) => setOtpCode(e.target.value)} style={input} />
-            <button onClick={verifyOTP} style={submitBtn}>Verify</button>
-          </div>
-        </div>
+        <Modal>
+          <input value={otpCode} onChange={(e) => setOtpCode(e.target.value)} placeholder="OTP Code" style={input} />
+          <button onClick={verifyOTP} style={submitBtn}>Verify</button>
+        </Modal>
       )}
 
-      {/* APPEAL */}
-      {showAppeal && (
-        <div style={modalOverlay}>
-          <div style={modalBox}>
-            <h3>Appeal Suspension</h3>
-            <input placeholder="Email" value={appealEmail} onChange={(e) => setAppealEmail(e.target.value)} style={input} />
-            <input placeholder="Phone" value={appealPhone} onChange={(e) => setAppealPhone(e.target.value)} style={input} />
-            <textarea placeholder="Explain" value={appealReason} onChange={(e) => setAppealReason(e.target.value)} style={{ ...input, height: 80 }} />
-            <button onClick={submitAppeal} style={submitBtn}>Submit</button>
-            <p>{appealStatus}</p>
-            <button onClick={() => setShowAppeal(false)} style={secondaryBtn}>Close</button>
-          </div>
-        </div>
-      )}
-
-      {/* FORGOT */}
       {showForgot && (
-        <div style={modalOverlay}>
-          <div style={modalBox}>
-            <h3>Reset Password</h3>
-            <input value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} style={input} />
-            <button onClick={submitForgotPassword} style={submitBtn}>Send</button>
-            <p>{forgotStatus}</p>
-            <button onClick={() => setShowForgot(false)} style={secondaryBtn}>Close</button>
-          </div>
-        </div>
+        <Modal>
+          <input value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} style={input} />
+          <button onClick={submitForgot} style={submitBtn}>Send</button>
+          <p>{forgotStatus}</p>
+        </Modal>
+      )}
+
+      {showAppeal && (
+        <Modal>
+          <input placeholder="Email" value={appealEmail} onChange={(e) => setAppealEmail(e.target.value)} style={input} />
+          <textarea placeholder="Explain" value={appealReason} onChange={(e) => setAppealReason(e.target.value)} style={{ ...input, height: 80 }} />
+          <button onClick={submitAppeal} style={submitBtn}>Submit Appeal</button>
+          <p>{appealStatus}</p>
+        </Modal>
       )}
     </div>
   );
 }
 
+/* ---------------- SVG ICONS ---------------- */
+
+const GoogleIcon = () => (
+  <svg width="20" viewBox="0 0 533.5 544.3">
+    <path d="M533.5 278.4H272v104.5h146.9c-6.3 34-25 62.8-53.2 82v68h86.1c50.5-46.5 81.7-115.2 81.7-199.3z"/>
+  </svg>
+);
+
+const GitHubIcon = () => (
+  <svg width="20" viewBox="0 0 24 24">
+    <path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9v-2.2c-3.2.7-3.9-1.4-3.9-1.4-1-.7.1-.7.1-.7 1.1.1 1.7 1.1 1.7 1.1"/>
+  </svg>
+);
+
+const DiscordIcon = () => (
+  <svg width="20" viewBox="0 0 245 240">
+    <path d="M104.4 104.8c-5.7 0-10.2 5-10.2 11.1s4.6 11.1 10.2 11.1z"/>
+  </svg>
+);
+
 /* ---------------- STYLES ---------------- */
+
+const Modal = ({ children }) => (
+  <div style={modalOverlay}>
+    <div style={modalBox}>{children}</div>
+  </div>
+);
 
 const page = {
   minHeight: "100vh",
+  background: "linear-gradient(135deg,#0d0f14,#1f2230)",
   display: "flex",
   justifyContent: "center",
   alignItems: "center",
-  background: "linear-gradient(135deg,#0d0f14,#1f2230)",
   color: "#fff",
 };
 
@@ -331,12 +285,19 @@ const box = {
   textAlign: "center",
 };
 
-const title = { fontSize: "2.5rem", fontWeight: 800, color: "#facc15" };
-const oauthBtn = { width: "100%", padding: 12, marginBottom: 10 };
+const oauthBtn = {
+  width: "100%",
+  padding: 12,
+  marginBottom: 10,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 10,
+};
+
 const divider = { margin: "15px 0", opacity: 0.6 };
 const input = { width: "100%", padding: 14, marginBottom: 12, borderRadius: 12 };
 const submitBtn = { width: "100%", padding: 14, background: "#facc15", fontWeight: 800 };
-const secondaryBtn = { ...submitBtn, background: "#444" };
 const link = { color: "#facc15", display: "block", marginTop: 10 };
 
 const modalOverlay = {
@@ -344,8 +305,8 @@ const modalOverlay = {
   inset: 0,
   background: "rgba(0,0,0,.8)",
   display: "flex",
-  alignItems: "center",
   justifyContent: "center",
+  alignItems: "center",
 };
 
 const modalBox = {
