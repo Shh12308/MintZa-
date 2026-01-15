@@ -1,7 +1,7 @@
+import React, { Suspense, lazy } from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import { PlayerProvider } from "./context/PlayerContext";
 import MiniPlayer from "./components/MiniPlayer";
-import React, { Suspense, lazy } from "react";
 
 // Lazy-loaded pages
 const Home = lazy(() => import("./pages/Home"));
@@ -14,18 +14,33 @@ export default function App() {
   return (
     <PlayerProvider>
       <Router>
-        <Suspense fallback={<div>Loading...</div>}>
+        {/* Suspense fallback for lazy-loaded pages */}
+        <Suspense
+          fallback={
+            <div
+              style={{
+                width: "100vw",
+                height: "100vh",
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "center",
+                fontSize: "1.5rem",
+              }}
+            >
+              Loading...
+            </div>
+          }
+        >
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/messages" element={<Messages />} />
             <Route path="/premium" element={<Premium />} />
-            {/* Add more pages as needed */}
           </Routes>
         </Suspense>
 
-        {/* MiniPlayer is global and always visible */}
+        {/* Global MiniPlayer */}
         <MiniPlayer />
       </Router>
     </PlayerProvider>
