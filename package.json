@@ -13,6 +13,7 @@
     "framer-motion": "^11.0.0",
     "jwt-decode": "^3.1.2",
     "pg": "^8.12.0",
+    "@onesignal/onesignal-web-sd": "^1.0.0",
     "agora-rtc-sdk-ng": "^4.x.x",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
