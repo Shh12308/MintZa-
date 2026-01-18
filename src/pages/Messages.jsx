@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useContext, useCallback, useMemo } 
 import AgoraRTC from "agora-rtc-sdk-ng";
 import OneSignal from "react-onesignal";
 import { format, isToday, isYesterday, formatDistanceToNow } from "date-fns";
-import { EmojiPicker } from "emoji-picker-react";
+import EmojiPicker from "emoji-picker-react";
 import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import { v4 as uuidv4 } from "uuid";
