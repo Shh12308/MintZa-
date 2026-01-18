@@ -2,6 +2,371 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  background-color: #111;
+/*
+================================================================================
+# 1. DESIGN SYSTEM - CSS CUSTOM PROPERTIES (VARIABLES)
+================================================================================
+Using CSS variables for theming allows for seamless switching between light and dark
+modes and provides a single source of truth for design tokens.
+*/
+
+:root {
+  /* ===== Colors ===== */
+  --color-primary: 59 130 246; /* blue-500 */
+  --color-primary-foreground: 255 255 255; /* white */
+
+  --color-secondary: 107 114 128; /* gray-500 */
+  --color-secondary-foreground: 17 24 39; /* gray-900 */
+
+  --color-accent: 236 72 153; /* pink-500 */
+  --color-accent-foreground: 255 255 255; /* white */
+
+  --color-destructive: 239 68 68; /* red-500 */
+  --color-destructive-foreground: 255 255 255; /* white */
+
+  --color-muted: 243 244 246; /* gray-100 */
+  --color-muted-foreground: 107 114 128; /* gray-500 */
+
+  --color-background: 255 255 255; /* white */
+  --color-foreground: 17 24 39; /* gray-900 */
+
+  --color-card: 255 255 255; /* white */
+  --color-card-foreground: 17 24 39; /* gray-900 */
+
+  --color-border: 229 231 235; /* gray-200 */
+  --color-input: 255 255 255; /* white */
+  --color-ring: 59 130 246; /* blue-500 */
+
+  /* ===== Typography ===== */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
+
+  /* ===== Borders & Radius ===== */
+  --radius: 0.5rem;
+
+  /* ===== Shadows ===== */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+}
+
+.dark {
+  /* ===== Dark Mode Colors ===== */
+  --color-primary: 96 165 250; /* blue-400 */
+  --color-primary-foreground: 17 24 39; /* gray-900 */
+
+  --color-secondary: 75 85 99; /* gray-600 */
+  --color-secondary-foreground: 249 250 251; /* gray-50 */
+
+  --color-accent: 244 114 182; /* pink-400 */
+  --color-accent-foreground: 17 24 39; /* gray-900 */
+
+  --color-muted: 31 41 55; /* gray-800 */
+  --color-muted-foreground: 156 163 175; /* gray-400 */
+
+  --color-background: 17 24 39; /* gray-900 */
+  --color-foreground: 249 250 251; /* gray-50 */
+
+  --color-card: 31 41 55; /* gray-800 */
+  --color-card-foreground: 249 250 251; /* gray-50 */
+
+  --color-border: 55 65 81; /* gray-700 */
+  --color-input: 31 41 55; /* gray-800 */
+}
+
+/*
+================================================================================
+# 2. BASE STYLES
+================================================================================
+Resets and base styles for HTML elements. We apply our design system colors here.
+*/
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: rgb(var(--color-border));
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: rgb(var(--color-background));
+    color: rgb(var(--color-foreground));
+    font-family: var(--font-sans);
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+
+  /* Focus styles for accessibility */
+  :focus-visible {
+    outline: 2px solid rgb(var(--color-ring));
+    outline-offset: 2px;
+  }
+}
+
+/*
+================================================================================
+# 3. COMPONENT LAYER
+================================================================================
+Pre-styled, reusable components. These can be overridden by utilities if needed.
+*/
+@layer components {
+  /* ===== Container ===== */
+  .container {
+    @apply w-full mx-auto px-4 sm:px-6 lg:px-8;
+  }
+
+  /* ===== Buttons ===== */
+  .btn {
+    @apply inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50;
+    padding: 0.5rem 1rem;
+  }
+
+  .btn-primary {
+    @apply btn bg-primary text-primary-foreground hover:bg-primary/90;
+  }
+
+  .btn-secondary {
+    @apply btn bg-secondary text-secondary-foreground hover:bg-secondary/80;
+  }
+
+  .btn-destructive {
+    @apply btn bg-destructive text-destructive-foreground hover:bg-destructive/90;
+  }
+
+  .btn-outline {
+    @apply btn border border-input bg-background hover:bg-accent hover:text-accent-foreground;
+  }
+
+  .btn-ghost {
+    @apply btn hover:bg-accent hover:text-accent-foreground;
+  }
+
+  .btn-sm {
+    @apply btn h-9 rounded-md px-3;
+  }
+
+  .btn-lg {
+    @apply btn h-11 rounded-md px-8;
+  }
+
+  /* ===== Card ===== */
+  .card {
+    @apply rounded-lg border bg-card text-card-foreground shadow-sm;
+  }
+
+  .card-header {
+    @apply flex flex-col space-y-1.5 p-6;
+  }
+
+  .card-title {
+    @apply text-2xl font-semibold leading-none tracking-tight;
+  }
+
+  .card-description {
+    @apply text-sm text-muted-foreground;
+  }
+
+  .card-content {
+    @apply p-6 pt-0;
+  }
+
+  .card-footer {
+    @apply flex items-center p-6 pt-0;
+  }
+
+  /* ===== Form Elements ===== */
+  .input {
+    @apply flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .textarea {
+    @apply flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  /* ===== Loading Spinner ===== */
+  .spinner {
+    @apply animate-spin rounded-full border-2 border-muted border-t-primary;
+  }
+}
+
+/*
+================================================================================
+# 4. UTILITIES LAYER
+================================================================================
+Custom utility classes for patterns not covered by default Tailwind.
+*/
+@layer utilities {
+  /* ===== Text Utilities ===== */
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .text-pretty {
+    text-wrap: pretty;
+  }
+
+  /* Scrollbar Utilities */
+  .scrollbar-hide {
+    -ms-overflow-style: none; /* Internet Explorer 10+ */
+    scrollbar-width: none; /* Firefox */
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none; /* Safari and Chrome */
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--color-muted-foreground)) transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: rgb(var(--color-muted-foreground));
+    border-radius: 3px;
+  }
+}
+
+/*
+================================================================================
+# 5. ANIMATIONS
+================================================================================
+Custom keyframes and utilities for applying them.
+*/
+@layer utilities {
+  /* Fade In */
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  .animate-fade-in {
+    animation: fade-in 0.5s ease-in-out;
+  }
+
+  /* Slide and Fade In (from bottom) */
+  @keyframes slide-up-fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  .animate-slide-up-fade-in {
+    animation: slide-up-fade-in 0.4s ease-out;
+  }
+
+  /* Pulse Glow */
+  @keyframes pulse-glow {
+    0%, 100% {
+      box-shadow: 0 0 20px -10px rgb(var(--color-primary));
+    }
+    50% {
+      box-shadow: 0 0 40px -10px rgb(var(--color-primary));
+    }
+  }
+  .animate-pulse-glow {
+    animation: pulse-glow 2s infinite;
+  }
+}
+
+/*
+================================================================================
+# 6. CONFIGURATION NOTES
+================================================================================
+To make the most of this setup, your `tailwind.config.js` should be configured.
+
+Example `tailwind.config.js`:
+
+```javascript
+/** @type {import('tailwindcss').Config} */
+module.exports = {
+  darkMode: ['class'], // Enables class-based dark mode
+  content: [
+    './pages/**/*.{ts,tsx}',
+    './components/**/*.{ts,tsx}',
+    './app/**/*.{ts,tsx}',
+    './src/**/*.{ts,tsx}',
+  ],
+  prefix: "", // No prefix
+  theme: {
+    container: {
+      center: true,
+      padding: "2rem",
+      screens: {
+        "2xl": "1400px",
+      },
+    },
+    extend: {
+      // Use our CSS variables for colors
+      colors: {
+        border: "hsl(var(--color-border))",
+        input: "hsl(var(--color-input))",
+        ring: "hsl(var(--color-ring))",
+        background: "hsl(var(--color-background))",
+        foreground: "hsl(var(--color-foreground))",
+        primary: {
+          DEFAULT: "hsl(var(--color-primary))",
+          foreground: "hsl(var(--color-primary-foreground))",
+        },
+        secondary: {
+          DEFAULT: "hsl(var(--color-secondary))",
+          foreground: "hsl(var(--color-secondary-foreground))",
+        },
+        destructive: {
+          DEFAULT: "hsl(var(--color-destructive))",
+          foreground: "hsl(var(--color-destructive-foreground))",
+        },
+        muted: {
+          DEFAULT: "hsl(var(--color-muted))",
+          foreground: "hsl(var(--color-muted-foreground))",
+        },
+        accent: {
+          DEFAULT: "hsl(var(--color-accent))",
+          foreground: "hsl(var(--color-accent-foreground))",
+        },
+        card: {
+          DEFAULT: "hsl(var(--color-card))",
+          foreground: "hsl(var(--color-card-foreground))",
+        },
+      },
+      borderRadius: {
+        lg: "var(--radius)",
+        md: "calc(var(--radius) - 2px)",
+        sm: "calc(var(--radius) - 4px)",
+      },
+      fontFamily: {
+        sans: ["var(--font-sans)"],
+        mono: ["var(--font-mono)"],
+      },
+      keyframes: {
+        "accordion-down": {
+          from: { height: "0" },
+          to: { height: "var(--radix-accordion-content-height)" },
+        },
+        "accordion-up": {
+          from: { height: "var(--radix-accordion-content-height)" },
+          to: { height: "0" },
+        },
+      },
+      animation: {
+        "accordion-down": "accordion-down 0.2s ease-out",
+        "accordion-up": "accordion-up 0.2s ease-out",
+      },
+    },
+  },
+  plugins: [require("tailwindcss-animate")], // Example plugin
 }
