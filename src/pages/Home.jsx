@@ -1198,4 +1198,4 @@ const MintZaHome = () => {
   );
 };
 
-export default Home;
+export default MintZaHome;
