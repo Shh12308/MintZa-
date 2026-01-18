@@ -16,7 +16,7 @@
     "agora-rtc-sdk-ng": "^4.20.0",
     "framer-motion": "^10.12.16",
     "react": "^18.2.0",
-    "react-onesignal":,
+    "react-onesignal": "^1.14.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "^6.16.0",
     "shaka-player": "^4.7.10",
@@ -36,7 +36,7 @@
     }
   },
   "engines": {
-    "node": "24.x",
+    "node": "20.x",
     "npm": "11.x"
   },
   "browserslist": {
