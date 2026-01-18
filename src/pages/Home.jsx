@@ -167,23 +167,27 @@ const MintZaHome = () => {
 
   // Fetch videos based on category or platform
   useEffect(() => {
-    async function fetchVideos() {
-      try {
-        let endpoint = "/api/videos";
-        if (activePlatform === "shorts") endpoint = "/api/videos/shorts";
-        if (activePlatform === "live") endpoint = "/api/videos/live";
+  async function fetchVideos() {
+    try {
+      let endpoint = "/api/videos";
+      if (activePlatform === "shorts") endpoint = "/api/videos/shorts";
+      if (activePlatform === "live") endpoint = "/api/videos/live";
 
-        const res = await axios.get(endpoint, {
-          params: { category: selectedCategory, search: searchTerm },
-        });
-        setVideos(res.data);
-      } catch (err) {
-        console.error(err);
-      }
+      const res = await axios.get(endpoint, {
+        params: { category: selectedCategory, search: searchTerm },
+      });
+
+      const data = res.data;
+      setVideos(Array.isArray(data) ? data : data.videos || []);
+    } catch (err) {
+      console.error(err);
+      setVideos([]);
     }
-    fetchVideos();
-  }, [activePlatform, selectedCategory, searchTerm]);
+  }
 
+  fetchVideos();
+}, [activePlatform, selectedCategory, searchTerm]);
+  
   // Fetch subscriptions
   useEffect(() => {
     async function fetchSubscriptions() {
