@@ -3,46 +3,28 @@
   "version": "1.0.1",
   "private": true,
   "engines": {
-    "node": ">=20",
-    "npm": ">=10"
+    "node": "20.x",
+    "npm": "11.x"
   },
   "dependencies": {
     "axios": "^1.6.5",
     "date-fns": "^2.30.0",
     "jwt-decode": "^3.1.2",
-    "jsonwebtoken": "^9.0.2",
     "pg": "^8.12.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "^6.15.0",
     "react-scripts": "5.0.1",
-    "shaka-player": "^4.3.8",
     "react-dnd": "^16.0.1",
     "react-dnd-html5-backend": "^16.0.1",
-    "onesignal-js": "^16.0.0"
+    "shaka-player": "^4.3.8",
+    "onesignal-js": "^16.0.0",
     "tailwindcss": "^3.3.3"
-  },
-  "devDependencies": {
-    "autoprefixer": "^10.4.14",
-    "postcss": "^8.4.27",
-    "eslint": "^8.57.1"
   },
   "scripts": {
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
     "eject": "react-scripts eject"
-  },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
   }
 }
