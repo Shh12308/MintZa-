@@ -1,80 +1,45 @@
 // tailwind.config.js
+/** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: ["./src/**/*.{js,jsx,ts,tsx}"],
+  darkMode: ['class'], // class-based dark mode
+  content: ['./src/**/*.{js,jsx,ts,tsx}', './components/**/*.{js,jsx,ts,tsx}'],
   theme: {
     extend: {
-      keyframes: {
-        // Rose falls
-        roseFall: {
-          '0%': { transform: 'translateY(-50px) rotate(0deg)', opacity: '0' },
-          '50%': { opacity: '1' },
-          '100%': { transform: 'translateY(200px) rotate(360deg)', opacity: '0' },
+      colors: {
+        border: "hsl(var(--color-border))",
+        input: "hsl(var(--color-input))",
+        ring: "hsl(var(--color-ring))",
+        background: "hsl(var(--color-background))",
+        foreground: "hsl(var(--color-foreground))",
+        primary: {
+          DEFAULT: "hsl(var(--color-primary))",
+          foreground: "hsl(var(--color-primary-foreground))",
         },
-        // Diamond pulse
-        diamondPulse: {
-          '0%, 100%': { transform: 'scale(1)', opacity: '0.8' },
-          '50%': { transform: 'scale(1.3)', opacity: '1' },
+        secondary: {
+          DEFAULT: "hsl(var(--color-secondary))",
+          foreground: "hsl(var(--color-secondary-foreground))",
         },
-        // Shards fly
-        shard1: { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(-30px,-50px)', opacity: 0 } },
-        shard2: { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(40px,-60px)', opacity: 0 } },
-        shard3: { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(-50px,-30px)', opacity: 0 } },
-        shard4: { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(50px,-40px)', opacity: 0 } },
-        shard5: { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(-20px,-70px)', opacity: 0 } },
-        shard6: { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(30px,-80px)', opacity: 0 } },
-        // Rocket launch
-        rocketLaunch: {
-          '0%': { transform: 'translateY(0)', opacity: 1 },
-          '100%': { transform: 'translateY(-400px)', opacity: 0 },
+        destructive: {
+          DEFAULT: "hsl(var(--color-destructive))",
+          foreground: "hsl(var(--color-destructive-foreground))",
         },
-        smoke: {
-          '0%': { transform: 'translateY(0) scale(0.5)', opacity: 0.7 },
-          '100%': { transform: 'translateY(-100px) scale(1.2)', opacity: 0 },
+        muted: {
+          DEFAULT: "hsl(var(--color-muted))",
+          foreground: "hsl(var(--color-muted-foreground))",
         },
-        // Gift box pop
-        giftPop: {
-          '0%': { transform: 'scale(0)', opacity: 0 },
-          '50%': { transform: 'scale(1.2)', opacity: 1 },
-          '100%': { transform: 'scale(1)', opacity: 1 },
+        accent: {
+          DEFAULT: "hsl(var(--color-accent))",
+          foreground: "hsl(var(--color-accent-foreground))",
         },
-        // Confetti explode
-        confetti1: { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(-30px,-50px)', opacity: 0 } },
-        confetti2: { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(40px,-60px)', opacity: 0 } },
-        confetti3: { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(-50px,-30px)', opacity: 0 } },
-        confetti4: { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(50px,-40px)', opacity: 0 } },
-        confetti5: { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(-20px,-70px)', opacity: 0 } },
-        confetti6: { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(30px,-80px)', opacity: 0 } },
-        confetti7: { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(-40px,-60px)', opacity: 0 } },
-        confetti8: { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(50px,-70px)', opacity: 0 } },
-        confetti9: { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(-60px,-40px)', opacity: 0 } },
-        confetti10: { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(70px,-50px)', opacity: 0 } },
-        confetti11: { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(-80px,-60px)', opacity: 0 } },
-        confetti12: { '0%': { transform: 'translate(0,0)', opacity: 1 }, '100%': { transform: 'translate(90px,-70px)', opacity: 0 } },
+        card: {
+          DEFAULT: "hsl(var(--color-card))",
+          foreground: "hsl(var(--color-card-foreground))",
+        },
       },
-      animation: {
-        roseFall: 'roseFall 2s ease-in-out forwards',
-        diamondPulse: 'diamondPulse 1.5s ease-in-out infinite',
-        shard1: 'shard1 1s ease-out forwards',
-        shard2: 'shard2 1s ease-out forwards',
-        shard3: 'shard3 1s ease-out forwards',
-        shard4: 'shard4 1s ease-out forwards',
-        shard5: 'shard5 1s ease-out forwards',
-        shard6: 'shard6 1s ease-out forwards',
-        rocketLaunch: 'rocketLaunch 2s ease-in forwards',
-        smoke: 'smoke 2s ease-out forwards',
-        giftPop: 'giftPop 0.5s ease-out forwards',
-        confetti1: 'confetti1 1s ease-out forwards',
-        confetti2: 'confetti2 1s ease-out forwards',
-        confetti3: 'confetti3 1s ease-out forwards',
-        confetti4: 'confetti4 1s ease-out forwards',
-        confetti5: 'confetti5 1s ease-out forwards',
-        confetti6: 'confetti6 1s ease-out forwards',
-        confetti7: 'confetti7 1s ease-out forwards',
-        confetti8: 'confetti8 1s ease-out forwards',
-        confetti9: 'confetti9 1s ease-out forwards',
-        confetti10: 'confetti10 1s ease-out forwards',
-        confetti11: 'confetti11 1s ease-out forwards',
-        confetti12: 'confetti12 1s ease-out forwards',
+      borderRadius: {
+        lg: "var(--radius)",
+        md: "calc(var(--radius) - 2px)",
+        sm: "calc(var(--radius) - 4px)",
       },
     },
   },
