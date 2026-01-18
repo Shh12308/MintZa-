@@ -190,16 +190,22 @@ const MintZaHome = () => {
   
   // Fetch subscriptions
   useEffect(() => {
-    async function fetchSubscriptions() {
-      try {
-        const res = await axios.get("/api/subscriptions");
-        setSubscriptions(res.data);
-      } catch (err) {
-        console.error(err);
-      }
+  async function fetchSubscriptions() {
+    try {
+      const res = await axios.get("/api/subscriptions");
+      const data = res.data;
+
+      setSubscriptions(
+        Array.isArray(data) ? data : data.subscriptions || []
+      );
+    } catch (err) {
+      console.error(err);
+      setSubscriptions([]);
     }
-    fetchSubscriptions();
-  }, []);
+  }
+
+  fetchSubscriptions();
+}, []);
 
   // Fetch notifications
   useEffect(() => {
