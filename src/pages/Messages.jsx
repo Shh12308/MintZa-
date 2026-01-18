@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useContext, useCallback, useMemo } from "react";
 import AgoraRTC from "agora-rtc-sdk-ng";
-import OneSignal from "@onesignal/onesignal-web-sd";
+import OneSignal from "react-onesignal";
 import { format, isToday, isYesterday, formatDistanceToNow } from "date-fns";
 import { EmojiPicker } from "emoji-picker-react";
 import { DndProvider } from "react-dnd";
