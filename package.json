@@ -18,7 +18,6 @@
     "react-dnd": "^16.0.1",
     "react-dnd-html5-backend": "^16.0.1",
     "shaka-player": "^4.3.8",
-    "onesignal-js": "^16.0.0",
     "tailwindcss": "^3.3.3"
   },
   "scripts": {
