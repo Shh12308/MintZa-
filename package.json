@@ -16,7 +16,7 @@
     "agora-rtc-sdk-ng": "^4.20.0",
     "framer-motion": "^10.12.16",
     "react": "^18.2.0",
-    "date-fns": "^2.31.0",
+    "date-fns": "^2.30.0",
     "react-onesignal": "^3.4.6",
     "react-dom": "^18.2.0",
     "react-router-dom": "^6.16.0",
