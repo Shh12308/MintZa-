@@ -1,4 +1,6 @@
-// Remove unused imports
+import React, { useState, useEffect, useRef, useContext } from "react";
+import { useParams, useNavigate, Link } from "react-router-dom";
+import { UserContext } from "../context/UserContext";
 import { 
   Camera, 
   Edit, 
@@ -6,45 +8,7 @@ import {
   Lock, 
   Unlock, 
   Mail, 
-  Phone, 
-  Shield, 
-  Eye, 
-  EyeOff, 
-  X, 
-  Grid, 
-  Play, 
-  Music, 
-  Repeat, 
-  Heart, 
-  Save,
-  LogOut,
-  Bell,
-  MessageSquare,
-  BarChart3,
-  Award,
-  Verified,
-  TrendingUp,
-  MapPin,
-  Link as LinkIcon,
-  Copy,
-  User,
-  Search
 } from "lucide-react";
-
-// Remove unused variables
-// const accounts = ...;  // Remove or use
-// const switchAccount = ...;  // Remove or use
-// const addAccount = ...;  // Remove or use
-// const showAddStory = ...;  // Remove or use
-// const setShowAddStory = ...;  // Remove or use
-// const showSettings = ...;  // Remove or use
-// const setShowSettings = ...;  // Remove or use
-// const uploadingProfilePic = ...;  // Remove or use
-// const uploadingCoverPhoto = ...;  // Remove or use
-// const showPassword = ...;  // Remove or use
-// const setShowPassword = ...;  // Remove or use
-
-// Rest of your Profile.jsx code remains the same 
 
 const API = import.meta.env.VITE_BACKEND_URL;
 
