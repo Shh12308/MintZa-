@@ -1,31 +1,42 @@
-// Stub implementations for hooks
+// src/hooks/index.js
+
+// Import React hooks
+export { useState, useEffect, useRef, useContext, useCallback, useMemo } from 'react';
+
+// Stub implementations for custom hooks
 export const useSearchHistory = () => ({
   history: [],
   addToHistory: () => {},
-  clearHistory: () => {}
+  clearHistory: () => {},
+  removeFromHistory: () => {}
 });
 
 export const useAnalytics = () => ({
   trackEvent: () => {},
-  trackPageView: () => {}
+  trackPageView: () => {},
+  trackConversion: () => {}
 });
 
 export const useAuth = () => ({
   user: null,
   login: () => {},
-  logout: () => {}
+  logout: () => {},
+  register: () => {},
+  updateProfile: () => {}
 });
 
 export const useNotifications = () => ({
   notifications: [],
   addNotification: () => {},
-  removeNotification: () => {}
+  removeNotification: () => {},
+  markAsRead: () => {}
 });
 
 export const useWatchHistory = () => ({
   history: [],
   addToHistory: () => {},
-  clearHistory: () => {}
+  clearHistory: () => {},
+  removeFromHistory: () => {}
 });
 
 export const useWatchLater = () => [
@@ -48,5 +59,8 @@ export const useKeyboardShortcuts = () => {};
 
 export const useInfiniteScroll = () => ({});
 
-// Add useCallback export
-export { useCallback } from 'react';
+// Re-export existing hooks
+export { default as useIntersectionObserver } from './useIntersectionObserver';
+export { default as useLocalStorage } from './useLocalStorage';
+export { default as useTheme } from './useTheme';
+export { default as useOnlineStatus } from './useOnlineStatus';
