@@ -11,6 +11,13 @@ import { v4 as uuidv4 } from "uuid";
    🔐 CRYPTO HELPERS — AES-256-GCM + SHA-256 (Enhanced)
    ============================================================ */
 
+const formatDate = (timestamp) => {
+  const date = new Date(timestamp);
+  if (isToday(date)) return "Today";
+  if (isYesterday(date)) return "Yesterday";
+  return format(date, "MMM d, yyyy");
+};
+
 const GROUP_SECRET = "super-secret-passphrase-change-this";
 
 // Enhanced crypto with key derivation and salt management
@@ -2673,3 +2680,5 @@ export default function MessagesPage({ currentUser }) {
     </MessagesProvider>
   );
 }
+export { MessagesProvider };
+export default Messages;
