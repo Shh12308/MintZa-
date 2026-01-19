@@ -43,8 +43,12 @@ import {
   MapPin,
   Link as LinkIcon,
   Copy,
-  ExternalLink
+  ExternalLink,
+  User,
+  Search
 } from "lucide-react";
+
+// Rest of your Profile.jsx code remains the same 
 
 const API = import.meta.env.VITE_BACKEND_URL;
 
