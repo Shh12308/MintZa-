@@ -15,13 +15,15 @@ import {
   useTrending,
   useRecommendations,
   useKeyboardShortcuts,
-  useInfiniteScroll,
   useCallback,
   useIntersectionObserver,
   useLocalStorage,
   useTheme,
   useOnlineStatus
 } from "../hooks";
+
+// eslint-disable-next-line no-unused-vars
+import { useInfiniteScroll } from "../hooks";
 
 // Then remove all the lines that use these hooks, or implement them if needed
 const categories = [
