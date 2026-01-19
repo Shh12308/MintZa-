@@ -4,12 +4,13 @@ import OneSignal from "react-onesignal";
 import { format, isToday, isYesterday, formatDistanceToNow } from "date-fns";
 import EmojiPicker from "emoji-picker-react";
 import { DndProvider } from "react-dnd";
+import CallModal from "../components/CallModal";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import { v4 as uuidv4 } from "uuid";
 import io from 'socket.io-client';
 import {
   Camera, X, Send, Mic, Video, Image, Smile, Paperclip, Search, MoreVertical,
-  Heart, ThumbsUp, Frown, Download, Share2, Reply,
+  Heart, ThumbsUp, Frown, Download, Phone, Share2, Reply,
   Trash2, Edit3, Shield, Zap, Clock, Eye, EyeOff, Filter, Grid, List,
   Play, Pause, Volume2, VolumeX, Maximize, Minimize, RefreshCw, Lock,
   Unlock, Users, Settings, Bell, LogOut, UserPlus, Hash, AtSign,
@@ -54,6 +55,20 @@ class AdvancedCrypto {
       ['encrypt', 'decrypt']
     );
   }
+
+  const initializeOneSignal = () => {};
+const updateUserStatusAPI = async () => {};
+const fetchChatsAPI = async () => [];
+const searchUsersAPI = async () => [];
+const fetchMessagesAPI = async () => [];
+const decryptMessage = (m) => m;
+const uploadMediaAPI = async () => {};
+const sendMessageAPI = async () => {};
+const createGroupAPI = async () => {};
+const markMessagesAsReadAPI = async () => {};
+const editMessageAPI = async () => {};
+const deleteMessageAPI = async () => {};
+const reactMessageAPI = async () => {};
 
   static async encryptMessage(plaintext, password) {
     const encoder = new TextEncoder();
@@ -1321,13 +1336,13 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
   };
 
   const reactions = [
-    { emoji: '❤️', icon: Heart },
-    { emoji: '👍', icon: ThumbsUp },
-    { emoji: '😂', icon: Laugh },
-    { emoji: '😮', icon: Surprised },
-    { emoji: '😢', icon: Sad },
-    { emoji: '😡', icon: Angry }
-  ];
+  { emoji: "❤️", icon: Heart },
+  { emoji: "👍", icon: ThumbsUp },
+  { emoji: "😂", icon: Smile },
+  { emoji: "😮", icon: Sparkles },
+  { emoji: "😢", icon: Frown },
+  { emoji: "🔥", icon: Flame }
+];
 
   return (
     <div
