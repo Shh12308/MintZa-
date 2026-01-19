@@ -1,8 +1,27 @@
-import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { debounce, throttle } from "lodash";
 import VideoModel from "../components/VideoModel";
+import { useIntersectionObserver } from "../hooks/useIntersectionObserver";
+import { useLocalStorage } from "../hooks/useLocalStorage";
+import { useTheme } from "../hooks/useTheme";
+import { useOnlineStatus } from "../hooks/useOnlineStatus";
+// Remove these unused imports:
+// import { useInfiniteScroll } from "../hooks/useInfiniteScroll";
+// import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
+// import { useAnalytics } from "../hooks/useAnalytics";
+// import { useAuth } from "../hooks/useAuth";
+// import { useNotifications } from "../hooks/useNotifications";
+// import { useSearchHistory } from "../hooks/useSearchHistory";
+// import { useWatchHistory } from "../hooks/useWatchHistory";
+// import { useWatchLater } from "../hooks/useWatchLater";
+// import { useLikes } from "../hooks/useLikes";
+// import { useSubscriptions } from "../hooks/useSubscriptions";
+// import { useTrending } from "../hooks/useTrending";
+// import { useRecommendations } from "../hooks/useRecommendations";
+
+// Then remove all the lines that use these hooks, or implement them if needed
 const categories = [
   "All",
   "Gaming",
