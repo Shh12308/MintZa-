@@ -1947,7 +1947,7 @@ const useAdvancedSocket = () => {
    🎯 MAIN MESSAGES PAGE
    ============================================================ */
 
-const Messages = ({ currentUser }) => {
+   function Messages = ({ currentUser }) => {
   const [activeTab, setActiveTab] = useState('chat');
   const [showCamera, setShowCamera] = useState(false);
   const [showGallery, setShowGallery] = useState(false);
