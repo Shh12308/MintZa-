@@ -2680,5 +2680,5 @@ export default function MessagesPage({ currentUser }) {
     </MessagesProvider>
   );
 }
-export { MessagesProvider };
 export default Messages;
+export { MessagesProvider };
