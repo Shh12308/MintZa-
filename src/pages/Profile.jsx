@@ -28,7 +28,13 @@ import {
   ChevronRight,
   Save,
   Phone,
-  Shield
+  Shield,
+  Edit,
+  Settings,
+  Lock,
+  Unlock,
+  Camera,
+  Mail
 } from "lucide-react";
 
 const API = import.meta.env.VITE_BACKEND_URL;
