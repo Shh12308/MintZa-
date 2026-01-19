@@ -2315,7 +2315,7 @@ const GroupManagement = ({ group, onClose }) => {
                         <img
                           src={user.avatar || `https://picsum.photos/seed/${user.id}/32/32`}
                           alt={user.name}
-                          className="w-8 h-8 rounded-full mr-2"
+                          className="w-8 h-8 rounded-full mr-3"
                         />
                         <span>{user.name}</span>
                       </div>
@@ -2680,4 +2680,3 @@ export default function MessagesPage({ currentUser }) {
     </MessagesProvider>
   );
 }
-export default Messages;
