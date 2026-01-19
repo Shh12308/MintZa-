@@ -1,13 +1,34 @@
 import React, { useState, useEffect, useRef, useContext } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { UserContext } from "../context/UserContext";
-import { 
-  Camera, 
-  Edit, 
-  Settings, 
-  Lock, 
-  Unlock, 
-  Mail, 
+import {
+  Play,
+  Eye,
+  EyeOff,
+  Repeat,
+  X,
+  User,
+  BarChart3,
+  TrendingUp,
+  Award,
+  LogOut,
+  Search,
+  Bell,
+  Verified,
+  MapPin,
+  Link as LinkIcon,
+  Copy,
+  UserMinus,
+  UserPlus,
+  MessageSquare,
+  Grid,
+  Music,
+  Heart,
+  ChevronLeft,
+  ChevronRight,
+  Save,
+  Phone,
+  Shield
 } from "lucide-react";
 
 const API = import.meta.env.VITE_BACKEND_URL;
