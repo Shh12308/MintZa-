@@ -6,6 +6,7 @@ import EmojiPicker from "emoji-picker-react";
 import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import { v4 as uuidv4 } from "uuid";
+import io from 'socket.io-client'; // Added for Socket.IO
 
 /* ============================================================
    🔐 CRYPTO HELPERS — AES-256-GCM + SHA-256 (Enhanced)
@@ -308,10 +309,10 @@ const initializeOneSignal = async (userId) => {
 };
 
 /* ============================================================
-   WEBSOCKET FOR REAL-TIME FEATURES
+   SOCKET.IO FOR REAL-TIME FEATURES (Replaced WebSocket)
    ============================================================ */
 
-const useWebSocket = () => {
+const useSocket = () => {
   const { 
     currentUser, 
     setOnlineUsers, 
@@ -327,76 +328,76 @@ const useWebSocket = () => {
   useEffect(() => {
     if (!currentUser) return;
     
-    const newSocket = new WebSocket(`wss://your-backend.example.com/ws?userId=${currentUser.id}`);
+    // Initialize Socket.IO connection
+    const newSocket = io('wss://your-backend.example.com', {
+      query: { userId: currentUser.id },
+      transports: ['websocket']
+    });
     
-    newSocket.onopen = () => {
+    newSocket.on('connect', () => {
       setConnectionStatus("connected");
-      console.log("WebSocket connected");
-    };
+      console.log("Socket.IO connected");
+    });
     
-    newSocket.onclose = () => {
+    newSocket.on('disconnect', () => {
       setConnectionStatus("disconnected");
-      console.log("WebSocket disconnected");
-      // Attempt to reconnect after 3 seconds
-      setTimeout(() => setSocket(newSocket), 3000);
-    };
+      console.log("Socket.IO disconnected");
+    });
     
-    newSocket.onmessage = (event) => {
-      const data = JSON.parse(event.data);
-      
-      switch (data.type) {
-        case "user_online":
-          setOnlineUsers(prev => new Set([...prev, data.userId]));
-          break;
-        case "user_offline":
-          setOnlineUsers(prev => {
-            const newSet = new Set(prev);
-            newSet.delete(data.userId);
-            return newSet;
-          });
-          break;
-        case "typing_start":
-          setTypingUsers(prev => new Map(prev.set(data.chatId, data.userId)));
-          break;
-        case "typing_stop":
-          setTypingUsers(prev => {
-            const newMap = new Map(prev);
-            if (newMap.get(data.chatId) === data.userId) {
-              newMap.delete(data.chatId);
-            }
-            return newMap;
-          });
-          break;
-        case "new_message":
-          // Update unread count if not in active chat
-          if (activeChat?.id !== data.chatId) {
-            setUnreadCounts(prev => ({
-              ...prev,
-              [data.chatId]: (prev[data.chatId] || 0) + 1
-            }));
-          }
-          
-          // Show notification
-          setNotifications(prev => [data.notification, ...prev.slice(0, 9)]);
-          break;
-        case "message_read":
-          // Update read receipts
-          break;
-        default:
-          console.log("Unknown WebSocket message type:", data.type);
+    // Handle real-time events
+    newSocket.on('user_online', (data) => {
+      setOnlineUsers(prev => new Set([...prev, data.userId]));
+    });
+    
+    newSocket.on('user_offline', (data) => {
+      setOnlineUsers(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(data.userId);
+        return newSet;
+      });
+    });
+    
+    newSocket.on('typing_start', (data) => {
+      setTypingUsers(prev => new Map(prev.set(data.chatId, data.userId)));
+    });
+    
+    newSocket.on('typing_stop', (data) => {
+      setTypingUsers(prev => {
+        const newMap = new Map(prev);
+        if (newMap.get(data.chatId) === data.userId) {
+          newMap.delete(data.chatId);
+        }
+        return newMap;
+      });
+    });
+    
+    newSocket.on('new_message', (data) => {
+      // Update unread count if not in active chat
+      if (activeChat?.id !== data.chatId) {
+        setUnreadCounts(prev => ({
+          ...prev,
+          [data.chatId]: (prev[data.chatId] || 0) + 1
+        }));
       }
-    };
+      
+      // Show notification
+      setNotifications(prev => [data.notification, ...prev.slice(0, 9)]);
+    });
+    
+    newSocket.on('message_read', (data) => {
+      // Update read receipts
+    });
     
     setSocket(newSocket);
     
     return () => {
-      newSocket.close();
+      newSocket.disconnect();
     };
   }, [currentUser, activeChat, setOnlineUsers, setTypingUsers, setNotifications, setUnreadCounts]);
   
   const sendMessage = useCallback((message) => {
     if (socket && connectionStatus === "connected") {
-      socket.send(JSON.stringify(message));
+      socket.emit(message.type, message);
     }
   }, [socket, connectionStatus]);
   
@@ -1341,7 +1342,7 @@ const ChatWindow = () => {
   
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
-  const { sendMessage } = useWebSocket();
+  const { sendMessage } = useSocket(); // Changed from useWebSocket to useSocket
   
   // Fetch messages when active chat changes
   useEffect(() => {
@@ -2360,7 +2361,7 @@ const GroupManagement = ({ group, onClose }) => {
    MAIN MESSAGES PAGE (Enhanced)
    ============================================================ */
 
-export default function MessagesPage({ currentUser }) {
+const MessagesPage = ({ currentUser }) => {
   const [tab, setTab] = useState("chats");
   const [showNewChatModal, setShowNewChatModal] = useState(false);
   const [showNewGroupModal, setShowNewGroupModal] = useState(false);
@@ -2380,7 +2381,7 @@ export default function MessagesPage({ currentUser }) {
     connectionStatus
   } = useMessages();
   
-  const { sendMessage } = useWebSocket();
+  const { sendMessage } = useSocket(); // Changed from useWebSocket to useSocket
   
   // Initialize current user and OneSignal
   useEffect(() => {
@@ -2679,4 +2680,6 @@ export default function MessagesPage({ currentUser }) {
       </div>
     </MessagesProvider>
   );
-}
+};
+
+export default MessagesPage;
