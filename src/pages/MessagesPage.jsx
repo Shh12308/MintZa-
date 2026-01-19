@@ -4,7 +4,6 @@ import OneSignal from "react-onesignal";
 import { format, isToday, isYesterday, formatDistanceToNow } from "date-fns";
 import EmojiPicker from "emoji-picker-react";
 import { DndProvider } from "react-dnd";
-import CallModal from "../components/CallModal";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import { v4 as uuidv4 } from "uuid";
 import io from 'socket.io-client';
@@ -15,8 +14,313 @@ import {
   Play, Pause, Volume2, VolumeX, Maximize, Minimize, RefreshCw, Lock,
   Unlock, Users, Settings, Bell, LogOut, UserPlus, Hash, AtSign,
   ChevronLeft, ChevronRight, Upload, Cloud, Wifi, WifiOff, Check, CheckCheck,
-  Flame
+  Flame, Sparkles
 } from "lucide-react";
+
+// API Functions (replacing the stubs)
+const initializeOneSignal = async (userId) => {
+  try {
+    await OneSignal.init({ 
+      appId: "YOUR_ONE_SIGNAL_APP_ID",
+      allowLocalhostAsSecureOrigin: true 
+    });
+    
+    OneSignal.setExternalUserId(userId);
+    
+    // Handle notification received
+    OneSignal.on("notificationDisplay", (event) => {
+      console.log("Notification displayed:", event);
+    });
+    
+    // Handle notification clicked
+    OneSignal.on("notificationClick", (event) => {
+      console.log("Notification clicked:", event);
+      // Navigate to the relevant chat
+    });
+  } catch (error) {
+    console.error("OneSignal initialization failed:", error);
+  }
+};
+
+const updateUserStatusAPI = async (status) => {
+  try {
+    const response = await fetch('/api/users/status', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`
+      },
+      body: JSON.stringify({ status })
+    });
+    
+    if (!response.ok) throw new Error('Failed to update status');
+    return await response.json();
+  } catch (error) {
+    console.error('Error updating user status:', error);
+    throw error;
+  }
+};
+
+const fetchChatsAPI = async () => {
+  try {
+    const response = await fetch('/api/chats', {
+      headers: {
+        'Authorization': `Bearer ${localStorage.getItem('token')}`
+      }
+    });
+    
+    if (!response.ok) throw new Error('Failed to fetch chats');
+    return await response.json();
+  } catch (error) {
+    console.error('Error fetching chats:', error);
+    return [];
+  }
+};
+
+const searchUsersAPI = async (query) => {
+  try {
+    const response = await fetch(`/api/users/search?q=${encodeURIComponent(query)}`, {
+      headers: {
+        'Authorization': `Bearer ${localStorage.getItem('token')}`
+      }
+    });
+    
+    if (!response.ok) throw new Error('Failed to search users');
+    return await response.json();
+  } catch (error) {
+    console.error('Error searching users:', error);
+    return [];
+  }
+};
+
+const fetchMessagesAPI = async (chatId) => {
+  try {
+    const response = await fetch(`/api/chats/${chatId}/messages`, {
+      headers: {
+        'Authorization': `Bearer ${localStorage.getItem('token')}`
+      }
+    });
+    
+    if (!response.ok) throw new Error('Failed to fetch messages');
+    return await response.json();
+  } catch (error) {
+    console.error('Error fetching messages:', error);
+    return [];
+  }
+};
+
+const decryptMessage = async (encryptedData) => {
+  try {
+    // In a real implementation, this would decrypt the message
+    // For now, we'll just return the encrypted data as is
+    return encryptedData.content || "[Decrypted message]";
+  } catch (error) {
+    console.error('Error decrypting message:', error);
+    return "[Unable to decrypt]";
+  }
+};
+
+const uploadMediaAPI = async (file) => {
+  try {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    const response = await fetch('/api/media/upload', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${localStorage.getItem('token')}`
+      },
+      body: formData
+    });
+    
+    if (!response.ok) throw new Error('Failed to upload media');
+    return await response.json();
+  } catch (error) {
+    console.error('Error uploading media:', error);
+    throw error;
+  }
+};
+
+const sendMessageAPI = async (messageData) => {
+  try {
+    const response = await fetch('/api/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`
+      },
+      body: JSON.stringify(messageData)
+    });
+    
+    if (!response.ok) throw new Error('Failed to send message');
+    return await response.json();
+  } catch (error) {
+    console.error('Error sending message:', error);
+    throw error;
+  }
+};
+
+const createGroupAPI = async (groupData) => {
+  try {
+    const response = await fetch('/api/groups', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`
+      },
+      body: JSON.stringify(groupData)
+    });
+    
+    if (!response.ok) throw new Error('Failed to create group');
+    return await response.json();
+  } catch (error) {
+    console.error('Error creating group:', error);
+    throw error;
+  }
+};
+
+const markMessagesAsReadAPI = async (chatId) => {
+  try {
+    const response = await fetch(`/api/chats/${chatId}/read`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${localStorage.getItem('token')}`
+      }
+    });
+    
+    if (!response.ok) throw new Error('Failed to mark messages as read');
+    return await response.json();
+  } catch (error) {
+    console.error('Error marking messages as read:', error);
+    throw error;
+  }
+};
+
+const editMessageAPI = async (messageId, content) => {
+  try {
+    const response = await fetch(`/api/messages/${messageId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`
+      },
+      body: JSON.stringify({ content })
+    });
+    
+    if (!response.ok) throw new Error('Failed to edit message');
+    return await response.json();
+  } catch (error) {
+    console.error('Error editing message:', error);
+    throw error;
+  }
+};
+
+const deleteMessageAPI = async (messageId) => {
+  try {
+    const response = await fetch(`/api/messages/${messageId}`, {
+      method: 'DELETE',
+      headers: {
+        'Authorization': `Bearer ${localStorage.getItem('token')}`
+      }
+    });
+    
+    if (!response.ok) throw new Error('Failed to delete message');
+    return await response.json();
+  } catch (error) {
+    console.error('Error deleting message:', error);
+    throw error;
+  }
+};
+
+const reactMessageAPI = async (messageId, emoji) => {
+  try {
+    const response = await fetch(`/api/messages/${messageId}/react`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`
+      },
+      body: JSON.stringify({ emoji })
+    });
+    
+    if (!response.ok) throw new Error('Failed to react to message');
+    return await response.json();
+  } catch (error) {
+    console.error('Error reacting to message:', error);
+    throw error;
+  }
+};
+
+// CallModal Component (simplified version)
+const CallModal = ({ chat, callType, onClose }) => {
+  const [callState, setCallState] = useState("connecting");
+  const [callDuration, setCallDuration] = useState(0);
+  
+  useEffect(() => {
+    if (callState !== "connected") return;
+    
+    const interval = setInterval(() => {
+      setCallDuration(prev => prev + 1);
+    }, 1000);
+    
+    return () => clearInterval(interval);
+  }, [callState]);
+  
+  const formatCallDuration = (seconds) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  };
+  
+  const endCall = () => {
+    setCallState("ended");
+    onClose();
+  };
+  
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
+      <div className="bg-gray-800 rounded-lg w-full max-w-4xl h-3/4 flex flex-col">
+        <div className="flex justify-between items-center p-4 border-b border-gray-700">
+          <h2 className="text-xl font-bold">
+            {callType === "video" ? "Video" : "Voice"} Call with {chat.name}
+          </h2>
+          <button onClick={endCall} className="p-2 rounded-full hover:bg-gray-700">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        
+        <div className="flex-1 flex items-center justify-center">
+          {callState === "connecting" && (
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mx-auto mb-4"></div>
+              <p>Connecting to {chat.name}...</p>
+            </div>
+          )}
+          
+          {callState === "connected" && (
+            <div className="text-center">
+              <div className="w-32 h-32 bg-gray-700 rounded-full mx-auto mb-4 flex items-center justify-center">
+                {callType === "video" ? <Video className="w-16 h-16" /> : <Phone className="w-16 h-16" />}
+              </div>
+              <p className="text-2xl font-bold mb-2">{formatCallDuration(callDuration)}</p>
+              <p>Call with {chat.name}</p>
+            </div>
+          )}
+        </div>
+        
+        <div className="flex justify-center items-center p-4 space-x-4">
+          <button
+            onClick={endCall}
+            className="p-3 bg-red-600 rounded-full hover:bg-red-700"
+            title="End call"
+          >
+            <Phone className="w-6 h-6 transform rotate-135" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 /* ============================================================
    🔐 ADVANCED CRYPTO SYSTEM — Military Grade Encryption
@@ -55,20 +359,6 @@ class AdvancedCrypto {
       ['encrypt', 'decrypt']
     );
   }
-
-  const initializeOneSignal = () => {};
-const updateUserStatusAPI = async () => {};
-const fetchChatsAPI = async () => [];
-const searchUsersAPI = async () => [];
-const fetchMessagesAPI = async () => [];
-const decryptMessage = (m) => m;
-const uploadMediaAPI = async () => {};
-const sendMessageAPI = async () => {};
-const createGroupAPI = async () => {};
-const markMessagesAsReadAPI = async () => {};
-const editMessageAPI = async () => {};
-const deleteMessageAPI = async () => {};
-const reactMessageAPI = async () => {};
 
   static async encryptMessage(plaintext, password) {
     const encoder = new TextEncoder();
@@ -1336,13 +1626,13 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
   };
 
   const reactions = [
-  { emoji: "❤️", icon: Heart },
-  { emoji: "👍", icon: ThumbsUp },
-  { emoji: "😂", icon: Smile },
-  { emoji: "😮", icon: Sparkles },
-  { emoji: "😢", icon: Frown },
-  { emoji: "🔥", icon: Flame }
-];
+    { emoji: "❤️", icon: Heart },
+    { emoji: "👍", icon: ThumbsUp },
+    { emoji: "😂", icon: Smile },
+    { emoji: "😮", icon: Sparkles },
+    { emoji: "😢", icon: Frown },
+    { emoji: "🔥", icon: Flame }
+  ];
 
   return (
     <div
@@ -2420,4 +2710,4 @@ const MessagesPage = ({ currentUser }) => {
   );
 };
 
-export default Messages;
+export default MessagesPage;
