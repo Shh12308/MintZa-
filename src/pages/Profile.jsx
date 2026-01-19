@@ -1,6 +1,4 @@
-import { useEffect, useState, useContext, useRef } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
-import { UserContext } from "../context/UserContext";
+// Remove unused imports
 import { 
   Camera, 
   Edit, 
@@ -10,43 +8,41 @@ import {
   Mail, 
   Phone, 
   Shield, 
-  Key, 
   Eye, 
   EyeOff, 
-  Check, 
   X, 
   Grid, 
   Play, 
   Music, 
   Repeat, 
   Heart, 
-  Bookmark, 
-  MoreHorizontal,
-  UserPlus,
-  UserMinus,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Upload,
   Save,
   LogOut,
   Bell,
-  Palette,
-  Globe,
   MessageSquare,
   BarChart3,
-  Users,
   Award,
   Verified,
   TrendingUp,
-  Calendar,
   MapPin,
   Link as LinkIcon,
   Copy,
-  ExternalLink,
   User,
   Search
 } from "lucide-react";
+
+// Remove unused variables
+// const accounts = ...;  // Remove or use
+// const switchAccount = ...;  // Remove or use
+// const addAccount = ...;  // Remove or use
+// const showAddStory = ...;  // Remove or use
+// const setShowAddStory = ...;  // Remove or use
+// const showSettings = ...;  // Remove or use
+// const setShowSettings = ...;  // Remove or use
+// const uploadingProfilePic = ...;  // Remove or use
+// const uploadingCoverPhoto = ...;  // Remove or use
+// const showPassword = ...;  // Remove or use
+// const setShowPassword = ...;  // Remove or use
 
 // Rest of your Profile.jsx code remains the same 
 
