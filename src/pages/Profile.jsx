@@ -1,6 +1,50 @@
-import { useEffect, useState, useContext } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useEffect, useState, useContext, useRef } from "react";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import { UserContext } from "../context/UserContext";
+import { 
+  Camera, 
+  Edit, 
+  Settings, 
+  Lock, 
+  Unlock, 
+  Mail, 
+  Phone, 
+  Shield, 
+  Key, 
+  Eye, 
+  EyeOff, 
+  Check, 
+  X, 
+  Grid, 
+  Play, 
+  Music, 
+  Repeat, 
+  Heart, 
+  Bookmark, 
+  MoreHorizontal,
+  UserPlus,
+  UserMinus,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Upload,
+  Save,
+  LogOut,
+  Bell,
+  Palette,
+  Globe,
+  MessageSquare,
+  BarChart3,
+  Users,
+  Award,
+  Verified,
+  TrendingUp,
+  Calendar,
+  MapPin,
+  Link as LinkIcon,
+  Copy,
+  ExternalLink
+} from "lucide-react";
 
 const API = import.meta.env.VITE_BACKEND_URL;
 
@@ -9,347 +53,1141 @@ const STORY_REACTIONS = ["❤️", "😂", "😮", "🔥", "👏"];
 export default function ProfilePage() {
   const { username } = useParams();
   const navigate = useNavigate();
-  const { currentUser, accounts, switchAccount, addAccount } =
-    useContext(UserContext);
+  const { currentUser, accounts, switchAccount, addAccount, logout } = useContext(UserContext);
 
-  const [reposts, setReposts] = useState([]);
-  // Remove unused pinnedReposts state
-  // const [pinnedReposts, setPinnedReposts] = useState([]);
+  // Profile states
   const [profile, setProfile] = useState(null);
   const [stories, setStories] = useState([]);
   const [highlights, setHighlights] = useState([]);
-
   const [followers, setFollowers] = useState([]);
   const [following, setFollowing] = useState([]);
-
+  const [isFollowing, setIsFollowing] = useState(false);
+  
+  // Content states
+  const [videos, setVideos] = useState([]);
+  const [shorts, setShorts] = useState([]);
+  const [music, setMusic] = useState([]);
+  const [reposts, setReposts] = useState([]);
+  const [likes, setLikes] = useState([]);
+  
+  // UI states
   const [activeTab, setActiveTab] = useState("videos");
-
   const [showStoryViewer, setShowStoryViewer] = useState(false);
   const [showAddStory, setShowAddStory] = useState(false);
-  // Remove unused showHighlights state
-  // const [showHighlights, setShowHighlights] = useState(false);
-  // Remove unused showFollowers state
-  // const [showFollowers, setShowFollowers] = useState(false);
-  // Remove unused showFollowing state
-  // const [showFollowing, setShowFollowing] = useState(false);
-  const [showAccountModal, setShowAccountModal] = useState(false);
-
+  const [showEditProfile, setShowEditProfile] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showAccountSettings, setShowAccountSettings] = useState(false);
   const [currentStoryIndex, setCurrentStoryIndex] = useState(0);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  
+  // Edit profile states
+  const [editName, setEditName] = useState("");
+  const [editBio, setEditBio] = useState("");
+  const [editLocation, setEditLocation] = useState("");
+  const [editWebsite, setEditWebsite] = useState("");
+  const [uploadingProfilePic, setUploadingProfilePic] = useState(false);
+  const [uploadingCoverPhoto, setUploadingCoverPhoto] = useState(false);
+  
+  // Account settings states
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+  const [accountPrivate, setAccountPrivate] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  
+  // Refs
+  const profilePicRef = useRef(null);
+  const coverPhotoRef = useRef(null);
 
-  /* ================= FETCH PROFILE ================= */
+  // Fetch profile data
   useEffect(() => {
-    async function load() {
-      const res = await fetch(`${API}/api/users/${username}`);
-      const data = await res.json();
+    async function loadProfile() {
+      try {
+        const res = await fetch(`${API}/api/users/${username}`);
+        const data = await res.json();
 
-      setProfile(data.user);
-      setStories(data.stories || []);
-      setHighlights(data.highlights || []);
-      setFollowers(data.followers || []);
-      setFollowing(data.following || []);
+        setProfile(data.user);
+        setStories(data.stories || []);
+        setHighlights(data.highlights || []);
+        setFollowers(data.followers || []);
+        setFollowing(data.following || []);
+        setIsFollowing(data.isFollowing || false);
+        
+        // Set edit form values
+        setEditName(data.user.displayName);
+        setEditBio(data.user.bio || "");
+        setEditLocation(data.user.location || "");
+        setEditWebsite(data.user.website || "");
+        
+        // Set account settings
+        setEmail(data.user.email || "");
+        setPhone(data.user.phone || "");
+        setTwoFactorEnabled(data.user.twoFactorEnabled || false);
+        setAccountPrivate(data.user.private || false);
+      } catch (error) {
+        console.error("Error loading profile:", error);
+      }
     }
-    load();
+    
+    if (username) {
+      loadProfile();
+    }
   }, [username]);
 
+  // Fetch user content
+  useEffect(() => {
+    if (!profile) return;
+    
+    async function loadContent() {
+      try {
+        const [videosRes, shortsRes, musicRes, repostsRes, likesRes] = await Promise.all([
+          fetch(`${API}/api/users/${username}/videos`),
+          fetch(`${API}/api/users/${username}/shorts`),
+          fetch(`${API}/api/users/${username}/music`),
+          fetch(`${API}/api/users/${username}/reposts`),
+          fetch(`${API}/api/users/${username}/likes`)
+        ]);
+        
+        const videosData = await videosRes.json();
+        const shortsData = await shortsRes.json();
+        const musicData = await musicRes.json();
+        const repostsData = await repostsRes.json();
+        const likesData = await likesRes.json();
+        
+        setVideos(videosData || []);
+        setShorts(shortsData || []);
+        setMusic(musicData || []);
+        setReposts(repostsData || []);
+        setLikes(likesData || []);
+      } catch (error) {
+        console.error("Error loading content:", error);
+      }
+    }
+    
+    loadContent();
+  }, [profile, username]);
+
   if (!profile) {
-    return <div className="text-center mt-20 text-white">Loading…</div>;
+    return (
+      <div className="flex justify-center items-center h-screen bg-black">
+        <div className="text-white text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mx-auto mb-4"></div>
+          <p>Loading profile...</p>
+        </div>
+      </div>
+    );
   }
 
   const isOwner = currentUser?.id === profile.id;
 
-  const sortedReposts = [...reposts].sort((a, b) => {
-    if (a.pinned && !b.pinned) return -1;
-    if (!a.pinned && b.pinned) return 1;
-    return new Date(b.createdAt) - new Date(a.createdAt);
-  });
-
-  const togglePin = async (repostId) => {
-    await fetch(`${API}/api/reposts/${repostId}/pin`, { method: "POST" });
-    setReposts(prev =>
-      prev.map(r => r.id === repostId ? { ...r, pinned: !r.pinned } : r)
-    );
+  // Functions
+  const handleFollow = async () => {
+    try {
+      const method = isFollowing ? "DELETE" : "POST";
+      await fetch(`${API}/api/users/${username}/follow`, { method });
+      setIsFollowing(!isFollowing);
+      
+      if (isFollowing) {
+        setFollowers(prev => prev.filter(f => f.id !== currentUser.id));
+      } else {
+        setFollowers(prev => [...prev, currentUser]);
+      }
+    } catch (error) {
+      console.error("Error following/unfollowing:", error);
+    }
   };
 
-  const removeRepost = async (repostId) => {
-    await fetch(`${API}/api/reposts/${repostId}`, { method: "DELETE" });
-    setReposts(prev => prev.filter(r => r.id !== repostId));
+  const updateProfile = async () => {
+    try {
+      const res = await fetch(`${API}/api/users/${username}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          displayName: editName,
+          bio: editBio,
+          location: editLocation,
+          website: editWebsite
+        })
+      });
+      
+      if (res.ok) {
+        const updatedProfile = await res.json();
+        setProfile(updatedProfile);
+        setShowEditProfile(false);
+      }
+    } catch (error) {
+      console.error("Error updating profile:", error);
+    }
   };
 
-  /* ================= STORY ACTIONS ================= */
+  const uploadProfilePic = async (file) => {
+    setUploadingProfilePic(true);
+    try {
+      const formData = new FormData();
+      formData.append("profilePicture", file);
+      
+      const res = await fetch(`${API}/api/users/${username}/profile-picture`, {
+        method: "POST",
+        body: formData
+      });
+      
+      if (res.ok) {
+        const updatedProfile = await res.json();
+        setProfile(updatedProfile);
+      }
+    } catch (error) {
+      console.error("Error uploading profile picture:", error);
+    } finally {
+      setUploadingProfilePic(false);
+    }
+  };
+
+  const uploadCoverPhoto = async (file) => {
+    setUploadingCoverPhoto(true);
+    try {
+      const formData = new FormData();
+      formData.append("coverPhoto", file);
+      
+      const res = await fetch(`${API}/api/users/${username}/cover-photo`, {
+        method: "POST",
+        body: formData
+      });
+      
+      if (res.ok) {
+        const updatedProfile = await res.json();
+        setProfile(updatedProfile);
+      }
+    } catch (error) {
+      console.error("Error uploading cover photo:", error);
+    } finally {
+      setUploadingCoverPhoto(false);
+    }
+  };
+
+  const updateAccountSettings = async () => {
+    try {
+      const res = await fetch(`${API}/api/users/${username}/account`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          phone,
+          password,
+          newPassword,
+          private: accountPrivate,
+          twoFactorEnabled
+        })
+      });
+      
+      if (res.ok) {
+        setShowAccountSettings(false);
+      }
+    } catch (error) {
+      console.error("Error updating account settings:", error);
+    }
+  };
+
   const openStories = (index = 0) => {
     setCurrentStoryIndex(index);
     setShowStoryViewer(true);
   };
 
   const reactToStory = async (emoji) => {
-    const story = stories[currentStoryIndex];
-    await fetch(`${API}/api/stories/${story.id}/react`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ emoji }),
-    });
+    try {
+      const story = stories[currentStoryIndex];
+      await fetch(`${API}/api/stories/${story.id}/react`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emoji }),
+      });
+      
+      // Update stories to reflect the reaction
+      const updatedStories = [...stories];
+      const storyIndex = updatedStories.findIndex(s => s.id === story.id);
+      
+      if (storyIndex !== -1) {
+        const existingReaction = updatedStories[storyIndex].reactions?.find(r => r.userId === currentUser.id);
+        
+        if (existingReaction) {
+          existingReaction.emoji = emoji;
+        } else {
+          if (!updatedStories[storyIndex].reactions) {
+            updatedStories[storyIndex].reactions = [];
+          }
+          updatedStories[storyIndex].reactions.push({
+            userId: currentUser.id,
+            emoji
+          });
+        }
+        
+        setStories(updatedStories);
+      }
+    } catch (error) {
+      console.error("Error reacting to story:", error);
+    }
   };
 
-  /* ================= UI ================= */
-  return (
-    <div className="min-h-screen bg-black text-white">
-      {/* COVER */}
-      <div
-        className="h-48 bg-cover bg-center"
-        style={{ backgroundImage: `url(${profile.coverPhoto || "/cover.jpg"})` }}
-      />
+  const nextStory = () => {
+    if (currentStoryIndex < stories.length - 1) {
+      setCurrentStoryIndex(currentStoryIndex + 1);
+    } else {
+      setShowStoryViewer(false);
+    }
+  };
 
-      {/* HEADER */}
-      <div className="-mt-12 px-6 flex gap-5">
-        <div
-          onClick={() => stories.length && openStories()}
-          className={`w-24 h-24 rounded-full p-[3px] ${
-            stories.length ? "bg-gradient-to-tr from-pink-500 to-yellow-400" : ""
-          }`}
+  const prevStory = () => {
+    if (currentStoryIndex > 0) {
+      setCurrentStoryIndex(currentStoryIndex - 1);
+    }
+  };
+
+  const copyProfileLink = () => {
+    navigator.clipboard.writeText(`${window.location.origin}/${username}`);
+    // Show toast notification
+  };
+
+  const getContentForTab = () => {
+    switch (activeTab) {
+      case "videos":
+        return videos;
+      case "shorts":
+        return shorts;
+      case "music":
+        return music;
+      case "reposts":
+        return [...reposts].sort((a, b) => {
+          if (a.pinned && !b.pinned) return -1;
+          if (!a.pinned && b.pinned) return 1;
+          return new Date(b.createdAt) - new Date(a.createdAt);
+        });
+      case "likes":
+        return likes;
+      default:
+        return [];
+    }
+  };
+
+  const togglePin = async (repostId) => {
+    try {
+      await fetch(`${API}/api/reposts/${repostId}/pin`, { method: "POST" });
+      setReposts(prev =>
+        prev.map(r => r.id === repostId ? { ...r, pinned: !r.pinned } : r)
+      );
+    } catch (error) {
+      console.error("Error toggling pin:", error);
+    }
+  };
+
+  const removeRepost = async (repostId) => {
+    try {
+      await fetch(`${API}/api/reposts/${repostId}`, { method: "DELETE" });
+      setReposts(prev => prev.filter(r => r.id !== repostId));
+    } catch (error) {
+      console.error("Error removing repost:", error);
+    }
+  };
+
+  const renderContentItem = (item, index) => {
+    const isRepost = activeTab === "reposts";
+    const originalVideo = isRepost ? item.originalVideo : item;
+    
+    return (
+      <div key={item.id} className="relative group">
+        <div 
+          className="aspect-video bg-gray-800 rounded-lg overflow-hidden cursor-pointer"
+          onClick={() => navigate(originalVideo.type === "short" ? `/shorts/${originalVideo.id}` : `/watch/${originalVideo.id}`)}
         >
-          <img
-            src={profile.profilePicture}
-            className="w-full h-full rounded-full border-4 border-black"
-            alt={profile.displayName}
+          <img 
+            src={originalVideo.thumbnail} 
+            alt={originalVideo.title}
+            className="w-full h-full object-cover"
           />
-        </div>
-
-        <div className="flex-1">
-          <h2
-            onClick={() => setShowAccountModal(true)}
-            className="text-xl font-bold cursor-pointer"
-          >
-            @{profile.username}
-          </h2>
-          <p className="text-gray-400">{profile.displayName}</p>
-
-          <div className="flex gap-4 text-sm mt-2">
-            <span onClick={() => setShowFollowers(true)} className="cursor-pointer">
-              <b>{followers.length}</b> Followers
-            </span>
-            <span onClick={() => setShowFollowing(true)} className="cursor-pointer">
-              <b>{following.length}</b> Following
-            </span>
+          
+          {/* Overlay with play button */}
+          <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-40 transition-all flex items-center justify-center">
+            <Play className="w-12 h-12 text-white opacity-0 group-hover:opacity-100 transition-all" />
           </div>
-
-          <div className="mt-3 flex gap-3">
-            {isOwner ? (
-              <>
-                <button
-                  onClick={() => setShowAddStory(true)}
-                  className="bg-white text-black px-4 py-1 rounded"
-                >
-                  Add Story
-                </button>
-                <button
-                  onClick={() => setShowHighlights(true)}
-                  className="bg-gray-800 px-4 py-1 rounded"
-                >
-                  Highlights
-                </button>
-              </>
-            ) : (
-              <button className="bg-white text-black px-4 py-1 rounded">
-                Follow
-              </button>
-            )}
-
-            <span>
-              <b>{reposts.length}</b> Reposts
-            </span>
-
-            {profile.isLive && (
+          
+          {/* Duration badge */}
+          <div className="absolute bottom-2 right-2 bg-black bg-opacity-70 text-white text-xs px-1 rounded">
+            {originalVideo.duration}
+          </div>
+          
+          {/* Views count */}
+          <div className="absolute bottom-2 left-2 bg-black bg-opacity-70 text-white text-xs px-1 rounded flex items-center gap-1">
+            <Eye className="w-3 h-3" />
+            {originalVideo.views > 1000 ? `${(originalVideo.views / 1000).toFixed(1)}K` : originalVideo.views}
+          </div>
+        </div>
+        
+        {/* Repost badge */}
+        {isRepost && (
+          <div className="absolute top-2 left-2 bg-blue-600 text-white text-xs px-2 py-1 rounded flex items-center gap-1">
+            <Repeat className="w-3 h-3" />
+            Repost
+          </div>
+        )}
+        
+        {/* Pin badge */}
+        {isRepost && item.pinned && (
+          <div className="absolute top-2 right-2 bg-yellow-500 text-black text-xs px-2 py-1 rounded">
+            📌 Pinned
+          </div>
+        )}
+        
+        {/* Title */}
+        <div className="mt-2">
+          <h3 className="text-sm font-medium truncate">{originalVideo.title}</h3>
+          <p className="text-xs text-gray-400">
+            {originalVideo.views > 1000 ? `${(originalVideo.views / 1000).toFixed(1)}K` : originalVideo.views} views • 
+            {new Date(originalVideo.createdAt).toLocaleDateString()}
+          </p>
+        </div>
+        
+        {/* Owner controls */}
+        {isOwner && isRepost && (
+          <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-60 transition-all flex items-center justify-center opacity-0 group-hover:opacity-100">
+            <div className="flex gap-2">
               <button
-                onClick={() => navigate(`/watch/${profile.liveStreamId}`)}
-                className="bg-red-600 px-4 py-1 rounded animate-pulse"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  togglePin(item.id);
+                }}
+                className="bg-white text-black px-3 py-1 rounded text-sm"
               >
-                🔴 LIVE
+                {item.pinned ? "Unpin" : "Pin"}
               </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* HIGHLIGHTS */}
-      {highlights.length > 0 && (
-        <div className="px-6 mt-6 flex gap-4 overflow-x-auto">
-          {highlights.map((h) => (
-            <div
-              key={h.id}
-              onClick={() => openStories(0)}
-              className="text-center cursor-pointer"
-            >
-              <img 
-                src={h.cover} 
-                className="w-16 h-16 rounded-full" 
-                alt={h.title}
-              />
-              <p className="text-xs mt-1">{h.title}</p>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  removeRepost(item.id);
+                }}
+                className="bg-red-600 text-white px-3 py-1 rounded text-sm"
+              >
+                Remove
+              </button>
             </div>
-          ))}
-        </div>
-      )}
-
-      {/* TABS */}
-      <div className="flex justify-center gap-8 mt-8 border-b border-gray-800">
-        {["videos", "shorts", "repost", "music"].map((t) => (
-          <button
-            key={t}
-            onClick={() => setActiveTab(t)}
-            className={`pb-2 ${
-              activeTab === t ? "border-b-2 border-white" : ""
-            }`}
-          >
-            {t.toUpperCase()}
-          </button>
-        ))}
-      </div>
-
-      {/* GRID PLACEHOLDER */}
-      <div className="grid grid-cols-3 gap-2 p-6">
-        {[...Array(9)].map((_, i) => (
-          <div key={i} className="bg-gray-800 h-32 rounded" />
-        ))}
-      </div>
-
-      {/* ================= STORY VIEWER MODAL ================= */}
-      {showStoryViewer && stories[currentStoryIndex] && (
-        <div className="fixed inset-0 bg-black z-50 flex flex-col">
-          <img
-            src={stories[currentStoryIndex].media}
-            className="flex-1 object-contain"
-            alt="Story"
-          />
-
-          <div className="p-4 flex justify-around text-2xl">
-            {STORY_REACTIONS.map((e) => (
-              <button key={e} onClick={() => reactToStory(e)}>
-                {e}
-              </button>
-            ))}
-          </div>
-
-          <button
-            onClick={() => setShowStoryViewer(false)}
-            className="absolute top-4 right-4 text-xl"
-          >
-            ✕
-          </button>
-        </div>
-      )}
-
-      {/* ================= ADD STORY MODAL ================= */}
-      {showAddStory && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50">
-          <div className="bg-gray-900 p-6 rounded w-80 text-center">
-            <h2 className="font-bold mb-4">Add Story</h2>
-            <button className="bg-white text-black w-full py-2 rounded mb-2">
-              Upload Photo / Video
-            </button>
-            <button className="bg-gray-700 w-full py-2 rounded">
-              Record (coming soon)
-            </button>
-            <button
-              onClick={() => setShowAddStory(false)}
-              className="mt-4 text-gray-400"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="grid grid-cols-3 gap-2 p-6">
-        {activeTab === "reposts" &&
-          sortedReposts.map((r) => {
-            const v = r.originalVideo;
-
-            return (
-              <div key={r.id} className="relative">
-                <img
-                  src={v.thumbnail}
-                  className="w-full h-32 object-cover rounded cursor-pointer"
-                  onClick={() =>
-                    navigate(v.type === "short" ? "/shorts" : `/watch/${v.id}`)
-                  }
-                  alt={`Repost by ${v.originalUsername}`}
-                />
-
-                {/* Repost badge */}
-                <div className="absolute top-1 left-1 bg-black/70 px-2 py-1 text-xs rounded">
-                  🔁 Repost
-                </div>
-
-                {/* Original creator */}
-                <div className="absolute bottom-1 left-1 text-xs bg-black/70 px-2 py-1 rounded">
-                  @{v.originalUsername}
-                </div>
-
-                {/* Pin badge */}
-                {r.pinned && (
-                  <div className="absolute top-1 right-1 text-xs bg-yellow-500 text-black px-2 py-1 rounded">
-                    📌
-                  </div>
-                )}
-
-                {/* Owner controls */}
-                {isOwner && (
-                  <div className="absolute inset-0 bg-black/60 opacity-0 hover:opacity-100 flex flex-col justify-center items-center gap-2 text-xs">
-                    <button
-                      onClick={() => togglePin(r.id)}
-                      className="bg-white text-black px-3 py-1 rounded"
-                    >
-                      {r.pinned ? "Unpin" : "Pin"}
-                    </button>
-                    <button
-                      onClick={() => removeRepost(r.id)}
-                      className="bg-red-600 px-3 py-1 rounded"
-                    >
-                      Remove
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-
-        {activeTab === "reposts" && reposts.length === 0 && (
-          <div className="col-span-3 text-center text-gray-400">
-            No reposts yet
           </div>
         )}
       </div>
+    );
+  };
 
-      {/* ================= ACCOUNT SWITCHER ================= */}
-      {showAccountModal && (
-        <div className="fixed inset-0 bg-black/70 flex justify-center items-center z-50">
-          <div className="bg-gray-900 p-5 w-80 rounded">
-            {accounts.map((a) => (
-              <button
-                key={a.id}
-                onClick={() => {
-                  switchAccount(a);
-                  setShowAccountModal(false);
-                }}
-                className="flex gap-3 w-full p-2 hover:bg-gray-800 rounded"
+  return (
+    <div className="min-h-screen bg-black text-white">
+      {/* Sidebar */}
+      <div className={`fixed top-0 right-0 h-full w-80 bg-gray-900 z-40 transform transition-transform duration-300 ${sidebarOpen ? "translate-x-0" : "translate-x-full"}`}>
+        <div className="p-6 border-b border-gray-800 flex justify-between items-center">
+          <h2 className="text-xl font-bold">Settings</h2>
+          <button onClick={() => setSidebarOpen(false)}>
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+        
+        <div className="p-6">
+          {/* Profile Settings */}
+          <div className="mb-6">
+            <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <User className="w-5 h-5" />
+              Profile Settings
+            </h3>
+            <button
+              onClick={() => setShowEditProfile(true)}
+              className="w-full bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded flex items-center justify-center gap-2"
+            >
+              <Edit className="w-4 h-4" />
+              Edit Profile
+            </button>
+          </div>
+          
+          {/* Account Settings */}
+          <div className="mb-6">
+            <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <Settings className="w-5 h-5" />
+              Account Settings
+            </h3>
+            <button
+              onClick={() => setShowAccountSettings(true)}
+              className="w-full bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded flex items-center justify-center gap-2"
+            >
+              <Lock className="w-4 h-4" />
+              Account & Security
+            </button>
+          </div>
+          
+          {/* Creator Dashboard */}
+          {isOwner && (
+            <div className="mb-6">
+              <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                <BarChart3 className="w-5 h-5" />
+                Creator Tools
+              </h3>
+              {profile.isContentCreator || profile.isMusician ? (
+                <Link
+                  to="/dashboard"
+                  className="w-full bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded flex items-center justify-center gap-2 block text-center"
+                >
+                  <TrendingUp className="w-4 h-4" />
+                  Creator Dashboard
+                </Link>
+              ) : (
+                <Link
+                  to="/verify"
+                  className="w-full bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded flex items-center justify-center gap-2 block text-center"
+                >
+                  <Award className="w-4 h-4" />
+                  Get Verified
+                </Link>
+              )}
+            </div>
+          )}
+          
+          {/* Logout */}
+          <div>
+            <button
+              onClick={logout}
+              className="w-full bg-red-600 hover:bg-red-700 px-4 py-2 rounded flex items-center justify-center gap-2"
+            >
+              <LogOut className="w-4 h-4" />
+              Logout
+            </button>
+          </div>
+        </div>
+      </div>
+      
+      {/* Sidebar Overlay */}
+      {sidebarOpen && (
+        <div 
+          className="fixed inset-0 bg-black bg-opacity-50 z-30"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+      
+      {/* Header */}
+      <header className="sticky top-0 z-20 bg-gray-900 bg-opacity-90 backdrop-blur-md border-b border-gray-800">
+        <div className="container mx-auto px-4 py-3 flex justify-between items-center">
+          <div className="flex items-center gap-4">
+            <Link to="/" className="text-blue-400 font-bold text-xl">MintZa</Link>
+          </div>
+          
+          <div className="flex items-center gap-4">
+            <button className="p-2 hover:bg-gray-800 rounded-full">
+              <Search className="w-5 h-5" />
+            </button>
+            <button className="p-2 hover:bg-gray-800 rounded-full">
+              <Bell className="w-5 h-5" />
+            </button>
+            {isOwner && (
+              <button 
+                onClick={() => setSidebarOpen(true)}
+                className="p-2 hover:bg-gray-800 rounded-full"
               >
-                <img 
-                  src={a.profilePicture} 
-                  className="w-10 h-10 rounded-full" 
-                  alt={a.displayName}
+                <Settings className="w-5 h-5" />
+              </button>
+            )}
+            <div className="w-8 h-8 rounded-full bg-gray-700 overflow-hidden">
+              <img 
+                src={currentUser?.profilePicture || "/default-avatar.png"} 
+                alt={currentUser?.displayName}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          </div>
+        </div>
+      </header>
+      
+      {/* Cover Photo */}
+      <div className="relative h-48 md:h-64 bg-gray-800">
+        <img
+          src={profile.coverPhoto || "/default-cover.jpg"}
+          alt="Cover"
+          className="w-full h-full object-cover"
+        />
+        
+        {isOwner && (
+          <button
+            onClick={() => coverPhotoRef.current?.click()}
+            className="absolute bottom-4 right-4 bg-black bg-opacity-50 hover:bg-opacity-70 text-white p-2 rounded-full"
+          >
+            <Camera className="w-5 h-5" />
+          </button>
+        )}
+        
+        <input
+          ref={coverPhotoRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => e.target.files[0] && uploadCoverPhoto(e.target.files[0])}
+        />
+      </div>
+      
+      {/* Profile Info */}
+      <div className="container mx-auto px-4 py-6">
+        <div className="flex flex-col md:flex-row gap-6">
+          {/* Profile Picture and Basic Info */}
+          <div className="flex flex-col items-center md:items-start">
+            <div className="relative -mt-16 mb-4">
+              <div
+                onClick={() => stories.length > 0 && openStories()}
+                className={`w-32 h-32 rounded-full p-1 cursor-pointer ${
+                  stories.length > 0 ? "bg-gradient-to-tr from-pink-500 via-purple-500 to-yellow-500" : ""
+                }`}
+              >
+                <img
+                  src={profile.profilePicture || "/default-avatar.png"}
+                  alt={profile.displayName}
+                  className="w-full h-full rounded-full border-4 border-black object-cover"
                 />
-                <div>
-                  <p className="font-bold">@{a.username}</p>
-                  <p className="text-xs text-gray-400">{a.displayName}</p>
+              </div>
+              
+              {isOwner && (
+                <button
+                  onClick={() => profilePicRef.current?.click()}
+                  className="absolute bottom-0 right-0 bg-blue-600 hover:bg-blue-700 text-white p-2 rounded-full"
+                >
+                  <Camera className="w-4 h-4" />
+                </button>
+              )}
+              
+              <input
+                ref={profilePicRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => e.target.files[0] && uploadProfilePic(e.target.files[0])}
+              />
+            </div>
+            
+            <div className="text-center md:text-left">
+              <div className="flex items-center gap-2 justify-center md:justify-start">
+                <h1 className="text-2xl font-bold">{profile.displayName}</h1>
+                {profile.verified && <Verified className="w-5 h-5 text-blue-400" />}
+                {profile.isContentCreator && (
+                  <span className="bg-purple-600 text-xs px-2 py-1 rounded-full">Creator</span>
+                )}
+                {profile.isMusician && (
+                  <span className="bg-green-600 text-xs px-2 py-1 rounded-full">Musician</span>
+                )}
+              </div>
+              
+              <p className="text-gray-400">@{profile.username}</p>
+              
+              {profile.bio && (
+                <p className="mt-2 max-w-md">{profile.bio}</p>
+              )}
+              
+              <div className="flex items-center gap-4 mt-2 text-sm text-gray-400 justify-center md:justify-start">
+                {profile.location && (
+                  <span className="flex items-center gap-1">
+                    <MapPin className="w-4 h-4" />
+                    {profile.location}
+                  </span>
+                )}
+                {profile.website && (
+                  <a 
+                    href={profile.website.startsWith('http') ? profile.website : `https://${profile.website}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1 text-blue-400 hover:underline"
+                  >
+                    <LinkIcon className="w-4 h-4" />
+                    {profile.website.replace(/^https?:\/\//, '')}
+                  </a>
+                )}
+              </div>
+              
+              <div className="flex items-center gap-4 mt-4 text-sm justify-center md:justify-start">
+                <span className="font-semibold">{followers.length}</span>
+                <span className="text-gray-400">Followers</span>
+                <span className="font-semibold ml-4">{following.length}</span>
+                <span className="text-gray-400">Following</span>
+              </div>
+              
+              <div className="flex gap-2 mt-4 justify-center md:justify-start">
+                {isOwner ? (
+                  <>
+                    <button
+                      onClick={() => setShowEditProfile(true)}
+                      className="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded flex items-center gap-2"
+                    >
+                      <Edit className="w-4 h-4" />
+                      Edit Profile
+                    </button>
+                    <button
+                      onClick={() => copyProfileLink()}
+                      className="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded flex items-center gap-2"
+                    >
+                      <Copy className="w-4 h-4" />
+                      Share
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      onClick={handleFollow}
+                      className={`px-4 py-2 rounded flex items-center gap-2 ${
+                        isFollowing 
+                          ? "bg-gray-800 hover:bg-gray-700" 
+                          : "bg-blue-600 hover:bg-blue-700"
+                      }`}
+                    >
+                      {isFollowing ? (
+                        <>
+                          <UserMinus className="w-4 h-4" />
+                          Following
+                        </>
+                      ) : (
+                        <>
+                          <UserPlus className="w-4 h-4" />
+                          Follow
+                        </>
+                      )}
+                    </button>
+                    <button className="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded flex items-center gap-2">
+                      <MessageSquare className="w-4 h-4" />
+                      Message
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+          
+          {/* Stats */}
+          <div className="flex-1 grid grid-cols-3 gap-4 mt-6 md:mt-0">
+            <div className="bg-gray-800 rounded-lg p-4 text-center">
+              <div className="text-2xl font-bold">{videos.length}</div>
+              <div className="text-gray-400 text-sm">Videos</div>
+            </div>
+            <div className="bg-gray-800 rounded-lg p-4 text-center">
+              <div className="text-2xl font-bold">{shorts.length}</div>
+              <div className="text-gray-400 text-sm">Shorts</div>
+            </div>
+            <div className="bg-gray-800 rounded-lg p-4 text-center">
+              <div className="text-2xl font-bold">{music.length}</div>
+              <div className="text-gray-400 text-sm">Music</div>
+            </div>
+          </div>
+        </div>
+        
+        {/* Stories */}
+        {stories.length > 0 && (
+          <div className="mt-8">
+            <h2 className="text-xl font-bold mb-4">Stories</h2>
+            <div className="flex gap-4 overflow-x-auto pb-2">
+              {stories.map((story, index) => (
+                <div
+                  key={story.id}
+                  onClick={() => openStories(index)}
+                  className="flex-shrink-0 cursor-pointer"
+                >
+                  <div className={`w-20 h-20 rounded-full p-0.5 ${
+                    index === currentStoryIndex 
+                      ? "bg-gradient-to-tr from-pink-500 via-purple-500 to-yellow-500" 
+                      : "bg-gray-700"
+                  }`}>
+                    <img
+                      src={story.thumbnail}
+                      alt="Story"
+                      className="w-full h-full rounded-full border-2 border-black object-cover"
+                    />
+                  </div>
+                  <p className="text-xs text-center mt-1 truncate w-20">
+                    {new Date(story.createdAt).toLocaleDateString()}
+                  </p>
                 </div>
+              ))}
+            </div>
+          </div>
+        )}
+        
+        {/* Highlights */}
+        {highlights.length > 0 && (
+          <div className="mt-8">
+            <h2 className="text-xl font-bold mb-4">Highlights</h2>
+            <div className="flex gap-4 overflow-x-auto pb-2">
+              {highlights.map((highlight) => (
+                <div
+                  key={highlight.id}
+                  onClick={() => openStories(0)}
+                  className="flex-shrink-0 cursor-pointer"
+                >
+                  <div className="w-20 h-20 rounded-full p-0.5 bg-gradient-to-tr from-pink-500 via-purple-500 to-yellow-500">
+                    <img
+                      src={highlight.cover}
+                      alt={highlight.title}
+                      className="w-full h-full rounded-full border-2 border-black object-cover"
+                    />
+                  </div>
+                  <p className="text-xs text-center mt-1 truncate w-20">
+                    {highlight.title}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        
+        {/* Tabs */}
+        <div className="mt-8 border-b border-gray-800">
+          <div className="flex gap-8 overflow-x-auto">
+            {[
+              { id: "videos", label: "Videos", icon: Grid },
+              { id: "shorts", label: "Shorts", icon: Play },
+              { id: "music", label: "Music", icon: Music },
+              { id: "reposts", label: "Reposts", icon: Repeat },
+              { id: "likes", label: "Likes", icon: Heart }
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-2 pb-3 border-b-2 transition-colors ${
+                  activeTab === tab.id 
+                    ? "border-white text-white" 
+                    : "border-transparent text-gray-400 hover:text-white"
+                }`}
+              >
+                <tab.icon className="w-4 h-4" />
+                {tab.label}
               </button>
             ))}
+          </div>
+        </div>
+        
+        {/* Content Grid */}
+        <div className="mt-6">
+          {getContentForTab().length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {getContentForTab().map((item, index) => renderContentItem(item, index))}
+            </div>
+          ) : (
+            <div className="text-center py-12 text-gray-400">
+              <div className="flex justify-center mb-4">
+                {activeTab === "videos" && <Grid className="w-12 h-12" />}
+                {activeTab === "shorts" && <Play className="w-12 h-12" />}
+                {activeTab === "music" && <Music className="w-12 h-12" />}
+                {activeTab === "reposts" && <Repeat className="w-12 h-12" />}
+                {activeTab === "likes" && <Heart className="w-12 h-12" />}
+              </div>
+              <p className="text-lg">No {activeTab} yet</p>
+              {isOwner && (
+                <p className="mt-2">
+                  {activeTab === "videos" && "Upload your first video to get started"}
+                  {activeTab === "shorts" && "Create your first short to get started"}
+                  {activeTab === "music" && "Upload your first music to get started"}
+                  {activeTab === "reposts" && "Repost content you like"}
+                  {activeTab === "likes" && "Like content to see it here"}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+      
+      {/* Story Viewer Modal */}
+      {showStoryViewer && stories[currentStoryIndex] && (
+        <div className="fixed inset-0 bg-black z-50 flex flex-col">
+          {/* Progress Bar */}
+          <div className="flex gap-1 p-4">
+            {stories.map((_, index) => (
+              <div
+                key={index}
+                className={`h-1 flex-1 rounded-full ${
+                  index < currentStoryIndex 
+                    ? "bg-white" 
+                    : index === currentStoryIndex 
+                      ? "bg-white animate-pulse" 
+                      : "bg-gray-600"
+                }`}
+              />
+            ))}
+          </div>
+          
+          {/* Story Content */}
+          <div className="flex-1 relative">
+            <img
+              src={stories[currentStoryIndex].media}
+              alt="Story"
+              className="w-full h-full object-contain"
+            />
+            
+            {/* User Info */}
+            <div className="absolute top-4 left-4 flex items-center gap-2">
+              <img
+                src={profile.profilePicture}
+                alt={profile.displayName}
+                className="w-10 h-10 rounded-full border-2 border-white object-cover"
+              />
+              <div>
+                <p className="font-semibold">{profile.displayName}</p>
+                <p className="text-xs text-gray-300">
+                  {new Date(stories[currentStoryIndex].createdAt).toLocaleString()}
+                </p>
+              </div>
+            </div>
+            
+            {/* Navigation */}
             <button
-              onClick={addAccount}
-              className="bg-white text-black w-full py-2 mt-4 rounded"
+              onClick={prevStory}
+              className="absolute left-4 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-50 hover:bg-opacity-70 text-white p-2 rounded-full"
+              disabled={currentStoryIndex === 0}
             >
-              Add Account
+              <ChevronLeft className="w-6 h-6" />
             </button>
+            
+            <button
+              onClick={nextStory}
+              className="absolute right-4 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-50 hover:bg-opacity-70 text-white p-2 rounded-full"
+              disabled={currentStoryIndex === stories.length - 1}
+            >
+              <ChevronRight className="w-6 h-6" />
+            </button>
+            
+            {/* Close Button */}
+            <button
+              onClick={() => setShowStoryViewer(false)}
+              className="absolute top-4 right-4 bg-black bg-opacity-50 hover:bg-opacity-70 text-white p-2 rounded-full"
+            >
+              <X className="w-6 h-6" />
+            </button>
+          </div>
+          
+          {/* Reactions */}
+          <div className="p-4 flex justify-around text-2xl">
+            {STORY_REACTIONS.map((emoji) => (
+              <button
+                key={emoji}
+                onClick={() => reactToStory(emoji)}
+                className="transform transition-transform hover:scale-125"
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      
+      {/* Edit Profile Modal */}
+      {showEditProfile && (
+        <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 p-4">
+          <div className="bg-gray-900 rounded-lg w-full max-w-md p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold">Edit Profile</h2>
+              <button onClick={() => setShowEditProfile(false)}>
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+            
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-1">Name</label>
+                <input
+                  type="text"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500"
+                />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium mb-1">Bio</label>
+                <textarea
+                  value={editBio}
+                  onChange={(e) => setEditBio(e.target.value)}
+                  rows={3}
+                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500 resize-none"
+                />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium mb-1">Location</label>
+                <input
+                  type="text"
+                  value={editLocation}
+                  onChange={(e) => setEditLocation(e.target.value)}
+                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500"
+                />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium mb-1">Website</label>
+                <input
+                  type="text"
+                  value={editWebsite}
+                  onChange={(e) => setEditWebsite(e.target.value)}
+                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500"
+                />
+              </div>
+            </div>
+            
+            <div className="flex gap-3 mt-6">
+              <button
+                onClick={() => setShowEditProfile(false)}
+                className="flex-1 bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={updateProfile}
+                className="flex-1 bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded flex items-center justify-center gap-2"
+              >
+                <Save className="w-4 h-4" />
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      
+      {/* Account Settings Modal */}
+      {showAccountSettings && (
+        <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 p-4">
+          <div className="bg-gray-900 rounded-lg w-full max-w-md max-h-[90vh] overflow-y-auto p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold">Account Settings</h2>
+              <button onClick={() => setShowAccountSettings(false)}>
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+            
+            <div className="space-y-6">
+              {/* Email */}
+              <div>
+                <label className="block text-sm font-medium mb-1 flex items-center gap-2">
+                  <Mail className="w-4 h-4" />
+                  Email
+                </label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500"
+                />
+              </div>
+              
+              {/* Phone */}
+              <div>
+                <label className="block text-sm font-medium mb-1 flex items-center gap-2">
+                  <Phone className="w-4 h-4" />
+                  Phone
+                </label>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500"
+                />
+              </div>
+              
+              {/* Password */}
+              <div>
+                <label className="block text-sm font-medium mb-1 flex items-center gap-2">
+                  <Lock className="w-4 h-4" />
+                  Change Password
+                </label>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Current password"
+                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500 mb-2"
+                />
+                <div className="relative">
+                  <input
+                    type={showNewPassword ? "text" : "password"}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="New password"
+                    className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500 mb-2 pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400"
+                  >
+                    {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showConfirmPassword ? "text" : "password"}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Confirm new password"
+                    className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500 pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400"
+                  >
+                    {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+              
+              {/* 2FA */}
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Shield className="w-4 h-4" />
+                  <span className="text-sm font-medium">Two-Factor Authentication</span>
+                </div>
+                <button
+                  onClick={() => setTwoFactorEnabled(!twoFactorEnabled)}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                    twoFactorEnabled ? "bg-blue-600" : "bg-gray-700"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                      twoFactorEnabled ? "translate-x-6" : "translate-x-1"
+                    }`}
+                  />
+                </button>
+              </div>
+              
+              {/* Private Account */}
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  {accountPrivate ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
+                  <span className="text-sm font-medium">Private Account</span>
+                </div>
+                <button
+                  onClick={() => setAccountPrivate(!accountPrivate)}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                    accountPrivate ? "bg-blue-600" : "bg-gray-700"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                      accountPrivate ? "translate-x-6" : "translate-x-1"
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+            
+            <div className="flex gap-3 mt-6">
+              <button
+                onClick={() => setShowAccountSettings(false)}
+                className="flex-1 bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={updateAccountSettings}
+                className="flex-1 bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded flex items-center justify-center gap-2"
+              >
+                <Save className="w-4 h-4" />
+                Save
+              </button>
+            </div>
           </div>
         </div>
       )}
