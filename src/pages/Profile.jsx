@@ -13,7 +13,8 @@ export default function ProfilePage() {
     useContext(UserContext);
 
   const [reposts, setReposts] = useState([]);
-  const [pinnedReposts, setPinnedReposts] = useState([]);
+  // Remove unused pinnedReposts state
+  // const [pinnedReposts, setPinnedReposts] = useState([]);
   const [profile, setProfile] = useState(null);
   const [stories, setStories] = useState([]);
   const [highlights, setHighlights] = useState([]);
@@ -25,9 +26,12 @@ export default function ProfilePage() {
 
   const [showStoryViewer, setShowStoryViewer] = useState(false);
   const [showAddStory, setShowAddStory] = useState(false);
-  const [showHighlights, setShowHighlights] = useState(false);
-  const [showFollowers, setShowFollowers] = useState(false);
-  const [showFollowing, setShowFollowing] = useState(false);
+  // Remove unused showHighlights state
+  // const [showHighlights, setShowHighlights] = useState(false);
+  // Remove unused showFollowers state
+  // const [showFollowers, setShowFollowers] = useState(false);
+  // Remove unused showFollowing state
+  // const [showFollowing, setShowFollowing] = useState(false);
   const [showAccountModal, setShowAccountModal] = useState(false);
 
   const [currentStoryIndex, setCurrentStoryIndex] = useState(0);
@@ -53,26 +57,24 @@ export default function ProfilePage() {
 
   const isOwner = currentUser?.id === profile.id;
 
-
-const sortedReposts = [...reposts].sort((a, b) => {
-  if (a.pinned && !b.pinned) return -1;
-  if (!a.pinned && b.pinned) return 1;
-  return new Date(b.createdAt) - new Date(a.createdAt);
-});
+  const sortedReposts = [...reposts].sort((a, b) => {
+    if (a.pinned && !b.pinned) return -1;
+    if (!a.pinned && b.pinned) return 1;
+    return new Date(b.createdAt) - new Date(a.createdAt);
+  });
 
   const togglePin = async (repostId) => {
-  await fetch(`${API}/api/reposts/${repostId}/pin`, { method: "POST" });
-  setReposts(prev =>
-    prev.map(r => r.id === repostId ? { ...r, pinned: !r.pinned } : r)
-  );
-};
+    await fetch(`${API}/api/reposts/${repostId}/pin`, { method: "POST" });
+    setReposts(prev =>
+      prev.map(r => r.id === repostId ? { ...r, pinned: !r.pinned } : r)
+    );
+  };
 
   const removeRepost = async (repostId) => {
-  await fetch(`${API}/api/reposts/${repostId}`, { method: "DELETE" });
-  setReposts(prev => prev.filter(r => r.id !== repostId));
-};
+    await fetch(`${API}/api/reposts/${repostId}`, { method: "DELETE" });
+    setReposts(prev => prev.filter(r => r.id !== repostId));
+  };
 
-  
   /* ================= STORY ACTIONS ================= */
   const openStories = (index = 0) => {
     setCurrentStoryIndex(index);
@@ -91,7 +93,6 @@ const sortedReposts = [...reposts].sort((a, b) => {
   /* ================= UI ================= */
   return (
     <div className="min-h-screen bg-black text-white">
-
       {/* COVER */}
       <div
         className="h-48 bg-cover bg-center"
@@ -109,6 +110,7 @@ const sortedReposts = [...reposts].sort((a, b) => {
           <img
             src={profile.profilePicture}
             className="w-full h-full rounded-full border-4 border-black"
+            alt={profile.displayName}
           />
         </div>
 
@@ -153,8 +155,8 @@ const sortedReposts = [...reposts].sort((a, b) => {
             )}
 
             <span>
-  <b>{reposts.length}</b> Reposts
-</span>
+              <b>{reposts.length}</b> Reposts
+            </span>
 
             {profile.isLive && (
               <button
@@ -177,7 +179,11 @@ const sortedReposts = [...reposts].sort((a, b) => {
               onClick={() => openStories(0)}
               className="text-center cursor-pointer"
             >
-              <img src={h.cover} className="w-16 h-16 rounded-full" />
+              <img 
+                src={h.cover} 
+                className="w-16 h-16 rounded-full" 
+                alt={h.title}
+              />
               <p className="text-xs mt-1">{h.title}</p>
             </div>
           ))}
@@ -212,6 +218,7 @@ const sortedReposts = [...reposts].sort((a, b) => {
           <img
             src={stories[currentStoryIndex].media}
             className="flex-1 object-contain"
+            alt="Story"
           />
 
           <div className="p-4 flex justify-around text-2xl">
@@ -253,64 +260,65 @@ const sortedReposts = [...reposts].sort((a, b) => {
       )}
 
       <div className="grid grid-cols-3 gap-2 p-6">
-  {activeTab === "reposts" &&
-    sortedReposts.map((r) => {
-      const v = r.originalVideo;
+        {activeTab === "reposts" &&
+          sortedReposts.map((r) => {
+            const v = r.originalVideo;
 
-      return (
-        <div key={r.id} className="relative">
-          <img
-            src={v.thumbnail}
-            className="w-full h-32 object-cover rounded cursor-pointer"
-            onClick={() =>
-              navigate(v.type === "short" ? "/shorts" : `/watch/${v.id}`)
-            }
-          />
+            return (
+              <div key={r.id} className="relative">
+                <img
+                  src={v.thumbnail}
+                  className="w-full h-32 object-cover rounded cursor-pointer"
+                  onClick={() =>
+                    navigate(v.type === "short" ? "/shorts" : `/watch/${v.id}`)
+                  }
+                  alt={`Repost by ${v.originalUsername}`}
+                />
 
-          {/* Repost badge */}
-          <div className="absolute top-1 left-1 bg-black/70 px-2 py-1 text-xs rounded">
-            🔁 Repost
+                {/* Repost badge */}
+                <div className="absolute top-1 left-1 bg-black/70 px-2 py-1 text-xs rounded">
+                  🔁 Repost
+                </div>
+
+                {/* Original creator */}
+                <div className="absolute bottom-1 left-1 text-xs bg-black/70 px-2 py-1 rounded">
+                  @{v.originalUsername}
+                </div>
+
+                {/* Pin badge */}
+                {r.pinned && (
+                  <div className="absolute top-1 right-1 text-xs bg-yellow-500 text-black px-2 py-1 rounded">
+                    📌
+                  </div>
+                )}
+
+                {/* Owner controls */}
+                {isOwner && (
+                  <div className="absolute inset-0 bg-black/60 opacity-0 hover:opacity-100 flex flex-col justify-center items-center gap-2 text-xs">
+                    <button
+                      onClick={() => togglePin(r.id)}
+                      className="bg-white text-black px-3 py-1 rounded"
+                    >
+                      {r.pinned ? "Unpin" : "Pin"}
+                    </button>
+                    <button
+                      onClick={() => removeRepost(r.id)}
+                      className="bg-red-600 px-3 py-1 rounded"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+        {activeTab === "reposts" && reposts.length === 0 && (
+          <div className="col-span-3 text-center text-gray-400">
+            No reposts yet
           </div>
-
-          {/* Original creator */}
-          <div className="absolute bottom-1 left-1 text-xs bg-black/70 px-2 py-1 rounded">
-            @{v.originalUsername}
-          </div>
-
-          {/* Pin badge */}
-          {r.pinned && (
-            <div className="absolute top-1 right-1 text-xs bg-yellow-500 text-black px-2 py-1 rounded">
-              📌
-            </div>
-          )}
-
-          {/* Owner controls */}
-          {isOwner && (
-            <div className="absolute inset-0 bg-black/60 opacity-0 hover:opacity-100 flex flex-col justify-center items-center gap-2 text-xs">
-              <button
-                onClick={() => togglePin(r.id)}
-                className="bg-white text-black px-3 py-1 rounded"
-              >
-                {r.pinned ? "Unpin" : "Pin"}
-              </button>
-              <button
-                onClick={() => removeRepost(r.id)}
-                className="bg-red-600 px-3 py-1 rounded"
-              >
-                Remove
-              </button>
-            </div>
-          )}
-        </div>
-      );
-    })}
-
-  {activeTab === "reposts" && reposts.length === 0 && (
-    <div className="col-span-3 text-center text-gray-400">
-      No reposts yet
-    </div>
-  )}
-</div>
+        )}
+      </div>
 
       {/* ================= ACCOUNT SWITCHER ================= */}
       {showAccountModal && (
@@ -325,7 +333,11 @@ const sortedReposts = [...reposts].sort((a, b) => {
                 }}
                 className="flex gap-3 w-full p-2 hover:bg-gray-800 rounded"
               >
-                <img src={a.profilePicture} className="w-10 h-10 rounded-full" />
+                <img 
+                  src={a.profilePicture} 
+                  className="w-10 h-10 rounded-full" 
+                  alt={a.displayName}
+                />
                 <div>
                   <p className="font-bold">@{a.username}</p>
                   <p className="text-xs text-gray-400">{a.displayName}</p>
