@@ -3,6 +3,10 @@ import { useState, useEffect, useRef } from "react";
 import { usePlayer } from "../context/PlayerContext";
 import ShakaVideo from "../components/ShakaVideo";
 import { useNavigate, useParams } from "react-router-dom";
+import { HomeIcon } from '@heroicons/react/24/solid';
+// Or if you're using lucide-react:
+import { Home } from "lucide-react";
+// And then use <Home /> instead of <HomeIcon />
 
 /* ----------------------
    Small helper components
