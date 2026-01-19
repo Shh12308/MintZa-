@@ -9,6 +9,7 @@ import {
   ChevronDown, 
   ChevronUp,
   Palette,
+  Eye,  // Add this line
   Loader
 } from 'lucide-react';
 // Initialize Stripe with your publishable key
