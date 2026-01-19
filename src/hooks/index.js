@@ -60,7 +60,7 @@ export const useKeyboardShortcuts = () => {};
 export const useInfiniteScroll = () => ({});
 
 // Re-export existing hooks
-export { default as useIntersectionObserver } from './useIntersectionObserver';
-export { default as useLocalStorage } from './useLocalStorage';
-export { default as useTheme } from './useTheme';
-export { default as useOnlineStatus } from './useOnlineStatus';
+export { useIntersectionObserver } from './useIntersectionObserver';
+export { useLocalStorage } from './useLocalStorage';
+export { useTheme } from './useTheme';
+export { useOnlineStatus } from './useOnlineStatus';
