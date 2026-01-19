@@ -2,7 +2,6 @@
 import { useState, useEffect, useRef } from "react";
 import { usePlayer } from "../context/PlayerContext";
 import ShakaVideo from "../components/ShakaVideo";
-import { PiPIcon, HomeIcon } from "../components/icons";
 import { useNavigate, useParams } from "react-router-dom";
 
 /* ----------------------
