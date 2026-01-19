@@ -2710,4 +2710,4 @@ const MessagesPage = ({ currentUser }) => {
   );
 };
 
-export default MessagesPage;
+export default Messages;
