@@ -9,11 +9,8 @@ import {
   ChevronDown, 
   ChevronUp,
   Palette,
-  Camera,
-  Eye,
   Loader
 } from 'lucide-react';
-
 // Initialize Stripe with your publishable key
 const stripePromise = loadStripe('pk_test_YOUR_STRIPE_PUBLISHABLE_KEY');
 
