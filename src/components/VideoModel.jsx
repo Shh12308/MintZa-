@@ -453,7 +453,7 @@ useEffect(() => {
               <button className="px-3 py-1 bg-gray-700 rounded" onClick={() => setSpeedMenu((p) => !p)}>Speed {playbackSpeed}x</button>
               {speedMenu && (
                 <div className="absolute bg-black p-2 rounded shadow top-10">
-                  {speeds.map((s) => (
+                  {(speeds || []).map((s) => (
                     <div key={s} className="text-white px-3 py-1 hover:bg-gray-600 cursor-pointer"
                       onClick={() => {
                         setPlaybackSpeed(s);
@@ -469,7 +469,7 @@ useEffect(() => {
               <button className="px-3 py-1 bg-gray-700 rounded" onClick={openQualityMenu}>Quality {quality}</button>
               {qualityMenu && (
                 <div className="absolute bg-black p-2 rounded shadow top-10">
-                  {getQualityOptions().map((o) => (
+                  {(getQualityOptions() || []).map((o) => (
                     <div key={o.id} className="text-white px-3 py-1 hover:bg-gray-600 cursor-pointer" onClick={() => selectQuality(o)}>{o.label}</div>
                   ))}
                 </div>
@@ -490,7 +490,7 @@ useEffect(() => {
             <ShakaVideo
               playerRef={videoElRef}
               src={(currentVideo?.qualitySources && currentVideo.qualitySources[quality] && quality !== "auto") ? currentVideo.qualitySources[quality] : currentVideo?.src}
-              subtitles={subtitles.map(s => ({ src: s.src, label: s.label, language: s.lang }))}
+              subtitles={(subtitles || []).map(s => ({ src: s.src, label: s.label, language: s.lang }))}
               autoplay
               controls
               onPlayerReady={(api) => {
@@ -509,7 +509,7 @@ useEffect(() => {
             <label className="text-sm text-gray-300">Subtitles:</label>
             <input type="file" accept=".vtt" onChange={(e) => handleUploadSubtitle(e.target.files[0])} className="text-sm" />
             <div className="flex gap-2 items-center">
-              {subtitles.map((s, i) => (
+              {(subtitles || []).map((s, i) => (
                 <button key={i} className={`px-2 py-1 rounded ${subtitleTrackIndex === i ? "bg-blue-600" : "bg-gray-700"}`} onClick={() => selectSubtitleTrack(i)}>{s.label}</button>
               ))}
               <button onClick={() => selectSubtitleTrack(-1)} className="px-2 py-1 rounded bg-gray-700">Off</button>
@@ -548,12 +548,14 @@ useEffect(() => {
             </div>
 
             <div className="space-y-2 max-h-64 overflow-y-auto">
-              {comments.map((c, idx) => (
-                <div key={idx} className="bg-gray-800 p-2 rounded">
-                  <p>{c.text}</p>
-                  {c.replies?.length > 0 && <div className="ml-4 mt-1 space-y-1">{c.replies.map((r, ridx) => <p key={ridx} className="text-gray-400 text-sm">↳ {r.text}</p>)}</div>}
-                </div>
-              ))}
+              {(comments || []).map((c, idx) => (
+  <div key={idx}>
+    <p>{c.text}</p>
+    {(c.replies || []).map((r, ridx) => (
+      <p key={ridx}>{r.text}</p>
+    ))}
+  </div>
+))}
             </div>
           </div>
 
@@ -587,7 +589,7 @@ useEffect(() => {
           <div>
             <h3 className="text-xl font-semibold mb-4">All Videos & Livestreams</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {livestreams.map((s) => (
+             {(livestreams || []).map((s) => (
                 <div key={`live-${s.id}`} className="bg-red-600 rounded shadow cursor-pointer hover:scale-105 transition transform" onClick={() => { setCurrentVideo(s); navigate(`/watch/${s.id}`); }}>
                   <img src={s.thumbnail} alt={s.title} className="w-full h-40 object-cover rounded-t" />
                   <div className="p-2">
@@ -596,7 +598,7 @@ useEffect(() => {
                   </div>
                 </div>
               ))}
-              {videos.map((v) => (
+              {(videos || []).map((v) => (
                 <div key={v.id} className="bg-gray-800 rounded shadow cursor-pointer hover:scale-105 transition transform" onClick={() => { setCurrentVideo(v); navigate(`/watch/${v.id}`); }}>
                   <img src={v.thumbnail} alt={v.title} className="w-full h-40 object-cover rounded-t" />
                   <div className="p-2">
