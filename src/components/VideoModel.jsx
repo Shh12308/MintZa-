@@ -158,8 +158,9 @@ export default function VideoModule() {
         ]);
         const dataVideos = await resVideos.json();
         const dataLive = await resLive.json();
-        if (resVideos.ok) setVideos(dataVideos.videos || []);
-        if (resLive.ok) setLivestreams(dataLive.streams || []);
+        // FIX: Ensure we only set the state if the data is an array
+        if (resVideos.ok) setVideos(Array.isArray(dataVideos.videos) ? dataVideos.videos : []);
+        if (resLive.ok) setLivestreams(Array.isArray(dataLive.streams) ? dataLive.streams : []);
       } catch (err) { console.error(err); }
     };
     fetchContent();
@@ -200,12 +201,14 @@ export default function VideoModule() {
       try {
         const resComments = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/comments`, { credentials: "include" });
         const dataComments = await resComments.json();
-        if (resComments.ok) setComments(dataComments.comments || []);
+        // FIX: Ensure we only set the state if the data is an array
+        if (resComments.ok) setComments(Array.isArray(dataComments.comments) ? dataComments.comments : []);
 
         const resSubs = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/subtitles`, { credentials: "include" });
         if (resSubs.ok) {
           const d = await resSubs.json();
-          setSubtitles(d.subtitles || []);
+          // FIX: Ensure we only set the state if the data is an array
+          setSubtitles(Array.isArray(d.subtitles) ? d.subtitles : []);
         }
       } catch (err) { console.error(err); }
     };
@@ -438,7 +441,7 @@ export default function VideoModule() {
               <button className="px-3 py-1 bg-gray-700 rounded" onClick={() => setSpeedMenu((p) => !p)}>Speed {playbackSpeed}x</button>
               {speedMenu && (
                 <div className="absolute bg-black p-2 rounded shadow top-10">
-                  {(speeds || []).map((s) => (
+                  {speeds.map((s) => (
                     <div key={s} className="text-white px-3 py-1 hover:bg-gray-600 cursor-pointer"
                       onClick={() => {
                         setPlaybackSpeed(s);
@@ -454,7 +457,7 @@ export default function VideoModule() {
               <button className="px-3 py-1 bg-gray-700 rounded" onClick={openQualityMenu}>Quality {quality}</button>
               {qualityMenu && (
                 <div className="absolute bg-black p-2 rounded shadow top-10">
-                  {(getQualityOptions() || []).map((o) => (
+                  {getQualityOptions().map((o) => (
                     <div key={o.id} className="text-white px-3 py-1 hover:bg-gray-600 cursor-pointer" onClick={() => selectQuality(o)}>{o.label}</div>
                   ))}
                 </div>
@@ -475,7 +478,7 @@ export default function VideoModule() {
             <ShakaVideo
               playerRef={videoElRef}
               src={getVideoSrc()}
-              subtitles={(subtitles || []).map(s => ({ src: s.src, label: s.label, language: s.lang }))}
+              subtitles={subtitles.map(s => ({ src: s.src, label: s.label, language: s.lang }))}
               autoplay
               controls
               onPlayerReady={handlePlayerReady}
@@ -492,7 +495,7 @@ export default function VideoModule() {
             <label className="text-sm text-gray-300">Subtitles:</label>
             <input type="file" accept=".vtt" onChange={(e) => handleUploadSubtitle(e.target.files[0])} className="text-sm" />
             <div className="flex gap-2 items-center">
-              {(subtitles || []).map((s, i) => (
+              {subtitles.map((s, i) => (
                 <button key={i} className={`px-2 py-1 rounded ${subtitleTrackIndex === i ? "bg-blue-600" : "bg-gray-700"}`} onClick={() => selectSubtitleTrack(i)}>{s.label}</button>
               ))}
               <button onClick={() => selectSubtitleTrack(-1)} className="px-2 py-1 rounded bg-gray-700">Off</button>
@@ -531,7 +534,7 @@ export default function VideoModule() {
             </div>
 
             <div className="space-y-2 max-h-64 overflow-y-auto">
-              {(comments || []).map((c, idx) => (
+              {comments.map((c, idx) => (
                 <div key={idx}>
                   <p>{c.text}</p>
                   {(c.replies || []).map((r, ridx) => (
@@ -568,7 +571,7 @@ export default function VideoModule() {
           <div>
             <h3 className="text-xl font-semibold mb-4">All Videos & Livestreams</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-             {(livestreams || []).map((s) => (
+             {livestreams.map((s) => (
                 <div key={`live-${s.id}`} className="bg-red-600 rounded shadow cursor-pointer hover:scale-105 transition transform" onClick={() => { setCurrentVideo(s); navigate(`/watch/${s.id}`); }}>
                   <img src={s.thumbnail} alt={s.title} className="w-full h-40 object-cover rounded-t" />
                   <div className="p-2">
@@ -577,7 +580,7 @@ export default function VideoModule() {
                   </div>
                 </div>
               ))}
-              {(videos || []).map((v) => (
+              {videos.map((v) => (
                 <div key={v.id} className="bg-gray-800 rounded shadow cursor-pointer hover:scale-105 transition transform" onClick={() => { setCurrentVideo(v); navigate(`/watch/${v.id}`); }}>
                   <img src={v.thumbnail} alt={v.title} className="w-full h-40 object-cover rounded-t" />
                   <div className="p-2">
