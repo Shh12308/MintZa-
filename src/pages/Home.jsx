@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { debounce, throttle } from "lodash";
@@ -15,7 +15,6 @@ import {
   useTrending,
   useRecommendations,
   useKeyboardShortcuts,
-  useCallback,
   useIntersectionObserver,
   useLocalStorage,
   useTheme,
@@ -90,7 +89,7 @@ const Header = ({
 }) => {
   const [searchSuggestions, setSearchSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [searchHistory, { addToHistory, clearHistory }] = useSearchHistory();
+  const [searchHistory, addToHistory, clearHistory] = useSearchHistory();
   const [isSearching, setIsSearching] = useState(false);
   const searchInputRef = useRef(null);
   const { trackEvent } = useAnalytics();
@@ -106,7 +105,7 @@ const Header = ({
       setIsSearching(true);
       try {
         const response = await axios.get(`/api/search/suggestions?q=${encodeURIComponent(query)}`);
-        setSearchSuggestions(response.data.suggestions || []);
+        setSearchSuggestions(Array.isArray(response.data?.suggestions) ? response.data.suggestions : []);
       } catch (error) {
         console.error("Error fetching search suggestions:", error);
         setSearchSuggestions([]);
@@ -195,7 +194,7 @@ const Header = ({
         
         {showSuggestions && (
           <div className="search-suggestions">
-            {searchHistory.length > 0 && (
+            {Array.isArray(searchHistory) && searchHistory.length > 0 && (
               <div className="suggestion-section">
                 <div className="suggestion-header">
                   <span>Recent searches</span>
@@ -216,7 +215,7 @@ const Header = ({
               </div>
             )}
             
-            {searchSuggestions.length > 0 && (
+            {Array.isArray(searchSuggestions) && searchSuggestions.length > 0 && (
               <div className="suggestion-section">
                 <div className="suggestion-header">Suggestions</div>
                 {searchSuggestions.map((suggestion, index) => (
@@ -444,7 +443,7 @@ const Sidebar = ({
               </div>
               {expandedSections.subscriptions && (
                 <>
-                  {subscriptions.slice(0, isCollapsed ? 0 : 5).map((channel) => (
+                  {Array.isArray(subscriptions) && subscriptions.slice(0, isCollapsed ? 0 : 5).map((channel) => (
                     <div
                       key={channel.id}
                       className="sidebar-item"
@@ -461,7 +460,7 @@ const Sidebar = ({
                       )}
                     </div>
                   ))}
-                  {subscriptions.length > 5 && (
+                  {Array.isArray(subscriptions) && subscriptions.length > 5 && (
                     <div className="sidebar-item show-more">
                       <i className="fas fa-arrow-down"></i>
                       <span>Show {subscriptions.length - 5} more</span>
@@ -597,7 +596,7 @@ const VideoGrid = ({
     if (sortBy !== "relevance") count++;
     if (durationFilter !== "any") count++;
     if (uploadDateFilter !== "any") count++;
-    if (selectedFeatures.length > 0) count++;
+    if (Array.isArray(selectedFeatures) && selectedFeatures.length > 0) count++;
     setFilterCount(count);
   }, [sortBy, durationFilter, uploadDateFilter, selectedFeatures]);
 
@@ -618,9 +617,9 @@ const VideoGrid = ({
   // Handle feature filter toggle
   const toggleFeature = (feature) => {
     setSelectedFeatures(prev => 
-      prev.includes(feature) 
+      Array.isArray(prev) && prev.includes(feature) 
         ? prev.filter(f => f !== feature)
-        : [...prev, feature]
+        : [...(prev || []), feature]
     );
   };
 
@@ -638,7 +637,7 @@ const VideoGrid = ({
       <div className="video-grid-header">
         <div className="categories-container">
           <div className="categories-scroll">
-            {categories.map((cat) => (
+            {Array.isArray(categories) && categories.map((cat) => (
               <div
                 key={cat}
                 className={`category-chip ${
@@ -793,7 +792,7 @@ const VideoGrid = ({
                   <input
                     type="checkbox"
                     value={feature.value}
-                    checked={selectedFeatures.includes(feature.value)}
+                    checked={Array.isArray(selectedFeatures) && selectedFeatures.includes(feature.value)}
                     onChange={() => toggleFeature(feature.value)}
                   />
                   <span>{feature.label}</span>
@@ -821,7 +820,7 @@ const VideoGrid = ({
           </div>
         )}
         
-        {videos.length === 0 && !loading && !error && (
+        {Array.isArray(videos) && videos.length === 0 && !loading && !error && (
           <div className="empty-state">
             <i className="fas fa-film"></i>
             <p>No videos found</p>
@@ -829,7 +828,7 @@ const VideoGrid = ({
           </div>
         )}
         
-        {videos.map((video) => (
+        {Array.isArray(videos) && videos.map((video) => (
           <VideoModel
             key={video.id}
             video={video}
@@ -1002,16 +1001,16 @@ const MintZaHome = () => {
         sortBy,
         duration: durationFilter,
         uploadDate: uploadDateFilter,
-        features: selectedFeatures.join(",")
+        features: Array.isArray(selectedFeatures) ? selectedFeatures.join(",") : ""
       };
 
       const response = await axios.get(endpoint, { params });
-      const newVideos = response.data.videos || [];
+      const newVideos = Array.isArray(response.data?.videos) ? response.data.videos : [];
       
       if (reset) {
         setVideos(newVideos);
       } else {
-        setVideos(prev => [...prev, ...newVideos]);
+        setVideos(prev => [...(prev || []), ...newVideos]);
       }
       
       setHasMore(newVideos.length > 0);
@@ -1040,7 +1039,7 @@ const MintZaHome = () => {
     async function fetchSubscriptions() {
       try {
         const res = await axios.get("/api/subscriptions");
-        setSubscriptions(Array.isArray(res.data) ? res.data : res.data.subscriptions || []);
+        setSubscriptions(Array.isArray(res.data) ? res.data : Array.isArray(res.data?.subscriptions) ? res.data.subscriptions : []);
       } catch (err) {
         console.error("Error fetching subscriptions:", err);
         setSubscriptions([]);
@@ -1052,7 +1051,9 @@ const MintZaHome = () => {
 
   // Handle video click
   const handleVideoClick = (video) => {
-    addToWatchHistory(video);
+    if (addToWatchHistory) {
+      addToWatchHistory(video);
+    }
     trackEvent("video_click", { videoId: video.id, videoTitle: video.title });
     
     // If mini player is already open, replace the video
@@ -1071,7 +1072,9 @@ const MintZaHome = () => {
 
   // Handle notifications click
   const handleNotificationsClick = () => {
-    markAsRead();
+    if (markAsRead) {
+      markAsRead();
+    }
     navigate("/notifications");
   };
 
@@ -1089,7 +1092,9 @@ const MintZaHome = () => {
   // Handle sign out
   const handleSignOut = () => {
     trackEvent("sign_out");
-    signOut();
+    if (signOut) {
+      signOut();
+    }
     navigate("/signin");
   };
 
