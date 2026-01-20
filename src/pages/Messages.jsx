@@ -70,7 +70,9 @@ const fetchChatsAPI = async () => {
     });
     
     if (!response.ok) throw new Error('Failed to fetch chats');
-    return await response.json();
+    const data = await response.json();
+    // Ensure we return an array even if the API returns something else
+    return Array.isArray(data) ? data : [];
   } catch (error) {
     console.error('Error fetching chats:', error);
     return [];
@@ -86,7 +88,9 @@ const searchUsersAPI = async (query) => {
     });
     
     if (!response.ok) throw new Error('Failed to search users');
-    return await response.json();
+    const data = await response.json();
+    // Ensure we return an array even if the API returns something else
+    return Array.isArray(data) ? data : [];
   } catch (error) {
     console.error('Error searching users:', error);
     return [];
@@ -102,7 +106,9 @@ const fetchMessagesAPI = async (chatId) => {
     });
     
     if (!response.ok) throw new Error('Failed to fetch messages');
-    return await response.json();
+    const data = await response.json();
+    // Ensure we return an array even if the API returns something else
+    return Array.isArray(data) ? data : [];
   } catch (error) {
     console.error('Error fetching messages:', error);
     return [];
@@ -282,7 +288,7 @@ const CallModal = ({ chat, callType, onClose }) => {
       <div className="bg-gray-800 rounded-lg w-full max-w-4xl h-3/4 flex flex-col">
         <div className="flex justify-between items-center p-4 border-b border-gray-700">
           <h2 className="text-xl font-bold">
-            {callType === "video" ? "Video" : "Voice"} Call with {chat.name}
+            {callType === "video" ? "Video" : "Voice"} Call with {chat?.name || 'Unknown'}
           </h2>
           <button onClick={endCall} className="p-2 rounded-full hover:bg-gray-700">
             <X className="w-5 h-5" />
@@ -293,7 +299,7 @@ const CallModal = ({ chat, callType, onClose }) => {
           {callState === "connecting" && (
             <div className="text-center">
               <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mx-auto mb-4"></div>
-              <p>Connecting to {chat.name}...</p>
+              <p>Connecting to {chat?.name || 'recipient'}...</p>
             </div>
           )}
           
@@ -303,7 +309,7 @@ const CallModal = ({ chat, callType, onClose }) => {
                 {callType === "video" ? <Video className="w-16 h-16" /> : <Phone className="w-16 h-16" />}
               </div>
               <p className="text-2xl font-bold mb-2">{formatCallDuration(callDuration)}</p>
-              <p>Call with {chat.name}</p>
+              <p>Call with {chat?.name || 'recipient'}</p>
             </div>
           )}
         </div>
@@ -980,7 +986,7 @@ const AdvancedCamera = ({ onCapture, onClose }) => {
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    return `${mins.toString().padStart(2, '0")}:${secs.toString().padStart(2, "0")}`;
   };
 
   return (
@@ -1147,16 +1153,20 @@ const MediaGallery = ({ userId, onClose }) => {
       setLoading(true);
       const response = await fetch(`/api/users/${userId}/gallery`);
       const data = await response.json();
-      setMedia(data.media || []);
+      // Ensure we always have an array
+      setMedia(Array.isArray(data.media) ? data.media : []);
     } catch (error) {
       console.error('Failed to load gallery:', error);
+      setMedia([]);
     } finally {
       setLoading(false);
     }
   };
 
   const filteredMedia = useMemo(() => {
-    let filtered = media;
+    if (!Array.isArray(media)) return [];
+    
+    let filtered = [...media];
 
     // Apply filter
     if (filter !== 'all') {
@@ -1171,7 +1181,7 @@ const MediaGallery = ({ userId, onClose }) => {
     // Apply search
     if (searchQuery) {
       filtered = filtered.filter(item => 
-        item.name.toLowerCase().includes(searchQuery.toLowerCase())
+        item.name && item.name.toLowerCase().includes(searchQuery.toLowerCase())
       );
     }
 
@@ -1179,11 +1189,11 @@ const MediaGallery = ({ userId, onClose }) => {
     filtered.sort((a, b) => {
       switch (sortBy) {
         case 'date':
-          return new Date(b.createdAt) - new Date(a.createdAt);
+          return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
         case 'name':
-          return a.name.localeCompare(b.name);
+          return (a.name || '').localeCompare(b.name || '');
         case 'size':
-          return b.size - a.size;
+          return (b.size || 0) - (a.size || 0);
         default:
           return 0;
       }
@@ -1193,6 +1203,8 @@ const MediaGallery = ({ userId, onClose }) => {
   }, [media, filter, sortBy, searchQuery]);
 
   const handleUpload = async (files) => {
+    if (!files || !files.length) return;
+    
     for (const file of files) {
       const uploadId = uuidv4();
       setUploadProgress(prev => ({ ...prev, [uploadId]: 0 }));
@@ -1225,8 +1237,14 @@ const MediaGallery = ({ userId, onClose }) => {
 
         xhr.addEventListener('load', () => {
           if (xhr.status === 200) {
-            const response = JSON.parse(xhr.responseText);
-            setMedia(prev => [...prev, response.media]);
+            try {
+              const response = JSON.parse(xhr.responseText);
+              if (response && response.media) {
+                setMedia(prev => [...prev, response.media]);
+              }
+            } catch (error) {
+              console.error('Error parsing upload response:', error);
+            }
             setUploadProgress(prev => {
               const newProgress = { ...prev };
               delete newProgress[uploadId];
@@ -1391,7 +1409,7 @@ const MediaItem = ({ media, viewMode, onClick, onDelete, uploadProgress }) => {
         onMouseLeave={() => setIsHovered(false)}
       >
         <div className="w-16 h-16 bg-gray-700 rounded-lg mr-4 overflow-hidden">
-          {media.type.startsWith('image/') ? (
+          {media.type && media.type.startsWith('image/') ? (
             <img src={media.thumbnail || media.url} alt={media.name} className="w-full h-full object-cover" />
           ) : (
             <div className="flex items-center justify-center h-full">
@@ -1401,9 +1419,9 @@ const MediaItem = ({ media, viewMode, onClick, onDelete, uploadProgress }) => {
         </div>
         
         <div className="flex-1">
-          <p className="font-medium">{media.name}</p>
+          <p className="font-medium">{media.name || 'Unnamed media'}</p>
           <p className="text-sm text-gray-400">
-            {format(new Date(media.createdAt), 'MMM d, yyyy')} • {(media.size / 1024 / 1024).toFixed(2)} MB
+            {media.createdAt ? format(new Date(media.createdAt), 'MMM d, yyyy') : 'Unknown date'} • {media.size ? `${(media.size / 1024 / 1024).toFixed(2)} MB` : 'Unknown size'}
           </p>
         </div>
 
@@ -1439,7 +1457,7 @@ const MediaItem = ({ media, viewMode, onClick, onDelete, uploadProgress }) => {
               <p className="text-sm">{Math.round(uploadProgress)}%</p>
             </div>
           </div>
-        ) : media.type.startsWith('image/') ? (
+        ) : media.type && media.type.startsWith('image/') ? (
           <img src={media.thumbnail || media.url} alt={media.name} className="w-full h-full object-cover" />
         ) : (
           <div className="flex items-center justify-center h-full">
@@ -1484,7 +1502,7 @@ const MediaPreview = ({ media, onClose, onDelete }) => {
   useEffect(() => {
     const handleKeyPress = (e) => {
       if (e.key === 'Escape') onClose();
-      if (e.key === ' ' && media.type.startsWith('video/')) togglePlay();
+      if (e.key === ' ' && media.type && media.type.startsWith('video/')) togglePlay();
     };
 
     window.addEventListener('keydown', handleKeyPress);
@@ -1532,7 +1550,7 @@ const MediaPreview = ({ media, onClose, onDelete }) => {
 
         {/* Media Content */}
         <div className="relative">
-          {media.type.startsWith('image/') ? (
+          {media.type && media.type.startsWith('image/') ? (
             <img
               src={media.url}
               alt={media.name}
@@ -1553,7 +1571,7 @@ const MediaPreview = ({ media, onClose, onDelete }) => {
             <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black to-transparent p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-4">
-                  {media.type.startsWith('video/') && (
+                  {media.type && media.type.startsWith('video/') && (
                     <button onClick={togglePlay} className="p-2 hover:bg-white hover:bg-opacity-20 rounded-full">
                       {isPlaying ? <Pause className="w-6 h-6 text-white" /> : <Play className="w-6 h-6 text-white" />}
                     </button>
@@ -1588,14 +1606,14 @@ const MediaPreview = ({ media, onClose, onDelete }) => {
 
         {/* Media Info */}
         <div className="absolute top-4 left-4 bg-black bg-opacity-50 rounded-lg p-3">
-          <p className="text-white font-medium">{media.name}</p>
+          <p className="text-white font-medium">{media.name || 'Unnamed media'}</p>
           <p className="text-sm text-gray-300">
-            {format(new Date(media.createdAt), 'MMM d, yyyy h:mm a')}
+            {media.createdAt ? format(new Date(media.createdAt), 'MMM d, yyyy h:mm a') : 'Unknown date'}
           </p>
           {media.ephemeral && (
             <p className="text-xs text-yellow-400 flex items-center mt-1">
               <Clock className="w-3 h-3 mr-1" />
-              View once - {formatDistanceToNow(new Date(media.expiresAt), { addSuffix: true })}
+              View once - {media.expiresAt ? formatDistanceToNow(new Date(media.expiresAt), { addSuffix: true }) : 'Unknown expiry'}
             </p>
           )}
         </div>
@@ -1612,7 +1630,7 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
   const [showActions, setShowActions] = useState(false);
   const [showReactions, setShowReactions] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
-  const [editText, setEditText] = useState(message.content);
+  const [editText, setEditText] = useState(message.content || '');
   const [viewingMedia, setViewingMedia] = useState(null);
 
   const handleSaveEdit = () => {
@@ -1621,7 +1639,7 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
   };
 
   const handleCancelEdit = () => {
-    setEditText(message.content);
+    setEditText(message.content || '');
     setIsEditing(false);
   };
 
@@ -1645,7 +1663,7 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
         <div className={`flex items-center mb-1 ${isOwn ? 'justify-end' : 'justify-start'}`}>
           <div className={`max-w-xs flex items-center p-2 rounded-lg ${isOwn ? 'bg-blue-700' : 'bg-gray-700'}`}>
             <Reply className="w-3 h-3 mr-1" />
-            <span className="text-xs">Replying to {message.replyTo.senderName}</span>
+            <span className="text-xs">Replying to {message.replyTo.senderName || 'someone'}</span>
           </div>
         </div>
       )}
@@ -1662,7 +1680,7 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
           {message.ephemeral && (
             <div className="flex items-center text-xs text-yellow-600 mb-1">
               <Clock className="w-3 h-3 mr-1" />
-              Disappears in {formatDistanceToNow(new Date(message.expiresAt), { addSuffix: true })}
+              Disappears in {message.expiresAt ? formatDistanceToNow(new Date(message.expiresAt), { addSuffix: true }) : 'unknown time'}
             </div>
           )}
 
@@ -1695,7 +1713,7 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
             <>
               {/* Text Content */}
               {message.type === 'text' && (
-                <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                <p className="whitespace-pre-wrap break-words">{message.content || ''}</p>
               )}
 
               {/* Image Content */}
@@ -1753,8 +1771,8 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
                 <div className="flex items-center space-x-2">
                   <Paperclip className="w-5 h-5" />
                   <div>
-                    <p className="font-medium">{message.fileName}</p>
-                    <p className="text-xs opacity-70">{message.fileSize}</p>
+                    <p className="font-medium">{message.fileName || 'File'}</p>
+                    <p className="text-xs opacity-70">{message.fileSize || 'Unknown size'}</p>
                   </div>
                   <button className="p-1 hover:bg-white hover:bg-opacity-20 rounded">
                     <Download className="w-4 h-4" />
@@ -1765,7 +1783,7 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
           )}
 
           {/* Reactions */}
-          {message.reactions && message.reactions.length > 0 && (
+          {message.reactions && Array.isArray(message.reactions) && message.reactions.length > 0 && (
             <div className="flex flex-wrap gap-1 mt-2">
               {message.reactions.map((reaction, index) => (
                 <div
@@ -1773,7 +1791,7 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
                   className="flex items-center px-2 py-1 bg-white bg-opacity-20 rounded-full text-xs"
                 >
                   <span>{reaction.emoji}</span>
-                  <span className="ml-1">{reaction.count}</span>
+                  <span className="ml-1">{reaction.count || 0}</span>
                 </div>
               ))}
             </div>
@@ -1782,7 +1800,7 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
           {/* Message Status */}
           <div className="flex items-center justify-between mt-1">
             <span className={`text-xs ${isOwn ? 'text-blue-100' : 'text-gray-500'}`}>
-              {format(new Date(message.timestamp), 'h:mm a')}
+              {message.timestamp ? format(new Date(message.timestamp), 'h:mm a') : ''}
               {message.edited && ' (edited)'}
             </span>
             
@@ -1895,7 +1913,14 @@ const useAdvancedSocket = () => {
     
     // Set up event handlers
     socketInstance.handleNewMessage = (data) => {
-      setMessages(prev => new Map(prev.set(data.chatId, [...(prev.get(data.chatId) || []), data])));
+      if (!data || !data.chatId) return;
+      
+      setMessages(prev => {
+        const newMessages = new Map(prev);
+        const chatMessages = newMessages.get(data.chatId) || [];
+        newMessages.set(data.chatId, [...chatMessages, data]);
+        return newMessages;
+      });
       
       if (activeChat?.id !== data.chatId) {
         setUnreadCounts(prev => ({
@@ -1906,10 +1931,12 @@ const useAdvancedSocket = () => {
     };
 
     socketInstance.handleTypingStart = (data) => {
+      if (!data || !data.chatId || !data.userId) return;
       setTypingUsers(prev => new Map(prev.set(data.chatId, data.userId)));
     };
 
     socketInstance.handleTypingStop = (data) => {
+      if (!data || !data.chatId || !data.userId) return;
       setTypingUsers(prev => {
         const newMap = new Map(prev);
         if (newMap.get(data.chatId) === data.userId) {
@@ -1920,6 +1947,8 @@ const useAdvancedSocket = () => {
     };
 
     socketInstance.handlePresenceUpdate = (data) => {
+      if (!data || !data.userId) return;
+      
       if (data.status === 'online') {
         setOnlineUsers(prev => new Set([...prev, data.userId]));
       } else {
@@ -1947,7 +1976,7 @@ const useAdvancedSocket = () => {
    🎯 MAIN MESSAGES PAGE
    ============================================================ */
 
-   const Messages = ({ currentUser }) => {
+const Messages = ({ currentUser }) => {
   const [activeTab, setActiveTab] = useState('chat');
   const [showCamera, setShowCamera] = useState(false);
   const [showGallery, setShowGallery] = useState(false);
@@ -2006,6 +2035,7 @@ const useAdvancedSocket = () => {
         setChats(userChats);
       } catch (error) {
         console.error("Failed to fetch chats:", error);
+        setChats([]);
       }
     };
     
@@ -2025,6 +2055,7 @@ const useAdvancedSocket = () => {
         setSearchResults(results);
       } catch (error) {
         console.error("Failed to search users:", error);
+        setSearchResults([]);
       }
     };
     
@@ -2043,7 +2074,7 @@ const useAdvancedSocket = () => {
         // Decrypt messages
         const decryptedMessages = await Promise.all(
           fetchedMessages.map(async (message) => {
-            const content = await decryptMessage(message.encrypted);
+            const content = await decryptMessage(message);
             return { ...message, content };
           })
         );
@@ -2051,6 +2082,7 @@ const useAdvancedSocket = () => {
         setMessages(prev => new Map(prev.set(activeChat.id, decryptedMessages)));
       } catch (error) {
         console.error("Failed to fetch messages:", error);
+        setMessages(prev => new Map(prev.set(activeChat.id, [])));
       }
     };
     
@@ -2086,7 +2118,13 @@ const useAdvancedSocket = () => {
         }
       );
       
-      setMessages(prev => new Map(prev.set(activeChat.id, [...(prev.get(activeChat.id) || []), message])));
+      setMessages(prev => {
+        const newMessages = new Map(prev);
+        const chatMessages = newMessages.get(activeChat.id) || [];
+        newMessages.set(activeChat.id, [...chatMessages, message]);
+        return newMessages;
+      });
+      
       setMessageText('');
       setReplyingTo(null);
     } catch (error) {
@@ -2109,7 +2147,12 @@ const useAdvancedSocket = () => {
         }
       );
       
-      setMessages(prev => new Map(prev.set(activeChat.id, [...(prev.get(activeChat.id) || []), message])));
+      setMessages(prev => {
+        const newMessages = new Map(prev);
+        const chatMessages = newMessages.get(activeChat.id) || [];
+        newMessages.set(activeChat.id, [...chatMessages, message]);
+        return newMessages;
+      });
     } catch (error) {
       console.error("Failed to upload file:", error);
     }
@@ -2133,7 +2176,7 @@ const useAdvancedSocket = () => {
       // Check if chat already exists
       const existingChat = chats.find(chat => 
         chat.type === "dm" && 
-        chat.participants.includes(currentUser.id) && 
+        chat.participants && chat.participants.includes(currentUser.id) && 
         chat.participants.includes(user.id)
       );
       
@@ -2158,7 +2201,7 @@ const useAdvancedSocket = () => {
   };
   
   const handleCreateNewGroup = async () => {
-    if (!newGroupName.trim() || newGroupMembers.length === 0) return;
+    if (!newGroupName.trim() || !newGroupMembers.length) return;
     
     try {
       const newGroup = await createGroupAPI({
@@ -2206,15 +2249,19 @@ const useAdvancedSocket = () => {
     try {
       await editMessageAPI(messageId, { content: newContent });
       
-      setMessages(prev => 
-        new Map(prev.set(activeChat.id, 
-          (prev.get(activeChat.id) || []).map(message => 
+      setMessages(prev => {
+        const newMessages = new Map(prev);
+        const chatMessages = newMessages.get(activeChat.id) || [];
+        newMessages.set(
+          activeChat.id,
+          chatMessages.map(message => 
             message.id === messageId 
               ? { ...message, content: newContent, edited: true }
               : message
           )
-        ))
-      );
+        );
+        return newMessages;
+      });
     } catch (error) {
       console.error("Failed to edit message:", error);
     }
@@ -2224,15 +2271,19 @@ const useAdvancedSocket = () => {
     try {
       await deleteMessageAPI(messageId);
       
-      setMessages(prev => 
-        new Map(prev.set(activeChat.id, 
-          (prev.get(activeChat.id) || []).map(message => 
+      setMessages(prev => {
+        const newMessages = new Map(prev);
+        const chatMessages = newMessages.get(activeChat.id) || [];
+        newMessages.set(
+          activeChat.id,
+          chatMessages.map(message => 
             message.id === messageId 
               ? { ...message, deleted: true }
               : message
           )
-        ))
-      );
+        );
+        return newMessages;
+      });
     } catch (error) {
       console.error("Failed to delete message:", error);
     }
@@ -2242,29 +2293,36 @@ const useAdvancedSocket = () => {
     try {
       await reactMessageAPI(messageId, emoji);
       
-      setMessages(prev => 
-        new Map(prev.set(activeChat.id, 
-          (prev.get(activeChat.id) || []).map(message => {
+      setMessages(prev => {
+        const newMessages = new Map(prev);
+        const chatMessages = newMessages.get(activeChat.id) || [];
+        
+        newMessages.set(
+          activeChat.id,
+          chatMessages.map(message => {
             if (message.id === messageId) {
-              const existingReactionIndex = message.reactions?.findIndex(r => r.emoji === emoji);
+              const reactions = message.reactions || [];
+              const existingReactionIndex = reactions.findIndex(r => r.emoji === emoji);
               
               if (existingReactionIndex >= 0) {
                 // Update existing reaction
-                const newReactions = [...message.reactions];
+                const newReactions = [...reactions];
                 newReactions[existingReactionIndex].count += 1;
                 return { ...message, reactions: newReactions };
               } else {
                 // Add new reaction
                 return {
                   ...message,
-                  reactions: [...(message.reactions || []), { emoji, count: 1 }]
+                  reactions: [...reactions, { emoji, count: 1 }]
                 };
               }
             }
             return message;
           })
-        ))
-      );
+        );
+        
+        return newMessages;
+      });
     } catch (error) {
       console.error("Failed to react to message:", error);
     }
@@ -2273,7 +2331,7 @@ const useAdvancedSocket = () => {
   const formatLastMessage = (message) => {
     if (!message) return "No messages yet";
     
-    if (message.type === "text") return message.content;
+    if (message.type === "text") return message.content || "Text message";
     if (message.type === "image") return "📷 Image";
     if (message.type === "video") return "🎥 Video";
     if (message.type === "file") return "📎 File";
@@ -2284,10 +2342,11 @@ const useAdvancedSocket = () => {
   };
 
   const filteredChats = useMemo(() => {
+    if (!Array.isArray(chats)) return [];
     if (!searchQuery) return chats;
     
     return chats.filter(chat => 
-      chat.name.toLowerCase().includes(searchQuery.toLowerCase())
+      chat.name && chat.name.toLowerCase().includes(searchQuery.toLowerCase())
     );
   }, [chats, searchQuery]);
 
@@ -2360,9 +2419,11 @@ const useAdvancedSocket = () => {
                     
                     <div className="flex-1 min-w-0">
                       <div className="flex justify-between items-baseline">
-                        <h3 className="font-semibold truncate">{chat.name}</h3>
+                        <h3 className="font-semibold truncate">{chat.name || 'Unknown Chat'}</h3>
                         <span className="text-xs text-gray-400">
-                          {chat.lastMessage && formatDistanceToNow(new Date(chat.lastMessage.timestamp), { addSuffix: true })}
+                          {chat.lastMessage && chat.lastMessage.timestamp ? 
+                            formatDistanceToNow(new Date(chat.lastMessage.timestamp), { addSuffix: true }) : 
+                            ''}
                         </span>
                       </div>
                       <div className="flex justify-between items-center">
@@ -2475,7 +2536,7 @@ const useAdvancedSocket = () => {
             <div className="px-4 py-2 bg-gray-800 border-t border-gray-700 flex items-center justify-between">
               <div className="flex items-center flex-1">
                 <Reply className="w-4 h-4 mr-2 text-gray-400" />
-                <span className="text-sm text-gray-400">Replying to {replyingTo.senderName}</span>
+                <span className="text-sm text-gray-400">Replying to {replyingTo.senderName || 'someone'}</span>
               </div>
               <button
                 onClick={() => setReplyingTo(null)}
@@ -2593,8 +2654,8 @@ const useAdvancedSocket = () => {
                         className="w-10 h-10 rounded-full mr-3"
                       />
                       <div>
-                        <p className="font-semibold">{user.name}</p>
-                        <p className="text-sm text-gray-400">{user.status}</p>
+                        <p className="font-semibold">{user.name || 'Unknown User'}</p>
+                        <p className="text-sm text-gray-400">{user.status || ''}</p>
                       </div>
                     </div>
                   ))}
@@ -2654,7 +2715,7 @@ const useAdvancedSocket = () => {
                           alt={member.name}
                           className="w-6 h-6 rounded-full mr-1"
                         />
-                        <span className="text-sm">{member.name}</span>
+                        <span className="text-sm">{member.name || 'Unknown'}</span>
                         <button
                           onClick={() => handleRemoveGroupMember(member.id)}
                           className="ml-1 text-gray-400 hover:text-white"
@@ -2679,7 +2740,7 @@ const useAdvancedSocket = () => {
                           alt={user.name}
                           className="w-8 h-8 rounded-full mr-3"
                         />
-                        <span>{user.name}</span>
+                        <span>{user.name || 'Unknown User'}</span>
                       </div>
                     ))}
                   </div>
@@ -2688,7 +2749,7 @@ const useAdvancedSocket = () => {
               
               <button
                 onClick={handleCreateNewGroup}
-                disabled={!newGroupName.trim() || newGroupMembers.length === 0}
+                disabled={!newGroupName.trim() || !newGroupMembers.length}
                 className="w-full py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-600 disabled:cursor-not-allowed"
               >
                 Create Group
