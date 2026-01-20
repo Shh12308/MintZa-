@@ -1,12 +1,9 @@
 // src/pages/VideoModule.jsx
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { usePlayer } from "../context/PlayerContext";
 import ShakaVideo from "../components/ShakaVideo";
 import { useNavigate, useParams } from "react-router-dom";
 import { HomeIcon } from '@heroicons/react/24/solid';
-// Or if you're using lucide-react:
-import { Home } from "lucide-react";
-// And then use <Home /> instead of <HomeIcon />
 
 /* ----------------------
    Small helper components
@@ -122,6 +119,33 @@ export default function VideoModule() {
 
   const [creatorEarnings, setCreatorEarnings] = useState(0);
 
+  // State for selected format (vp9 or mp4)
+  const [selectedFormat, setSelectedFormat] = useState("vp9");
+
+  // Helper function to determine the correct video source URL
+  const getVideoSrc = useCallback(() => {
+    if (!currentVideo) return "";
+
+    // If a specific format is selected and available, use it
+    if (selectedFormat && currentVideo.qualitySources?.[selectedFormat]) {
+      return currentVideo.qualitySources[selectedFormat];
+    }
+
+    // Fallback to the default src
+    return currentVideo.src || "";
+  }, [currentVideo, selectedFormat]);
+
+  // Auto-detect supported format on initial load
+  useEffect(() => {
+    if (!currentVideo) return;
+    const videoEl = document.createElement("video");
+    if (videoEl.canPlayType("video/webm; codecs=vp9") && currentVideo.qualitySources?.vp9) {
+      setSelectedFormat("vp9");
+    } else if (currentVideo.qualitySources?.mp4) {
+      setSelectedFormat("mp4");
+    }
+  }, [currentVideo]);
+
   /* ----------------------
      Fetch lists (videos/livestreams)
   ----------------------*/
@@ -141,20 +165,6 @@ export default function VideoModule() {
     fetchContent();
   }, []);
 
-   // State for selected format
-const [selectedFormat, setSelectedFormat] = useState("vp9");
-
-// Auto-detect supported format
-useEffect(() => {
-  if (!currentVideo) return;
-  const videoEl = document.createElement("video");
-  if (videoEl.canPlayType("video/webm; codecs=vp9") && currentVideo.qualitySources?.vp9) {
-    setSelectedFormat("vp9");
-  } else if (currentVideo.qualitySources?.mp4) {
-    setSelectedFormat("mp4");
-  }
-}, [currentVideo]);
-   
   /* ----------------------
      Load route id -> currentVideo
   ----------------------*/
@@ -213,43 +223,30 @@ useEffect(() => {
 
   /* ----------------------
      Shaka player ready callback
-     - store helpers in shakaApiRef
-     - attach events (ended/play/pause/timeupdate)
   ----------------------*/
-useEffect(() => {
-  const video = videoElRef.current;
-  if (!video) return;
+  useEffect(() => {
+    const video = videoElRef.current;
+    if (!video) return;
 
-  const onPlay = () => {};
-  const onEnded = () => {
-    const idx = videos.findIndex(v => String(v.id) === String(currentVideo?.id));
-    const next = videos[idx + 1];
-    if (next) {
-      setCurrentVideo(next);
-      navigate(`/watch/${next.id}`);
-    }
-  };
+    const onEnded = () => {
+      const idx = videos.findIndex(v => String(v.id) === String(currentVideo?.id));
+      const next = videos[idx + 1];
+      if (next) {
+        setCurrentVideo(next);
+        navigate(`/watch/${next.id}`);
+      }
+    };
 
-  video.addEventListener("play", onPlay);
-  video.addEventListener("ended", onEnded);
-
-  return () => {
-    video.removeEventListener("play", onPlay);
-    video.removeEventListener("ended", onEnded);
-  };
-}, [videos, currentVideo, navigate, setCurrentVideo]); // removed videoElRef.current
-   
+    video.addEventListener("ended", onEnded);
+    return () => video.removeEventListener("ended", onEnded);
+  }, [videos, currentVideo, navigate, setCurrentVideo]);
 
   /* ----------------------
      onPlayerReady: called by ShakaVideo with helpers
   ----------------------*/
   const handlePlayerReady = (api) => {
-    // api: { videoEl, shakaPlayer, getVariantTracks, selectVariantTrack, load }
     shakaApiRef.current = api;
-    // expose video element
     videoElRef.current = api.videoEl;
-
-    // set initial playbackRate
     try { api.videoEl.playbackRate = playbackSpeed; } catch {}
   };
 
@@ -259,7 +256,6 @@ useEffect(() => {
   const handleTapSkip = (e) => {
     if (!videoElRef.current) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    // support touch and mouse
     const clientX = e.clientX ?? (e.touches && e.touches[0] && e.touches[0].clientX) ?? rect.left;
     const x = clientX - rect.left;
     const backward = x < rect.width / 2;
@@ -291,16 +287,12 @@ useEffect(() => {
   /* ----------------------
      Quality switching (via shakaApiRef)
   ----------------------*/
-  const openQualityMenu = () => {
-    // toggle menu
-    setQualityMenu((q) => !q);
-  };
+  const openQualityMenu = () => setQualityMenu((q) => !q);
 
   const getQualityOptions = () => {
     const api = shakaApiRef.current;
     if (!api || !api.getVariantTracks) return [{ id: "auto", label: "Auto" }];
     const tracks = api.getVariantTracks();
-    // normalize by unique height/bitrate combos
     const uniq = [];
     const seen = new Set();
     tracks.forEach((t) => {
@@ -315,27 +307,20 @@ useEffect(() => {
 
   const selectQuality = (option) => {
     if (option.id === "auto") {
-      // enable ABR
       try { shakaApiRef.current.shakaPlayer.configure({ abr: { enabled: true } }); } catch {}
       setQuality("auto");
-      setQualityMenu(false);
-      return;
-    }
-    // find the variant track that matches height or bandwidth
-    const api = shakaApiRef.current;
-    if (!api) return;
-    const tracks = api.getVariantTracks();
-    const match = tracks.find((t) => {
-      const k = `${t.height || 0}x${t.bandwidth || 0}`;
-      return k === option.id;
-    });
-    if (match) {
-      try {
-        // disable ABR and select
-        api.shakaPlayer.configure({ abr: { enabled: false } });
-        api.selectVariantTrack(match, /* clearBuffer */ true);
-        setQuality(option.label);
-      } catch (err) { console.warn(err); }
+    } else {
+      const api = shakaApiRef.current;
+      if (!api) return;
+      const tracks = api.getVariantTracks();
+      const match = tracks.find((t) => `${t.height || 0}x${t.bandwidth || 0}` === option.id);
+      if (match) {
+        try {
+          api.shakaPlayer.configure({ abr: { enabled: false } });
+          api.selectVariantTrack(match, true);
+          setQuality(option.label);
+        } catch (err) { console.warn(err); }
+      }
     }
     setQualityMenu(false);
   };
@@ -489,13 +474,11 @@ useEffect(() => {
           >
             <ShakaVideo
               playerRef={videoElRef}
-              src={(currentVideo?.qualitySources && currentVideo.qualitySources[quality] && quality !== "auto") ? currentVideo.qualitySources[quality] : currentVideo?.src}
+              src={getVideoSrc()}
               subtitles={(subtitles || []).map(s => ({ src: s.src, label: s.label, language: s.lang }))}
               autoplay
               controls
-              onPlayerReady={(api) => {
-                handlePlayerReady(api);
-              }}
+              onPlayerReady={handlePlayerReady}
             />
 
             {/* skip overlays */}
@@ -549,41 +532,37 @@ useEffect(() => {
 
             <div className="space-y-2 max-h-64 overflow-y-auto">
               {(comments || []).map((c, idx) => (
-  <div key={idx}>
-    <p>{c.text}</p>
-    {(c.replies || []).map((r, ridx) => (
-      <p key={ridx}>{r.text}</p>
-    ))}
-  </div>
-))}
+                <div key={idx}>
+                  <p>{c.text}</p>
+                  {(c.replies || []).map((r, ridx) => (
+                    <p key={ridx} className="pl-4 text-gray-400 text-sm">{r.text}</p>
+                  ))}
+                </div>
+              ))}
             </div>
           </div>
 
            {/* Download (Premium only) */}
-{currentVideo?.isPremium && (currentVideo.qualitySources?.vp9 || currentVideo.qualitySources?.mp4) && (
-  <div className="flex items-center gap-2 mt-2">
-    <label className="text-sm text-gray-300">Download:</label>
-    <select
-      className="bg-gray-700 text-white px-2 py-1 rounded"
-      value={selectedFormat}
-      onChange={(e) => setSelectedFormat(e.target.value)}
-    >
-      {currentVideo.qualitySources?.vp9 && <option value="vp9">VP9/WebM</option>}
-      {currentVideo.qualitySources?.mp4 && <option value="mp4">MP4</option>}
-    </select>
-    <a
-      href={
-        selectedFormat === "vp9"
-          ? currentVideo.qualitySources.vp9
-          : currentVideo.qualitySources.mp4
-      }
-      download={`${currentVideo.title}.${selectedFormat === "vp9" ? "webm" : "mp4"}`}
-      className="px-3 py-1 rounded bg-green-600 text-white"
-    >
-      Download
-    </a>
-  </div>
-)}
+          {currentVideo?.isPremium && (currentVideo.qualitySources?.vp9 || currentVideo.qualitySources?.mp4) && (
+            <div className="flex items-center gap-2 mt-2">
+              <label className="text-sm text-gray-300">Download:</label>
+              <select
+                className="bg-gray-700 text-white px-2 py-1 rounded"
+                value={selectedFormat}
+                onChange={(e) => setSelectedFormat(e.target.value)}
+              >
+                {currentVideo.qualitySources?.vp9 && <option value="vp9">VP9/WebM</option>}
+                {currentVideo.qualitySources?.mp4 && <option value="mp4">MP4</option>}
+              </select>
+              <a
+                href={currentVideo.qualitySources?.[selectedFormat]}
+                download={`${currentVideo.title}.${selectedFormat === "vp9" ? "webm" : "mp4"}`}
+                className="px-3 py-1 rounded bg-green-600 text-white"
+              >
+                Download
+              </a>
+            </div>
+          )}
 
           {/* Suggestions */}
           <div>
@@ -629,7 +608,7 @@ useEffect(() => {
           onTouchMove={handleMiniDragMove}
           onTouchEnd={handleMiniDragEnd}
         >
-          <video src={(currentVideo?.qualitySources && currentVideo.qualitySources[quality] && quality !== "auto") ? currentVideo.qualitySources[quality] : currentVideo?.src} className="h-full w-1/3 object-cover rounded" autoPlay muted playsInline />
+          <video src={getVideoSrc()} className="h-full w-1/3 object-cover rounded" autoPlay muted playsInline />
           <div className="flex-1 ml-3">
             <div className="text-white text-sm truncate">{currentVideo.title}</div>
             <div className="text-gray-400 text-xs mt-1">Tap to expand · Swipe sideways to dismiss</div>
