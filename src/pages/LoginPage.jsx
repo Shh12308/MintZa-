@@ -17,6 +17,37 @@ export default function LoginPage() {
   const [appealReason, setAppealReason] = useState("");
   const [appealStatus, setAppealStatus] = useState("");
 
+  const [savedAccounts, setSavedAccounts] = useState([]);
+
+  // -----------------------------
+  // MULTI ACCOUNT STORAGE
+  // -----------------------------
+  const getSavedAccounts = () =>
+    JSON.parse(localStorage.getItem("savedAccounts") || "[]");
+
+  const saveAccount = (user) => {
+    const accounts = getSavedAccounts();
+    if (!accounts.find((a) => a.id === user.id)) {
+      accounts.push(user);
+      localStorage.setItem("savedAccounts", JSON.stringify(accounts));
+    }
+  };
+
+  const removeAccount = (id) => {
+    const accounts = getSavedAccounts().filter((a) => a.id !== id);
+    localStorage.setItem("savedAccounts", JSON.stringify(accounts));
+    setSavedAccounts(accounts);
+  };
+
+  const quickLogin = (account) => {
+    localStorage.setItem("activeAccount", JSON.stringify(account));
+    window.location.href = "/";
+  };
+
+  useEffect(() => {
+    setSavedAccounts(getSavedAccounts());
+  }, []);
+
   // -----------------------------
   // DEVICE ID
   // -----------------------------
@@ -79,19 +110,19 @@ export default function LoginPage() {
       const data = await res.json();
 
       if (data.locked) {
-        setStatus(`🔒 Account temporarily locked. Try again in ${data.retryAfter} minutes.`);
+        setStatus(`🔒 Locked. Try again in ${data.retryAfter} minutes.`);
         return;
       }
 
       if (data.suspended) {
         setShowAppeal(true);
-        setStatus("🚫 Account suspended due to suspicious activity.");
+        setStatus("🚫 Account suspended.");
         return;
       }
 
       if (data.newDevice) {
         setShowVerify(true);
-        setStatus("🔐 New device detected. Verification required.");
+        setStatus("🔐 New device detected.");
         return;
       }
 
@@ -100,6 +131,7 @@ export default function LoginPage() {
         return;
       }
 
+      saveAccount(data.user);
       localStorage.setItem("activeAccount", JSON.stringify(data.user));
       window.location.href = "/";
     } catch {
@@ -123,7 +155,7 @@ export default function LoginPage() {
     });
 
     if (!res.ok) {
-      setStatus("❌ Invalid verification code");
+      setStatus("❌ Invalid code");
       return;
     }
 
@@ -141,21 +173,21 @@ export default function LoginPage() {
   // FORGOT PASSWORD
   // -----------------------------
   const submitForgot = async () => {
-    setForgotStatus("Sending reset link...");
+    setForgotStatus("Sending...");
     const res = await fetch(`${API_BASE}/forgot-password`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: forgotEmail }),
     });
     const data = await res.json();
-    setForgotStatus(res.ok ? "✅ Reset link sent" : "❌ " + data.error);
+    setForgotStatus(res.ok ? "✅ Sent" : "❌ " + data.error);
   };
 
   // -----------------------------
   // APPEAL
   // -----------------------------
   const submitAppeal = async () => {
-    setAppealStatus("Submitting appeal...");
+    setAppealStatus("Submitting...");
     const res = await fetch(`${API_BASE}/appeal`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -166,37 +198,49 @@ export default function LoginPage() {
       }),
     });
     const data = await res.json();
-    setAppealStatus(res.ok ? "✅ Appeal submitted" : "❌ " + data.error);
+    setAppealStatus(res.ok ? "✅ Submitted" : "❌ " + data.error);
   };
 
   return (
     <div style={page}>
       <div style={box}>
+        <h1>MintZa</h1>
 
-        {/* SVG LOGO */}
-        <svg width="160" viewBox="0 0 300 80" style={{ marginBottom: 20 }}>
-          <circle cx="40" cy="40" r="30" fill="#facc15" />
-          <path d="M28 42l8 8 16-18" fill="none" stroke="#111827" strokeWidth="6" />
-          <text x="90" y="52" fontSize="42" fontWeight="800" fill="#facc15">
-            MintZa
-          </text>
-        </svg>
+        {savedAccounts.length > 0 && (
+          <div style={{ marginBottom: 20 }}>
+            <p style={{ opacity: 0.7 }}>Log in as</p>
+
+            {savedAccounts.map((acc) => (
+              <div key={acc.id} style={accountRow}>
+                <div style={accountMain} onClick={() => quickLogin(acc)}>
+                  <img
+                    src={acc.avatar || "https://placehold.co/40"}
+                    alt=""
+                    style={avatar}
+                  />
+                  <strong>{acc.username || acc.email}</strong>
+                </div>
+                <button
+                  onClick={() => removeAccount(acc.id)}
+                  style={removeBtn}
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
 
         <p>{status}</p>
 
-        {/* GOOGLE */}
         <button style={oauthBtn} onClick={() => loginWithProvider("google")}>
-          <GoogleIcon /> Continue with Google
+          Continue with Google
         </button>
-
-        {/* GITHUB */}
         <button style={oauthBtn} onClick={() => loginWithProvider("github")}>
-          <GitHubIcon /> Continue with GitHub
+          Continue with GitHub
         </button>
-
-        {/* DISCORD */}
         <button style={oauthBtn} onClick={() => loginWithProvider("discord")}>
-          <DiscordIcon /> Continue with Discord
+          Continue with Discord
         </button>
 
         <div style={divider}>or</div>
@@ -214,7 +258,7 @@ export default function LoginPage() {
 
       {showVerify && (
         <Modal>
-          <input value={otpCode} onChange={(e) => setOtpCode(e.target.value)} placeholder="OTP Code" style={input} />
+          <input value={otpCode} onChange={(e) => setOtpCode(e.target.value)} style={input} />
           <button onClick={verifyOTP} style={submitBtn}>Verify</button>
         </Modal>
       )}
@@ -229,8 +273,8 @@ export default function LoginPage() {
 
       {showAppeal && (
         <Modal>
-          <input placeholder="Email" value={appealEmail} onChange={(e) => setAppealEmail(e.target.value)} style={input} />
-          <textarea placeholder="Explain" value={appealReason} onChange={(e) => setAppealReason(e.target.value)} style={{ ...input, height: 80 }} />
+          <input value={appealEmail} onChange={(e) => setAppealEmail(e.target.value)} style={input} />
+          <textarea value={appealReason} onChange={(e) => setAppealReason(e.target.value)} style={{ ...input, height: 80 }} />
           <button onClick={submitAppeal} style={submitBtn}>Submit Appeal</button>
           <p>{appealStatus}</p>
         </Modal>
@@ -238,26 +282,6 @@ export default function LoginPage() {
     </div>
   );
 }
-
-/* ---------------- SVG ICONS ---------------- */
-
-const GoogleIcon = () => (
-  <svg width="20" viewBox="0 0 533.5 544.3">
-    <path d="M533.5 278.4H272v104.5h146.9c-6.3 34-25 62.8-53.2 82v68h86.1c50.5-46.5 81.7-115.2 81.7-199.3z"/>
-  </svg>
-);
-
-const GitHubIcon = () => (
-  <svg width="20" viewBox="0 0 24 24">
-    <path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9v-2.2c-3.2.7-3.9-1.4-3.9-1.4-1-.7.1-.7.1-.7 1.1.1 1.7 1.1 1.7 1.1"/>
-  </svg>
-);
-
-const DiscordIcon = () => (
-  <svg width="20" viewBox="0 0 245 240">
-    <path d="M104.4 104.8c-5.7 0-10.2 5-10.2 11.1s4.6 11.1 10.2 11.1z"/>
-  </svg>
-);
 
 /* ---------------- STYLES ---------------- */
 
@@ -285,14 +309,41 @@ const box = {
   textAlign: "center",
 };
 
+const accountRow = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  background: "#0f172a",
+  padding: 10,
+  borderRadius: 12,
+  marginBottom: 8,
+};
+
+const accountMain = {
+  display: "flex",
+  alignItems: "center",
+  gap: 10,
+  cursor: "pointer",
+};
+
+const avatar = {
+  width: 40,
+  height: 40,
+  borderRadius: "50%",
+};
+
+const removeBtn = {
+  background: "transparent",
+  border: "none",
+  color: "#f87171",
+  fontSize: 18,
+  cursor: "pointer",
+};
+
 const oauthBtn = {
   width: "100%",
   padding: 12,
   marginBottom: 10,
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: 10,
 };
 
 const divider = { margin: "15px 0", opacity: 0.6 };
