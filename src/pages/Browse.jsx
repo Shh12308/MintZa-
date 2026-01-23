@@ -1,5 +1,4 @@
-// src/pages/Browse.jsx
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   Box,
   Container,
@@ -11,377 +10,216 @@ import {
   Chip,
   IconButton,
   Skeleton,
-  useTheme,
-  alpha,
+  Button,
+  Select,
 } from '@mui/material';
 import {
   Search as SearchIcon,
   FilterList,
-  TrendingUp,
   Star,
-  Visibility,
   ShoppingCart,
   FavoriteBorder,
   Share,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { productAPI } from '../services/api';
+import { useInfiniteQuery } from '@tanstack/react-query';
 
 const Browse = () => {
-  const theme = useTheme();
   const navigate = useNavigate();
+
   const [searchTerm, setSearchTerm] = useState('');
   const [filter, setFilter] = useState('all');
   const [sortBy, setSortBy] = useState('popular');
-  const [page, setPage] = useState(1);
-  
-  // Fetch products
+
+  /* =====================
+     Infinite Query (FIX)
+  ===================== */
+
   const {
-    data: products,
+    data,
     isLoading,
     error,
     fetchNextPage,
     hasNextPage,
-  isFetchingNextPage
-  } = useQuery({
-    queryKey: ['products', page, filter, sortBy, searchTerm],
-    queryFn: ({ queryKey: [page, filter, sortBy, searchTerm] }) => {
+    isFetchingNextPage,
+  } = useInfiniteQuery(
+    ['products', filter, sortBy, searchTerm],
+    async ({ pageParam = 1 }) => {
       const params = new URLSearchParams({
-        page: queryKey[1],
+        page: pageParam,
         limit: 20,
-        ...(filter !== 'all' && { type: filter },
+        ...(filter !== 'all' && { type: filter }),
         ...(sortBy !== 'popular' && { sort: sortBy }),
-        ...(searchTerm && { search: searchTerm }
+        ...(searchTerm && { search: searchTerm }),
       });
-      
-      return fetch(`/api/products?${params}`);
+
+      const res = await fetch(`/api/products?${params}`);
+      if (!res.ok) throw new Error('Failed to fetch products');
+
+      return res.json();
     },
-    getNextPageParam: (lastPage, allPages) => {
-      if (!lastPage || !allPages.length) return undefined;
-      const urlParams = new URLSearchParams(lastPage);
-      const page = parseInt(urlParams.get('page') || '1';
-      return fetch(`/api/products?page=${page}&limit=20`);
-    },
-  });
-
-  const handleSearch = (event) => {
-    if (event.key === 'Enter') {
-      setSearchTerm(event.target.value);
+    {
+      getNextPageParam: (lastPage) =>
+        lastPage?.hasNextPage ? lastPage.page + 1 : undefined,
     }
-  };
+  );
 
-  const handleFilterChange = (event) => {
-    setFilter(event.target.value);
-    setPage(1);
-  };
+  /* =====================
+     SAFE ARRAY GUARANTEE
+  ===================== */
 
-  const handleSortChange = (event) => {
-    setSortBy(event.target.value);
-    setPage(1);
-  };
+  const products = Array.isArray(data?.pages)
+    ? data.pages.flatMap((p) => Array.isArray(p.items) ? p.items : [])
+    : [];
 
-  const handleProductClick = (productId) => {
-    navigate(`/product/${productId}`);
-  };
-
-  const handleAddToCart = (product) => {
-    // Add to cart logic here
-    console.log('Add to cart:', product);
-  };
-
-  const handleLike = (product) => {
-    // Like logic here
-    console.log('Like:', product);
-  };
-
-  const handleShare = (product) => {
-    // Share logic here
-    console.log('Share:', product);
-  };
-
-  const loadMore = () => {
-    if (hasNextPage) {
-      fetchNextPage();
-    }
-  };
+  /* =====================
+     Loading / Error
+  ===================== */
 
   if (isLoading) {
     return (
-      <Container maxWidth="lg" sx={{ py: 3 }}>
-          <Grid container spacing={3}>
-            {[...Array(8)].map((_, index) => (
-              <Grid item xs={12} sm={6} md={4} lg={3} key={index}>
-                <Card>
-                  <Skeleton variant="rectangular" height={200} />
-                  <CardContent>
-                    <Skeleton variant="text" width="80%" />
-                    <Skeleton variant="text" width="60%" />
-                  </CardContent>
-                </Card>
-              </Grid>
-            ))}
-          </Grid>
+      <Container sx={{ py: 3 }}>
+        <Grid container spacing={3}>
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Grid item xs={12} sm={6} md={4} lg={3} key={i}>
+              <Card>
+                <Skeleton variant="rectangular" height={200} />
+                <CardContent>
+                  <Skeleton width="80%" />
+                  <Skeleton width="60%" />
+                </CardContent>
+              </Card>
+            </Grid>
+          ))}
+        </Grid>
       </Container>
     );
   }
 
   if (error) {
     return (
-      <Container maxWidth="sm" sx={{ py: 3 }}>
-          <Typography variant="h5" color="error" align="center">
-            Error loading products
-          </Typography>
-        </Container>
+      <Container sx={{ py: 3 }}>
+        <Typography color="error" align="center">
+          Failed to load products
+        </Typography>
+      </Container>
     );
   }
 
+  /* =====================
+     Render
+  ===================== */
+
   return (
     <Container maxWidth="xl" sx={{ py: 3 }}>
-      {/* Search Bar */}
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          mb: 3,
-          flexDirection: { xs: 'column', sm: 'row' },
-          gap: 2,
-        }}
-      >
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 2,
-            flexGrow: 1,
-            maxWidth: 500,
-          }}
-        >
-          <SearchIcon sx={{ color: 'text.secondary' }} />
+      {/* Search / Filters */}
+      <Box sx={{ display: 'flex', gap: 2, mb: 3, flexWrap: 'wrap' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexGrow: 1 }}>
+          <SearchIcon />
           <input
-            type="text"
             placeholder="Search products..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            onKeyDown={handleSearch}
-            style={{
-              background: 'rgba(255, 255, 255, 0.1)',
-              border: '1px solid rgba(255, 255, 255, 0.2)',
-              color: 'rgba(255, 255, 255, 0.8)',
-              outline: 'none',
-              width: '100%',
-            }}
+            style={{ width: '100%', padding: 8 }}
           />
         </Box>
-        
-        <Box sx={{ display: { xs: 'none', sm: 'flex' }}>
-          <FilterList sx={{ display: 'flex', gap: 1 }}>
-            {['all', 'physical', 'digital'].map((filterType) => (
-              <Button
-                key={filterType}
-                variant={filter === filter ? 'contained' : 'outlined'}
-                size="small"
-                onClick={handleFilterChange}
-                value={filterType}
-                sx={{
-                  textTransform: 'capitalize',
-                }}
-              >
-                {filterType}
-              </Button>
-            ))}
-          </FilterList>
-          
-          <Select
-            value={sortBy}
-            onChange={handleSortChange}
-            size="small"
-            sx={{
-              minWidth: 120,
-            backgroundColor: 'rgba(255, 255, 255, 0.1)',
-              border: '1px solid rgba(255, 255, 255, 0.2)',
-              color: 'rgba(255, 255, 255, 0.8)',
-            }}
+
+        <FilterList />
+
+        {['all', 'physical', 'digital'].map((t) => (
+          <Button
+            key={t}
+            variant={filter === t ? 'contained' : 'outlined'}
+            onClick={() => setFilter(t)}
           >
-            <option value="popular">Popular</option>
-            <option value="price-low">Price: Low to High</option>
-            <option value="price-high">Price: High to Low</option>
-            <option value="newest">Newest First</option>
-            <option value="rating">Best Rating</option>
-          </Select>
-        </Box>
+            {t}
+          </Button>
+        ))}
+
+        <Select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value)}
+          size="small"
+        >
+          <option value="popular">Popular</option>
+          <option value="price-low">Price: Low → High</option>
+          <option value="price-high">Price: High → Low</option>
+          <option value="newest">Newest</option>
+          <option value="rating">Rating</option>
+        </Select>
       </Box>
 
-      {/* Product Count */}
-      <Box
-        sx={{
-          display: { xs: 'flex', sm: 'none', lg: 'flex' },
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          mb: 3,
-        }}
-      >
-        <Typography variant="h6">
-          {filteredProducts.length} Products
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          {filter === 'all' ? 'All Products' : `${filter} Products`}
-        </Typography>
-      </Box>
+      <Typography variant="h6" mb={2}>
+        {products.length} Products
+      </Typography>
 
       {/* Products Grid */}
       <Grid container spacing={3}>
-        {filteredProducts.map((product) => (
+        {products.map((product) => (
           <Grid item xs={12} sm={6} md={4} lg={3} key={product.id}>
             <Card
-              sx={{
-                height: '100%',
-                display: 'flex',
-                flexDirection: 'column',
-                cursor: 'pointer',
-                transition: 'all 0.3s ease',
-                '&:hover': {
-                  transform: 'translateY(-4px)',
-                  boxShadow: theme.shadows[4],
-                },
-              }}
-              onClick={() => handleProductClick(product.id)}
+              sx={{ height: '100%', cursor: 'pointer' }}
+              onClick={() => navigate(`/product/${product.id}`)}
             >
               <CardMedia
                 component="img"
                 height={200}
-                image={product.images?.[0] || 'https://picsum.photos/seed/product/300/200.jpg'}
+                image={product.images?.[0] || 'https://picsum.photos/300/200'}
                 alt={product.name}
               />
-              <CardContent sx={{ flexGrow: 1, p: 2 }}>
-                <Typography
-                  variant="h6"
-                  component="h3"
-                  sx={{
-                    fontSize: '1rem',
-                    fontWeight: 600,
-                    mb: 1,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    display: '-webkit-box',
-                    WebkitLineClamp: 2,
-                    WebkitBoxOrient: 'vertical',
-                  }}
-                >
+
+              <CardContent>
+                <Typography fontWeight={600} noWrap>
                   {product.name}
                 </Typography>
-                
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{
-                    fontSize: '0.875rem',
-                    mb: 1,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    display: '-webkit-box',
-                    WebkitLineClamp: 2,
-                    WebkitBoxOrient: 'vertical',
-                  }}
-                >
+
+                <Typography variant="body2" color="text.secondary" noWrap>
                   {product.description}
                 </Typography>
-                
-                <Box
-                  sx={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    mb: 1,
-                  }}
-                >
-                  <Typography
-                    variant="h6"
-                    color="primary"
-                    sx={{ fontWeight: 'bold' }}
-                  >
-                    {product.type === 'physical' ? `$${product.price}` : `${product.price} ${product.crypto}`}
-                  </Typography>
-                  {product.original_price && (
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{ textDecoration: 'div' }}
-                    >
-                      {product.type === 'physical' ? `$${product.original_price}` : `${product.original_price} ${product.crypto}`}
-                    </Typography>
-                  )}
-                </Box>
-                
-                <Box
-                  sx={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    mb: 1,
-                  }}
-                >
+
+                <Typography color="primary" fontWeight="bold" mt={1}>
+                  {product.type === 'physical'
+                    ? `$${product.price}`
+                    : `${product.price} ${product.crypto}`}
+                </Typography>
+
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 1 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                    <Star sx={{ fontSize: 16, color: 'warning.main' }} />
-                    <Typography variant="body2" sx={{ ml: 0.5 }}>
-                      {product.rating || 4.5}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      ({product.sold || 0})
+                    <Star fontSize="small" color="warning" />
+                    <Typography variant="body2">
+                      {product.rating ?? 4.5}
                     </Typography>
                   </Box>
-                  
+
                   <Chip
                     size="small"
-                    label={product.type === 'physical' ? 'Physical' : 'Digital'}
+                    label={product.type}
                     color={product.type === 'physical' ? 'success' : 'warning'}
                   />
                 </Box>
-                
-                <Box
-                  sx={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                  }}
-                >
-                  <IconButton
-                    size="small"
-                    onClick={() => handleLike(product)}
-                  >
-                    <FavoriteBorder />
-                  </IconButton>
-                  <IconButton
-                    size="small"
-                    onClick={() => handleShare(product)}
-                  >
-                    <Share />
-                  </IconButton>
-                  <IconButton
-                    size="small"
-                    onClick={() => handleAddToCart(product)}
-                  >
-                    <ShoppingCart />
-                  </IconButton>
+
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 1 }}>
+                  <IconButton size="small"><FavoriteBorder /></IconButton>
+                  <IconButton size="small"><Share /></IconButton>
+                  <IconButton size="small"><ShoppingCart /></IconButton>
                 </Box>
               </CardContent>
             </Card>
           </Grid>
-          
-          {/* Load More Button */}
-          {hasNextPage && (
-            <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
-              <Button
-                onClick={loadMore}
-                variant="contained"
-                disabled={isFetchingNextPage}
-              >
-                {isFetchingNextPage ? 'Loading...' : 'Load More'}
-              </Button>
-            </Box>
-          )}
-        </Grid>
+        ))}
+      </Grid>
+
+      {hasNextPage && (
+        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+          <Button
+            onClick={fetchNextPage}
+            disabled={isFetchingNextPage}
+            variant="contained"
+          >
+            {isFetchingNextPage ? 'Loading...' : 'Load More'}
+          </Button>
+        </Box>
+      )}
     </Container>
   );
 };
