@@ -466,15 +466,16 @@ const CreateProduct = () => {
                 
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                   {formData.sizes.map((size, index) => (
-                    <TextField
-                      key={index}
-                      size="small"
-                      value={size}
-                      onChange={(e) => handleSizeChange(index, e.target.value)}
-                      InputProps={{
-                        sx: { width: '80px' },
-                    />
-                  ))}
+  <TextField
+    key={index}
+    size="small"
+    value={size}
+    onChange={(e) => handleSizeChange(index, e.target.value)}
+    InputProps={{
+      sx: { width: '80px' },
+    }}
+  />
+))}
                 </Box>
               </Box>
 
