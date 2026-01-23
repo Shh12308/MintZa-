@@ -1,30 +1,38 @@
 import React, { useState, useEffect, useRef } from "react";
 
 const API_BASE = "https://your-backend-domain.com";
-
-/* =======================
-   SECURE MULTI ACCOUNT
-======================= */
-
 const STORAGE_KEY = "savedAccounts_v2";
 
-const encrypt = (data) =>
-  btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+/* =======================
+   SAFE ENCRYPT / DECRYPT
+======================= */
+
+const encrypt = (data) => {
+  try {
+    return btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+  } catch {
+    return "";
+  }
+};
 
 const decrypt = (data) => {
   try {
-    return JSON.parse(decodeURIComponent(escape(atob(data))));
+    const parsed = JSON.parse(
+      decodeURIComponent(escape(atob(data)))
+    );
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return null;
+    return [];
   }
 };
 
 export default function LoginPage() {
   const [status, setStatus] = useState("");
   const [vpnWarning, setVpnWarning] = useState(false);
+
   const [showVerify, setShowVerify] = useState(false);
-  const [showAppeal, setShowAppeal] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
+  const [showAppeal, setShowAppeal] = useState(false);
 
   const [otpCode, setOtpCode] = useState("");
   const [forgotEmail, setForgotEmail] = useState("");
@@ -35,6 +43,7 @@ export default function LoginPage() {
   const [appealStatus, setAppealStatus] = useState("");
 
   const [savedAccounts, setSavedAccounts] = useState([]);
+
   const holdTimer = useRef(null);
 
   /* =======================
@@ -51,23 +60,11 @@ export default function LoginPage() {
   };
 
   /* =======================
-     STORAGE (SAFE + ENCRYPTED)
+     STORAGE
   ======================= */
 
   const getSavedAccounts = () => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return [];
-
-      const decrypted = decrypt(raw);
-      if (!Array.isArray(decrypted)) return [];
-
-      return decrypted.filter(
-        (a) => a.device_id === localStorage.getItem("device_id")
-      );
-    } catch {
-      return [];
-    }
+    return decrypt(localStorage.getItem(STORAGE_KEY) || "");
   };
 
   const saveAccount = (user) => {
@@ -85,9 +82,9 @@ export default function LoginPage() {
   };
 
   const removeAccount = (id) => {
-    const accounts = getSavedAccounts().filter((a) => a.id !== id);
-    localStorage.setItem(STORAGE_KEY, encrypt(accounts));
-    setSavedAccounts(accounts);
+    const updated = getSavedAccounts().filter((a) => a.id !== id);
+    localStorage.setItem(STORAGE_KEY, encrypt(updated));
+    setSavedAccounts(updated);
   };
 
   const quickLogin = (account) => {
@@ -96,7 +93,7 @@ export default function LoginPage() {
   };
 
   /* =======================
-     AUTO MIGRATION
+     INIT + MIGRATION
   ======================= */
 
   useEffect(() => {
@@ -121,7 +118,12 @@ export default function LoginPage() {
   useEffect(() => {
     fetch(`${API_BASE}/auth/check-vpn`, { method: "POST" })
       .then((r) => r.json())
-      .then((d) => d?.vpn && setVpnWarning(true))
+      .then((d) => {
+        if (d?.vpn) {
+          setVpnWarning(true);
+          setStatus("⚠️ VPN detected. Login allowed but monitored.");
+        }
+      })
       .catch(() => {});
   }, []);
 
@@ -135,7 +137,7 @@ export default function LoginPage() {
     const identifier = e.target.identifier.value.trim();
     const password = e.target.password.value;
 
-    setStatus("Checking account security...");
+    setStatus("Checking security…");
 
     try {
       const res = await fetch(`${API_BASE}/login`, {
@@ -152,19 +154,19 @@ export default function LoginPage() {
       const data = await res.json();
 
       if (data.locked) {
-        setStatus(`🔒 Locked. Try again in ${data.retryAfter} minutes.`);
+        setStatus(`🔒 Locked for ${data.retryAfter} minutes`);
         return;
       }
 
       if (data.suspended) {
         setShowAppeal(true);
-        setStatus("🚫 Account suspended.");
+        setStatus("🚫 Account suspended");
         return;
       }
 
       if (data.newDevice) {
         setShowVerify(true);
-        setStatus("🔐 New device detected.");
+        setStatus("🔐 New device detected");
         return;
       }
 
@@ -179,6 +181,70 @@ export default function LoginPage() {
     } catch {
       setStatus("❌ Network error");
     }
+  };
+
+  /* =======================
+     VERIFY DEVICE
+  ======================= */
+
+  const verifyOTP = async () => {
+    const res = await fetch(`${API_BASE}/verify-device`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        device_id: getDeviceId(),
+        otp: otpCode,
+      }),
+    });
+
+    if (!res.ok) {
+      setStatus("❌ Invalid code");
+      return;
+    }
+
+    window.location.href = "/";
+  };
+
+  /* =======================
+     OAUTH
+  ======================= */
+
+  const oauth = (p) => {
+    window.location.href = `${API_BASE}/auth/${p}?device_id=${getDeviceId()}`;
+  };
+
+  /* =======================
+     FORGOT PASSWORD
+  ======================= */
+
+  const submitForgot = async () => {
+    setForgotStatus("Sending…");
+    const res = await fetch(`${API_BASE}/forgot-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: forgotEmail }),
+    });
+    const data = await res.json();
+    setForgotStatus(res.ok ? "✅ Sent" : "❌ " + data.error);
+  };
+
+  /* =======================
+     APPEAL
+  ======================= */
+
+  const submitAppeal = async () => {
+    setAppealStatus("Submitting…");
+    const res = await fetch(`${API_BASE}/appeal`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: appealEmail,
+        reason: appealReason,
+        device_id: getDeviceId(),
+      }),
+    });
+    const data = await res.json();
+    setAppealStatus(res.ok ? "✅ Submitted" : "❌ " + data.error);
   };
 
   /* =======================
@@ -200,20 +266,20 @@ export default function LoginPage() {
       <div style={box}>
         <h1>MintZa</h1>
 
-        {Array.isArray(savedAccounts) && savedAccounts.length > 0 && (
-          <div style={{ marginBottom: 20 }}>
+        {savedAccounts.length > 0 && (
+          <div>
             <p style={{ opacity: 0.7 }}>Tap to login • Hold to remove</p>
 
             {savedAccounts.map((acc) => (
               <div
                 key={acc.id}
                 style={accountRow}
+                onClick={() => quickLogin(acc)}
                 onMouseDown={() => startHold(acc.id)}
                 onMouseUp={cancelHold}
                 onMouseLeave={cancelHold}
                 onTouchStart={() => startHold(acc.id)}
                 onTouchEnd={cancelHold}
-                onClick={() => quickLogin(acc)}
               >
                 <img
                   src={acc.avatar || "https://placehold.co/40"}
@@ -228,19 +294,59 @@ export default function LoginPage() {
 
         <p>{status}</p>
 
+        <button style={oauthBtn} onClick={() => oauth("google")}>Google</button>
+        <button style={oauthBtn} onClick={() => oauth("github")}>GitHub</button>
+        <button style={oauthBtn} onClick={() => oauth("discord")}>Discord</button>
+
+        <div style={divider}>or</div>
+
         <form onSubmit={handleLogin}>
           <input name="identifier" placeholder="Email or Username" required style={input} />
           <input type="password" name="password" placeholder="Password" required style={input} />
           <button type="submit" style={submitBtn}>Log In</button>
         </form>
+
+        <a href="#" onClick={(e) => { e.preventDefault(); setShowForgot(true); }} style={link}>
+          Forgot password?
+        </a>
       </div>
+
+      {showVerify && (
+        <Modal>
+          <input value={otpCode} onChange={(e) => setOtpCode(e.target.value)} style={input} />
+          <button onClick={verifyOTP} style={submitBtn}>Verify</button>
+        </Modal>
+      )}
+
+      {showForgot && (
+        <Modal>
+          <input value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} style={input} />
+          <button onClick={submitForgot} style={submitBtn}>Send</button>
+          <p>{forgotStatus}</p>
+        </Modal>
+      )}
+
+      {showAppeal && (
+        <Modal>
+          <input value={appealEmail} onChange={(e) => setAppealEmail(e.target.value)} style={input} />
+          <textarea value={appealReason} onChange={(e) => setAppealReason(e.target.value)} style={{ ...input, height: 80 }} />
+          <button onClick={submitAppeal} style={submitBtn}>Submit Appeal</button>
+          <p>{appealStatus}</p>
+        </Modal>
+      )}
     </div>
   );
 }
 
 /* =======================
-   STYLES
+   COMPONENTS + STYLES
 ======================= */
+
+const Modal = ({ children }) => (
+  <div style={modalOverlay}>
+    <div style={modalBox}>{children}</div>
+  </div>
+);
 
 const page = {
   minHeight: "100vh",
@@ -255,8 +361,8 @@ const box = {
   background: "#111827",
   padding: 40,
   borderRadius: 24,
-  width: "100%",
   maxWidth: 400,
+  width: "100%",
   textAlign: "center",
 };
 
@@ -264,8 +370,8 @@ const accountRow = {
   display: "flex",
   alignItems: "center",
   gap: 12,
-  background: "#0f172a",
   padding: 12,
+  background: "#0f172a",
   borderRadius: 12,
   marginBottom: 8,
   cursor: "pointer",
@@ -277,5 +383,30 @@ const avatar = {
   borderRadius: "50%",
 };
 
+const oauthBtn = {
+  width: "100%",
+  padding: 12,
+  marginBottom: 10,
+};
+
+const divider = { margin: "15px 0", opacity: 0.6 };
 const input = { width: "100%", padding: 14, marginBottom: 12, borderRadius: 12 };
 const submitBtn = { width: "100%", padding: 14, background: "#facc15", fontWeight: 800 };
+const link = { color: "#facc15", marginTop: 10, display: "block" };
+
+const modalOverlay = {
+  position: "fixed",
+  inset: 0,
+  background: "rgba(0,0,0,.8)",
+  display: "flex",
+  justifyContent: "center",
+  alignItems: "center",
+};
+
+const modalBox = {
+  background: "#111827",
+  padding: 30,
+  borderRadius: 16,
+  width: "90%",
+  maxWidth: 400,
+};
