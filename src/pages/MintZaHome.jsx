@@ -820,13 +820,12 @@ const VideoGrid = ({
           </div>
         )}
         
-        {Array.isArray(videos) && videos.length === 0 && !loading && !error && (
-          <div className="empty-state">
-            <i className="fas fa-film"></i>
-            <p>No videos found</p>
-            <p>Try adjusting your filters or search terms</p>
-          </div>
-        )}
+        {Array.isArray(videos) && videos.map((video) => (
+  <div key={video.id} style={{ border: '1px solid red', padding: '10px', margin: '10px' }}>
+    <h4>{video.title || 'No Title'}</h4>
+    <p>This is a test div. If you see this, the problem is VideoModel.</p>
+  </div>
+))}
         
         {Array.isArray(videos) && videos.map((video) => (
           <VideoModel
