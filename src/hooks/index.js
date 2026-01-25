@@ -3,35 +3,54 @@
 // Import React hooks
 export { useState, useEffect, useRef, useContext, useCallback, useMemo } from 'react';
 
-// Stub implementations for custom hooks
-export const useSearchHistory = () => ({
-  history: [],
-  addToHistory: () => {},
-  clearHistory: () => {},
-  removeFromHistory: () => {}
-});
+// --- CORRECTED STUB IMPLEMENTATIONS ---
 
+// Home.jsx expects: const [searchHistory, addToHistory, clearHistory] = useSearchHistory();
+// So we must return an array.
+export const useSearchHistory = () => {
+  const [history, setHistory] = useState([]);
+  const addToHistory = (term) => {
+    // Stub implementation
+    console.log("Adding to history:", term);
+  };
+  const clearHistory = () => {
+    // Stub implementation
+    console.log("Clearing history");
+  };
+  return [history, addToHistory, clearHistory];
+};
+
+// Home.jsx expects: const { trackEvent } = useAnalytics();
+// So we must return an object.
 export const useAnalytics = () => ({
-  trackEvent: () => {},
+  trackEvent: (eventName, params) => console.log(`Event: ${eventName}`, params),
   trackPageView: () => {},
   trackConversion: () => {}
 });
 
+// Home.jsx expects: const { user, signOut } = useAuth();
+// So we must return an object.
 export const useAuth = () => ({
-  user: null,
+  user: null, // Or a mock user object for testing
   login: () => {},
   logout: () => {},
   register: () => {},
-  updateProfile: () => {}
+  updateProfile: () => {},
+  signOut: () => {} // Home.jsx uses 'signOut'
 });
 
+// Home.jsx expects: const { notifications, markAsRead, notificationCount } = useNotifications();
+// So we must return an object.
 export const useNotifications = () => ({
   notifications: [],
   addNotification: () => {},
   removeNotification: () => {},
-  markAsRead: () => {}
+  markAsRead: () => {},
+  notificationCount: 0
 });
 
+// Home.jsx expects: const { watchHistory, addToWatchHistory } = useWatchHistory();
+// So we must return an object.
 export const useWatchHistory = () => ({
   history: [],
   addToHistory: () => {},
@@ -39,27 +58,39 @@ export const useWatchHistory = () => ({
   removeFromHistory: () => {}
 });
 
-export const useWatchLater = () => [
-  [],
-  () => {},
-  () => {}
-];
+// Home.jsx expects: const { watchLater, ... } = useWatchLater();
+// So we must return an object.
+export const useWatchLater = () => ({
+  watchLater: [],
+  addToWatchLater: () => {},
+  removeFromWatchLater: () => {}
+});
 
-export const useLikes = () => [
-  [],
-  () => {},
-  () => {}
-];
+// Home.jsx expects: const { likedVideos, ... } = useLikes();
+// So we must return an object.
+export const useLikes = () => ({
+  likedVideos: [],
+  likeVideo: () => {},
+  unlikeVideo: () => {}
+});
 
-export const useTrending = () => [];
+// Home.jsx expects: const { trending } = useTrending();
+// So we must return an object.
+export const useTrending = () => ({
+  trending: []
+});
 
-export const useRecommendations = () => [];
+// Home.jsx expects: const { recommendations } = useRecommendations();
+// So we must return an object.
+export const useRecommendations = () => ({
+  recommendations: []
+});
 
 export const useKeyboardShortcuts = () => {};
 
 export const useInfiniteScroll = () => ({});
 
-// Re-export existing hooks
+// Re-export existing hooks (assuming these files exist and are correct)
 export { useIntersectionObserver } from './useIntersectionObserver';
 export { useLocalStorage } from './useLocalStorage';
 export { useTheme } from './useTheme';
