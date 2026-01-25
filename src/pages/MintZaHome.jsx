@@ -927,6 +927,7 @@ const MintZaHome = () => {
   
   // State management
   const [videos, setVideos] = useState([]);
+  const [livestreams, setLivestreams] = useState([]); // <-- CORRECT: Moved here
   const [subscriptions, setSubscriptions] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [activePlatform, setActivePlatform] = useState("home");
@@ -977,7 +978,7 @@ const MintZaHome = () => {
     setSubscriptions(mockSubscriptions);
     setLoading(false); // Important: Set loading to false since we're done "fetching"
   }, []);
-
+  
   // Handle video click
   const handleVideoClick = (video) => {
     if (addToWatchHistory) {
