@@ -609,11 +609,12 @@ const VideoGrid = ({
 
   // Load more videos when bottom of grid is visible
   useEffect(() => {
-  // Use mock data directly to make the app functional
-  setVideos(mockVideos);
-  setLivestreams(mockLivestreams);
-  setSubscriptions(mockSubscriptions);
-}, []);
+    if (isIntersecting && hasMore && !loading) {
+      onLoadMore();
+      trackEvent("load_more_videos");
+    }
+  }, [isIntersecting, hasMore, loading, onLoadMore, trackEvent]);
+
   // Handle feature filter toggle
   const toggleFeature = (feature) => {
     setSelectedFeatures(prev => 
@@ -821,13 +822,6 @@ const VideoGrid = ({
         )}
         
         {Array.isArray(videos) && videos.map((video) => (
-  <div key={video.id} style={{ border: '1px solid red', padding: '10px', margin: '10px' }}>
-    <h4>{video.title || 'No Title'}</h4>
-    <p>This is a test div. If you see this, the problem is VideoModel.</p>
-  </div>
-))}
-        
-        {Array.isArray(videos) && videos.map((video) => (
           <VideoModel
             key={video.id}
             video={video}
@@ -975,77 +969,13 @@ const MintZaHome = () => {
     }
   });
 
-  // Fetch videos based on filters and platform
-  const fetchVideos = useCallback(async (reset = false) => {
-    if (reset) {
-      setLoading(true);
-      setError(null);
-      setPage(1);
-      setVideos([]);
-    } else {
-      setLoading(true);
-    }
-
-    try {
-      let endpoint = "/api/videos";
-      if (activePlatform === "shorts") endpoint = "/api/videos/shorts";
-      if (activePlatform === "live") endpoint = "/api/videos/live";
-      if (activePlatform === "trending") endpoint = "/api/videos/trending";
-      if (activePlatform === "recommended") endpoint = "/api/videos/recommended";
-
-      const params = {
-        page: reset ? 1 : page,
-        category: selectedCategory,
-        search: searchTerm,
-        sortBy,
-        duration: durationFilter,
-        uploadDate: uploadDateFilter,
-        features: Array.isArray(selectedFeatures) ? selectedFeatures.join(",") : ""
-      };
-
-      const response = await axios.get(endpoint, { params });
-      const newVideos = Array.isArray(response.data?.videos) ? response.data.videos : [];
-      
-      if (reset) {
-        setVideos(newVideos);
-      } else {
-        setVideos(prev => [...(prev || []), ...newVideos]);
-      }
-      
-      setHasMore(newVideos.length > 0);
-      setPage(prev => prev + 1);
-      trackEvent("videos_loaded", { 
-        count: newVideos.length, 
-        platform: activePlatform,
-        category: selectedCategory 
-      });
-    } catch (err) {
-      console.error("Error fetching videos:", err);
-      setError(err);
-      trackEvent("videos_load_error", { error: err.message });
-    } finally {
-      setLoading(false);
-    }
-  }, [activePlatform, selectedCategory, searchTerm, sortBy, durationFilter, uploadDateFilter, selectedFeatures, page, trackEvent]);
-
-  // Initial data fetch
+  // --- CORRECTED: Use mock data on initial load ---
   useEffect(() => {
-    fetchVideos(true);
-  }, [activePlatform, selectedCategory, sortBy, durationFilter, uploadDateFilter, selectedFeatures]);
-
-  // Fetch subscriptions
-  useEffect(() => {
-    async function fetchSubscriptions() {
-      try {
-        const res = await axios.get("/api/subscriptions");
-        setSubscriptions(Array.isArray(res.data) ? res.data : Array.isArray(res.data?.subscriptions) ? res.data.subscriptions : []);
-      } catch (err) {
-        console.error("Error fetching subscriptions:", err);
-        setSubscriptions([]);
-      }
-    }
-
-    fetchSubscriptions();
+    // Use mock data directly to make the app functional
+    setVideos(mockVideos);
+    setLivestreams(mockLivestreams);
+    setSubscriptions(mockSubscriptions);
+    setLoading(false); // Important: Set loading to false since we're done "fetching"
   }, []);
 
   // Handle video click
@@ -1116,17 +1046,6 @@ const MintZaHome = () => {
     setIsMiniPlayerPlaying(!isMiniPlayerPlaying);
   };
 
-  // Handle search
-  useEffect(() => {
-    if (searchTerm.trim() !== "") {
-      const timeoutId = setTimeout(() => {
-        fetchVideos(true);
-      }, 500);
-      
-      return () => clearTimeout(timeoutId);
-    }
-  }, [searchTerm]);
-
   // Handle online status
   useEffect(() => {
     if (!isOnline) {
@@ -1173,7 +1092,7 @@ const MintZaHome = () => {
             loading={loading}
             error={error}
             hasMore={hasMore}
-            onLoadMore={() => fetchVideos(false)}
+            onLoadMore={() => {}} // No-op for now since we're using mock data
             viewMode={viewMode}
             setViewMode={setViewMode}
             sortBy={sortBy}
