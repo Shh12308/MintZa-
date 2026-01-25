@@ -4,7 +4,7 @@ import { PlayerProvider } from "./context/PlayerContext";
 import MiniPlayer from "./components/MiniPlayer";
 
 // Lazy-loaded pages
-const Home = lazy(() => import("./pages/Home"));
+const Home = lazy(() => import("./pages/MintZaHome"));
 const Profile = lazy(() => import("./pages/Profile"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Messages = lazy(() => import("./pages/Messages"));
