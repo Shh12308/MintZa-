@@ -1,7 +1,5 @@
-// src/hooks/index.js
-
-// Import React hooks
-export { useState, useEffect, useRef, useContext, useCallback, useMemo } from 'react';
+// ADD THIS LINE: Import the hooks you need from React
+import { useState, useEffect, useRef, useContext, useCallback, useMemo } from 'react';
 
 // --- CORRECTED STUB IMPLEMENTATIONS ---
 
