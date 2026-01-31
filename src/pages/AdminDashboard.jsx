@@ -1,16 +1,20 @@
 // src/pages/AdminDashboard.jsx
 import React, { useEffect, useState, useRef } from "react";
+import io from "socket.io-client";
+import axios from "axios";
 
 /*
   AdminDashboard.jsx
-  - full-page layout with sidebar tabs (Users, Messages, Reports, Analytics,
-    Admin & Roles, System Settings, Security, Files & Media, Real-Time Monitor)
+  - full-page layout with sidebar tabs (Users, Messages, Reports, Analytics, Bans & Analytics,
+    Content Creators, Admin & Roles, System Settings, Security, Files & Media, Real-Time Monitor)
   - admin-only gate: checks logged-in user email endsWith('@mintza.xyz')
   - placeholder API functions (replace API_BASE endpoints with your backend)
   - uses Tailwind classes for layout & quick styling
 */
 
 const API_BASE = "https://your-backend.example.com"; // <- change to your backend
+const BACKEND_URL = "https://your-backend.example.com"; // <- change to your backend
+const socket = io(BACKEND_URL);
 
 function useAdminAuth() {
   // Basic admin guard: expects localStorage.activeAccount or /user/me endpoint
@@ -100,6 +104,8 @@ export default function AdminDashboard() {
   const [messages, setMessages] = useState([]);
   const [reports, setReports] = useState([]);
   const [analytics, setAnalytics] = useState(null);
+  const [banAnalytics, setBanAnalytics] = useState({ reasons: {}, total: 0 });
+  const [contentCreators, setContentCreators] = useState([]);
   const [admins, setAdmins] = useState([]);
   const [settings, setSettings] = useState({});
   const [security, setSecurity] = useState({});
@@ -107,6 +113,32 @@ export default function AdminDashboard() {
   const [monitor, setMonitor] = useState({ online: [], typing: [] });
   const [loading, setLoading] = useState(false);
   const monitorSourceRef = useRef(null);
+  
+  // Warning panel state
+  const [warningUserId, setWarningUserId] = useState("");
+  const [warningReason, setWarningReason] = useState("");
+  const [warningType, setWarningType] = useState("message");
+  const [warningLoading, setWarningLoading] = useState(false);
+  
+  // Real-time messages state
+  const [liveMessages, setLiveMessages] = useState([]);
+  const [liveMedia, setLiveMedia] = useState([]);
+  const [liveRecordings, setLiveRecordings] = useState([]);
+
+  useEffect(() => {
+    // Initialize socket for real-time monitoring
+    socket.emit("identify", { token: localStorage.getItem("token") });
+    
+    socket.on("message_admin_feed", (m) => setLiveMessages(prev => [m, ...prev]));
+    socket.on("media_admin_feed", (m) => setLiveMedia(prev => [m, ...prev]));
+    socket.on("recording_admin_feed", (r) => setLiveRecordings(prev => [r, ...prev]));
+    
+    return () => {
+      socket.off("message_admin_feed");
+      socket.off("media_admin_feed");
+      socket.off("recording_admin_feed");
+    };
+  }, []);
 
   useEffect(() => {
     // When tab changes, fetch needed data lazily
@@ -117,6 +149,8 @@ export default function AdminDashboard() {
         if (tab === "messages") await loadMessages();
         if (tab === "reports") await loadReports();
         if (tab === "analytics") await loadAnalytics();
+        if (tab === "bans") await loadBanAnalytics();
+        if (tab === "creators") await loadContentCreators();
         if (tab === "admins") await loadAdmins();
         if (tab === "settings") await loadSettings();
         if (tab === "security") await loadSecurity();
@@ -162,6 +196,22 @@ export default function AdminDashboard() {
     try {
       const data = await apiGet("/api/admin/analytics");
       setAnalytics(data || {});
+    } catch (e) { console.error(e); }
+    setLoading(false);
+  }
+  async function loadBanAnalytics() {
+    setLoading(true);
+    try {
+      const data = await apiGet("/api/admin/bans/analytics");
+      setBanAnalytics(data || { reasons: {}, total: 0 });
+    } catch (e) { console.error(e); }
+    setLoading(false);
+  }
+  async function loadContentCreators() {
+    setLoading(true);
+    try {
+      const data = await apiGet("/api/admin/content-creators");
+      setContentCreators(data || []);
     } catch (e) { console.error(e); }
     setLoading(false);
   }
@@ -226,47 +276,47 @@ export default function AdminDashboard() {
   }
 
   // ---- Moderation: Warnings, Suspension & Device Ban ----
-async function suspendUser(userId, reason = "violation") {
-  if (!confirm("Suspend for 6 months?")) return;
-  try {
-    const data = await apiPost(`/api/admin/users/${userId}/suspend`, { reason });
-    setUsers(prev =>
-      prev.map(u => u.id === userId ? { ...u, banned: true, suspendUntil: data.suspendUntil, banType:"suspended" } : u)
-    );
-    alert(`Suspended until ${new Date(data.suspendUntil).toLocaleDateString()}`);
-  } catch (e) {
-    alert("Suspend failed");
-    console.error(e);
+  async function suspendUser(userId, reason = "violation") {
+    if (!confirm("Suspend for 6 months?")) return;
+    try {
+      const data = await apiPost(`/api/admin/users/${userId}/suspend`, { reason });
+      setUsers(prev =>
+        prev.map(u => u.id === userId ? { ...u, banned: true, suspendUntil: data.suspendUntil, banType:"suspended" } : u)
+      );
+      alert(`Suspended until ${new Date(data.suspendUntil).toLocaleDateString()}`);
+    } catch (e) {
+      alert("Suspend failed");
+      console.error(e);
+    }
   }
-}
 
-async function deviceBan(userId, reason = "severe violation") {
-  if (!confirm("⚠️ Permanently ban device, email & phone?")) return;
-  try {
-    await apiPost(`/api/admin/users/${userId}/device-ban`, { reason });
-    setUsers(prev =>
-      prev.map(u => u.id === userId ? { ...u, banned: true, banType:"device" } : u)
-    );
-    alert("Device permanently banned");
-  } catch (e) {
-    alert("Device ban failed");
-    console.error(e);
+  async function deviceBan(userId, reason = "severe violation") {
+    if (!confirm("⚠️ Permanently ban device, email & phone?")) return;
+    try {
+      await apiPost(`/api/admin/users/${userId}/device-ban`, { reason });
+      setUsers(prev =>
+        prev.map(u => u.id === userId ? { ...u, banned: true, banType:"device" } : u)
+      );
+      alert("Device permanently banned");
+    } catch (e) {
+      alert("Device ban failed");
+      console.error(e);
+    }
   }
-}
 
-async function unsuspendUser(userId) {
-  if (!confirm("Remove suspension?")) return;
-  try {
-    await apiPost(`/api/admin/users/${userId}/unsuspend`, {});
-    setUsers(prev =>
-      prev.map(u => u.id === userId ? { ...u, banned:false, banType:"none", suspendUntil:null } : u)
-    );
-    alert("User unsuspended");
-  } catch (e) {
-    alert("Failed to unsuspend");
-    console.error(e);
+  async function unsuspendUser(userId) {
+    if (!confirm("Remove suspension?")) return;
+    try {
+      await apiPost(`/api/admin/users/${userId}/unsuspend`, {});
+      setUsers(prev =>
+        prev.map(u => u.id === userId ? { ...u, banned:false, banType:"none", suspendUntil:null } : u)
+      );
+      alert("User unsuspended");
+    } catch (e) {
+      alert("Failed to unsuspend");
+      console.error(e);
+    }
   }
-}
 
   async function deleteMessage(messageId) {
     if (!confirm("Delete this message?")) return;
@@ -301,6 +351,52 @@ async function unsuspendUser(userId) {
       alert("Deleted");
     } catch (e) { alert("Delete failed"); console.error(e); }
   }
+
+  // -------------------------
+  // Content Creator actions
+  // -------------------------
+  async function removeCreatorLabel(userId, type) {
+    if (!confirm(`Remove ${type} label from this user?`)) return;
+    try {
+      await apiPost(`/api/admin/content-creators/${userId}/remove-label`, { type });
+      setContentCreators(prev => 
+        prev.map(c => c.id === userId ? { ...c, type: c.type === type ? "user" : c.type } : c)
+      );
+      alert(`${type} label removed`);
+    } catch (e) { alert("Failed to remove label"); console.error(e); }
+  }
+
+  async function banCreator(userId, reason) {
+    if (!confirm("Ban this content creator?")) return;
+    try {
+      await apiPost(`/api/admin/users/${userId}/ban`, { reason });
+      setContentCreators(prev => prev.filter(c => c.id !== userId));
+      alert("Content creator banned");
+    } catch (e) { alert("Ban failed"); console.error(e); }
+  }
+
+  // -------------------------
+  // Warning panel actions
+  // -------------------------
+  const sendWarning = async () => {
+    if (!warningUserId || !warningReason) return alert("Fill user and reason");
+    setWarningLoading(true);
+    try {
+      await apiPost("/api/admin/warn", { 
+        userId: warningUserId, 
+        reason: warningReason, 
+        warningType 
+      });
+      alert("Warning issued");
+      setWarningUserId(""); 
+      setWarningReason("");
+    } catch (e) {
+      console.error(e);
+      alert("Failed to issue warning");
+    } finally {
+      setWarningLoading(false);
+    }
+  };
 
   // -------------------------
   // Admins & Roles actions
@@ -381,6 +477,8 @@ async function unsuspendUser(userId) {
             ["messages", "Messages"],
             ["reports", "Reports & Moderation"],
             ["analytics", "Analytics"],
+            ["bans", "Bans & Analytics"],
+            ["creators", "Content Creators"],
             ["admins", "Admin & Roles"],
             ["settings", "System Settings"],
             ["security", "Security"],
@@ -410,6 +508,8 @@ async function unsuspendUser(userId) {
             {tab === "messages" && "Messages"}
             {tab === "reports" && "Reports & Moderation"}
             {tab === "analytics" && "Analytics"}
+            {tab === "bans" && "Bans & Analytics"}
+            {tab === "creators" && "Content Creators"}
             {tab === "admins" && "Admin & Roles"}
             {tab === "settings" && "System Settings"}
             {tab === "security" && "Security"}
@@ -593,6 +693,163 @@ async function unsuspendUser(userId) {
             </>
           )}
 
+          {/* BANS & ANALYTICS */}
+          {tab === "bans" && (
+            <>
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="text-lg font-semibold">Bans & Analytics</h2>
+                  <p className="text-sm text-gray-500">View ban statistics and reasons.</p>
+                </div>
+                <div>
+                  <button onClick={loadBanAnalytics} className="px-3 py-2 rounded bg-blue-600 text-white">Refresh</button>
+                </div>
+              </div>
+
+              <div className="mb-6">
+                <div className="p-4 border rounded">
+                  <h3 className="text-md font-semibold mb-2">Total Bans: {banAnalytics.total}</h3>
+                  <div className="mt-4">
+                    <h4 className="text-sm font-medium mb-2">Ban Reasons</h4>
+                    <div className="space-y-2">
+                      {Object.entries(banAnalytics.reasons || {}).map(([reason, count]) => {
+                        const percentage = banAnalytics.total > 0 ? (count / banAnalytics.total) * 100 : 0;
+                        return (
+                          <div key={reason} className="flex items-center">
+                            <div className="w-32 text-sm">{reason}</div>
+                            <div className="flex-1 bg-gray-200 rounded-full h-6 relative">
+                              <div 
+                                className="bg-red-500 h-6 rounded-full flex items-center justify-end pr-2" 
+                                style={{ width: `${percentage}%` }}
+                              >
+                                <span className="text-xs text-white font-medium">{count}</span>
+                              </div>
+                            </div>
+                            <div className="ml-2 text-sm text-gray-600">{percentage.toFixed(1)}%</div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6">
+                <h3 className="text-md font-semibold mb-2">Warning Panel</h3>
+                <div className="p-4 border rounded">
+                  <div className="grid grid-cols-2 gap-4 mb-4">
+                    <div>
+                      <label className="block text-sm font-medium mb-1">User ID</label>
+                      <input 
+                        className="w-full p-2 border rounded" 
+                        value={warningUserId} 
+                        onChange={e=>setWarningUserId(e.target.value)} 
+                        placeholder="User ID" 
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium mb-1">Warning Type</label>
+                      <select 
+                        className="w-full p-2 border rounded" 
+                        value={warningType} 
+                        onChange={e=>setWarningType(e.target.value)}
+                      >
+                        <option value="message">Message</option>
+                        <option value="livestream">Livestream</option>
+                        <option value="post">Post</option>
+                        <option value="comment">Comment</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="mb-4">
+                    <label className="block text-sm font-medium mb-1">Reason</label>
+                    <textarea 
+                      className="w-full p-2 border rounded" 
+                      value={warningReason} 
+                      onChange={e=>setWarningReason(e.target.value)} 
+                      placeholder="Warning reason" 
+                      rows={3}
+                    />
+                  </div>
+                  <button 
+                    className="px-4 py-2 bg-red-500 text-white rounded" 
+                    onClick={sendWarning} 
+                    disabled={warningLoading}
+                  >
+                    {warningLoading ? "Sending..." : "Send Warning"}
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* CONTENT CREATORS */}
+          {tab === "creators" && (
+            <>
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="text-lg font-semibold">Content Creators & Musicians</h2>
+                  <p className="text-sm text-gray-500">Manage content creators and view earnings.</p>
+                </div>
+                <div>
+                  <button onClick={loadContentCreators} className="px-3 py-2 rounded bg-blue-600 text-white">Refresh</button>
+                </div>
+              </div>
+
+              <div className="overflow-auto max-h-[60vh]">
+                <table className="w-full text-sm">
+                  <thead className="text-left text-gray-600">
+                    <tr>
+                      <th className="p-2">Creator</th>
+                      <th className="p-2">Type</th>
+                      <th className="p-2">Earnings (Month)</th>
+                      <th className="p-2">Total Earnings</th>
+                      <th className="p-2">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {contentCreators.map(c => (
+                      <tr key={c.id} className="border-t">
+                        <td className="p-2">
+                          <div className="font-medium">{c.username}</div>
+                          <div className="text-xs text-gray-500">{c.email}</div>
+                        </td>
+                        <td className="p-2">
+                          <Pill color={c.type === "musician" ? "bg-purple-500" : "bg-blue-500"}>
+                            {c.type}
+                          </Pill>
+                        </td>
+                        <td className="p-2">${c.monthlyEarnings?.toFixed(2) || "0.00"}</td>
+                        <td className="p-2">${c.totalEarnings?.toFixed(2) || "0.00"}</td>
+                        <td className="p-2">
+                          <div className="flex flex-col gap-1">
+                            <button 
+                              onClick={() => removeCreatorLabel(c.id, c.type)} 
+                              className="px-2 py-1 bg-orange-500 text-white rounded"
+                            >
+                              Remove {c.type} Label
+                            </button>
+                            <button 
+                              onClick={() => banCreator(c.id, "Violation of content creator policy")} 
+                              className="px-2 py-1 bg-red-500 text-white rounded"
+                            >
+                              Ban Account
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {contentCreators.length === 0 && (
+                      <tr>
+                        <td colSpan="5" className="p-4 text-center text-gray-500">No content creators found</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+
           {/* ADMINS & ROLES */}
           {tab === "admins" && (
             <>
@@ -733,24 +990,60 @@ async function unsuspendUser(userId) {
                   </ul>
                 </div>
               </div>
+
+              <div className="mt-6">
+                <h3 className="font-semibold mb-2">Live Message Feed</h3>
+                <div className="border p-3 rounded max-h-96 overflow-y-auto">
+                  <h4 className="font-medium mb-2">Messages</h4>
+                  {liveMessages.map((m, i) => (
+                    <div key={i} className="p-2 bg-gray-100 my-1 rounded text-sm">
+                      <div><strong>Chat:</strong> {m.chatId}</div>
+                      <div><strong>From:</strong> {m.sender}</div>
+                      <div>{m.content}</div>
+                      <div className="text-xs text-gray-400">{new Date(m.timestamp).toLocaleString()}</div>
+                    </div>
+                  ))}
+                  {liveMessages.length === 0 && <div className="text-gray-500 text-sm">No recent messages</div>}
+                </div>
+              </div>
+
+              <div className="mt-6">
+                <h3 className="font-semibold mb-2">Live Media Feed</h3>
+                <div className="border p-3 rounded max-h-96 overflow-y-auto">
+                  <h4 className="font-medium mb-2">Media</h4>
+                  {liveMedia.map((m, i) => (
+                    <div key={i} className="p-2 bg-gray-100 my-1 rounded text-sm">
+                      <div><strong>Chat:</strong> {m.chatId}</div>
+                      <div><strong>Uploader:</strong> {m.uploader}</div>
+                      <a href={`${BACKEND_URL}${m.mediaUrl}`} target="_blank" rel="noreferrer" className="text-blue-500">Open</a>
+                      <div className="text-xs text-gray-400">{new Date(m.timestamp).toLocaleString()}</div>
+                    </div>
+                  ))}
+                  {liveMedia.length === 0 && <div className="text-gray-500 text-sm">No recent media</div>}
+                </div>
+              </div>
+
+              <div className="mt-6">
+                <h3 className="font-semibold mb-2">Live Recordings Feed</h3>
+                <div className="border p-3 rounded max-h-96 overflow-y-auto">
+                  <h4 className="font-medium mb-2">Recordings</h4>
+                  {liveRecordings.map((r, i) => (
+                    <div key={i} className="p-2 bg-gray-100 my-1 rounded text-sm">
+                      <div><strong>Chat:</strong> {r.chatId}</div>
+                      <div><strong>Uploader:</strong> {r.uploader}</div>
+                      <a href={`${BACKEND_URL}${r.url}`} target="_blank" rel="noreferrer" className="text-blue-500">Download Recording</a>
+                      <div className="text-xs text-gray-400">{new Date(r.timestamp).toLocaleString()}</div>
+                    </div>
+                  ))}
+                  {liveRecordings.length === 0 && <div className="text-gray-500 text-sm">No recent recordings</div>}
+                </div>
+              </div>
             </>
           )}
         </section>
       </main>
     </div>
   );
-
-  // -------------------------
-  // small inner components
-  // -------------------------
-
-  async function revokeAdmin(adminId) {
-    if (!confirm("Revoke admin?")) return;
-    try {
-      await apiDelete(`/api/admin/admins/${adminId}`);
-      loadAdmins();
-    } catch (e) { alert("Failed to revoke"); console.error(e); }
-  }
 }
 
 // Admin invite form
