@@ -1,7 +1,6 @@
 import React, { Suspense, lazy } from "react";
 import { HashRouter as Router, Routes, Route } from "react-router-dom";
 import { PlayerProvider } from "./context/PlayerContext";
-import MiniPlayer from "./components/MiniPlayer";
 
 // Lazy-loaded pages
 const Home = lazy(() => import("./pages/MintZaHome"));
@@ -10,21 +9,18 @@ const Settings = lazy(() => import("./pages/Settings"));
 const Messages = lazy(() => import("./pages/Messages"));
 const Premium = lazy(() => import("./pages/Premium"));
 
-// Error Boundary for catching rendering errors
-// We will use this component twice for maximum safety
+// Error Boundary
 class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
     this.state = { hasError: false };
   }
 
-  static getDerivedStateFromError(error) {
-    // Update state so the next render will show the fallback UI.
+  static getDerivedStateFromError() {
     return { hasError: true };
   }
 
   componentDidCatch(error, errorInfo) {
-    // You can also log the error to an error reporting service here
     console.error("Error caught by ErrorBoundary:", error, errorInfo);
   }
 
@@ -57,11 +53,9 @@ class ErrorBoundary extends React.Component {
 
 export default function App() {
   return (
-    // Outer ErrorBoundary: Catches critical errors in the PlayerProvider or Router
     <ErrorBoundary>
       <PlayerProvider>
         <Router>
-          {/* Inner ErrorBoundary: Catches errors in pages and the MiniPlayer */}
           <ErrorBoundary>
             <Suspense
               fallback={
@@ -85,7 +79,8 @@ export default function App() {
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/messages" element={<Messages />} />
                 <Route path="/premium" element={<Premium />} />
-                {/* Optional: 404 fallback */}
+
+                {/* 404 Fallback */}
                 <Route
                   path="*"
                   element={
@@ -105,9 +100,6 @@ export default function App() {
                 />
               </Routes>
             </Suspense>
-
-            {/* The MiniPlayer is now safely inside the ErrorBoundary */}
-            <MiniPlayer />
           </ErrorBoundary>
         </Router>
       </PlayerProvider>
