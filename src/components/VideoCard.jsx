@@ -2,8 +2,9 @@ import { useState } from "react";
 
 export default function VideoCard({ video, isOwner }) {
   const [showOptions, setShowOptions] = useState(false);
+  const videoId = video?._id || video?.id;
 
-  const videoId = video._id || video.id;
+  if (!video) return null;
 
   return (
     <div className="relative">
