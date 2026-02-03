@@ -112,49 +112,56 @@ export default function LoginPage() {
   ======================= */
 
   const handleLogin = async (e) => {
-    e.preventDefault();
+  e.preventDefault();
 
-    if (!captchaToken) {
-      setStatus("⚠️ Please verify you are human");
+  if (!captchaToken) {
+    setStatus("⚠️ Please verify you are human");
+    return;
+  }
+
+  const identifier = e.target.identifier.value.trim();
+  const password = e.target.password.value;
+
+  setStatus("Checking security…");
+
+  try {
+    const res = await fetch(`${API_BASE}/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        identifier,
+        password,
+        device_id: getDeviceId(),
+        vpn: vpnWarning,
+        captcha: captchaToken,
+      }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      setStatus("❌ " + (data.error || "Login failed"));
+      turnstileRef.current?.reset();
+      setCaptchaToken(null);
       return;
     }
 
-    const identifier = e.target.identifier.value.trim();
-    const password = e.target.password.value;
+    saveAccount(data.user);
+    localStorage.setItem("activeAccount", JSON.stringify(data.user));
 
-    setStatus("Checking security…");
-
-    try {
-      const res = await fetch(`${API_BASE}/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          identifier,
-          password,
-          device_id: getDeviceId(),
-          vpn: vpnWarning,
-          captcha: captchaToken,
-        }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        setStatus("❌ " + (data.error || "Login failed"));
-        turnstileRef.current?.reset();
-        setCaptchaToken(null);
-        return;
-      }
-
-      saveAccount(data.user);
-      localStorage.setItem("activeAccount", JSON.stringify(data.user));
+    // ✅ is_kid check
+    if (data.user.is_kid) {
+      setStatus("🔹 Redirecting to Kids section...");
+      setTimeout(() => (window.location.href = "/kids"), 800);
+    } else {
       window.location.href = "/";
-    } catch {
-      setStatus("❌ Network error");
-      turnstileRef.current?.reset();
-      setCaptchaToken(null);
     }
-  };
+  } catch {
+    setStatus("❌ Network error");
+    turnstileRef.current?.reset();
+    setCaptchaToken(null);
+  }
+};
 
   /* =======================
      OAUTH
@@ -183,30 +190,27 @@ export default function LoginPage() {
       <div style={box}>
         <h1>MintZa</h1>
 
-        {savedAccounts.length > 0 && (
-          <div>
-            <p style={{ opacity: 0.7 }}>Tap to login • Hold to remove</p>
-            {savedAccounts.map((acc) => (
-              <div
-                key={acc.id}
-                style={accountRow}
-                onClick={() => quickLogin(acc)}
-                onMouseDown={() => startHold(acc.id)}
-                onMouseUp={cancelHold}
-                onMouseLeave={cancelHold}
-                onTouchStart={() => startHold(acc.id)}
-                onTouchEnd={cancelHold}
-              >
-                <img
-                  src={acc.profile || "https://placehold.co/40"}
-                  alt=""
-                  style={profileStyle}
-                />
-                <strong>{acc.username || acc.email}</strong>
-              </div>
-            ))}
-          </div>
-        )}
+        {savedAccounts.map((acc) => (
+  <div
+    key={acc.id}
+    style={accountRow}
+    onClick={() => quickLogin(acc)}
+    onMouseDown={() => startHold(acc.id)}
+    onMouseUp={cancelHold}
+    onMouseLeave={cancelHold}
+    onTouchStart={() => startHold(acc.id)}
+    onTouchEnd={cancelHold}
+  >
+    <img
+      src={acc.profile || "https://placehold.co/40"}
+      alt=""
+      style={profileStyle}
+    />
+    <strong>
+      {acc.username || acc.email} {acc.is_kid && "👶"}
+    </strong>
+  </div>
+))}
 
         <p>{status}</p>
 
@@ -232,12 +236,12 @@ export default function LoginPage() {
           />
 
           <Turnstile
-            ref={turnstileRef}
-            siteKey="YOUR_TURNSTILE_SITE_KEY"
-            onSuccess={(token) => setCaptchaToken(token)}
-            onExpire={() => setCaptchaToken(null)}
-            options={{ theme: "dark" }}
-          />
+  ref={turnstileRef}
+  siteKey="YOUR_TURNSTILE_SITE_KEY"
+  onSuccess={(token) => setCaptchaToken(token)}
+  onExpire={() => setCaptchaToken(null)}
+  options={{ theme: "dark", invisible: true }}
+/>
 
           <button type="submit" style={submitBtn}>
             Log In
