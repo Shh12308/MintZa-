@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { Turnstile } from "@marsidev/react-turnstile";
 
 const API_BASE = "https://your-backend-domain.com";
 const STORAGE_KEY = "savedAccounts_v2";
@@ -30,20 +31,10 @@ export default function LoginPage() {
   const [status, setStatus] = useState("");
   const [vpnWarning, setVpnWarning] = useState(false);
 
-  const [showVerify, setShowVerify] = useState(false);
-  const [showForgot, setShowForgot] = useState(false);
-  const [showAppeal, setShowAppeal] = useState(false);
-
-  const [otpCode, setOtpCode] = useState("");
-  const [forgotEmail, setForgotEmail] = useState("");
-  const [forgotStatus, setForgotStatus] = useState("");
-
-  const [appealEmail, setAppealEmail] = useState("");
-  const [appealReason, setAppealReason] = useState("");
-  const [appealStatus, setAppealStatus] = useState("");
-
   const [savedAccounts, setSavedAccounts] = useState([]);
 
+  const [captchaToken, setCaptchaToken] = useState(null);
+  const turnstileRef = useRef(null);
   const holdTimer = useRef(null);
 
   /* =======================
@@ -74,7 +65,7 @@ export default function LoginPage() {
         id: user.id,
         username: user.username,
         email: user.email,
-        avatar: user.avatar,
+        profile: user.profile, // changed from avatar
         device_id: getDeviceId(),
       });
       localStorage.setItem(STORAGE_KEY, encrypt(accounts));
@@ -93,21 +84,10 @@ export default function LoginPage() {
   };
 
   /* =======================
-     INIT + MIGRATION
+     INIT
   ======================= */
 
   useEffect(() => {
-    const legacy = localStorage.getItem("savedAccounts");
-    if (legacy) {
-      try {
-        const parsed = JSON.parse(legacy);
-        if (Array.isArray(parsed)) {
-          localStorage.setItem(STORAGE_KEY, encrypt(parsed));
-        }
-      } catch {}
-      localStorage.removeItem("savedAccounts");
-    }
-
     setSavedAccounts(getSavedAccounts());
   }, []);
 
@@ -121,7 +101,7 @@ export default function LoginPage() {
       .then((d) => {
         if (d?.vpn) {
           setVpnWarning(true);
-          setStatus("⚠️ VPN detected. Login allowed but monitored.");
+          setStatus("⚠️ VPN detected. Login monitored.");
         }
       })
       .catch(() => {});
@@ -133,6 +113,11 @@ export default function LoginPage() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+
+    if (!captchaToken) {
+      setStatus("⚠️ Please verify you are human");
+      return;
+    }
 
     const identifier = e.target.identifier.value.trim();
     const password = e.target.password.value;
@@ -148,30 +133,16 @@ export default function LoginPage() {
           password,
           device_id: getDeviceId(),
           vpn: vpnWarning,
+          captcha: captchaToken,
         }),
       });
 
       const data = await res.json();
 
-      if (data.locked) {
-        setStatus(`🔒 Locked for ${data.retryAfter} minutes`);
-        return;
-      }
-
-      if (data.suspended) {
-        setShowAppeal(true);
-        setStatus("🚫 Account suspended");
-        return;
-      }
-
-      if (data.newDevice) {
-        setShowVerify(true);
-        setStatus("🔐 New device detected");
-        return;
-      }
-
       if (!res.ok) {
         setStatus("❌ " + (data.error || "Login failed"));
+        turnstileRef.current?.reset();
+        setCaptchaToken(null);
         return;
       }
 
@@ -180,29 +151,9 @@ export default function LoginPage() {
       window.location.href = "/";
     } catch {
       setStatus("❌ Network error");
+      turnstileRef.current?.reset();
+      setCaptchaToken(null);
     }
-  };
-
-  /* =======================
-     VERIFY DEVICE
-  ======================= */
-
-  const verifyOTP = async () => {
-    const res = await fetch(`${API_BASE}/verify-device`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        device_id: getDeviceId(),
-        otp: otpCode,
-      }),
-    });
-
-    if (!res.ok) {
-      setStatus("❌ Invalid code");
-      return;
-    }
-
-    window.location.href = "/";
   };
 
   /* =======================
@@ -211,40 +162,6 @@ export default function LoginPage() {
 
   const oauth = (p) => {
     window.location.href = `${API_BASE}/auth/${p}?device_id=${getDeviceId()}`;
-  };
-
-  /* =======================
-     FORGOT PASSWORD
-  ======================= */
-
-  const submitForgot = async () => {
-    setForgotStatus("Sending…");
-    const res = await fetch(`${API_BASE}/forgot-password`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: forgotEmail }),
-    });
-    const data = await res.json();
-    setForgotStatus(res.ok ? "✅ Sent" : "❌ " + data.error);
-  };
-
-  /* =======================
-     APPEAL
-  ======================= */
-
-  const submitAppeal = async () => {
-    setAppealStatus("Submitting…");
-    const res = await fetch(`${API_BASE}/appeal`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email: appealEmail,
-        reason: appealReason,
-        device_id: getDeviceId(),
-      }),
-    });
-    const data = await res.json();
-    setAppealStatus(res.ok ? "✅ Submitted" : "❌ " + data.error);
   };
 
   /* =======================
@@ -269,7 +186,6 @@ export default function LoginPage() {
         {savedAccounts.length > 0 && (
           <div>
             <p style={{ opacity: 0.7 }}>Tap to login • Hold to remove</p>
-
             {savedAccounts.map((acc) => (
               <div
                 key={acc.id}
@@ -282,9 +198,9 @@ export default function LoginPage() {
                 onTouchEnd={cancelHold}
               >
                 <img
-                  src={acc.avatar || "https://placehold.co/40"}
+                  src={acc.profile || "https://placehold.co/40"}
                   alt=""
-                  style={avatar}
+                  style={profileStyle}
                 />
                 <strong>{acc.username || acc.email}</strong>
               </div>
@@ -301,52 +217,40 @@ export default function LoginPage() {
         <div style={divider}>or</div>
 
         <form onSubmit={handleLogin}>
-          <input name="identifier" placeholder="Email or Username" required style={input} />
-          <input type="password" name="password" placeholder="Password" required style={input} />
-          <button type="submit" style={submitBtn}>Log In</button>
+          <input
+            name="identifier"
+            placeholder="Email or Username"
+            required
+            style={input}
+          />
+          <input
+            type="password"
+            name="password"
+            placeholder="Password"
+            required
+            style={input}
+          />
+
+          <Turnstile
+            ref={turnstileRef}
+            siteKey="YOUR_TURNSTILE_SITE_KEY"
+            onSuccess={(token) => setCaptchaToken(token)}
+            onExpire={() => setCaptchaToken(null)}
+            options={{ theme: "dark" }}
+          />
+
+          <button type="submit" style={submitBtn}>
+            Log In
+          </button>
         </form>
-
-        <a href="#" onClick={(e) => { e.preventDefault(); setShowForgot(true); }} style={link}>
-          Forgot password?
-        </a>
       </div>
-
-      {showVerify && (
-        <Modal>
-          <input value={otpCode} onChange={(e) => setOtpCode(e.target.value)} style={input} />
-          <button onClick={verifyOTP} style={submitBtn}>Verify</button>
-        </Modal>
-      )}
-
-      {showForgot && (
-        <Modal>
-          <input value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} style={input} />
-          <button onClick={submitForgot} style={submitBtn}>Send</button>
-          <p>{forgotStatus}</p>
-        </Modal>
-      )}
-
-      {showAppeal && (
-        <Modal>
-          <input value={appealEmail} onChange={(e) => setAppealEmail(e.target.value)} style={input} />
-          <textarea value={appealReason} onChange={(e) => setAppealReason(e.target.value)} style={{ ...input, height: 80 }} />
-          <button onClick={submitAppeal} style={submitBtn}>Submit Appeal</button>
-          <p>{appealStatus}</p>
-        </Modal>
-      )}
     </div>
   );
 }
 
 /* =======================
-   COMPONENTS + STYLES
+   STYLES
 ======================= */
-
-const Modal = ({ children }) => (
-  <div style={modalOverlay}>
-    <div style={modalBox}>{children}</div>
-  </div>
-);
 
 const page = {
   minHeight: "100vh",
@@ -377,10 +281,11 @@ const accountRow = {
   cursor: "pointer",
 };
 
-const avatar = {
+const profileStyle = {
   width: 40,
   height: 40,
   borderRadius: "50%",
+  objectFit: "cover",
 };
 
 const oauthBtn = {
@@ -392,21 +297,3 @@ const oauthBtn = {
 const divider = { margin: "15px 0", opacity: 0.6 };
 const input = { width: "100%", padding: 14, marginBottom: 12, borderRadius: 12 };
 const submitBtn = { width: "100%", padding: 14, background: "#facc15", fontWeight: 800 };
-const link = { color: "#facc15", marginTop: 10, display: "block" };
-
-const modalOverlay = {
-  position: "fixed",
-  inset: 0,
-  background: "rgba(0,0,0,.8)",
-  display: "flex",
-  justifyContent: "center",
-  alignItems: "center",
-};
-
-const modalBox = {
-  background: "#111827",
-  padding: 30,
-  borderRadius: 16,
-  width: "90%",
-  maxWidth: 400,
-};
