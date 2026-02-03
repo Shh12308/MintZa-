@@ -1,12 +1,15 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import ReCAPTCHA from "react-google-recaptcha";
 
 export default function SignupPage() {
   const API_BASE = "https://quick-r4k5.onrender.com";
 
   const [status, setStatus] = useState("");
-
-  // VPN
   const [vpnBlocked, setVpnBlocked] = useState(false);
+
+  // Captcha
+  const [captchaToken, setCaptchaToken] = useState(null);
+  const recaptchaRef = useRef(null);
 
   // Appeal Modal States
   const [showAppeal, setShowAppeal] = useState(false);
@@ -30,7 +33,7 @@ export default function SignupPage() {
             return id;
           })();
 
-        // 🔒 VPN CHECK (server-side)
+        // VPN CHECK
         const vpnRes = await fetch(`${API_BASE}/auth/check-vpn`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -44,7 +47,7 @@ export default function SignupPage() {
           return;
         }
 
-        // 🔐 Device ban / suspension check
+        // Device check
         const res = await fetch(`${API_BASE}/auth/check-device`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -63,7 +66,7 @@ export default function SignupPage() {
           setStatus("❌ Account Suspended");
           setShowAppeal(true);
         }
-      } catch (err) {
+      } catch {
         setStatus("⚠️ Network error. Try again later.");
       }
     };
@@ -106,6 +109,10 @@ export default function SignupPage() {
       return setStatus("🚫 Disable VPN or Proxy to create an account.");
     }
 
+    if (!captchaToken) {
+      return setStatus("❌ Please verify you are not a robot.");
+    }
+
     const username = e.target.username.value.trim();
     const email = e.target.email.value.trim().toLowerCase();
     const password = e.target.password.value;
@@ -135,12 +142,19 @@ export default function SignupPage() {
     const res = await fetch(`${API_BASE}/signup`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, email, password }),
+      body: JSON.stringify({
+        username,
+        email,
+        password,
+        captchaToken, // send to backend
+      }),
     });
 
     const data = await res.json();
 
     if (!res.ok) {
+      recaptchaRef.current.reset();
+      setCaptchaToken(null);
       return setStatus("❌ " + (data.error || "Signup failed"));
     }
 
@@ -202,7 +216,13 @@ export default function SignupPage() {
 
         <form onSubmit={handleSignup}>
           <input name="username" required placeholder="Username" style={inputStyle} />
-          <input name="email" type="email" required placeholder="you@example.com" style={inputStyle} />
+          <input
+            name="email"
+            type="email"
+            required
+            placeholder="you@example.com"
+            style={inputStyle}
+          />
           <input
             name="password"
             type="password"
@@ -211,6 +231,15 @@ export default function SignupPage() {
             placeholder="********"
             style={inputStyle}
           />
+
+          <div style={{ margin: "15px 0" }}>
+            <ReCAPTCHA
+              ref={recaptchaRef}
+              sitekey="YOUR_GOOGLE_RECAPTCHA_SITE_KEY"
+              onChange={(token) => setCaptchaToken(token)}
+              theme="dark"
+            />
+          </div>
 
           <button
             type="submit"
@@ -228,12 +257,15 @@ export default function SignupPage() {
           </button>
         </form>
 
-        <a href="/login" style={{ marginTop: "20px", display: "block", color: "#facc15" }}>
+        <a
+          href="/login"
+          style={{ marginTop: "20px", display: "block", color: "#facc15" }}
+        >
           Already have an account?
         </a>
       </div>
 
-      {/* Appeal Modal */}
+      {/* Appeal Modal unchanged */}
       {showAppeal && (
         <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50">
           <div className="bg-gray-900 p-6 rounded-2xl w-96 border border-gray-700">
