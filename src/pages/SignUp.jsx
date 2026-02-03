@@ -8,7 +8,7 @@ export default function SignupPage() {
   const [vpnBlocked, setVpnBlocked] = useState(false);
   const [needsCaptcha, setNeedsCaptcha] = useState(false);
 
-  // Turnstile
+  // Invisible Turnstile
   const [captchaToken, setCaptchaToken] = useState(null);
   const turnstileRef = useRef(null);
 
@@ -53,8 +53,8 @@ export default function SignupPage() {
         const vpnData = await vpnRes.json();
         if (vpnData.vpn) {
           setVpnBlocked(true);
-          setNeedsCaptcha(true); // Require captcha for suspicious activity
-          setStatus("🚫 VPN or Proxy detected. Turnstile verification required.");
+          setNeedsCaptcha(true); // require Turnstile for suspicious users
+          setStatus("🚫 VPN detected. Turnstile verification may appear.");
         }
 
         // Device check
@@ -64,19 +64,14 @@ export default function SignupPage() {
           body: JSON.stringify({ deviceId }),
         });
         const data = await res.json();
-
-        if (data.banned) {
-          setStatus(`⛔ Device Banned: ${data.reason}`);
-          return;
-        }
+        if (data.banned) return setStatus(`⛔ Device Banned: ${data.reason}`);
         if (data.suspended) {
           setSuspendedData(data);
           setStatus("❌ Account Suspended");
           setShowAppeal(true);
         }
 
-        // Optional: flag captcha for multiple signup attempts
-        if (data.suspicious) setNeedsCaptcha(true);
+        if (data.suspicious) setNeedsCaptcha(true); // invisible challenge triggered
       } catch {
         setStatus("⚠️ Network error. Try again later.");
       }
@@ -109,15 +104,19 @@ export default function SignupPage() {
     e.preventDefault();
 
     if (vpnBlocked) return setStatus("🚫 Disable VPN to sign up.");
-    if (needsCaptcha && !captchaToken)
-      return setStatus("❌ Please verify Turnstile captcha.");
+
+    // If invisible captcha required but token not ready, execute it
+    if (needsCaptcha && !captchaToken) {
+      turnstileRef.current?.execute();
+      return setStatus("🔒 Turnstile verification running...");
+    }
 
     const username = e.target.username.value.trim();
     const email = e.target.email.value.trim().toLowerCase();
     const password = e.target.password.value;
 
     if (email.endsWith("@mintza.xyz"))
-      return setStatus("❌ This email domain is reserved for staff only.");
+      return setStatus("❌ Email domain reserved for staff only.");
 
     setStatus("Checking username & email...");
     const resCheck = await fetch(
@@ -140,7 +139,6 @@ export default function SignupPage() {
       return setStatus("❌ Enter a valid age");
 
     if (numericAge < 13) {
-      // Mark as kid, redirect
       await fetch(`${API_BASE}/signup`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -172,10 +170,7 @@ export default function SignupPage() {
 
   // OAuth login
   const oauthLogin = (provider) => {
-    if (vpnBlocked) {
-      setStatus("🚫 VPN detected. OAuth blocked.");
-      return;
-    }
+    if (vpnBlocked) return setStatus("🚫 VPN detected. OAuth blocked.");
     window.location.href = `${API_BASE}/auth/${provider}`;
   };
 
@@ -213,15 +208,13 @@ export default function SignupPage() {
             />
 
             {needsCaptcha && (
-              <div style={{ margin: "15px 0" }}>
-                <Turnstile
-                  ref={turnstileRef}
-                  siteKey="YOUR_TURNSTILE_SITE_KEY"
-                  onSuccess={(token) => setCaptchaToken(token)}
-                  onExpire={() => setCaptchaToken(null)}
-                  options={{ theme: "dark" }}
-                />
-              </div>
+              <Turnstile
+                ref={turnstileRef}
+                siteKey="YOUR_TURNSTILE_SITE_KEY"
+                onSuccess={(token) => setCaptchaToken(token)}
+                onExpire={() => setCaptchaToken(null)}
+                options={{ theme: "dark", invisible: true }} // invisible mode
+              />
             )}
 
             <button type="submit" style={submitBtn}>
@@ -278,7 +271,7 @@ export default function SignupPage() {
         </a>
       </div>
 
-      {/* Appeal Modal unchanged */}
+      {/* Appeal modal unchanged */}
       {showAppeal && (
         <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50">
           <div className="bg-gray-900 p-6 rounded-2xl w-96 border border-gray-700">
@@ -332,50 +325,13 @@ export default function SignupPage() {
   );
 }
 
-// Styles
-const page = {
-  minHeight: "100vh",
-  display: "flex",
-  justifyContent: "center",
-  alignItems: "center",
-  background: "linear-gradient(135deg,#0d0f14,#1f2230)",
-  color: "#f1f1f1",
-};
-const box = {
-  background: "rgba(18,28,45,0.95)",
-  padding: "40px",
-  borderRadius: "2rem",
-  width: "100%",
-  maxWidth: "400px",
-  textAlign: "center",
-  boxShadow: "0 20px 60px rgba(0,170,255,0.4)",
-};
+// Styles (unchanged)
+const page = { minHeight: "100vh", display: "flex", justifyContent: "center", alignItems: "center", background: "linear-gradient(135deg,#0d0f14,#1f2230)", color: "#f1f1f1" };
+const box = { background: "rgba(18,28,45,0.95)", padding: "40px", borderRadius: "2rem", width: "100%", maxWidth: "400px", textAlign: "center", boxShadow: "0 20px 60px rgba(0,170,255,0.4)" };
 const title = { fontSize: "2.5rem", fontWeight: "800", color: "#facc15" };
 const subtitle = { color: "#9ca3af", marginBottom: "20px" };
-const oauthBtn = {
-  width: "100%",
-  padding: "12px",
-  borderRadius: "12px",
-  marginBottom: "10px",
-  background: "rgba(255,255,255,0.1)",
-};
-const inputStyle = {
-  width: "100%",
-  padding: "14px",
-  borderRadius: "12px",
-  background: "rgba(255,255,255,0.05)",
-  border: "1px solid rgba(255,255,255,0.2)",
-  color: "#f1f1f1",
-  marginBottom: "10px",
-};
-const submitBtn = {
-  background: "#facc15",
-  width: "100%",
-  padding: "14px",
-  borderRadius: "12px",
-  color: "#111",
-  fontWeight: "600",
-  marginTop: "10px",
-};
+const oauthBtn = { width: "100%", padding: "12px", borderRadius: "12px", marginBottom: "10px", background: "rgba(255,255,255,0.1)" };
+const inputStyle = { width: "100%", padding: "14px", borderRadius: "12px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.2)", color: "#f1f1f1", marginBottom: "10px" };
+const submitBtn = { background: "#facc15", width: "100%", padding: "14px", borderRadius: "12px", color: "#111", fontWeight: "600", marginTop: "10px" };
 const divider = { margin: "20px 0", color: "#9ca3af" };
 const loginLink = { marginTop: "20px", display: "block", color: "#facc15" };
