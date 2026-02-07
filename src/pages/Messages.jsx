@@ -14,10 +14,10 @@ import {
   Play, Pause, Volume2, VolumeX, Maximize, Minimize, RefreshCw, Lock,
   Unlock, Users, Settings, Bell, LogOut, UserPlus, Hash, AtSign,
   ChevronLeft, ChevronRight, Upload, Cloud, Wifi, WifiOff, Check, CheckCheck,
-  Flame, Sparkles
+  Flame, Sparkles, Plus, MapPin, MessageCircle, Home, Compass, Tv, Radio
 } from "lucide-react";
 
-// API Functions (replacing the stubs)
+// API Functions (unchanged)
 const initializeOneSignal = async (userId) => {
   try {
     await OneSignal.init({ 
@@ -27,15 +27,12 @@ const initializeOneSignal = async (userId) => {
     
     OneSignal.setExternalUserId(userId);
     
-    // Handle notification received
     OneSignal.on("notificationDisplay", (event) => {
       console.log("Notification displayed:", event);
     });
     
-    // Handle notification clicked
     OneSignal.on("notificationClick", (event) => {
       console.log("Notification clicked:", event);
-      // Navigate to the relevant chat
     });
   } catch (error) {
     console.error("OneSignal initialization failed:", error);
@@ -71,7 +68,6 @@ const fetchChatsAPI = async () => {
     
     if (!response.ok) throw new Error('Failed to fetch chats');
     const data = await response.json();
-    // Ensure we return an array even if the API returns something else
     return Array.isArray(data) ? data : [];
   } catch (error) {
     console.error('Error fetching chats:', error);
@@ -89,7 +85,6 @@ const searchUsersAPI = async (query) => {
     
     if (!response.ok) throw new Error('Failed to search users');
     const data = await response.json();
-    // Ensure we return an array even if the API returns something else
     return Array.isArray(data) ? data : [];
   } catch (error) {
     console.error('Error searching users:', error);
@@ -107,7 +102,6 @@ const fetchMessagesAPI = async (chatId) => {
     
     if (!response.ok) throw new Error('Failed to fetch messages');
     const data = await response.json();
-    // Ensure we return an array even if the API returns something else
     return Array.isArray(data) ? data : [];
   } catch (error) {
     console.error('Error fetching messages:', error);
@@ -117,8 +111,6 @@ const fetchMessagesAPI = async (chatId) => {
 
 const decryptMessage = async (encryptedData) => {
   try {
-    // In a real implementation, this would decrypt the message
-    // For now, we'll just return the encrypted data as is
     return encryptedData.content || "[Decrypted message]";
   } catch (error) {
     console.error('Error decrypting message:', error);
@@ -257,7 +249,7 @@ const reactMessageAPI = async (messageId, emoji) => {
   }
 };
 
-// CallModal Component (simplified version)
+// CallModal Component (unchanged)
 const CallModal = ({ chat, callType, onClose }) => {
   const [callState, setCallState] = useState("connecting");
   const [callDuration, setCallDuration] = useState(0);
@@ -442,7 +434,6 @@ class MediaProcessor {
         canvas.width = width;
         canvas.height = height;
         
-        // Apply filters
         if (filter !== 'none') {
           ctx.filter = filter;
         }
@@ -527,7 +518,6 @@ class AdvancedSocket {
       this.handleReconnect();
     });
 
-    // Message events
     this.socket.on('message:new', this.handleNewMessage.bind(this));
     this.socket.on('message:edit', this.handleMessageEdit.bind(this));
     this.socket.on('message:delete', this.handleMessageDelete.bind(this));
@@ -535,22 +525,18 @@ class AdvancedSocket {
     this.socket.on('message:read', this.handleMessageRead.bind(this));
     this.socket.on('message:delivery', this.handleMessageDelivery.bind(this));
 
-    // Typing events
     this.socket.on('typing:start', this.handleTypingStart.bind(this));
     this.socket.on('typing:stop', this.handleTypingStop.bind(this));
 
-    // Presence events
     this.socket.on('presence:update', this.handlePresenceUpdate.bind(this));
     this.socket.on('user:online', this.handleUserOnline.bind(this));
     this.socket.on('user:offline', this.handleUserOffline.bind(this));
 
-    // Call events
     this.socket.on('call:incoming', this.handleIncomingCall.bind(this));
     this.socket.on('call:accepted', this.handleCallAccepted.bind(this));
     this.socket.on('call:rejected', this.handleCallRejected.bind(this));
     this.socket.on('call:ended', this.handleCallEnded.bind(this));
 
-    // Gallery events
     this.socket.on('gallery:update', this.handleGalleryUpdate.bind(this));
     this.socket.on('media:upload_progress', this.handleUploadProgress.bind(this));
   }
@@ -575,7 +561,6 @@ class AdvancedSocket {
     }, 30000);
   }
 
-  // Message methods
   sendMessage(chatId, content, options = {}) {
     const message = {
       id: uuidv4(),
@@ -600,7 +585,7 @@ class AdvancedSocket {
     return this.sendMessage(chatId, content, {
       ...options,
       ephemeral: true,
-      ttl, // Time to live in milliseconds
+      ttl,
       expiresAt: Date.now() + ttl
     });
   }
@@ -644,7 +629,6 @@ class AdvancedSocket {
     });
   }
 
-  // Typing methods
   startTyping(chatId) {
     if (this.typingTimers.has(chatId)) {
       clearTimeout(this.typingTimers.get(chatId));
@@ -668,7 +652,6 @@ class AdvancedSocket {
     }
   }
 
-  // Presence methods
   updatePresence(status, customStatus = '') {
     this.presence = status;
     this.socket.emit('presence:update', {
@@ -678,11 +661,10 @@ class AdvancedSocket {
     });
   }
 
-  // Call methods
   initiateCall(chatId, callType, options = {}) {
     this.socket.emit('call:initiate', {
       chatId,
-      callType, // 'voice' or 'video'
+      callType,
       ...options
     });
   }
@@ -699,7 +681,6 @@ class AdvancedSocket {
     this.socket.emit('call:end', { callId });
   }
 
-  // Gallery methods
   uploadMedia(file, chatId, options = {}) {
     const formData = new FormData();
     formData.append('file', file);
@@ -714,7 +695,6 @@ class AdvancedSocket {
       options
     });
 
-    // Upload file through HTTP and emit progress through socket
     const xhr = new XMLHttpRequest();
     xhr.upload.addEventListener('progress', (e) => {
       if (e.lengthComputable) {
@@ -730,24 +710,23 @@ class AdvancedSocket {
     xhr.send(formData);
   }
 
-  // Event handlers (to be implemented by components)
-  handleNewMessage(data) { /* Implemented in component */ }
-  handleMessageEdit(data) { /* Implemented in component */ }
-  handleMessageDelete(data) { /* Implemented in component */ }
-  handleMessageReaction(data) { /* Implemented in component */ }
-  handleMessageRead(data) { /* Implemented in component */ }
-  handleMessageDelivery(data) { /* Implemented in component */ }
-  handleTypingStart(data) { /* Implemented in component */ }
-  handleTypingStop(data) { /* Implemented in component */ }
-  handlePresenceUpdate(data) { /* Implemented in component */ }
-  handleUserOnline(data) { /* Implemented in component */ }
-  handleUserOffline(data) { /* Implemented in component */ }
-  handleIncomingCall(data) { /* Implemented in component */ }
-  handleCallAccepted(data) { /* Implemented in component */ }
-  handleCallRejected(data) { /* Implemented in component */ }
-  handleCallEnded(data) { /* Implemented in component */ }
-  handleGalleryUpdate(data) { /* Implemented in component */ }
-  handleUploadProgress(data) { /* Implemented in component */ }
+  handleNewMessage(data) { }
+  handleMessageEdit(data) { }
+  handleMessageDelete(data) { }
+  handleMessageReaction(data) { }
+  handleMessageRead(data) { }
+  handleMessageDelivery(data) { }
+  handleTypingStart(data) { }
+  handleTypingStop(data) { }
+  handlePresenceUpdate(data) { }
+  handleUserOnline(data) { }
+  handleUserOffline(data) { }
+  handleIncomingCall(data) { }
+  handleCallAccepted(data) { }
+  handleCallRejected(data) { }
+  handleCallEnded(data) { }
+  handleGalleryUpdate(data) { }
+  handleUploadProgress(data) { }
 
   flushMessageQueue() {
     while (this.messageQueue.length > 0) {
@@ -782,6 +761,12 @@ const MessagesProvider = ({ children }) => {
   const [gallery, setGallery] = useState(new Map());
   const [socket, setSocket] = useState(null);
   const [connectionStatus, setConnectionStatus] = useState('disconnected');
+  const [servers, setServers] = useState([]);
+  const [activeServer, setActiveServer] = useState(null);
+  const [stories, setStories] = useState([]);
+  const [reels, setReels] = useState([]);
+  const [friends, setFriends] = useState([]);
+  const [wallpapers, setWallpapers] = useState([]);
   
   return (
     <MessagesContext.Provider value={{
@@ -804,7 +789,19 @@ const MessagesProvider = ({ children }) => {
       socket,
       setSocket,
       connectionStatus,
-      setConnectionStatus
+      setConnectionStatus,
+      servers,
+      setServers,
+      activeServer,
+      setActiveServer,
+      stories,
+      setStories,
+      reels,
+      setReels,
+      friends,
+      setFriends,
+      wallpapers,
+      setWallpapers
     }}>
       {children}
     </MessagesContext.Provider>
@@ -892,7 +889,6 @@ const AdvancedCamera = ({ onCapture, onClose }) => {
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       
-      // Apply filter
       context.filter = filters[filter];
       context.drawImage(video, 0, 0);
       
@@ -947,7 +943,6 @@ const AdvancedCamera = ({ onCapture, onClose }) => {
         setRecordingTime(prev => prev + 1);
       }, 1000);
       
-      // Stop recording after 60 seconds
       setTimeout(() => {
         if (mediaRecorder.state === 'recording') {
           mediaRecorder.stop();
@@ -991,14 +986,12 @@ const AdvancedCamera = ({ onCapture, onClose }) => {
 
   return (
     <div className="fixed inset-0 bg-black z-50 flex flex-col">
-      {/* Header */}
       <div className="flex items-center justify-between p-4 bg-gray-900">
         <button onClick={onClose} className="p-2 hover:bg-gray-800 rounded-full">
           <X className="w-6 h-6 text-white" />
         </button>
         
         <div className="flex items-center space-x-4">
-          {/* Timer */}
           <button
             onClick={startTimer}
             className="p-2 hover:bg-gray-800 rounded-full"
@@ -1007,7 +1000,6 @@ const AdvancedCamera = ({ onCapture, onClose }) => {
             <Clock className="w-6 h-6 text-white" />
           </button>
           
-          {/* Flash */}
           <button
             onClick={() => setFlash(!flash)}
             className={`p-2 rounded-full ${flash ? 'bg-yellow-500' : 'hover:bg-gray-800'}`}
@@ -1015,7 +1007,6 @@ const AdvancedCamera = ({ onCapture, onClose }) => {
             <Zap className="w-6 h-6 text-white" />
           </button>
           
-          {/* Switch Camera */}
           <button
             onClick={switchCamera}
             className="p-2 hover:bg-gray-800 rounded-full"
@@ -1025,7 +1016,6 @@ const AdvancedCamera = ({ onCapture, onClose }) => {
         </div>
       </div>
 
-      {/* Camera View */}
       <div className="flex-1 relative">
         {capturedImage ? (
           <img src={capturedImage} alt="Captured" className="w-full h-full object-contain" />
@@ -1040,7 +1030,6 @@ const AdvancedCamera = ({ onCapture, onClose }) => {
               style={{ filter: filters[filter] }}
             />
             
-            {/* Timer Overlay */}
             {timer > 0 && (
               <div className="absolute inset-0 flex items-center justify-center">
                 <div className="text-8xl font-bold text-white bg-black bg-opacity-50 rounded-full w-32 h-32 flex items-center justify-center">
@@ -1049,7 +1038,6 @@ const AdvancedCamera = ({ onCapture, onClose }) => {
               </div>
             )}
             
-            {/* Recording Indicator */}
             {isRecording && (
               <div className="absolute top-4 left-4 flex items-center space-x-2 bg-red-600 px-3 py-1 rounded-full">
                 <div className="w-3 h-3 bg-white rounded-full animate-pulse" />
@@ -1062,7 +1050,6 @@ const AdvancedCamera = ({ onCapture, onClose }) => {
         <canvas ref={canvasRef} className="hidden" />
       </div>
 
-      {/* Controls */}
       <div className="p-4 bg-gray-900">
         {capturedImage ? (
           <div className="flex items-center justify-center space-x-4">
@@ -1082,7 +1069,6 @@ const AdvancedCamera = ({ onCapture, onClose }) => {
           </div>
         ) : (
           <>
-            {/* Filter Selector */}
             <div className="flex items-center justify-center space-x-2 mb-4 overflow-x-auto">
               {Object.entries(filters).map(([key, value]) => (
                 <button
@@ -1098,12 +1084,10 @@ const AdvancedCamera = ({ onCapture, onClose }) => {
             </div>
             
             <div className="flex items-center justify-center space-x-6">
-              {/* Gallery */}
               <button className="p-3 hover:bg-gray-800 rounded-full">
                 <Image className="w-6 h-6 text-white" />
               </button>
               
-              {/* Capture */}
               <button
                 onClick={capturePhoto}
                 className="p-4 bg-white rounded-full hover:bg-gray-200"
@@ -1111,7 +1095,6 @@ const AdvancedCamera = ({ onCapture, onClose }) => {
                 <Camera className="w-8 h-8 text-gray-800" />
               </button>
               
-              {/* Video Record */}
               <button
                 onMouseDown={startRecording}
                 onMouseUp={stopRecording}
@@ -1135,10 +1118,10 @@ const AdvancedCamera = ({ onCapture, onClose }) => {
 
 const MediaGallery = ({ userId, onClose }) => {
   const [media, setMedia] = useState([]);
-  const [viewMode, setViewMode] = useState('grid'); // grid or list
+  const [viewMode, setViewMode] = useState('grid');
   const [selectedMedia, setSelectedMedia] = useState(null);
-  const [filter, setFilter] = useState('all'); // all, images, videos, gifs
-  const [sortBy, setSortBy] = useState('date'); // date, name, size
+  const [filter, setFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('date');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [uploadProgress, setUploadProgress] = useState({});
@@ -1153,7 +1136,6 @@ const MediaGallery = ({ userId, onClose }) => {
       setLoading(true);
       const response = await fetch(`/api/users/${userId}/gallery`);
       const data = await response.json();
-      // Ensure we always have an array
       setMedia(Array.isArray(data.media) ? data.media : []);
     } catch (error) {
       console.error('Failed to load gallery:', error);
@@ -1168,7 +1150,6 @@ const MediaGallery = ({ userId, onClose }) => {
     
     let filtered = [...media];
 
-    // Apply filter
     if (filter !== 'all') {
       filtered = filtered.filter(item => {
         if (filter === 'images') return item.type.startsWith('image/');
@@ -1178,14 +1159,12 @@ const MediaGallery = ({ userId, onClose }) => {
       });
     }
 
-    // Apply search
     if (searchQuery) {
       filtered = filtered.filter(item => 
         item.name && item.name.toLowerCase().includes(searchQuery.toLowerCase())
       );
     }
 
-    // Apply sorting
     filtered.sort((a, b) => {
       switch (sortBy) {
         case 'date':
@@ -1213,7 +1192,6 @@ const MediaGallery = ({ userId, onClose }) => {
         const thumbnail = await MediaProcessor.generateThumbnail(file);
         const processedFile = await MediaProcessor.processImage(file);
 
-        // Emit upload start
         socket?.emit('gallery:upload_start', {
           uploadId,
           fileName: file.name,
@@ -1221,7 +1199,6 @@ const MediaGallery = ({ userId, onClose }) => {
           fileType: file.type
         });
 
-        // Upload file
         const formData = new FormData();
         formData.append('file', processedFile);
         formData.append('thumbnail', thumbnail);
@@ -1278,7 +1255,6 @@ const MediaGallery = ({ userId, onClose }) => {
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-90 z-50 flex flex-col">
-      {/* Header */}
       <div className="bg-gray-900 border-b border-gray-700 p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-4">
@@ -1289,7 +1265,6 @@ const MediaGallery = ({ userId, onClose }) => {
           </div>
           
           <div className="flex items-center space-x-2">
-            {/* View Mode Toggle */}
             <div className="flex bg-gray-800 rounded-lg p-1">
               <button
                 onClick={() => setViewMode('grid')}
@@ -1305,7 +1280,6 @@ const MediaGallery = ({ userId, onClose }) => {
               </button>
             </div>
 
-            {/* Filter Dropdown */}
             <select
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
@@ -1317,7 +1291,6 @@ const MediaGallery = ({ userId, onClose }) => {
               <option value="gifs">GIFs</option>
             </select>
 
-            {/* Sort Dropdown */}
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
@@ -1330,7 +1303,6 @@ const MediaGallery = ({ userId, onClose }) => {
           </div>
         </div>
 
-        {/* Search Bar */}
         <div className="mt-4 relative">
           <Search className="absolute left-3 top-2.5 w-5 h-5 text-gray-400" />
           <input
@@ -1343,7 +1315,6 @@ const MediaGallery = ({ userId, onClose }) => {
         </div>
       </div>
 
-      {/* Upload Area */}
       <div className="p-4 border-b border-gray-700">
         <label className="flex items-center justify-center w-full p-8 border-2 border-dashed border-gray-600 rounded-lg cursor-pointer hover:border-blue-500 transition-colors">
           <Upload className="w-8 h-8 mr-2" />
@@ -1358,7 +1329,6 @@ const MediaGallery = ({ userId, onClose }) => {
         </label>
       </div>
 
-      {/* Media Grid/List */}
       <div className="flex-1 overflow-y-auto p-4">
         {loading ? (
           <div className="flex items-center justify-center h-64">
@@ -1385,7 +1355,6 @@ const MediaGallery = ({ userId, onClose }) => {
         )}
       </div>
 
-      {/* Media Preview Modal */}
       {selectedMedia && (
         <MediaPreview
           media={selectedMedia}
@@ -1540,7 +1509,6 @@ const MediaPreview = ({ media, onClose, onDelete }) => {
   return (
     <div className="fixed inset-0 bg-black bg-opacity-95 z-50 flex items-center justify-center">
       <div ref={containerRef} className="relative max-w-6xl max-h-screen">
-        {/* Close Button */}
         <button
           onClick={onClose}
           className="absolute top-4 right-4 p-2 bg-black bg-opacity-50 rounded-full hover:bg-opacity-70 z-10"
@@ -1548,7 +1516,6 @@ const MediaPreview = ({ media, onClose, onDelete }) => {
           <X className="w-6 h-6 text-white" />
         </button>
 
-        {/* Media Content */}
         <div className="relative">
           {media.type && media.type.startsWith('image/') ? (
             <img
@@ -1566,7 +1533,6 @@ const MediaPreview = ({ media, onClose, onDelete }) => {
             />
           )}
 
-          {/* Controls Overlay */}
           {showControls && (
             <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black to-transparent p-4">
               <div className="flex items-center justify-between">
@@ -1604,7 +1570,6 @@ const MediaPreview = ({ media, onClose, onDelete }) => {
           )}
         </div>
 
-        {/* Media Info */}
         <div className="absolute top-4 left-4 bg-black bg-opacity-50 rounded-lg p-3">
           <p className="text-white font-medium">{media.name || 'Unnamed media'}</p>
           <p className="text-sm text-gray-300">
@@ -1658,7 +1623,6 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
       onMouseEnter={() => setShowActions(true)}
       onMouseLeave={() => setShowActions(false)}
     >
-      {/* Reply Reference */}
       {message.replyTo && (
         <div className={`flex items-center mb-1 ${isOwn ? 'justify-end' : 'justify-start'}`}>
           <div className={`max-w-xs flex items-center p-2 rounded-lg ${isOwn ? 'bg-blue-700' : 'bg-gray-700'}`}>
@@ -1676,7 +1640,6 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
               : 'bg-gray-200 text-gray-800 rounded-bl-none'
           } ${message.ephemeral ? 'border-2 border-yellow-400' : ''}`}
         >
-          {/* Ephemeral Indicator */}
           {message.ephemeral && (
             <div className="flex items-center text-xs text-yellow-600 mb-1">
               <Clock className="w-3 h-3 mr-1" />
@@ -1684,7 +1647,6 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
             </div>
           )}
 
-          {/* Message Content */}
           {isEditing ? (
             <div>
               <textarea
@@ -1711,12 +1673,10 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
             </div>
           ) : (
             <>
-              {/* Text Content */}
               {message.type === 'text' && (
                 <p className="whitespace-pre-wrap break-words">{message.content || ''}</p>
               )}
 
-              {/* Image Content */}
               {message.type === 'image' && (
                 <div className="relative">
                   <img
@@ -1733,7 +1693,6 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
                 </div>
               )}
 
-              {/* Video Content */}
               {message.type === 'video' && (
                 <video
                   src={message.content}
@@ -1742,7 +1701,6 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
                 />
               )}
 
-              {/* GIF Content */}
               {message.type === 'gif' && (
                 <img
                   src={message.content}
@@ -1751,7 +1709,6 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
                 />
               )}
 
-              {/* Voice Message */}
               {message.type === 'voice' && (
                 <div className="flex items-center space-x-2">
                   <button className="p-2 bg-white bg-opacity-20 rounded-full hover:bg-opacity-30">
@@ -1766,7 +1723,6 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
                 </div>
               )}
 
-              {/* File Content */}
               {message.type === 'file' && (
                 <div className="flex items-center space-x-2">
                   <Paperclip className="w-5 h-5" />
@@ -1782,7 +1738,6 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
             </>
           )}
 
-          {/* Reactions */}
           {message.reactions && Array.isArray(message.reactions) && message.reactions.length > 0 && (
             <div className="flex flex-wrap gap-1 mt-2">
               {message.reactions.map((reaction, index) => (
@@ -1797,7 +1752,6 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
             </div>
           )}
 
-          {/* Message Status */}
           <div className="flex items-center justify-between mt-1">
             <span className={`text-xs ${isOwn ? 'text-blue-100' : 'text-gray-500'}`}>
               {message.timestamp ? format(new Date(message.timestamp), 'h:mm a') : ''}
@@ -1813,7 +1767,6 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
           </div>
         </div>
 
-        {/* Action Buttons */}
         {showActions && !message.deleted && (
           <div className={`absolute ${isOwn ? 'left-full' : 'right-full'} top-0 flex flex-col space-y-1 ml-2`}>
             <button
@@ -1854,7 +1807,6 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
           </div>
         )}
 
-        {/* Reactions Picker */}
         {showReactions && (
           <div className={`absolute ${isOwn ? 'left-full' : 'right-full'} top-8 ml-2 bg-gray-800 rounded-lg p-2 shadow-lg`}>
             <div className="flex space-x-1">
@@ -1876,7 +1828,6 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
         )}
       </div>
 
-      {/* Media Preview Modal */}
       {viewingMedia && (
         <MediaPreview
           media={{ url: viewingMedia, type: 'image', name: 'Image' }}
@@ -1911,7 +1862,6 @@ const useAdvancedSocket = () => {
     
     const socketInstance = new AdvancedSocket(currentUser.id, localStorage.getItem('token'));
     
-    // Set up event handlers
     socketInstance.handleNewMessage = (data) => {
       if (!data || !data.chatId) return;
       
@@ -1973,6 +1923,510 @@ const useAdvancedSocket = () => {
 };
 
 /* ============================================================
+   🎯 NEW FEATURES COMPONENTS
+   ============================================================ */
+
+// Discord Server Sidebar
+const ServerSidebar = () => {
+  const { servers, activeServer, setActiveServer } = useMessages();
+  
+  return (
+    <div className="w-20 bg-gray-900 flex flex-col items-center py-3">
+      <div className="w-12 h-12 rounded-full bg-gray-700 flex items-center justify-center mb-2 cursor-pointer hover:bg-gray-600">
+        <Compass className="w-6 h-6 text-green-500" />
+      </div>
+      
+      <div className="w-12 h-0.5 bg-gray-700 my-2"></div>
+      
+      {servers.map(server => (
+        <div 
+          key={server.id}
+          className={`w-12 h-12 rounded-full mb-2 flex items-center justify-center cursor-pointer transition-all ${
+            activeServer?.id === server.id ? 'bg-blue-600' : 'bg-gray-700 hover:bg-gray-600'
+          }`}
+          onClick={() => setActiveServer(server)}
+        >
+          <span className="text-xl font-bold">{server.name.charAt(0)}</span>
+        </div>
+      ))}
+      
+      <div className="w-12 h-12 rounded-full bg-green-600 flex items-center justify-center cursor-pointer hover:bg-green-700 mt-auto">
+        <Plus className="w-6 h-6" />
+      </div>
+    </div>
+  );
+};
+
+// Voice Channel Component
+const VoiceChannel = ({ channel, usersInChannel }) => {
+  const [isConnected, setIsConnected] = useState(false);
+  
+  return (
+    <div className="flex items-center justify-between p-2 hover:bg-gray-700 rounded cursor-pointer">
+      <div className="flex items-center">
+        <Volume2 className="w-4 h-4 mr-2 text-gray-400" />
+        <span className="text-sm">{channel.name}</span>
+      </div>
+      
+      {usersInChannel.length > 0 && (
+        <div className="flex -space-x-2">
+          {usersInChannel.slice(0, 3).map(user => (
+            <img 
+              key={user.id}
+              src={user.avatar} 
+              alt={user.name}
+              className="w-6 h-6 rounded-full border-2 border-gray-800"
+            />
+          ))}
+          {usersInChannel.length > 3 && (
+            <div className="w-6 h-6 rounded-full bg-gray-700 border-2 border-gray-800 flex items-center justify-center">
+              <span className="text-xs">+{usersInChannel.length - 3}</span>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// Message Thread Component
+const MessageThread = ({ parentMessage, onClose }) => {
+  const [threadMessages, setThreadMessages] = useState([]);
+  const [messageText, setMessageText] = useState('');
+  
+  return (
+    <div className="fixed right-0 bottom-0 w-80 h-96 bg-gray-800 border-l border-gray-700 rounded-tl-lg shadow-lg z-40">
+      <div className="flex items-center justify-between p-3 border-b border-gray-700">
+        <h3 className="font-semibold">Thread</h3>
+        <button onClick={onClose}>
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+      
+      <div className="p-3 border-b border-gray-700">
+        <div className="text-sm text-gray-400 mb-1">Replying to</div>
+        <div className="bg-gray-700 p-2 rounded">
+          <p>{parentMessage.content}</p>
+        </div>
+      </div>
+      
+      <div className="flex-1 overflow-y-auto p-3">
+        {threadMessages.map(message => (
+          <div key={message.id} className="mb-2">
+            <div className="flex items-start">
+              <img src={message.user.avatar} alt={message.user.name} className="w-8 h-8 rounded-full mr-2" />
+              <div>
+                <div className="flex items-center">
+                  <span className="font-medium text-sm mr-2">{message.user.name}</span>
+                  <span className="text-xs text-gray-400">{format(new Date(message.timestamp), 'h:mm a')}</span>
+                </div>
+                <p className="text-sm">{message.content}</p>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      
+      <div className="p-3 border-t border-gray-700">
+        <div className="flex items-center">
+          <input 
+            type="text" 
+            placeholder="Reply to thread..."
+            value={messageText}
+            onChange={(e) => setMessageText(e.target.value)}
+            className="flex-1 bg-gray-700 rounded-full px-4 py-2 text-sm focus:outline-none"
+          />
+          <button className="ml-2 p-2 bg-blue-600 rounded-full">
+            <Send className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Stories Component
+const StoriesContainer = () => {
+  const { stories, setStories } = useMessages();
+  const [activeStory, setActiveStory] = useState(null);
+  const [progress, setProgress] = useState(0);
+  
+  useEffect(() => {
+    if (activeStory) {
+      const interval = setInterval(() => {
+        setProgress(prev => {
+          if (prev >= 100) {
+            return 0;
+          }
+          return prev + 2;
+        });
+      }, 100);
+      
+      return () => clearInterval(interval);
+    }
+  }, [activeStory]);
+  
+  return (
+    <div className="bg-gray-800 p-4 border-b border-gray-700">
+      <div className="flex space-x-3 overflow-x-auto">
+        <div className="flex flex-col items-center">
+          <div className="w-16 h-16 rounded-full bg-gray-700 p-0.5">
+            <div className="w-full h-full rounded-full bg-gray-800 flex items-center justify-center">
+              <Plus className="w-6 h-6 text-blue-500" />
+            </div>
+          </div>
+          <span className="text-xs mt-1">Your Story</span>
+        </div>
+        
+        {stories.map(story => (
+          <div 
+            key={story.id} 
+            className="flex flex-col items-center cursor-pointer"
+            onClick={() => setActiveStory(story)}
+          >
+            <div className={`w-16 h-16 rounded-full p-0.5 ${
+              story.viewed ? 'bg-gray-600' : 'bg-gradient-to-tr from-purple-500 to-pink-500'
+            }`}>
+              <img 
+                src={story.thumbnail} 
+                alt={story.user.name}
+                className="w-full h-full rounded-full border-2 border-gray-800 object-cover"
+              />
+            </div>
+            <span className="text-xs mt-1 truncate w-16 text-center">{story.user.name}</span>
+          </div>
+        ))}
+      </div>
+      
+      {activeStory && (
+        <div className="fixed inset-0 bg-black z-50 flex items-center justify-center">
+          <div className="relative w-full h-full max-w-md max-h-screen">
+            <div className="absolute top-0 left-0 right-0 z-10 p-4 flex items-center justify-between">
+              <div className="flex items-center">
+                <img 
+                  src={activeStory.user.avatar} 
+                  alt={activeStory.user.name}
+                  className="w-8 h-8 rounded-full mr-2"
+                />
+                <span className="font-medium">{activeStory.user.name}</span>
+              </div>
+              <div className="flex space-x-2">
+                <button className="p-1">
+                  <MoreVertical className="w-5 h-5" />
+                </button>
+                <button onClick={() => setActiveStory(null)}>
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+            
+            <div className="absolute top-0 left-0 right-0 z-10 p-4">
+              <div className="flex space-x-1">
+                {activeStory.items.map((_, index) => (
+                  <div 
+                    key={index} 
+                    className="flex-1 h-1 bg-white bg-opacity-30 rounded-full overflow-hidden"
+                  >
+                    <div 
+                      className="h-full bg-white"
+                      style={{ 
+                        width: index === activeStory.currentIndex ? `${progress}%` : 
+                               index < activeStory.currentIndex ? '100%' : '0%' 
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+            
+            <div className="flex items-center justify-center h-full">
+              {activeStory.items[activeStory.currentIndex].type === 'image' ? (
+                <img 
+                  src={activeStory.items[activeStory.currentIndex].url} 
+                  alt="Story"
+                  className="max-w-full max-h-full object-contain"
+                />
+              ) : (
+                <video 
+                  src={activeStory.items[activeStory.currentIndex].url}
+                  autoPlay
+                  className="max-w-full max-h-full"
+                />
+              )}
+            </div>
+            
+            <div className="absolute bottom-0 left-0 right-0 p-4">
+              <div className="flex items-center bg-white bg-opacity-20 backdrop-blur rounded-full">
+                <input 
+                  type="text" 
+                  placeholder="Send message"
+                  className="flex-1 bg-transparent px-4 py-2 text-white placeholder-gray-300 focus:outline-none"
+                />
+                <button className="p-2">
+                  <Paperclip className="w-5 h-5 text-white" />
+                </button>
+                <button className="p-2">
+                  <Smile className="w-5 h-5 text-white" />
+                </button>
+                <button className="p-2">
+                  <Send className="w-5 h-5 text-white" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// Reels Component
+const ReelsContainer = () => {
+  const { reels, setReels } = useMessages();
+  const [activeReel, setActiveReel] = useState(null);
+  
+  return (
+    <div className="fixed inset-0 bg-black z-50">
+      {activeReel ? (
+        <div className="relative h-full">
+          <video 
+            src={activeReel.url}
+            autoPlay
+            loop
+            className="w-full h-full object-contain"
+          />
+          
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black opacity-60"></div>
+          
+          <div className="absolute top-4 left-4 flex items-center">
+            <img 
+              src={activeReel.user.avatar} 
+              alt={activeReel.user.name}
+              className="w-10 h-10 rounded-full mr-2"
+            />
+            <div>
+              <p className="font-medium text-white">{activeReel.user.name}</p>
+              <p className="text-sm text-gray-300">{activeReel.caption}</p>
+            </div>
+            <button className="ml-3 px-3 py-1 bg-red-600 text-white text-sm rounded-full">
+              Follow
+            </button>
+          </div>
+          
+          <div className="absolute right-4 bottom-20 flex flex-col space-y-4">
+            <button className="flex flex-col items-center">
+              <Heart className="w-8 h-8 text-white" />
+              <span className="text-white text-xs mt-1">{activeReel.likes}</span>
+            </button>
+            <button className="flex flex-col items-center">
+              <MessageCircle className="w-8 h-8 text-white" />
+              <span className="text-white text-xs mt-1">{activeReel.comments}</span>
+            </button>
+            <button className="flex flex-col items-center">
+              <Share2 className="w-8 h-8 text-white" />
+              <span className="text-white text-xs mt-1">Share</span>
+            </button>
+            <button className="flex flex-col items-center">
+              <MoreVertical className="w-8 h-8 text-white" />
+            </button>
+          </div>
+          
+          <button 
+            onClick={() => setActiveReel(null)}
+            className="absolute top-4 right-4 p-2 rounded-full bg-black bg-opacity-30"
+          >
+            <X className="w-5 h-5 text-white" />
+          </button>
+        </div>
+      ) : (
+        <div className="h-full overflow-y-auto">
+          <div className="grid grid-cols-3 gap-1 p-1">
+            {reels.map(reel => (
+              <div 
+                key={reel.id}
+                className="aspect-square relative cursor-pointer"
+                onClick={() => setActiveReel(reel)}
+              >
+                <img 
+                  src={reel.thumbnail} 
+                  alt={reel.caption}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-black bg-opacity-20 flex items-center justify-center">
+                  <Play className="w-8 h-8 text-white" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// Snap Map Component
+const SnapMap = () => {
+  const { friends } = useMessages();
+  const [selectedFriend, setSelectedFriend] = useState(null);
+  
+  return (
+    <div className="fixed inset-0 bg-gray-900 z-50">
+      <div className="absolute top-0 left-0 right-0 z-10 p-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-bold text-white">Snap Map</h2>
+          <button className="p-2 rounded-full bg-black bg-opacity-30">
+            <Settings className="w-5 h-5 text-white" />
+          </button>
+        </div>
+      </div>
+      
+      <div className="w-full h-full relative">
+        <div className="absolute inset-0 bg-blue-900 opacity-20"></div>
+        
+        {friends.map(friend => (
+          <div 
+            key={friend.id}
+            className="absolute w-12 h-12 cursor-pointer"
+            style={{ 
+              left: `${friend.location.x}%`, 
+              top: `${friend.location.y}%` 
+            }}
+            onClick={() => setSelectedFriend(friend)}
+          >
+            <img 
+              src={friend.avatar} 
+              alt={friend.name}
+              className="w-full h-full rounded-full border-2 border-white"
+            />
+            {friend.hasStory && (
+              <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-purple-500 rounded-full border-2 border-white"></div>
+            )}
+          </div>
+        ))}
+        
+        <div className="absolute w-4 h-4 bg-blue-500 rounded-full border-2 border-white" 
+             style={{ left: '50%', top: '50%' }}>
+        </div>
+      </div>
+      
+      {selectedFriend && (
+        <div className="absolute bottom-0 left-0 right-0 bg-gray-800 rounded-t-2xl p-4">
+          <div className="flex items-center">
+            <img 
+              src={selectedFriend.avatar} 
+              alt={selectedFriend.name}
+              className="w-16 h-16 rounded-full mr-3"
+            />
+            <div className="flex-1">
+              <h3 className="font-semibold text-lg">{selectedFriend.name}</h3>
+              <p className="text-sm text-gray-400">
+                {selectedFriend.lastSeen ? `Last seen ${formatDistanceToNow(new Date(selectedFriend.lastSeen))} ago` : 'Online now'}
+              </p>
+            </div>
+            <button className="p-2 rounded-full bg-blue-600">
+              <MessageCircle className="w-5 h-5 text-white" />
+            </button>
+          </div>
+          
+          {selectedFriend.hasStory && (
+            <button className="w-full mt-3 py-2 bg-purple-600 rounded-lg text-white font-medium">
+              View Story
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// Snapstreak Component
+const Snapstreak = ({ friend }) => {
+  const [streakCount, setStreakCount] = useState(friend.streakCount || 0);
+  
+  return (
+    <div className="flex items-center justify-between p-3 bg-yellow-500 bg-opacity-20 rounded-lg mb-2">
+      <div className="flex items-center">
+        <div className="w-10 h-10 bg-yellow-500 rounded-full flex items-center justify-center mr-3">
+          <Flame className="w-6 h-6 text-white" />
+        </div>
+        <div>
+          <p className="font-medium">{streakCount} day streak!</p>
+          <p className="text-sm text-gray-400">Keep snapping {friend.name} to maintain</p>
+        </div>
+      </div>
+      <div className="text-2xl font-bold text-yellow-500">
+        {streakCount}
+      </div>
+    </div>
+  );
+};
+
+// Chat Wallpaper Component
+const ChatWallpaper = ({ chatId, wallpaper }) => {
+  return (
+    <div 
+      className="absolute inset-0 opacity-20 pointer-events-none"
+      style={{
+        backgroundImage: `url(${wallpaper})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        filter: 'blur(2px)'
+      }}
+    />
+  );
+};
+
+// Wallpaper Selector
+const WallpaperSelector = ({ chatId, onClose }) => {
+  const { wallpapers } = useMessages();
+  const [selectedWallpaper, setSelectedWallpaper] = useState(null);
+  
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div className="bg-gray-800 rounded-lg w-full max-w-2xl max-h-screen overflow-hidden">
+        <div className="flex items-center justify-between p-4 border-b border-gray-700">
+          <h2 className="text-xl font-bold">Choose Wallpaper</h2>
+          <button onClick={onClose}>
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        
+        <div className="p-4">
+          <div className="grid grid-cols-3 gap-4">
+            {wallpapers.map(wallpaper => (
+              <div 
+                key={wallpaper.id}
+                className={`aspect-square rounded-lg overflow-hidden cursor-pointer ${
+                  selectedWallpaper?.id === wallpaper.id ? 'ring-2 ring-blue-500' : ''
+                }`}
+                onClick={() => setSelectedWallpaper(wallpaper)}
+              >
+                <img 
+                  src={wallpaper.thumbnail} 
+                  alt={wallpaper.name}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+        
+        <div className="p-4 border-t border-gray-700">
+          <button 
+            className="w-full py-2 bg-blue-600 text-white rounded-lg font-medium"
+            onClick={() => {
+              onClose();
+            }}
+          >
+            Apply Wallpaper
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* ============================================================
    🎯 MAIN MESSAGES PAGE
    ============================================================ */
 
@@ -1993,6 +2447,9 @@ const Messages = ({ currentUser }) => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showCallModal, setShowCallModal] = useState(false);
   const [callType, setCallType] = useState("video");
+  const [showThread, setShowThread] = useState(null);
+  const [showWallpaperSelector, setShowWallpaperSelector] = useState(false);
+  const [activeView, setActiveView] = useState('messages');
   
   const {
     messages,
@@ -2008,7 +2465,19 @@ const Messages = ({ currentUser }) => {
     unreadCounts,
     setUnreadCounts,
     connectionStatus,
-    setConnectionStatus
+    setConnectionStatus,
+    servers,
+    setServers,
+    activeServer,
+    setActiveServer,
+    stories,
+    setStories,
+    reels,
+    setReels,
+    friends,
+    setFriends,
+    wallpapers,
+    setWallpapers
   } = useMessages();
   
   const { socket } = useAdvancedSocket();
@@ -2020,6 +2489,66 @@ const Messages = ({ currentUser }) => {
     if (currentUser) {
       initializeOneSignal(currentUser.id);
       updateUserStatusAPI("online");
+      
+      // Mock data for new features
+      setServers([
+        { id: 1, name: 'Gaming', icon: '🎮' },
+        { id: 2, name: 'Study', icon: '📚' },
+        { id: 3, name: 'Music', icon: '🎵' }
+      ]);
+      
+      setStories([
+        { 
+          id: 1, 
+          user: { name: 'Alice', avatar: 'https://picsum.photos/seed/alice/40/40' }, 
+          thumbnail: 'https://picsum.photos/seed/story1/64/64',
+          viewed: false,
+          currentIndex: 0,
+          items: [
+            { type: 'image', url: 'https://picsum.photos/seed/story1/400/600' }
+          ]
+        },
+        { 
+          id: 2, 
+          user: { name: 'Bob', avatar: 'https://picsum.photos/seed/bob/40/40' }, 
+          thumbnail: 'https://picsum.photos/seed/story2/64/64',
+          viewed: true,
+          currentIndex: 0,
+          items: [
+            { type: 'video', url: 'https://sample-videos.com/zip/10/mp4/SampleVideo_1280x720_1mb.mp4' }
+          ]
+        }
+      ]);
+      
+      setReels([
+        { 
+          id: 1, 
+          user: { name: 'Charlie', avatar: 'https://picsum.photos/seed/charlie/40/40' }, 
+          thumbnail: 'https://picsum.photos/seed/reel1/200/300',
+          url: 'https://sample-videos.com/zip/10/mp4/SampleVideo_1280x720_2mb.mp4',
+          caption: 'Amazing sunset!',
+          likes: 234,
+          comments: 45
+        }
+      ]);
+      
+      setFriends([
+        { 
+          id: 1, 
+          name: 'David', 
+          avatar: 'https://picsum.photos/seed/david/40/40',
+          location: { x: 30, y: 40 },
+          hasStory: true,
+          lastSeen: new Date(Date.now() - 3600000),
+          streakCount: 15
+        }
+      ]);
+      
+      setWallpapers([
+        { id: 1, name: 'Nature', thumbnail: 'https://picsum.photos/seed/wall1/200/200' },
+        { id: 2, name: 'Abstract', thumbnail: 'https://picsum.photos/seed/wall2/200/200' },
+        { id: 3, name: 'City', thumbnail: 'https://picsum.photos/seed/wall3/200/200' }
+      ]);
       
       return () => {
         updateUserStatusAPI("offline");
@@ -2071,7 +2600,6 @@ const Messages = ({ currentUser }) => {
       try {
         const fetchedMessages = await fetchMessagesAPI(activeChat.id);
         
-        // Decrypt messages
         const decryptedMessages = await Promise.all(
           fetchedMessages.map(async (message) => {
             const content = await decryptMessage(message);
@@ -2163,8 +2691,8 @@ const Messages = ({ currentUser }) => {
 
     const options = {
       type,
-      ephemeral: type === 'image', // Images are ephemeral by default
-      ttl: 24 * 60 * 60 * 1000, // 24 hours
+      ephemeral: type === 'image',
+      ttl: 24 * 60 * 60 * 1000,
       allowReply: true
     };
 
@@ -2173,7 +2701,6 @@ const Messages = ({ currentUser }) => {
   
   const handleCreateNewChat = async (user) => {
     try {
-      // Check if chat already exists
       const existingChat = chats.find(chat => 
         chat.type === "dm" && 
         chat.participants && chat.participants.includes(currentUser.id) && 
@@ -2183,7 +2710,6 @@ const Messages = ({ currentUser }) => {
       if (existingChat) {
         setActiveChat(existingChat);
       } else {
-        // Create new chat
         const newChat = await sendMessageAPI({
           type: "dm",
           participants: [currentUser.id, user.id]
@@ -2233,7 +2759,6 @@ const Messages = ({ currentUser }) => {
   const handleChatClick = async (chat) => {
     setActiveChat(chat);
     
-    // Mark messages as read
     try {
       await markMessagesAsReadAPI(chat.id);
       setUnreadCounts(prev => ({
@@ -2305,12 +2830,10 @@ const Messages = ({ currentUser }) => {
               const existingReactionIndex = reactions.findIndex(r => r.emoji === emoji);
               
               if (existingReactionIndex >= 0) {
-                // Update existing reaction
                 const newReactions = [...reactions];
                 newReactions[existingReactionIndex].count += 1;
                 return { ...message, reactions: newReactions };
               } else {
-                // Add new reaction
                 return {
                   ...message,
                   reactions: [...reactions, { emoji, count: 1 }]
@@ -2355,418 +2878,490 @@ const Messages = ({ currentUser }) => {
   
   return (
     <MessagesProvider>
-      <div className="flex h-screen bg-gray-900 text-white">
-        {/* Connection Status */}
-        {connectionStatus !== 'connected' && (
-          <div className="absolute top-0 left-0 right-0 bg-red-600 text-white text-center py-1 z-50 flex items-center justify-center">
-            {connectionStatus === 'connecting' ? (
-              <>
-                <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                Reconnecting...
-              </>
-            ) : (
-              <>
-                <WifiOff className="w-4 h-4 mr-2" />
-                Connection lost. Trying to reconnect...
-              </>
-            )}
-          </div>
-        )}
-
-        {/* Chat List */}
-        <div className="w-full md:w-80 bg-gray-800 border-r border-gray-700 flex flex-col">
-          <div className="p-4 border-b border-gray-700">
-            <h1 className="text-2xl font-bold mb-4">Messages</h1>
-            
-            <div className="relative">
-              <Search className="absolute left-3 top-2.5 w-5 h-5 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search messages..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto">
-            {filteredChats.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full text-gray-400">
-                <p>No conversations yet</p>
-                <p className="text-sm">Start a new chat to get started</p>
-              </div>
-            ) : (
-              <div className="divide-y divide-gray-700">
-                {filteredChats.map((chat) => (
-                  <div
-                    key={chat.id}
-                    onClick={() => handleChatClick(chat)}
-                    className={`flex items-center p-4 hover:bg-gray-700 cursor-pointer ${
-                      activeChat?.id === chat.id ? "bg-gray-700" : ""
-                    }`}
-                  >
-                    <div className="relative mr-3">
-                      <img
-                        src={chat.avatar || `https://picsum.photos/seed/${chat.id}/40/40`}
-                        alt={chat.name}
-                        className="w-12 h-12 rounded-full"
-                      />
-                      {onlineUsers.has(chat.id) && (
-                        <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-gray-800"></span>
-                      )}
-                    </div>
-                    
-                    <div className="flex-1 min-w-0">
-                      <div className="flex justify-between items-baseline">
-                        <h3 className="font-semibold truncate">{chat.name || 'Unknown Chat'}</h3>
-                        <span className="text-xs text-gray-400">
-                          {chat.lastMessage && chat.lastMessage.timestamp ? 
-                            formatDistanceToNow(new Date(chat.lastMessage.timestamp), { addSuffix: true }) : 
-                            ''}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <p className="text-sm text-gray-400 truncate">
-                          {formatLastMessage(chat.lastMessage)}
-                        </p>
-                        {unreadCounts[chat.id] > 0 && (
-                          <span className="ml-2 px-2 py-1 text-xs bg-blue-600 text-white rounded-full">
-                            {unreadCounts[chat.id] > 9 ? "9+" : unreadCounts[chat.id]}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* New Chat/Group Buttons */}
-          <div className="p-4 border-t border-gray-700">
-            <div className="flex space-x-2">
-              <button
-                onClick={() => setShowNewChatModal(true)}
-                className="flex-1 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-              >
-                New Chat
-              </button>
-              
-              <button
-                onClick={() => setShowNewGroupModal(true)}
-                className="flex-1 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-              >
-                New Group
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Main Chat Area */}
-        <div className="flex-1 flex flex-col">
-          {/* Chat Header */}
-          <div className="p-4 bg-gray-800 border-b border-gray-700 flex items-center justify-between">
-            <div className="flex items-center">
-              <div className="w-10 h-10 bg-gray-600 rounded-full mr-3"></div>
-              <div>
-                <h2 className="font-semibold">{activeChat?.name || 'Select a chat'}</h2>
-                <p className="text-sm text-gray-400">
-                  {onlineUsers.has(activeChat?.id) ? 'Online' : 'Offline'}
-                  {isTyping && ` • ${typingUser} is typing...`}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center space-x-2">
-              <button
-                onClick={() => setShowGallery(true)}
-                className="p-2 hover:bg-gray-700 rounded-full"
-                title="Gallery"
-              >
-                <Image className="w-5 h-5" />
-              </button>
-              
-              <button
-                onClick={() => {
-                  setCallType("voice");
-                  setShowCallModal(true);
-                }}
-                className="p-2 hover:bg-gray-700 rounded-full"
-                title="Voice call"
-              >
-                <Phone className="w-5 h-5" />
-              </button>
-              
-              <button
-                onClick={() => {
-                  setCallType("video");
-                  setShowCallModal(true);
-                }}
-                className="p-2 hover:bg-gray-700 rounded-full"
-                title="Video call"
-              >
-                <Video className="w-5 h-5" />
-              </button>
-              
-              <button className="p-2 hover:bg-gray-700 rounded-full">
-                <Settings className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-
-          {/* Messages Area */}
-          <div className="flex-1 overflow-y-auto p-4">
-            {(messages.get(activeChat?.id) || []).map(message => (
-              <AdvancedMessage
-                key={message.id}
-                message={message}
-                isOwn={message.userId === currentUser.id}
-                onReply={setReplyingTo}
-                onReact={(id, emoji) => socket?.addReaction(id, emoji)}
-                onEdit={(id, content) => handleEditMessage(id, content)}
-                onDelete={(id) => handleDeleteMessage(id)}
-              />
-            ))}
-            <div ref={messagesEndRef} />
-          </div>
-
-          {/* Reply Preview */}
-          {replyingTo && (
-            <div className="px-4 py-2 bg-gray-800 border-t border-gray-700 flex items-center justify-between">
-              <div className="flex items-center flex-1">
-                <Reply className="w-4 h-4 mr-2 text-gray-400" />
-                <span className="text-sm text-gray-400">Replying to {replyingTo.senderName || 'someone'}</span>
-              </div>
-              <button
-                onClick={() => setReplyingTo(null)}
-                className="p-1 hover:bg-gray-700 rounded-full"
-              >
-                <X className="w-4 h-4" />
-              </button>
+      <DndProvider backend={HTML5Backend}>
+        <div className="flex h-screen bg-gray-900 text-white">
+          {/* Connection Status */}
+          {connectionStatus !== 'connected' && (
+            <div className="absolute top-0 left-0 right-0 bg-red-600 text-white text-center py-1 z-50 flex items-center justify-center">
+              {connectionStatus === 'connecting' ? (
+                <>
+                  <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                  Reconnecting...
+                </>
+              ) : (
+                <>
+                  <WifiOff className="w-4 h-4 mr-2" />
+                  Connection lost. Trying to reconnect...
+                </>
+              )}
             </div>
           )}
 
-          {/* Message Input */}
-          <div className="p-4 bg-gray-800 border-t border-gray-700">
-            <div className="flex items-end space-x-2">
-              <button
-                onClick={() => setShowCamera(true)}
-                className="p-2 hover:bg-gray-700 rounded-full"
-                title="Camera"
-              >
-                <Camera className="w-5 h-5" />
-              </button>
+          {/* Server Sidebar */}
+          <ServerSidebar />
 
-              <button className="p-2 hover:bg-gray-700 rounded-full">
-                <Paperclip onClick={() => fileInputRef.current?.click()} />
-              </button>
-
-              <div className="flex-1">
-                <textarea
-                  value={messageText}
-                  onChange={(e) => setMessageText(e.target.value)}
-                  onKeyPress={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSendMessage();
-                    }
-                  }}
-                  placeholder="Type a message..."
-                  className="w-full px-4 py-2 bg-gray-700 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  rows={1}
-                />
-              </div>
-
-              <button
-                onClick={handleSendMessage}
-                disabled={!messageText.trim()}
-                className="p-2 bg-blue-600 rounded-full hover:bg-blue-700 disabled:opacity-50"
-              >
-                <Send className="w-5 h-5" />
-              </button>
-            </div>
+          {/* Main Navigation */}
+          <div className="w-16 bg-gray-800 flex flex-col items-center py-4">
+            <button
+              onClick={() => setActiveView('messages')}
+              className={`p-3 rounded-lg mb-2 ${activeView === 'messages' ? 'bg-blue-600' : 'hover:bg-gray-700'}`}
+            >
+              <Home className="w-6 h-6" />
+            </button>
             
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={(e) => e.target.files[0] && handleFileUpload(e.target.files[0])}
-              className="hidden"
-              accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
-            />
+            <button
+              onClick={() => setActiveView('stories')}
+              className={`p-3 rounded-lg mb-2 ${activeView === 'stories' ? 'bg-blue-600' : 'hover:bg-gray-700'}`}
+            >
+              <Tv className="w-6 h-6" />
+            </button>
+            
+            <button
+              onClick={() => setActiveView('reels')}
+              className={`p-3 rounded-lg mb-2 ${activeView === 'reels' ? 'bg-blue-600' : 'hover:bg-gray-700'}`}
+            >
+              <Radio className="w-6 h-6" />
+            </button>
+            
+            <button
+              onClick={() => setActiveView('map')}
+              className={`p-3 rounded-lg mb-2 ${activeView === 'map' ? 'bg-blue-600' : 'hover:bg-gray-700'}`}
+            >
+              <MapPin className="w-6 h-6" />
+            </button>
           </div>
-        </div>
 
-        {/* Camera Modal */}
-        {showCamera && (
-          <AdvancedCamera
-            onCapture={handleCapture}
-            onClose={() => setShowCamera(false)}
-          />
-        )}
-
-        {/* Gallery Modal */}
-        {showGallery && (
-          <MediaGallery
-            userId={currentUser.id}
-            onClose={() => setShowGallery(false)}
-          />
-        )}
-
-        {/* New Chat Modal */}
-        {showNewChatModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div className="bg-gray-800 rounded-lg w-full max-w-md p-4">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-bold">New Chat</h2>
-                <button
-                  onClick={() => {
-                    setShowNewChatModal(false);
-                    setNewChatUser("");
-                    setSearchResults([]);
-                  }}
-                  className="p-1 rounded hover:bg-gray-700"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              
-              <input
-                type="text"
-                placeholder="Search for users"
-                value={newChatUser}
-                onChange={(e) => setNewChatUser(e.target.value)}
-                className="w-full p-2 bg-gray-700 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 mb-4"
-                autoFocus
-              />
-              
-              {searchResults.length > 0 && (
-                <div className="space-y-2 max-h-60 overflow-y-auto">
-                  {searchResults.map(user => (
-                    <div
-                      key={user.id}
-                      onClick={() => handleCreateNewChat(user)}
-                      className="flex items-center p-2 hover:bg-gray-700 rounded cursor-pointer"
-                    >
-                      <img
-                        src={user.avatar || `https://picsum.photos/seed/${user.id}/40/40`}
-                        alt={user.name}
-                        className="w-10 h-10 rounded-full mr-3"
-                      />
-                      <div>
-                        <p className="font-semibold">{user.name || 'Unknown User'}</p>
-                        <p className="text-sm text-gray-400">{user.status || ''}</p>
-                      </div>
-                    </div>
-                  ))}
+          {/* Content Area */}
+          {activeView === 'messages' && (
+            <>
+              {/* Chat List */}
+              <div className="w-full md:w-80 bg-gray-800 border-r border-gray-700 flex flex-col">
+                <div className="p-4 border-b border-gray-700">
+                  <h1 className="text-2xl font-bold mb-4">Messages</h1>
+                  
+                  <div className="relative">
+                    <Search className="absolute left-3 top-2.5 w-5 h-5 text-gray-400" />
+                    <input
+                      type="text"
+                      placeholder="Search messages..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full pl-10 pr-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
                 </div>
-              )}
-            </div>
-          </div>
-        )}
 
-        {/* New Group Modal */}
-        {showNewGroupModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div className="bg-gray-800 rounded-lg w-full max-w-md p-4">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-bold">New Group</h2>
-                <button
-                  onClick={() => {
-                    setShowNewGroupModal(false);
-                    setNewGroupName("");
-                    setNewGroupMembers([]);
-                    setSearchResults([]);
-                  }}
-                  className="p-1 rounded hover:bg-gray-700"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+                <div className="flex-1 overflow-y-auto">
+                  {filteredChats.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-full text-gray-400">
+                      <p>No conversations yet</p>
+                      <p className="text-sm">Start a new chat to get started</p>
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-gray-700">
+                      {filteredChats.map((chat) => (
+                        <div
+                          key={chat.id}
+                          onClick={() => handleChatClick(chat)}
+                          className={`flex items-center p-4 hover:bg-gray-700 cursor-pointer ${
+                            activeChat?.id === chat.id ? "bg-gray-700" : ""
+                          }`}
+                        >
+                          <div className="relative mr-3">
+                            <img
+                              src={chat.avatar || `https://picsum.photos/seed/${chat.id}/40/40`}
+                              alt={chat.name}
+                              className="w-12 h-12 rounded-full"
+                            />
+                            {onlineUsers.has(chat.id) && (
+                              <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-gray-800"></span>
+                            )}
+                          </div>
+                          
+                          <div className="flex-1 min-w-0">
+                            <div className="flex justify-between items-baseline">
+                              <h3 className="font-semibold truncate">{chat.name || 'Unknown Chat'}</h3>
+                              <span className="text-xs text-gray-400">
+                                {chat.lastMessage && chat.lastMessage.timestamp ? 
+                                  formatDistanceToNow(new Date(chat.lastMessage.timestamp), { addSuffix: true }) : 
+                                  ''}
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <p className="text-sm text-gray-400 truncate">
+                                {formatLastMessage(chat.lastMessage)}
+                              </p>
+                              {unreadCounts[chat.id] > 0 && (
+                                <span className="ml-2 px-2 py-1 text-xs bg-blue-600 text-white rounded-full">
+                                  {unreadCounts[chat.id] > 9 ? "9+" : unreadCounts[chat.id]}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-4 border-t border-gray-700">
+                  <div className="flex space-x-2">
+                    <button
+                      onClick={() => setShowNewChatModal(true)}
+                      className="flex-1 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+                    >
+                      New Chat
+                    </button>
+                    
+                    <button
+                      onClick={() => setShowNewGroupModal(true)}
+                      className="flex-1 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+                    >
+                      New Group
+                    </button>
+                  </div>
+                </div>
               </div>
-              
-              <input
-                type="text"
-                placeholder="Group name"
-                value={newGroupName}
-                onChange={(e) => setNewGroupName(e.target.value)}
-                className="w-full p-2 bg-gray-700 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 mb-4"
-                autoFocus
-              />
-              
-              <div className="mb-4">
-                <label className="block text-sm font-medium mb-2">Add members</label>
+
+              {/* Main Chat Area */}
+              <div className="flex-1 flex flex-col">
+                {/* Chat Header */}
+                <div className="p-4 bg-gray-800 border-b border-gray-700 flex items-center justify-between">
+                  <div className="flex items-center">
+                    <div className="w-10 h-10 bg-gray-600 rounded-full mr-3"></div>
+                    <div>
+                      <h2 className="font-semibold">{activeChat?.name || 'Select a chat'}</h2>
+                      <p className="text-sm text-gray-400">
+                        {onlineUsers.has(activeChat?.id) ? 'Online' : 'Offline'}
+                        {isTyping && ` • ${typingUser} is typing...`}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => setShowGallery(true)}
+                      className="p-2 hover:bg-gray-700 rounded-full"
+                      title="Gallery"
+                    >
+                      <Image className="w-5 h-5" />
+                    </button>
+                    
+                    <button
+                      onClick={() => {
+                        setCallType("voice");
+                        setShowCallModal(true);
+                      }}
+                      className="p-2 hover:bg-gray-700 rounded-full"
+                      title="Voice call"
+                    >
+                      <Phone className="w-5 h-5" />
+                    </button>
+                    
+                    <button
+                      onClick={() => {
+                        setCallType("video");
+                        setShowCallModal(true);
+                      }}
+                      className="p-2 hover:bg-gray-700 rounded-full"
+                      title="Video call"
+                    >
+                      <Video className="w-5 h-5" />
+                    </button>
+                    
+                    <button 
+                      onClick={() => setShowWallpaperSelector(true)}
+                      className="p-2 hover:bg-gray-700 rounded-full"
+                      title="Change wallpaper"
+                    >
+                      <Image className="w-5 h-5" />
+                    </button>
+                    
+                    <button className="p-2 hover:bg-gray-700 rounded-full">
+                      <Settings className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Messages Area */}
+                <div className="flex-1 overflow-y-auto p-4 relative">
+                  {activeChat && activeChat.wallpaper && (
+                    <ChatWallpaper chatId={activeChat.id} wallpaper={activeChat.wallpaper} />
+                  )}
+                  
+                  {(messages.get(activeChat?.id) || []).map(message => (
+                    <AdvancedMessage
+                      key={message.id}
+                      message={message}
+                      isOwn={message.userId === currentUser.id}
+                      onReply={setReplyingTo}
+                      onReact={(id, emoji) => socket?.addReaction(id, emoji)}
+                      onEdit={(id, content) => handleEditMessage(id, content)}
+                      onDelete={(id) => handleDeleteMessage(id)}
+                    />
+                  ))}
+                  <div ref={messagesEndRef} />
+                </div>
+
+                {/* Reply Preview */}
+                {replyingTo && (
+                  <div className="px-4 py-2 bg-gray-800 border-t border-gray-700 flex items-center justify-between">
+                    <div className="flex items-center flex-1">
+                      <Reply className="w-4 h-4 mr-2 text-gray-400" />
+                      <span className="text-sm text-gray-400">Replying to {replyingTo.senderName || 'someone'}</span>
+                    </div>
+                    <button
+                      onClick={() => setReplyingTo(null)}
+                      className="p-1 hover:bg-gray-700 rounded-full"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+
+                {/* Message Input */}
+                <div className="p-4 bg-gray-800 border-t border-gray-700">
+                  <div className="flex items-end space-x-2">
+                    <button
+                      onClick={() => setShowCamera(true)}
+                      className="p-2 hover:bg-gray-700 rounded-full"
+                      title="Camera"
+                    >
+                      <Camera className="w-5 h-5" />
+                    </button>
+
+                    <button className="p-2 hover:bg-gray-700 rounded-full">
+                      <Paperclip onClick={() => fileInputRef.current?.click()} />
+                    </button>
+
+                    <div className="flex-1">
+                      <textarea
+                        value={messageText}
+                        onChange={(e) => setMessageText(e.target.value)}
+                        onKeyPress={(e) => {
+                          if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            handleSendMessage();
+                          }
+                        }}
+                        placeholder="Type a message..."
+                        className="w-full px-4 py-2 bg-gray-700 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        rows={1}
+                      />
+                    </div>
+
+                    <button
+                      onClick={handleSendMessage}
+                      disabled={!messageText.trim()}
+                      className="p-2 bg-blue-600 rounded-full hover:bg-blue-700 disabled:opacity-50"
+                    >
+                      <Send className="w-5 h-5" />
+                    </button>
+                  </div>
+                  
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={(e) => e.target.files[0] && handleFileUpload(e.target.files[0])}
+                    className="hidden"
+                    accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+                  />
+                </div>
+              </div>
+            </>
+          )}
+
+          {activeView === 'stories' && <StoriesContainer />}
+          {activeView === 'reels' && <ReelsContainer />}
+          {activeView === 'map' && <SnapMap />}
+
+          {/* Camera Modal */}
+          {showCamera && (
+            <AdvancedCamera
+              onCapture={handleCapture}
+              onClose={() => setShowCamera(false)}
+            />
+          )}
+
+          {/* Gallery Modal */}
+          {showGallery && (
+            <MediaGallery
+              userId={currentUser.id}
+              onClose={() => setShowGallery(false)}
+            />
+          )}
+
+          {/* New Chat Modal */}
+          {showNewChatModal && (
+            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+              <div className="bg-gray-800 rounded-lg w-full max-w-md p-4">
+                <div className="flex justify-between items-center mb-4">
+                  <h2 className="text-xl font-bold">New Chat</h2>
+                  <button
+                    onClick={() => {
+                      setShowNewChatModal(false);
+                      setNewChatUser("");
+                      setSearchResults([]);
+                    }}
+                    className="p-1 rounded hover:bg-gray-700"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                
                 <input
                   type="text"
                   placeholder="Search for users"
                   value={newChatUser}
                   onChange={(e) => setNewChatUser(e.target.value)}
-                  className="w-full p-2 bg-gray-700 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 mb-2"
+                  className="w-full p-2 bg-gray-700 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 mb-4"
+                  autoFocus
                 />
                 
-                {newGroupMembers.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mb-2">
-                    {newGroupMembers.map(member => (
-                      <div
-                        key={member.id}
-                        className="flex items-center bg-gray-700 rounded-full px-2 py-1"
-                      >
-                        <img
-                          src={member.avatar || `https://picsum.photos/seed/${member.id}/24/24`}
-                          alt={member.name}
-                          className="w-6 h-6 rounded-full mr-1"
-                        />
-                        <span className="text-sm">{member.name || 'Unknown'}</span>
-                        <button
-                          onClick={() => handleRemoveGroupMember(member.id)}
-                          className="ml-1 text-gray-400 hover:text-white"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                
                 {searchResults.length > 0 && (
-                  <div className="space-y-2 max-h-40 overflow-y-auto">
+                  <div className="space-y-2 max-h-60 overflow-y-auto">
                     {searchResults.map(user => (
                       <div
                         key={user.id}
-                        onClick={() => handleAddGroupMember(user)}
+                        onClick={() => handleCreateNewChat(user)}
                         className="flex items-center p-2 hover:bg-gray-700 rounded cursor-pointer"
                       >
                         <img
-                          src={user.avatar || `https://picsum.photos/seed/${user.id}/32/32`}
+                          src={user.avatar || `https://picsum.photos/seed/${user.id}/40/40`}
                           alt={user.name}
-                          className="w-8 h-8 rounded-full mr-3"
+                          className="w-10 h-10 rounded-full mr-3"
                         />
-                        <span>{user.name || 'Unknown User'}</span>
+                        <div>
+                          <p className="font-semibold">{user.name || 'Unknown User'}</p>
+                          <p className="text-sm text-gray-400">{user.status || ''}</p>
+                        </div>
                       </div>
                     ))}
                   </div>
                 )}
               </div>
-              
-              <button
-                onClick={handleCreateNewGroup}
-                disabled={!newGroupName.trim() || !newGroupMembers.length}
-                className="w-full py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-600 disabled:cursor-not-allowed"
-              >
-                Create Group
-              </button>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Call Modal */}
-        {showCallModal && (
-          <CallModal
-            chat={activeChat}
-            callType={callType}
-            onClose={() => setShowCallModal(false)}
-          />
-        )}
-      </div>
+          {/* New Group Modal */}
+          {showNewGroupModal && (
+            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+              <div className="bg-gray-800 rounded-lg w-full max-w-md p-4">
+                <div className="flex justify-between items-center mb-4">
+                  <h2 className="text-xl font-bold">New Group</h2>
+                  <button
+                    onClick={() => {
+                      setShowNewGroupModal(false);
+                      setNewGroupName("");
+                      setNewGroupMembers([]);
+                      setSearchResults([]);
+                    }}
+                    className="p-1 rounded hover:bg-gray-700"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                
+                <input
+                  type="text"
+                  placeholder="Group name"
+                  value={newGroupName}
+                  onChange={(e) => setNewGroupName(e.target.value)}
+                  className="w-full p-2 bg-gray-700 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 mb-4"
+                  autoFocus
+                />
+                
+                <div className="mb-4">
+                  <label className="block text-sm font-medium mb-2">Add members</label>
+                  <input
+                    type="text"
+                    placeholder="Search for users"
+                    value={newChatUser}
+                    onChange={(e) => setNewChatUser(e.target.value)}
+                    className="w-full p-2 bg-gray-700 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 mb-2"
+                  />
+                  
+                  {newGroupMembers.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mb-2">
+                      {newGroupMembers.map(member => (
+                        <div
+                          key={member.id}
+                          className="flex items-center bg-gray-700 rounded-full px-2 py-1"
+                        >
+                          <img
+                            src={member.avatar || `https://picsum.photos/seed/${member.id}/24/24`}
+                            alt={member.name}
+                            className="w-6 h-6 rounded-full mr-1"
+                          />
+                          <span className="text-sm">{member.name || 'Unknown'}</span>
+                          <button
+                            onClick={() => handleRemoveGroupMember(member.id)}
+                            className="ml-1 text-gray-400 hover:text-white"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  
+                  {searchResults.length > 0 && (
+                    <div className="space-y-2 max-h-40 overflow-y-auto">
+                      {searchResults.map(user => (
+                        <div
+                          key={user.id}
+                          onClick={() => handleAddGroupMember(user)}
+                          className="flex items-center p-2 hover:bg-gray-700 rounded cursor-pointer"
+                        >
+                          <img
+                            src={user.avatar || `https://picsum.photos/seed/${user.id}/32/32`}
+                            alt={user.name}
+                            className="w-8 h-8 rounded-full mr-3"
+                          />
+                          <span>{user.name || 'Unknown User'}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                
+                <button
+                  onClick={handleCreateNewGroup}
+                  disabled={!newGroupName.trim() || !newGroupMembers.length}
+                  className="w-full py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-600 disabled:cursor-not-allowed"
+                >
+                  Create Group
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Call Modal */}
+          {showCallModal && (
+            <CallModal
+              chat={activeChat}
+              callType={callType}
+              onClose={() => setShowCallModal(false)}
+            />
+          )}
+
+          {/* Message Thread */}
+          {showThread && (
+            <MessageThread
+              parentMessage={showThread}
+              onClose={() => setShowThread(null)}
+            />
+          )}
+
+          {/* Wallpaper Selector */}
+          {showWallpaperSelector && (
+            <WallpaperSelector
+              chatId={activeChat?.id}
+              onClose={() => setShowWallpaperSelector(false)}
+            />
+          )}
+        </div>
+      </DndProvider>
     </MessagesProvider>
   );
 };
