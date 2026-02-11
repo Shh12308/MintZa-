@@ -14,10 +14,12 @@ import {
   Play, Pause, Volume2, VolumeX, Maximize, Minimize, RefreshCw, Lock,
   Unlock, Users, Settings, Bell, LogOut, UserPlus, Hash, AtSign,
   ChevronLeft, ChevronRight, Upload, Cloud, Wifi, WifiOff, Check, CheckCheck,
-  Flame, Sparkles, Plus, MapPin, MessageCircle, Home, Compass, Tv, Radio
+  Flame, Sparkles, Plus, MapPin, MessageCircle, Home, Compass, Tv, Radio,
+  Bookmark, User, Square, ShoppingBag, Pin, AlertCircle, Ban, Flag,
+  FlipCamera, VideoOff, VideoOn, MicOff, MicOn, Minimize2, Link2, ExternalLink
 } from "lucide-react";
 
-// API Functions (unchanged)
+// API Functions
 const initializeOneSignal = async (userId) => {
   try {
     await OneSignal.init({ 
@@ -249,10 +251,78 @@ const reactMessageAPI = async (messageId, emoji) => {
   }
 };
 
-// CallModal Component (unchanged)
-const CallModal = ({ chat, callType, onClose }) => {
+// Link Preview API
+const fetchLinkPreview = async (url) => {
+  try {
+    const response = await fetch(`/api/link-preview?url=${encodeURIComponent(url)}`);
+    if (!response.ok) throw new Error('Failed to fetch link preview');
+    return await response.json();
+  } catch (error) {
+    console.error('Error fetching link preview:', error);
+    return null;
+  }
+};
+
+// Age verification utility
+const calculateAge = (dateOfBirth) => {
+  const today = new Date();
+  const birthDate = new Date(dateOfBirth);
+  let age = today.getFullYear() - birthDate.getFullYear();
+  const monthDiff = today.getMonth() - birthDate.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+    age--;
+  }
+  return age;
+};
+
+const isMinor = (dateOfBirth) => {
+  return calculateAge(dateOfBirth) < 18;
+};
+
+// Word moderation
+const moderateWords = (text, strictMode = false) => {
+  const inappropriateWords = ['badword1', 'badword2', 'badword3'];
+  const words = text.toLowerCase().split(' ');
+  
+  if (strictMode) {
+    const strictWords = ['slang1', 'slang2', 'slang3'];
+    const allInappropriate = [...inappropriateWords, ...strictWords];
+    
+    for (const word of words) {
+      if (allInappropriate.includes(word)) {
+        return { 
+          isAppropriate: false, 
+          filteredText: text.replace(new RegExp(word, 'gi'), '***'),
+          violation: true
+        };
+      }
+    }
+  } else {
+    for (const word of words) {
+      if (inappropriateWords.includes(word)) {
+        return { 
+          isAppropriate: false, 
+          filteredText: text.replace(new RegExp(word, 'gi'), '***'),
+          violation: false
+        };
+      }
+    }
+  }
+  
+  return { isAppropriate: true, filteredText: text, violation: false };
+};
+
+// Enhanced Call Modal with Miniplayer
+const CallModal = ({ chat, callType, onClose, onMinimize }) => {
   const [callState, setCallState] = useState("connecting");
   const [callDuration, setCallDuration] = useState(0);
+  const [isMuted, setIsMuted] = useState(false);
+  const [isVideoOn, setIsVideoOn] = useState(callType === "video");
+  const [isFrontCamera, setIsFrontCamera] = useState(true);
+  const [isMiniPlayer, setIsMiniPlayer] = useState(false);
+  const videoRef = useRef(null);
+  const localVideoRef = useRef(null);
+  const streamRef = useRef(null);
   
   useEffect(() => {
     if (callState !== "connected") return;
@@ -264,10 +334,82 @@ const CallModal = ({ chat, callType, onClose }) => {
     return () => clearInterval(interval);
   }, [callState]);
   
-  const formatCallDuration = (seconds) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  useEffect(() => {
+    startCall();
+    return () => {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+      }
+    };
+  }, []);
+  
+  const startCall = async () => {
+    try {
+      const constraints = {
+        video: callType === "video",
+        audio: true
+      };
+      
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      streamRef.current = stream;
+      
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = stream;
+      }
+      
+      setCallState("connected");
+    } catch (error) {
+      console.error('Failed to start call:', error);
+      setCallState("failed");
+    }
+  };
+  
+  const toggleMute = () => {
+    if (streamRef.current) {
+      const audioTracks = streamRef.current.getAudioTracks();
+      audioTracks.forEach(track => {
+        track.enabled = !track.enabled;
+      });
+      setIsMuted(!isMuted);
+    }
+  };
+  
+  const toggleVideo = () => {
+    if (streamRef.current) {
+      const videoTracks = streamRef.current.getVideoTracks();
+      videoTracks.forEach(track => {
+        track.enabled = !track.enabled;
+      });
+      setIsVideoOn(!isVideoOn);
+    }
+  };
+  
+  const flipCamera = async () => {
+    if (streamRef.current) {
+      const videoTracks = streamRef.current.getVideoTracks();
+      if (videoTracks.length > 0) {
+        const currentConstraints = videoTracks[0].getConstraints();
+        const newFacingMode = isFrontCamera ? 'environment' : 'user';
+        
+        try {
+          const newStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: newFacingMode },
+            audio: true
+          });
+          
+          streamRef.current.getTracks().forEach(track => track.stop());
+          streamRef.current = newStream;
+          
+          if (localVideoRef.current) {
+            localVideoRef.current.srcObject = newStream;
+          }
+          
+          setIsFrontCamera(!isFrontCamera);
+        } catch (error) {
+          console.error('Failed to flip camera:', error);
+        }
+      }
+    }
   };
   
   const endCall = () => {
@@ -275,44 +417,143 @@ const CallModal = ({ chat, callType, onClose }) => {
     onClose();
   };
   
-  return (
-    <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
-      <div className="bg-gray-800 rounded-lg w-full max-w-4xl h-3/4 flex flex-col">
-        <div className="flex justify-between items-center p-4 border-b border-gray-700">
-          <h2 className="text-xl font-bold">
-            {callType === "video" ? "Video" : "Voice"} Call with {chat?.name || 'Unknown'}
-          </h2>
-          <button onClick={endCall} className="p-2 rounded-full hover:bg-gray-700">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-        
-        <div className="flex-1 flex items-center justify-center">
-          {callState === "connecting" && (
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mx-auto mb-4"></div>
-              <p>Connecting to {chat?.name || 'recipient'}...</p>
+  const minimizeCall = () => {
+    setIsMiniPlayer(true);
+    onMinimize();
+  };
+  
+  const formatCallDuration = (seconds) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  };
+  
+  if (isMiniPlayer) {
+    return (
+      <div className="fixed bottom-20 right-4 w-32 h-48 bg-black rounded-2xl shadow-2xl z-50 overflow-hidden">
+        <div className="relative h-full">
+          {isVideoOn ? (
+            <video
+              ref={videoRef}
+              autoPlay
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center">
+              <img
+                src={chat?.avatar || `https://picsum.photos/seed/${chat?.id}/80/80`}
+                alt={chat?.name}
+                className="w-16 h-16 rounded-full"
+              />
             </div>
           )}
           
-          {callState === "connected" && (
-            <div className="text-center">
-              <div className="w-32 h-32 bg-gray-700 rounded-full mx-auto mb-4 flex items-center justify-center">
-                {callType === "video" ? <Video className="w-16 h-16" /> : <Phone className="w-16 h-16" />}
-              </div>
-              <p className="text-2xl font-bold mb-2">{formatCallDuration(callDuration)}</p>
-              <p>Call with {chat?.name || 'recipient'}</p>
+          <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black to-transparent p-2">
+            <p className="text-white text-xs text-center">{chat?.name}</p>
+            <p className="text-white text-xs text-center">{formatCallDuration(callDuration)}</p>
+          </div>
+          
+          <button
+            onClick={() => setIsMiniPlayer(false)}
+            className="absolute top-2 right-2 p-1 bg-black bg-opacity-50 rounded-full"
+          >
+            <Maximize className="w-3 h-3 text-white" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+  
+  return (
+    <div className="fixed inset-0 bg-black z-50 flex flex-col">
+      <div className="flex items-center justify-between p-4">
+        <button
+          onClick={minimizeCall}
+          className="p-2 rounded-full bg-white bg-opacity-20"
+        >
+          <ChevronLeft className="w-5 h-5 text-white" />
+        </button>
+        
+        <div className="text-center">
+          <h2 className="text-white font-medium">{chat?.name || 'Unknown'}</h2>
+          <p className="text-white text-sm opacity-80">
+            {callState === "connecting" ? "Connecting..." : 
+             callState === "connected" ? formatCallDuration(callDuration) : 
+             "Connection failed"}
+          </p>
+        </div>
+        
+        <button
+          onClick={endCall}
+          className="p-2 rounded-full bg-red-600"
+        >
+          <Phone className="w-5 h-5 text-white transform rotate-135" />
+        </button>
+      </div>
+      
+      <div className="flex-1 relative">
+        <div className="absolute inset-0 flex items-center justify-center">
+          {isVideoOn ? (
+            <video
+              ref={videoRef}
+              autoPlay
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center">
+              <img
+                src={chat?.avatar || `https://picsum.photos/seed/${chat?.id}/120/120`}
+                alt={chat?.name}
+                className="w-24 h-24 rounded-full"
+              />
             </div>
           )}
         </div>
         
-        <div className="flex justify-center items-center p-4 space-x-4">
+        {callType === "video" && (
+          <div className="absolute top-4 right-4 w-24 h-32 bg-gray-800 rounded-lg overflow-hidden">
+            <video
+              ref={localVideoRef}
+              autoPlay
+              muted
+              className="w-full h-full object-cover"
+            />
+          </div>
+        )}
+      </div>
+      
+      <div className="p-6">
+        <div className="flex justify-center items-center space-x-6">
+          <button
+            onClick={toggleMute}
+            className={`p-4 rounded-full ${isMuted ? 'bg-red-600' : 'bg-white bg-opacity-20'}`}
+          >
+            {isMuted ? <MicOff className="w-6 h-6 text-white" /> : <MicOn className="w-6 h-6 text-white" />}
+          </button>
+          
+          {callType === "video" && (
+            <button
+              onClick={toggleVideo}
+              className={`p-4 rounded-full ${!isVideoOn ? 'bg-red-600' : 'bg-white bg-opacity-20'}`}
+            >
+              {isVideoOn ? <VideoOn className="w-6 h-6 text-white" /> : <VideoOff className="w-6 h-6 text-white" />}
+            </button>
+          )}
+          
+          {callType === "video" && (
+            <button
+              onClick={flipCamera}
+              className="p-4 rounded-full bg-white bg-opacity-20"
+            >
+              <FlipCamera className="w-6 h-6 text-white" />
+            </button>
+          )}
+          
           <button
             onClick={endCall}
-            className="p-3 bg-red-600 rounded-full hover:bg-red-700"
-            title="End call"
+            className="p-4 bg-red-600 rounded-full"
           >
-            <Phone className="w-6 h-6 transform rotate-135" />
+            <Phone className="w-6 h-6 text-white transform rotate-135" />
           </button>
         </div>
       </div>
@@ -320,10 +561,658 @@ const CallModal = ({ chat, callType, onClose }) => {
   );
 };
 
-/* ============================================================
-   🔐 ADVANCED CRYPTO SYSTEM — Military Grade Encryption
-   ============================================================ */
+// Chat Options Modal
+const ChatOptionsModal = ({ chat, onClose, onBlock, onDelete, onReport, onPin, onNotificationChange }) => {
+  const [notificationSetting, setNotificationSetting] = useState(chat?.notificationSetting || 'all');
+  
+  const handleNotificationChange = (setting) => {
+    setNotificationSetting(setting);
+    onNotificationChange(chat.id, setting);
+  };
+  
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div className="bg-white rounded-2xl w-full max-w-sm p-4">
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-lg font-bold text-gray-800">Chat Options</h2>
+          <button onClick={onClose}>
+            <X className="w-5 h-5 text-gray-600" />
+          </button>
+        </div>
+        
+        <div className="space-y-2">
+          <div className="p-3 bg-gray-50 rounded-lg">
+            <p className="text-sm font-medium text-gray-700 mb-2">Notifications</p>
+            <div className="space-y-2">
+              <label className="flex items-center">
+                <input
+                  type="radio"
+                  name="notification"
+                  checked={notificationSetting === 'all'}
+                  onChange={() => handleNotificationChange('all')}
+                  className="mr-2"
+                />
+                <span className="text-sm text-gray-600">All messages</span>
+              </label>
+              <label className="flex items-center">
+                <input
+                  type="radio"
+                  name="notification"
+                  checked={notificationSetting === 'mentions'}
+                  onChange={() => handleNotificationChange('mentions')}
+                  className="mr-2"
+                />
+                <span className="text-sm text-gray-600">Mentions only</span>
+              </label>
+              <label className="flex items-center">
+                <input
+                  type="radio"
+                  name="notification"
+                  checked={notificationSetting === 'calls'}
+                  onChange={() => handleNotificationChange('calls')}
+                  className="mr-2"
+                />
+                <span className="text-sm text-gray-600">Calls only</span>
+              </label>
+              <label className="flex items-center">
+                <input
+                  type="radio"
+                  name="notification"
+                  checked={notificationSetting === 'off'}
+                  onChange={() => handleNotificationChange('off')}
+                  className="mr-2"
+                />
+                <span className="text-sm text-gray-600">Off</span>
+              </label>
+            </div>
+          </div>
+          
+          <button
+            onClick={() => {
+              onPin(chat.id);
+              onClose();
+            }}
+            className="w-full flex items-center p-3 hover:bg-gray-50 rounded-lg text-left"
+          >
+            <Pin className="w-5 h-5 mr-3 text-gray-600" />
+            <span className="text-gray-800">{chat?.pinned ? 'Unpin' : 'Pin'} chat</span>
+          </button>
+          
+          <button
+            onClick={() => {
+              onBlock(chat.id);
+              onClose();
+            }}
+            className="w-full flex items-center p-3 hover:bg-gray-50 rounded-lg text-left"
+          >
+            <Ban className="w-5 h-5 mr-3 text-red-500" />
+            <span className="text-red-500">Block user</span>
+          </button>
+          
+          <button
+            onClick={() => {
+              onReport(chat.id);
+              onClose();
+            }}
+            className="w-full flex items-center p-3 hover:bg-gray-50 rounded-lg text-left"
+          >
+            <Flag className="w-5 h-5 mr-3 text-orange-500" />
+            <span className="text-orange-500">Report user</span>
+          </button>
+          
+          <button
+            onClick={() => {
+              onDelete(chat.id);
+              onClose();
+            }}
+            className="w-full flex items-center p-3 hover:bg-gray-50 rounded-lg text-left"
+          >
+            <Trash2 className="w-5 h-5 mr-3 text-red-500" />
+            <span className="text-red-500">Delete chat</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
+// Instagram-style Media Picker
+const InstagramMediaPicker = ({ onMediaSelected, onClose }) => {
+  const [selectedMedia, setSelectedMedia] = useState([]);
+  const [viewMode, setViewMode] = useState('grid');
+  const [showCamera, setShowCamera] = useState(false);
+  const [capturedMedia, setCapturedMedia] = useState(null);
+  const [ephemeralOption, setEphemeralOption] = useState('normal');
+  const [viewTime, setViewTime] = useState(7);
+  
+  const handleCapture = (media, type) => {
+    setCapturedMedia({ url: media, type });
+  };
+  
+  const handleSend = () => {
+    const mediaToSend = capturedMedia || selectedMedia[0];
+    if (mediaToSend) {
+      onMediaSelected({
+        ...mediaToSend,
+        ephemeral: ephemeralOption !== 'normal',
+        ephemeralType: ephemeralOption,
+        viewTime: ephemeralOption === 'timed' ? viewTime : null
+      });
+      onClose();
+    }
+  };
+  
+  return (
+    <div className="fixed inset-0 bg-black z-50 flex flex-col">
+      <div className="flex items-center justify-between p-4">
+        <button onClick={onClose} className="p-2">
+          <X className="w-6 h-6 text-white" />
+        </button>
+        <h2 className="text-white font-medium">New Post</h2>
+        <button
+          onClick={handleSend}
+          disabled={!capturedMedia && selectedMedia.length === 0}
+          className="px-4 py-1 bg-blue-500 text-white rounded-full disabled:opacity-50"
+        >
+          Next
+        </button>
+      </div>
+      
+      {showCamera ? (
+        <AdvancedCamera
+          onCapture={handleCapture}
+          onClose={() => setShowCamera(false)}
+        />
+      ) : (
+        <>
+          <div className="flex-1 flex items-center justify-center bg-black">
+            {capturedMedia ? (
+              capturedMedia.type === 'image' ? (
+                <img src={capturedMedia.url} alt="Captured" className="max-w-full max-h-full object-contain" />
+              ) : (
+                <video src={capturedMedia.url} className="max-w-full max-h-full object-contain" controls />
+              )
+            ) : (
+              <div className="text-center text-gray-400">
+                <Image className="w-16 h-16 mx-auto mb-4" />
+                <p>Select media to continue</p>
+              </div>
+            )}
+          </div>
+          
+          <div className="p-4 bg-gray-900">
+            <div className="mb-4">
+              <p className="text-white text-sm mb-2">View Options</p>
+              <div className="flex space-x-2">
+                <button
+                  onClick={() => setEphemeralOption('normal')}
+                  className={`px-3 py-1 rounded-full text-sm ${
+                    ephemeralOption === 'normal' ? 'bg-blue-500 text-white' : 'bg-gray-700 text-gray-300'
+                  }`}
+                >
+                  Normal
+                </button>
+                <button
+                  onClick={() => setEphemeralOption('once')}
+                  className={`px-3 py-1 rounded-full text-sm ${
+                    ephemeralOption === 'once' ? 'bg-blue-500 text-white' : 'bg-gray-700 text-gray-300'
+                  }`}
+                >
+                  View Once
+                </button>
+                <button
+                  onClick={() => setEphemeralOption('timed')}
+                  className={`px-3 py-1 rounded-full text-sm ${
+                    ephemeralOption === 'timed' ? 'bg-blue-500 text-white' : 'bg-gray-700 text-gray-300'
+                  }`}
+                >
+                  Keep in Chat
+                </button>
+              </div>
+              
+              {ephemeralOption === 'timed' && (
+                <div className="mt-2 flex items-center space-x-2">
+                  <span className="text-white text-sm">View for:</span>
+                  <select
+                    value={viewTime}
+                    onChange={(e) => setViewTime(parseInt(e.target.value))}
+                    className="bg-gray-700 text-white px-2 py-1 rounded text-sm"
+                  >
+                    <option value={7}>7 seconds</option>
+                    <option value={15}>15 seconds</option>
+                    <option value={30}>30 seconds</option>
+                    <option value={60}>1 minute</option>
+                  </select>
+                </div>
+              )}
+            </div>
+            
+            <div className="flex justify-around">
+              <button
+                onClick={() => setShowCamera(true)}
+                className="p-3 bg-gray-700 rounded-full"
+              >
+                <Camera className="w-6 h-6 text-white" />
+              </button>
+              
+              <button className="p-3 bg-gray-700 rounded-full">
+                <Image className="w-6 h-6 text-white" />
+              </button>
+              
+              <button className="p-3 bg-gray-700 rounded-full">
+                <Video className="w-6 h-6 text-white" />
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+// Full Screen Media Viewer
+const FullScreenMediaViewer = ({ media, onClose }) => {
+  const [isPlaying, setIsPlaying] = useState(false);
+  const videoRef = useRef(null);
+  
+  useEffect(() => {
+    const handleKeyPress = (e) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === ' ' && media.type.startsWith('video/')) {
+        e.preventDefault();
+        togglePlay();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyPress);
+    return () => window.removeEventListener('keydown', handleKeyPress);
+  }, [media.type]);
+  
+  const togglePlay = () => {
+    if (videoRef.current) {
+      if (isPlaying) {
+        videoRef.current.pause();
+      } else {
+        videoRef.current.play();
+      }
+      setIsPlaying(!isPlaying);
+    }
+  };
+  
+  return (
+    <div className="fixed inset-0 bg-black z-50 flex items-center justify-center">
+      <button
+        onClick={onClose}
+        className="absolute top-4 right-4 p-2 rounded-full bg-white bg-opacity-20 hover:bg-opacity-30 z-10"
+      >
+        <X className="w-6 h-6 text-white" />
+      </button>
+      
+      <div className="max-w-full max-h-full">
+        {media.type.startsWith('image/') ? (
+          <img
+            src={media.url}
+            alt="Full screen"
+            className="max-w-full max-h-full object-contain"
+          />
+        ) : (
+          <div className="relative">
+            <video
+              ref={videoRef}
+              src={media.url}
+              className="max-w-full max-h-screen object-contain"
+              onClick={togglePlay}
+            />
+            
+            <button
+              onClick={togglePlay}
+              className="absolute inset-0 flex items-center justify-center pointer-events-none"
+            >
+              {!isPlaying && (
+                <div className="p-4 bg-black bg-opacity-50 rounded-full">
+                  <Play className="w-12 h-12 text-white" />
+                </div>
+              )}
+            </button>
+          </div>
+        )}
+      </div>
+      
+      <div className="absolute bottom-4 left-4 right-4 text-white">
+        <p className="text-sm opacity-80">{media.name}</p>
+        {media.size && (
+          <p className="text-xs opacity-60">{(media.size / 1024 / 1024).toFixed(2)} MB</p>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// Link Preview Component
+const LinkPreview = ({ url }) => {
+  const [preview, setPreview] = useState(null);
+  const [loading, setLoading] = useState(true);
+  
+  useEffect(() => {
+    const loadPreview = async () => {
+      try {
+        const data = await fetchLinkPreview(url);
+        setPreview(data);
+      } catch (error) {
+        console.error('Failed to load link preview:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    loadPreview();
+  }, [url]);
+  
+  if (loading) {
+    return (
+      <div className="bg-gray-100 rounded-lg p-3 flex items-center space-x-3">
+        <div className="w-16 h-16 bg-gray-200 rounded animate-pulse"></div>
+        <div className="flex-1">
+          <div className="h-4 bg-gray-200 rounded animate-pulse mb-2"></div>
+          <div className="h-3 bg-gray-200 rounded animate-pulse w-3/4"></div>
+        </div>
+      </div>
+    );
+  }
+  
+  if (!preview) {
+    return (
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex items-center text-blue-500 hover:underline"
+      >
+        <Link2 className="w-4 h-4 mr-1" />
+        {url}
+      </a>
+    );
+  }
+  
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="block bg-white border border-gray-200 rounded-lg overflow-hidden hover:shadow-md transition-shadow"
+    >
+      {preview.image && (
+        <img
+          src={preview.image}
+          alt={preview.title}
+          className="w-full h-32 object-cover"
+        />
+      )}
+      <div className="p-3">
+        <h3 className="font-medium text-gray-800 mb-1">{preview.title}</h3>
+        <p className="text-sm text-gray-600 line-clamp-2">{preview.description}</p>
+        <div className="flex items-center mt-2 text-xs text-gray-500">
+          <ExternalLink className="w-3 h-3 mr-1" />
+          {new URL(url).hostname}
+        </div>
+      </div>
+    </a>
+  );
+};
+
+// Enhanced Message Component with Link Preview
+const EnhancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete, onViewMedia }) => {
+  const [showActions, setShowActions] = useState(false);
+  const [showReactions, setShowReactions] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editText, setEditText] = useState(message.content || '');
+  const [linkPreview, setLinkPreview] = useState(null);
+  
+  useEffect(() => {
+    const urlRegex = /(https?:\/\/[^\s]+)/g;
+    const urls = message.content?.match(urlRegex);
+    
+    if (urls && urls.length > 0) {
+      fetchLinkPreview(urls[0]).then(setLinkPreview);
+    }
+  }, [message.content]);
+  
+  const handleSaveEdit = () => {
+    onEdit(message.id, editText);
+    setIsEditing(false);
+  };
+  
+  const handleCancelEdit = () => {
+    setEditText(message.content || '');
+    setIsEditing(false);
+  };
+  
+  const reactions = [
+    { emoji: "❤️", icon: Heart },
+    { emoji: "👍", icon: ThumbsUp },
+    { emoji: "😂", icon: Smile },
+    { emoji: "😮", icon: Sparkles },
+    { emoji: "😢", icon: Frown },
+    { emoji: "🔥", icon: Flame }
+  ];
+  
+  return (
+    <div
+      className={`flex ${isOwn ? 'justify-end' : 'justify-start'} mb-4 group`}
+      onMouseEnter={() => setShowActions(true)}
+      onMouseLeave={() => setShowActions(false)}
+    >
+      {message.replyTo && (
+        <div className={`flex items-center mb-1 ${isOwn ? 'justify-end' : 'justify-start'}`}>
+          <div className={`max-w-xs flex items-center p-2 rounded-lg ${isOwn ? 'bg-blue-100' : 'bg-gray-100'}`}>
+            <Reply className="w-3 h-3 mr-1 text-gray-500" />
+            <span className="text-xs text-gray-600">Replying to {message.replyTo.senderName || 'someone'}</span>
+          </div>
+        </div>
+      )}
+      
+      <div className={`relative max-w-lg ${isOwn ? 'order-2' : 'order-1'}`}>
+        <div
+          className={`px-4 py-2 rounded-2xl ${
+            isOwn
+              ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-br-none'
+              : 'bg-gray-100 text-gray-800 rounded-bl-none'
+          } ${message.ephemeral ? 'border-2 border-yellow-400' : ''}`}
+        >
+          {message.ephemeral && (
+            <div className="flex items-center text-xs text-yellow-600 mb-1">
+              <Clock className="w-3 h-3 mr-1" />
+              {message.ephemeralType === 'once' ? 'View once' : 
+               message.ephemeralType === 'timed' ? `View for ${message.viewTime}s` : 
+               'Disappearing message'}
+            </div>
+          )}
+          
+          {isEditing ? (
+            <div>
+              <textarea
+                value={editText}
+                onChange={(e) => setEditText(e.target.value)}
+                className="w-full p-2 rounded bg-white bg-opacity-20 text-white resize-none"
+                rows="3"
+                autoFocus
+              />
+              <div className="flex justify-end mt-2 space-x-2">
+                <button
+                  onClick={handleCancelEdit}
+                  className="px-3 py-1 text-xs bg-gray-600 rounded-full hover:bg-gray-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSaveEdit}
+                  className="px-3 py-1 text-xs bg-blue-500 rounded-full hover:bg-blue-600"
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {message.type === 'text' && (
+                <>
+                  <p className="whitespace-pre-wrap break-words">{message.content || ''}</p>
+                  {linkPreview && <LinkPreview url={linkPreview.url} />}
+                </>
+              )}
+              
+              {message.type === 'image' && (
+                <div className="relative">
+                  <img
+                    src={message.content}
+                    alt="Image"
+                    className="rounded-lg max-w-full cursor-pointer"
+                    onClick={() => onViewMedia(message)}
+                  />
+                  {message.ephemeral && (
+                    <div className="absolute top-2 right-2 p-1 bg-black bg-opacity-50 rounded-full">
+                      <EyeOff className="w-3 h-3 text-white" />
+                    </div>
+                  )}
+                </div>
+              )}
+              
+              {message.type === 'video' && (
+                <div className="relative">
+                  <video
+                    src={message.content}
+                    className="rounded-lg max-w-full cursor-pointer"
+                    onClick={() => onViewMedia(message)}
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <div className="p-3 bg-black bg-opacity-50 rounded-full">
+                      <Play className="w-6 h-6 text-white" />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+          
+          {message.reactions && Array.isArray(message.reactions) && message.reactions.length > 0 && (
+            <div className="flex flex-wrap gap-1 mt-2">
+              {message.reactions.map((reaction, index) => (
+                <div
+                  key={index}
+                  className="flex items-center px-2 py-1 bg-white bg-opacity-20 rounded-full text-xs"
+                >
+                  <span>{reaction.emoji}</span>
+                  <span className="ml-1">{reaction.count || 0}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          
+          <div className="flex items-center justify-between mt-1">
+            <span className={`text-xs ${isOwn ? 'text-blue-100' : 'text-gray-500'}`}>
+              {message.timestamp ? format(new Date(message.timestamp), 'h:mm a') : ''}
+              {message.edited && ' (edited)'}
+            </span>
+            
+            {isOwn && (
+              <div className="flex items-center space-x-1">
+                {message.delivered && <Check className="w-3 h-3" />}
+                {message.read && <CheckCheck className="w-3 h-3" />}
+              </div>
+            )}
+          </div>
+        </div>
+        
+        {showActions && !message.deleted && (
+          <div className={`absolute ${isOwn ? 'left-full' : 'right-full'} top-0 flex flex-col space-y-1 ml-2`}>
+            <button
+              onClick={() => onReply(message)}
+              className="p-1.5 bg-white rounded-full shadow-md hover:shadow-lg"
+              title="Reply"
+            >
+              <Reply className="w-4 h-4 text-gray-700" />
+            </button>
+            
+            <button
+              onClick={() => setShowReactions(!showReactions)}
+              className="p-1.5 bg-white rounded-full shadow-md hover:shadow-lg"
+              title="React"
+            >
+              <Smile className="w-4 h-4 text-gray-700" />
+            </button>
+            
+            {isOwn && (
+              <>
+                <button
+                  onClick={() => setIsEditing(true)}
+                  className="p-1.5 bg-white rounded-full shadow-md hover:shadow-lg"
+                  title="Edit"
+                >
+                  <Edit3 className="w-4 h-4 text-gray-700" />
+                </button>
+                
+                <button
+                  onClick={() => onDelete(message.id)}
+                  className="p-1.5 bg-white rounded-full shadow-md hover:shadow-lg"
+                  title="Delete"
+                >
+                  <Trash2 className="w-4 h-4 text-red-500" />
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        
+        {showReactions && (
+          <div className={`absolute ${isOwn ? 'left-full' : 'right-full'} top-8 ml-2 bg-white rounded-lg p-2 shadow-lg`}>
+            <div className="flex space-x-1">
+              {reactions.map(({ emoji }) => (
+                <button
+                  key={emoji}
+                  onClick={() => {
+                    onReact(message.id, emoji);
+                    setShowReactions(false);
+                  }}
+                  className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+                  title={emoji}
+                >
+                  <span className="text-xl">{emoji}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// Age Restriction Warning
+const AgeRestrictionWarning = ({ onClose }) => {
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div className="bg-white rounded-2xl p-6 max-w-sm mx-4">
+        <div className="text-center">
+          <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <AlertCircle className="w-8 h-8 text-orange-500" />
+          </div>
+          <h2 className="text-xl font-bold text-gray-800 mb-2">Age Restriction</h2>
+          <p className="text-gray-600 mb-4">
+            This feature is not available for conversations between minors and adults to ensure safety.
+          </p>
+          <button
+            onClick={onClose}
+            className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600"
+          >
+            I Understand
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// CRYPTO CONFIG
 const CRYPTO_CONFIG = {
   algorithm: 'AES-256-GCM',
   keyDerivation: 'PBKDF2',
@@ -404,10 +1293,6 @@ class AdvancedCrypto {
   }
 }
 
-/* ============================================================
-   🎨 ADVANCED MEDIA PROCESSING
-   ============================================================ */
-
 class MediaProcessor {
   static async processImage(file, options = {}) {
     return new Promise((resolve) => {
@@ -464,10 +1349,6 @@ class MediaProcessor {
     return this.processImage(file, { filter: filters[filterType] || 'none' });
   }
 }
-
-/* ============================================================
-   📱 ADVANCED SOCKET.IO IMPLEMENTATION
-   ============================================================ */
 
 class AdvancedSocket {
   constructor(userId, token) {
@@ -744,10 +1625,6 @@ class AdvancedSocket {
   }
 }
 
-/* ============================================================
-   📚 CONTEXT FOR STATE MANAGEMENT
-   ============================================================ */
-
 const MessagesContext = React.createContext();
 
 const MessagesProvider = ({ children }) => {
@@ -809,10 +1686,6 @@ const MessagesProvider = ({ children }) => {
 };
 
 const useMessages = () => useContext(MessagesContext);
-
-/* ============================================================
-   📸 ADVANCED CAMERA COMPONENT
-   ============================================================ */
 
 const AdvancedCamera = ({ onCapture, onClose }) => {
   const [isStreaming, setIsStreaming] = useState(false);
@@ -1111,10 +1984,6 @@ const AdvancedCamera = ({ onCapture, onClose }) => {
     </div>
   );
 };
-
-/* ============================================================
-   🖼️ ADVANCED GALLERY SYSTEM
-   ============================================================ */
 
 const MediaGallery = ({ userId, onClose }) => {
   const [media, setMedia] = useState([]);
@@ -1587,10 +2456,6 @@ const MediaPreview = ({ media, onClose, onDelete }) => {
   );
 };
 
-/* ============================================================
-   💬 ADVANCED MESSAGE COMPONENT
-   ============================================================ */
-
 const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete }) => {
   const [showActions, setShowActions] = useState(false);
   const [showReactions, setShowReactions] = useState(false);
@@ -1838,10 +2703,6 @@ const AdvancedMessage = ({ message, isOwn, onReply, onReact, onEdit, onDelete })
   );
 };
 
-/* ============================================================
-   📡 ADVANCED SOCKET.IO HOOK
-   ============================================================ */
-
 const useAdvancedSocket = () => {
   const { 
     currentUser, 
@@ -1922,11 +2783,6 @@ const useAdvancedSocket = () => {
   return { socket, connectionStatus };
 };
 
-/* ============================================================
-   🎯 NEW FEATURES COMPONENTS
-   ============================================================ */
-
-// Discord Server Sidebar
 const ServerSidebar = () => {
   const { servers, activeServer, setActiveServer } = useMessages();
   
@@ -1957,7 +2813,6 @@ const ServerSidebar = () => {
   );
 };
 
-// Voice Channel Component
 const VoiceChannel = ({ channel, usersInChannel }) => {
   const [isConnected, setIsConnected] = useState(false);
   
@@ -1989,7 +2844,6 @@ const VoiceChannel = ({ channel, usersInChannel }) => {
   );
 };
 
-// Message Thread Component
 const MessageThread = ({ parentMessage, onClose }) => {
   const [threadMessages, setThreadMessages] = useState([]);
   const [messageText, setMessageText] = useState('');
@@ -2045,7 +2899,6 @@ const MessageThread = ({ parentMessage, onClose }) => {
   );
 };
 
-// Stories Component
 const StoriesContainer = () => {
   const { stories, setStories } = useMessages();
   const [activeStory, setActiveStory] = useState(null);
@@ -2180,7 +3033,6 @@ const StoriesContainer = () => {
   );
 };
 
-// Reels Component
 const ReelsContainer = () => {
   const { reels, setReels } = useMessages();
   const [activeReel, setActiveReel] = useState(null);
@@ -2264,7 +3116,6 @@ const ReelsContainer = () => {
   );
 };
 
-// Snap Map Component
 const SnapMap = () => {
   const { friends } = useMessages();
   const [selectedFriend, setSelectedFriend] = useState(null);
@@ -2339,7 +3190,6 @@ const SnapMap = () => {
   );
 };
 
-// Snapstreak Component
 const Snapstreak = ({ friend }) => {
   const [streakCount, setStreakCount] = useState(friend.streakCount || 0);
   
@@ -2361,7 +3211,6 @@ const Snapstreak = ({ friend }) => {
   );
 };
 
-// Chat Wallpaper Component
 const ChatWallpaper = ({ chatId, wallpaper }) => {
   return (
     <div 
@@ -2376,7 +3225,6 @@ const ChatWallpaper = ({ chatId, wallpaper }) => {
   );
 };
 
-// Wallpaper Selector
 const WallpaperSelector = ({ chatId, onClose }) => {
   const { wallpapers } = useMessages();
   const [selectedWallpaper, setSelectedWallpaper] = useState(null);
@@ -2425,10 +3273,6 @@ const WallpaperSelector = ({ chatId, onClose }) => {
     </div>
   );
 };
-
-/* ============================================================
-   🎯 MAIN MESSAGES PAGE
-   ============================================================ */
 
 const Messages = ({ currentUser }) => {
   const [activeTab, setActiveTab] = useState('chat');
@@ -2484,13 +3328,11 @@ const Messages = ({ currentUser }) => {
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
 
-  // Initialize current user and OneSignal
   useEffect(() => {
     if (currentUser) {
       initializeOneSignal(currentUser.id);
       updateUserStatusAPI("online");
       
-      // Mock data for new features
       setServers([
         { id: 1, name: 'Gaming', icon: '🎮' },
         { id: 2, name: 'Study', icon: '📚' },
@@ -2556,7 +3398,6 @@ const Messages = ({ currentUser }) => {
     }
   }, [currentUser]);
   
-  // Fetch chats
   useEffect(() => {
     const fetchChats = async () => {
       try {
@@ -2571,7 +3412,6 @@ const Messages = ({ currentUser }) => {
     fetchChats();
   }, []);
   
-  // Handle search for new chat
   useEffect(() => {
     const searchUsers = async () => {
       if (!newChatUser.trim()) {
@@ -2592,7 +3432,6 @@ const Messages = ({ currentUser }) => {
     return () => clearTimeout(timeoutId);
   }, [newChatUser]);
   
-  // Fetch messages when active chat changes
   useEffect(() => {
     if (!activeChat) return;
     
@@ -2617,12 +3456,10 @@ const Messages = ({ currentUser }) => {
     fetchMessages();
   }, [activeChat]);
   
-  // Scroll to bottom when new messages arrive
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, activeChat]);
   
-  // Handle typing indicator
   useEffect(() => {
     if (!messageText || !activeChat || !socket) return;
     
@@ -2880,7 +3717,6 @@ const Messages = ({ currentUser }) => {
     <MessagesProvider>
       <DndProvider backend={HTML5Backend}>
         <div className="flex h-screen bg-gray-900 text-white">
-          {/* Connection Status */}
           {connectionStatus !== 'connected' && (
             <div className="absolute top-0 left-0 right-0 bg-red-600 text-white text-center py-1 z-50 flex items-center justify-center">
               {connectionStatus === 'connecting' ? (
@@ -2897,10 +3733,8 @@ const Messages = ({ currentUser }) => {
             </div>
           )}
 
-          {/* Server Sidebar */}
           <ServerSidebar />
 
-          {/* Main Navigation */}
           <div className="w-16 bg-gray-800 flex flex-col items-center py-4">
             <button
               onClick={() => setActiveView('messages')}
@@ -2931,10 +3765,8 @@ const Messages = ({ currentUser }) => {
             </button>
           </div>
 
-          {/* Content Area */}
           {activeView === 'messages' && (
             <>
-              {/* Chat List */}
               <div className="w-full md:w-80 bg-gray-800 border-r border-gray-700 flex flex-col">
                 <div className="p-4 border-b border-gray-700">
                   <h1 className="text-2xl font-bold mb-4">Messages</h1>
@@ -3023,9 +3855,7 @@ const Messages = ({ currentUser }) => {
                 </div>
               </div>
 
-              {/* Main Chat Area */}
               <div className="flex-1 flex flex-col">
-                {/* Chat Header */}
                 <div className="p-4 bg-gray-800 border-b border-gray-700 flex items-center justify-between">
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-gray-600 rounded-full mr-3"></div>
@@ -3083,7 +3913,6 @@ const Messages = ({ currentUser }) => {
                   </div>
                 </div>
 
-                {/* Messages Area */}
                 <div className="flex-1 overflow-y-auto p-4 relative">
                   {activeChat && activeChat.wallpaper && (
                     <ChatWallpaper chatId={activeChat.id} wallpaper={activeChat.wallpaper} />
@@ -3103,7 +3932,6 @@ const Messages = ({ currentUser }) => {
                   <div ref={messagesEndRef} />
                 </div>
 
-                {/* Reply Preview */}
                 {replyingTo && (
                   <div className="px-4 py-2 bg-gray-800 border-t border-gray-700 flex items-center justify-between">
                     <div className="flex items-center flex-1">
@@ -3119,7 +3947,6 @@ const Messages = ({ currentUser }) => {
                   </div>
                 )}
 
-                {/* Message Input */}
                 <div className="p-4 bg-gray-800 border-t border-gray-700">
                   <div className="flex items-end space-x-2">
                     <button
@@ -3175,7 +4002,6 @@ const Messages = ({ currentUser }) => {
           {activeView === 'reels' && <ReelsContainer />}
           {activeView === 'map' && <SnapMap />}
 
-          {/* Camera Modal */}
           {showCamera && (
             <AdvancedCamera
               onCapture={handleCapture}
@@ -3183,7 +4009,6 @@ const Messages = ({ currentUser }) => {
             />
           )}
 
-          {/* Gallery Modal */}
           {showGallery && (
             <MediaGallery
               userId={currentUser.id}
@@ -3191,7 +4016,6 @@ const Messages = ({ currentUser }) => {
             />
           )}
 
-          {/* New Chat Modal */}
           {showNewChatModal && (
             <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
               <div className="bg-gray-800 rounded-lg w-full max-w-md p-4">
@@ -3243,7 +4067,6 @@ const Messages = ({ currentUser }) => {
             </div>
           )}
 
-          {/* New Group Modal */}
           {showNewGroupModal && (
             <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
               <div className="bg-gray-800 rounded-lg w-full max-w-md p-4">
@@ -3336,7 +4159,6 @@ const Messages = ({ currentUser }) => {
             </div>
           )}
 
-          {/* Call Modal */}
           {showCallModal && (
             <CallModal
               chat={activeChat}
@@ -3345,7 +4167,6 @@ const Messages = ({ currentUser }) => {
             />
           )}
 
-          {/* Message Thread */}
           {showThread && (
             <MessageThread
               parentMessage={showThread}
@@ -3353,7 +4174,6 @@ const Messages = ({ currentUser }) => {
             />
           )}
 
-          {/* Wallpaper Selector */}
           {showWallpaperSelector && (
             <WallpaperSelector
               chatId={activeChat?.id}
