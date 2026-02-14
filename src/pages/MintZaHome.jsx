@@ -1,8 +1,16 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { mockVideos, mockLivestreams, mockSubscriptions, mockCategories, mockTrending } from "../mockData";
+import { 
+  mockVideos, 
+  mockLivestreams, 
+  mockSubscriptions, 
+  mockCategories, 
+  mockTrending,
+  mockProfiles,
+  mockShopItems
+} from "../mockData";
 import Header from "../components/Header";
-import Sidebar from "../components/Sidebar";
+import Sidebar from "../components/Header";
 import VideoGrid from "../components/VideoGrid";
 import MiniPlayer from "../components/MiniPlayer";
 import ShortsGrid from "../components/ShortsGrid";
@@ -10,6 +18,8 @@ import SkeletonLoader from "../components/SkeletonLoader";
 import CategoryPills from "../components/CategoryPills";
 import SectionHeader from "../components/SectionHeader";
 import VirtualizedGrid from "../components/VirtualizedGrid";
+import ProfileCard from "../components/ProfileCard";
+import ShopGrid from "../components/ShopGrid";
 import useInfiniteScroll from "../hooks/useInfiniteScroll";
 import useDebounce from "../hooks/useDebounce";
 import { useTheme } from "../context/ThemeContext";
@@ -18,7 +28,7 @@ import { useVideoPlayer } from "../context/VideoPlayerContext";
 import { useWatchHistory } from "../context/WatchHistoryContext";
 import { usePreferences } from "../context/PreferencesContext";
 
-const MintZaHome = () => {
+const MintZaBrowse = () => {
   const navigate = useNavigate();
   const { isDarkMode, toggleTheme } = useTheme();
   const { user, isAuthenticated } = useAuth();
@@ -33,35 +43,32 @@ const MintZaHome = () => {
   const { preferences, updatePreferences } = usePreferences();
   
   // State for content sections
-  const [homeFeed, setHomeFeed] = useState({
-    recommended: [],
-    trending: [],
-    newVideos: [],
-    liveStreams: [],
+  const [browseContent, setBrowseContent] = useState({
+    videos: [],
     shorts: [],
-    subscriptionsFeed: [],
+    profiles: [],
+    livestreams: [],
+    shopItems: [],
     categories: []
   });
   
   // State for UI and interactions
-  const [activeSection, setActiveSection] = useState("home");
+  const [activeTab, setActiveTab] = useState("all");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState({
-    recommended: true,
-    trending: true,
-    newVideos: true,
-    liveStreams: true,
+    videos: true,
     shorts: true,
-    subscriptionsFeed: true
+    profiles: true,
+    livestreams: true,
+    shopItems: true
   });
   const [error, setError] = useState({
-    recommended: null,
-    trending: null,
-    newVideos: null,
-    liveStreams: null,
+    videos: null,
     shorts: null,
-    subscriptionsFeed: null
+    profiles: null,
+    livestreams: null,
+    shopItems: null
   });
   
   // State for filters and sorting
@@ -71,43 +78,41 @@ const MintZaHome = () => {
   const [uploadDateFilter, setUploadDateFilter] = useState(preferences.uploadDateFilter || "any");
   const [selectedFeatures, setSelectedFeatures] = useState(preferences.selectedFeatures || []);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(preferences.sidebarCollapsed || false);
+  const [priceRange, setPriceRange] = useState({ min: 0, max: 100 });
+  const [showFilters, setShowFilters] = useState(false);
   
   // Pagination and infinite scroll
   const [page, setPage] = useState({
-    recommended: 1,
-    trending: 1,
-    newVideos: 1,
-    liveStreams: 1,
+    videos: 1,
     shorts: 1,
-    subscriptionsFeed: 1
+    profiles: 1,
+    livestreams: 1,
+    shopItems: 1
   });
   const [hasMore, setHasMore] = useState({
-    recommended: true,
-    trending: true,
-    newVideos: true,
-    liveStreams: true,
+    videos: true,
     shorts: true,
-    subscriptionsFeed: true
+    profiles: true,
+    livestreams: true,
+    shopItems: true
   });
   
   // Refs for intersection observer
-  const recommendedRef = useRef(null);
-  const trendingRef = useRef(null);
-  const newVideosRef = useRef(null);
-  const liveStreamsRef = useRef(null);
+  const videosRef = useRef(null);
   const shortsRef = useRef(null);
-  const subscriptionsFeedRef = useRef(null);
+  const profilesRef = useRef(null);
+  const livestreamsRef = useRef(null);
+  const shopItemsRef = useRef(null);
   
   // Debounced search term
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
   
   // Fetch data for different sections
-  const fetchRecommended = useCallback(async (pageNum = 1, reset = false) => {
-    setLoading(prev => ({ ...prev, recommended: true }));
-    setError(prev => ({ ...prev, recommended: null }));
+  const fetchVideos = useCallback(async (pageNum = 1, reset = false) => {
+    setLoading(prev => ({ ...prev, videos: true }));
+    setError(prev => ({ ...prev, videos: null }));
     
     try {
-      // In a real app, this would be an API call
       // Simulating API delay
       await new Promise(resolve => setTimeout(resolve, 800));
       
@@ -117,135 +122,25 @@ const MintZaHome = () => {
       const newVideos = mockVideos.slice(startIndex, endIndex);
       
       if (reset) {
-        setHomeFeed(prev => ({ ...prev, recommended: newVideos }));
+        setBrowseContent(prev => ({ ...prev, videos: newVideos }));
       } else {
-        setHomeFeed(prev => ({ 
+        setBrowseContent(prev => ({ 
           ...prev, 
-          recommended: [...prev.recommended, ...newVideos] 
+          videos: [...prev.videos, ...newVideos] 
         }));
       }
       
       setHasMore(prev => ({ 
         ...prev, 
-        recommended: endIndex < mockVideos.length 
+        videos: endIndex < mockVideos.length 
       }));
     } catch (err) {
       setError(prev => ({ 
         ...prev, 
-        recommended: "Failed to load recommended videos. Please try again." 
+        videos: "Failed to load videos. Please try again." 
       }));
     } finally {
-      setLoading(prev => ({ ...prev, recommended: false }));
-    }
-  }, []);
-  
-  const fetchTrending = useCallback(async (pageNum = 1, reset = false) => {
-    setLoading(prev => ({ ...prev, trending: true }));
-    setError(prev => ({ ...prev, trending: null }));
-    
-    try {
-      // Simulating API delay
-      await new Promise(resolve => setTimeout(resolve, 800));
-      
-      // Mock data
-      const startIndex = (pageNum - 1) * 20;
-      const endIndex = startIndex + 20;
-      const newTrending = mockTrending.slice(startIndex, endIndex);
-      
-      if (reset) {
-        setHomeFeed(prev => ({ ...prev, trending: newTrending }));
-      } else {
-        setHomeFeed(prev => ({ 
-          ...prev, 
-          trending: [...prev.trending, ...newTrending] 
-        }));
-      }
-      
-      setHasMore(prev => ({ 
-        ...prev, 
-        trending: endIndex < mockTrending.length 
-      }));
-    } catch (err) {
-      setError(prev => ({ 
-        ...prev, 
-        trending: "Failed to load trending videos. Please try again." 
-      }));
-    } finally {
-      setLoading(prev => ({ ...prev, trending: false }));
-    }
-  }, []);
-  
-  const fetchNewVideos = useCallback(async (pageNum = 1, reset = false) => {
-    setLoading(prev => ({ ...prev, newVideos: true }));
-    setError(prev => ({ ...prev, newVideos: null }));
-    
-    try {
-      // Simulating API delay
-      await new Promise(resolve => setTimeout(resolve, 800));
-      
-      // Mock data
-      const startIndex = (pageNum - 1) * 20;
-      const endIndex = startIndex + 20;
-      const newVideos = [...mockVideos].sort((a, b) => 
-        new Date(b.uploadDate) - new Date(a.uploadDate)
-      ).slice(startIndex, endIndex);
-      
-      if (reset) {
-        setHomeFeed(prev => ({ ...prev, newVideos }));
-      } else {
-        setHomeFeed(prev => ({ 
-          ...prev, 
-          newVideos: [...prev.newVideos, ...newVideos] 
-        }));
-      }
-      
-      setHasMore(prev => ({ 
-        ...prev, 
-        newVideos: endIndex < mockVideos.length 
-      }));
-    } catch (err) {
-      setError(prev => ({ 
-        ...prev, 
-        newVideos: "Failed to load new videos. Please try again." 
-      }));
-    } finally {
-      setLoading(prev => ({ ...prev, newVideos: false }));
-    }
-  }, []);
-  
-  const fetchLiveStreams = useCallback(async (pageNum = 1, reset = false) => {
-    setLoading(prev => ({ ...prev, liveStreams: true }));
-    setError(prev => ({ ...prev, liveStreams: null }));
-    
-    try {
-      // Simulating API delay
-      await new Promise(resolve => setTimeout(resolve, 800));
-      
-      // Mock data
-      const startIndex = (pageNum - 1) * 20;
-      const endIndex = startIndex + 20;
-      const newStreams = mockLivestreams.slice(startIndex, endIndex);
-      
-      if (reset) {
-        setHomeFeed(prev => ({ ...prev, liveStreams: newStreams }));
-      } else {
-        setHomeFeed(prev => ({ 
-          ...prev, 
-          liveStreams: [...prev.liveStreams, ...newStreams] 
-        }));
-      }
-      
-      setHasMore(prev => ({ 
-        ...prev, 
-        liveStreams: endIndex < mockLivestreams.length 
-      }));
-    } catch (err) {
-      setError(prev => ({ 
-        ...prev, 
-        liveStreams: "Failed to load live streams. Please try again." 
-      }));
-    } finally {
-      setLoading(prev => ({ ...prev, liveStreams: false }));
+      setLoading(prev => ({ ...prev, videos: false }));
     }
   }, []);
   
@@ -264,9 +159,9 @@ const MintZaHome = () => {
       const newShorts = shortVideos.slice(startIndex, endIndex);
       
       if (reset) {
-        setHomeFeed(prev => ({ ...prev, shorts: newShorts }));
+        setBrowseContent(prev => ({ ...prev, shorts: newShorts }));
       } else {
-        setHomeFeed(prev => ({ 
+        setBrowseContent(prev => ({ 
           ...prev, 
           shorts: [...prev.shorts, ...newShorts] 
         }));
@@ -286,46 +181,113 @@ const MintZaHome = () => {
     }
   }, []);
   
-  const fetchSubscriptionsFeed = useCallback(async (pageNum = 1, reset = false) => {
-    if (!isAuthenticated) return;
-    
-    setLoading(prev => ({ ...prev, subscriptionsFeed: true }));
-    setError(prev => ({ ...prev, subscriptionsFeed: null }));
+  const fetchProfiles = useCallback(async (pageNum = 1, reset = false) => {
+    setLoading(prev => ({ ...prev, profiles: true }));
+    setError(prev => ({ ...prev, profiles: null }));
     
     try {
       // Simulating API delay
       await new Promise(resolve => setTimeout(resolve, 800));
       
-      // Mock data - videos from subscribed channels
-      const subscriptionVideos = mockVideos.filter(video => 
-        mockSubscriptions.some(sub => sub.channelId === video.channelId)
-      );
+      // Mock data
       const startIndex = (pageNum - 1) * 20;
       const endIndex = startIndex + 20;
-      const newVideos = subscriptionVideos.slice(startIndex, endIndex);
+      const newProfiles = mockProfiles.slice(startIndex, endIndex);
       
       if (reset) {
-        setHomeFeed(prev => ({ ...prev, subscriptionsFeed: newVideos }));
+        setBrowseContent(prev => ({ ...prev, profiles: newProfiles }));
       } else {
-        setHomeFeed(prev => ({ 
+        setBrowseContent(prev => ({ 
           ...prev, 
-          subscriptionsFeed: [...prev.subscriptionsFeed, ...newVideos] 
+          profiles: [...prev.profiles, ...newProfiles] 
         }));
       }
       
       setHasMore(prev => ({ 
         ...prev, 
-        subscriptionsFeed: endIndex < subscriptionVideos.length 
+        profiles: endIndex < mockProfiles.length 
       }));
     } catch (err) {
       setError(prev => ({ 
         ...prev, 
-        subscriptionsFeed: "Failed to load subscription feed. Please try again." 
+        profiles: "Failed to load profiles. Please try again." 
       }));
     } finally {
-      setLoading(prev => ({ ...prev, subscriptionsFeed: false }));
+      setLoading(prev => ({ ...prev, profiles: false }));
     }
-  }, [isAuthenticated]);
+  }, []);
+  
+  const fetchLivestreams = useCallback(async (pageNum = 1, reset = false) => {
+    setLoading(prev => ({ ...prev, livestreams: true }));
+    setError(prev => ({ ...prev, livestreams: null }));
+    
+    try {
+      // Simulating API delay
+      await new Promise(resolve => setTimeout(resolve, 800));
+      
+      // Mock data
+      const startIndex = (pageNum - 1) * 20;
+      const endIndex = startIndex + 20;
+      const newStreams = mockLivestreams.slice(startIndex, endIndex);
+      
+      if (reset) {
+        setBrowseContent(prev => ({ ...prev, livestreams: newStreams }));
+      } else {
+        setBrowseContent(prev => ({ 
+          ...prev, 
+          livestreams: [...prev.livestreams, ...newStreams] 
+        }));
+      }
+      
+      setHasMore(prev => ({ 
+        ...prev, 
+        livestreams: endIndex < mockLivestreams.length 
+      }));
+    } catch (err) {
+      setError(prev => ({ 
+        ...prev, 
+        livestreams: "Failed to load live streams. Please try again." 
+      }));
+    } finally {
+      setLoading(prev => ({ ...prev, livestreams: false }));
+    }
+  }, []);
+  
+  const fetchShopItems = useCallback(async (pageNum = 1, reset = false) => {
+    setLoading(prev => ({ ...prev, shopItems: true }));
+    setError(prev => ({ ...prev, shopItems: null }));
+    
+    try {
+      // Simulating API delay
+      await new Promise(resolve => setTimeout(resolve, 800));
+      
+      // Mock data
+      const startIndex = (pageNum - 1) * 20;
+      const endIndex = startIndex + 20;
+      const newItems = mockShopItems.slice(startIndex, endIndex);
+      
+      if (reset) {
+        setBrowseContent(prev => ({ ...prev, shopItems: newItems }));
+      } else {
+        setBrowseContent(prev => ({ 
+          ...prev, 
+          shopItems: [...prev.shopItems, ...newItems] 
+        }));
+      }
+      
+      setHasMore(prev => ({ 
+        ...prev, 
+        shopItems: endIndex < mockShopItems.length 
+      }));
+    } catch (err) {
+      setError(prev => ({ 
+        ...prev, 
+        shopItems: "Failed to load shop items. Please try again." 
+      }));
+    } finally {
+      setLoading(prev => ({ ...prev, shopItems: false }));
+    }
+  }, []);
   
   // Fetch categories
   const fetchCategories = useCallback(async () => {
@@ -334,7 +296,7 @@ const MintZaHome = () => {
       await new Promise(resolve => setTimeout(resolve, 500));
       
       // Mock data
-      setHomeFeed(prev => ({ ...prev, categories: mockCategories }));
+      setBrowseContent(prev => ({ ...prev, categories: mockCategories }));
     } catch (err) {
       console.error("Failed to load categories:", err);
     }
@@ -342,64 +304,37 @@ const MintZaHome = () => {
   
   // Initial data fetch
   useEffect(() => {
-    fetchRecommended(1, true);
-    fetchTrending(1, true);
-    fetchNewVideos(1, true);
-    fetchLiveStreams(1, true);
+    fetchVideos(1, true);
     fetchShorts(1, true);
+    fetchProfiles(1, true);
+    fetchLivestreams(1, true);
+    fetchShopItems(1, true);
     fetchCategories();
-    
-    if (isAuthenticated) {
-      fetchSubscriptionsFeed(1, true);
-    }
-  }, [isAuthenticated, fetchRecommended, fetchTrending, fetchNewVideos, fetchLiveStreams, fetchShorts, fetchCategories, fetchSubscriptionsFeed]);
+  }, [fetchVideos, fetchShorts, fetchProfiles, fetchLivestreams, fetchShopItems, fetchCategories]);
   
   // Search functionality
   useEffect(() => {
     if (debouncedSearchTerm) {
       // In a real app, this would trigger a search API call
       console.log("Searching for:", debouncedSearchTerm);
+      
+      // Reset and fetch new data based on search term
+      fetchVideos(1, true);
+      fetchShorts(1, true);
+      fetchProfiles(1, true);
+      fetchLivestreams(1, true);
+      fetchShopItems(1, true);
     }
-  }, [debouncedSearchTerm]);
+  }, [debouncedSearchTerm, fetchVideos, fetchShorts, fetchProfiles, fetchLivestreams, fetchShopItems]);
   
   // Infinite scroll for different sections
   useInfiniteScroll({
-    ref: recommendedRef,
-    hasMore: hasMore.recommended,
-    isLoading: loading.recommended,
+    ref: videosRef,
+    hasMore: hasMore.videos,
+    isLoading: loading.videos,
     onLoadMore: () => {
-      setPage(prev => ({ ...prev, recommended: prev.recommended + 1 }));
-      fetchRecommended(page.recommended + 1);
-    }
-  });
-  
-  useInfiniteScroll({
-    ref: trendingRef,
-    hasMore: hasMore.trending,
-    isLoading: loading.trending,
-    onLoadMore: () => {
-      setPage(prev => ({ ...prev, trending: prev.trending + 1 }));
-      fetchTrending(page.trending + 1);
-    }
-  });
-  
-  useInfiniteScroll({
-    ref: newVideosRef,
-    hasMore: hasMore.newVideos,
-    isLoading: loading.newVideos,
-    onLoadMore: () => {
-      setPage(prev => ({ ...prev, newVideos: prev.newVideos + 1 }));
-      fetchNewVideos(page.newVideos + 1);
-    }
-  });
-  
-  useInfiniteScroll({
-    ref: liveStreamsRef,
-    hasMore: hasMore.liveStreams,
-    isLoading: loading.liveStreams,
-    onLoadMore: () => {
-      setPage(prev => ({ ...prev, liveStreams: prev.liveStreams + 1 }));
-      fetchLiveStreams(page.liveStreams + 1);
+      setPage(prev => ({ ...prev, videos: prev.videos + 1 }));
+      fetchVideos(page.videos + 1);
     }
   });
   
@@ -414,12 +349,32 @@ const MintZaHome = () => {
   });
   
   useInfiniteScroll({
-    ref: subscriptionsFeedRef,
-    hasMore: hasMore.subscriptionsFeed,
-    isLoading: loading.subscriptionsFeed,
+    ref: profilesRef,
+    hasMore: hasMore.profiles,
+    isLoading: loading.profiles,
     onLoadMore: () => {
-      setPage(prev => ({ ...prev, subscriptionsFeed: prev.subscriptionsFeed + 1 }));
-      fetchSubscriptionsFeed(page.subscriptionsFeed + 1);
+      setPage(prev => ({ ...prev, profiles: prev.profiles + 1 }));
+      fetchProfiles(page.profiles + 1);
+    }
+  });
+  
+  useInfiniteScroll({
+    ref: livestreamsRef,
+    hasMore: hasMore.livestreams,
+    isLoading: loading.livestreams,
+    onLoadMore: () => {
+      setPage(prev => ({ ...prev, livestreams: prev.livestreams + 1 }));
+      fetchLivestreams(page.livestreams + 1);
+    }
+  });
+  
+  useInfiniteScroll({
+    ref: shopItemsRef,
+    hasMore: hasMore.shopItems,
+    isLoading: loading.shopItems,
+    onLoadMore: () => {
+      setPage(prev => ({ ...prev, shopItems: prev.shopItems + 1 }));
+      fetchShopItems(page.shopItems + 1);
     }
   });
   
@@ -450,6 +405,14 @@ const MintZaHome = () => {
     navigate(`/channel/${channel.id}`);
   };
   
+  const handleProfileClick = (profile) => {
+    navigate(`/profile/${profile.id}`);
+  };
+  
+  const handleShopItemClick = (item) => {
+    navigate(`/shop/${item.id}`);
+  };
+  
   const handleMiniPlayerClose = () => {
     setMiniPlayer(null);
   };
@@ -464,28 +427,62 @@ const MintZaHome = () => {
   const handleCategoryChange = (category) => {
     setSelectedCategory(category);
     // In a real app, this would trigger a new API call with the category filter
-    fetchRecommended(1, true);
+    fetchVideos(1, true);
+    fetchShorts(1, true);
+    fetchProfiles(1, true);
+    fetchLivestreams(1, true);
+    fetchShopItems(1, true);
+  };
+  
+  const handleTabChange = (tab) => {
+    setActiveTab(tab);
+  };
+  
+  const handleFilterChange = (filterType, value) => {
+    switch (filterType) {
+      case "sortBy":
+        setSortBy(value);
+        break;
+      case "duration":
+        setDurationFilter(value);
+        break;
+      case "uploadDate":
+        setUploadDateFilter(value);
+        break;
+      case "features":
+        setSelectedFeatures(value);
+        break;
+      case "priceRange":
+        setPriceRange(value);
+        break;
+      default:
+        break;
+    }
+    
+    // Reset and fetch new data with filters
+    fetchVideos(1, true);
+    fetchShorts(1, true);
+    fetchProfiles(1, true);
+    fetchLivestreams(1, true);
+    fetchShopItems(1, true);
   };
   
   const handleRefreshSection = (section) => {
     switch (section) {
-      case "recommended":
-        fetchRecommended(1, true);
-        break;
-      case "trending":
-        fetchTrending(1, true);
-        break;
-      case "newVideos":
-        fetchNewVideos(1, true);
-        break;
-      case "liveStreams":
-        fetchLiveStreams(1, true);
+      case "videos":
+        fetchVideos(1, true);
         break;
       case "shorts":
         fetchShorts(1, true);
         break;
-      case "subscriptionsFeed":
-        fetchSubscriptionsFeed(1, true);
+      case "profiles":
+        fetchProfiles(1, true);
+        break;
+      case "livestreams":
+        fetchLivestreams(1, true);
+        break;
+      case "shopItems":
+        fetchShopItems(1, true);
         break;
       default:
         break;
@@ -493,97 +490,28 @@ const MintZaHome = () => {
   };
   
   // Memoized components for performance
-  const RecommendedSection = useMemo(() => (
+  const VideosSection = useMemo(() => (
     <section className="content-section">
       <SectionHeader 
-        title="Recommended for you" 
-        onRefresh={() => handleRefreshSection("recommended")}
+        title="Videos" 
+        onRefresh={() => handleRefreshSection("videos")}
       />
-      {loading.recommended && homeFeed.recommended.length === 0 ? (
+      {loading.videos && browseContent.videos.length === 0 ? (
         <SkeletonLoader type="grid" count={20} />
-      ) : error.recommended ? (
-        <div className="error-message">{error.recommended}</div>
+      ) : error.videos ? (
+        <div className="error-message">{error.videos}</div>
       ) : (
         <VirtualizedGrid
-          videos={homeFeed.recommended}
+          videos={browseContent.videos}
           onVideoClick={handleVideoClick}
           onChannelClick={handleChannelClick}
           viewMode={viewMode}
-          loading={loading.recommended}
+          loading={loading.videos}
         />
       )}
-      <div ref={recommendedRef} className="scroll-trigger" />
+      <div ref={videosRef} className="scroll-trigger" />
     </section>
-  ), [homeFeed.recommended, loading.recommended, error.recommended, viewMode, handleVideoClick, handleChannelClick]);
-  
-  const TrendingSection = useMemo(() => (
-    <section className="content-section">
-      <SectionHeader 
-        title="Trending" 
-        onRefresh={() => handleRefreshSection("trending")}
-      />
-      {loading.trending && homeFeed.trending.length === 0 ? (
-        <SkeletonLoader type="grid" count={20} />
-      ) : error.trending ? (
-        <div className="error-message">{error.trending}</div>
-      ) : (
-        <VirtualizedGrid
-          videos={homeFeed.trending}
-          onVideoClick={handleVideoClick}
-          onChannelClick={handleChannelClick}
-          viewMode={viewMode}
-          loading={loading.trending}
-        />
-      )}
-      <div ref={trendingRef} className="scroll-trigger" />
-    </section>
-  ), [homeFeed.trending, loading.trending, error.trending, viewMode, handleVideoClick, handleChannelClick]);
-  
-  const NewVideosSection = useMemo(() => (
-    <section className="content-section">
-      <SectionHeader 
-        title="New videos" 
-        onRefresh={() => handleRefreshSection("newVideos")}
-      />
-      {loading.newVideos && homeFeed.newVideos.length === 0 ? (
-        <SkeletonLoader type="grid" count={20} />
-      ) : error.newVideos ? (
-        <div className="error-message">{error.newVideos}</div>
-      ) : (
-        <VirtualizedGrid
-          videos={homeFeed.newVideos}
-          onVideoClick={handleVideoClick}
-          onChannelClick={handleChannelClick}
-          viewMode={viewMode}
-          loading={loading.newVideos}
-        />
-      )}
-      <div ref={newVideosRef} className="scroll-trigger" />
-    </section>
-  ), [homeFeed.newVideos, loading.newVideos, error.newVideos, viewMode, handleVideoClick, handleChannelClick]);
-  
-  const LiveStreamsSection = useMemo(() => (
-    <section className="content-section">
-      <SectionHeader 
-        title="Live streams" 
-        onRefresh={() => handleRefreshSection("liveStreams")}
-      />
-      {loading.liveStreams && homeFeed.liveStreams.length === 0 ? (
-        <SkeletonLoader type="grid" count={20} />
-      ) : error.liveStreams ? (
-        <div className="error-message">{error.liveStreams}</div>
-      ) : (
-        <VirtualizedGrid
-          videos={homeFeed.liveStreams}
-          onVideoClick={handleVideoClick}
-          onChannelClick={handleChannelClick}
-          viewMode={viewMode}
-          loading={loading.liveStreams}
-        />
-      )}
-      <div ref={liveStreamsRef} className="scroll-trigger" />
-    </section>
-  ), [homeFeed.liveStreams, loading.liveStreams, error.liveStreams, viewMode, handleVideoClick, handleChannelClick]);
+  ), [browseContent.videos, loading.videos, error.videos, viewMode, handleVideoClick, handleChannelClick]);
   
   const ShortsSection = useMemo(() => (
     <section className="content-section">
@@ -591,13 +519,13 @@ const MintZaHome = () => {
         title="Shorts" 
         onRefresh={() => handleRefreshSection("shorts")}
       />
-      {loading.shorts && homeFeed.shorts.length === 0 ? (
+      {loading.shorts && browseContent.shorts.length === 0 ? (
         <SkeletonLoader type="shorts" count={20} />
       ) : error.shorts ? (
         <div className="error-message">{error.shorts}</div>
       ) : (
         <ShortsGrid
-          shorts={homeFeed.shorts}
+          shorts={browseContent.shorts}
           onVideoClick={handleVideoClick}
           onChannelClick={handleChannelClick}
           loading={loading.shorts}
@@ -605,37 +533,79 @@ const MintZaHome = () => {
       )}
       <div ref={shortsRef} className="scroll-trigger" />
     </section>
-  ), [homeFeed.shorts, loading.shorts, error.shorts, handleVideoClick, handleChannelClick]);
+  ), [browseContent.shorts, loading.shorts, error.shorts, handleVideoClick, handleChannelClick]);
   
-  const SubscriptionsSection = useMemo(() => {
-    if (!isAuthenticated) return null;
-    
-    return (
-      <section className="content-section">
-        <SectionHeader 
-          title="From your subscriptions" 
-          onRefresh={() => handleRefreshSection("subscriptionsFeed")}
+  const ProfilesSection = useMemo(() => (
+    <section className="content-section">
+      <SectionHeader 
+        title="Profiles" 
+        onRefresh={() => handleRefreshSection("profiles")}
+      />
+      {loading.profiles && browseContent.profiles.length === 0 ? (
+        <SkeletonLoader type="profile" count={20} />
+      ) : error.profiles ? (
+        <div className="error-message">{error.profiles}</div>
+      ) : (
+        <div className="profiles-grid">
+          {browseContent.profiles.map(profile => (
+            <ProfileCard
+              key={profile.id}
+              profile={profile}
+              onClick={() => handleProfileClick(profile)}
+            />
+          ))}
+        </div>
+      )}
+      <div ref={profilesRef} className="scroll-trigger" />
+    </section>
+  ), [browseContent.profiles, loading.profiles, error.profiles, handleProfileClick]);
+  
+  const LivestreamsSection = useMemo(() => (
+    <section className="content-section">
+      <SectionHeader 
+        title="Live Streams" 
+        onRefresh={() => handleRefreshSection("livestreams")}
+      />
+      {loading.livestreams && browseContent.livestreams.length === 0 ? (
+        <SkeletonLoader type="grid" count={20} />
+      ) : error.livestreams ? (
+        <div className="error-message">{error.livestreams}</div>
+      ) : (
+        <VirtualizedGrid
+          videos={browseContent.livestreams}
+          onVideoClick={handleVideoClick}
+          onChannelClick={handleChannelClick}
+          viewMode={viewMode}
+          loading={loading.livestreams}
         />
-        {loading.subscriptionsFeed && homeFeed.subscriptionsFeed.length === 0 ? (
-          <SkeletonLoader type="grid" count={20} />
-        ) : error.subscriptionsFeed ? (
-          <div className="error-message">{error.subscriptionsFeed}</div>
-        ) : (
-          <VirtualizedGrid
-            videos={homeFeed.subscriptionsFeed}
-            onVideoClick={handleVideoClick}
-            onChannelClick={handleChannelClick}
-            viewMode={viewMode}
-            loading={loading.subscriptionsFeed}
-          />
-        )}
-        <div ref={subscriptionsFeedRef} className="scroll-trigger" />
-      </section>
-    );
-  }, [isAuthenticated, homeFeed.subscriptionsFeed, loading.subscriptionsFeed, error.subscriptionsFeed, viewMode, handleVideoClick, handleChannelClick]);
+      )}
+      <div ref={livestreamsRef} className="scroll-trigger" />
+    </section>
+  ), [browseContent.livestreams, loading.livestreams, error.livestreams, viewMode, handleVideoClick, handleChannelClick]);
+  
+  const ShopSection = useMemo(() => (
+    <section className="content-section">
+      <SectionHeader 
+        title="Shop" 
+        onRefresh={() => handleRefreshSection("shopItems")}
+      />
+      {loading.shopItems && browseContent.shopItems.length === 0 ? (
+        <SkeletonLoader type="shop" count={20} />
+      ) : error.shopItems ? (
+        <div className="error-message">{error.shopItems}</div>
+      ) : (
+        <ShopGrid
+          items={browseContent.shopItems}
+          onItemClick={handleShopItemClick}
+          loading={loading.shopItems}
+        />
+      )}
+      <div ref={shopItemsRef} className="scroll-trigger" />
+    </section>
+  ), [browseContent.shopItems, loading.shopItems, error.shopItems, handleShopItemClick]);
   
   return (
-    <div className={`mintza-home ${isDarkMode ? "dark-mode" : ""}`}>
+    <div className={`mintza-browse ${isDarkMode ? "dark-mode" : ""}`}>
       <Header
         searchTerm={searchTerm}
         setSearchTerm={setSearchTerm}
@@ -652,8 +622,8 @@ const MintZaHome = () => {
 
       <div className="main-layout">
         <Sidebar
-          activeSection={activeSection}
-          setActiveSection={setActiveSection}
+          activeSection="browse"
+          setActiveSection={() => {}}
           subscriptions={mockSubscriptions}
           onChannelClick={handleChannelClick}
           isCollapsed={isSidebarCollapsed}
@@ -662,28 +632,191 @@ const MintZaHome = () => {
         />
 
         <main className="main-content">
-          <CategoryPills
-            categories={homeFeed.categories}
-            selectedCategory={selectedCategory}
-            onCategoryChange={handleCategoryChange}
-          />
+          <div className="browse-tabs">
+            <button 
+              className={`tab-button ${activeTab === "all" ? "active" : ""}`}
+              onClick={() => handleTabChange("all")}
+            >
+              All
+            </button>
+            <button 
+              className={`tab-button ${activeTab === "videos" ? "active" : ""}`}
+              onClick={() => handleTabChange("videos")}
+            >
+              Videos
+            </button>
+            <button 
+              className={`tab-button ${activeTab === "shorts" ? "active" : ""}`}
+              onClick={() => handleTabChange("shorts")}
+            >
+              Shorts
+            </button>
+            <button 
+              className={`tab-button ${activeTab === "profiles" ? "active" : ""}`}
+              onClick={() => handleTabChange("profiles")}
+            >
+              Profiles
+            </button>
+            <button 
+              className={`tab-button ${activeTab === "livestreams" ? "active" : ""}`}
+              onClick={() => handleTabChange("livestreams")}
+            >
+              Live Streams
+            </button>
+            <button 
+              className={`tab-button ${activeTab === "shop" ? "active" : ""}`}
+              onClick={() => handleTabChange("shop")}
+            >
+              Shop
+            </button>
+          </div>
+          
+          <div className="browse-controls">
+            <CategoryPills
+              categories={browseContent.categories}
+              selectedCategory={selectedCategory}
+              onCategoryChange={handleCategoryChange}
+            />
+            
+            <div className="filter-controls">
+              <button 
+                className="filter-toggle-button"
+                onClick={() => setShowFilters(!showFilters)}
+              >
+                Filters {showFilters ? "▲" : "▼"}
+              </button>
+              
+              <div className={`filter-panel ${showFilters ? "show" : ""}`}>
+                <div className="filter-group">
+                  <label>Sort by:</label>
+                  <select 
+                    value={sortBy} 
+                    onChange={(e) => handleFilterChange("sortBy", e.target.value)}
+                  >
+                    <option value="relevance">Relevance</option>
+                    <option value="date">Upload date</option>
+                    <option value="viewCount">View count</option>
+                    <option value="rating">Rating</option>
+                  </select>
+                </div>
+                
+                <div className="filter-group">
+                  <label>Duration:</label>
+                  <select 
+                    value={durationFilter} 
+                    onChange={(e) => handleFilterChange("duration", e.target.value)}
+                  >
+                    <option value="any">Any duration</option>
+                    <option value="short">Under 4 minutes</option>
+                    <option value="medium">4-20 minutes</option>
+                    <option value="long">Over 20 minutes</option>
+                  </select>
+                </div>
+                
+                <div className="filter-group">
+                  <label>Upload date:</label>
+                  <select 
+                    value={uploadDateFilter} 
+                    onChange={(e) => handleFilterChange("uploadDate", e.target.value)}
+                  >
+                    <option value="any">Any time</option>
+                    <option value="today">Today</option>
+                    <option value="week">This week</option>
+                    <option value="month">This month</option>
+                    <option value="year">This year</option>
+                  </select>
+                </div>
+                
+                {activeTab === "shop" && (
+                  <div className="filter-group">
+                    <label>Price range:</label>
+                    <div className="price-range-inputs">
+                      <input 
+                        type="number" 
+                        min="0" 
+                        max="100" 
+                        value={priceRange.min} 
+                        onChange={(e) => handleFilterChange("priceRange", { ...priceRange, min: e.target.value })}
+                      />
+                      <span>-</span>
+                      <input 
+                        type="number" 
+                        min="0" 
+                        max="100" 
+                        value={priceRange.max} 
+                        onChange={(e) => handleFilterChange("priceRange", { ...priceRange, max: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                )}
+                
+                <div className="filter-group">
+                  <label>Features:</label>
+                  <div className="checkbox-group">
+                    <label>
+                      <input 
+                        type="checkbox" 
+                        checked={selectedFeatures.includes("4K")}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            handleFilterChange("features", [...selectedFeatures, "4K"]);
+                          } else {
+                            handleFilterChange("features", selectedFeatures.filter(f => f !== "4K"));
+                          }
+                        }}
+                      />
+                      4K
+                    </label>
+                    <label>
+                      <input 
+                        type="checkbox" 
+                        checked={selectedFeatures.includes("HDR")}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            handleFilterChange("features", [...selectedFeatures, "HDR"]);
+                          } else {
+                            handleFilterChange("features", selectedFeatures.filter(f => f !== "HDR"));
+                          }
+                        }}
+                      />
+                      HDR
+                    </label>
+                    <label>
+                      <input 
+                        type="checkbox" 
+                        checked={selectedFeatures.includes("CC")}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            handleFilterChange("features", [...selectedFeatures, "CC"]);
+                          } else {
+                            handleFilterChange("features", selectedFeatures.filter(f => f !== "CC"));
+                          }
+                        }}
+                      />
+                      Closed captions
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
           
           <div className="content-container">
-            {activeSection === "home" && (
+            {activeTab === "all" && (
               <>
-                {RecommendedSection}
-                {TrendingSection}
-                {NewVideosSection}
+                {VideosSection}
                 {ShortsSection}
-                {LiveStreamsSection}
-                {SubscriptionsSection}
+                {ProfilesSection}
+                {LivestreamsSection}
+                {ShopSection}
               </>
             )}
             
-            {activeSection === "trending" && TrendingSection}
-            {activeSection === "shorts" && ShortsSection}
-            {activeSection === "live" && LiveStreamsSection}
-            {activeSection === "subscriptions" && SubscriptionsSection}
+            {activeTab === "videos" && VideosSection}
+            {activeTab === "shorts" && ShortsSection}
+            {activeTab === "profiles" && ProfilesSection}
+            {activeTab === "livestreams" && LivestreamsSection}
+            {activeTab === "shop" && ShopSection}
           </div>
         </main>
       </div>
@@ -701,4 +834,4 @@ const MintZaHome = () => {
   );
 };
 
-export default MintZaHome;
+export default MintZaBrowse;
