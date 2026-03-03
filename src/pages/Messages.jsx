@@ -16,7 +16,7 @@ import {
   ChevronLeft, ChevronRight, Upload, Cloud, Wifi, WifiOff, Check, CheckCheck,
   Flame, Sparkles, Plus, MapPin, MessageCircle, Home, Compass, Tv, Radio,
   Bookmark, User, Square, ShoppingBag, Pin, AlertCircle, Ban, Flag,
-  FlipCamera, VideoOff, VideoOn, MicOff, MicOn, Minimize2, Link2, ExternalLink
+  FlipCamera, VideoOff, VideoOn, MicOff, Mic, Minimize2, Link2, ExternalLink
 } from "lucide-react";
 
 // API Functions
