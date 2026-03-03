@@ -1,717 +1,764 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+// contexts/CallOverlayContext.tsx
+import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import {
-  Home,
-  Explore,
-  Subscriptions,
-  Library,
-  History,
-  Video,
-  Clock,
-  ThumbsUp,
-  Bell,
-  MessageSquare,
-  User,
-  Settings,
-  Flag,
-  HelpCircle,
-  Send,
-  MoreVert,
-  X,
-  Menu,
-  Mic,
-  VideoCall,
-  Podcast,
-  TrendingUp,
-  ShoppingBag,
-  Music,
-  Film,
-  GamingConsoleIcon,
-  Newspaper,
-  Trophy,
-  Lightbulb,
-  Shirt,
-  Fitness,
-  Palette,
-  CookingPot,
-  Heart,
-  Share2,
-  Download,
-  PlaylistAdd,
-  WatchLater,
-  CheckCircle,
-  Eye,
-  Calendar,
-  ChevronDown,
-  ChevronRight,
-  Search,
-  FilterList,
-  Close,
-  ThumbUpOffAlt,
-  ThumbDownOffAlt,
-  BellOff,
-  Volume2,
-  VolumeX,
-  Maximize2,
-  SkipBack,
-  SkipForward,
-  Repeat,
-  Shuffle,
-  PictureInPicture,
-  Subtitles,
-  Cpu
+  Phone, PhoneOff, Mic, MicOff, Video, VideoOff, Monitor, MonitorOff, 
+  MessageSquare, Users, Settings, Volume2, VolumeX, Maximize2, 
+  PictureInPicture, ScreenShare, X, ChevronDown, Search, FilterList,
+  Bell, ShoppingBag, PlayCircle, Radio, User, Send, MoreVertical,
+  Heart, Share2, Download, History, Clock, TrendingUp, Home,
+  UserPlus, UserCheck, Ban, Crown, Star, Gift, CreditCard
 } from 'lucide-react';
 
-// Video Modal Component
-const VideoModal = ({ video, isOpen, onClose }) => {
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [volume, setVolume] = useState(1);
+// Types
+interface CallParticipant {
+  id: string;
+  name: string;
+  avatar?: string;
+  isMuted?: boolean;
+  isVideoOff?: boolean;
+  isScreenSharing?: boolean;
+  isHost?: boolean;
+  role?: 'host' | 'moderator' | 'speaker' | 'audience';
+}
+
+interface CallData {
+  id: string;
+  title: string;
+  type: 'video' | 'voice' | 'webinar' | 'livestream';
+  host: string;
+  participants: CallParticipant[];
+  startTime: Date;
+  duration?: number;
+  isRecording?: boolean;
+  isLive?: boolean;
+  viewerCount?: number;
+  settings: {
+    allowScreenShare: boolean;
+    allowRecording: boolean;
+    waitingRoom: boolean;
+    maxParticipants?: number;
+  };
+}
+
+interface CallHistory {
+  id: string;
+  title: string;
+  type: 'video' | 'voice' | 'webinar' | 'livestream';
+  date: Date;
+  duration: number;
+  participants: number;
+}
+
+interface Notification {
+  id: string;
+  type: 'message' | 'like' | 'comment' | 'subscribe' | 'live' | 'mention';
+  title: string;
+  message: string;
+  user: {
+    name: string;
+    avatar?: string;
+  };
+  timestamp: Date;
+  read: boolean;
+}
+
+interface Message {
+  id: string;
+  sender: {
+    id: string;
+    name: string;
+    avatar?: string;
+  };
+  content: string;
+  timestamp: Date;
+  type: 'text' | 'image' | 'file' | 'call';
+}
+
+interface Short {
+  id: string;
+  title: string;
+  thumbnailUrl: string;
+  videoUrl: string;
+  duration: string;
+  views: number;
+  creator: {
+    name: string;
+    avatar?: string;
+  };
+  likes: number;
+  comments: number;
+  createdAt: Date;
+}
+
+interface Product {
+  id: string;
+  name: string;
+  price: number;
+  imageUrl: string;
+  category: string;
+  rating: number;
+  reviews: number;
+  creator: string;
+}
+
+// Context
+interface CallOverlayContextType {
+  // Call State
+  callData: CallData | null;
+  activeCall: boolean;
+  incomingCall: CallData | null;
+  callHistory: CallHistory[];
+  participants: CallParticipant[];
+  isHost: boolean;
+  isMuted: boolean;
+  isVideoOff: boolean;
+  isScreenSharing: boolean;
+  isRecording: boolean;
+  callDuration: number;
+  
+  // UI State
+  minimized: boolean;
+  position: { x: number; y: number };
+  sidebarOpen: boolean;
+  activeSection: 'home' | 'shorts' | 'livestreams' | 'shop' | 'messages' | 'notifications' | 'profile';
+  
+  // Content State
+  shorts: Short[];
+  livestreams: CallData[];
+  products: Product[];
+  notifications: Notification[];
+  messages: Message[];
+  unreadNotifications: number;
+  unreadMessages: number;
+  
+  // Search & Filter
+  searchTerm: string;
+  searchFilters: {
+    category: string;
+    dateRange: string;
+    duration: string;
+    quality: string;
+  };
+  
+  // Call Actions
+  startCall: (type: 'video' | 'voice' | 'webinar' | 'livestream', title: string) => void;
+  endCall: () => void;
+  acceptIncomingCall: () => void;
+  declineIncomingCall: () => void;
+  toggleMute: () => void;
+  toggleVideo: () => void;
+  toggleScreenShare: () => void;
+  toggleRecording: () => void;
+  addParticipant: (participantId: string, participantName: string) => void;
+  removeParticipant: (participantId: string) => void;
+  muteParticipant: (participantId: string) => void;
+  toggleHost: () => void;
+  
+  // UI Actions
+  toggleMinimize: () => void;
+  moveCall: (x: number, y: number) => void;
+  toggleSidebar: () => void;
+  setActiveSection: (section: string) => void;
+  
+  // Content Actions
+  likeShort: (shortId: string) => void;
+  commentOnShort: (shortId: string, comment: string) => void;
+  purchaseProduct: (productId: string) => void;
+  sendMessage: (message: string, recipientId?: string) => void;
+  markNotificationAsRead: (notificationId: string) => void;
+  
+  // Search Actions
+  setSearchTerm: (term: string) => void;
+  updateSearchFilters: (filters: any) => void;
+  performSearch: () => void;
+}
+
+const CallOverlayContext = createContext<CallOverlayContextType | null>(null);
+
+// Provider Component
+export const CallOverlayProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // Call State
+  const [callData, setCallData] = useState<CallData | null>(null);
+  const [activeCall, setActiveCall] = useState(false);
+  const [incomingCall, setIncomingCall] = useState<CallData | null>(null);
+  const [callHistory, setCallHistory] = useState<CallHistory[]>([]);
+  const [participants, setParticipants] = useState<CallParticipant[]>([]);
+  const [isHost, setIsHost] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [showVolumeSlider, setShowVolumeSlider] = useState(false);
-  const [playbackRate, setPlaybackRate] = useState(1);
-  const [showCaptions, setShowCaptions] = useState(false);
-  const [videoQuality, setVideoQuality] = useState('auto');
-  const [relatedVideos, setRelatedVideos] = useState([]);
-  const [comments, setComments] = useState([]);
-  const [newComment, setNewComment] = useState('');
-  const videoRef = useRef(null);
-  const progressBarRef = useRef(null);
-  const navigate = useNavigate();
-
+  const [isVideoOff, setIsVideoOff] = useState(false);
+  const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [callDuration, setCallDuration] = useState(0);
+  
+  // UI State
+  const [minimized, setMinimized] = useState(false);
+  const [position, setPosition] = useState({ x: 100, y: 100 });
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [activeSection, setActiveSection] = useState<'home' | 'shorts' | 'livestreams' | 'shop' | 'messages' | 'notifications' | 'profile'>('home');
+  
+  // Content State
+  const [shorts, setShorts] = useState<Short[]>([]);
+  const [livestreams, setLivestreams] = useState<CallData[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(0);
+  
+  // Search State
+  const [searchTerm, setSearchTerm] = useState('');
+  const [searchFilters, setSearchFilters] = useState({
+    category: 'all',
+    dateRange: 'all',
+    duration: 'all',
+    quality: 'all'
+  });
+  
+  // Refs
+  const callTimerRef = useRef<NodeJS.Timeout | null>(null);
+  
+  // Effects
   useEffect(() => {
-    if (video && isOpen) {
-      // Fetch related videos
-      fetchRelatedVideos();
-      // Fetch comments
-      fetchComments();
-    }
-  }, [video, isOpen]);
-
-  const fetchRelatedVideos = async () => {
-    try {
-      const res = await fetch(`/api/videos/${video.id}/related`);
-      const data = await res.json();
-      setRelatedVideos(data);
-    } catch (error) {
-      console.error('Failed to fetch related videos:', error);
-    }
-  };
-
-  const fetchComments = async () => {
-    try {
-      const res = await fetch(`/api/videos/${video.id}/comments`);
-      const data = await res.json();
-      setComments(data);
-    } catch (error) {
-      console.error('Failed to fetch comments:', error);
-    }
-  };
-
-  const handlePlayPause = () => {
-    if (videoRef.current) {
-      if (isPlaying) {
-        videoRef.current.pause();
-      } else {
-        videoRef.current.play();
+    if (activeCall) {
+      callTimerRef.current = setInterval(() => {
+        setCallDuration(prev => prev + 1);
+      }, 1000);
+    } else {
+      if (callTimerRef.current) {
+        clearInterval(callTimerRef.current);
+        callTimerRef.current = null;
       }
-      setIsPlaying(!isPlaying);
+      setCallDuration(0);
     }
-  };
-
-  const handleTimeUpdate = () => {
-    if (videoRef.current) {
-      setCurrentTime(videoRef.current.currentTime);
-    }
-  };
-
-  const handleLoadedMetadata = () => {
-    if (videoRef.current) {
-      setDuration(videoRef.current.duration);
-    }
-  };
-
-  const handleSeek = (e) => {
-    if (videoRef.current) {
-      const rect = progressBarRef.current.getBoundingClientRect();
-      const pos = (e.clientX - rect.left) / rect.width;
-      videoRef.current.currentTime = pos * duration;
-      setCurrentTime(pos * duration);
-    }
-  };
-
-  const handleVolumeChange = (e) => {
-    const newVolume = parseFloat(e.target.value);
-    setVolume(newVolume);
-    if (videoRef.current) {
-      videoRef.current.volume = newVolume;
-    }
-  };
-
-  const handleMuteToggle = () => {
-    if (videoRef.current) {
-      videoRef.current.muted = !isMuted;
-      setIsMuted(!isMuted);
-    }
-  };
-
-  const handlePlaybackRateChange = (rate) => {
-    setPlaybackRate(rate);
-    if (videoRef.current) {
-      videoRef.current.playbackRate = rate;
-    }
-  };
-
-  const handleLike = async () => {
+    
+    return () => {
+      if (callTimerRef.current) {
+        clearInterval(callTimerRef.current);
+      }
+    };
+  }, [activeCall]);
+  
+  // Load initial data
+  useEffect(() => {
+    loadShorts();
+    loadLivestreams();
+    loadProducts();
+    loadNotifications();
+    loadMessages();
+  }, []);
+  
+  // Data loading functions
+  const loadShorts = async () => {
     try {
-      await fetch(`/api/videos/${video.id}/like`, { method: 'POST' });
-      // Update UI to reflect like
+      const res = await fetch('/api/shorts');
+      const data = await res.json();
+      setShorts(data);
     } catch (error) {
-      console.error('Failed to like video:', error);
+      console.error('Failed to load shorts:', error);
     }
   };
-
-  const handleSubscribe = async () => {
+  
+  const loadLivestreams = async () => {
     try {
-      await fetch(`/api/users/${video.channel.id}/subscribe`, { method: 'POST' });
-      // Update UI to reflect subscription
+      const res = await fetch('/api/livestreams');
+      const data = await res.json();
+      setLivestreams(data);
     } catch (error) {
-      console.error('Failed to subscribe:', error);
+      console.error('Failed to load livestreams:', error);
     }
   };
-
-  const handleCommentSubmit = async () => {
-    if (!newComment.trim()) return;
-    
+  
+  const loadProducts = async () => {
     try {
-      const res = await fetch(`/api/videos/${video.id}/comments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: newComment })
-      });
-      const comment = await res.json();
-      setComments(prev => [comment, ...prev]);
-      setNewComment('');
+      const res = await fetch('/api/shop/products');
+      const data = await res.json();
+      setProducts(data);
     } catch (error) {
-      console.error('Failed to post comment:', error);
+      console.error('Failed to load products:', error);
     }
   };
-
-  const formatTime = (seconds) => {
-    const date = new Date(seconds * 1000);
-    const hh = date.getUTCHours();
-    const mm = date.getUTCMinutes();
-    const ss = date.getUTCSeconds().toString().padStart(2, '0');
-    if (hh) {
-      return `${hh}:${mm.toString().padStart(2, '0')}:${ss}`;
+  
+  const loadNotifications = async () => {
+    try {
+      const res = await fetch('/api/notifications');
+      const data = await res.json();
+      setNotifications(data);
+      setUnreadNotifications(data.filter((n: Notification) => !n.read).length);
+    } catch (error) {
+      console.error('Failed to load notifications:', error);
     }
-    return `${mm}:${ss}`;
   };
-
-  const formatViewCount = (count) => {
-    if (count >= 1000000) {
-      return `${(count / 1000000).toFixed(1)}M views`;
-    } else if (count >= 1000) {
-      return `${(count / 1000).toFixed(1)}K views`;
+  
+  const loadMessages = async () => {
+    try {
+      const res = await fetch('/api/messages');
+      const data = await res.json();
+      setMessages(data);
+      setUnreadMessages(data.filter((m: Message) => !m.read).length);
+    } catch (error) {
+      console.error('Failed to load messages:', error);
     }
-    return `${count} views`;
   };
-
-  const formatTimeAgo = (dateString) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const seconds = Math.floor((now - date) / 1000);
+  
+  // Call Actions
+  const startCall = useCallback((type: 'video' | 'voice' | 'webinar' | 'livestream', title: string) => {
+    const newCall: CallData = {
+      id: `call-${Date.now()}`,
+      title,
+      type,
+      host: 'current-user',
+      participants: [],
+      startTime: new Date(),
+      settings: {
+        allowScreenShare: type !== 'voice',
+        allowRecording: type === 'webinar' || type === 'livestream',
+        waitingRoom: type === 'webinar',
+        maxParticipants: type === 'voice' ? 50 : type === 'video' ? 25 : 1000
+      }
+    };
     
-    let interval = seconds / 31536000;
-    if (interval > 1) return `${Math.floor(interval)} years ago`;
+    setCallData(newCall);
+    setActiveCall(true);
+    setIsHost(true);
     
-    interval = seconds / 2592000;
-    if (interval > 1) return `${Math.floor(interval)} months ago`;
+    // Add to call history
+    const historyEntry: CallHistory = {
+      id: newCall.id,
+      title,
+      type,
+      date: new Date(),
+      duration: 0,
+      participants: 1
+    };
+    setCallHistory(prev => [historyEntry, ...prev]);
+  }, []);
+  
+  const endCall = useCallback(() => {
+    if (callData) {
+      // Update call history with duration
+      setCallHistory(prev => prev.map(call => 
+        call.id === callData.id 
+          ? { ...call, duration: callDuration, participants: participants.length }
+          : call
+      ));
+    }
     
-    interval = seconds / 86400;
-    if (interval > 1) return `${Math.floor(interval)} days ago`;
+    setCallData(null);
+    setActiveCall(false);
+    setParticipants([]);
+    setIsHost(false);
+    setIsMuted(false);
+    setIsVideoOff(false);
+    setIsScreenSharing(false);
+    setIsRecording(false);
+  }, [callData, callDuration, participants]);
+  
+  const acceptIncomingCall = useCallback(() => {
+    if (incomingCall) {
+      setCallData(incomingCall);
+      setActiveCall(true);
+      setIncomingCall(null);
+      setIsHost(false);
+    }
+  }, [incomingCall]);
+  
+  const declineIncomingCall = useCallback(() => {
+    setIncomingCall(null);
+  }, []);
+  
+  const toggleMute = useCallback(() => {
+    setIsMuted(prev => !prev);
+  }, []);
+  
+  const toggleVideo = useCallback(() => {
+    setIsVideoOff(prev => !prev);
+  }, []);
+  
+  const toggleScreenShare = useCallback(() => {
+    setIsScreenSharing(prev => !prev);
+  }, []);
+  
+  const toggleRecording = useCallback(() => {
+    setIsRecording(prev => !prev);
+  }, []);
+  
+  const addParticipant = useCallback((participantId: string, participantName: string) => {
+    const newParticipant: CallParticipant = {
+      id: participantId,
+      name: participantName,
+      role: isHost ? 'audience' : 'speaker'
+    };
     
-    interval = seconds / 3600;
-    if (interval > 1) return `${Math.floor(interval)} hours ago`;
+    setParticipants(prev => [...prev, newParticipant]);
     
-    interval = seconds / 60;
-    if (interval > 1) return `${Math.floor(interval)} minutes ago`;
+    if (callData) {
+      setCallData(prev => prev ? {
+        ...prev,
+        participants: [...prev.participants, newParticipant]
+      } : null);
+    }
+  }, [isHost, callData]);
+  
+  const removeParticipant = useCallback((participantId: string) => {
+    setParticipants(prev => prev.filter(p => p.id !== participantId));
     
-    return 'Just now';
+    if (callData) {
+      setCallData(prev => prev ? {
+        ...prev,
+        participants: prev.participants.filter(p => p.id !== participantId)
+      } : null);
+    }
+  }, [callData]);
+  
+  const muteParticipant = useCallback((participantId: string) => {
+    setParticipants(prev => prev.map(p => 
+      p.id === participantId ? { ...p, isMuted: !p.isMuted } : p
+    ));
+  }, []);
+  
+  const toggleHost = useCallback(() => {
+    setIsHost(prev => !prev);
+  }, []);
+  
+  // UI Actions
+  const toggleMinimize = useCallback(() => {
+    setMinimized(prev => !prev);
+  }, []);
+  
+  const moveCall = useCallback((x: number, y: number) => {
+    setPosition({ x, y });
+  }, []);
+  
+  const toggleSidebar = useCallback(() => {
+    setSidebarOpen(prev => !prev);
+  }, []);
+  
+  // Content Actions
+  const likeShort = useCallback((shortId: string) => {
+    setShorts(prev => prev.map(short => 
+      short.id === shortId 
+        ? { ...short, likes: short.likes + 1 }
+        : short
+    ));
+  }, []);
+  
+  const commentOnShort = useCallback((shortId: string, comment: string) => {
+    // Implementation for commenting on shorts
+    console.log(`Comment "${comment}" on short ${shortId}`);
+  }, []);
+  
+  const purchaseProduct = useCallback((productId: string) => {
+    // Implementation for purchasing products
+    console.log(`Purchase product ${productId}`);
+  }, []);
+  
+  const sendMessage = useCallback((message: string, recipientId?: string) => {
+    const newMessage: Message = {
+      id: `msg-${Date.now()}`,
+      sender: {
+        id: 'current-user',
+        name: 'You'
+      },
+      content: message,
+      timestamp: new Date(),
+      type: 'text'
+    };
+    
+    setMessages(prev => [newMessage, ...prev]);
+    setUnreadMessages(prev => prev + 1);
+  }, []);
+  
+  const markNotificationAsRead = useCallback((notificationId: string) => {
+    setNotifications(prev => prev.map(n => 
+      n.id === notificationId ? { ...n, read: true } : n
+    ));
+    setUnreadNotifications(prev => Math.max(0, prev - 1));
+  }, []);
+  
+  // Search Actions
+  const updateSearchFilters = useCallback((filters: any) => {
+    setSearchFilters(prev => ({ ...prev, ...filters }));
+  }, []);
+  
+  const performSearch = useCallback(() => {
+    console.log(`Searching for "${searchTerm}" with filters:`, searchFilters);
+    // Implementation for search
+  }, [searchTerm, searchFilters]);
+  
+  const value: CallOverlayContextType = {
+    // Call State
+    callData,
+    activeCall,
+    incomingCall,
+    callHistory,
+    participants,
+    isHost,
+    isMuted,
+    isVideoOff,
+    isScreenSharing,
+    isRecording,
+    callDuration,
+    
+    // UI State
+    minimized,
+    position,
+    sidebarOpen,
+    activeSection,
+    
+    // Content State
+    shorts,
+    livestreams,
+    products,
+    notifications,
+    messages,
+    unreadNotifications,
+    unreadMessages,
+    
+    // Search & Filter
+    searchTerm,
+    searchFilters,
+    
+    // Call Actions
+    startCall,
+    endCall,
+    acceptIncomingCall,
+    declineIncomingCall,
+    toggleMute,
+    toggleVideo,
+    toggleScreenShare,
+    toggleRecording,
+    addParticipant,
+    removeParticipant,
+    muteParticipant,
+    toggleHost,
+    
+    // UI Actions
+    toggleMinimize,
+    moveCall,
+    toggleSidebar,
+    setActiveSection,
+    
+    // Content Actions
+    likeShort,
+    commentOnShort,
+    purchaseProduct,
+    sendMessage,
+    markNotificationAsRead,
+    
+    // Search Actions
+    setSearchTerm,
+    updateSearchFilters,
+    performSearch
   };
-
-  if (!isOpen || !video) return null;
-
+  
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-90 z-50 flex flex-col">
-      <div className="flex flex-1 overflow-hidden">
-        {/* Main Video Player */}
-        <div className="flex-1 flex flex-col bg-black">
-          <div className="relative flex-1">
-            <video
-              ref={videoRef}
-              src={video.videoUrl}
-              className="w-full h-full"
-              onTimeUpdate={handleTimeUpdate}
-              onLoadedMetadata={handleLoadedMetadata}
-              onClick={handlePlayPause}
-            />
-            
-            {/* Video Controls Overlay */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-0 hover:opacity-100 transition-opacity duration-300">
-              <div className="absolute bottom-0 left-0 right-0 p-4">
-                {/* Progress Bar */}
-                <div 
-                  ref={progressBarRef}
-                  className="relative h-1 bg-gray-600 rounded-full mb-4 cursor-pointer"
-                  onClick={handleSeek}
-                >
-                  <div 
-                    className="h-full bg-red-600 rounded-full"
-                    style={{ width: `${(currentTime / duration) * 100}%` }}
-                  />
-                </div>
-                
-                {/* Controls */}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <button
-                      onClick={handlePlayPause}
-                      className="text-white hover:text-gray-300"
-                    >
-                      {isPlaying ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6" />}
-                    </button>
-                    
-                    <button className="text-white hover:text-gray-300">
-                      <SkipBack className="w-5 h-5" />
-                    </button>
-                    
-                    <button className="text-white hover:text-gray-300">
-                      <SkipForward className="w-5 h-5" />
-                    </button>
-                    
-                    <div className="flex items-center gap-2 relative">
-                      <button
-                        onClick={handleMuteToggle}
-                        onMouseEnter={() => setShowVolumeSlider(true)}
-                        className="text-white hover:text-gray-300"
-                      >
-                        {isMuted || volume === 0 ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
-                      </button>
-                      
-                      {showVolumeSlider && (
-                        <div 
-                          className="absolute bottom-8 left-0 bg-gray-800 p-2 rounded"
-                          onMouseLeave={() => setShowVolumeSlider(false)}
-                        >
-                          <input
-                            type="range"
-                            min="0"
-                            max="1"
-                            step="0.1"
-                            value={volume}
-                            onChange={handleVolumeChange}
-                            className="w-24"
-                          />
-                        </div>
-                      )}
-                    </div>
-                    
-                    <span className="text-white text-sm">
-                      {formatTime(currentTime)} / {formatTime(duration)}
-                    </span>
-                  </div>
-                  
-                  <div className="flex items-center gap-3">
-                    <button className="text-white hover:text-gray-300">
-                      <Settings className="w-5 h-5" />
-                    </button>
-                    
-                    <button
-                      onClick={() => setShowCaptions(!showCaptions)}
-                      className={`text-white hover:text-gray-300 ${showCaptions ? 'text-blue-400' : ''}`}
-                    >
-                      <Subtitles className="w-5 h-5" />
-                    </button>
-                    
-                    <div className="relative">
-                      <button className="text-white hover:text-gray-300 flex items-center gap-1">
-                        <span className="text-sm">{videoQuality}</span>
-                        <ChevronDown className="w-4 h-4" />
-                      </button>
-                    </div>
-                    
-                    <button className="text-white hover:text-gray-300">
-                      <PictureInPicture className="w-5 h-5" />
-                    </button>
-                    
-                    <button className="text-white hover:text-gray-300">
-                      <Maximize2 className="w-5 h-5" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            
-            {/* Close Button */}
-            <button
-              onClick={onClose}
-              className="absolute top-4 right-4 text-white bg-black bg-opacity-50 rounded-full p-2 hover:bg-opacity-70"
-            >
-              <X className="w-6 h-6" />
-            </button>
-          </div>
-        </div>
-        
-        {/* Video Info and Comments */}
-        <div className="w-full md:w-1/3 bg-white text-black overflow-y-auto">
-          <div className="p-4">
-            <h1 className="text-xl font-bold mb-2">{video.title}</h1>
-            
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-sm text-gray-600">
-                {formatViewCount(video.views)} • {formatTimeAgo(video.publishedAt)}
-              </span>
-              
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handleLike}
-                  className="flex items-center gap-1 text-sm hover:bg-gray-100 p-2 rounded"
-                >
-                  <ThumbsUp className="w-5 h-5" />
-                  <span>{video.likes || 0}</span>
-                </button>
-                
-                <button className="flex items-center gap-1 text-sm hover:bg-gray-100 p-2 rounded">
-                  <ThumbDownOffAlt className="w-5 h-5" />
-                </button>
-                
-                <button className="flex items-center gap-1 text-sm hover:bg-gray-100 p-2 rounded">
-                  <Share2 className="w-5 h-5" />
-                  <span>Share</span>
-                </button>
-                
-                <button className="flex items-center gap-1 text-sm hover:bg-gray-100 p-2 rounded">
-                  <Download className="w-5 h-5" />
-                </button>
-                
-                <button className="flex items-center gap-1 text-sm hover:bg-gray-100 p-2 rounded">
-                  <WatchLater className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-            
-            {/* Channel Info */}
-            <div className="flex items-center justify-between mb-4 p-3 bg-gray-100 rounded-lg">
-              <div className="flex items-center gap-3">
-                <img
-                  src={video.channel.avatarUrl || '/default-avatar.png'}
-                  alt={video.channel.name}
-                  className="w-10 h-10 rounded-full"
-                />
-                <div>
-                  <h3 
-                    className="font-medium cursor-pointer hover:text-blue-600"
-                    onClick={() => navigate(`/profile/${video.channel.id}`)}
-                  >
-                    {video.channel.name}
-                  </h3>
-                  <span className="text-sm text-gray-600">
-                    {video.channel.subscribers || 0} subscribers
-                  </span>
-                </div>
-              </div>
-              
-              <button
-                onClick={handleSubscribe}
-                className="bg-red-600 text-white px-4 py-2 rounded-full hover:bg-red-700"
-              >
-                Subscribe
-              </button>
-            </div>
-            
-            {/* Description */}
-            <div className="mb-4">
-              <div className="text-sm whitespace-pre-wrap">
-                {video.description}
-              </div>
-            </div>
-            
-            {/* Comments */}
-            <div className="border-t pt-4">
-              <h2 className="text-lg font-semibold mb-4">
-                {comments.length} Comments
-              </h2>
-              
-              <div className="flex gap-3 mb-4">
-                <img
-                  src="/current-user-avatar.png"
-                  alt="You"
-                  className="w-10 h-10 rounded-full"
-                />
-                <div className="flex-1">
-                  <input
-                    type="text"
-                    placeholder="Add a comment..."
-                    value={newComment}
-                    onChange={(e) => setNewComment(e.target.value)}
-                    className="w-full border-b border-gray-300 pb-1 focus:border-blue-500 outline-none"
-                  />
-                </div>
-                <button
-                  onClick={handleCommentSubmit}
-                  disabled={!newComment.trim()}
-                  className="text-blue-600 hover:text-blue-700 disabled:text-gray-400"
-                >
-                  <Send className="w-5 h-5" />
-                </button>
-              </div>
-              
-              <div className="space-y-4">
-                {comments.map(comment => (
-                  <div key={comment.id} className="flex gap-3">
-                    <img
-                      src={comment.user.avatarUrl || '/default-avatar.png'}
-                      alt={comment.user.name}
-                      className="w-10 h-10 rounded-full"
-                    />
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <h4 
-                          className="font-medium cursor-pointer hover:text-blue-600"
-                          onClick={() => navigate(`/profile/${comment.user.id}`)}
-                        >
-                          {comment.user.name}
-                        </h4>
-                        <span className="text-sm text-gray-600">
-                          {formatTimeAgo(comment.createdAt)}
-                        </span>
-                      </div>
-                      <p className="text-sm mt-1">{comment.text}</p>
-                      <div className="flex items-center gap-4 mt-2">
-                        <button className="flex items-center gap-1 text-sm text-gray-600 hover:text-gray-800">
-                          <ThumbsUp className="w-4 h-4" />
-                          <span>{comment.likes || 0}</span>
-                        </button>
-                        <button className="text-sm text-gray-600 hover:text-gray-800">
-                          Reply
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <CallOverlayContext.Provider value={value}>
+      {children}
+    </CallOverlayContext.Provider>
   );
 };
 
-// Main Browse Component
-const Browse = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedVideo, setSelectedVideo] = useState(null);
-  const [activeCategory, setActiveCategory] = useState('all');
-  const [showSearchSuggestions, setShowSearchSuggestions] = useState(false);
-  const [searchSuggestions, setSearchSuggestions] = useState([]);
-  const searchInputRef = useRef(null);
+// Hook
+export const useCallOverlay = () => {
+  const context = useContext(CallOverlayContext);
+  if (!context) {
+    throw new Error('useCallOverlay must be used within a CallOverlayProvider');
+  }
+  return context;
+};
 
-  // Categories for the sidebar
+// Main Browse Component with YouTube-like Interface
+import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import {
+  Home, PlayCircle, Radio, ShoppingBag, MessageSquare, Bell, User,
+  Search, FilterList, Mic, VideoCall, Settings, TrendingUp,
+  Clock, History, ThumbsUp, Eye, ChevronDown, X, Menu,
+  Heart, Share2, Download, MoreVert, Send, Volume2, VolumeX,
+  Maximize2, PictureInPicture, SkipBack, SkipForward, Play,
+  Pause, Monitor, Users, Crown, Star, Gift, CreditCard,
+  Shirt, Smartphone, Headphones, Gamepad2, BookOpen,
+  Dumbbell, Pizza, Music2, Camera, Palette, Code
+} from 'lucide-react';
+
+const Browse: React.FC = () => {
+  const navigate = useNavigate();
+  const {
+    // Call state
+    callData,
+    activeCall,
+    incomingCall,
+    startCall,
+    endCall,
+    acceptIncomingCall,
+    declineIncomingCall,
+    toggleMute,
+    toggleVideo,
+    isMuted,
+    isVideoOff,
+    callDuration,
+    participants,
+    
+    // UI state
+    sidebarOpen,
+    toggleSidebar,
+    activeSection,
+    setActiveSection,
+    minimized,
+    toggleMinimize,
+    
+    // Content state
+    shorts,
+    livestreams,
+    products,
+    notifications,
+    messages,
+    unreadNotifications,
+    unreadMessages,
+    
+    // Search state
+    searchTerm,
+    setSearchTerm,
+    searchFilters,
+    updateSearchFilters,
+    performSearch,
+    
+    // Content actions
+    likeShort,
+    sendMessage,
+    markNotificationAsRead,
+    purchaseProduct
+  } = useCallOverlay();
+  
+  // Local state
+  const [selectedVideo, setSelectedVideo] = useState(null);
+  const [showSearchSuggestions, setShowSearchSuggestions] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showMessages, setShowMessages] = useState(false);
+  const [messageInput, setMessageInput] = useState('');
+  const searchInputRef = useRef(null);
+  
+  // Categories
   const categories = [
     { id: 'home', name: 'Home', icon: Home },
-    { id: 'trending', name: 'Trending', icon: TrendingUp },
-    { id: 'subscriptions', name: 'Subscriptions', icon: User },
-    { id: 'library', name: 'Library', icon: Library },
-    { id: 'history', name: 'History', icon: History },
-    { id: 'your_videos', name: 'Your videos', icon: Video },
-    { id: 'watch_later', name: 'Watch later', icon: Clock },
-    { id: 'liked_videos', name: 'Liked videos', icon: ThumbsUp },
-    { id: 'shorts', name: 'Shorts', icon: Cpu },
-    { id: 'livestreams', name: 'Live', icon: VideoCall },
-    { id: 'music', name: 'Music', icon: Music },
-    { id: 'gaming', name: 'Gaming', icon: GamingConsoleIcon },
-    { id: 'news', name: 'News', icon: Newspaper },
-    { id: 'sports', name: 'Sports', icon: Trophy },
-    { id: 'learning', name: 'Learning', icon: Lightbulb },
-    { id: 'fashion_beauty', name: 'Fashion & Beauty', icon: Shirt },
-    { id: 'fitness', name: 'Fitness', icon: Fitness },
-    { id: 'cooking', name: 'Cooking', icon: CookingPot },
+    { id: 'shorts', name: 'Shorts', icon: PlayCircle },
+    { id: 'livestreams', name: 'Livestreams', icon: Radio },
+    { id: 'shop', name: 'Shop', icon: ShoppingBag },
+    { id: 'messages', name: 'Messages', icon: MessageSquare },
+    { id: 'notifications', name: 'Notifications', icon: Bell, badge: unreadNotifications },
+    { id: 'profile', name: 'Profile', icon: User },
   ];
-
-  // Content categories for filter
-  const contentCategories = [
-    { id: 'all', name: 'All' },
-    { id: 'music', name: 'Music' },
-    { id: 'gaming', name: 'Gaming' },
-    { id: 'education', name: 'Education' },
-    { id: 'entertainment', name: 'Entertainment' },
-    { id: 'news', name: 'News' },
-    { id: 'sports', name: 'Sports' },
-    { id: 'tech', name: 'Technology' },
-    { id: 'lifestyle', name: 'Lifestyle' },
+  
+  // Shop categories
+  const shopCategories = [
+    { id: 'electronics', name: 'Electronics', icon: Smartphone },
+    { id: 'fashion', name: 'Fashion', icon: Shirt },
+    { id: 'audio', name: 'Audio', icon: Headphones },
+    { id: 'gaming', name: 'Gaming', icon: Gamepad2 },
+    { id: 'books', name: 'Books', icon: BookOpen },
+    { id: 'fitness', name: 'Fitness', icon: Dumbbell },
+    { id: 'food', name: 'Food', icon: Pizza },
+    { id: 'music', name: 'Music', icon: Music2 },
+    { id: 'cameras', name: 'Cameras', icon: Camera },
+    { id: 'art', name: 'Art', icon: Palette },
+    { id: 'software', name: 'Software', icon: Code },
   ];
-
-  // Infinite query for videos
-  const {
-    data,
-    isLoading,
-    error,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-  } = useInfiniteQuery(
-    ['videos', activeCategory, searchTerm],
-    async ({ pageParam = 1 }) => {
-      const params = new URLSearchParams({
-        page: pageParam,
-        limit: 20,
-        ...(activeCategory !== 'all' && { category: activeCategory }),
-        ...(searchTerm && { search: searchTerm }),
-      });
-
-      const res = await fetch(`/api/videos?${params}`);
-      if (!res.ok) throw new Error('Failed to fetch videos');
-
-      return res.json();
-    },
-    {
-      getNextPageParam: (lastPage) =>
-        lastPage?.hasNextPage ? lastPage.page + 1 : undefined,
-    }
-  );
-
-  // Flatten pages to get all videos
-  const videos = data?.pages.flatMap(page => page.videos) || [];
-
-  // Fetch search suggestions when search term changes
-  useEffect(() => {
-    if (searchTerm.trim()) {
-      const fetchSuggestions = async () => {
-        try {
-          const res = await fetch(`/api/search/suggestions?q=${encodeURIComponent(searchTerm)}`);
-          const data = await res.json();
-          setSearchSuggestions(data);
-        } catch (error) {
-          console.error('Failed to fetch search suggestions:', error);
-        }
-      };
-      
-      const debounceTimer = setTimeout(fetchSuggestions, 300);
-      return () => clearTimeout(debounceTimer);
-    } else {
-      setSearchSuggestions([]);
-    }
-  }, [searchTerm]);
-
+  
+  // Format duration
+  const formatDuration = (seconds: number) => {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = seconds % 60;
+    return `${h > 0 ? h + ':' : ''}${m < 10 ? '0' + m : m}:${s < 10 ? '0' + s : s}`;
+  };
+  
   // Format view count
-  const formatViewCount = (count) => {
+  const formatViewCount = (count: number) => {
     if (count >= 1000000) {
-      return `${(count / 1000000).toFixed(1)}M views`;
+      return `${(count / 1000000).toFixed(1)}M`;
     } else if (count >= 1000) {
-      return `${(count / 1000).toFixed(1)}K views`;
+      return `${(count / 1000).toFixed(1)}K`;
     }
-    return `${count} views`;
+    return count.toString();
   };
-
+  
   // Format time ago
-  const formatTimeAgo = (dateString) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const seconds = Math.floor((now - date) / 1000);
-    
+  const formatTimeAgo = (date: Date) => {
+    const seconds = Math.floor((new Date().getTime() - date.getTime()) / 1000);
     let interval = seconds / 31536000;
-    if (interval > 1) return `${Math.floor(interval)} years ago`;
-    
+    if (interval > 1) return `${Math.floor(interval)}y ago`;
     interval = seconds / 2592000;
-    if (interval > 1) return `${Math.floor(interval)} months ago`;
-    
+    if (interval > 1) return `${Math.floor(interval)}mo ago`;
     interval = seconds / 86400;
-    if (interval > 1) return `${Math.floor(interval)} days ago`;
-    
+    if (interval > 1) return `${Math.floor(interval)}d ago`;
     interval = seconds / 3600;
-    if (interval > 1) return `${Math.floor(interval)} hours ago`;
-    
+    if (interval > 1) return `${Math.floor(interval)}h ago`;
     interval = seconds / 60;
-    if (interval > 1) return `${Math.floor(interval)} minutes ago`;
-    
-    return 'Just now';
+    if (interval > 1) return `${Math.floor(interval)}m ago`;
+    return 'just now';
   };
-
-  // Handle search
-  const handleSearch = (e) => {
-    e.preventDefault();
-    setShowSearchSuggestions(false);
-    // Search is already triggered by the infinite query when searchTerm changes
-  };
-
-  // Handle video click
-  const handleVideoClick = (video) => {
-    setSelectedVideo(video);
-  };
-
-  // Handle category click
-  const handleCategoryClick = (categoryId) => {
-    setActiveCategory(categoryId);
-  };
-
+  
   return (
-    <div className="flex h-screen bg-gray-100 text-black">
+    <div className="flex h-screen bg-gray-100 text-black overflow-hidden">
       {/* Sidebar */}
       <div className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-gray-900 text-white flex flex-col transition-all duration-300`}>
-        {/* Logo and Menu Toggle */}
+        {/* Logo */}
         <div className="flex items-center justify-between p-4 border-b border-gray-800">
           <div className={`flex items-center gap-3 ${!sidebarOpen && 'justify-center'}`}>
             <div className="bg-red-600 rounded-lg p-1">
               <Play className="w-6 h-6 text-white" />
             </div>
-            {sidebarOpen && <span className="font-bold text-xl">YouTube</span>}
+            {sidebarOpen && <span className="font-bold text-xl">StreamHub</span>}
           </div>
           <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
+            onClick={toggleSidebar}
             className="p-1 rounded hover:bg-gray-800"
           >
             <Menu className="w-6 h-6" />
           </button>
         </div>
-
+        
         {/* Navigation */}
         <div className="flex-1 overflow-y-auto py-2">
-          {categories.slice(0, 5).map(category => (
+          {categories.map(category => (
             <button
               key={category.id}
-              onClick={() => handleCategoryClick(category.id)}
-              className={`w-full flex items-center gap-3 px-3 py-2 hover:bg-gray-800 ${
-                activeCategory === category.id ? 'bg-gray-800' : ''
+              onClick={() => setActiveSection(category.id as any)}
+              className={`w-full flex items-center gap-3 px-3 py-2 hover:bg-gray-800 relative ${
+                activeSection === category.id ? 'bg-gray-800' : ''
               }`}
             >
               <category.icon className="w-5 h-5" />
               {sidebarOpen && <span>{category.name}</span>}
+              {category.badge && category.badge > 0 && (
+                <span className="absolute right-3 bg-red-600 text-white text-xs rounded-full px-2 py-0.5">
+                  {category.badge > 99 ? '99+' : category.badge}
+                </span>
+              )}
             </button>
           ))}
-
-          <div className="border-t border-gray-800 my-2"></div>
-
-          {categories.slice(5).map(category => (
-            <button
-              key={category.id}
-              onClick={() => handleCategoryClick(category.id)}
-              className={`w-full flex items-center gap-3 px-3 py-2 hover:bg-gray-800 ${
-                activeCategory === category.id ? 'bg-gray-800' : ''
-              }`}
-            >
-              <category.icon className="w-5 h-5" />
-              {sidebarOpen && <span>{category.name}</span>}
-            </button>
-          ))}
+          
+          {/* Shop Categories (when shop is active) */}
+          {activeSection === 'shop' && sidebarOpen && (
+            <>
+              <div className="border-t border-gray-800 my-2"></div>
+              <div className="px-3 py-2 text-xs text-gray-400 uppercase">Categories</div>
+              {shopCategories.map(category => (
+                <button
+                  key={category.id}
+                  className="w-full flex items-center gap-3 px-3 py-2 hover:bg-gray-800 pl-6"
+                >
+                  <category.icon className="w-4 h-4" />
+                  <span className="text-sm">{category.name}</span>
+                </button>
+              ))}
+            </>
+          )}
         </div>
-
+        
         {/* User Section */}
         <div className="border-t border-gray-800 p-4">
           <div className="flex items-center gap-3">
@@ -721,78 +768,108 @@ const Browse = () => {
               className="w-8 h-8 rounded-full"
             />
             {sidebarOpen && (
-              <div>
-                <p className="font-medium">User Name</p>
-                <button className="text-sm text-blue-400 hover:text-blue-300">
-                  Manage account
-                </button>
+              <div className="flex-1">
+                <p className="font-medium text-sm">John Doe</p>
+                <p className="text-xs text-gray-400">@johndoe</p>
               </div>
             )}
           </div>
         </div>
       </div>
-
+      
       {/* Main Content */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Header */}
         <header className="bg-white shadow-sm z-10">
           <div className="flex items-center justify-between p-4">
             <div className="flex items-center gap-4 flex-1">
-              <button
-                onClick={() => setSidebarOpen(!sidebarOpen)}
-                className="p-2 rounded hover:bg-gray-100"
-              >
-                <Menu className="w-6 h-6" />
-              </button>
-
               {/* Search Bar */}
-              <form onSubmit={handleSearch} className="relative flex-1 max-w-2xl">
+              <div className="relative flex-1 max-w-2xl">
                 <div className="relative">
                   <input
                     ref={searchInputRef}
                     type="text"
-                    placeholder="Search"
+                    placeholder="Search videos, shorts, livestreams, products..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     onFocus={() => setShowSearchSuggestions(true)}
                     className="w-full border border-gray-300 rounded-l-full py-2 px-4 pr-10 focus:border-blue-500 focus:outline-none"
                   />
                   <button
-                    type="submit"
+                    onClick={performSearch}
                     className="absolute right-0 top-0 h-full bg-gray-100 border border-l-0 border-gray-300 rounded-r-full px-3 hover:bg-gray-200"
                   >
                     <Search className="w-5 h-5" />
                   </button>
                 </div>
-
+                
                 {/* Search Suggestions */}
-                {showSearchSuggestions && searchSuggestions.length > 0 && (
-                  <div className="absolute top-full mt-1 w-full bg-white border border-gray-300 rounded-b-lg shadow-lg z-20">
-                    {searchSuggestions.map((suggestion, index) => (
-                      <div
-                        key={index}
-                        className="flex items-center gap-3 p-2 hover:bg-gray-100 cursor-pointer"
-                        onClick={() => {
-                          setSearchTerm(suggestion.query);
-                          setShowSearchSuggestions(false);
-                        }}
-                      >
-                        <Search className="w-4 h-4 text-gray-500" />
-                        <span>{suggestion.query}</span>
+                {showSearchSuggestions && (
+                  <div className="absolute top-full mt-1 w-full bg-white border border-gray-300 rounded-lg shadow-lg z-20">
+                    <div className="p-2">
+                      <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
+                        <FilterList className="w-4 h-4" />
+                        <span>Filters</span>
                       </div>
-                    ))}
+                      <div className="grid grid-cols-2 gap-2">
+                        <select
+                          value={searchFilters.category}
+                          onChange={(e) => updateSearchFilters({ category: e.target.value })}
+                          className="text-sm border rounded p-1"
+                        >
+                          <option value="all">All Categories</option>
+                          <option value="videos">Videos</option>
+                          <option value="shorts">Shorts</option>
+                          <option value="livestreams">Livestreams</option>
+                          <option value="products">Products</option>
+                        </select>
+                        <select
+                          value={searchFilters.dateRange}
+                          onChange={(e) => updateSearchFilters({ dateRange: e.target.value })}
+                          className="text-sm border rounded p-1"
+                        >
+                          <option value="all">Any Time</option>
+                          <option value="today">Today</option>
+                          <option value="week">This Week</option>
+                          <option value="month">This Month</option>
+                          <option value="year">This Year</option>
+                        </select>
+                      </div>
+                    </div>
                   </div>
                 )}
-              </form>
+              </div>
             </div>
-
+            
             {/* User Actions */}
             <div className="flex items-center gap-2">
-              <button className="p-2 rounded-full hover:bg-gray-100">
+              <button
+                onClick={() => startCall('video', 'New Video Call')}
+                className="p-2 rounded-full hover:bg-gray-100"
+              >
                 <VideoCall className="w-6 h-6" />
               </button>
-              <button className="p-2 rounded-full hover:bg-gray-100">
+              <button
+                onClick={() => setShowMessages(!showMessages)}
+                className="relative p-2 rounded-full hover:bg-gray-100"
+              >
+                <MessageSquare className="w-6 h-6" />
+                {unreadMessages > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-red-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                    {unreadMessages > 99 ? '99+' : unreadMessages}
+                  </span>
+                )}
+              </button>
+              <button
+                onClick={() => setShowNotifications(!showNotifications)}
+                className="relative p-2 rounded-full hover:bg-gray-100"
+              >
                 <Bell className="w-6 h-6" />
+                {unreadNotifications > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-red-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                    {unreadNotifications > 99 ? '99+' : unreadNotifications}
+                  </span>
+                )}
               </button>
               <button className="p-2 rounded-full hover:bg-gray-100">
                 <Settings className="w-6 h-6" />
@@ -801,99 +878,89 @@ const Browse = () => {
                 src="/current-user-avatar.png"
                 alt="User"
                 className="w-8 h-8 rounded-full cursor-pointer"
-                onClick={() => navigate('/profile/me')}
+                onClick={() => setActiveSection('profile')}
               />
             </div>
           </div>
-
-          {/* Category Tabs */}
-          <div className="flex overflow-x-auto scrollbar-hide px-4 pb-2">
-            {contentCategories.map(category => (
-              <button
-                key={category.id}
-                onClick={() => handleCategoryClick(category.id)}
-                className={`px-3 py-1 mr-2 whitespace-nowrap rounded ${
-                  activeCategory === category.id
-                    ? 'bg-gray-800 text-white'
-                    : 'bg-gray-200 text-gray-800 hover:bg-gray-300'
-                }`}
-              >
-                {category.name}
-              </button>
-            ))}
-          </div>
         </header>
-
-        {/* Video Grid */}
+        
+        {/* Content Area */}
         <div className="flex-1 overflow-y-auto p-4">
-          {isLoading ? (
+          {/* Home Section */}
+          {activeSection === 'home' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {Array.from({ length: 12 }).map((_, i) => (
-                <div key={i} className="bg-white rounded-lg overflow-hidden shadow">
-                  <div className="aspect-video bg-gray-300 animate-pulse"></div>
+              {/* Videos Grid */}
+              {shorts.slice(0, 8).map(short => (
+                <div
+                  key={short.id}
+                  className="bg-white rounded-lg overflow-hidden shadow hover:shadow-lg transition-shadow cursor-pointer"
+                  onClick={() => setSelectedVideo(short)}
+                >
+                  <div className="relative aspect-video bg-gray-200">
+                    <img
+                      src={short.thumbnailUrl}
+                      alt={short.title}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute bottom-2 right-2 bg-black bg-opacity-70 text-white text-xs px-1 rounded">
+                      {short.duration}
+                    </div>
+                  </div>
                   <div className="p-3">
-                    <div className="h-4 bg-gray-300 rounded mb-2 animate-pulse"></div>
-                    <div className="h-3 bg-gray-300 rounded w-3/4 animate-pulse"></div>
+                    <h3 className="font-medium line-clamp-2 text-sm mb-1">{short.title}</h3>
+                    <div className="flex items-center text-xs text-gray-600">
+                      <span>{short.creator.name}</span>
+                      <span className="mx-1">•</span>
+                      <span>{formatViewCount(short.views)} views</span>
+                      <span className="mx-1">•</span>
+                      <span>{formatTimeAgo(short.createdAt)}</span>
+                    </div>
+                    <div className="flex items-center gap-2 mt-2">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          likeShort(short.id);
+                        }}
+                        className="flex items-center gap-1 text-xs text-gray-600 hover:text-gray-800"
+                      >
+                        <Heart className="w-3 h-3" />
+                        <span>{formatViewCount(short.likes)}</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
             </div>
-          ) : error ? (
-            <div className="flex flex-col items-center justify-center h-64">
-              <p className="text-red-500 mb-2">Failed to load videos</p>
-              <button
-                onClick={() => window.location.reload()}
-                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-              >
-                Try Again
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {videos.map(video => (
+          )}
+          
+          {/* Shorts Section */}
+          {activeSection === 'shorts' && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2">
+              {shorts.map(short => (
                 <div
-                  key={video.id}
-                  className="bg-white rounded-lg overflow-hidden shadow hover:shadow-lg transition-shadow cursor-pointer"
-                  onClick={() => handleVideoClick(video)}
+                  key={short.id}
+                  className="relative aspect-[9/16] bg-gray-200 rounded-lg overflow-hidden cursor-pointer group"
+                  onClick={() => setSelectedVideo(short)}
                 >
-                  <div className="relative aspect-video bg-gray-200">
-                    <img
-                      src={video.thumbnailUrl}
-                      alt={video.title}
-                      className="w-full h-full object-cover"
-                    />
-                    {video.duration && (
-                      <div className="absolute bottom-2 right-2 bg-black bg-opacity-70 text-white text-xs px-1 rounded">
-                        {video.duration}
-                      </div>
-                    )}
-                  </div>
-                  <div className="p-3">
-                    <div className="flex gap-3">
-                      <img
-                        src={video.channel.avatarUrl || '/default-avatar.png'}
-                        alt={video.channel.name}
-                        className="w-9 h-9 rounded-full"
-                      />
-                      <div className="flex-1">
-                        <h3 className="font-medium line-clamp-2 text-sm mb-1">
-                          {video.title}
-                        </h3>
-                        <div className="flex items-center text-xs text-gray-600">
-                          <span
-                            className="hover:text-gray-800 cursor-pointer"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate(`/profile/${video.channel.id}`);
-                            }}
-                          >
-                            {video.channel.name}
-                          </span>
-                          <span className="mx-1">•</span>
-                          <span>{formatViewCount(video.views)}</span>
-                          <span className="mx-1">•</span>
-                          <span>{formatTimeAgo(video.publishedAt)}</span>
-                        </div>
+                  <img
+                    src={short.thumbnailUrl}
+                    alt={short.title}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="absolute bottom-2 left-2 right-2">
+                      <h3 className="text-white text-xs font-medium line-clamp-2">{short.title}</h3>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-white text-xs">{formatViewCount(short.views)} views</span>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            likeShort(short.id);
+                          }}
+                          className="text-white"
+                        >
+                          <Heart className="w-3 h-3" />
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -901,28 +968,341 @@ const Browse = () => {
               ))}
             </div>
           )}
-
-          {/* Load More Button */}
-          {hasNextPage && (
-            <div className="flex justify-center mt-8">
-              <button
-                onClick={() => fetchNextPage()}
-                disabled={isFetchingNextPage}
-                className="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-blue-800"
-              >
-                {isFetchingNextPage ? 'Loading...' : 'Load More'}
-              </button>
+          
+          {/* Livestreams Section */}
+          {activeSection === 'livestreams' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {livestreams.map(stream => (
+                <div
+                  key={stream.id}
+                  className="bg-white rounded-lg overflow-hidden shadow hover:shadow-lg transition-shadow cursor-pointer"
+                  onClick={() => setSelectedVideo(stream)}
+                >
+                  <div className="relative aspect-video bg-gray-200">
+                    <div className="absolute inset-0 bg-red-600/20"></div>
+                    <div className="absolute top-2 left-2 bg-red-600 text-white text-xs px-2 py-1 rounded flex items-center gap-1">
+                      <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
+                      LIVE
+                    </div>
+                    <div className="absolute bottom-2 right-2 bg-black bg-opacity-70 text-white text-xs px-1 rounded">
+                      <Eye className="w-3 h-3 inline mr-1" />
+                      {formatViewCount(stream.viewerCount || 0)}
+                    </div>
+                  </div>
+                  <div className="p-3">
+                    <h3 className="font-medium text-sm mb-1">{stream.title}</h3>
+                    <div className="flex items-center text-xs text-gray-600">
+                      <span>{stream.host}</span>
+                      <span className="mx-1">•</span>
+                      <span>{stream.participants.length} watching</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          
+          {/* Shop Section */}
+          {activeSection === 'shop' && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+              {products.map(product => (
+                <div
+                  key={product.id}
+                  className="bg-white rounded-lg overflow-hidden shadow hover:shadow-lg transition-shadow cursor-pointer"
+                >
+                  <div className="relative aspect-square bg-gray-200">
+                    <img
+                      src={product.imageUrl}
+                      alt={product.name}
+                      className="w-full h-full object-cover"
+                    />
+                    {product.rating >= 4.5 && (
+                      <div className="absolute top-2 left-2 bg-yellow-500 text-white text-xs px-2 py-1 rounded flex items-center gap-1">
+                        <Star className="w-3 h-3" />
+                        Popular
+                      </div>
+                    )}
+                  </div>
+                  <div className="p-3">
+                    <h3 className="font-medium text-sm mb-1 line-clamp-2">{product.name}</h3>
+                    <div className="flex items-center gap-1 mb-1">
+                      {[...Array(5)].map((_, i) => (
+                        <Star
+                          key={i}
+                          className={`w-3 h-3 ${i < Math.floor(product.rating) ? 'text-yellow-500 fill-yellow-500' : 'text-gray-300'}`}
+                        />
+                      ))}
+                      <span className="text-xs text-gray-600">({product.reviews})</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-lg font-bold">${product.price}</span>
+                      <button
+                        onClick={() => purchaseProduct(product.id)}
+                        className="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700"
+                      >
+                        Buy
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          
+          {/* Messages Section */}
+          {activeSection === 'messages' && (
+            <div className="max-w-4xl mx-auto">
+              <div className="bg-white rounded-lg shadow">
+                <div className="border-b p-4">
+                  <h2 className="text-xl font-semibold">Messages</h2>
+                </div>
+                <div className="h-96 overflow-y-auto p-4">
+                  {messages.map(message => (
+                    <div key={message.id} className="flex gap-3 mb-4">
+                      <img
+                        src={message.sender.avatar || '/default-avatar.png'}
+                        alt={message.sender.name}
+                        className="w-10 h-10 rounded-full"
+                      />
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="font-medium">{message.sender.name}</span>
+                          <span className="text-xs text-gray-500">{formatTimeAgo(message.timestamp)}</span>
+                        </div>
+                        <p className="text-sm">{message.content}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="border-t p-4">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Type a message..."
+                      value={messageInput}
+                      onChange={(e) => setMessageInput(e.target.value)}
+                      className="flex-1 border rounded-lg px-3 py-2 focus:outline-none focus:border-blue-500"
+                    />
+                    <button
+                      onClick={() => {
+                        if (messageInput.trim()) {
+                          sendMessage(messageInput);
+                          setMessageInput('');
+                        }
+                      }}
+                      className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+                    >
+                      <Send className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+          
+          {/* Notifications Section */}
+          {activeSection === 'notifications' && (
+            <div className="max-w-2xl mx-auto">
+              <div className="bg-white rounded-lg shadow">
+                <div className="border-b p-4">
+                  <h2 className="text-xl font-semibold">Notifications</h2>
+                </div>
+                <div className="divide-y">
+                  {notifications.map(notification => (
+                    <div
+                      key={notification.id}
+                      className={`p-4 hover:bg-gray-50 cursor-pointer ${!notification.read ? 'bg-blue-50' : ''}`}
+                      onClick={() => markNotificationAsRead(notification.id)}
+                    >
+                      <div className="flex gap-3">
+                        <img
+                          src={notification.user.avatar || '/default-avatar.png'}
+                          alt={notification.user.name}
+                          className="w-10 h-10 rounded-full"
+                        />
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="font-medium">{notification.user.name}</span>
+                            <span className="text-xs text-gray-500">{formatTimeAgo(notification.timestamp)}</span>
+                          </div>
+                          <p className="text-sm font-medium">{notification.title}</p>
+                          <p className="text-sm text-gray-600">{notification.message}</p>
+                        </div>
+                        {!notification.read && (
+                          <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+          
+          {/* Profile Section */}
+          {activeSection === 'profile' && (
+            <div className="max-w-4xl mx-auto">
+              <div className="bg-white rounded-lg shadow">
+                <div className="h-32 bg-gradient-to-r from-blue-500 to-purple-600"></div>
+                <div className="px-6 pb-6">
+                  <div className="flex items-end -mt-12 mb-4">
+                    <img
+                      src="/current-user-avatar.png"
+                      alt="Profile"
+                      className="w-24 h-24 rounded-full border-4 border-white"
+                    />
+                    <div className="ml-4 mb-2">
+                      <h2 className="text-2xl font-bold">John Doe</h2>
+                      <p className="text-gray-600">@johndoe</p>
+                    </div>
+                    <button className="ml-auto mb-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
+                      Edit Profile
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-4 py-4 border-t">
+                    <div className="text-center">
+                      <div className="text-2xl font-bold">1.2K</div>
+                      <div className="text-gray-600">Followers</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-bold">847</div>
+                      <div className="text-gray-600">Following</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-bold">156</div>
+                      <div className="text-gray-600">Videos</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </div>
       </div>
-
-      {/* Video Modal */}
-      <VideoModal
-        video={selectedVideo}
-        isOpen={!!selectedVideo}
-        onClose={() => setSelectedVideo(null)}
-      />
+      
+      {/* Call Overlay */}
+      {activeCall && callData && (
+        <div
+          className={`fixed bg-gray-900 text-white shadow-2xl rounded-lg overflow-hidden ${
+            minimized ? 'w-80 h-20' : 'w-96 h-96'
+          }`}
+          style={{ left: position.x, top: position.y }}
+        >
+          {/* Call Header */}
+          <div className="bg-gray-800 p-2 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+              <span className="text-sm font-medium">{callData.title}</span>
+              <span className="text-xs text-gray-400">({formatDuration(callDuration)})</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={toggleMinimize}
+                className="p-1 hover:bg-gray-700 rounded"
+              >
+                <ChevronDown className="w-4 h-4" />
+              </button>
+              <button
+                onClick={endCall}
+                className="p-1 hover:bg-red-600 rounded"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+          
+          {!minimized && (
+            <>
+              {/* Call Content */}
+              <div className="p-4 h-48 flex flex-col">
+                <div className="flex-1 flex items-center justify-center">
+                  <div className="text-center">
+                    <Users className="w-12 h-12 mx-auto mb-2" />
+                    <p className="text-sm">{participants.length + 1} participants</p>
+                  </div>
+                </div>
+                
+                {/* Call Controls */}
+                <div className="flex items-center justify-center gap-2 mt-4">
+                  <button
+                    onClick={toggleMute}
+                    className={`p-3 rounded-full ${isMuted ? 'bg-red-600' : 'bg-gray-700'} hover:opacity-80`}
+                  >
+                    {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                  </button>
+                  <button
+                    onClick={toggleVideo}
+                    className={`p-3 rounded-full ${isVideoOff ? 'bg-red-600' : 'bg-gray-700'} hover:opacity-80`}
+                  >
+                    {isVideoOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
+                  </button>
+                  <button
+                    onClick={endCall}
+                    className="p-3 bg-red-600 rounded-full hover:opacity-80"
+                  >
+                    <PhoneOff className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+      
+      {/* Incoming Call Modal */}
+      {incomingCall && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-sm w-full">
+            <div className="text-center">
+              <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <Phone className="w-8 h-8 text-blue-600" />
+              </div>
+              <h3 className="text-xl font-semibold mb-2">Incoming Call</h3>
+              <p className="text-gray-600 mb-4">{incomingCall.title}</p>
+              <p className="text-sm text-gray-500 mb-6">from {incomingCall.host}</p>
+              <div className="flex gap-3">
+                <button
+                  onClick={acceptIncomingCall}
+                  className="flex-1 bg-green-600 text-white py-2 rounded-lg hover:bg-green-700"
+                >
+                  Accept
+                </button>
+                <button
+                  onClick={declineIncomingCall}
+                  className="flex-1 bg-red-600 text-white py-2 rounded-lg hover:bg-red-700"
+                >
+                  Decline
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      
+      {/* Video Modal (for selected videos) */}
+      {selectedVideo && (
+        <div className="fixed inset-0 bg-black bg-opacity-90 z-50 flex">
+          <div className="flex-1 flex flex-col">
+            <div className="flex items-center justify-between p-4">
+              <h2 className="text-white text-xl">{selectedVideo.title}</h2>
+              <button
+                onClick={() => setSelectedVideo(null)}
+                className="text-white hover:text-gray-300"
+              >
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+            <div className="flex-1 flex items-center justify-center">
+              <div className="aspect-video bg-black rounded-lg overflow-hidden">
+                {/* Video player would go here */}
+                <div className="w-full h-full flex items-center justify-center">
+                  <Play className="w-16 h-16 text-white/50" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
