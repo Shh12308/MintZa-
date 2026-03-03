@@ -1,0 +1,79 @@
+.tiktok-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+  padding: 12px;
+}
+
+.shop-card {
+  background: #1a1a1a;
+  border-radius: 12px;
+  overflow: hidden;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s ease;
+}
+
+.shop-card:hover {
+  transform: translateY(-5px);
+}
+
+.shop-card-image img {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+}
+
+.shop-card-info {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shop-card-info h4 {
+  font-size: 0.9rem;
+  margin: 0;
+  line-height: 1.2;
+  height: 2.4em;
+  overflow: hidden;
+}
+
+.price {
+  font-weight: bold;
+  color: #ff6b6b;
+}
+
+.shop-card-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: auto;
+}
+
+.like-btn,
+.buy-btn {
+  border: none;
+  padding: 4px 8px;
+  border-radius: 16px;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+.like-btn {
+  background: #333;
+  color: #ff4b4b;
+}
+
+.buy-btn {
+  background: #ff6b6b;
+  color: #fff;
+}
+
+.like-btn:hover {
+  background: #444;
+}
+
+.buy-btn:hover {
+  background: #ff4b4b;
+}
