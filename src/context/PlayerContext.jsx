@@ -1,12 +1,13 @@
 import { createContext, useContext, useState, useRef } from "react";
 
-const PlayerContext = createContext();
+// Create the context
+export const PlayerContext = createContext(); // <-- export it
 
 export const PlayerProvider = ({ children }) => {
   const [currentVideo, setCurrentVideo] = useState(null);
   const [isMiniPlayer, setIsMiniPlayer] = useState(false);
 
-  const videoElRef = useRef(null);  // persistent video element
+  const videoElRef = useRef(null); // persistent video element
   const [miniPos, setMiniPos] = useState({ x: 10, y: 10 });
   const [isDraggingMini, setIsDraggingMini] = useState(false);
   const miniDragStartRef = useRef({ x: 0, y: 0 });
@@ -30,17 +31,19 @@ export const PlayerProvider = ({ children }) => {
   const handleMiniDragEnd = () => setIsDraggingMini(false);
 
   return (
-    <PlayerContext.Provider value={{
-      currentVideo,
-      setCurrentVideo,
-      isMiniPlayer,
-      setIsMiniPlayer,
-      videoElRef,
-      miniPos,
-      handleMiniDragStart,
-      handleMiniDragMove,
-      handleMiniDragEnd,
-    }}>
+    <PlayerContext.Provider
+      value={{
+        currentVideo,
+        setCurrentVideo,
+        isMiniPlayer,
+        setIsMiniPlayer,
+        videoElRef,
+        miniPos,
+        handleMiniDragStart,
+        handleMiniDragMove,
+        handleMiniDragEnd,
+      }}
+    >
       {children}
 
       {/* Persistent Mini-Player */}
@@ -87,4 +90,5 @@ export const PlayerProvider = ({ children }) => {
   );
 };
 
+// Hook for easier usage
 export const usePlayer = () => useContext(PlayerContext);
