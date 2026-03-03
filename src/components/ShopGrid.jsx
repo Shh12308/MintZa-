@@ -2,7 +2,7 @@
 import React from "react";
 import "./TikTokShopGrid.css";
 
-const TikTokShopGrid = ({ products }) => {
+const ShopGrid = ({ products }) => {
   return (
     <div className="tiktok-shop-grid">
       {products.map((product) => (
