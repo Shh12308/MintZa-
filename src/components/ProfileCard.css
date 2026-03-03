@@ -1,0 +1,71 @@
+.profile-card {
+  background: linear-gradient(135deg, #1a1a1a, #2c2c2c);
+  color: #fff;
+  width: 300px;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  font-family: "Segoe UI", sans-serif;
+  transition: transform 0.2s ease;
+}
+
+.profile-card:hover {
+  transform: translateY(-5px);
+}
+
+.profile-avatar img {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+}
+
+.profile-info {
+  padding: 16px;
+  text-align: center;
+}
+
+.profile-info h2 {
+  margin: 8px 0 4px;
+  font-size: 1.5rem;
+}
+
+.profile-role {
+  color: #a0a0a0;
+  font-size: 0.9rem;
+  margin-bottom: 12px;
+}
+
+.profile-stats {
+  display: flex;
+  justify-content: space-around;
+  margin-bottom: 16px;
+}
+
+.profile-stats div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.profile-stats strong {
+  font-size: 1.1rem;
+}
+
+.profile-stats span {
+  font-size: 0.8rem;
+  color: #ccc;
+}
+
+.profile-btn {
+  background: #ff6b6b;
+  color: #fff;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 24px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.profile-btn:hover {
+  background: #ff4b4b;
+}
