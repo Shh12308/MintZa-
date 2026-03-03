@@ -8,7 +8,7 @@ import { HTML5Backend } from "react-dnd-html5-backend";
 import { v4 as uuidv4 } from "uuid";
 import io from 'socket.io-client';
 import {
-  Camera, X, Send, Mic, Video, Image, Smile, Paperclip, Search, MoreVertical,
+  Camera, X, Send, Mic, Image, Smile, Paperclip, Search, MoreVertical,
   Heart, ThumbsUp, Frown, Download, Phone, Share2, Reply,
   Trash2, Edit3, Shield, Zap, Clock, Eye, EyeOff, Filter, Grid, List,
   Play, Pause, Volume2, VolumeX, Maximize, Minimize, RefreshCw, Lock,
