@@ -1,5 +1,6 @@
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import CurrentPageLogger from "./components/CurrentPageLogger";
+import MintZaHome from "./pages/MintZaHome";
 
 import Home from "./pages/MintZaHome";
 import Login from "./pages/Login";
