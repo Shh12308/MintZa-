@@ -528,7 +528,7 @@ const CallModal = ({ chat, callType, onClose, onMinimize }) => {
             onClick={toggleMute}
             className={`p-4 rounded-full ${isMuted ? 'bg-red-600' : 'bg-white bg-opacity-20'}`}
           >
-            {isMuted ? <MicOff className="w-6 h-6 text-white" /> : <MicOn className="w-6 h-6 text-white" />}
+            {isMuted ? <MicOff className="w-6 h-6 text-white" /> : <Mic className="w-6 h-6 text-white" />}
           </button>
           
           {callType === "video" && (
@@ -536,7 +536,7 @@ const CallModal = ({ chat, callType, onClose, onMinimize }) => {
               onClick={toggleVideo}
               className={`p-4 rounded-full ${!isVideoOn ? 'bg-red-600' : 'bg-white bg-opacity-20'}`}
             >
-              {isVideoOn ? <VideoOn className="w-6 h-6 text-white" /> : <VideoOff className="w-6 h-6 text-white" />}
+              {isVideo ? <VideoOn className="w-6 h-6 text-white" /> : <VideoOff className="w-6 h-6 text-white" />}
             </button>
           )}
           
@@ -545,7 +545,7 @@ const CallModal = ({ chat, callType, onClose, onMinimize }) => {
               onClick={flipCamera}
               className="p-4 rounded-full bg-white bg-opacity-20"
             >
-              <FlipCamera className="w-6 h-6 text-white" />
+              <RefreshCw className="w-6 h-6 text-white" />
             </button>
           )}
           
