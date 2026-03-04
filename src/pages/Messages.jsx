@@ -19,8 +19,6 @@ import {
   Video, VideoOff, Minimize2, Link2, ExternalLink
 } from "lucide-react";
 
-const [isVideo, setIsVideo] = useState(true);
-
 // API Functions
 const initializeOneSignal = async (userId) => {
   try {
@@ -538,7 +536,7 @@ const CallModal = ({ chat, callType, onClose, onMinimize }) => {
               onClick={toggleVideo}
               className={`p-4 rounded-full ${!isVideoOn ? 'bg-red-600' : 'bg-white bg-opacity-20'}`}
             >
-              {isVideo ? <Video className="w-6 h-6 text-white" /> : <VideoOff className="w-6 h-6 text-white" />}
+              {isVideoOn ? <Video className="w-6 h-6 text-white" /> : <VideoOff className="w-6 h-6 text-white" />}
             </button>
           )}
           
