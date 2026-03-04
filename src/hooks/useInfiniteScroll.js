@@ -1,11 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 
-/**
- * A custom hook to implement infinite scrolling.
- * @param {Function} fetchFunction - The async function to fetch more data.
- * @returns {{items: Array, loading: boolean, error: Error|null, hasMore: boolean, loadMore: Function}} - The state and loadMore function.
- */
-export function useInfiniteScroll(fetchFunction) {
+export default function useInfiniteScroll(fetchFunction) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -14,15 +9,18 @@ export function useInfiniteScroll(fetchFunction) {
 
   const loadMore = useCallback(async () => {
     if (loading || !hasMore) return;
+
     setLoading(true);
     setError(null);
+
     try {
       const newItems = await fetchFunction(page);
-      if (newItems.length === 0) {
+
+      if (!Array.isArray(newItems) || newItems.length === 0) {
         setHasMore(false);
       } else {
-        setItems(prevItems => [...prevItems, ...newItems]);
-        setPage(prevPage => prevPage + 1);
+        setItems(prev => [...prev, ...newItems]);
+        setPage(prev => prev + 1);
       }
     } catch (err) {
       setError(err);
@@ -31,7 +29,6 @@ export function useInfiniteScroll(fetchFunction) {
     }
   }, [fetchFunction, page, loading, hasMore]);
 
-  // Reset items when the fetch function changes
   useEffect(() => {
     setItems([]);
     setPage(1);
