@@ -8,7 +8,7 @@ import { HTML5Backend } from "react-dnd-html5-backend";
 import { v4 as uuidv4 } from "uuid";
 import io from 'socket.io-client';
 import {
-  Camera, X, Send, Mic, Image, Smile, Paperclip, Search, MoreVertical,
+  Camera, X, Send, Mic, MicOff, Image, Smile, Paperclip, Search, MoreVertical,
   Heart, ThumbsUp, Frown, Download, Phone, Share2, Reply,
   Trash2, Edit3, Shield, Zap, Clock, Eye, EyeOff, Filter, Grid, List,
   Play, Pause, Volume2, VolumeX, Maximize, Minimize, RefreshCw, Lock,
@@ -16,7 +16,7 @@ import {
   ChevronLeft, ChevronRight, Upload, Cloud, Wifi, WifiOff, Check, CheckCheck,
   Flame, Sparkles, Plus, MapPin, MessageCircle, Home, Compass, Tv, Radio,
   Bookmark, User, Square, ShoppingBag, Pin, AlertCircle, Ban, Flag,
-  VideoOff, Video, MicOff, Minimize2, Link2, ExternalLink
+  Video, VideoOff, Minimize2, Link2, ExternalLink
 } from "lucide-react";
 
 // API Functions
