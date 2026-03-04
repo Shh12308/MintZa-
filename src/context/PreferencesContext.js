@@ -1,5 +1,4 @@
-// src/context/PreferencesContext.js
-import { createContext, useState, useEffect } from "react";
+import { createContext, useState, useEffect, useContext } from "react";
 
 // Create the context
 export const PreferencesContext = createContext();
@@ -8,8 +7,8 @@ export const PreferencesContext = createContext();
 export const PreferencesProvider = ({ children }) => {
   // Default preferences
   const [preferences, setPreferences] = useState({
-    theme: "light",     // default theme
-    language: "en",     // default language
+    theme: "light",
+    language: "en",
   });
 
   // Load preferences from localStorage on mount
@@ -35,4 +34,13 @@ export const PreferencesProvider = ({ children }) => {
       {children}
     </PreferencesContext.Provider>
   );
+};
+
+// ✅ Export a custom hook for easy use in components
+export const usePreferences = () => {
+  const context = useContext(PreferencesContext);
+  if (!context) {
+    throw new Error("usePreferences must be used within a PreferencesProvider");
+  }
+  return context;
 };
