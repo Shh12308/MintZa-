@@ -536,7 +536,7 @@ const CallModal = ({ chat, callType, onClose, onMinimize }) => {
               onClick={toggleVideo}
               className={`p-4 rounded-full ${!isVideoOn ? 'bg-red-600' : 'bg-white bg-opacity-20'}`}
             >
-              {isVideo ? <VideoOn className="w-6 h-6 text-white" /> : <VideoOff className="w-6 h-6 text-white" />}
+              {isVideo ? <Video className="w-6 h-6 text-white" /> : <VideoOff className="w-6 h-6 text-white" />}
             </button>
           )}
           
