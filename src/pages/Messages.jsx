@@ -16,8 +16,10 @@ import {
   ChevronLeft, ChevronRight, Upload, Cloud, Wifi, WifiOff, Check, CheckCheck,
   Flame, Sparkles, Plus, MapPin, MessageCircle, Home, Compass, Tv, Radio,
   Bookmark, User, Square, ShoppingBag, Pin, AlertCircle, Ban, Flag,
-  Video, isVideo, VideoOff, Minimize2, Link2, ExternalLink
+  Video, VideoOff, Minimize2, Link2, ExternalLink
 } from "lucide-react";
+
+const [isVideo, setIsVideo] = useState(true);
 
 // API Functions
 const initializeOneSignal = async (userId) => {
