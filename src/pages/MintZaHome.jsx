@@ -7,7 +7,7 @@ import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import VideoGrid from "../components/VideoGrid";
 import ShortsGrid from "../components/ShortsGrid";
-import VideoModal from "../components/VideoModal";
+import VideoModel from "../components/VideoModel";
 import SectionHeader from "../components/SectionHeader";
 import CategoryPills from "../components/CategoryPills";
 import SkeletonLoader from "../components/SkeletonLoader";
