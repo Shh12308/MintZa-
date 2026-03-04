@@ -1,4 +1,4 @@
-import { createContext, useState, useEffect } from "react";
+import { createContext, useState, useEffect, useContext } from "react";
 
 export const ThemeContext = createContext();
 
@@ -13,7 +13,6 @@ export function ThemeProvider({ children }) {
 
   const applyTheme = (theme) => {
     const root = document.documentElement;
-
     root.classList.remove(
       "theme-light",
       "theme-dark",
@@ -24,7 +23,6 @@ export function ThemeProvider({ children }) {
       "theme-purple",
       "theme-black"
     );
-
     if (theme !== "system") root.classList.add(`theme-${theme}`);
   };
 
@@ -40,3 +38,12 @@ export function ThemeProvider({ children }) {
     </ThemeContext.Provider>
   );
 }
+
+// **Add this hook at the bottom**
+export const useTheme = () => {
+  const context = useContext(ThemeContext);
+  if (!context) {
+    throw new Error("useTheme must be used within a ThemeProvider");
+  }
+  return context;
+};
