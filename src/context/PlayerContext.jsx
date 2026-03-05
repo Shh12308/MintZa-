@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useRef } from "react";
 
 // Create the context
-export const PlayerContext = createContext(); // <-- export it
+export const PlayerContext = createContext();
 
 export const PlayerProvider = ({ children }) => {
   const [currentVideo, setCurrentVideo] = useState(null);
@@ -19,6 +19,7 @@ export const PlayerProvider = ({ children }) => {
     const touch = e.touches ? e.touches[0] : e;
     miniDragStartRef.current = { x: touch.clientX - miniPos.x, y: touch.clientY - miniPos.y };
   };
+
   const handleMiniDragMove = (e) => {
     if (!isDraggingMini) return;
     const touch = e.touches ? e.touches[0] : e;
@@ -28,6 +29,7 @@ export const PlayerProvider = ({ children }) => {
     const clampedY = Math.max(0, Math.min(window.innerHeight - 180, newY));
     setMiniPos({ x: clampedX, y: clampedY });
   };
+
   const handleMiniDragEnd = () => setIsDraggingMini(false);
 
   return (
@@ -68,7 +70,7 @@ export const PlayerProvider = ({ children }) => {
         >
           <video
             ref={videoElRef}
-            src={currentVideo.src}
+            src={currentVideo?.src} // ✅ safe optional chaining
             className="w-full h-full object-cover rounded"
             autoPlay
             controls
