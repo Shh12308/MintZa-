@@ -1,8 +1,10 @@
+// src/pages/VideoModule.jsx
 import { useState, useEffect, useRef, useCallback } from "react";
 import { usePlayer } from "../context/PlayerContext";
 import ShakaVideo from "../components/ShakaVideo";
 import { useNavigate, useParams } from "react-router-dom";
 import { HomeIcon } from '@heroicons/react/24/solid';
+import { useAuth } from "../context/AuthContext";
 
 /* ----------------------
    Small helper components
@@ -65,13 +67,11 @@ export default function VideoModule() {
   const navigate = useNavigate();
   const { id: routeId } = useParams();
   const { currentVideo, setCurrentVideo, isMiniPlayer, setIsMiniPlayer } = usePlayer();
+  const { user } = useAuth() || {}; // ✅ null-safe
 
   const videoElRef = useRef(null);
   const shakaApiRef = useRef(null);
 
-  /* ----------------------
-     UI state
-  ----------------------*/
   const [videos, setVideos] = useState([]);
   const [livestreams, setLivestreams] = useState([]);
   const [comments, setComments] = useState([]);
@@ -82,8 +82,9 @@ export default function VideoModule() {
   const [disliked, setDisliked] = useState(false);
   const [views, setViews] = useState(0);
 
-  const [skipForward, setSkipForward] = useState(() => parseInt(localStorage.getItem("skipForward") ?? "10", 10));
-  const [skipBackward, setSkipBackward] = useState(() => parseInt(localStorage.getItem("skipBackward") ?? "10", 10));
+  const [skipForward, setSkipForward] = useState(() => parseInt(localStorage.getItem("skipForward") || "10", 10));
+  const [skipBackward, setSkipBackward] = useState(() => parseInt(localStorage.getItem("skipBackward") || "10", 10));
+
   useEffect(() => localStorage.setItem("skipForward", skipForward), [skipForward]);
   useEffect(() => localStorage.setItem("skipBackward", skipBackward), [skipBackward]);
 
@@ -95,15 +96,14 @@ export default function VideoModule() {
   const [qualityMenu, setQualityMenu] = useState(false);
   const [quality, setQuality] = useState("auto");
   const [speedMenu, setSpeedMenu] = useState(false);
-  const speeds = [0.25, 0.5, 1, 1.25, 1.5, 2];
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
+  const speeds = [0.25, 0.5, 1, 1.25, 1.5, 2];
 
   const [subtitles, setSubtitles] = useState([]);
   const [subtitleTrackIndex, setSubtitleTrackIndex] = useState(-1);
 
   const [theaterMode, setTheaterMode] = useState(false);
 
-  // mini-player drag state
   const [miniPos, setMiniPos] = useState({ x: 10, y: 10 });
   const [isDraggingMini, setIsDraggingMini] = useState(false);
   const miniDragStartRef = useRef({ x: 0, y: 0 });
@@ -111,29 +111,20 @@ export default function VideoModule() {
   const [showSettings, setShowSettings] = useState(false);
   const [showGlobalSettings, setShowGlobalSettings] = useState(false);
   const [creatorEarnings, setCreatorEarnings] = useState(0);
+
   const [selectedFormat, setSelectedFormat] = useState("vp9");
 
   /* ----------------------
-     Safe video source helper
-  ----------------------*/
+     Safe video source
+  ------------------------*/
   const getVideoSrc = useCallback(() => {
     if (!currentVideo) return "";
     return currentVideo.qualitySources?.[selectedFormat] || currentVideo.src || "";
   }, [currentVideo, selectedFormat]);
 
-  useEffect(() => {
-    if (!currentVideo) return;
-    const videoEl = document.createElement("video");
-    if (videoEl.canPlayType("video/webm; codecs=vp9") && currentVideo.qualitySources?.vp9) {
-      setSelectedFormat("vp9");
-    } else if (currentVideo.qualitySources?.mp4) {
-      setSelectedFormat("mp4");
-    }
-  }, [currentVideo]);
-
   /* ----------------------
-     Fetch videos & livestreams
-  ----------------------*/
+     Fetch videos and livestreams
+  ------------------------*/
   useEffect(() => {
     const fetchContent = async () => {
       try {
@@ -152,7 +143,7 @@ export default function VideoModule() {
 
   /* ----------------------
      Load currentVideo from routeId
-  ----------------------*/
+  ------------------------*/
   useEffect(() => {
     if (!routeId) return;
     if (currentVideo && String(currentVideo.id) === String(routeId)) return;
@@ -171,18 +162,17 @@ export default function VideoModule() {
   }, [routeId, videos, currentVideo, setCurrentVideo]);
 
   /* ----------------------
-     Update stats, comments, subtitles safely
-  ----------------------*/
+     Update stats/comments when currentVideo changes
+  ------------------------*/
   useEffect(() => {
     if (!currentVideo) return;
 
-    setViews(currentVideo.views ?? 0);
-    setLikes(currentVideo.likes ?? 0);
-    setDislikes(currentVideo.dislikes ?? 0);
-    setLiked(currentVideo.liked ?? false);
-    setDisliked(currentVideo.disliked ?? false);
+    setViews(currentVideo.views || 0);
+    setLikes(currentVideo.likes || 0);
+    setDislikes(currentVideo.dislikes || 0);
+    setLiked(currentVideo.liked || false);
+    setDisliked(currentVideo.disliked || false);
 
-    // fetch comments & subtitles
     const fetchVideoData = async () => {
       try {
         const resComments = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/comments`, { credentials: "include" });
@@ -198,28 +188,19 @@ export default function VideoModule() {
     };
     fetchVideoData();
 
-    // calculate earnings safely
+    // Safe earnings calculation
     const computeEarnings = (l, s, v) => {
-      const likeGroups = Math.floor((l ?? 0) / 10);
-      const subGroups = Math.floor((s ?? 0) / 10);
-      const viewGroups = Math.floor((v ?? 0) / 10);
-      return +(likeGroups * 0.25 + subGroups * 0.75 + viewGroups * 0.15).toFixed(2);
+      const likeGroups = Math.floor((l || 0)/10);
+      const subGroups = Math.floor((s || 0)/10);
+      const viewGroups = Math.floor((v || 0)/10);
+      return +(likeGroups*0.25 + subGroups*0.75 + viewGroups*0.15).toFixed(2);
     };
     setCreatorEarnings(computeEarnings(currentVideo.likes, currentVideo.channelSubscribers, currentVideo.views));
   }, [currentVideo]);
 
   /* ----------------------
-     Shaka Player ready callback
-  ----------------------*/
-  const handlePlayerReady = (api) => {
-    shakaApiRef.current = api;
-    videoElRef.current = api.videoEl;
-    try { api.videoEl.playbackRate = playbackSpeed; } catch {}
-  };
-
-  /* ----------------------
-     Mini-player drag
-  ----------------------*/
+     Mini-player drag handlers
+  ------------------------*/
   const handleMiniDragStart = (e) => {
     e.stopPropagation();
     setIsDraggingMini(true);
@@ -231,66 +212,71 @@ export default function VideoModule() {
     const touch = e.touches ? e.touches[0] : e;
     const newX = touch.clientX - miniDragStartRef.current.x;
     const newY = touch.clientY - miniDragStartRef.current.y;
-    setMiniPos({ x: Math.max(0, Math.min(window.innerWidth - 320, newX)), y: Math.max(0, Math.min(window.innerHeight - 90, newY)) });
+    const clampedX = Math.max(0, Math.min(window.innerWidth - 320, newX));
+    const clampedY = Math.max(0, Math.min(window.innerHeight - 90, newY));
+    setMiniPos({ x: clampedX, y: clampedY });
   };
   const handleMiniDragEnd = () => setIsDraggingMini(false);
 
   /* ----------------------
-     Like / Dislike safely
-  ----------------------*/
+     Like / Dislike (null-safe)
+  ------------------------*/
   const handleLike = async () => {
     if (!currentVideo) return;
     const newLiked = !liked;
     setLiked(newLiked);
     if (newLiked && disliked) setDisliked(false);
     setLikes((p) => p + (newLiked ? 1 : -1));
-    try { await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/like`, { method: "POST", credentials: "include" }); } catch {}
+    try {
+      await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/like`, { method: "POST", credentials: "include" });
+    } catch {}
   };
-
   const handleDislike = async () => {
     if (!currentVideo) return;
     const newDisliked = !disliked;
     setDisliked(newDisliked);
     if (newDisliked && liked) setLiked(false);
     setDislikes((p) => p + (newDisliked ? 1 : -1));
-    try { await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/dislike`, { method: "POST", credentials: "include" }); } catch {}
-  };
-
-  /* ----------------------
-     Double-tap skip handler
-  ----------------------*/
-  const handleTapSkip = (e) => {
-    if (!videoElRef.current) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const clientX = e.clientX ?? (e.touches?.[0]?.clientX ?? rect.left);
-    const x = clientX - rect.left;
-    const backward = x < rect.width / 2;
-    const skipAmount = backward ? skipBackward : skipForward;
-
-    const now = Date.now();
-    const isDoubleTap = now - lastTapRef.current < 400;
-    lastTapRef.current = now;
-
-    accumulatedSkipRef.current = isDoubleTap ? accumulatedSkipRef.current + skipAmount : skipAmount;
-
     try {
-      if (backward) videoElRef.current.currentTime = Math.max(0, videoElRef.current.currentTime - accumulatedSkipRef.current);
-      else videoElRef.current.currentTime = Math.min(videoElRef.current.duration ?? Infinity, videoElRef.current.currentTime + accumulatedSkipRef.current);
+      await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/dislike`, { method: "POST", credentials: "include" });
     } catch {}
-
-    setTapSide(backward ? "left" : "right");
-
-    setTimeout(() => { accumulatedSkipRef.current = 0; setTapSide(null); }, 600);
   };
 
   /* ----------------------
-     Render
-  ----------------------*/
+     Render safe
+  ------------------------*/
+  if (!currentVideo) return <div className="min-h-screen bg-gray-900 text-white flex items-center justify-center">Loading...</div>;
+
   return (
     <div className={`bg-gray-900 min-h-screen text-white p-6 ${theaterMode ? "max-w-[1200px] mx-auto" : ""}`}>
-      {/* Player and UI code */}
-      {/* All references to currentVideo are now safe using ?. or conditional rendering */}
-      {/* Mini-player */}
+      {/* Header */}
+      <header className="flex items-center justify-between gap-2 mb-6">
+        <div className="flex items-center gap-2">
+          <HomeIcon />
+          <h1 className="text-2xl font-bold text-blue-400 cursor-pointer" onClick={() => navigate("/")}>MintZa</h1>
+        </div>
+      </header>
+
+      {/* Video Player */}
+      <div className="relative" onClick={() => {}}>
+        <ShakaVideo
+          playerRef={videoElRef}
+          src={getVideoSrc()}
+          subtitles={subtitles.map(s => ({ src: s.src, label: s.label, language: s.lang }))}
+          autoplay
+          controls
+        />
+      </div>
+
+      {/* Like / Dislike */}
+      <div className="flex items-center gap-4 mt-2 mb-4">
+        <button onClick={handleLike} className="flex items-center gap-1 px-3 py-1 rounded bg-gray-700 relative overflow-hidden">
+          <HeartIcon filled={liked} /> {likes}
+        </button>
+        <button onClick={handleDislike} className="flex items-center gap-1 px-3 py-1 rounded bg-gray-700"><DislikeIcon filled={disliked} /> {dislikes}</button>
+      </div>
+
+      {/* Mini player */}
       {isMiniPlayer && currentVideo && (
         <div
           className="fixed z-50 bg-gray-900 rounded-lg shadow-lg flex items-center p-2"
@@ -300,6 +286,7 @@ export default function VideoModule() {
             bottom: Math.max(10, miniPos.y),
             left: Math.max(10, miniPos.x),
             transition: isDraggingMini ? "none" : "all 0.22s ease",
+            touchAction: "none",
           }}
           onClick={() => setIsMiniPlayer(false)}
           onTouchStart={handleMiniDragStart}
@@ -308,8 +295,7 @@ export default function VideoModule() {
         >
           <video src={getVideoSrc()} className="h-full w-1/3 object-cover rounded" autoPlay muted playsInline />
           <div className="flex-1 ml-3">
-            <div className="text-white text-sm truncate">{currentVideo?.title}</div>
-            <div className="text-gray-400 text-xs mt-1">Tap to expand · Swipe sideways to dismiss</div>
+            <div className="text-white text-sm truncate">{currentVideo.title}</div>
           </div>
           <button className="text-white ml-2 mr-1 text-xl" onClick={(e) => { e.stopPropagation(); setIsMiniPlayer(false); setCurrentVideo(null); }}>✕</button>
         </div>
