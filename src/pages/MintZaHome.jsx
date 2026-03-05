@@ -267,7 +267,7 @@ const MintZaHome = () => {
         </main>
       </div>
 
-      {miniPlayer && <VideoModal video={miniPlayer} onClose={() => setMiniPlayer(null)} isPlaying={isMiniPlayerPlaying} onPlayPause={toggleMiniPlayerPlay} />}
+      {miniPlayer && <VideoModel video={miniPlayer} onClose={() => setMiniPlayer(null)} isPlaying={isMiniPlayerPlaying} onPlayPause={toggleMiniPlayerPlay} />}
 
       <Footer
         tabs={[
