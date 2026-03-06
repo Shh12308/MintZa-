@@ -189,60 +189,61 @@ class ErrorBoundary extends React.Component {
 export default function App() {
   return (
     <ErrorBoundary>
-      <PlayerProvider>
-        <WatchHistoryProvider>
-          <InternetStatus>
-            <Router>
-              <ErrorBoundary>
-                <Suspense
-                  fallback={
-                    <div
-                      style={{
-                        width: "100vw",
-                        height: "100vh",
-                        display: "flex",
-                        justifyContent: "center",
-                        alignItems: "center",
-                        fontSize: "1.5rem",
-                        color: "white",
-                      }}
-                    >
-                      Loading...
-                    </div>
-                  }
-                >
-                  <Routes>
-                    <Route path="/" element={<Home />} />
-                    <Route path="/profile" element={<Profile />} />
-                    <Route path="/settings" element={<Settings />} />
-                    <Route path="/messages" element={<Messages />} />
-                    <Route path="/premium" element={<Premium />} />
+      <AuthProvider>
+        <PlayerProvider>
+          <WatchHistoryProvider>
+            <InternetStatus>
+              <Router>
+                <ErrorBoundary>
+                  <Suspense
+                    fallback={
+                      <div
+                        style={{
+                          width: "100vw",
+                          height: "100vh",
+                          display: "flex",
+                          justifyContent: "center",
+                          alignItems: "center",
+                          fontSize: "1.5rem",
+                          color: "white",
+                        }}
+                      >
+                        Loading...
+                      </div>
+                    }
+                  >
+                    <Routes>
+                      <Route path="/" element={<Home />} />
+                      <Route path="/profile" element={<Profile />} />
+                      <Route path="/settings" element={<Settings />} />
+                      <Route path="/messages" element={<Messages />} />
+                      <Route path="/premium" element={<Premium />} />
 
-                    {/* 404 fallback */}
-                    <Route
-                      path="*"
-                      element={
-                        <div
-                          style={{
-                            width: "100vw",
-                            height: "100vh",
-                            display: "flex",
-                            justifyContent: "center",
-                            alignItems: "center",
-                            fontSize: "1.5rem",
-                          }}
-                        >
-                          Page Not Found
-                        </div>
-                      }
-                    />
-                  </Routes>
-                </Suspense>
-              </ErrorBoundary>
-            </Router>
-          </InternetStatus>
-        </WatchHistoryProvider>
-      </PlayerProvider>
+                      <Route
+                        path="*"
+                        element={
+                          <div
+                            style={{
+                              width: "100vw",
+                              height: "100vh",
+                              display: "flex",
+                              justifyContent: "center",
+                              alignItems: "center",
+                              fontSize: "1.5rem",
+                            }}
+                          >
+                            Page Not Found
+                          </div>
+                        }
+                      />
+                    </Routes>
+                  </Suspense>
+                </ErrorBoundary>
+              </Router>
+            </InternetStatus>
+          </WatchHistoryProvider>
+        </PlayerProvider>
+      </AuthProvider>
     </ErrorBoundary>
   );
 }
