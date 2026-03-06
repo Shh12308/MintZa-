@@ -1,9 +1,10 @@
 import React, { Suspense, lazy, createContext, useState, useEffect } from "react";
 import { HashRouter as Router, Routes, Route } from "react-router-dom";
+import { AuthProvider } from "./context/AuthContext";
 
 // ------------------- CONTEXTS ------------------- //
 
-// PlayerContext (auto pause when offline)
+// PlayerContext
 export const PlayerContext = createContext();
 export const PlayerProvider = ({ children }) => {
   const [currentVideo, setCurrentVideo] = useState(null);
@@ -65,13 +66,12 @@ export const WatchHistoryProvider = ({ children }) => {
   );
 };
 
-// ------------------- GLOBAL CONNECTION MONITOR ------------------- //
+// InternetStatus
 export const InternetStatus = ({ children }) => {
   const [online, setOnline] = useState(navigator.onLine);
   const [latency, setLatency] = useState(null);
   const [slowNetwork, setSlowNetwork] = useState(false);
 
-  // Detect online/offline
   useEffect(() => {
     const handleOnline = () => setOnline(true);
     const handleOffline = () => setOnline(false);
@@ -83,7 +83,6 @@ export const InternetStatus = ({ children }) => {
     };
   }, []);
 
-  // Smart slow network detection
   useEffect(() => {
     let interval;
     if (online) {
@@ -93,7 +92,7 @@ export const InternetStatus = ({ children }) => {
           await fetch("/favicon.ico", { cache: "no-store" });
           const duration = Date.now() - start;
           setLatency(duration);
-          setSlowNetwork(duration > 2000); // >2s is slow
+          setSlowNetwork(duration > 2000);
         } catch {
           setLatency(null);
           setSlowNetwork(true);
@@ -105,7 +104,6 @@ export const InternetStatus = ({ children }) => {
     return () => clearInterval(interval);
   }, [online]);
 
-  // Auto pause video if offline
   useEffect(() => {
     if (!online) {
       const event = new Event("pauseVideo");
@@ -115,7 +113,6 @@ export const InternetStatus = ({ children }) => {
 
   return (
     <>
-      {/* Premium MintZa top banner */}
       {!online || slowNetwork ? (
         <div
           style={{
@@ -144,6 +141,7 @@ export const InternetStatus = ({ children }) => {
 
 // ------------------- LAZY PAGES ------------------- //
 const Home = lazy(() => import("./pages/MintZaHome"));
+const Watch = lazy(() => import("./pages/Watch"));
 const Profile = lazy(() => import("./pages/Profile"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Messages = lazy(() => import("./pages/Messages"));
@@ -214,6 +212,7 @@ export default function App() {
                   >
                     <Routes>
                       <Route path="/" element={<Home />} />
+                      <Route path="/watch" element={<Watch />} />
                       <Route path="/profile" element={<Profile />} />
                       <Route path="/settings" element={<Settings />} />
                       <Route path="/messages" element={<Messages />} />
