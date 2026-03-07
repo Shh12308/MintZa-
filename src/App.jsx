@@ -1,248 +1,148 @@
-import React, { Suspense, lazy, createContext, useState, useEffect } from "react";
-import { HashRouter as Router, Routes, Route } from "react-router-dom";
-import { AuthProvider } from "./context/AuthContext";
+// src/App.js
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
 
-// ------------------- 
+// Pages
+import Home from './pages/Home';
+import AuthPage from './pages/AuthPage';
+import ProfilePage from './pages/ProfilePage';
+import SubscriptionPage from './pages/SubscriptionPage';
+import Browse from './pages/Browse';
+import Watch from './pages/Watch';
+import Policy from './pages/Policy';
+import Careers from './pages/Careers';
+import SearchPage from './pages/SearchPage';
+import KidsPage from './pages/KidsPage';
+import NotFound from './pages/NotFound';
+import AdminDashboard from './pages/AdminDashboard';
+import ForgotPassword from './pages/ForgotPassword'; // ✅ new
+import ResetPassword from './pages/ResetPassword';   // ✅ new
 
-// PlayerContext
-export const PlayerContext = createContext();
-export const PlayerProvider = ({ children }) => {
-  const [currentVideo, setCurrentVideo] = useState(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [queuedActions, setQueuedActions] = useState([]);
+// VR checkout page
+import St2 from './components/St2';
 
-  const playVideo = (video) => {
-    setCurrentVideo(video);
-    setIsPlaying(true);
-  };
+// Styles
+import './styles/global.css';
 
-  const pauseVideo = () => setIsPlaying(false);
+/* =========================
+   Route Guards
+========================= */
 
-  const queueAction = (action) => {
-    setQueuedActions((prev) => [...prev, action]);
-  };
-
-  const runQueuedActions = () => {
-    queuedActions.forEach((action) => action());
-    setQueuedActions([]);
-  };
-
-  return (
-    <PlayerContext.Provider
-      value={{ currentVideo, isPlaying, playVideo, pauseVideo, queueAction, runQueuedActions }}
-    >
-      {children}
-    </PlayerContext.Provider>
-  );
+// Requires login only
+const AuthRoute = ({ children }) => {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) return <div>Loading...</div>;
+  if (!isAuthenticated) return <Navigate to="/auth" replace />;
+  return children;
 };
 
-// WatchHistoryContext
-export const WatchHistoryContext = createContext();
-export const WatchHistoryProvider = ({ children }) => {
-  const [watchHistory, setWatchHistory] = useState([]);
-
-  useEffect(() => {
-    const storedHistory = localStorage.getItem("watchHistory");
-    if (storedHistory) setWatchHistory(JSON.parse(storedHistory));
-  }, []);
-
-  useEffect(() => {
-    localStorage.setItem("watchHistory", JSON.stringify(watchHistory));
-  }, [watchHistory]);
-
-  const addToHistory = (video) => {
-    setWatchHistory((prev) => {
-      if (prev.find((v) => v.id === video.id)) return prev;
-      return [...prev, video];
-    });
-  };
-
-  const clearHistory = () => setWatchHistory([]);
-
-  return (
-    <WatchHistoryContext.Provider value={{ watchHistory, addToHistory, clearHistory }}>
-      {children}
-    </WatchHistoryContext.Provider>
-  );
+// Requires login + active subscription
+const SubscribedRoute = ({ children }) => {
+  const { isAuthenticated, isSubscribed, loading } = useAuth();
+  if (loading) return <div>Loading...</div>;
+  if (!isAuthenticated) return <Navigate to="/auth" replace />;
+  if (!isSubscribed) return <Navigate to="/subscription" replace />;
+  return children;
 };
 
-// InternetStatus
-export const InternetStatus = ({ children }) => {
-  const [online, setOnline] = useState(navigator.onLine);
-  const [latency, setLatency] = useState(null);
-  const [slowNetwork, setSlowNetwork] = useState(false);
-
-  useEffect(() => {
-    const handleOnline = () => setOnline(true);
-    const handleOffline = () => setOnline(false);
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, []);
-
-  useEffect(() => {
-    let interval;
-    if (online) {
-      const ping = async () => {
-        const start = Date.now();
-        try {
-          await fetch("/favicon.ico", { cache: "no-store" });
-          const duration = Date.now() - start;
-          setLatency(duration);
-          setSlowNetwork(duration > 2000);
-        } catch {
-          setLatency(null);
-          setSlowNetwork(true);
-        }
-      };
-      ping();
-      interval = setInterval(ping, 5000);
-    }
-    return () => clearInterval(interval);
-  }, [online]);
-
-  useEffect(() => {
-    if (!online) {
-      const event = new Event("pauseVideo");
-      window.dispatchEvent(event);
-    }
-  }, [online]);
-
+function App() {
   return (
-    <>
-      {!online || slowNetwork ? (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            padding: "10px",
-            backgroundColor: "#ff4757",
-            color: "#fff",
-            textAlign: "center",
-            fontWeight: "bold",
-            zIndex: 9999,
-            fontFamily: "sans-serif",
-          }}
-        >
-          {online
-            ? `Slow network detected! Latency: ${latency}ms`
-            : "No Internet Connection. Some features are offline."}
-        </div>
-      ) : null}
-      <div style={{ marginTop: !online || slowNetwork ? "40px" : 0 }}>{children}</div>
-    </>
-  );
-};
-
-// ------------------- LAZY PAGES ------------------- //
-const Home = lazy(() => import("./pages/MintZaHome"));
-const Watch = lazy(() => import("./pages/Watch"));
-const Profile = lazy(() => import("./pages/Profile"));
-const Settings = lazy(() => import("./pages/Settings"));
-const Messages = lazy(() => import("./pages/Messages"));
-const Premium = lazy(() => import("./pages/Premium"));
-
-// ------------------- ERROR BOUNDARY ------------------- //
-class ErrorBoundary extends React.Component {
-  constructor(props) {
-    super(props);
-    this.state = { hasError: false };
-  }
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-  componentDidCatch(error, errorInfo) {
-    console.error("Error caught by ErrorBoundary:", error, errorInfo);
-  }
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div
-          style={{
-            width: "100vw",
-            height: "100vh",
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-            fontSize: "1.5rem",
-            color: "red",
-            textAlign: "center",
-            padding: "20px",
-          }}
-        >
-          Something went wrong.
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
-
-// ------------------- MAIN APP ------------------- //
-export default function App() {
-  return (
-    <ErrorBoundary>
+    <BrowserRouter>
       <AuthProvider>
-        <PlayerProvider>
-          <WatchHistoryProvider>
-            <InternetStatus>
-              <Router>
-                <ErrorBoundary>
-                  <Suspense
-                    fallback={
-                      <div
-                        style={{
-                          width: "100vw",
-                          height: "100vh",
-                          display: "flex",
-                          justifyContent: "center",
-                          alignItems: "center",
-                          fontSize: "1.5rem",
-                          color: "white",
-                        }}
-                      >
-                        Loading...
-                      </div>
-                    }
-                  >
-                    <Routes>
-                      <Route path="/" element={<Home />} />
-                      <Route path="/watch" element={<Watch />} />
-                      <Route path="/profile" element={<Profile />} />
-                      <Route path="/settings" element={<Settings />} />
-                      <Route path="/messages" element={<Messages />} />
-                      <Route path="/premium" element={<Premium />} />
+        <Routes>
 
-                      <Route
-                        path="*"
-                        element={
-                          <div
-                            style={{
-                              width: "100vw",
-                              height: "100vh",
-                              display: "flex",
-                              justifyContent: "center",
-                              alignItems: "center",
-                              fontSize: "1.5rem",
-                            }}
-                          >
-                            Page Not Found
-                          </div>
-                        }
-                      />
-                    </Routes>
-                  </Suspense>
-                </ErrorBoundary>
-              </Router>
-            </InternetStatus>
-          </WatchHistoryProvider>
-        </PlayerProvider>
+          {/* Public */}
+          <Route path="/" element={<Home />} />
+          <Route path="/auth" element={<AuthPage />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />   {/* ✅ Forgot Password */}
+          <Route path="/reset-password" element={<ResetPassword />} />     {/* ✅ Reset Password */}
+          <Route path="/policy" element={<Policy />} />
+          <Route path="/careers" element={<Careers />} />
+
+          {/* Subscription (login required, no subscription required) */}
+          <Route
+            path="/subscription"
+            element={
+              <AuthRoute>
+                <SubscriptionPage />
+              </AuthRoute>
+            }
+          />
+
+          {/* VR Add-on checkout */}
+          <Route
+            path="/subscription/vr"
+            element={
+              <AuthRoute>
+                <St2 />
+              </AuthRoute>
+            }
+          />
+
+          {/* Netflix-style protected routes (login + subscription required) */}
+          <Route
+            path="/browse"
+            element={
+              <SubscribedRoute>
+                <Browse />
+              </SubscribedRoute>
+            }
+          />
+
+          <Route
+            path="/watch/:id"
+            element={
+              <SubscribedRoute>
+                <Watch />
+              </SubscribedRoute>
+            }
+          />
+
+          <Route
+            path="/search"
+            element={
+              <SubscribedRoute>
+                <SearchPage />
+              </SubscribedRoute>
+            }
+          />
+
+          <Route
+            path="/kids"
+            element={
+              <SubscribedRoute>
+                <KidsPage />
+              </SubscribedRoute>
+            }
+          />
+
+          <Route
+            path="/profile"
+            element={
+              <AuthRoute>
+                <ProfilePage />
+              </AuthRoute>
+            }
+          />
+
+          {/* Admin */}
+          <Route
+            path="/admin"
+            element={
+              <AuthRoute>
+                <AdminDashboard />
+              </AuthRoute>
+            }
+          />
+
+          {/* 404 */}
+          <Route path="*" element={<NotFound />} />
+
+        </Routes>
       </AuthProvider>
-    </ErrorBoundary>
+    </BrowserRouter>
   );
 }
+
+export default App;
