@@ -6,21 +6,6 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 // Pages
 import Home from './pages/MintZaHome';
 import Login from './pages/Login';
-import ProfilePage from './pages/ProfilePage';
-import Signup from './pages/Signup';
-import Browse from './pages/Browse';
-import Watch from './pages/Watch';
-import Policy from './pages/Policy';
-import Careers from './pages/Careers';
-import SearchPage from './pages/SearchPage';
-import KidsPage from './pages/KidsPage';
-import NotFound from './pages/NotFound';
-import AdminDashboard from './pages/AdminDashboard';
-import ForgotPassword from './pages/ForgotPassword'; // ✅ new
-import ResetPassword from './pages/ResetPassword';   // ✅ new
-
-// VR checkout page
-import St2 from './components/St2';
 
 // Styles
 import './styles/global.css';
