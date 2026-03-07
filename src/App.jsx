@@ -2,7 +2,7 @@ import React, { Suspense, lazy, createContext, useState, useEffect } from "react
 import { HashRouter as Router, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 
-// ------------------- CONTEXTS ------------------- //
+// ------------------- 
 
 // PlayerContext
 export const PlayerContext = createContext();
