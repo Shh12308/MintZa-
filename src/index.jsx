@@ -4,18 +4,8 @@ import ReactDOM from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 
 // Pages
-import Browse from './pages/Browse';
+
 import MintZaHome from './pages/MintZaHome';
-import About from './pages/About';
-import Login from './pages/Login';
-import ProfilePage from './pages/ProfilePage';
-import Signup from './pages/Signup';
-import TermsAndConditions from './pages/TermsAndConditions';
-import Policy from './pages/Policy';
-import Careers from './pages/Careers';
-import AdminDashboard from './pages/AdminDashboard';
-import ForgotPassword from './pages/ForgotPassword'; // ✅ new
-import ResetPassword from './pages/ResetPassword';   // ✅ new
 
 // Global CSS
 import './styles/global.css'; // your custom global CSS
@@ -24,19 +14,6 @@ import 'tailwindcss/tailwind.css'; // tailwind styles (if using tailwind)
 // Define routes
 const router = createBrowserRouter([
   { path: '/', element: <MintZaHome /> },
-  { path: '/about', element: <About /> },
-  { path: '/auth', element: <AuthPage /> },
-  { path: '/profile', element: <ProfilePage /> },
-  { path: '/subscription', element: <SubscriptionPage /> },
-  { path: '/terms', element: <TermsAndConditions /> },
-  { path: '/policy', element: <Policy /> },
-  { path: '/careers', element: <Careers /> },
-  { path: '/admin', element: <AdminDashboard /> },
-  { path: '/browse', element: <Browse /> },
-
-  // 🔹 Forgot/Reset Password
-  { path: '/forgot-password', element: <ForgotPassword /> },
-  { path: '/reset-password', element: <ResetPassword /> },
 ]);
 
 // Render the app
