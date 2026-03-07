@@ -4,10 +4,10 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
 // Pages
-import Home from './pages/Home';
-import AuthPage from './pages/AuthPage';
+import Home from './pages/MintZaHome';
+import Login from './pages/Login';
 import ProfilePage from './pages/ProfilePage';
-import SubscriptionPage from './pages/SubscriptionPage';
+import Signup from './pages/Signup';
 import Browse from './pages/Browse';
 import Watch from './pages/Watch';
 import Policy from './pages/Policy';
