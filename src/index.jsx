@@ -5,11 +5,11 @@ import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 
 // Pages
 import Browse from './pages/Browse';
-import Home from './pages/Home';
+import MintZaHome from './pages/MintZaHome';
 import About from './pages/About';
-import AuthPage from './pages/AuthPage';
+import Login from './pages/Login';
 import ProfilePage from './pages/ProfilePage';
-import SubscriptionPage from './pages/SubscriptionPage';
+import Signup from './pages/Signup';
 import TermsAndConditions from './pages/TermsAndConditions';
 import Policy from './pages/Policy';
 import Careers from './pages/Careers';
@@ -23,7 +23,7 @@ import 'tailwindcss/tailwind.css'; // tailwind styles (if using tailwind)
 
 // Define routes
 const router = createBrowserRouter([
-  { path: '/', element: <Home /> },
+  { path: '/', element: <MintZaHome /> },
   { path: '/about', element: <About /> },
   { path: '/auth', element: <AuthPage /> },
   { path: '/profile', element: <ProfilePage /> },
