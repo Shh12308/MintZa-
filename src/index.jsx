@@ -1,27 +1,24 @@
-import React from 'react';
-import ReactDOM from 'react-dom/client';
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
 
-import { ThemeProvider, createTheme } from '@mui/material/styles';
+import MintZaHome from "./pages/MintZaHome";
 
-import MintZaHome from './pages/MintZaHome';
+// CONTEXT PROVIDERS
+import { ThemeProvider } from "./context/ThemeContext";
 
-import './styles/global.css';
-import 'tailwindcss/tailwind.css';
+import "./styles/global.css";
+import "tailwindcss/tailwind.css";
 
-// Create theme
-const theme = createTheme();
-
-// Routes
 const router = createBrowserRouter([
-  { path: '/', element: <MintZaHome /> },
+  { path: "/", element: <MintZaHome /> }
 ]);
 
-const root = ReactDOM.createRoot(document.getElementById('root'));
+const root = ReactDOM.createRoot(document.getElementById("root"));
 
 root.render(
   <React.StrictMode>
-    <ThemeProvider theme={theme}>
+    <ThemeProvider>
       <RouterProvider router={router} />
     </ThemeProvider>
   </React.StrictMode>
