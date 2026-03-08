@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import from ./home.css";
+import "./home.css";
 
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
