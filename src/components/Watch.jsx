@@ -63,7 +63,7 @@ const BackwardArrow = () => <span className="text-6xl font-bold select-none">⏪
 /* ----------------------
    Main Component
 ------------------------*/
-export default function VideoModule() {
+export default function Watch() {
   const navigate = useNavigate();
   const { id: routeId } = useParams();
   const { currentVideo, setCurrentVideo, isMiniPlayer, setIsMiniPlayer } = usePlayer();
