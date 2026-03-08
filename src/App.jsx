@@ -1,33 +1,19 @@
-// src/App.js
-import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import React from "react";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AuthProvider, useAuth } from "./context/AuthContext";
 
-// Pages
-import Home from './pages/MintZaHome';
-import Login from './pages/Login';
+import CurrentPageLogger from "./components/CurrentPageLogger";
 
-// Styles
-import './styles/global.css';
+import Home from "./pages/MintZaHome";
+import Login from "./pages/Login";
+import Watch from "./pages/Watch";
 
-/* =========================
-   Route Guards
-========================= */
+import "./styles/global.css";
 
-// Requires login only
 const AuthRoute = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();
   if (loading) return <div>Loading...</div>;
-  if (!isAuthenticated) return <Navigate to="/auth" replace />;
-  return children;
-};
-
-// Requires login + active subscription
-const SubscribedRoute = ({ children }) => {
-  const { isAuthenticated, isSubscribed, loading } = useAuth();
-  if (loading) return <div>Loading...</div>;
-  if (!isAuthenticated) return <Navigate to="/auth" replace />;
-  if (!isSubscribed) return <Navigate to="/subscription" replace />;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
   return children;
 };
 
@@ -35,95 +21,19 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <CurrentPageLogger />
         <Routes>
-
-          {/* Public */}
           <Route path="/" element={<Home />} />
-          <Route path="/auth" element={<AuthPage />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />   {/* ✅ Forgot Password */}
-          <Route path="/reset-password" element={<ResetPassword />} />     {/* ✅ Reset Password */}
-          <Route path="/policy" element={<Policy />} />
-          <Route path="/careers" element={<Careers />} />
-
-          {/* Subscription (login required, no subscription required) */}
-          <Route
-            path="/subscription"
-            element={
-              <AuthRoute>
-                <SubscriptionPage />
-              </AuthRoute>
-            }
-          />
-
-          {/* VR Add-on checkout */}
-          <Route
-            path="/subscription/vr"
-            element={
-              <AuthRoute>
-                <St2 />
-              </AuthRoute>
-            }
-          />
-
-          {/* Netflix-style protected routes (login + subscription required) */}
-          <Route
-            path="/browse"
-            element={
-              <SubscribedRoute>
-                <Browse />
-              </SubscribedRoute>
-            }
-          />
+          <Route path="/login" element={<Login />} />
 
           <Route
             path="/watch/:id"
             element={
-              <SubscribedRoute>
+              <AuthRoute>
                 <Watch />
-              </SubscribedRoute>
-            }
-          />
-
-          <Route
-            path="/search"
-            element={
-              <SubscribedRoute>
-                <SearchPage />
-              </SubscribedRoute>
-            }
-          />
-
-          <Route
-            path="/kids"
-            element={
-              <SubscribedRoute>
-                <KidsPage />
-              </SubscribedRoute>
-            }
-          />
-
-          <Route
-            path="/profile"
-            element={
-              <AuthRoute>
-                <ProfilePage />
               </AuthRoute>
             }
           />
-
-          {/* Admin */}
-          <Route
-            path="/admin"
-            element={
-              <AuthRoute>
-                <AdminDashboard />
-              </AuthRoute>
-            }
-          />
-
-          {/* 404 */}
-          <Route path="*" element={<NotFound />} />
-
         </Routes>
       </AuthProvider>
     </BrowserRouter>
