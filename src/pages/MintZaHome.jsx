@@ -16,7 +16,6 @@ import {
 
 import { useCallOverlay } from '../hooks/useCallOverlay'; // adjust path
 
-
 const MintZaHome: React.FC = () => {
   const navigate = useNavigate();
   const {
@@ -73,6 +72,7 @@ const MintZaHome: React.FC = () => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showMessages, setShowMessages] = useState(false);
   const [messageInput, setMessageInput] = useState('');
+  const [position, setPosition] = useState({ x: 100, y: 100 }); // fix missing position
   const searchInputRef = useRef(null);
   
   // Categories
@@ -134,319 +134,242 @@ const MintZaHome: React.FC = () => {
     if (interval > 1) return `${Math.floor(interval)}m ago`;
     return 'just now';
   };
-  
+
   return (
-    <div className="flex h-screen bg-gray-100 text-black overflow-hidden">
-      {/* Sidebar */}
-      <div className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-gray-900 text-white flex flex-col transition-all duration-300`}>
-        {/* Logo */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-800">
-          <div className={`flex items-center gap-3 ${!sidebarOpen && 'justify-center'}`}>
-            <div className="bg-red-600 rounded-lg p-1">
-              <Play className="w-6 h-6 text-white" />
-            </div>
-            {sidebarOpen && <span className="font-bold text-xl">StreamHub</span>}
-          </div>
-          <button
-            onClick={toggleSidebar}
-            className="p-1 rounded hover:bg-gray-800"
-          >
-            <Menu className="w-6 h-6" />
-          </button>
-        </div>
-        
-{/* Navigation */}
-<div className="flex-1 overflow-y-auto py-2">
-  {categories.map((category) => (
-    <button
-      key={category.id}
-      onClick={() => setActiveSection(category.id)}
-      className={`w-full flex items-center gap-3 px-3 py-2 hover:bg-gray-800 relative ${
-        activeSection === category.id ? 'bg-gray-800' : ''
-      }`}
-    >
-      <category.icon className="w-5 h-5" />
-      {sidebarOpen && <span>{category.name}</span>}
-      {category.badge && category.badge > 0 && (
-        <span className="absolute right-3 bg-red-600 text-white text-xs rounded-full px-2 py-0.5">
-          {category.badge > 99 ? '99+' : category.badge}
-        </span>
-      )}
-    </button>
-  ))}
-</div>
-          
-          {/* Shop Categories (when shop is active) */}
-          {activeSection === 'shop' && sidebarOpen && (
-            <>
-              <div className="border-t border-gray-800 my-2"></div>
-              <div className="px-3 py-2 text-xs text-gray-400 uppercase">Categories</div>
-              {shopCategories.map(category => (
-                <button
-                  key={category.id}
-                  className="w-full flex items-center gap-3 px-3 py-2 hover:bg-gray-800 pl-6"
-                >
-                  <category.icon className="w-4 h-4" />
-                  <span className="text-sm">{category.name}</span>
-                </button>
-              ))}
-            </>
-          )}
-        </div>
-        
-        {/* User Section */}
-        <div className="border-t border-gray-800 p-4">
-          <div className="flex items-center gap-3">
-            <img
-              src="/current-user-avatar.png"
-              alt="User"
-              className="w-8 h-8 rounded-full"
-            />
-            {sidebarOpen && (
-              <div className="flex-1">
-                <p className="font-medium text-sm">John Doe</p>
-                <p className="text-xs text-gray-400">@johndoe</p>
+    <>
+      {/* Main Layout */}
+      <div className="flex h-screen bg-gray-100 text-black overflow-hidden">
+        {/* Sidebar */}
+        <div className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-gray-900 text-white flex flex-col transition-all duration-300`}>
+          {/* Logo and Sidebar toggle */}
+          <div className="flex items-center justify-between p-4 border-b border-gray-800">
+            <div className={`flex items-center gap-3 ${!sidebarOpen && 'justify-center'}`}>
+              <div className="bg-red-600 rounded-lg p-1">
+                <Play className="w-6 h-6 text-white" />
               </div>
+              {sidebarOpen && <span className="font-bold text-xl">StreamHub</span>}
+            </div>
+            <button onClick={toggleSidebar} className="p-1 rounded hover:bg-gray-800">
+              <Menu className="w-6 h-6" />
+            </button>
+          </div>
+          
+          {/* Navigation */}
+          <div className="flex-1 overflow-y-auto py-2">
+            {categories.map((category) => (
+              <button
+                key={category.id}
+                onClick={() => setActiveSection(category.id)}
+                className={`w-full flex items-center gap-3 px-3 py-2 hover:bg-gray-800 relative ${
+                  activeSection === category.id ? 'bg-gray-800' : ''
+                }`}
+              >
+                <category.icon className="w-5 h-5" />
+                {sidebarOpen && <span>{category.name}</span>}
+                {category.badge && category.badge > 0 && (
+                  <span className="absolute right-3 bg-red-600 text-white text-xs rounded-full px-2 py-0.5">
+                    {category.badge > 99 ? '99+' : category.badge}
+                  </span>
+                )}
+              </button>
+            ))}
+
+            {/* Shop Categories */}
+            {activeSection === 'shop' && sidebarOpen && (
+              <>
+                <div className="border-t border-gray-800 my-2"></div>
+                <div className="px-3 py-2 text-xs text-gray-400 uppercase">Categories</div>
+                {shopCategories.map(category => (
+                  <button key={category.id} className="w-full flex items-center gap-3 px-3 py-2 hover:bg-gray-800 pl-6">
+                    <category.icon className="w-4 h-4" />
+                    <span className="text-sm">{category.name}</span>
+                  </button>
+                ))}
+              </>
             )}
           </div>
-        </div>
-      </div>
-      
-<div className="flex-1 flex flex-col overflow-hidden">
 
-  {/* Header */}
-<header className="bg-white shadow-sm z-10">
-  <div className="flex items-center justify-between p-4">
-    
-    <div className="flex items-center gap-4 flex-1">
-      {/* Search Bar */}
-      <div className="relative flex-1 max-w-2xl">
-        <div className="relative">
-          <input
-            ref={searchInputRef}
-            type="text"
-            placeholder="Search videos, shorts, livestreams, products..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            onFocus={() => setShowSearchSuggestions(true)}
-            className="w-full border border-gray-300 rounded-l-full py-2 px-4 pr-10 focus:border-blue-500 focus:outline-none"
-          />
-
-          <button
-            onClick={performSearch}
-            className="absolute right-0 top-0 h-full bg-gray-100 border border-l-0 border-gray-300 rounded-r-full px-3 hover:bg-gray-200"
-          >
-            <Search className="w-5 h-5" />
-          </button>
-        </div>
-
-        {showSearchSuggestions && (
-          <div className="absolute top-full mt-1 w-full bg-white border border-gray-300 rounded-lg shadow-lg z-20">
-            {/* filters */}
-          </div>
-        )}
-      </div>
-    </div>
-
-    {/* ✅ User Actions INSIDE header */}
-    <div className="flex items-center gap-2">
-      <button
-        onClick={() => startCall('video', 'New Video Call')}
-        className="p-2 rounded-full hover:bg-gray-100"
-      >
-        <VideoCall className="w-6 h-6" />
-      </button>
-
-      <button
-        onClick={() => setShowMessages(!showMessages)}
-        className="relative p-2 rounded-full hover:bg-gray-100"
-      >
-        <MessageSquare className="w-6 h-6" />
-      </button>
-
-      <button
-        onClick={() => setShowNotifications(!showNotifications)}
-        className="relative p-2 rounded-full hover:bg-gray-100"
-      >
-        <Bell className="w-6 h-6" />
-      </button>
-
-      <button className="p-2 rounded-full hover:bg-gray-100">
-        <Settings className="w-6 h-6" />
-      </button>
-
-      <img
-        src="/current-user-avatar.png"
-        alt="User"
-        className="w-8 h-8 rounded-full cursor-pointer"
-        onClick={() => setActiveSection('profile')}
-      />
-    </div>
-
-  </div>
-</header>
-        
-        {/* Content Area */}
-        <div className="flex-1 overflow-y-auto p-4">
-          {/* Home Section */}
-          {activeSection === 'home' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {/* Videos Grid */}
-              {shorts.slice(0, 8).map(short => (
-                <div
-                  key={short.id}
-                  className="bg-white rounded-lg overflow-hidden shadow hover:shadow-lg transition-shadow cursor-pointer"
-                  onClick={() => setSelectedVideo(short)}
-                >
-                  <div className="relative aspect-video bg-gray-200">
-                    <img
-                      src={short.thumbnailUrl}
-                      alt={short.title}
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="absolute bottom-2 right-2 bg-black bg-opacity-70 text-white text-xs px-1 rounded">
-                      {short.duration}
-                    </div>
-                  </div>
-                  <div className="p-3">
-                    <h3 className="font-medium line-clamp-2 text-sm mb-1">{short.title}</h3>
-                    <div className="flex items-center text-xs text-gray-600">
-                      <span>{short.creator.name}</span>
-                      <span className="mx-1">•</span>
-                      <span>{formatViewCount(short.views)} views</span>
-                      <span className="mx-1">•</span>
-                      <span>{formatTimeAgo(short.createdAt)}</span>
-                    </div>
-                    <div className="flex items-center gap-2 mt-2">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          likeShort(short.id);
-                        }}
-                        className="flex items-center gap-1 text-xs text-gray-600 hover:text-gray-800"
-                      >
-                        <Heart className="w-3 h-3" />
-                        <span>{formatViewCount(short.likes)}</span>
-                      </button>
-                    </div>
-                  </div>
+          {/* User Section */}
+          <div className="border-t border-gray-800 p-4">
+            <div className="flex items-center gap-3">
+              <img src="/current-user-avatar.png" alt="User" className="w-8 h-8 rounded-full" />
+              {sidebarOpen && (
+                <div className="flex-1">
+                  <p className="font-medium text-sm">John Doe</p>
+                  <p className="text-xs text-gray-400">@johndoe</p>
                 </div>
-              ))}
+              )}
             </div>
-          )}
-          
-          {/* Shorts Section */}
-          {activeSection === 'shorts' && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2">
-              {shorts.map(short => (
-                <div
-                  key={short.id}
-                  className="relative aspect-[9/16] bg-gray-200 rounded-lg overflow-hidden cursor-pointer group"
-                  onClick={() => setSelectedVideo(short)}
-                >
-                  <img
-                    src={short.thumbnailUrl}
-                    alt={short.title}
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
-                    <div className="absolute bottom-2 left-2 right-2">
-                      <h3 className="text-white text-xs font-medium line-clamp-2">{short.title}</h3>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="text-white text-xs">{formatViewCount(short.views)} views</span>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            likeShort(short.id);
-                          }}
-                          className="text-white"
-                        >
+          </div>
+        </div>
+        
+        {/* Main Content */}
+        <div className="flex-1 flex flex-col overflow-hidden">
+          {/* Header */}
+          <header className="bg-white shadow-sm z-10">
+            <div className="flex items-center justify-between p-4">
+              {/* Search */}
+              <div className="flex items-center gap-4 flex-1">
+                <div className="relative flex-1 max-w-2xl">
+                  <div className="relative">
+                    <input
+                      ref={searchInputRef}
+                      type="text"
+                      placeholder="Search videos, shorts, livestreams, products..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      onFocus={() => setShowSearchSuggestions(true)}
+                      className="w-full border border-gray-300 rounded-l-full py-2 px-4 pr-10 focus:border-blue-500 focus:outline-none"
+                    />
+                    <button onClick={performSearch} className="absolute right-0 top-0 h-full bg-gray-100 border border-l-0 border-gray-300 rounded-r-full px-3 hover:bg-gray-200">
+                      <Search className="w-5 h-5" />
+                    </button>
+                  </div>
+                  {showSearchSuggestions && (
+                    <div className="absolute top-full mt-1 w-full bg-white border border-gray-300 rounded-lg shadow-lg z-20">
+                      {/* filters */}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* User Actions */}
+              <div className="flex items-center gap-2">
+                <button onClick={() => startCall('video', 'New Video Call')} className="p-2 rounded-full hover:bg-gray-100">
+                  <VideoCall className="w-6 h-6" />
+                </button>
+                <button onClick={() => setShowMessages(!showMessages)} className="relative p-2 rounded-full hover:bg-gray-100">
+                  <MessageSquare className="w-6 h-6" />
+                </button>
+                <button onClick={() => setShowNotifications(!showNotifications)} className="relative p-2 rounded-full hover:bg-gray-100">
+                  <Bell className="w-6 h-6" />
+                </button>
+                <button className="p-2 rounded-full hover:bg-gray-100">
+                  <Settings className="w-6 h-6" />
+                </button>
+                <img
+                  src="/current-user-avatar.png"
+                  alt="User"
+                  className="w-8 h-8 rounded-full cursor-pointer"
+                  onClick={() => setActiveSection('profile')}
+                />
+              </div>
+            </div>
+          </header>
+
+          {/* Content Area */}
+          <div className="flex-1 overflow-y-auto p-4">
+            {/* Home Section */}
+            {activeSection === 'home' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                {shorts.slice(0, 8).map(short => (
+                  <div key={short.id} className="bg-white rounded-lg overflow-hidden shadow hover:shadow-lg transition-shadow cursor-pointer" onClick={() => setSelectedVideo(short)}>
+                    <div className="relative aspect-video bg-gray-200">
+                      <img src={short.thumbnailUrl} alt={short.title} className="w-full h-full object-cover" />
+                      <div className="absolute bottom-2 right-2 bg-black bg-opacity-70 text-white text-xs px-1 rounded">{short.duration}</div>
+                    </div>
+                    <div className="p-3">
+                      <h3 className="font-medium line-clamp-2 text-sm mb-1">{short.title}</h3>
+                      <div className="flex items-center text-xs text-gray-600">
+                        <span>{short.creator.name}</span>
+                        <span className="mx-1">•</span>
+                        <span>{formatViewCount(short.views)} views</span>
+                        <span className="mx-1">•</span>
+                        <span>{formatTimeAgo(short.createdAt)}</span>
+                      </div>
+                      <div className="flex items-center gap-2 mt-2">
+                        <button onClick={(e) => { e.stopPropagation(); likeShort(short.id); }} className="flex items-center gap-1 text-xs text-gray-600 hover:text-gray-800">
                           <Heart className="w-3 h-3" />
+                          <span>{formatViewCount(short.likes)}</span>
                         </button>
                       </div>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
-          
-          {/* Livestreams Section */}
-          {activeSection === 'livestreams' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {livestreams.map(stream => (
-                <div
-                  key={stream.id}
-                  className="bg-white rounded-lg overflow-hidden shadow hover:shadow-lg transition-shadow cursor-pointer"
-                  onClick={() => setSelectedVideo(stream)}
-                >
-                  <div className="relative aspect-video bg-gray-200">
-                    <div className="absolute inset-0 bg-red-600/20"></div>
-                    <div className="absolute top-2 left-2 bg-red-600 text-white text-xs px-2 py-1 rounded flex items-center gap-1">
-                      <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
-                      LIVE
-                    </div>
-                    <div className="absolute bottom-2 right-2 bg-black bg-opacity-70 text-white text-xs px-1 rounded">
-                      <Eye className="w-3 h-3 inline mr-1" />
-                      {formatViewCount(stream.viewerCount || 0)}
-                    </div>
-                  </div>
-                  <div className="p-3">
-                    <h3 className="font-medium text-sm mb-1">{stream.title}</h3>
-                    <div className="flex items-center text-xs text-gray-600">
-                      <span>{stream.host}</span>
-                      <span className="mx-1">•</span>
-                      <span>{stream.participants.length} watching</span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          
-          {/* Shop Section */}
-          {activeSection === 'shop' && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-              {products.map(product => (
-                <div
-                  key={product.id}
-                  className="bg-white rounded-lg overflow-hidden shadow hover:shadow-lg transition-shadow cursor-pointer"
-                >
-                  <div className="relative aspect-square bg-gray-200">
-                    <img
-                      src={product.imageUrl}
-                      alt={product.name}
-                      className="w-full h-full object-cover"
-                    />
-                    {product.rating >= 4.5 && (
-                      <div className="absolute top-2 left-2 bg-yellow-500 text-white text-xs px-2 py-1 rounded flex items-center gap-1">
-                        <Star className="w-3 h-3" />
-                        Popular
+                ))}
+              </div>
+            )}
+
+            {/* Shorts Section */}
+            {activeSection === 'shorts' && (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2">
+                {shorts.map(short => (
+                  <div key={short.id} className="relative aspect-[9/16] bg-gray-200 rounded-lg overflow-hidden cursor-pointer group" onClick={() => setSelectedVideo(short)}>
+                    <img src={short.thumbnailUrl} alt={short.title} className="w-full h-full object-cover" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="absolute bottom-2 left-2 right-2">
+                        <h3 className="text-white text-xs font-medium line-clamp-2">{short.title}</h3>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="text-white text-xs">{formatViewCount(short.views)} views</span>
+                          <button onClick={(e) => { e.stopPropagation(); likeShort(short.id); }} className="text-white">
+                            <Heart className="w-3 h-3" />
+                          </button>
+                        </div>
                       </div>
-                    )}
-                  </div>
-                  <div className="p-3">
-                    <h3 className="font-medium text-sm mb-1 line-clamp-2">{product.name}</h3>
-                    <div className="flex items-center gap-1 mb-1">
-                      {[...Array(5)].map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`w-3 h-3 ${i < Math.floor(product.rating) ? 'text-yellow-500 fill-yellow-500' : 'text-gray-300'}`}
-                        />
-                      ))}
-                      <span className="text-xs text-gray-600">({product.reviews})</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-lg font-bold">${product.price}</span>
-                      <button
-                        onClick={() => purchaseProduct(product.id)}
-                        className="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700"
-                      >
-                        Buy
-                      </button>
                     </div>
                   </div>
-                </div>
+                ))}
+              </div>
+            )}
+
+            {/* Livestreams Section */}
+            {activeSection === 'livestreams' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                {livestreams.map(stream => (
+                  <div key={stream.id} className="bg-white rounded-lg overflow-hidden shadow hover:shadow-lg transition-shadow cursor-pointer" onClick={() => setSelectedVideo(stream)}>
+                    <div className="relative aspect-video bg-gray-200">
+                      <div className="absolute inset-0 bg-red-600/20"></div>
+                      <div className="absolute top-2 left-2 bg-red-600 text-white text-xs px-2 py-1 rounded flex items-center gap-1">
+                        <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
+                        LIVE
+                      </div>
+                      <div className="absolute bottom-2 right-2 bg-black bg-opacity-70 text-white text-xs px-1 rounded">
+                        <Eye className="w-3 h-3 inline mr-1" />
+                        {formatViewCount(stream.viewerCount || 0)}
+                      </div>
+                    </div>
+                    <div className="p-3">
+                      <h3 className="font-medium text-sm mb-1">{stream.title}</h3>
+                      <div className="flex items-center text-xs text-gray-600">
+                        <span>{stream.host}</span>
+                        <span className="mx-1">•</span>
+                        <span>{stream.participants.length} watching</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Shop Section */}
+            {activeSection === 'shop' && (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                {products.map(product => (
+                  <div key={product.id} className="bg-white rounded-lg overflow-hidden shadow hover:shadow-lg transition-shadow cursor-pointer">
+                    <div className="relative aspect-square bg-gray-200">
+                      <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
+                      {product.rating >= 4.5 && (
+                        <div className="absolute top-2 left-2 bg-yellow-500 text-white text-xs px-2 py-1 rounded flex items-center gap-1">
+                          <Star className="w-3 h-3" />
+                          Popular
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-3">
+                      <h3 className="font-medium text-sm mb-1 line-clamp-2">{product.name}</h3>
+                      <div className="flex items-center gap-1 mb-1">
+                        {[...Array(5)].map((_, i) => (
+                          <Star key={i} className={`w-3 h-3 ${i < Math.floor(product.rating) ? 'text-yellow-500 fill-yellow-500' : 'text-gray-300'}`} />
+                        ))}
+                        <span className="text-xs text-gray-600">({product.reviews})</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-lg font-bold">${product.price}</span>
+                        <button onClick={() => purchaseProduct(product.id)} className="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700">
+                          Buy
+                        </button>
+                      </div>
+                    </div>
+                  </div>
               ))}
             </div>
           )}
