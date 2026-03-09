@@ -7,6 +7,7 @@ import CurrentPageLogger from "./components/CurrentPageLogger";
 import Home from "./pages/MintZaHome";
 import Login from "./pages/Login";
 import Watch from "./pages/Watch";
+import Messages from "./pages/Messages";
 
 import "./styles/global.css";
 
