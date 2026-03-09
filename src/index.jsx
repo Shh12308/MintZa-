@@ -4,6 +4,7 @@ import ReactDOM from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 
 import MintZaHome from "./pages/MintZaHome";
+import Messages from "./pages/Messages";
 
 // Context providers
 import { ThemeProvider } from "./context/ThemeContext";
