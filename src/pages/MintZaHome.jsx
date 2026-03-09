@@ -215,122 +215,76 @@ const MintZaHome: React.FC = () => {
 <div className="flex-1 flex flex-col overflow-hidden">
 
   {/* Header */}
-  <header className="bg-white shadow-sm z-10">
-    <div className="flex items-center justify-between p-4">
-      <div className="flex items-center gap-4 flex-1">
+<header className="bg-white shadow-sm z-10">
+  <div className="flex items-center justify-between p-4">
+    
+    <div className="flex items-center gap-4 flex-1">
+      {/* Search Bar */}
+      <div className="relative flex-1 max-w-2xl">
+        <div className="relative">
+          <input
+            ref={searchInputRef}
+            type="text"
+            placeholder="Search videos, shorts, livestreams, products..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            onFocus={() => setShowSearchSuggestions(true)}
+            className="w-full border border-gray-300 rounded-l-full py-2 px-4 pr-10 focus:border-blue-500 focus:outline-none"
+          />
 
-        {/* Search Bar */}
-        <div className="relative flex-1 max-w-2xl">
-          <div className="relative">
-            <input
-              ref={searchInputRef}
-              type="text"
-              placeholder="Search videos, shorts, livestreams, products..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onFocus={() => setShowSearchSuggestions(true)}
-              className="w-full border border-gray-300 rounded-l-full py-2 px-4 pr-10 focus:border-blue-500 focus:outline-none"
-            />
-
-            <button
-              onClick={performSearch}
-              className="absolute right-0 top-0 h-full bg-gray-100 border border-l-0 border-gray-300 rounded-r-full px-3 hover:bg-gray-200"
-            >
-              <Search className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* Search Suggestions */}
-          {showSearchSuggestions && (
-            <div className="absolute top-full mt-1 w-full bg-white border border-gray-300 rounded-lg shadow-lg z-20">
-              <div className="p-2">
-                <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
-                  <FilterList className="w-4 h-4" />
-                  <span>Filters</span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={searchFilters.category}
-                    onChange={(e) =>
-                      updateSearchFilters({ category: e.target.value })
-                    }
-                    className="text-sm border rounded p-1"
-                  >
-                    <option value="all">All Categories</option>
-                    <option value="videos">Videos</option>
-                    <option value="shorts">Shorts</option>
-                    <option value="livestreams">Livestreams</option>
-                    <option value="products">Products</option>
-                  </select>
-
-                  <select
-                    value={searchFilters.dateRange}
-                    onChange={(e) =>
-                      updateSearchFilters({ dateRange: e.target.value })
-                    }
-                    className="text-sm border rounded p-1"
-                  >
-                    <option value="all">Any Time</option>
-                    <option value="today">Today</option>
-                    <option value="week">This Week</option>
-                    <option value="month">This Month</option>
-                    <option value="year">This Year</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-          )}
-
+          <button
+            onClick={performSearch}
+            className="absolute right-0 top-0 h-full bg-gray-100 border border-l-0 border-gray-300 rounded-r-full px-3 hover:bg-gray-200"
+          >
+            <Search className="w-5 h-5" />
+          </button>
         </div>
+
+        {showSearchSuggestions && (
+          <div className="absolute top-full mt-1 w-full bg-white border border-gray-300 rounded-lg shadow-lg z-20">
+            {/* filters */}
+          </div>
+        )}
       </div>
     </div>
-  </header>
 
-</div>
-            
-            {/* User Actions */}
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => startCall('video', 'New Video Call')}
-                className="p-2 rounded-full hover:bg-gray-100"
-              >
-                <VideoCall className="w-6 h-6" />
-              </button>
-              <button
-                onClick={() => setShowMessages(!showMessages)}
-                className="relative p-2 rounded-full hover:bg-gray-100"
-              >
-                <MessageSquare className="w-6 h-6" />
-                {unreadMessages > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-red-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
-                    {unreadMessages > 99 ? '99+' : unreadMessages}
-                  </span>
-                )}
-              </button>
-              <button
-                onClick={() => setShowNotifications(!showNotifications)}
-                className="relative p-2 rounded-full hover:bg-gray-100"
-              >
-                <Bell className="w-6 h-6" />
-                {unreadNotifications > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-red-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
-                    {unreadNotifications > 99 ? '99+' : unreadNotifications}
-                  </span>
-                )}
-              </button>
-              <button className="p-2 rounded-full hover:bg-gray-100">
-                <Settings className="w-6 h-6" />
-              </button>
-              <img
-                src="/current-user-avatar.png"
-                alt="User"
-                className="w-8 h-8 rounded-full cursor-pointer"
-                onClick={() => setActiveSection('profile')}
-              />
-            </div>
-          </div>
-        </header>
+    {/* ✅ User Actions INSIDE header */}
+    <div className="flex items-center gap-2">
+      <button
+        onClick={() => startCall('video', 'New Video Call')}
+        className="p-2 rounded-full hover:bg-gray-100"
+      >
+        <VideoCall className="w-6 h-6" />
+      </button>
+
+      <button
+        onClick={() => setShowMessages(!showMessages)}
+        className="relative p-2 rounded-full hover:bg-gray-100"
+      >
+        <MessageSquare className="w-6 h-6" />
+      </button>
+
+      <button
+        onClick={() => setShowNotifications(!showNotifications)}
+        className="relative p-2 rounded-full hover:bg-gray-100"
+      >
+        <Bell className="w-6 h-6" />
+      </button>
+
+      <button className="p-2 rounded-full hover:bg-gray-100">
+        <Settings className="w-6 h-6" />
+      </button>
+
+      <img
+        src="/current-user-avatar.png"
+        alt="User"
+        className="w-8 h-8 rounded-full cursor-pointer"
+        onClick={() => setActiveSection('profile')}
+      />
+    </div>
+
+  </div>
+</header>
         
         {/* Content Area */}
         <div className="flex-1 overflow-y-auto p-4">
