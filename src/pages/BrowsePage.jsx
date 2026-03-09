@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import "./index.css"; // Tailwind should be imported in your project
+import "./styles/global.css"; // Tailwind should be imported in your project
 
 const BrowsePage = () => {
   // --- Mock product data ---
