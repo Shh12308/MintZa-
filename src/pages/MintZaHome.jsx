@@ -2,7 +2,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import {
+import { 
   Home, PlayCircle, Radio, ShoppingBag, MessageSquare, Bell, User,
   Search, FilterList, Mic, VideoCall, Settings, TrendingUp,
   Clock, History, ThumbsUp, Eye, ChevronDown, X, Menu,
@@ -10,8 +10,12 @@ import {
   Maximize2, PictureInPicture, SkipBack, SkipForward, Play,
   Pause, Monitor, Users, Crown, Star, Gift, CreditCard,
   Shirt, Smartphone, Headphones, Gamepad2, BookOpen,
-  Dumbbell, Pizza, Music2, Camera, Palette, Code
+  Dumbbell, Pizza, Music2, Camera, Palette, Code,
+  MicOff, VideoOff, Video, PhoneOff, Phone
 } from 'lucide-react';
+
+import { useCallOverlay } from '../hooks/useCallOverlay'; // adjust path
+
 
 const MintZaHome: React.FC = () => {
   const navigate = useNavigate();
