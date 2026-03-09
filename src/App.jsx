@@ -1,7 +1,7 @@
 // src/App.js
 import React from "react";
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
-import { AuthProvider, useAuth } from "../context/AuthContext";
+import { AuthContext } from '../context/AuthContext';
 
 import CurrentPageLogger from "./components/CurrentPageLogger";
 
