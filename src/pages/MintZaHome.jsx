@@ -212,12 +212,13 @@ const MintZaHome: React.FC = () => {
         </div>
       </div>
       
-{/* Main Content */}
 <div className="flex-1 flex flex-col overflow-hidden">
+
   {/* Header */}
   <header className="bg-white shadow-sm z-10">
     <div className="flex items-center justify-between p-4">
       <div className="flex items-center gap-4 flex-1">
+
         {/* Search Bar */}
         <div className="relative flex-1 max-w-2xl">
           <div className="relative">
@@ -280,10 +281,12 @@ const MintZaHome: React.FC = () => {
               </div>
             </div>
           )}
+
         </div>
       </div>
     </div>
   </header>
+
 </div>
             
             {/* User Actions */}
