@@ -208,31 +208,36 @@ const MintZaHome: React.FC = () => {
         </div>
       </div>
       
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Header */}
-        <header className="bg-white shadow-sm z-10">
-          <div className="flex items-center justify-between p-4">
-            <div className="flex items-center gap-4 flex-1">
-              {/* Search Bar */}
-              <div className="relative flex-1 max-w-2xl">
-                <div className="relative">
-                  <input
-                    ref={searchInputRef}
-                    type="text"
-                    placeholder="Search videos, shorts, livestreams, products..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    onFocus={() => setShowSearchSuggestions(true)}
-                    className="w-full border border-gray-300 rounded-l-full py-2 px-4 pr-10 focus:border-blue-500 focus:outline-none"
-                  />
-                  <button
-                    onClick={performSearch}
-                    className="absolute right-0 top-0 h-full bg-gray-100 border border-l-0 border-gray-300 rounded-r-full px-3 hover:bg-gray-200"
-                  >
-                    <Search className="w-5 h-5" />
-                  </button>
-                </div>
+{/* Main Content */}
+<div className="flex-1 flex flex-col overflow-hidden">
+  {/* Header */}
+  <header className="bg-white shadow-sm z-10">
+    <div className="flex items-center justify-between p-4">
+      <div className="flex items-center gap-4 flex-1">
+        {/* Search Bar */}
+        <div className="relative flex-1 max-w-2xl">
+          <div className="relative">
+            <input
+              ref={searchInputRef}
+              type="text"
+              placeholder="Search videos, shorts, livestreams, products..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onFocus={() => setShowSearchSuggestions(true)}
+              className="w-full border border-gray-300 rounded-l-full py-2 px-4 pr-10 focus:border-blue-500 focus:outline-none"
+            />
+            <button
+              onClick={performSearch}
+              className="absolute right-0 top-0 h-full bg-gray-100 border border-l-0 border-gray-300 rounded-r-full px-3 hover:bg-gray-200"
+            >
+              <Search className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+</div>
                 
                 {/* Search Suggestions */}
                 {showSearchSuggestions && (
