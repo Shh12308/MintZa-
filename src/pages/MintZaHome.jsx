@@ -151,25 +151,26 @@ const MintZaHome: React.FC = () => {
           </button>
         </div>
         
-        {/* Navigation */}
-        <div className="flex-1 overflow-y-auto py-2">
-          {categories.map(category => (
-            <button
-              key={category.id}
-              onClick={() => setActiveSection(category.id as any)}
-              className={`w-full flex items-center gap-3 px-3 py-2 hover:bg-gray-800 relative ${
-                activeSection === category.id ? 'bg-gray-800' : ''
-              }`}
-            >
-              <category.icon className="w-5 h-5" />
-              {sidebarOpen && <span>{category.name}</span>}
-              {category.badge && category.badge > 0 && (
-                <span className="absolute right-3 bg-red-600 text-white text-xs rounded-full px-2 py-0.5">
-                  {category.badge > 99 ? '99+' : category.badge}
-                </span>
-              )}
-            </button>
-          ))}
+{/* Navigation */}
+<div className="flex-1 overflow-y-auto py-2">
+  {categories.map((category) => (
+    <button
+      key={category.id}
+      onClick={() => setActiveSection(category.id)}
+      className={`w-full flex items-center gap-3 px-3 py-2 hover:bg-gray-800 relative ${
+        activeSection === category.id ? 'bg-gray-800' : ''
+      }`}
+    >
+      <category.icon className="w-5 h-5" />
+      {sidebarOpen && <span>{category.name}</span>}
+      {category.badge && category.badge > 0 && (
+        <span className="absolute right-3 bg-red-600 text-white text-xs rounded-full px-2 py-0.5">
+          {category.badge > 99 ? '99+' : category.badge}
+        </span>
+      )}
+    </button>
+  ))}
+</div>
           
           {/* Shop Categories (when shop is active) */}
           {activeSection === 'shop' && sidebarOpen && (
