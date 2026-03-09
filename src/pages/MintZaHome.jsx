@@ -370,9 +370,8 @@ const MintZaHome: React.FC = () => {
                       </div>
                     </div>
                   </div>
-              ))}
-            </div>
-          )}
+                </div> {/
+              )}
           
           {/* Messages Section */}
           {activeSection === 'messages' && (
