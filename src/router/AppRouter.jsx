@@ -5,6 +5,7 @@ import MintZaHome from "./pages/MintZaHome";
 import Home from "./pages/MintZaHome";
 import Login from "./pages/Login";
 import Watch from "./pages/Watch";
+import Messages from "./pages/Messages";
 
 export default function App() {
   return (
