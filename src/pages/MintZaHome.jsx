@@ -340,38 +340,38 @@ const MintZaHome: React.FC = () => {
               </div>
             )}
 
-            {/* Shop Section */}
-            {activeSection === 'shop' && (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                {products.map(product => (
-                  <div key={product.id} className="bg-white rounded-lg overflow-hidden shadow hover:shadow-lg transition-shadow cursor-pointer">
-                    <div className="relative aspect-square bg-gray-200">
-                      <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
-                      {product.rating >= 4.5 && (
-                        <div className="absolute top-2 left-2 bg-yellow-500 text-white text-xs px-2 py-1 rounded flex items-center gap-1">
-                          <Star className="w-3 h-3" />
-                          Popular
-                        </div>
-                      )}
-                    </div>
-                    <div className="p-3">
-                      <h3 className="font-medium text-sm mb-1 line-clamp-2">{product.name}</h3>
-                      <div className="flex items-center gap-1 mb-1">
-                        {[...Array(5)].map((_, i) => (
-                          <Star key={i} className={`w-3 h-3 ${i < Math.floor(product.rating) ? 'text-yellow-500 fill-yellow-500' : 'text-gray-300'}`} />
-                        ))}
-                        <span className="text-xs text-gray-600">({product.reviews})</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-lg font-bold">${product.price}</span>
-                        <button onClick={() => purchaseProduct(product.id)} className="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700">
-                          Buy
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div> {/
-              )}
+{activeSection === 'shop' && (
+  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+    {products.map(product => (
+      <div key={product.id} className="bg-white rounded-lg overflow-hidden shadow hover:shadow-lg transition-shadow cursor-pointer">
+        <div className="relative aspect-square bg-gray-200">
+          <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
+          {product.rating >= 4.5 && (
+            <div className="absolute top-2 left-2 bg-yellow-500 text-white text-xs px-2 py-1 rounded flex items-center gap-1">
+              <Star className="w-3 h-3" />
+              Popular
+            </div>
+          )}
+        </div>
+        <div className="p-3">
+          <h3 className="font-medium text-sm mb-1 line-clamp-2">{product.name}</h3>
+          <div className="flex items-center gap-1 mb-1">
+            {[...Array(5)].map((_, i) => (
+              <Star key={i} className={`w-3 h-3 ${i < Math.floor(product.rating) ? 'text-yellow-500 fill-yellow-500' : 'text-gray-300'}`} />
+            ))}
+            <span className="text-xs text-gray-600">({product.reviews})</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-lg font-bold">${product.price}</span>
+            <button onClick={() => purchaseProduct(product.id)} className="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700">
+              Buy
+            </button>
+          </div>
+        </div>
+      </div>
+    ))}
+  </div>
+)}
           
           {/* Messages Section */}
           {activeSection === 'messages' && (
