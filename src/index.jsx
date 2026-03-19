@@ -88,7 +88,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <Profile /> },
       { path: ":id", element: <ViewProfilePage /> },
-      { path: "settings", element: <SettingsAndPrivacy /> },
+      { path: "settingsandprivacy", element: <SettingsAndPrivacy /> },
     ],
   },
 
