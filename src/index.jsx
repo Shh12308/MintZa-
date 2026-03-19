@@ -10,7 +10,7 @@ import SignUp from "./pages/SignUp";
 import Verification from "./pages/Verification";
 import Profile from "./pages/Profile";
 import ViewProfilePage from "./pages/ViewProfilePage";
-import Settings from "./pages/Settings";
+import SettingsPage from "./pages/SettingsPage";
 import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
 
@@ -88,7 +88,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <Profile /> },
       { path: ":id", element: <ViewProfilePage /> },
-      { path: "settings", element: <Settings /> },
+      { path: "settings", element: <SettingsPage /> },
     ],
   },
 
