@@ -53,7 +53,7 @@ import Kids from "./pages/Kids";
 
 // Context providers
 import { ThemeProvider } from "./context/ThemeContext";
-import { AuthProvider, useAuth } from "./context/AuthContext";
+import { AuthProvider, useAuth } from "../context/AuthContext";
 import { PreferencesProvider } from "./context/PreferencesContext";
 import { VideoPlayerProvider } from "./context/VideoPlayerContext";
 import { WatchHistoryProvider } from "./context/WatchHistoryContext";
