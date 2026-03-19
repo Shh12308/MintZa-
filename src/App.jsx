@@ -12,7 +12,7 @@ import SignUp from "./pages/SignUp";
 import Verification from "./pages/Verification";
 import Profile from "./pages/Profile";
 import ViewProfilePage from "./pages/ViewProfilePage";
-import SettingsPage from "./pages/SettingsPage";
+import SettingsAndPrivacy from "./pages/SettingsAndPrivacy";
 import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
 
@@ -92,7 +92,7 @@ function App() {
           >
             <Route index element={<Profile />} />
             <Route path=":id" element={<ViewProfilePage />} />
-            <Route path="settings" element={<Settings />} />
+            <Route path="settings" element={<SettingsAndPrivacy />} />
           </Route>
 
           {/* Music */}
