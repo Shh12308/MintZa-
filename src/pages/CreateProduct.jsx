@@ -29,7 +29,7 @@ import {
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { useAuth } from '../AuthContext';
+import { useAuth } from '../context/AuthContext';
 import { productAPI } from '../services/api';
 
 const CreateProduct = () => {
