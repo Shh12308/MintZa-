@@ -7,10 +7,11 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  // ✅ FIX: Use CRA env (NOT import.meta.env)
   const BACKEND_URL =
-    import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
+    process.env.REACT_APP_BACKEND_URL || "http://localhost:5000";
 
-  // ✅ Load user from token on app start
+  // ✅ Load user on app start
   useEffect(() => {
     const token = localStorage.getItem("token");
 
@@ -43,7 +44,7 @@ export const AuthProvider = ({ children }) => {
     fetchUser();
   }, [BACKEND_URL]);
 
-  // ✅ Login (call backend)
+  // ✅ Login
   const login = async (email, password) => {
     try {
       const res = await fetch(`${BACKEND_URL}/api/auth/login`, {
@@ -55,7 +56,8 @@ export const AuthProvider = ({ children }) => {
       });
 
       if (!res.ok) {
-        throw new Error("Login failed");
+        const errorText = await res.text();
+        throw new Error(errorText || "Login failed");
       }
 
       const data = await res.json();
@@ -65,7 +67,7 @@ export const AuthProvider = ({ children }) => {
 
       return data;
     } catch (err) {
-      console.error(err);
+      console.error("Login error:", err);
       throw err;
     }
   };
@@ -76,6 +78,9 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem("token");
   };
 
+  // ✅ Optional: guard render until auth loads
+  if (loading) return null;
+
   return (
     <AuthContext.Provider value={{ user, login, logout, loading }}>
       {children}
@@ -83,4 +88,7 @@ export const AuthProvider = ({ children }) => {
   );
 };
 
-export const useAuth = () => useContext(AuthContext);
+// ✅ Hook
+export const useAuth = () => {
+  return useContext(AuthContext);
+};
