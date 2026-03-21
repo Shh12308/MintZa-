@@ -160,7 +160,7 @@ export default function WatchStreamViewer() {
           <img src={stream.thumbnail} className="absolute inset-0 w-full h-full object-cover" />
         )}
 
-        {giftsFlying.map(g => <GiftAnimation key={g.id} gift={g} />)}
+        {giftsFlying.map(g => <GiftAnimation key={g.id} gift={g} onFinish={() => removeGift(g.id)} />)}
 
         {floatingReactions.map(r => (
           <div key={r.id} className="absolute bottom-10 left-1/2 text-3xl animate-bounce">
