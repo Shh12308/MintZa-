@@ -10,6 +10,7 @@ import {
 
 import { AuthProvider, useAuth } from "./context/AuthContext";
 
+import VideoModal from "./components/VideoModal";
 import CurrentPageLogger from "./components/CurrentPageLogger";
 
 // Pages
@@ -54,8 +55,6 @@ import Apply from "./pages/Apply";
 import CallBack from "./pages/CallBack";
 import Premium from "./pages/Premium";
 import Kids from "./pages/Kids";
-
-import Watch from "./pages/Watch";
 
 import "./styles/global.css";
 
@@ -192,7 +191,7 @@ function App() {
             path="/watch/:id"
             element={
               <AuthRoute>
-                <Watch />
+                <VideoModal />
               </AuthRoute>
             }
           />
