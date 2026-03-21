@@ -1,4 +1,4 @@
-// src/pages/WatchStreamViewer.jsx
+// src/pages/WatchStream.jsx
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { AgoraVideoPlayer, createClient } from "agora-rtc-react";
@@ -10,7 +10,7 @@ import GiftSub from "../components/GiftSub";
 
 const agoraClient = createClient({ mode: "rtc", codec: "vp8" });
 
-export default function WatchStreamViewer() {
+export default function WatchStream() {
   const { id } = useParams();
 
   const [stream, setStream] = useState(null);
