@@ -14,7 +14,7 @@ import CurrentPageLogger from "./components/CurrentPageLogger";
 
 // Pages
 import Home from "./pages/MintZaHome";
-import Login from "./pages/Login";
+import LoginPage from "./pages/LoginPage";
 import SignUp from "./pages/SignUp";
 import Verification from "./pages/Verification";
 import Profile from "./pages/Profile";
@@ -76,7 +76,7 @@ function App() {
         <Routes>
           {/* Public routes */}
           <Route path="/" element={<Home />} />
-          <Route path="/login" element={<Login />} />
+          <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignUp />} />
           <Route path="/verification" element={<Verification />} />
           <Route path="/privacy" element={<Privacy />} />
