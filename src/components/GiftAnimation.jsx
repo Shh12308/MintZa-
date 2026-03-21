@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-export default function GiftSub({ gift, onFinish }) {
+export default function GiftAnimation({ gift, onFinish }) {
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
