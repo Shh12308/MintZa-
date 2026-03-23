@@ -3,13 +3,13 @@ import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Home, PlayCircle, Radio, ShoppingBag, MessageSquare, Bell, User,
-  Search, Mic, VideoCall, Settings, ChevronDown, X, Menu,
+  Search, Mic, Video, Settings, Phone, ChevronDown, X, Menu,
   Heart, Star, Send, MicOff, VideoOff, Video, PhoneOff, Users, Play, Eye
 } from 'lucide-react';
 
 import { useCallOverlay } from '../hooks/useCallOverlay';
 
-const MintZaHome: React.FC = () => {
+const MintZaHome = () => {
   const navigate = useNavigate();
   const {
     callData,
