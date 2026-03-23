@@ -7,6 +7,8 @@
     "npm": ">=10"
   },
   "dependencies": {
+    "chart.js": "^4.4.0",
+"react-chartjs-2": "^5.2.0",
     "axios": "^1.6.5",
     "socket.io-client": "^4.7.5",
     "emoji-picker-react": "^4.16.1",
