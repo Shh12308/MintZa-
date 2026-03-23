@@ -668,8 +668,6 @@ export default function ShortsPage() {
   const [annotationsModalOpen, setAnnotationsModalOpen] = useState(false);
   const [videoCaptions, setVideoCaptions] = useState([]);
   const [captionsModalOpen, setCaptionsModalOpen] = useState(false);
-
-  const [chaptersModalOpen, setChaptersModalOpen] = useState(false);
   const [videoTimestamps, setVideoTimestamps] = useState([]);
   const [timestampsModalOpen, setTimestampsModalOpen] = useState(false);
   const [videoThumbnails, setVideoThumbnails] = useState([]);
