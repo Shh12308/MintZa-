@@ -1,4 +1,3 @@
-// src/App.js
 import React from "react";
 import {
   BrowserRouter,
@@ -10,8 +9,10 @@ import {
 
 import { AuthProvider, useAuth } from "./context/AuthContext";
 
-import VideoModal from "./components/Watch";
 import CurrentPageLogger from "./components/CurrentPageLogger";
+
+// ✅ FIX: correct import for Watch page
+import Watch from "./pages/Watch";
 
 // Pages
 import Home from "./pages/MintZaHome";
@@ -58,12 +59,14 @@ import Kids from "./pages/Kids";
 
 import "./styles/global.css";
 
-// Protected route for auth + optional role
+// Protected route
 const AuthRoute = ({ children, role }) => {
   const { user, loading } = useAuth();
+
   if (loading) return <div>Loading...</div>;
   if (!user) return <Navigate to="/login" replace />;
   if (role && user.role !== role) return <Navigate to="/" replace />;
+
   return children;
 };
 
@@ -72,6 +75,7 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <CurrentPageLogger />
+
         <Routes>
           {/* Public routes */}
           <Route path="/" element={<Home />} />
@@ -171,7 +175,7 @@ function App() {
             <Route path="messages" element={<AdminMessageDashboard />} />
           </Route>
 
-          {/* Messages / chat */}
+          {/* Messages */}
           <Route
             path="/messages"
             element={
