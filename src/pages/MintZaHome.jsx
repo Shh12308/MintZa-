@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { 
   Home, PlayCircle, Radio, ShoppingBag, MessageSquare, Bell, User,
   Search, Mic, Video, Settings, Phone, ChevronDown, X, Menu,
-  Heart, Star, Send, MicOff, VideoOff, Video, PhoneOff, Users, Play, Eye
+  Heart, Star, Send, MicOff, VideoOff, PhoneOff, Users, Play, Eye
 } from 'lucide-react';
 
 import { useCallOverlay } from '../hooks/useCallOverlay';
