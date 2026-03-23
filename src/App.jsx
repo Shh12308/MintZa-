@@ -7,7 +7,7 @@ import {
   Outlet,
 } from "react-router-dom";
 
-import { AuthProvider, useAuth } from "../context/AuthContext";
+import { AuthProvider, useAuth } from "./src/context/AuthContext";
 
 import CurrentPageLogger from "./components/CurrentPageLogger";
 
