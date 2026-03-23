@@ -1,29 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 
-// Types
-interface Track {
-  id: string;
-  title: string;
-  artist: string;
-  album: string;
-  year: number;
-  genre: string;
-  mood: string;
-  duration: number;
-  cover: string;
-  plays: number;
-  likes: number;
-  dateAdded: string;
-}
-
-interface Playlist {
-  id: string;
-  name: string;
-  tracks: Track[];
-}
-
 // Sample Data
-const sampleTracks: Track[] = [
+const sampleTracks = [
   {
     id: '1',
     title: 'Midnight Dreams',
@@ -333,54 +311,54 @@ const XIcon = () => (
 );
 
 // Helper Functions
-const formatTime = (seconds: number): string => {
+const formatTime = (seconds) => {
   const mins = Math.floor(seconds / 60);
   const secs = Math.floor(seconds % 60);
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 };
 
-const MusicPlayer: React.FC = () => {
+const MusicPlayer = () => {
   // State
-  const [tracks, setTracks] = useState<Track[]>(sampleTracks);
-  const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
-  const [currentTrackIndex, setCurrentTrackIndex] = useState<number>(-1);
-  const [playing, setPlaying] = useState<boolean>(false);
-  const [progress, setProgress] = useState<number>(0);
-  const [duration, setDuration] = useState<number>(0);
-  const [volume, setVolume] = useState<number>(0.7);
-  const [shuffle, setShuffle] = useState<boolean>(false);
-  const [repeat, setRepeat] = useState<'none' | 'all' | 'one'>('none');
-  const [queue, setQueue] = useState<Track[]>([]);
-  const [favorites, setFavorites] = useState<string[]>([]);
-  const [playlists, setPlaylists] = useState<Playlist[]>([]);
-  const [showSearch, setShowSearch] = useState<boolean>(false);
-  const [showFilter, setShowFilter] = useState<boolean>(false);
-  const [showSort, setShowSort] = useState<boolean>(false);
-  const [showFull, setShowFull] = useState<boolean>(false);
-  const [showQueue, setShowQueue] = useState<boolean>(false);
-  const [showLyrics, setShowLyrics] = useState<boolean>(false);
-  const [showEqualizer, setShowEqualizer] = useState<boolean>(false);
-  const [showVisualizer, setShowVisualizer] = useState<boolean>(false);
-  const [showPlaylist, setShowPlaylist] = useState<boolean>(false);
-  const [showShare, setShowShare] = useState<boolean>(false);
-  const [showDownload, setShowDownload] = useState<boolean>(false);
-  const [showMore, setShowMore] = useState<boolean>(false);
-  const [showSettings, setShowSettings] = useState<boolean>(false);
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [filterGenre, setFilterGenre] = useState<string>('all');
-  const [filterMood, setFilterMood] = useState<string>('all');
-  const [filterDuration, setFilterDuration] = useState<string>('all');
-  const [filterYear, setFilterYear] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<string>('title');
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
-  const [groupBy, setGroupBy] = useState<string>('none');
-  const [arrangeBy, setArrangeBy] = useState<string>('manual');
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [gridColumns, setGridColumns] = useState<number>(3);
-  const [imageSize, setImageSize] = useState<'small' | 'medium' | 'large'>('medium');
-  const [textSize, setTextSize] = useState<'small' | 'medium' | 'large'>('medium');
-  const [equalizerPreset, setEqualizerPreset] = useState<string>('flat');
-  const [customEQ, setCustomEQ] = useState<{ [key: string]: number }>({
+  const [tracks, setTracks] = useState(sampleTracks);
+  const [currentTrack, setCurrentTrack] = useState(null);
+  const [currentTrackIndex, setCurrentTrackIndex] = useState(-1);
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolume] = useState(0.7);
+  const [shuffle, setShuffle] = useState(false);
+  const [repeat, setRepeat] = useState('none'); // 'none' | 'all' | 'one'
+  const [queue, setQueue] = useState([]);
+  const [favorites, setFavorites] = useState([]);
+  const [playlists, setPlaylists] = useState([]);
+  const [showSearch, setShowSearch] = useState(false);
+  const [showFilter, setShowFilter] = useState(false);
+  const [showSort, setShowSort] = useState(false);
+  const [showFull, setShowFull] = useState(false);
+  const [showQueue, setShowQueue] = useState(false);
+  const [showLyrics, setShowLyrics] = useState(false);
+  const [showEqualizer, setShowEqualizer] = useState(false);
+  const [showVisualizer, setShowVisualizer] = useState(false);
+  const [showPlaylist, setShowPlaylist] = useState(false);
+  const [showShare, setShowShare] = useState(false);
+  const [showDownload, setShowDownload] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterGenre, setFilterGenre] = useState('all');
+  const [filterMood, setFilterMood] = useState('all');
+  const [filterDuration, setFilterDuration] = useState('all');
+  const [filterYear, setFilterYear] = useState('all');
+  const [sortBy, setSortBy] = useState('title');
+  const [sortOrder, setSortOrder] = useState('asc'); // 'asc' | 'desc'
+  const [groupBy, setGroupBy] = useState('none');
+  const [arrangeBy, setArrangeBy] = useState('manual');
+  const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
+  const [gridColumns, setGridColumns] = useState(3);
+  const [imageSize, setImageSize] = useState('medium'); // 'small' | 'medium' | 'large'
+  const [textSize, setTextSize] = useState('medium'); // 'small' | 'medium' | 'large'
+  const [equalizerPreset, setEqualizerPreset] = useState('flat');
+  const [customEQ, setCustomEQ] = useState({
     '60': 0,
     '230': 0,
     '910': 0,
@@ -389,15 +367,15 @@ const MusicPlayer: React.FC = () => {
   });
 
   // Refs
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const progressBarRef = useRef<HTMLInputElement>(null);
-  const volumeBarRef = useRef<HTMLInputElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
-  const animationRef = useRef<number>();
+  const audioRef = useRef(null);
+  const progressBarRef = useRef(null);
+  const volumeBarRef = useRef(null);
+  const canvasRef = useRef(null);
+  const searchRef = useRef(null);
+  const animationRef = useRef();
 
   // Filter tracks
-  const filterTracks = useCallback((tracks: Track[]): Track[] => {
+  const filterTracks = useCallback((tracks) => {
     let filtered = [...tracks];
     
     if (searchQuery) {
@@ -433,7 +411,7 @@ const MusicPlayer: React.FC = () => {
   }, [searchQuery, filterGenre, filterMood, filterDuration, filterYear]);
 
   // Sort tracks
-  const sortTracks = useCallback((tracks: Track[]): Track[] => {
+  const sortTracks = useCallback((tracks) => {
     const sorted = [...tracks];
     
     sorted.sort((a, b) => {
@@ -475,10 +453,10 @@ const MusicPlayer: React.FC = () => {
   }, [sortBy, sortOrder]);
 
   // Group tracks
-  const groupTracks = useCallback((tracks: Track[]): Track[] | { [key: string]: Track[] } => {
+  const groupTracks = useCallback((tracks) => {
     if (groupBy === 'none') return tracks;
     
-    const grouped: { [key: string]: Track[] } = {};
+    const grouped = {};
     
     tracks.forEach(track => {
       let key = '';
@@ -530,7 +508,7 @@ const MusicPlayer: React.FC = () => {
     setPlaying(!playing);
   }, [playing, currentTrack]);
 
-  const handleTrackSelect = useCallback((track: Track, index: number) => {
+  const handleTrackSelect = useCallback((track, index) => {
     setCurrentTrack(track);
     setCurrentTrackIndex(index);
     setPlaying(true);
@@ -560,14 +538,14 @@ const MusicPlayer: React.FC = () => {
     }
   }, [currentTrackIndex, tracks, repeat, handleTrackSelect]);
 
-  const seek = useCallback((time: number) => {
+  const seek = useCallback((time) => {
     if (audioRef.current) {
       audioRef.current.currentTime = time;
       setProgress(time);
     }
   }, []);
 
-  const changeVolume = useCallback((vol: number) => {
+  const changeVolume = useCallback((vol) => {
     if (audioRef.current) {
       audioRef.current.volume = vol;
       setVolume(vol);
@@ -575,11 +553,11 @@ const MusicPlayer: React.FC = () => {
   }, []);
 
   // Queue management
-  const addToQueue = useCallback((track: Track) => {
+  const addToQueue = useCallback((track) => {
     setQueue(prev => [...prev, track]);
   }, []);
 
-  const removeFromQueue = useCallback((index: number) => {
+  const removeFromQueue = useCallback((index) => {
     setQueue(prev => prev.filter((_, i) => i !== index));
   }, []);
 
@@ -588,17 +566,17 @@ const MusicPlayer: React.FC = () => {
   }, []);
 
   // Favorites management
-  const addToFavorites = useCallback((trackId: string) => {
+  const addToFavorites = useCallback((trackId) => {
     setFavorites(prev => [...prev, trackId]);
   }, []);
 
-  const removeFromFavorites = useCallback((trackId: string) => {
+  const removeFromFavorites = useCallback((trackId) => {
     setFavorites(prev => prev.filter(id => id !== trackId));
   }, []);
 
   // Playlist management
-  const createPlaylist = useCallback((name: string) => {
-    const newPlaylist: Playlist = {
+  const createPlaylist = useCallback((name) => {
+    const newPlaylist = {
       id: Date.now().toString(),
       name,
       tracks: []
@@ -606,7 +584,7 @@ const MusicPlayer: React.FC = () => {
     setPlaylists(prev => [...prev, newPlaylist]);
   }, []);
 
-  const addToPlaylist = useCallback((playlistId: string, track: Track) => {
+  const addToPlaylist = useCallback((playlistId, track) => {
     setPlaylists(prev => prev.map(playlist => 
       playlist.id === playlistId 
         ? { ...playlist, tracks: [...playlist.tracks, track] }
@@ -875,7 +853,7 @@ const MusicPlayer: React.FC = () => {
               <label className="block text-sm font-medium mb-1">Order</label>
               <select
                 value={sortOrder}
-                onChange={(e) => setSortOrder(e.target.value as 'asc' | 'desc')}
+                onChange={(e) => setSortOrder(e.target.value)}
                 className="w-full px-3 py-1 bg-gray-700 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <option value="asc">Ascending</option>
