@@ -10,8 +10,7 @@ import {
 import { AuthProvider, useAuth } from "./context/AuthContext";
 
 import CurrentPageLogger from "./components/CurrentPageLogger";
-
-import VideoModal from "./components/Watch";
+import Watch from "./components/Watch";
 
 // Pages
 import Home from "./pages/MintZaHome";
@@ -69,136 +68,141 @@ const AuthRoute = ({ children, role }) => {
   return children;
 };
 
+function AppRoutes() {
+  return (
+    <Routes>
+      {/* Public routes */}
+      <Route path="/" element={<Home />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/signup" element={<SignUp />} />
+      <Route path="/verification" element={<Verification />} />
+      <Route path="/privacy" element={<Privacy />} />
+      <Route path="/terms" element={<Terms />} />
+      <Route path="/browse" element={<BrowsePage />} />
+      <Route path="/buy-coins" element={<BuyCoins />} />
+      <Route path="/apply" element={<Apply />} />
+      <Route path="/callback" element={<CallBack />} />
+      <Route path="/premium" element={<Premium />} />
+      <Route path="/kids" element={<Kids />} />
+
+      {/* Profile */}
+      <Route
+        path="/profile"
+        element={
+          <AuthRoute>
+            <Outlet />
+          </AuthRoute>
+        }
+      >
+        <Route index element={<Profile />} />
+        <Route path=":id" element={<ViewProfilePage />} />
+        <Route path="settings" element={<SettingsAndPrivacy />} />
+      </Route>
+
+      {/* Music */}
+      <Route path="/music" element={<Outlet />}>
+        <Route index element={<Music />} />
+        <Route path="now-playing" element={<NowPlayingPage />} />
+        <Route
+          path="upload"
+          element={
+            <AuthRoute role="creator">
+              <UploadMusicPage />
+            </AuthRoute>
+          }
+        />
+      </Route>
+
+      {/* Shorts */}
+      <Route path="/shorts" element={<Outlet />}>
+        <Route index element={<ShortsPage />} />
+        <Route
+          path="upload"
+          element={
+            <AuthRoute role="creator">
+              <UploadShorts />
+            </AuthRoute>
+          }
+        />
+      </Route>
+
+      {/* Live */}
+      <Route path="/live" element={<Outlet />}>
+        <Route index element={<Livestreams />} />
+        <Route path="watch/:id" element={<WatchStream />} />
+        <Route
+          path="start"
+          element={
+            <AuthRoute role="creator">
+              <StartStream />
+            </AuthRoute>
+          }
+        />
+      </Route>
+
+      {/* Creator */}
+      <Route
+        path="/creator"
+        element={
+          <AuthRoute role="creator">
+            <Outlet />
+          </AuthRoute>
+        }
+      >
+        <Route index element={<CreatorDashboard />} />
+        <Route path="create-product" element={<CreateProduct />} />
+        <Route path="sell" element={<SellPage />} />
+        <Route path="orders" element={<Orders />} />
+        <Route path="reports" element={<Reports />} />
+      </Route>
+
+      {/* Admin */}
+      <Route
+        path="/admin"
+        element={
+          <AuthRoute role="admin">
+            <Outlet />
+          </AuthRoute>
+        }
+      >
+        <Route index element={<AdminDashboard />} />
+        <Route path="messages" element={<AdminMessageDashboard />} />
+      </Route>
+
+      {/* Messages */}
+      <Route
+        path="/messages"
+        element={
+          <AuthRoute>
+            <Outlet />
+          </AuthRoute>
+        }
+      >
+        <Route index element={<Messages />} />
+        <Route path="requests" element={<MessageRequest />} />
+        <Route path="chat-viewer" element={<ChatViewer />} />
+        <Route path="notifications" element={<NotificationsPage />} />
+      </Route>
+
+      {/* Watch video */}
+      <Route
+        path="/watch/:id"
+        element={
+          <AuthRoute>
+            <Watch />
+          </AuthRoute>
+        }
+      />
+    </Routes>
+  );
+}
+
 function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <CurrentPageLogger />
-
-        <Routes>
-          {/* Public routes */}
-          <Route path="/" element={<Home />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/signup" element={<SignUp />} />
-          <Route path="/verification" element={<Verification />} />
-          <Route path="/privacy" element={<Privacy />} />
-          <Route path="/terms" element={<Terms />} />
-          <Route path="/browse" element={<BrowsePage />} />
-          <Route path="/buy-coins" element={<BuyCoins />} />
-          <Route path="/apply" element={<Apply />} />
-          <Route path="/callback" element={<CallBack />} />
-          <Route path="/premium" element={<Premium />} />
-          <Route path="/kids" element={<Kids />} />
-
-          {/* Profile */}
-          <Route
-            path="/profile"
-            element={
-              <AuthRoute>
-                <Outlet />
-              </AuthRoute>
-            }
-          >
-            <Route index element={<Profile />} />
-            <Route path=":id" element={<ViewProfilePage />} />
-            <Route path="settings" element={<SettingsAndPrivacy />} />
-          </Route>
-
-          {/* Music */}
-          <Route path="/music" element={<Outlet />}>
-            <Route index element={<Music />} />
-            <Route path="now-playing" element={<NowPlayingPage />} />
-            <Route
-              path="upload"
-              element={
-                <AuthRoute role="creator">
-                  <UploadMusicPage />
-                </AuthRoute>
-              }
-            />
-          </Route>
-
-          {/* Shorts */}
-          <Route path="/shorts" element={<Outlet />}>
-            <Route index element={<ShortsPage />} />
-            <Route
-              path="upload"
-              element={
-                <AuthRoute role="creator">
-                  <UploadShorts />
-                </AuthRoute>
-              }
-            />
-          </Route>
-
-          {/* Live */}
-          <Route path="/live" element={<Outlet />}>
-            <Route index element={<Livestreams />} />
-            <Route path="watch/:id" element={<WatchStream />} />
-            <Route
-              path="start"
-              element={
-                <AuthRoute role="creator">
-                  <StartStream />
-                </AuthRoute>
-              }
-            />
-          </Route>
-
-          {/* Creator */}
-          <Route
-            path="/creator"
-            element={
-              <AuthRoute role="creator">
-                <Outlet />
-              </AuthRoute>
-            }
-          >
-            <Route index element={<CreatorDashboard />} />
-            <Route path="create-product" element={<CreateProduct />} />
-            <Route path="sell" element={<SellPage />} />
-            <Route path="orders" element={<Orders />} />
-            <Route path="reports" element={<Reports />} />
-          </Route>
-
-          {/* Admin */}
-          <Route
-            path="/admin"
-            element={
-              <AuthRoute role="admin">
-                <Outlet />
-              </AuthRoute>
-            }
-          >
-            <Route index element={<AdminDashboard />} />
-            <Route path="messages" element={<AdminMessageDashboard />} />
-          </Route>
-
-          {/* Messages */}
-          <Route
-            path="/messages"
-            element={
-              <AuthRoute>
-                <Outlet />
-              </AuthRoute>
-            }
-          >
-            <Route index element={<Messages />} />
-            <Route path="requests" element={<MessageRequest />} />
-            <Route path="chat-viewer" element={<ChatViewer />} />
-            <Route path="notifications" element={<NotificationsPage />} />
-          </Route>
-
-          {/* Watch video */}
-          <Route
-            path="/watch/:id"
-            element={
-              <AuthRoute>
-                <Watch />
-              </AuthRoute>
-            }
-          />
-        </Routes>
+        <AppRoutes />
       </AuthProvider>
     </BrowserRouter>
   );
