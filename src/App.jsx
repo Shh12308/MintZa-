@@ -11,7 +11,7 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 
 import CurrentPageLogger from "./components/CurrentPageLogger";
 
-import VideoModal from "./components/VideoModal";
+import VideoModal from "./components/Watch";
 
 // Pages
 import Home from "./pages/MintZaHome";
@@ -194,7 +194,7 @@ function App() {
             path="/watch/:id"
             element={
               <AuthRoute>
-                <VideoModal />
+                <Watch />
               </AuthRoute>
             }
           />
