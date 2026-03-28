@@ -252,7 +252,7 @@ export default function AdminDashboard() {
   // Admin actions (examples)
   // -------------------------
   async function banUser(userId, reason) {
-    if (!confirm("Ban user?")) return;
+    if (!window.confirm("Ban user?")) return;
     try {
       await apiPost(`/api/admin/users/${userId}/ban`, { reason });
       setUsers(prev => prev.map(u => u.id === userId ? { ...u, banned: true } : u));
@@ -267,7 +267,7 @@ export default function AdminDashboard() {
     } catch (e) { alert("Unban failed"); console.error(e); }
   }
   async function deleteUser(userId) {
-    if (!confirm("Delete user permanently?")) return;
+    if (!window.confirm("Delete user permanently?")) return;
     try {
       await apiDelete(`/api/admin/users/${userId}`);
       setUsers(prev => prev.filter(u => u.id !== userId));
@@ -291,7 +291,7 @@ export default function AdminDashboard() {
   }
 
   async function deviceBan(userId, reason = "severe violation") {
-    if (!confirm("⚠️ Permanently ban device, email & phone?")) return;
+    if (!window.confirm("⚠️ Permanently ban device, email & phone?")) return;
     try {
       await apiPost(`/api/admin/users/${userId}/device-ban`, { reason });
       setUsers(prev =>
@@ -305,7 +305,7 @@ export default function AdminDashboard() {
   }
 
   async function unsuspendUser(userId) {
-    if (!confirm("Remove suspension?")) return;
+    if (!window.confirm("Remove suspension?")) return;
     try {
       await apiPost(`/api/admin/users/${userId}/unsuspend`, {});
       setUsers(prev =>
@@ -319,7 +319,7 @@ export default function AdminDashboard() {
   }
 
   async function deleteMessage(messageId) {
-    if (!confirm("Delete this message?")) return;
+    if (!window.confirm("Delete this message?")) return;
     try {
       await apiDelete(`/api/admin/messages/${messageId}`);
       setMessages(prev => prev.filter(m => m.id !== messageId));
@@ -344,7 +344,7 @@ export default function AdminDashboard() {
   }
 
   async function removeFile(fileId) {
-    if (!confirm("Delete file?")) return;
+    if (!window.confirm("Delete file?")) return;
     try {
       await apiDelete(`/api/admin/files/${fileId}`);
       setFiles(prev => prev.filter(f => f.id !== fileId));
@@ -356,7 +356,7 @@ export default function AdminDashboard() {
   // Content Creator actions
   // -------------------------
   async function removeCreatorLabel(userId, type) {
-    if (!confirm(`Remove ${type} label from this user?`)) return;
+    if (!window.confirm(`Remove ${type} label from this user?`)) return;
     try {
       await apiPost(`/api/admin/content-creators/${userId}/remove-label`, { type });
       setContentCreators(prev => 
@@ -367,7 +367,7 @@ export default function AdminDashboard() {
   }
 
   async function banCreator(userId, reason) {
-    if (!confirm("Ban this content creator?")) return;
+    if (!window.confirm("Ban this content creator?")) return;
     try {
       await apiPost(`/api/admin/users/${userId}/ban`, { reason });
       setContentCreators(prev => prev.filter(c => c.id !== userId));
@@ -409,7 +409,7 @@ export default function AdminDashboard() {
     } catch (e) { alert("Invite failed"); console.error(e); }
   }
   async function revokeAdmin(adminId) {
-    if (!confirm("Revoke admin?")) return;
+    if (!window.confirm("Revoke admin?")) return;
     try {
       await apiDelete(`/api/admin/admins/${adminId}`);
       loadAdmins();
