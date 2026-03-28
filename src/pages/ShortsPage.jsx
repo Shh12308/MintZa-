@@ -669,7 +669,6 @@ export default function ShortsPage() {
   const [videoCaptions, setVideoCaptions] = useState([]);
   const [captionsModalOpen, setCaptionsModalOpen] = useState(false);
   const [videoTimestamps, setVideoTimestamps] = useState([]);
-  const [timestampsModalOpen, setTimestampsModalOpen] = useState(false);
   const [videoThumbnails, setVideoThumbnails] = useState([]);
   const [thumbnailsModalOpen, setThumbnailsModalOpen] = useState(false);
   const [videoTrailers, setVideoTrailers] = useState([]);
