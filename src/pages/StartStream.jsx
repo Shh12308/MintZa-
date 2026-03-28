@@ -85,12 +85,12 @@ const GIFT_ANIMATION_DURATION = 4000;
 const DEBOUNCE_DELAY = 300;
 
 // Custom hooks
-const useStreamData = (streamId: string | null) => {
+const useStreamData = (streamId) => {
   const [viewers, setViewers] = useState(0);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [topGifters, setTopGifters] = useState<TopGifter[]>([]);
-  const [recentDonations, setRecentDonations] = useState<RecentDonation[]>([]);
-  const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
+  const [messages, setMessages] = useState([]);
+  const [topGifters, setTopGifters] = useState([]);
+  const [recentDonations, setRecentDonations] = useState([]);
+  const [joinRequests, setJoinRequests] = useState([]);
 
   useEffect(() => {
     if (!streamId) return;
