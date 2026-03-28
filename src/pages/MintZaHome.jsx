@@ -283,36 +283,59 @@ const MintZaHome = () => {
             </div>
           )}
 
-          {/* Messages Section */}
-          {activeSection === 'messages' && (
-            <div className="max-w-4xl mx-auto">
-              <div className="bg-white rounded-lg shadow">
-                <div className="border-b p-4"><h2 className="text-xl font-semibold">Messages</h2></div>
-                <div className="h-96 overflow-y-auto p-4">
-                  {messages.map(msg => (
-                    <div key={msg.id} className="flex gap-3 mb-4">
-                      <img src={msg.sender.avatar || '/default-avatar.png'} alt={msg.sender.name} className="w-10 h-10 rounded-full" />
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="font-medium">{msg.sender.name}</span>
-                          <span className="text-xs text-gray-500">{formatTimeAgo(msg.timestamp)}</span>
-                        </div>
-                        <p className="text-sm">{msg.content}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <div className="border-t p-4 flex gap-2">
-                  <input type="text" placeholder="Type a message..." value={messageInput} onChange={e => setMessageInput(e.target.value)}
-                    className="flex-1 border rounded-lg px-3 py-2 focus:outline-none focus:border-blue-500" />
-                  <button onClick={() => { if(messageInput.trim()){ sendMessage(messageInput); setMessageInput(''); } }} className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
-                    <Send className="w-5 h-5" />
-                  </button>
-                  </div>
-                </div>
+{/* Messages Section */}
+{activeSection === 'messages' && (
+  <div className="max-w-4xl mx-auto">
+    <div className="bg-white rounded-lg shadow">
+      {/* Header */}
+      <div className="border-b p-4">
+        <h2 className="text-xl font-semibold">Messages</h2>
+      </div>
+
+      {/* Messages List */}
+      <div className="h-96 overflow-y-auto p-4">
+        {messages.map(msg => (
+          <div key={msg.id} className="flex gap-3 mb-4">
+            <img
+              src={msg.sender.avatar || '/default-avatar.png'}
+              alt={msg.sender.name}
+              className="w-10 h-10 rounded-full"
+            />
+            <div className="flex-1">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="font-medium">{msg.sender.name}</span>
+                <span className="text-xs text-gray-500">{formatTimeAgo(msg.timestamp)}</span>
               </div>
+              <p className="text-sm">{msg.content}</p>
             </div>
-          )}
+          </div>
+        ))}
+      </div>
+
+      {/* Input Section */}
+      <div className="border-t p-4 flex gap-2">
+        <input
+          type="text"
+          placeholder="Type a message..."
+          value={messageInput}
+          onChange={e => setMessageInput(e.target.value)}
+          className="flex-1 border rounded-lg px-3 py-2 focus:outline-none focus:border-blue-500"
+        />
+        <button
+          onClick={() => {
+            if (messageInput.trim()) {
+              sendMessage(messageInput);
+              setMessageInput('');
+            }
+          }}
+          className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center justify-center"
+        >
+          <Send className="w-5 h-5" />
+        </button>
+      </div>
+    </div>
+  </div>
+)}
           
           {/* Notifications Section */}
           {activeSection === 'notifications' && (
