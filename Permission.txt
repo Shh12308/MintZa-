@@ -1,0 +1,4 @@
+Camera
+Microphone
+Gallery / Storage
+Phone calls (optional)
