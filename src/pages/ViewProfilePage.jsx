@@ -702,10 +702,13 @@ const isBanned = profile?.banned;
               </div>
               
               <div className="flex items-center gap-4 mt-4 text-sm justify-center md:justify-start">
-                <span className="font-semibold">{profile.followersCount}</span>
-                <span className="text-gray-400">Followers</span>
-                <span className="font-semibold ml-4">{profile.followingCount}</span>
-                <span className="text-gray-400">Following</span>
+                <button
+  onClick={() => navigate(`/${profile.username}/followers`)}
+  className="flex items-center gap-1 hover:underline"
+>
+  <span className="font-semibold">{profile.followersCount}</span>
+  <span className="text-gray-400">Followers</span>
+</button>
               </div>
               
               <div className="flex gap-2 mt-4 justify-center md:justify-start">
