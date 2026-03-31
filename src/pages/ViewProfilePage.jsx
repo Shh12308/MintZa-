@@ -89,6 +89,8 @@ export default function ViewProfilePage() {
   const profilePicRef = useRef(null);
   const coverPhotoRef = useRef(null);
 
+  const isBanned = profile?.banned;
+const isBlocked = profile?.blockedByViewer || profile?.viewerBlockedUser;
   const isOwner = currentUser?.id === profile?.id;
   const canViewPrivate = isOwner || currentUser?.role === "creator" || currentUser?.role === "musician";
 
