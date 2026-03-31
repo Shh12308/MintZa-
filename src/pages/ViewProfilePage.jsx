@@ -112,6 +112,11 @@ export default function ViewProfilePage() {
       setTwoFactorEnabled(data.user.twoFactorEnabled || false);
       setAccountPrivate(data.user.private || false);
 
+      const isBlocked =
+  profile?.blockedByViewer || profile?.viewerBlockedUser;
+
+const isBanned = profile?.banned;
+      
       if (canViewPrivate) {
         setVideos(data.videos || []);
         setShorts(data.shorts || []);
@@ -306,6 +311,41 @@ export default function ViewProfilePage() {
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
+
+  if (isBanned) {
+  return (
+    <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center text-center px-4">
+      <Shield className="w-16 h-16 text-red-500 mb-4" />
+      
+      <h1 className="text-2xl font-bold">Account Banned</h1>
+      
+      <p className="text-gray-400 mt-2 max-w-md">
+        This account has been banned for violating our guidelines.
+      </p>
+
+      {/* Optional: show profile pic but NO username */}
+      <div className="mt-6">
+        <img
+          src={profile.profilePicture || "/default-avatar.png"}
+          alt="Profile"
+          className="w-20 h-20 rounded-full mx-auto opacity-50"
+        />
+      </div>
+    </div>
+  );
+}
+
+  if (isBlocked) {
+  return (
+    <div className="flex flex-col items-center justify-center h-screen bg-black text-white">
+      <User className="w-16 h-16 mb-4 text-gray-500" />
+      <h1 className="text-2xl font-bold">Account not found</h1>
+      <p className="text-gray-400 mt-2">
+        This account is not available.
+      </p>
+    </div>
+  );
+}
 
   if (!profile) return (
     <div className="flex justify-center items-center h-screen bg-black">
@@ -633,7 +673,9 @@ export default function ViewProfilePage() {
                 )}
               </div>
               
-              <p className="text-gray-400">@{profile.username}</p>
+              {!isBanned && (
+  <p className="text-gray-400">@{profile.username}</p>
+)}
               
               {profile.bio && (
                 <p className="mt-2 max-w-md">{profile.bio}</p>
