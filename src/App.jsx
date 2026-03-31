@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { useAuth, AuthProvider } from "context/AuthContext"; // added AuthProvider
 
+import Followers from "./components/Followers";
 import CurrentPageLogger from "components/CurrentPageLogger";
 import Watch from "components/Watch";
 
@@ -89,6 +90,7 @@ function AppRoutes() {
         <Route index element={<Profile />} />
         <Route path=":id" element={<ViewProfilePage />} />
         <Route path="settings" element={<SettingsAndPrivacy />} />
+        <Route path="/:username/followers" element={<Followers />} />
       </Route>
 
       {/* Music */}
