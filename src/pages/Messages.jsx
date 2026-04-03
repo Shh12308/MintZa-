@@ -141,8 +141,18 @@ const uploadMediaAPI = async (file) => {
   }
 };
 
-const sendMessageAPI = async (messageData) => {
+const sendMessageAPI = async (messageData, socket) => {
   try {
+    // 1. Send via Socket (REAL-TIME)
+    if (socket && socket.connected) {
+      socket.emit("private-message", {
+        recipientId: messageData.recipientId,
+        ciphertext: messageData.content, // or encrypted version
+        nonce: messageData.nonce || "temp-nonce"
+      });
+    }
+
+    // 2. Optional: Save via API (for persistence)
     const response = await fetch('/api/messages', {
       method: 'POST',
       headers: {
@@ -151,9 +161,11 @@ const sendMessageAPI = async (messageData) => {
       },
       body: JSON.stringify(messageData)
     });
-    
+
     if (!response.ok) throw new Error('Failed to send message');
+
     return await response.json();
+
   } catch (error) {
     console.error('Error sending message:', error);
     throw error;
