@@ -33,7 +33,7 @@ const Premium = () => {
         if (token) {
           const response = await fetch(`${BACKEND_URL}/api/auth/me`, {
             headers: {
-              'Authorization': `Bearer ${token}`,
+              'Authorization': `Bearer ${authToken}`,
               'Content-Type': 'application/json'
             }
           });
@@ -56,57 +56,60 @@ const Premium = () => {
   };
 
   const handleSubscribe = async (plan) => {
-    if (!user) {
-      // Redirect to login if user is not authenticated
-      navigate('/login?redirect=/premium');
-      return;
+  if (!user) {
+    navigate('/login?redirect=/premium');
+    return;
+  }
+
+  setProcessingPlan(plan);
+  setLoading(true);
+
+  try {
+    const token = localStorage.getItem('authToken');
+
+    // Map plan to tierId (adjust based on your DB)
+    const tierMap = {
+      monthly: 1,
+      yearly: 2,
+      elite: 3
+    };
+
+    const response = await fetch(`${BACKEND_URL}/api/subscriptions/checkout`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${authToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        tierId: tierMap[plan]
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to create checkout session');
     }
-    
-    setProcessingPlan(plan);
-    setLoading(true);
-    
-    try {
-      const token = localStorage.getItem('authToken');
-      
-      // Create checkout session on your backend
-      const response = await fetch(`${BACKEND_URL}/api/create-checkout-session`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          plan: plan,
-          userId: user.id,
-          successUrl: `${window.location.origin}/payment/success`,
-          cancelUrl: `${window.location.origin}/payment/cancel`
-        })
-      });
-      
-      if (!response.ok) {
-        throw new Error('Failed to create checkout session');
-      }
-      
-      const { sessionId } = await response.json();
-      
-      // Redirect to Stripe Checkout
-      const stripe = await stripePromise;
-      const { error } = await stripe.redirectToCheckout({
-        sessionId,
-      });
-      
-      if (error) {
-        console.error('Stripe redirect error:', error);
-        alert('Payment failed. Please try again.');
-      }
-    } catch (error) {
-      console.error("Error during subscription:", error);
-      alert('Failed to process subscription. Please try again.');
-    } finally {
-      setLoading(false);
-      setProcessingPlan(null);
+
+    const { sessionId } = await response.json();
+
+    const stripe = await stripePromise;
+
+    const { error } = await stripe.redirectToCheckout({
+      sessionId,
+    });
+
+    if (error) {
+      console.error('Stripe redirect error:', error);
+      alert('Payment failed. Please try again.');
     }
-  };
+
+  } catch (error) {
+    console.error("Error during subscription:", error);
+    alert('Failed to process subscription.');
+  } finally {
+    setLoading(false);
+    setProcessingPlan(null);
+  }
+};
 
   const faqData = [
     {
