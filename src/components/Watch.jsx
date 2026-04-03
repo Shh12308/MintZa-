@@ -196,6 +196,29 @@ export default function Watch() {
     setCreatorEarnings(computeEarnings(currentVideo.likes, currentVideo.channelSubscribers, currentVideo.views));
   }, [currentVideo]);
 
+   useEffect(() => {
+  if (!currentVideo) return;
+
+  const fetchReactionStatus = async () => {
+    try {
+      const res = await fetch(
+        `${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/reaction-status`,
+        { credentials: "include" }
+      );
+
+      if (res.ok) {
+        const data = await res.json();
+        setLiked(data.liked);
+        setDisliked(data.disliked);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  fetchReactionStatus();
+}, [currentVideo]);
+
   // Global Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -274,27 +297,107 @@ export default function Watch() {
   /* ----------------------
      Action Handlers
   ------------------------*/
-  const handleLike = async () => {
-    if (!currentVideo) return;
-    const newLiked = !liked;
-    setLiked(newLiked);
-    if (newLiked && disliked) setDisliked(false);
-    setLikes((p) => p + (newLiked ? 1 : -1));
-    try {
-      await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/like`, { method: "POST", credentials: "include" });
-    } catch {}
-  };
+const handleLike = async () => {
+  if (!currentVideo) return;
 
-  const handleDislike = async () => {
-    if (!currentVideo) return;
-    const newDisliked = !disliked;
-    setDisliked(newDisliked);
-    if (newDisliked && liked) setLiked(false);
-    setDislikes((p) => p + (newDisliked ? 1 : -1));
-    try {
-      await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/dislike`, { method: "POST", credentials: "include" });
-    } catch {}
-  };
+  const prevLiked = liked;
+  const prevDisliked = disliked;
+
+  const newLiked = !prevLiked;
+  const action = newLiked ? "like" : "unlike";
+
+  // Optimistic UI update
+  setLiked(newLiked);
+
+  if (newLiked) {
+    setLikes((prev) => prev + 1);
+
+    if (prevDisliked) {
+      setDisliked(false);
+      setDislikes((prev) => Math.max(prev - 1, 0));
+    }
+  } else {
+    setLikes((prev) => Math.max(prev - 1, 0));
+  }
+
+  try {
+    const res = await fetch(
+      `${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/like`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ action }),
+        credentials: "include",
+      }
+    );
+
+    if (!res.ok) throw new Error("Like request failed");
+  } catch (err) {
+    console.error(err);
+
+    // 🔁 Rollback UI if failed
+    setLiked(prevLiked);
+    setDisliked(prevDisliked);
+
+    setLikes((prev) => prevLiked ? Math.max(prev - 1, 0) : prev + 1);
+    if (prevDisliked) {
+      setDislikes((prev) => prev + 1);
+    }
+  }
+};
+
+const handleDislike = async () => {
+  if (!currentVideo) return;
+
+  const prevLiked = liked;
+  const prevDisliked = disliked;
+
+  const newDisliked = !prevDisliked;
+  const action = newDisliked ? "dislike" : "undislike";
+
+  // Optimistic UI update
+  setDisliked(newDisliked);
+
+  if (newDisliked) {
+    setDislikes((prev) => prev + 1);
+
+    if (prevLiked) {
+      setLiked(false);
+      setLikes((prev) => Math.max(prev - 1, 0));
+    }
+  } else {
+    setDislikes((prev) => Math.max(prev - 1, 0));
+  }
+
+  try {
+    const res = await fetch(
+      `${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/dislike`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ action }),
+        credentials: "include",
+      }
+    );
+
+    if (!res.ok) throw new Error("Dislike request failed");
+  } catch (err) {
+    console.error(err);
+
+    // 🔁 Rollback UI if failed
+    setLiked(prevLiked);
+    setDisliked(prevDisliked);
+
+    setDislikes((prev) => prevDisliked ? Math.max(prev - 1, 0) : prev + 1);
+    if (prevLiked) {
+      setLikes((prev) => prev + 1);
+    }
+  }
+};
 
   const toggleFullscreen = () => {
     if (!containerRef.current) return;
