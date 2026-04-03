@@ -277,7 +277,7 @@ export default function AdminDashboard() {
 
   // ---- Moderation: Warnings, Suspension & Device Ban ----
   async function suspendUser(userId, reason = "violation") {
-    if (!confirm("Suspend for 6 months?")) return;
+    if (!window.confirm("Suspend for 6 months?")) return;
     try {
       const data = await apiPost(`/api/admin/users/${userId}/suspend`, { reason });
       setUsers(prev =>
