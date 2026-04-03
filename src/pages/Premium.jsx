@@ -24,7 +24,9 @@ const Premium = () => {
 
   // Your custom backend URL
   const BACKEND_URL = 'https://api.mintza.com';
-
+  // Example
+const authToken = localStorage.getItem("authToken");
+  
   useEffect(() => {
     // Check if user is logged in (you can replace this with your auth logic)
     const checkAuthStatus = async () => {
