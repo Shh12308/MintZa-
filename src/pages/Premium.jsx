@@ -13,7 +13,7 @@ import {
   Loader
 } from 'lucide-react';
 // Initialize Stripe with your publishable key
-const stripePromise = loadStripe('pk_test_YOUR_STRIPE_PUBLISHABLE_KEY');
+const stripePromise = loadStripe(process.env.REACT_APP_STRIPE_KEY);
 
 const Premium = () => {
   const [expandedFaq, setExpandedFaq] = useState(null);
@@ -35,7 +35,7 @@ const authToken = localStorage.getItem("authToken");
         if (token) {
           const response = await fetch(`${BACKEND_URL}/api/auth/me`, {
             headers: {
-              'Authorization': `Bearer ${authToken}`,
+              'Authorization': `Bearer ${token}`,
               'Content-Type': 'application/json'
             }
           });
@@ -79,7 +79,7 @@ const authToken = localStorage.getItem("authToken");
     const response = await fetch(`${BACKEND_URL}/api/subscriptions/checkout`, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${authToken}`,
+        'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
