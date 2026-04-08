@@ -103,6 +103,10 @@ export default function WatchStream() {
     setChat("");
   };
 
+  const removeGift = (id) => {
+  setGiftsFlying(g => g.filter(x => x.id !== id));
+};
+
   // ────────────── Gifts ──────────────
   const playGift = (gift) => {
     const audio = new Audio(gift.sound);
