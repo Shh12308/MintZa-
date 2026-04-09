@@ -1,70 +1,14 @@
-// src/pages/StreamerLive.tsx
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createClient, AgoraVideoPlayer } from "agora-rtc-react";
-import AgoraRTC, { IAgoraRTCRemoteUser, ICameraVideoTrack, IMicrophoneAudioTrack } from "agora-rtc-sdk-ng";
+import AgoraRTC from "agora-rtc-sdk-ng";
 import { socket } from "../utils/socket";
 import { z } from "zod";
 
-// Types
-interface StreamData {
-  stream_id: string;
-  title: string;
-  category: string;
-  tags: string[];
-  privacy: string;
-  thumbnail?: string;
-  delay: number;
-  autoRecord: boolean;
-  created_at: string;
-}
-
-interface Message {
-  id: string;
-  user: string;
-  text: string;
-  timestamp: number;
-  userId: string;
-}
-
-interface Gift {
-  id: string;
-  name: string;
-  price: number;
-  type: string;
-  sound: string;
-  from: string;
-  timestamp: number;
-}
-
-interface JoinRequest {
-  userId: string;
-  username: string;
-  avatar?: string;
-  timestamp: number;
-}
-
-interface TopGifter {
-  username: string;
-  amount: number;
-  avatar?: string;
-}
-
-interface RecentDonation {
-  username: string;
-  amount: number;
-  message?: string;
-  timestamp: number;
-}
-
-interface UserData {
-  user: {
-    id: string;
-    username: string;
-    dob: string;
-    email: string;
-    avatar?: string;
-  };
-}
+// Constants
+const API_BASE = import.meta.env.VITE_BACKEND_URL;
+const MAX_MESSAGE_LENGTH = 500;
+const GIFT_ANIMATION_DURATION = 4000;
+const DEBOUNCE_DELAY = 300;
 
 // Validation schemas
 const streamFormSchema = z.object({
@@ -78,12 +22,6 @@ const streamFormSchema = z.object({
   agreed: z.boolean().refine(val => val === true, "You must agree to the terms")
 });
 
-// Constants
-const API_BASE = import.meta.env.VITE_BACKEND_URL;
-const MAX_MESSAGE_LENGTH = 500;
-const GIFT_ANIMATION_DURATION = 4000;
-const DEBOUNCE_DELAY = 300;
-
 // Custom hooks
 const useStreamData = (streamId) => {
   const [viewers, setViewers] = useState(0);
@@ -95,11 +33,11 @@ const useStreamData = (streamId) => {
   useEffect(() => {
     if (!streamId) return;
 
-    const handleViewerCount = (count: number) => setViewers(count);
-    const handleChatMessage = (msg: Message) => setMessages(prev => [...prev.slice(-99), msg]);
-    const handleTopGifters = (gifters: TopGifter[]) => setTopGifters(gifters);
-    const handleRecentDonations = (donations: RecentDonation[]) => setRecentDonations(donations);
-    const handleJoinRequest = (req: JoinRequest) => setJoinRequests(prev => [...prev, req]);
+    const handleViewerCount = (count) => setViewers(count);
+    const handleChatMessage = (msg) => setMessages(prev => [...prev.slice(-99), msg]);
+    const handleTopGifters = (gifters) => setTopGifters(gifters);
+    const handleRecentDonations = (donations) => setRecentDonations(donations);
+    const handleJoinRequest = (req) => setJoinRequests(prev => [...prev, req]);
 
     socket.on("viewer-count", handleViewerCount);
     socket.on("chat-message", handleChatMessage);
@@ -127,26 +65,25 @@ const useStreamData = (streamId) => {
 };
 
 const useAgoraClient = () => {
-  const [client] = useState<IAgoraRTCClient>(() =>
+  const [client] = useState(() =>
     AgoraRTC.createClient({ mode: "rtc", codec: "vp8" })
   );
 
-const [localTracks, setLocalTracks] = useState({
-  videoTrack: null,
-  audioTrack: null
-});
+  const [localTracks, setLocalTracks] = useState({
+    videoTrack: null,
+    audioTrack: null
+  });
 
   const [joined, setJoined] = useState(false);
-  const [remoteUsers, setRemoteUsers] = useState<IAgoraRTCRemoteUser[]>([]);
+  const [remoteUsers, setRemoteUsers] = useState([]);
 
- 
-  const joinChannel = useCallback(async (channel: string, token: string, appId: string, uid: number) => {
+  const joinChannel = useCallback(async (channel, token, appId, uid) => {
     try {
       await client.join(appId, channel, token, uid);
-      
+
       const audioTrack = await AgoraRTC.createMicrophoneAudioTrack();
       const videoTrack = await AgoraRTC.createCameraVideoTrack();
-      
+
       setLocalTracks({ audioTrack, videoTrack });
       await client.publish([audioTrack, videoTrack]);
       setJoined(true);
@@ -188,8 +125,8 @@ const [localTracks, setLocalTracks] = useState({
   };
 };
 
-const useDebounce = <T,>(value: T, delay: number): T => {
-  const [debouncedValue, setDebouncedValue] = useState<T>(value);
+const useDebounce = (value, delay) => {
+  const [debouncedValue, setDebouncedValue] = useState(value);
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -216,37 +153,37 @@ export default function StreamerLive() {
   // Form state
   const [formData, setFormData] = useState({
     title: "",
-    category: "general" as const,
+    category: "general",
     tags: "",
-    privacy: "public" as const,
+    privacy: "public",
     delay: 0,
     autoRecord: true,
-    thumbnailFile: null as File | null,
+    thumbnailFile: null,
     agreed: false
   });
-  
-  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+
+  const [formErrors, setFormErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
+
   // Stream state
-  const [stream, setStream] = useState<StreamData | null>(null);
-  const [isMinor, setIsMinor] = useState<boolean | null>(null);
-  const [streamError, setStreamError] = useState<string | null>(null);
-  
+  const [stream, setStream] = useState(null);
+  const [isMinor, setIsMinor] = useState(null);
+  const [streamError, setStreamError] = useState(null);
+
   // Live data
   const [chat, setChat] = useState("");
   const [balance, setBalance] = useState(0);
-  const [giftsFlying, setGiftsFlying] = useState<Gift[]>([]);
-  
+  const [giftsFlying, setGiftsFlying] = useState([]);
+
   // UI state
   const [showSettings, setShowSettings] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [volume, setVolume] = useState(100);
   const [isMuted, setIsMuted] = useState(false);
-  
+
   // Refs
-  const videoContainerRef = useRef<HTMLDivElement>(null);
-  const chatContainerRef = useRef<HTMLDivElement>(null);
+  const videoContainerRef = useRef(null);
+  const chatContainerRef = useRef(null);
   const token = localStorage.getItem("token");
 
   // Custom hooks
@@ -277,10 +214,10 @@ export default function StreamerLive() {
         const response = await fetch(`${API_BASE}/api/auth/me`, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        
+
         if (!response.ok) throw new Error("Failed to fetch user data");
-        
-        const data: UserData = await response.json();
+
+        const data = await response.json();
         const dob = new Date(data.user.dob);
         const age = new Date().getFullYear() - dob.getFullYear();
         setIsMinor(age < 18);
@@ -301,16 +238,16 @@ export default function StreamerLive() {
   }, [messages]);
 
   // Form handlers
-  const handleInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+  const handleInputChange = useCallback((e) => {
     const { name, value, type } = e.target;
-    
+
     setFormData(prev => ({
       ...prev,
-      [name]: type === "checkbox" ? (e.target as HTMLInputElement).checked : 
-               type === "file" ? (e.target as HTMLInputElement).files?.[0] || null : 
+      [name]: type === "checkbox" ? e.target.checked :
+               type === "file" ? e.target.files?.[0] || null :
                value
     }));
-    
+
     // Clear error for this field
     if (formErrors[name]) {
       setFormErrors(prev => ({ ...prev, [name]: "" }));
@@ -324,7 +261,7 @@ export default function StreamerLive() {
       return true;
     } catch (error) {
       if (error instanceof z.ZodError) {
-        const errors: Record<string, string> = {};
+        const errors = {};
         error.errors.forEach(err => {
           errors[err.path[0]] = err.message;
         });
@@ -351,15 +288,15 @@ export default function StreamerLive() {
       if (formData.thumbnailFile) {
         const uploadFormData = new FormData();
         uploadFormData.append("file", formData.thumbnailFile);
-        
+
         const uploadResponse = await fetch(`${API_BASE}/api/upload/thumbnail`, {
           method: "POST",
           headers: { Authorization: `Bearer ${token}` },
           body: uploadFormData
         });
-        
+
         if (!uploadResponse.ok) throw new Error("Failed to upload thumbnail");
-        
+
         const uploadData = await uploadResponse.json();
         thumbnail = uploadData.url;
       }
@@ -383,10 +320,10 @@ export default function StreamerLive() {
       });
 
       if (!streamResponse.ok) throw new Error("Failed to create stream");
-      
-      const streamData: StreamData = await streamResponse.json();
+
+      const streamData = await streamResponse.json();
       setStream(streamData);
-      
+
       // Get Agora token and join
       const tokenResponse = await fetch(`${API_BASE}/api/agora/token`, {
         method: "POST",
@@ -398,12 +335,12 @@ export default function StreamerLive() {
       });
 
       if (!tokenResponse.ok) throw new Error("Failed to get Agora token");
-      
+
       const { appId, token: agoraToken, uid } = await tokenResponse.json();
       await joinChannel(streamData.stream_id, agoraToken, appId, uid);
-      
+
       socket.emit("join-stream", streamData.stream_id);
-      
+
     } catch (error) {
       console.error("Failed to start stream:", error);
       setStreamError(error instanceof Error ? error.message : "Failed to start stream");
@@ -420,7 +357,7 @@ export default function StreamerLive() {
           headers: { Authorization: `Bearer ${token}` }
         });
       }
-      
+
       await leaveChannel();
       socket.emit("leave-stream", stream?.stream_id);
       setStream(null);
@@ -446,46 +383,46 @@ export default function StreamerLive() {
   }, [chat, stream]);
 
   // Gift handlers
-  const animateGift = useCallback((gift: Gift) => {
+  const animateGift = useCallback((gift) => {
     const id = `${Date.now()}-${Math.random()}`;
     const audio = new Audio(gift.sound);
     audio.volume = volume / 100;
     audio.play().catch(console.error);
-    
+
     setGiftsFlying(prev => [...prev, { ...gift, id }]);
-    
+
     setTimeout(() => {
       setGiftsFlying(prev => prev.filter(g => g.id !== id));
     }, GIFT_ANIMATION_DURATION);
   }, [volume]);
 
   // Join request handlers
-  const acceptJoin = useCallback((req: JoinRequest) => {
+  const acceptJoin = useCallback((req) => {
     if (!stream) return;
-    
+
     socket.emit("accept-join", {
       streamId: stream.stream_id,
       userId: req.userId
     });
-    
+
     setJoinRequests(prev => prev.filter(r => r.userId !== req.userId));
   }, [stream]);
 
-  const rejectJoin = useCallback((req: JoinRequest) => {
+  const rejectJoin = useCallback((req) => {
     if (!stream) return;
-    
+
     socket.emit("reject-join", {
       streamId: stream.stream_id,
       userId: req.userId
     });
-    
+
     setJoinRequests(prev => prev.filter(r => r.userId !== req.userId));
   }, [stream]);
 
   // Fullscreen handler
   const toggleFullscreen = useCallback(() => {
     if (!videoContainerRef.current) return;
-    
+
     if (!isFullscreen) {
       videoContainerRef.current.requestFullscreen();
       setIsFullscreen(true);
@@ -496,12 +433,12 @@ export default function StreamerLive() {
   }, [isFullscreen]);
 
   // Memoized values
-  const sortedMessages = useMemo(() => 
+  const sortedMessages = useMemo(() =>
     messages.sort((a, b) => a.timestamp - b.timestamp),
     [messages]
   );
 
-  const totalEarnings = useMemo(() => 
+  const totalEarnings = useMemo(() =>
     recentDonations.reduce((sum, d) => sum + d.amount, 0),
     [recentDonations]
   );
@@ -574,7 +511,7 @@ export default function StreamerLive() {
           <div className="lg:col-span-3">
             <div className="bg-gray-900 rounded-xl p-6 max-w-2xl mx-auto">
               <h2 className="text-3xl font-bold mb-6">Start Your Stream</h2>
-              
+
               {streamError && (
                 <div className="mb-4 p-4 bg-red-900/50 border border-red-500 rounded-lg text-red-200">
                   {streamError}
@@ -757,8 +694,8 @@ export default function StreamerLive() {
             <div className="lg:col-span-2 space-y-4">
               <div ref={videoContainerRef} className="relative bg-gray-900 rounded-xl overflow-hidden">
                 {joined && localTracks.videoTrack ? (
-                  <AgoraVideoPlayer 
-                    videoTrack={localTracks.videoTrack} 
+                  <AgoraVideoPlayer
+                    videoTrack={localTracks.videoTrack}
                     className="w-full aspect-video"
                   />
                 ) : (
@@ -766,7 +703,7 @@ export default function StreamerLive() {
                     <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
                   </div>
                 )}
-                
+
                 {/* Live indicator */}
                 <div className="absolute top-4 left-4 flex items-center gap-2 bg-red-600/90 px-3 py-1 rounded-full">
                   <span className="w-2 h-2 bg-white rounded-full animate-pulse"></span>
@@ -857,8 +794,8 @@ export default function StreamerLive() {
                     Live Chat
                   </h3>
                 </div>
-                
-                <div 
+
+                <div
                   ref={chatContainerRef}
                   className="h-64 overflow-y-auto p-4 space-y-2"
                 >
@@ -1046,7 +983,7 @@ export default function StreamerLive() {
         </div>
       )}
 
-      <style jsx>{`
+      <style>{`
         @keyframes float {
           0% {
             transform: translateY(0) scale(1);
