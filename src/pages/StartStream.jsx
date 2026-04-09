@@ -132,7 +132,7 @@ const useAgoraClient = () => {
   videoTrack: null,
   audioTrack: null
 });
-  };>({ videoTrack: null, audioTrack: null });
+}>({ videoTrack: null, audioTrack: null });
   const [joined, setJoined] = useState(false);
   const [remoteUsers, setRemoteUsers] = useState<IAgoraRTCRemoteUser[]>([]);
 
