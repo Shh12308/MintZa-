@@ -5,6 +5,7 @@ import React, {
   useRef,
   useCallback,
 } from "react";
+import { usePlayer } from "../context/PlayerContext";
 import { UnifiedVideoContext } from "./UnifiedVideoContext";
 
 const PlayerContext = createContext(null);
