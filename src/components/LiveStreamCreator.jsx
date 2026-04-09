@@ -1,55 +1,50 @@
 import { useEffect, useState, useRef } from "react";
 import AgoraRTC from "agora-rtc-sdk-ng";
-import { useAuth } from "../context/AuthContext"; // your auth context
-import GiftAnimation from "./GiftAnimation"; // assuming this exists
+import { useAuth } from "../context/AuthContext";
+import GiftAnimation from "./GiftAnimation";
 
 export default function LiveStreamCreator({ channelId }) {
   const { user } = useAuth();
   const [agoraClient, setAgoraClient] = useState(null);
   const [joined, setJoined] = useState(false);
   const [localTracks, setLocalTracks] = useState({ videoTrack: null, audioTrack: null });
+  const [remoteUsers, setRemoteUsers] = useState([]);
   const [chatMessage, setChatMessage] = useState("");
   const [messages, setMessages] = useState([]);
   const [viewers, setViewers] = useState(0);
   const [giftsFlying, setGiftsFlying] = useState([]);
 
-  const videoRef = useRef(null);
+  const localVideoRef = useRef(null);
+  const remoteContainerRef = useRef(null);
 
   const gifts = [
     {
       name: "Rose",
       price: 1,
       sound: "/sounds/rose.mp3",
-      svg: (
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="red">
-          <path d="M12 2c2 0 4 2 4 4s-2 4-4 4-4-2-4-4 2-4 4-4zM6 22s2-6 6-6 6 6 6 6H6z" />
-        </svg>
-      ),
+      svg: <svg width="32" height="32" viewBox="0 0 24 24" fill="red"><path d="M12 2c2 0 4 2 4 4s-2 4-4 4-4-2-4-4 2-4 4-4zM6 22s2-6 6-6 6 6 6 6H6z" /></svg>,
       type: "rose",
     },
     {
       name: "Gift Box",
       price: 5,
       sound: "/sounds/giftbox.mp3",
-      svg: (
-        <svg width="32" height="32" viewBox="0 0 24 24">
-          <path d="M4 10h16v10H4V10zm2-6h4v4H6V4zm6 0h4v4h-4V4z" fill="gold" />
-          <path d="M2 8h20v2H2z" fill="red" />
-        </svg>
-      ),
+      svg: <svg width="32" height="32" viewBox="0 0 24 24"><path d="M4 10h16v10H4V10zm2-6h4v4H6V4zm6 0h4v4h-4V4z" fill="gold" /><path d="M2 8h20v2H2z" fill="red" /></svg>,
       type: "giftbox",
     },
   ];
 
-  /** Join Agora channel **/
+  // Initialize Agora
   useEffect(() => {
+    if (!user.isCreator) return;
+
     const initAgora = async () => {
       const client = AgoraRTC.createClient({ mode: "rtc", codec: "vp8" });
       setAgoraClient(client);
 
       const uid = Math.floor(Math.random() * 100000);
 
-      // Get token from backend
+      // Fetch token from backend
       const tokenRes = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/agora/token`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -63,40 +58,50 @@ export default function LiveStreamCreator({ channelId }) {
         AgoraRTC.createMicrophoneAudioTrack(),
         AgoraRTC.createCameraVideoTrack(),
       ]);
-
       setLocalTracks({ audioTrack, videoTrack });
       await client.publish([audioTrack, videoTrack]);
       setJoined(true);
 
-      // Play video locally
-      videoTrack.play(videoRef.current);
+      videoTrack.play(localVideoRef.current);
 
-      // Optional: handle remote users if you plan to show them
+      // Handle remote users
       client.on("user-published", async (user, mediaType) => {
         await client.subscribe(user, mediaType);
+
         if (mediaType === "video") {
-          const remoteVideoContainer = document.getElementById(`remote-${user.uid}`) || document.createElement("div");
-          remoteVideoContainer.id = `remote-${user.uid}`;
-          remoteVideoContainer.style.width = "100%";
-          remoteVideoContainer.style.height = "100%";
-          document.body.appendChild(remoteVideoContainer);
-          user.videoTrack.play(remoteVideoContainer);
+          setRemoteUsers((prev) => [...prev.filter((u) => u.uid !== user.uid), user]);
+        }
+
+        if (mediaType === "audio") {
+          user.audioTrack.play();
+        }
+      });
+
+      client.on("user-unpublished", (user, type) => {
+        if (type === "video") {
+          setRemoteUsers((prev) => prev.filter((u) => u.uid !== user.uid));
         }
       });
     };
 
-    if (user.isCreator) initAgora();
+    initAgora();
+
+    return () => {
+      if (localTracks.audioTrack) localTracks.audioTrack.stop(); 
+      if (localTracks.audioTrack) localTracks.audioTrack.close(); 
+      if (localTracks.videoTrack) localTracks.videoTrack.stop(); 
+      if (localTracks.videoTrack) localTracks.videoTrack.close(); 
+      if (agoraClient) agoraClient.leave();
+    };
   }, [user.isCreator, channelId]);
 
-  /** Send chat message **/
   const sendMessage = () => {
     if (!chatMessage.trim()) return;
     setMessages([...messages, { user: user.username, text: chatMessage }]);
     setChatMessage("");
-    // TODO: send to backend / Agora RTM
+    // Optional: send to backend / Agora RTM
   };
 
-  /** Send gifts **/
   const sendGift = (gift, sender = user.username) => {
     const giftId = Date.now() + Math.random();
     const startX = Math.random() * 70 + 15;
@@ -117,7 +122,14 @@ export default function LiveStreamCreator({ channelId }) {
       {/* LIVE PREVIEW */}
       <div className="col-span-2 relative bg-black rounded-lg overflow-hidden shadow-lg">
         {joined ? (
-          <div ref={videoRef} className="w-full h-96" />
+          <div>
+            <div ref={localVideoRef} className="w-full h-96" />
+            <div ref={remoteContainerRef} id="remote-users" className="w-full h-96 grid grid-cols-1 gap-2 mt-2">
+              {remoteUsers.map((u) => (
+                <div key={u.uid} id={`remote-${u.uid}`} className="w-full h-48 bg-gray-800" />
+              ))}
+            </div>
+          </div>
         ) : (
           <div className="w-full h-96 flex items-center justify-center text-white text-xl">Connecting...</div>
         )}
@@ -129,9 +141,7 @@ export default function LiveStreamCreator({ channelId }) {
           <div className="mt-3">
             <div className="max-h-60 overflow-y-auto mb-2 bg-gray-900 p-2 rounded-lg text-white">
               {messages.map((msg, i) => (
-                <p key={i}>
-                  <strong>{msg.user}:</strong> {msg.text}
-                </p>
+                <p key={i}><strong>{msg.user}:</strong> {msg.text}</p>
               ))}
             </div>
             <input
