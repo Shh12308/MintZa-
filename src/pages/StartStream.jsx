@@ -127,14 +127,20 @@ const useStreamData = (streamId) => {
 };
 
 const useAgoraClient = () => {
-const [client] = useState(() => createClient({ mode: "rtc", codec: "vp8" }));
-const [localTracks, setLocalTracks] = useState({
-videoTrack: null,
-audioTrack: null
-});
-const [joined, setJoined] = useState(false);
-const [remoteUsers, setRemoteUsers] = useState<IAgoraRTCRemoteUser[]>([]);
-};
+  const [client] = useState<IAgoraRTCClient>(() =>
+    AgoraRTC.createClient({ mode: "rtc", codec: "vp8" })
+  );
+
+  const [localTracks, setLocalTracks] = useState<{
+    videoTrack: ICameraVideoTrack | null;
+    audioTrack: IMicrophoneAudioTrack | null;
+  }>({
+    videoTrack: null,
+    audioTrack: null
+  });
+
+  const [joined, setJoined] = useState(false);
+  const [remoteUsers, setRemoteUsers] = useState<IAgoraRTCRemoteUser[]>([]);
 
  
   const joinChannel = useCallback(async (channel: string, token: string, appId: string, uid: number) => {
