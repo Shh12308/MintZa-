@@ -13,7 +13,6 @@ const PlayerContext = createContext(null);
 export const UnifiedVideoProvider = ({ children }) => {
   /* ---------------- Core video ---------------- */
   const videoRef = useRef(null);
-
   const [currentVideo, setCurrentVideo] = useState(null);
 
   /* ---------------- Playback state ---------------- */
@@ -26,7 +25,6 @@ export const UnifiedVideoProvider = ({ children }) => {
 
   /* ---------------- Mini player ---------------- */
   const [isMiniPlayer, setIsMiniPlayer] = useState(false);
-
   const [miniPos, setMiniPos] = useState({ x: 10, y: 10 });
   const [isDraggingMini, setIsDraggingMini] = useState(false);
   const miniDragStartRef = useRef({ x: 0, y: 0 });
@@ -37,7 +35,6 @@ export const UnifiedVideoProvider = ({ children }) => {
   };
 
   /* ---------------- Playback controls ---------------- */
-
   const play = useCallback(() => {
     if (!videoRef.current) return;
     videoRef.current.play();
@@ -76,7 +73,6 @@ export const UnifiedVideoProvider = ({ children }) => {
 
   const toggleFullscreen = useCallback(() => {
     if (!videoRef.current) return;
-
     if (!document.fullscreenElement) {
       videoRef.current.requestFullscreen();
       setIsFullscreen(true);
@@ -87,7 +83,6 @@ export const UnifiedVideoProvider = ({ children }) => {
   }, []);
 
   /* ---------------- Video events ---------------- */
-
   const handleTimeUpdate = () => {
     if (!videoRef.current) return;
     setCurrentTime(videoRef.current.currentTime);
@@ -99,11 +94,9 @@ export const UnifiedVideoProvider = ({ children }) => {
   };
 
   /* ---------------- Mini player drag ---------------- */
-
   const handleMiniDragStart = (e) => {
     e.stopPropagation();
     setIsDraggingMini(true);
-
     const touch = e.touches ? e.touches[0] : e;
     miniDragStartRef.current = {
       x: touch.clientX - miniPos.x,
@@ -113,32 +106,25 @@ export const UnifiedVideoProvider = ({ children }) => {
 
   const handleMiniDragMove = (e) => {
     if (!isDraggingMini) return;
-
     const touch = e.touches ? e.touches[0] : e;
-
     const newX = touch.clientX - miniDragStartRef.current.x;
     const newY = touch.clientY - miniDragStartRef.current.y;
-
     const clampedX = Math.max(0, Math.min(window.innerWidth - 320, newX));
     const clampedY = Math.max(0, Math.min(window.innerHeight - 180, newY));
-
     setMiniPos({ x: clampedX, y: clampedY });
   };
 
   const handleMiniDragEnd = () => setIsDraggingMini(false);
 
   /* ---------------- Provider value ---------------- */
-
   return (
     <UnifiedVideoContext.Provider
       value={{
-        /* core */
         videoRef,
         registerVideo,
         currentVideo,
         setCurrentVideo,
 
-        /* playback */
         isPlaying,
         isMuted,
         isFullscreen,
@@ -156,7 +142,6 @@ export const UnifiedVideoProvider = ({ children }) => {
         handleTimeUpdate,
         handleLoadedMetadata,
 
-        /* mini player */
         isMiniPlayer,
         setIsMiniPlayer,
         miniPos,
@@ -168,7 +153,6 @@ export const UnifiedVideoProvider = ({ children }) => {
     >
       {children}
 
-      {/* Persistent Mini Player */}
       {isMiniPlayer && currentVideo && (
         <div
           className="fixed z-50 bg-gray-900 rounded-lg shadow-lg flex items-center p-2 cursor-pointer"
@@ -213,12 +197,15 @@ export const UnifiedVideoProvider = ({ children }) => {
   );
 };
 
-/* ---------------- Hook ---------------- */
-
+/* ---------------- Hooks ---------------- */
 export const useUnifiedVideo = () => {
   const context = useContext(UnifiedVideoContext);
-  if (!context) {
-    throw new Error("useUnifiedVideo must be used inside UnifiedVideoProvider");
-  }
+  if (!context) throw new Error("useUnifiedVideo must be used inside UnifiedVideoProvider");
+  return context;
+};
+
+export const usePlayer = () => {
+  const context = useContext(UnifiedVideoContext);
+  if (!context) throw new Error("usePlayer must be used inside UnifiedVideoProvider");
   return context;
 };
