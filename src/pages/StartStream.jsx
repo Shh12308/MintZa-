@@ -131,13 +131,10 @@ const useAgoraClient = () => {
     AgoraRTC.createClient({ mode: "rtc", codec: "vp8" })
   );
 
-  const [localTracks, setLocalTracks] = useState<{
-    videoTrack: ICameraVideoTrack | null;
-    audioTrack: IMicrophoneAudioTrack | null;
-  }>({
-    videoTrack: null,
-    audioTrack: null
-  });
+const [localTracks, setLocalTracks] = useState({
+  videoTrack: null,
+  audioTrack: null
+});
 
   const [joined, setJoined] = useState(false);
   const [remoteUsers, setRemoteUsers] = useState<IAgoraRTCRemoteUser[]>([]);
