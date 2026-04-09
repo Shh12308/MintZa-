@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
-import { createClient, createMicrophoneAudioTrack, createCameraVideoTrack, AgoraVideoPlayer } from "agora-rtc-react";
+import AgoraRTC from "agora-rtc-sdk-ng";
 import { useAuth } from "../context/AuthContext"; // your auth context
+import GiftAnimation from "./GiftAnimation"; // assuming this exists
 
 export default function LiveStreamCreator({ channelId }) {
   const { user } = useAuth();
@@ -11,6 +12,8 @@ export default function LiveStreamCreator({ channelId }) {
   const [messages, setMessages] = useState([]);
   const [viewers, setViewers] = useState(0);
   const [giftsFlying, setGiftsFlying] = useState([]);
+
+  const videoRef = useRef(null);
 
   const gifts = [
     {
@@ -41,7 +44,7 @@ export default function LiveStreamCreator({ channelId }) {
   /** Join Agora channel **/
   useEffect(() => {
     const initAgora = async () => {
-      const client = createClient({ mode: "rtc", codec: "vp8" });
+      const client = AgoraRTC.createClient({ mode: "rtc", codec: "vp8" });
       setAgoraClient(client);
 
       const uid = Math.floor(Math.random() * 100000);
@@ -55,10 +58,31 @@ export default function LiveStreamCreator({ channelId }) {
       const tokenData = await tokenRes.json();
 
       await client.join(tokenData.appId, channelId, tokenData.token, uid);
-      const [microphoneTrack, cameraTrack] = await Promise.all([createMicrophoneAudioTrack(), createCameraVideoTrack()]);
-      setLocalTracks({ audioTrack: microphoneTrack, videoTrack: cameraTrack });
-      await client.publish([microphoneTrack, cameraTrack]);
+
+      const [audioTrack, videoTrack] = await Promise.all([
+        AgoraRTC.createMicrophoneAudioTrack(),
+        AgoraRTC.createCameraVideoTrack(),
+      ]);
+
+      setLocalTracks({ audioTrack, videoTrack });
+      await client.publish([audioTrack, videoTrack]);
       setJoined(true);
+
+      // Play video locally
+      videoTrack.play(videoRef.current);
+
+      // Optional: handle remote users if you plan to show them
+      client.on("user-published", async (user, mediaType) => {
+        await client.subscribe(user, mediaType);
+        if (mediaType === "video") {
+          const remoteVideoContainer = document.getElementById(`remote-${user.uid}`) || document.createElement("div");
+          remoteVideoContainer.id = `remote-${user.uid}`;
+          remoteVideoContainer.style.width = "100%";
+          remoteVideoContainer.style.height = "100%";
+          document.body.appendChild(remoteVideoContainer);
+          user.videoTrack.play(remoteVideoContainer);
+        }
+      });
     };
 
     if (user.isCreator) initAgora();
@@ -92,8 +116,8 @@ export default function LiveStreamCreator({ channelId }) {
     <div className="p-5 grid grid-cols-1 lg:grid-cols-3 gap-5 relative">
       {/* LIVE PREVIEW */}
       <div className="col-span-2 relative bg-black rounded-lg overflow-hidden shadow-lg">
-        {joined && localTracks.videoTrack ? (
-          <AgoraVideoPlayer videoTrack={localTracks.videoTrack} className="w-full h-96" />
+        {joined ? (
+          <div ref={videoRef} className="w-full h-96" />
         ) : (
           <div className="w-full h-96 flex items-center justify-center text-white text-xl">Connecting...</div>
         )}
