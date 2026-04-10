@@ -1,7 +1,8 @@
 // src/pages/WatchStream.jsx
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { AgoraVideoPlayer, createClient } from "agora-rtc-react";
+import { AgoraVideoPlayer } from "agora-rtc-react";
+import AgoraRTC from "agora-rtc-sdk-ng";
 import { API_BASE } from "../utils/api";
 import { getToken } from "../utils/auth";
 import { socket } from "../utils/socket";
