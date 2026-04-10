@@ -39,7 +39,8 @@ export default function Livestreams() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const allowedRoles = ["creator", "musician"];
+  // UPDATED: Added "admin" to the list of roles allowed to start streams
+  const allowedRoles = ["creator", "musician", "admin"];
 
   // Fetch streams from backend
   const loadStreams = async () => {
@@ -57,6 +58,7 @@ export default function Livestreams() {
   };
 
   useEffect(() => {
+    // Retrieve role from localStorage (assuming it is set during login)
     setUserRole(localStorage.getItem("role"));
     loadStreams();
 
@@ -71,6 +73,7 @@ export default function Livestreams() {
       <div className="flex justify-between items-center mb-5">
         <h1 className="text-3xl font-bold text-gray-900">🎥 Livestreams</h1>
 
+        {/* Check if user role is in allowedRoles */}
         {allowedRoles.includes(userRole) && (
           <Link
             to="/start-stream"
