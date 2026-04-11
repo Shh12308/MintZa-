@@ -3,7 +3,6 @@ import Home from "pages/MintZaHome";
 import LoginPage from "pages/LoginPage";
 import SignUp from "pages/SignUp";
 import Messages from "pages/Messages";
-import Kids from "pages/Kids";
 import "styles/global.css";
 
 function AppRoutes() {
@@ -16,7 +15,7 @@ function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignUp />} />
       <Route path="/messages" element={<Messages />} />
-      <Route path="/kids" element={<Kids />} />
+      
       
       {/* fallback */}
       <Route path="*" element={<Home />} />
