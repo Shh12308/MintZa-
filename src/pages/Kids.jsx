@@ -614,3 +614,5 @@ function KidsAccount() {
     </div>
   );
 }
+export default MintZaHome;
+
