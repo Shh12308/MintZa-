@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Home from "pages/MintZaHome";
-import Profile from "pages/Profile";
+import LoginPage from "pages/LoginPage";
+import SignUp from "pages/SignUp";
 import "styles/global.css";
 
 function AppRoutes() {
@@ -9,8 +10,9 @@ function AppRoutes() {
       {/* Home */}
       <Route path="/" element={<Home />} />
 
-      {/* Profile */}
-      <Route path="/profile" element={<Profile />} />
+      {/* Auth pages */}
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/signup" element={<SignUp />} />
 
       {/* fallback */}
       <Route path="*" element={<Home />} />
