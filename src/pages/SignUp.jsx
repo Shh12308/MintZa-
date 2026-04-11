@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Turnstile } from "@marsidev/react-turnstile";
 
 export default function SignUp() {
-  const API_BASE = "https://quick-r4k5.onrender.com";
+  const API_BASE = "https://quick-production-b60d.up.railway.app";
 
   const [status, setStatus] = useState("");
   const [captchaToken, setCaptchaToken] = useState(null);
@@ -302,7 +302,7 @@ export default function SignUp() {
                 <p className="text-[10px] text-gray-400 mt-1 text-right">
                   {passwordStrength < 2 && "Weak"}
                   {passwordStrength === 2 && "Fair"}
-                  {strength === 3 && "Good"}
+                  {passwordStrength === 3 && "Good"}
                   {passwordStrength >= 4 && "Strong"}
                 </p>
               </div>
