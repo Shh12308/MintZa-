@@ -103,7 +103,21 @@ const MintZaHome = () => {
   const [activeFilter, setActiveFilter] = useState("All");
 
   // --- Mock Categories ---
-  const categories = ["All", "Gaming", "Music", "Live", "Mixes", "Computers", "Programming", "Podcasts", "News", "Sports", "Learning", "Fashion", "Comedy"];
+  const categories = [
+  "All",
+  "Gaming",
+  "Fitness",
+  "Sports",
+  "Music",
+  "Movies",
+  "News",
+  "Live",
+  "Coding",
+  "AI",
+  "Podcasts",
+  "Travel",
+  "Comedy"
+];
 
   // --- Fetch APIs ---
   const fetchRecommendedVideos = async (limit = 12) => {
@@ -263,24 +277,30 @@ const MintZaHome = () => {
         {/* Top Header */}
         <header className="h-14 bg-white dark:bg-[#0f0f0f] flex items-center justify-between px-4 z-10 sticky top-0">
           <div className="flex items-center flex-1">
-            <div className="w-full max-w-2xl mx-auto lg:ml-10 flex items-center">
-              <div className="flex flex-1 relative">
-                <input 
-                  ref={searchInputRef} 
-                  type="text" 
-                  placeholder="Search" 
-                  value={searchTerm} 
-                  onChange={e => setSearchTerm(e.target.value)}
-                  className="w-full border border-gray-300 dark:border-gray-700 rounded-l-full py-2 px-4 text-sm focus:border-blue-500 focus:outline-none dark:bg-[#121212] dark:text-white shadow-inner"
-                />
-                <button className="absolute right-0 top-0 h-full border-l border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-[#222222] px-4 rounded-r-full hover:bg-gray-200 dark:hover:bg-[#333333]">
-                  <Search className="w-5 h-5 text-gray-600 dark:text-gray-300" />
-                </button>
-              </div>
-              <button className="ml-3 p-2.5 bg-gray-100 dark:bg-[#181818] rounded-full hover:bg-gray-200 dark:hover:bg-[#272727]">
-                <Mic className="w-5 h-5" />
-              </button>
-            </div>
+            <div className="w-full max-w-2xl mx-auto lg:ml-10 flex items-center gap-2">
+  
+  {/* Search Input */}
+  <div className="flex flex-1 items-center bg-white dark:bg-[#121212] border border-gray-300 dark:border-gray-700 rounded-full overflow-hidden shadow-inner">
+    
+    <input
+      ref={searchInputRef}
+      type="text"
+      placeholder="Search"
+      value={searchTerm}
+      onChange={e => setSearchTerm(e.target.value)}
+      className="flex-1 py-2 px-4 text-sm bg-transparent focus:outline-none"
+    />
+
+    <button className="px-4 hover:bg-gray-100 dark:hover:bg-[#222]">
+      <Search className="w-5 h-5 text-gray-600 dark:text-gray-300" />
+    </button>
+  </div>
+
+  {/* Mic Button */}
+  <button className="p-2.5 bg-gray-100 dark:bg-[#181818] rounded-full hover:bg-gray-200 dark:hover:bg-[#272727]">
+    <Mic className="w-5 h-5" />
+  </button>
+</div>
           </div>
 
           <div className="flex items-center gap-2">
