@@ -1,15 +1,20 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+// --- FIXED IMPORTS BELOW: Added Music, Gamepad2, Flag, HelpCircle ---
 import {
   Home, PlayCircle, Radio, ShoppingBag, MessageSquare, Bell, User,
   Search, Menu, Mic, Video, MoreHorizontal, TrendingUp, ShieldCheck,
-  History, Heart, Clock, Flame
+  History, Heart, Clock, Flame,
+  Music,      // ADDED
+  Gamepad2,   // ADDED
+  Flag,       // ADDED
+  HelpCircle  // ADDED
 } from 'lucide-react';
 
 // --- Helper: Get Auth Token ---
 const getAuthHeader = () => {
-  const token = localStorage.getItem('token'); // Assuming token is stored in localStorage
+  const token = localStorage.getItem('token'); 
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
@@ -25,7 +30,6 @@ const CategoryChip = ({ label, isActive, onClick }) => (
 
 // --- Video Card Component ---
 const VideoCard = ({ video, onClick }) => {
-  // Determine thumbnail: fallback to placeholder if backend doesn't provide one yet
   const thumbnail = video.thumbnail_url || `https://picsum.photos/seed/${video.id}/640/360`;
   
   return (
@@ -111,7 +115,6 @@ const MintZaHome = () => {
       const params = {};
       const headers = getAuthHeader();
 
-      // Mapping filters to Backend Endpoints
       switch (filter) {
         case 'Recommended':
           url = '/api/videos/recommended';
@@ -131,11 +134,9 @@ const MintZaHome = () => {
           params.category = 'Music';
           break;
         case 'Shorts':
-           // Assuming backend filters by is_short=true or similar
            url = '/api/videos/trending'; 
            break;
         default:
-          // Search
           url = '/api/search';
           params.q = query || filter;
           params.type = 'videos';
@@ -143,7 +144,6 @@ const MintZaHome = () => {
 
       const response = await axios.get(url, { headers, params });
       
-      // Handle different response structures based on your backend
       if (filter === 'Live') {
         setVideos(response.data.livestreams || []);
       } else if (url.includes('/search')) {
@@ -155,8 +155,6 @@ const MintZaHome = () => {
     } catch (err) {
       console.error("Failed to fetch videos:", err);
       setError("Failed to load content. Please try again.");
-      // Fallback for development if backend isn't running
-      // setVideos([]); 
     } finally {
       setLoading(false);
     }
@@ -331,7 +329,7 @@ const MintZaHome = () => {
             <div className="video-grid">
               {videos.map((video) => (
                 <VideoCard
-                  key={video.id || video.streamKey} // Handle different IDs for Livestream vs Video
+                  key={video.id || video.streamKey} 
                   video={video}
                   onClick={handleVideoClick}
                 />
