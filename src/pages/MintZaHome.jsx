@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { 
   Home, PlayCircle, Radio, ShoppingBag, MessageSquare, Bell, User,
   Search, Menu, Play, Mic, Video, MoreHorizontal, History, 
-  Clock, ThumbsUp, List, ChevronRight, ChevronLeft, TrendingUp, ShieldCheck
+  Clock, ThumbsUp, List, TrendingUp, ShieldCheck, Trophy, Lightbulb
 } from 'lucide-react';
 import { useCallOverlay } from '../hooks/useCallOverlay';
 import axios from 'axios';
@@ -183,7 +183,7 @@ const MintZaHome = () => {
     { id: 'music', name: 'Music', icon: Radio },
     { id: 'gaming', name: 'Gaming', icon: Play },
     { id: 'news', name: 'News', icon: Bell },
-    { id: 'sports', name: 'Sports', icon: Trophy }, // Need to import Trophy or use Play
+    { id: 'sports', name: 'Sports', icon: Trophy },
     { id: 'learning', name: 'Learning', icon: Lightbulb },
   ];
 
