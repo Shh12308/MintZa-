@@ -1,250 +1,175 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState } from "react";
 import { Turnstile } from "@marsidev/react-turnstile";
 
-export default function SignupPage() {
+export default function SignUp() {
   const API_BASE = "https://quick-r4k5.onrender.com";
 
   const [status, setStatus] = useState("");
-  const [vpnBlocked, setVpnBlocked] = useState(false);
-  const [needsCaptcha, setNeedsCaptcha] = useState(false);
-
   const [captchaToken, setCaptchaToken] = useState(null);
-  const turnstileRef = useRef(null);
 
-  // Appeal
-  const [showAppeal, setShowAppeal] = useState(false);
-  const [appealSuccess, setAppealSuccess] = useState("");
-  const [appealSending, setAppealSending] = useState(false);
-  const [suspendedData, setSuspendedData] = useState(null);
-  const [appealEmail, setAppealEmail] = useState("");
-  const [appealPhone, setAppealPhone] = useState("");
-  const [appealReason, setAppealReason] = useState("");
+  const [form, setForm] = useState({
+    displayName: "",
+    username: "",
+    email: "",
+    password: "",
+    age: "",
+  });
 
-  useEffect(() => {
-    const checkAll = async () => {
-      try {
-        const deviceId =
-          localStorage.getItem("deviceId") ||
-          (() => {
-            const id = crypto.randomUUID();
-            localStorage.setItem("deviceId", id);
-            return id;
-          })();
-
-        // VPN
-        const vpnRes = await fetch(`${API_BASE}/auth/check-vpn`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-        });
-        const vpnData = await vpnRes.json();
-        if (vpnData.vpn) {
-          setVpnBlocked(true);
-          setNeedsCaptcha(true);
-          setStatus("🚫 VPN detected.");
-        }
-
-        // Device
-        const res = await fetch(`${API_BASE}/auth/check-device`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ deviceId }),
-        });
-        const data = await res.json();
-
-        if (data.banned) return setStatus(`⛔ Device banned`);
-        if (data.suspended) {
-          setSuspendedData(data);
-          setShowAppeal(true);
-          return setStatus("❌ Account suspended");
-        }
-
-        if (data.suspicious) setNeedsCaptcha(true);
-      } catch {
-        setStatus("⚠️ Network error");
-      }
-    };
-
-    checkAll();
-  }, []);
-
-  const handleSignup = async (e) => {
-    e.preventDefault();
-
-    if (vpnBlocked) return setStatus("🚫 Disable VPN");
-
-    if (needsCaptcha && !captchaToken) {
-      turnstileRef.current?.execute();
-      return setStatus("🔒 Verifying...");
-    }
-
-    const displayName = e.target.displayName.value.trim();
-    const username = e.target.username.value.trim();
-    const email = e.target.email.value.trim().toLowerCase();
-    const password = e.target.password.value;
-    const age = parseInt(e.target.age.value);
-
-    if (!displayName || !username || !email || !password)
-      return setStatus("❌ Fill all fields");
-
-    if (isNaN(age) || age < 1)
-      return setStatus("❌ Invalid age");
-
-    setStatus("Checking...");
-
-    const check = await fetch(
-      `${API_BASE}/check-user?username=${username}&email=${email}`
-    );
-    const checkData = await check.json();
-
-    if (checkData.usernameExists) return setStatus("❌ Username taken");
-    if (checkData.emailExists) return setStatus("❌ Email used");
-
-    setStatus("Creating account...");
-
-    const res = await fetch(`${API_BASE}/signup`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        display_name: displayName,
-        username,
-        email,
-        password,
-        age,
-        is_kid: age < 13,
-        captchaToken,
-      }),
-    });
-
-    if (!res.ok) return setStatus("❌ Failed");
-
-    if (age < 13) {
-      setStatus("✅ Redirecting to Kids...");
-      setTimeout(() => (window.location.href = "/kids"), 1000);
-    } else {
-      setStatus("✅ Success!");
-      setTimeout(() => (window.location.href = "/"), 1000);
-    }
+  const handleChange = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
   };
 
   const oauthLogin = (provider) => {
-    if (vpnBlocked) return setStatus("🚫 VPN blocked");
+    setStatus(`Redirecting to ${provider}...`);
     window.location.href = `${API_BASE}/auth/${provider}`;
   };
 
-  const submitAppeal = async () => {
-    setAppealSending(true);
+  const handleSubmit = async (e) => {
+    e.preventDefault();
 
-    const res = await fetch(`${API_BASE}/appeal`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        email: appealEmail,
-        phone: appealPhone,
-        reason: appealReason,
-        deviceId: localStorage.getItem("deviceId"),
-      }),
-    });
+    if (!form.age || parseInt(form.age) < 1) {
+      return setStatus("❌ Enter valid age");
+    }
 
-    setAppealSending(false);
+    setStatus("Creating account...");
 
-    if (!res.ok) return setAppealSuccess("❌ Failed");
+    try {
+      const res = await fetch(`${API_BASE}/signup`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          username: form.username,
+          email: form.email,
+          password: form.password,
+          age: parseInt(form.age),
+          display_name: form.displayName,
+          captchaToken,
+        }),
+      });
 
-    setAppealSuccess("✅ Appeal sent");
-    setTimeout(() => setShowAppeal(false), 1500);
+      const data = await res.json();
+
+      if (!res.ok) {
+        return setStatus("❌ " + (data.error || "Signup failed"));
+      }
+
+      setStatus("✅ Account created!");
+      setTimeout(() => (window.location.href = "/login"), 1000);
+    } catch {
+      setStatus("❌ Network error");
+    }
   };
 
   return (
-    <div style={page}>
-      <div style={box}>
-        <h2 style={title}>Create Account</h2>
-        <p style={subtitle}>{status}</p>
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#0d0f14] to-[#1f2230] text-white p-5">
+      <div className="bg-[rgba(18,28,45,0.95)] p-10 rounded-3xl shadow-[0_20px_60px_rgba(0,170,255,0.4)] w-full max-w-md border border-white/10 hover:translate-y-[-5px] transition-all">
+
+        <h2 className="text-4xl font-extrabold text-yellow-400 mb-2">
+          Create Account
+        </h2>
+
+        <p className="text-gray-400 text-sm mb-5">
+          {status || "Join MintZa today"}
+        </p>
 
         {/* OAuth */}
-        <button style={oauthBtn} onClick={() => oauthLogin("google")}>
-          Google
-        </button>
-        <button style={oauthBtn} onClick={() => oauthLogin("github")}>
-          GitHub
-        </button>
-        <button style={oauthBtn} onClick={() => oauthLogin("discord")}>
-          Discord
-        </button>
+        <div className="space-y-3 mb-6">
+          <button
+            onClick={() => oauthLogin("google")}
+            className="flex items-center justify-center gap-2 bg-red-500 hover:bg-red-600 w-full p-3 rounded-xl font-semibold transition"
+          >
+            Continue with Google
+          </button>
 
-        <div style={divider}>or</div>
+          <button
+            onClick={() => oauthLogin("github")}
+            className="flex items-center justify-center gap-2 bg-gray-800 hover:bg-gray-700 w-full p-3 rounded-xl font-semibold transition"
+          >
+            Continue with GitHub
+          </button>
+
+          <button
+            onClick={() => oauthLogin("discord")}
+            className="flex items-center justify-center gap-2 bg-indigo-500 hover:bg-indigo-600 w-full p-3 rounded-xl font-semibold transition"
+          >
+            Continue with Discord
+          </button>
+        </div>
+
+        <div className="flex items-center text-gray-400 text-xs my-4">
+          <div className="flex-1 border-b border-gray-600"></div>
+          <span className="px-2">or</span>
+          <div className="flex-1 border-b border-gray-600"></div>
+        </div>
 
         {/* Form */}
-        <form onSubmit={handleSignup}>
-          <input name="displayName" placeholder="Display Name" style={inputStyle} />
-          <input name="username" placeholder="Username" style={inputStyle} />
-          <input name="email" type="email" placeholder="Email" style={inputStyle} />
-          <input name="password" type="password" placeholder="Password" style={inputStyle} />
-          <input name="age" type="number" placeholder="Age" style={inputStyle} />
+        <form onSubmit={handleSubmit} className="space-y-4">
 
-          {needsCaptcha && (
-            <Turnstile
-              ref={turnstileRef}
-              siteKey="YOUR_TURNSTILE_SITE_KEY"
-              onSuccess={(t) => setCaptchaToken(t)}
-              options={{ invisible: true }}
-            />
-          )}
+          <input
+            name="displayName"
+            placeholder="Display Name"
+            onChange={handleChange}
+            className="w-full p-3 rounded-xl bg-white/5 border border-white/20 focus:border-yellow-400 focus:bg-white/10 outline-none"
+          />
 
-          <button type="submit" style={submitBtn}>
+          <input
+            name="username"
+            required
+            placeholder="Username"
+            onChange={handleChange}
+            className="w-full p-3 rounded-xl bg-white/5 border border-white/20 focus:border-yellow-400 focus:bg-white/10 outline-none"
+          />
+
+          <input
+            name="email"
+            type="email"
+            required
+            placeholder="Email"
+            onChange={handleChange}
+            className="w-full p-3 rounded-xl bg-white/5 border border-white/20 focus:border-yellow-400 focus:bg-white/10 outline-none"
+          />
+
+          <input
+            name="password"
+            type="password"
+            required
+            minLength={8}
+            placeholder="Password"
+            onChange={handleChange}
+            className="w-full p-3 rounded-xl bg-white/5 border border-white/20 focus:border-yellow-400 focus:bg-white/10 outline-none"
+          />
+
+          <input
+            name="age"
+            type="number"
+            required
+            placeholder="Age"
+            onChange={handleChange}
+            className="w-full p-3 rounded-xl bg-white/5 border border-white/20 focus:border-yellow-400 focus:bg-white/10 outline-none"
+          />
+
+          {/* Turnstile */}
+          <Turnstile
+            siteKey="YOUR_TURNSTILE_SITE_KEY"
+            onSuccess={(token) => setCaptchaToken(token)}
+          />
+
+          <button
+            type="submit"
+            className="bg-yellow-400 hover:bg-yellow-500 text-black w-full p-3 rounded-xl font-bold transition hover:scale-105 shadow-lg"
+          >
             Sign Up
           </button>
         </form>
 
-        <a href="/login" style={loginLink}>
-          Already have an account?
-        </a>
-      </div>
-
-      {/* Appeal Modal */}
-      {showAppeal && (
-        <div className="fixed inset-0 bg-black flex items-center justify-center">
-          <div className="bg-gray-900 p-6 rounded-xl w-96">
-            <h2>Appeal</h2>
-
-            <input
-              placeholder="Email"
-              value={appealEmail}
-              onChange={(e) => setAppealEmail(e.target.value)}
-            />
-            <input
-              placeholder="Phone"
-              value={appealPhone}
-              onChange={(e) => setAppealPhone(e.target.value)}
-            />
-            <textarea
-              placeholder="Reason"
-              value={appealReason}
-              onChange={(e) => setAppealReason(e.target.value)}
-            />
-
-            <p>{appealSuccess}</p>
-
-            <button onClick={submitAppeal}>
-              {appealSending ? "Sending..." : "Submit"}
-            </button>
-            <button onClick={() => setShowAppeal(false)}>Close</button>
-          </div>
+        <div className="flex justify-between text-sm mt-5 text-gray-400">
+          <a href="/login" className="text-yellow-400 hover:underline">
+            Already have an account?
+          </a>
         </div>
-      )}
+      </div>
     </div>
   );
 }
-
-// styles
-const page = { minHeight: "100vh", display: "flex", justifyContent: "center", alignItems: "center", background: "#0d0f14", color: "#fff" };
-const box = { padding: 30, borderRadius: 20, width: 350, background: "#1f2230" };
-const title = { fontSize: 24 };
-const subtitle = { marginBottom: 10 };
-const oauthBtn = { width: "100%", marginBottom: 5 };
-const inputStyle = { width: "100%", marginBottom: 10, padding: 10 };
-const submitBtn = { width: "100%", padding: 10, background: "yellow" };
-const divider = { margin: 10 };
-const loginLink = { marginTop: 10, display: "block" };
