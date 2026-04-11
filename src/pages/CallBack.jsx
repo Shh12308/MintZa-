@@ -8,70 +8,77 @@ export default function Callback() {
   const API_BASE = "https://your-backend-domain.com";
 
   useEffect(() => {
-    const run = async () => {
-      try {
-        const token = localStorage.getItem("token");
+  const run = async () => {
+    try {
+      const token = localStorage.getItem("token");
 
-        const res = await fetch(`${API_BASE}/api/user/access`, {
-          method: "GET",
-          credentials: "include", // REQUIRED for session cookies
-          headers: token
-            ? { Authorization: `Bearer ${token}` }
-            : undefined,
-        });
+      const res = await fetch(`${API_BASE}/api/user/access`, {
+        method: "GET",
+        credentials: "include",
+        headers: token
+          ? { Authorization: `Bearer ${token}` }
+          : undefined,
+      });
 
-        // ❌ Not authenticated
-        if (res.status === 401) {
-          navigate("/login", { replace: true });
-          return;
-        }
-
-        const data = await res.json();
-
-        // 🔒 Temporary lock
-        if (data.locked) {
-          navigate("/locked", {
-            replace: true,
-            state: { retryAfter: data.retryAfter },
-          });
-          return;
-        }
-
-        // 🚫 Suspended
-        if (data.suspended) {
-          navigate("/appeal", { replace: true });
-          return;
-        }
-
-        // 🔐 New device verification
-        if (data.verifyDevice) {
-          navigate("/verify-device", { replace: true });
-          return;
-        }
-
-        const { hasSubscription, hasProfiles } = data;
-
-        if (!hasSubscription) {
-          navigate("/subscribe", { replace: true });
-          return;
-        }
-
-        if (!hasProfiles) {
-          navigate("/profiles/create", { replace: true });
-          return;
-        }
-
-        navigate("/profiles", { replace: true });
-
-      } catch (err) {
-        console.error("Callback error:", err);
+      if (res.status === 401) {
         navigate("/login", { replace: true });
+        return;
       }
-    };
 
-    run();
-  }, [navigate]);
+      const data = await res.json();
 
+      // 🔒 Security checks (unchanged)
+      if (data.locked) {
+        navigate("/locked", {
+          replace: true,
+          state: { retryAfter: data.retryAfter },
+        });
+        return;
+      }
+
+      if (data.suspended) {
+        navigate("/appeal", { replace: true });
+        return;
+      }
+
+      if (data.verifyDevice) {
+        navigate("/verify-device", { replace: true });
+        return;
+      }
+
+      // ✅ NEW: AGE CHECK
+      const age = data.age;
+
+      if (age !== undefined && age <= 12) {
+        navigate("/kids", { replace: true });
+        return;
+      }
+
+      // ✅ Continue normal flow for 13+
+      const { hasSubscription, hasProfiles } = data;
+
+      if (!hasSubscription) {
+        navigate("/subscribe", { replace: true });
+        return;
+      }
+
+      if (!hasProfiles) {
+        navigate("/profiles/create", { replace: true });
+        return;
+      }
+
+      // 🔥 FINAL DESTINATION (13+ users)
+      navigate("/", { replace: true });
+
+    } catch (err) {
+      console.error("Callback error:", err);
+      navigate("/login", { replace: true });
+    }
+  };
+
+  run();
+}, [navigate]);
+  
   return (
     <div style={container}>
       <svg width="64" viewBox="0 0 100 100">
