@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-
+import style './music.css';
 // Sample Data
 const sampleTracks = [
   {
