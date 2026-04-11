@@ -6,10 +6,13 @@ import "styles/global.css";
 function AppRoutes() {
   return (
     <Routes>
-      {/* ONLY HOME PAGE */}
+      {/* Home */}
       <Route path="/" element={<Home />} />
-      <Route path="profile" elememt={Profile />} />
-      {/* fallback redirect (optional) */}
+
+      {/* Profile */}
+      <Route path="/profile" element={<Profile />} />
+
+      {/* fallback */}
       <Route path="*" element={<Home />} />
     </Routes>
   );
