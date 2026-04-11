@@ -7,9 +7,8 @@ export default function SignUp() {
   const [status, setStatus] = useState("");
   const [captchaToken, setCaptchaToken] = useState(null);
 
-  // New State for Features
   const [passwordStrength, setPasswordStrength] = useState(0);
-  const [usernameStatus, setUsernameStatus] = useState("idle"); // idle, checking, available, taken
+  const [usernameStatus, setUsernameStatus] = useState("idle");
   const [suggestions, setSuggestions] = useState([]);
   const [emailValid, setEmailValid] = useState(false);
 
@@ -25,11 +24,11 @@ export default function SignUp() {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
-  // --- Password Strength Logic ---
+  // ---------------- PASSWORD STRENGTH ----------------
   useEffect(() => {
     const pwd = form.password;
     let strength = 0;
-    
+
     if (pwd.length > 5) strength++;
     if (pwd.length > 8) strength++;
     if (/[A-Z]/.test(pwd)) strength++;
@@ -39,62 +38,46 @@ export default function SignUp() {
     setPasswordStrength(strength);
   }, [form.password]);
 
-  // --- Email Validation Logic ---
+  // ---------------- EMAIL VALIDATION ----------------
   useEffect(() => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     setEmailValid(emailRegex.test(form.email));
   }, [form.email]);
 
-  // --- Username Checker & Suggestions Logic ---
+  // ---------------- USERNAME CHECK (REAL API) ----------------
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (form.username.length > 0) {
-        setUsernameStatus("checking");
-        setSuggestions([]); // Clear old suggestions
-
-        // ---------------------------------------------------------
-        // REAL IMPLEMENTATION:
-        // Replace the mock logic below with your actual API fetch.
-        // Example:
-        // fetch(`${API_BASE}/check-username?username=${form.username}`)
-        //   .then(res => res.json())
-        //   .then(data => {
-        //      if (data.available) setUsernameStatus("available");
-        //      else {
-        //        setUsernameStatus("taken");
-        //        generateSuggestions(form.username);
-        //      }
-        //   });
-        // ---------------------------------------------------------
-
-        // MOCK SIMULATION (Remove this block when connecting real backend)
-        setTimeout(() => {
-          // Simulating "user1" and "admin" as taken
-          if (form.username === "user1" || form.username === "admin") {
-            setUsernameStatus("taken");
-            generateSuggestions(form.username);
-          } else {
-            setUsernameStatus("available");
-          }
-        }, 800); 
-        // END MOCK
-
-      } else {
+      if (!form.username) {
         setUsernameStatus("idle");
         setSuggestions([]);
+        return;
       }
-    }, 600); // Debounce wait time (ms)
+
+      setUsernameStatus("checking");
+
+      fetch(`${API_BASE}/check-username?username=${form.username}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.available) {
+            setUsernameStatus("available");
+            setSuggestions([]);
+          } else {
+            setUsernameStatus("taken");
+            generateSuggestions(form.username);
+          }
+        })
+        .catch(() => setUsernameStatus("idle"));
+    }, 500);
 
     return () => clearTimeout(timer);
   }, [form.username]);
 
   const generateSuggestions = (base) => {
-    const newSuggestions = [
+    setSuggestions([
       base + Math.floor(Math.random() * 100),
       base + "_official",
       "the_" + base,
-    ];
-    setSuggestions(newSuggestions);
+    ]);
   };
 
   const selectSuggestion = (name) => {
@@ -103,13 +86,12 @@ export default function SignUp() {
     setSuggestions([]);
   };
 
-  // --- OAuth & Submit ---
-
+  // ---------------- OAUTH ----------------
   const oauthLogin = (provider) => {
-    setStatus(`Redirecting to ${provider}...`);
     window.location.href = `${API_BASE}/auth/${provider}`;
   };
 
+  // ---------------- SUBMIT ----------------
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -117,13 +99,20 @@ export default function SignUp() {
       return setStatus("❌ Enter valid age");
     }
 
-    // Frontend validation check
     if (usernameStatus === "taken") {
       return setStatus("❌ Username is already taken");
     }
-    
+
     if (passwordStrength < 3) {
-       return setStatus("❌ Password is too weak");
+      return setStatus("❌ Password too weak");
+    }
+
+    if (!emailValid) {
+      return setStatus("❌ Invalid email");
+    }
+
+    if (!captchaToken) {
+      return setStatus("❌ Complete captcha");
     }
 
     setStatus("Creating account...");
@@ -152,12 +141,12 @@ export default function SignUp() {
 
       setStatus("✅ Account created!");
       setTimeout(() => (window.location.href = "/login"), 1000);
-    } catch {
+    } catch (err) {
       setStatus("❌ Network error");
     }
   };
 
-  // Helper for strength color
+  // ---------------- UI HELPERS ----------------
   const getStrengthColor = () => {
     if (passwordStrength <= 1) return "bg-red-500";
     if (passwordStrength === 2) return "bg-orange-500";
@@ -167,47 +156,29 @@ export default function SignUp() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#0d0f14] to-[#1f2230] text-white p-5">
-      <div className="bg-[rgba(18,28,45,0.95)] p-10 rounded-3xl shadow-[0_20px_60px_rgba(0,170,255,0.4)] w-full max-w-md border border-white/10 hover:translate-y-[-5px] transition-all relative">
+      <div className="bg-[rgba(18,28,45,0.95)] p-10 rounded-3xl shadow-[0_20px_60px_rgba(0,170,255,0.4)] w-full max-w-md border border-white/10">
 
-        <h2 className="text-4xl font-extrabold text-yellow-400 mb-2 text-center">
+        <h2 className="text-4xl font-bold text-yellow-400 text-center mb-2">
           Create Account
         </h2>
 
-        <p className={`text-sm mb-5 text-center h-5 ${status.includes("❌") ? "text-red-400" : "text-gray-400"}`}>
-          {status || "Join MintZa today"}
+        <p className="text-center text-sm text-gray-400 mb-4">
+          {status || "Join now"}
         </p>
 
         {/* OAuth */}
-        <div className="space-y-3 mb-6">
-          <button
-            onClick={() => oauthLogin("google")}
-            className="flex items-center justify-center gap-2 bg-red-500 hover:bg-red-600 w-full p-3 rounded-xl font-semibold transition"
-          >
-            Continue with Google
+        <div className="space-y-2 mb-5">
+          <button onClick={() => oauthLogin("google")} className="bg-red-500 w-full p-3 rounded-xl">
+            Google
           </button>
-
-          <button
-            onClick={() => oauthLogin("github")}
-            className="flex items-center justify-center gap-2 bg-gray-800 hover:bg-gray-700 w-full p-3 rounded-xl font-semibold transition"
-          >
-            Continue with GitHub
+          <button onClick={() => oauthLogin("github")} className="bg-gray-800 w-full p-3 rounded-xl">
+            GitHub
           </button>
-
-          <button
-            onClick={() => oauthLogin("discord")}
-            className="flex items-center justify-center gap-2 bg-indigo-500 hover:bg-indigo-600 w-full p-3 rounded-xl font-semibold transition"
-          >
-            Continue with Discord
+          <button onClick={() => oauthLogin("discord")} className="bg-indigo-500 w-full p-3 rounded-xl">
+            Discord
           </button>
         </div>
 
-        <div className="flex items-center text-gray-400 text-xs my-4">
-          <div className="flex-1 border-b border-gray-600"></div>
-          <span className="px-2">or</span>
-          <div className="flex-1 border-b border-gray-600"></div>
-        </div>
-
-        {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
 
           <input
@@ -215,42 +186,29 @@ export default function SignUp() {
             placeholder="Display Name"
             value={form.displayName}
             onChange={handleChange}
-            className="w-full p-3 rounded-xl bg-white/5 border border-white/20 focus:border-yellow-400 focus:bg-white/10 outline-none transition-colors"
+            className="w-full p-3 rounded-xl bg-white/5 border border-white/20"
           />
 
-          {/* Username with Checker & Suggestions */}
+          {/* Username */}
           <div className="relative">
             <input
               name="username"
-              required
               placeholder="Username"
               value={form.username}
               onChange={handleChange}
-              className={`w-full p-3 pl-10 rounded-xl bg-white/5 border outline-none transition-all
-                ${usernameStatus === "taken" ? "border-red-500 text-red-300" : 
-                  usernameStatus === "available" ? "border-green-500 text-green-300" : 
-                  "border-white/20 focus:border-yellow-400 focus:bg-white/10"}`}
+              className="w-full p-3 rounded-xl bg-white/5 border"
             />
-            {/* Status Icon */}
-            <div className="absolute left-3 top-3.5 text-gray-400">
-              {usernameStatus === "checking" && (
-                <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-              )}
-              {usernameStatus === "available" && <span className="text-green-400">✓</span>}
-              {usernameStatus === "taken" && <span className="text-red-500">✕</span>}
-              {(usernameStatus === "idle" || usernameStatus === "") && <span>@</span>}
+
+            <div className="absolute right-3 top-3 text-sm">
+              {usernameStatus === "checking" && "⏳"}
+              {usernameStatus === "available" && "✅"}
+              {usernameStatus === "taken" && "❌"}
             </div>
 
-            {/* Suggestions Dropdown */}
-            {usernameStatus === "taken" && suggestions.length > 0 && (
-              <div className="absolute top-full left-0 w-full mt-1 bg-[#151b2b] border border-gray-700 rounded-xl overflow-hidden shadow-xl z-10">
-                <div className="p-2 text-xs text-gray-400 border-b border-gray-700">Suggestions</div>
+            {suggestions.length > 0 && (
+              <div className="bg-black/60 mt-2 p-2 rounded">
                 {suggestions.map((s, i) => (
-                  <div
-                    key={i}
-                    onClick={() => selectSuggestion(s)}
-                    className="px-4 py-2 text-sm text-gray-300 hover:bg-white/10 cursor-pointer transition-colors"
-                  >
+                  <div key={i} onClick={() => selectSuggestion(s)} className="cursor-pointer p-1 hover:bg-white/10">
                     {s}
                   </div>
                 ))}
@@ -258,89 +216,61 @@ export default function SignUp() {
             )}
           </div>
 
-          {/* Email with Live Validation */}
-          <div className="relative">
-            <input
-              name="email"
-              type="email"
-              required
-              placeholder="Email"
-              value={form.email}
-              onChange={handleChange}
-              className={`w-full p-3 rounded-xl bg-white/5 border outline-none transition-colors
-                ${form.email.length > 0 && !emailValid ? "border-red-500" : "border-white/20 focus:border-yellow-400 focus:bg-white/10"}`}
-            />
-            {form.email.length > 0 && !emailValid && (
-               <p className="text-[10px] text-red-400 mt-1 ml-1">Invalid email format</p>
-            )}
-          </div>
+          {/* Email */}
+          <input
+            name="email"
+            type="email"
+            placeholder="Email"
+            value={form.email}
+            onChange={handleChange}
+            className="w-full p-3 rounded-xl bg-white/5 border"
+          />
+          {!emailValid && form.email && (
+            <p className="text-red-400 text-xs">Invalid email</p>
+          )}
 
-          {/* Password with Strength Meter */}
-          <div>
-            <input
-              name="password"
-              type="password"
-              required
-              minLength={8}
-              placeholder="Password"
-              value={form.password}
-              onChange={handleChange}
-              className="w-full p-3 rounded-xl bg-white/5 border border-white/20 focus:border-yellow-400 focus:bg-white/10 outline-none"
-            />
-            
-            {/* Strength Meter */}
-            {form.password.length > 0 && (
-              <div className="mt-2">
-                <div className="flex gap-1 h-1.5 w-full">
-                  {[1, 2, 3, 4].map((i) => (
-                    <div
-                      key={i}
-                      className={`flex-1 rounded-full transition-all duration-300 ${passwordStrength >= i ? getStrengthColor() : "bg-gray-700"}`}
-                    />
-                  ))}
-                </div>
-                <p className="text-[10px] text-gray-400 mt-1 text-right">
-                  {passwordStrength < 2 && "Weak"}
-                  {passwordStrength === 2 && "Fair"}
-                  {passwordStrength === 3 && "Good"}
-                  {passwordStrength >= 4 && "Strong"}
-                </p>
-              </div>
-            )}
-          </div>
+          {/* Password */}
+          <input
+            name="password"
+            type="password"
+            placeholder="Password"
+            value={form.password}
+            onChange={handleChange}
+            className="w-full p-3 rounded-xl bg-white/5 border"
+          />
+
+          {form.password && (
+            <div className="h-2 flex gap-1">
+              {[1,2,3,4].map((i) => (
+                <div
+                  key={i}
+                  className={`flex-1 rounded ${passwordStrength >= i ? getStrengthColor() : "bg-gray-700"}`}
+                />
+              ))}
+            </div>
+          )}
 
           <input
             name="age"
             type="number"
-            required
             placeholder="Age"
             value={form.age}
             onChange={handleChange}
-            className="w-full p-3 rounded-xl bg-white/5 border border-white/20 focus:border-yellow-400 focus:bg-white/10 outline-none"
+            className="w-full p-3 rounded-xl bg-white/5 border"
           />
 
-          {/* Turnstile */}
-          <div className="flex justify-center overflow-hidden">
+          {/* CAPTCHA */}
+          <div className="flex justify-center">
             <Turnstile
               siteKey="YOUR_TURNSTILE_SITE_KEY"
               onSuccess={(token) => setCaptchaToken(token)}
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={usernameStatus === "checking" || usernameStatus === "taken" || !emailValid}
-            className="bg-yellow-400 hover:bg-yellow-500 text-black w-full p-3 rounded-xl font-bold transition hover:scale-105 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
-          >
+          <button className="bg-yellow-400 text-black w-full p-3 rounded-xl font-bold">
             Sign Up
           </button>
         </form>
-
-        <div className="flex justify-center text-sm mt-5 text-gray-400">
-          <a href="/login" className="text-yellow-400 hover:underline">
-            Already have an account?
-          </a>
-        </div>
       </div>
     </div>
   );
