@@ -8,23 +8,10 @@ export default function SignupPage() {
   const [vpnBlocked, setVpnBlocked] = useState(false);
   const [needsCaptcha, setNeedsCaptcha] = useState(false);
 
-  // Invisible Turnstile
   const [captchaToken, setCaptchaToken] = useState(null);
   const turnstileRef = useRef(null);
 
-  // Age check
-  const [showAgeStep, setShowAgeStep] = useState(false);
-  const [age, setAge] = useState("");
-
-  // Profile setup
-  const [showProfileStep, setShowProfileStep] = useState(false);
-  const [displayName, setDisplayName] = useState("");
-  const [profileUrl, setProfileUrl] = useState("");
-
-  // Signup data temporarily stored
-  const [signupData, setSignupData] = useState(null);
-
-  // Appeal Modal
+  // Appeal
   const [showAppeal, setShowAppeal] = useState(false);
   const [appealSuccess, setAppealSuccess] = useState("");
   const [appealSending, setAppealSending] = useState(false);
@@ -33,7 +20,6 @@ export default function SignupPage() {
   const [appealPhone, setAppealPhone] = useState("");
   const [appealReason, setAppealReason] = useState("");
 
-  // Initial checks: VPN → Device ban → Suspension → Suspicious flag
   useEffect(() => {
     const checkAll = async () => {
       try {
@@ -45,7 +31,7 @@ export default function SignupPage() {
             return id;
           })();
 
-        // VPN CHECK
+        // VPN
         const vpnRes = await fetch(`${API_BASE}/auth/check-vpn`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -53,38 +39,108 @@ export default function SignupPage() {
         const vpnData = await vpnRes.json();
         if (vpnData.vpn) {
           setVpnBlocked(true);
-          setNeedsCaptcha(true); // require Turnstile for suspicious users
-          setStatus("🚫 VPN detected. Turnstile verification may appear.");
+          setNeedsCaptcha(true);
+          setStatus("🚫 VPN detected.");
         }
 
-        // Device check
+        // Device
         const res = await fetch(`${API_BASE}/auth/check-device`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ deviceId }),
         });
         const data = await res.json();
-        if (data.banned) return setStatus(`⛔ Device Banned: ${data.reason}`);
+
+        if (data.banned) return setStatus(`⛔ Device banned`);
         if (data.suspended) {
           setSuspendedData(data);
-          setStatus("❌ Account Suspended");
           setShowAppeal(true);
+          return setStatus("❌ Account suspended");
         }
 
-        if (data.suspicious) setNeedsCaptcha(true); // invisible challenge triggered
+        if (data.suspicious) setNeedsCaptcha(true);
       } catch {
-        setStatus("⚠️ Network error. Try again later.");
+        setStatus("⚠️ Network error");
       }
     };
+
     checkAll();
   }, []);
 
-  // Appeal submission
+  const handleSignup = async (e) => {
+    e.preventDefault();
+
+    if (vpnBlocked) return setStatus("🚫 Disable VPN");
+
+    if (needsCaptcha && !captchaToken) {
+      turnstileRef.current?.execute();
+      return setStatus("🔒 Verifying...");
+    }
+
+    const displayName = e.target.displayName.value.trim();
+    const username = e.target.username.value.trim();
+    const email = e.target.email.value.trim().toLowerCase();
+    const password = e.target.password.value;
+    const age = parseInt(e.target.age.value);
+
+    if (!displayName || !username || !email || !password)
+      return setStatus("❌ Fill all fields");
+
+    if (isNaN(age) || age < 1)
+      return setStatus("❌ Invalid age");
+
+    setStatus("Checking...");
+
+    const check = await fetch(
+      `${API_BASE}/check-user?username=${username}&email=${email}`
+    );
+    const checkData = await check.json();
+
+    if (checkData.usernameExists) return setStatus("❌ Username taken");
+    if (checkData.emailExists) return setStatus("❌ Email used");
+
+    setStatus("Creating account...");
+
+    const res = await fetch(`${API_BASE}/signup`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        display_name: displayName,
+        username,
+        email,
+        password,
+        age,
+        is_kid: age < 13,
+        captchaToken,
+      }),
+    });
+
+    if (!res.ok) return setStatus("❌ Failed");
+
+    if (age < 13) {
+      setStatus("✅ Redirecting to Kids...");
+      setTimeout(() => (window.location.href = "/kids"), 1000);
+    } else {
+      setStatus("✅ Success!");
+      setTimeout(() => (window.location.href = "/"), 1000);
+    }
+  };
+
+  const oauthLogin = (provider) => {
+    if (vpnBlocked) return setStatus("🚫 VPN blocked");
+    window.location.href = `${API_BASE}/auth/${provider}`;
+  };
+
   const submitAppeal = async () => {
     setAppealSending(true);
+
     const res = await fetch(`${API_BASE}/appeal`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+      },
       body: JSON.stringify({
         email: appealEmail,
         phone: appealPhone,
@@ -92,232 +148,89 @@ export default function SignupPage() {
         deviceId: localStorage.getItem("deviceId"),
       }),
     });
-    const data = await res.json();
+
     setAppealSending(false);
-    if (!res.ok) return setAppealSuccess("❌ Appeal failed, try again");
-    setAppealSuccess("✅ Appeal submitted — We’ll review it soon");
+
+    if (!res.ok) return setAppealSuccess("❌ Failed");
+
+    setAppealSuccess("✅ Appeal sent");
     setTimeout(() => setShowAppeal(false), 1500);
-  };
-
-  // Step 1: Signup
-  const handleSignup = async (e) => {
-    e.preventDefault();
-
-    if (vpnBlocked) return setStatus("🚫 Disable VPN to sign up.");
-
-    // If invisible captcha required but token not ready, execute it
-    if (needsCaptcha && !captchaToken) {
-      turnstileRef.current?.execute();
-      return setStatus("🔒 Turnstile verification running...");
-    }
-
-    const username = e.target.username.value.trim();
-    const email = e.target.email.value.trim().toLowerCase();
-    const password = e.target.password.value;
-
-    if (email.endsWith("@mintza.xyz"))
-      return setStatus("❌ Email domain reserved for staff only.");
-
-    setStatus("Checking username & email...");
-    const resCheck = await fetch(
-      `${API_BASE}/check-user?username=${username}&email=${email}`
-    );
-    const checkData = await resCheck.json();
-    if (checkData.usernameExists) return setStatus("❌ Username taken");
-    if (checkData.emailExists) return setStatus("❌ Email registered");
-
-    // Store signup data and go to age step
-    setSignupData({ username, email, password, captchaToken });
-    setShowAgeStep(true);
-    setStatus("");
-  };
-
-  // Step 2: Age
-  const handleAgeSubmit = async () => {
-    const numericAge = parseInt(age);
-    if (isNaN(numericAge) || numericAge < 1)
-      return setStatus("❌ Enter a valid age");
-
-    if (numericAge < 13) {
-      await fetch(`${API_BASE}/signup`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...signupData, is_kid: true, age: numericAge }),
-      });
-      setStatus("✅ Redirecting to Kids section...");
-      setTimeout(() => (window.location.href = "/kids"), 1000);
-    } else {
-      setShowProfileStep(true);
-    }
-  };
-
-  // Step 3: Profile or skip
-  const handleProfileSubmit = async () => {
-    await fetch(`${API_BASE}/signup`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...signupData,
-        is_kid: false,
-        age: parseInt(age),
-        display_name: displayName || signupData.username,
-        profile: profileUrl || "",
-      }),
-    });
-    setStatus("✅ Account ready! Redirecting...");
-    setTimeout(() => (window.location.href = "/browse"), 1000);
-  };
-
-  // OAuth login
-  const oauthLogin = (provider) => {
-    if (vpnBlocked) return setStatus("🚫 VPN detected. OAuth blocked.");
-    window.location.href = `${API_BASE}/auth/${provider}`;
   };
 
   return (
     <div style={page}>
       <div style={box}>
-        <h2 style={title}>Create Your MintZa Account</h2>
-        <p style={subtitle}>{status || "Follow the steps to sign up"}</p>
+        <h2 style={title}>Create Account</h2>
+        <p style={subtitle}>{status}</p>
 
         {/* OAuth */}
         <button style={oauthBtn} onClick={() => oauthLogin("google")}>
-          Continue with Google
+          Google
         </button>
         <button style={oauthBtn} onClick={() => oauthLogin("github")}>
-          Continue with GitHub
+          GitHub
         </button>
         <button style={oauthBtn} onClick={() => oauthLogin("discord")}>
-          Continue with Discord
+          Discord
         </button>
 
         <div style={divider}>or</div>
 
-        {/* Step 1: Signup */}
-        {!showAgeStep && !showProfileStep && (
-          <form onSubmit={handleSignup}>
-            <input name="username" required placeholder="Username" style={inputStyle} />
-            <input name="email" type="email" required placeholder="Email" style={inputStyle} />
-            <input
-              name="password"
-              type="password"
-              required
-              minLength={8}
-              placeholder="Password"
-              style={inputStyle}
-            />
+        {/* Form */}
+        <form onSubmit={handleSignup}>
+          <input name="displayName" placeholder="Display Name" style={inputStyle} />
+          <input name="username" placeholder="Username" style={inputStyle} />
+          <input name="email" type="email" placeholder="Email" style={inputStyle} />
+          <input name="password" type="password" placeholder="Password" style={inputStyle} />
+          <input name="age" type="number" placeholder="Age" style={inputStyle} />
 
-            {needsCaptcha && (
-              <Turnstile
-                ref={turnstileRef}
-                siteKey="YOUR_TURNSTILE_SITE_KEY"
-                onSuccess={(token) => setCaptchaToken(token)}
-                onExpire={() => setCaptchaToken(null)}
-                options={{ theme: "dark", invisible: true }} // invisible mode
-              />
-            )}
-
-            <button type="submit" style={submitBtn}>
-              Sign Up
-            </button>
-          </form>
-        )}
-
-        {/* Step 2: Age */}
-        {showAgeStep && !showProfileStep && (
-          <div>
-            <input
-              type="number"
-              placeholder="Enter your age"
-              value={age}
-              onChange={(e) => setAge(e.target.value)}
-              style={inputStyle}
+          {needsCaptcha && (
+            <Turnstile
+              ref={turnstileRef}
+              siteKey="YOUR_TURNSTILE_SITE_KEY"
+              onSuccess={(t) => setCaptchaToken(t)}
+              options={{ invisible: true }}
             />
-            <button onClick={handleAgeSubmit} style={submitBtn}>
-              Continue
-            </button>
-          </div>
-        )}
+          )}
 
-        {/* Step 3: Optional profile */}
-        {showProfileStep && (
-          <div>
-            <input
-              placeholder="Display Name (optional)"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              style={inputStyle}
-            />
-            <input
-              placeholder="Profile Image URL (optional)"
-              value={profileUrl}
-              onChange={(e) => setProfileUrl(e.target.value)}
-              style={inputStyle}
-            />
-            <button onClick={handleProfileSubmit} style={submitBtn}>
-              Finish Setup
-            </button>
-            <button
-              onClick={handleProfileSubmit}
-              style={{ ...submitBtn, background: "#555", marginTop: "10px" }}
-            >
-              Skip
-            </button>
-          </div>
-        )}
+          <button type="submit" style={submitBtn}>
+            Sign Up
+          </button>
+        </form>
 
         <a href="/login" style={loginLink}>
           Already have an account?
         </a>
       </div>
 
-      {/* Appeal modal unchanged */}
+      {/* Appeal Modal */}
       {showAppeal && (
-        <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50">
-          <div className="bg-gray-900 p-6 rounded-2xl w-96 border border-gray-700">
-            <h2 className="text-xl font-bold mb-3">Appeal Suspension</h2>
-            <p className="text-sm text-gray-400 mb-2">
-              {suspendedData?.reason || "Violation of rules"}
-            </p>
-            <p className="text-xs text-gray-500 mb-4">
-              Suspended until:{" "}
-              <span className="text-yellow-400">
-                {new Date(suspendedData?.ends).toLocaleString()}
-              </span>
-            </p>
+        <div className="fixed inset-0 bg-black flex items-center justify-center">
+          <div className="bg-gray-900 p-6 rounded-xl w-96">
+            <h2>Appeal</h2>
+
             <input
-              placeholder="Account email"
-              className="w-full mb-3 p-2 rounded bg-gray-800"
+              placeholder="Email"
               value={appealEmail}
               onChange={(e) => setAppealEmail(e.target.value)}
             />
             <input
-              placeholder="Phone number"
-              className="w-full mb-3 p-2 rounded bg-gray-800"
+              placeholder="Phone"
               value={appealPhone}
               onChange={(e) => setAppealPhone(e.target.value)}
             />
             <textarea
-              placeholder="Explain why we should unban you"
-              className="w-full mb-3 p-2 rounded bg-gray-800 h-28 resize-none"
+              placeholder="Reason"
               value={appealReason}
               onChange={(e) => setAppealReason(e.target.value)}
             />
-            {appealSuccess && (
-              <p className="text-green-400 text-sm mb-3">{appealSuccess}</p>
-            )}
-            <button
-              onClick={submitAppeal}
-              className="bg-yellow-500 text-black w-full py-2 rounded font-bold"
-            >
-              {appealSending ? "Sending..." : "Submit Appeal"}
+
+            <p>{appealSuccess}</p>
+
+            <button onClick={submitAppeal}>
+              {appealSending ? "Sending..." : "Submit"}
             </button>
-            <button
-              onClick={() => setShowAppeal(false)}
-              className="w-full mt-3 text-gray-400 text-sm hover:text-white"
-            >
-              Close
-            </button>
+            <button onClick={() => setShowAppeal(false)}>Close</button>
           </div>
         </div>
       )}
@@ -325,13 +238,13 @@ export default function SignupPage() {
   );
 }
 
-// Styles (unchanged)
-const page = { minHeight: "100vh", display: "flex", justifyContent: "center", alignItems: "center", background: "linear-gradient(135deg,#0d0f14,#1f2230)", color: "#f1f1f1" };
-const box = { background: "rgba(18,28,45,0.95)", padding: "40px", borderRadius: "2rem", width: "100%", maxWidth: "400px", textAlign: "center", boxShadow: "0 20px 60px rgba(0,170,255,0.4)" };
-const title = { fontSize: "2.5rem", fontWeight: "800", color: "#facc15" };
-const subtitle = { color: "#9ca3af", marginBottom: "20px" };
-const oauthBtn = { width: "100%", padding: "12px", borderRadius: "12px", marginBottom: "10px", background: "rgba(255,255,255,0.1)" };
-const inputStyle = { width: "100%", padding: "14px", borderRadius: "12px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.2)", color: "#f1f1f1", marginBottom: "10px" };
-const submitBtn = { background: "#facc15", width: "100%", padding: "14px", borderRadius: "12px", color: "#111", fontWeight: "600", marginTop: "10px" };
-const divider = { margin: "20px 0", color: "#9ca3af" };
-const loginLink = { marginTop: "20px", display: "block", color: "#facc15" };
+// styles
+const page = { minHeight: "100vh", display: "flex", justifyContent: "center", alignItems: "center", background: "#0d0f14", color: "#fff" };
+const box = { padding: 30, borderRadius: 20, width: 350, background: "#1f2230" };
+const title = { fontSize: 24 };
+const subtitle = { marginBottom: 10 };
+const oauthBtn = { width: "100%", marginBottom: 5 };
+const inputStyle = { width: "100%", marginBottom: 10, padding: 10 };
+const submitBtn = { width: "100%", padding: 10, background: "yellow" };
+const divider = { margin: 10 };
+const loginLink = { marginTop: 10, display: "block" };
