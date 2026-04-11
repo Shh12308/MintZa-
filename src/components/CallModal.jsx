@@ -2,6 +2,10 @@ import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useAgora } from "../hooks/useAgora";
 import { useCall } from "../contexts/CallContext";
 import { useCallOverlay } from "../contexts/CallOverlayContext";
+import { Capacitor } from '@capacitor/core';
+// Import your custom services. Ensure these paths match your project structure.
+import { callHandler } from "../services/callHandler"; 
+import { pushHandler } from "../services/pushHandler";
 import { FiMic, FiMicOff, FiVideo, FiVideoOff, FiPhone, FiMonitor, FiMessageSquare, FiMaximize, FiMinimize, FiSettings, FiShare2, FiCamera, FiVolume2, FiVolumeX } from "react-icons/fi";
 import { MdFlipCameraIos } from "react-icons/md";
 import { BiHappy } from "react-icons/bi";
@@ -11,6 +15,8 @@ export default function CallModal({ onClose, type = "video", channelName, callin
   const localVideoRef = useRef();
   const remoteVideoRef = useRef();
   const screenShareRef = useRef();
+  const wakeLockRef = useRef(null); // Ref to store the Wake Lock sentinel
+  
   const [status, setStatus] = useState("Connecting...");
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(type === "video");
@@ -34,6 +40,7 @@ export default function CallModal({ onClose, type = "video", channelName, callin
   const [stats, setStats] = useState({ bitrate: 0, packetsLost: 0, rtt: 0 });
   const [isMinimized, setIsMinimized] = useState(false);
   const [pipPosition, setPipPosition] = useState({ x: 20, y: 20 });
+  
   const pipRef = useRef(null);
   const isDragging = useRef(false);
   const dragStart = useRef({ x: 0, y: 0 });
@@ -41,6 +48,89 @@ export default function CallModal({ onClose, type = "video", channelName, callin
   const { joinChannel, createLocalTracks, publishLocalTracks, leaveChannel, localTrackRef, clientRef } = useAgora();
   const { endCall } = useCall();
   const { moveCall } = useCallOverlay();
+
+  // --- NEW: Wake Lock & Service Integration ---
+  
+  // 1. Handle Screen Wake Lock (Prevent screen from sleeping during call)
+  useEffect(() => {
+    let isMounted = true;
+
+    const enableWakeLock = async () => {
+      if (status === "Live") {
+        try {
+          if ('wakeLock' in navigator) {
+            // Request a screen wake lock
+            wakeLockRef.current = await navigator.wakeLock.request('screen');
+            console.log('Wake Lock is active');
+          } else if (Capacitor.isNativePlatform()) {
+            // Fallback for native if using a specific plugin or older context
+            console.log('Native platform detected. Ensure Screen Wake Lock plugin is configured if needed.');
+          }
+        } catch (err) {
+          console.error(`${err.name}, ${err.message}`);
+        }
+      }
+    };
+
+    const disableWakeLock = async () => {
+      if (wakeLockRef.current !== null) {
+        await wakeLockRef.current.release();
+        wakeLockRef.current = null;
+        console.log('Wake Lock released');
+      }
+    };
+
+    enableWakeLock();
+
+    // Release lock when component unmounts or call ends
+    return () => {
+      if (isMounted) {
+        disableWakeLock();
+      }
+    };
+  }, [status]);
+
+  // 2. Connect to PushHandler and CallHandler
+  useEffect(() => {
+    const initServices = async () => {
+      try {
+        // Connect to Push Handler to listen for incoming push notifications that wake the device
+        if (pushHandler && pushHandler.addListener) {
+          await pushHandler.addListener('incomingCall', (data) => {
+            console.log('Push Notification received: Wake up device/app', data);
+            // Logic to handle waking up the UI or updating state when a call comes in
+            // Example: setStatus("Incoming Call");
+          });
+        }
+
+        // Connect to Call Handler to manage call state services
+        if (callHandler && callHandler.initialize) {
+          await callHandler.initialize({
+            channelName,
+            type,
+            onWakeUp: () => {
+              // Callback specifically to trigger UI wake-up logic
+              console.log('CallHandler triggered wake up');
+              setIsMinimized(false); // Ensure UI is maximized on wake up
+            }
+          });
+        }
+      } catch (error) {
+        console.error("Error connecting to call/push services:", error);
+      }
+    };
+
+    initServices();
+
+    // Cleanup listeners
+    return () => {
+      if (pushHandler && pushHandler.removeAllListeners) {
+        pushHandler.removeAllListeners();
+      }
+    };
+  }, [channelName, type]);
+
+  // --- End New Integration ---
 
   // Format call duration
   const formatDuration = (seconds) => {
