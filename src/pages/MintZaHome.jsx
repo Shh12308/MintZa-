@@ -1,172 +1,315 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { 
-  Home, PlayCircle, Radio, ShoppingBag, MessageSquare, Bell, User,
-  Search, Menu, Play, Mic, Video, MoreHorizontal,
-  TrendingUp, ShieldCheck
-} from 'lucide-react';
-import { useCallOverlay } from '../hooks/useCallOverlay';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import {
+  Home, PlayCircle, Radio, ShoppingBag, MessageSquare, Bell, User,
+  Search, Menu, Mic, Video, MoreHorizontal, TrendingUp, ShieldCheck,
+  History, Heart, Clock, Flame
+} from 'lucide-react';
 
-// --- Category Chip ---
+// --- Helper: Get Auth Token ---
+const getAuthHeader = () => {
+  const token = localStorage.getItem('token'); // Assuming token is stored in localStorage
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
+// --- Category Chip Component ---
 const CategoryChip = ({ label, isActive, onClick }) => (
   <button
     onClick={onClick}
-    className={`px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap ${
-      isActive 
-        ? 'bg-black text-white dark:bg-white dark:text-black' 
-        : 'bg-gray-200 dark:bg-gray-800'
-    }`}
+    className={`category-chip ${isActive ? 'active' : ''}`}
   >
     {label}
   </button>
 );
 
-// --- Video Card ---
-const VideoCard = ({ video, onClick }) => (
-  <div onClick={() => onClick(video.id)} className="cursor-pointer">
-    <img src={video.thumbnail_url} className="rounded-xl mb-2" />
-    <h3 className="text-sm font-semibold">{video.title}</h3>
-  </div>
-);
+// --- Video Card Component ---
+const VideoCard = ({ video, onClick }) => {
+  // Determine thumbnail: fallback to placeholder if backend doesn't provide one yet
+  const thumbnail = video.thumbnail_url || `https://picsum.photos/seed/${video.id}/640/360`;
+  
+  return (
+    <div className="video-card" onClick={() => onClick(video.id)}>
+      <div className="thumbnail-wrapper">
+        <img src={thumbnail} alt={video.title} loading="lazy" />
+        {video.is_live && (
+          <div className="live-badge">
+            <span className="live-dot"></span> LIVE
+          </div>
+        )}
+        <span className="duration-badge">{video.duration_formatted || '10:05'}</span>
+      </div>
+      <div className="video-meta">
+        <div className="channel-avatar">
+           {video.profile_url ? (
+             <img src={video.profile_url} alt={video.username} />
+           ) : (
+             <div className="avatar-placeholder">{video.username?.[0]?.toUpperCase()}</div>
+           )}
+        </div>
+        <div className="video-info">
+          <h3 className="video-title">{video.title}</h3>
+          <div className="channel-name">{video.username || 'Unknown Channel'}</div>
+          <div className="video-stats">
+            {video.views || 0} views • {video.created_at ? new Date(video.created_at).toLocaleDateString() : 'Just now'}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const MintZaHome = () => {
   const navigate = useNavigate();
-  const location = useLocation();
-  const searchInputRef = useRef(null);
-
-  const { sidebarOpen, toggleSidebar, searchTerm, setSearchTerm } = useCallOverlay();
-
+  
+  // --- State ---
   const [videos, setVideos] = useState([]);
-  const [activeFilter, setActiveFilter] = useState("All");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [activeFilter, setActiveFilter] = useState("Recommended");
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [searchTerm, setSearchTerm] = useState("");
 
-  // ✅ UPDATED categories
-  const categories = [
-    "All","Gaming","Fitness","Sports","Music","Movies",
-    "News","Live","Coding","AI","Podcasts","Travel","Comedy"
-  ];
-
-  // ✅ ROUTES SIDEBAR
+  // --- Navigation Config ---
   const mainNav = [
-    { name: 'Home', path: '/', icon: Home },
-    { name: 'ShortsPage', path: '/shorts', icon: PlayCircle },
-    { name: 'Messages', path: '/messages', icon: MessageSquare },
-    { name: 'Notifications', path: '/notifications', icon: Bell },
-    { name: 'Profile', path: '/profile', icon: User },
+    { name: 'Home', icon: Home, path: '/', filter: 'Recommended' },
+    { name: 'Shorts', icon: PlayCircle, path: '/shorts', filter: 'Shorts' },
+    { name: 'Subscriptions', icon: User, path: '/feed', filter: 'Subscriptions' },
   ];
 
   const exploreNav = [
-    { name: 'Livestreams', path: '/livestreams', icon: Radio },
-    { name: 'Shop', path: '/shop', icon: ShoppingBag },
-    { name: 'Music', path: '/music', icon: Play },
-    { name: 'Premium', path: '/premium', icon: ShieldCheck },
-    { name: 'Upload Video', path: '/upload', icon: Video },
+    { name: 'Trending', icon: TrendingUp, path: '/trending', filter: 'Trending' },
+    { name: 'Livestreams', icon: Radio, path: '/live', filter: 'Live' },
+    { name: 'Music', icon: Music, path: '/music', filter: 'Music' },
+    { name: 'Gaming', icon: Gamepad2, path: '/gaming', filter: 'Gaming' },
+    { name: 'History', icon: History, path: '/history', filter: 'History' },
+    { name: 'Watch Later', icon: Clock, path: '/watch-later', filter: 'WatchLater' },
+    { name: 'Liked Videos', icon: Heart, path: '/liked', filter: 'Liked' },
   ];
 
-  useEffect(() => {
-    axios.get('/api/videos/recommended')
-      .then(res => setVideos(res.data.videos || []))
-      .catch(() => setVideos([]));
+  const libraryNav = [
+    { name: 'Library', icon: Video, path: '/library' },
+    { name: 'History', icon: History, path: '/history' },
+    { name: 'Your Videos', icon: Video, path: '/studio' },
+    { name: 'Watch Later', icon: Clock, path: '/playlist?list=WL' },
+    { name: 'Liked Videos', icon: Heart, path: '/playlist?list=LL' },
+  ];
+
+  const settingsNav = [
+    { name: 'Settings', icon: ShieldCheck, path: '/settings' },
+    { name: 'Report History', icon: Flag, path: '/reporthistory' },
+    { name: 'Help', icon: HelpCircle, path: '/help' },
+    { name: 'Send Feedback', icon: MessageSquare, path: '/feedback' },
+  ];
+
+  // --- Data Fetching Logic ---
+  const fetchVideos = useCallback(async (filter, query = "") => {
+    setLoading(true);
+    setError(null);
+    try {
+      let url = '';
+      const params = {};
+      const headers = getAuthHeader();
+
+      // Mapping filters to Backend Endpoints
+      switch (filter) {
+        case 'Recommended':
+          url = '/api/videos/recommended';
+          break;
+        case 'Trending':
+          url = '/api/videos/trending';
+          break;
+        case 'Live':
+          url = '/api/livestreams/active';
+          break;
+        case 'Gaming':
+          url = '/api/videos/trending';
+          params.category = 'Gaming';
+          break;
+        case 'Music':
+          url = '/api/videos/trending';
+          params.category = 'Music';
+          break;
+        case 'Shorts':
+           // Assuming backend filters by is_short=true or similar
+           url = '/api/videos/trending'; 
+           break;
+        default:
+          // Search
+          url = '/api/search';
+          params.q = query || filter;
+          params.type = 'videos';
+      }
+
+      const response = await axios.get(url, { headers, params });
+      
+      // Handle different response structures based on your backend
+      if (filter === 'Live') {
+        setVideos(response.data.livestreams || []);
+      } else if (url.includes('/search')) {
+        setVideos(response.data.results?.videos || []);
+      } else {
+        setVideos(response.data.videos || response.data || []);
+      }
+
+    } catch (err) {
+      console.error("Failed to fetch videos:", err);
+      setError("Failed to load content. Please try again.");
+      // Fallback for development if backend isn't running
+      // setVideos([]); 
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
+  // --- Effects ---
+  useEffect(() => {
+    fetchVideos(activeFilter, searchTerm);
+  }, [activeFilter, searchTerm, fetchVideos]);
+
+  // --- Handlers ---
   const handleVideoClick = (id) => {
     navigate(`/watch/${id}`);
   };
 
+  const handleSearchChange = (e) => {
+    setSearchTerm(e.target.value);
+  };
+
+  const toggleSidebar = () => {
+    setSidebarOpen(!sidebarOpen);
+  };
+
+  // --- Render ---
   return (
-    <div className="flex h-screen bg-[#0f0f0f] text-white">
-
+    <div className="app-container">
       {/* SIDEBAR */}
-      <div className={`${sidebarOpen ? 'w-60' : 'w-[72px]'} bg-black flex flex-col transition-all`}>
-
-        {/* Top */}
-        <div className="h-14 flex items-center px-3">
-          <button onClick={toggleSidebar}>
-            <Menu />
+      <aside className={`sidebar ${sidebarOpen ? 'open' : 'collapsed'}`}>
+        <div className="sidebar-header">
+          <div className="logo" onClick={() => navigate('/')}>
+            <PlayCircle className="logo-icon" fill="white" color="#ff0000" />
+            <span className="logo-text">MintZa</span>
+          </div>
+          <button className="icon-btn" onClick={toggleSidebar}>
+            <Menu size={20} />
           </button>
         </div>
 
-        {/* NAV */}
-        <div className="flex-1 px-2 space-y-1">
-
-          {mainNav.map(item => {
-            const isActive = location.pathname === item.path;
-
-            return (
+        <nav className="sidebar-nav">
+          {/* Main Section */}
+          <div className="nav-section">
+            {mainNav.map((item) => (
               <button
-                key={item.path}
-                onClick={() => navigate(item.path)}
-                className={`w-full flex items-center gap-4 px-3 py-2 rounded-lg ${
-                  isActive ? 'bg-gray-800' : 'hover:bg-gray-800'
-                }`}
+                key={item.name}
+                onClick={() => {
+                  setActiveFilter(item.filter);
+                  if(item.path !== '/') navigate(item.path);
+                }}
+                className={`nav-item ${activeFilter === item.filter ? 'active' : ''}`}
               >
-                <item.icon />
+                <item.icon size={24} />
                 {sidebarOpen && <span>{item.name}</span>}
               </button>
-            );
-          })}
-
-          <div className="border-t border-gray-700 my-3"></div>
-
-          {exploreNav.map(item => {
-            const isActive = location.pathname === item.path;
-
-            return (
-              <button
-                key={item.path}
-                onClick={() => navigate(item.path)}
-                className={`w-full flex items-center gap-4 px-3 py-2 rounded-lg ${
-                  isActive ? 'bg-gray-800' : 'hover:bg-gray-800'
-                }`}
-              >
-                <item.icon />
-                {sidebarOpen && <span>{item.name}</span>}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* MAIN */}
-      <div className="flex-1 flex flex-col">
-
-        {/* HEADER */}
-        <header className="h-14 flex items-center justify-between px-4">
-
-          {/* SEARCH */}
-          <div className="flex w-full max-w-2xl mx-auto gap-2">
-
-            <div className="flex flex-1 items-center border border-gray-700 rounded-full overflow-hidden">
-              <input
-                ref={searchInputRef}
-                type="text"
-                placeholder="Search"
-                value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
-                className="flex-1 px-4 py-2 bg-transparent outline-none"
-              />
-
-              <button className="px-4">
-                <Search />
-              </button>
-            </div>
-
-            <button className="p-2 bg-gray-800 rounded-full">
-              <Mic />
-            </button>
+            ))}
           </div>
 
-          {/* RIGHT */}
-          <div className="flex gap-3">
-            <Video />
-            <Bell />
-            <User />
+          {/* Explore Section */}
+          <div className="nav-section">
+            <h3 className="nav-section-title">Explore</h3>
+            {exploreNav.map((item) => (
+              <button
+                key={item.name}
+                onClick={() => {
+                  setActiveFilter(item.filter);
+                  navigate(item.path);
+                }}
+                className={`nav-item ${activeFilter === item.filter ? 'active' : ''}`}
+              >
+                <item.icon size={24} />
+                {sidebarOpen && <span>{item.name}</span>}
+              </button>
+            ))}
+          </div>
+
+          {/* Library Section */}
+          <div className="nav-section">
+            <h3 className="nav-section-title">Library</h3>
+            {libraryNav.map((item) => (
+              <button
+                key={item.name}
+                onClick={() => navigate(item.path)}
+                className="nav-item"
+              >
+                <item.icon size={24} />
+                {sidebarOpen && <span>{item.name}</span>}
+              </button>
+            ))}
+          </div>
+
+           {/* Settings Section */}
+           <div className="nav-section">
+            <h3 className="nav-section-title">Settings</h3>
+             {settingsNav.map((item) => (
+              <button
+                key={item.name}
+                onClick={() => navigate(item.path)}
+                className="nav-item"
+              >
+                <item.icon size={24} />
+                {sidebarOpen && <span>{item.name}</span>}
+              </button>
+            ))}
+          </div>
+        </nav>
+      </aside>
+
+      {/* MAIN CONTENT */}
+      <main className="main-content">
+        {/* HEADER */}
+        <header className="top-bar">
+          <div className="header-left">
+            <button className="icon-btn mobile-only" onClick={toggleSidebar}>
+              <Menu size={24} />
+            </button>
+            <div className="search-container">
+              <div className="search-bar">
+                <input
+                  type="text"
+                  placeholder="Search"
+                  value={searchTerm}
+                  onChange={handleSearchChange}
+                  className="search-input"
+                />
+                <button className="search-btn" onClick={() => fetchVideos('Search', searchTerm)}>
+                  <Search size={20} />
+                </button>
+              </div>
+              <button className="mic-btn">
+                <Mic size={20} />
+              </button>
+            </div>
+          </div>
+
+          <div className="header-right">
+            <button className="icon-btn" onClick={() => navigate('/upload')}>
+              <Video size={24} />
+              <span className="tooltip">Create</span>
+            </button>
+            <button className="icon-btn" onClick={() => navigate('/notifications')}>
+              <Bell size={24} />
+            </button>
+            <button className="icon-btn" onClick={() => navigate('/messages')}>
+              <MessageSquare size={24} />
+            </button>
+            <div className="user-menu" onClick={() => navigate('/profile')}>
+               <User size={24} />
+            </div>
           </div>
         </header>
 
-        {/* FILTER TABS */}
-        <div className="flex gap-2 overflow-x-auto px-4 py-2">
-          {categories.map(cat => (
+        {/* CATEGORY CHIPS */}
+        <div className="categories-bar">
+          {['Recommended', 'Trending', 'Music', 'Gaming', 'Live', 'Sports', 'AI', 'Podcasts', 'News', 'Cooking'].map((cat) => (
             <CategoryChip
               key={cat}
               label={cat}
@@ -176,18 +319,27 @@ const MintZaHome = () => {
           ))}
         </div>
 
-        {/* VIDEOS */}
-        <div className="p-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {videos.map(video => (
-            <VideoCard
-              key={video.id}
-              video={video}
-              onClick={handleVideoClick}
-            />
-          ))}
+        {/* VIDEO GRID */}
+        <div className="content-area">
+          {loading ? (
+            <div className="loading-state">Loading content...</div>
+          ) : error ? (
+            <div className="error-state">{error}</div>
+          ) : videos.length === 0 ? (
+            <div className="empty-state">No videos found.</div>
+          ) : (
+            <div className="video-grid">
+              {videos.map((video) => (
+                <VideoCard
+                  key={video.id || video.streamKey} // Handle different IDs for Livestream vs Video
+                  video={video}
+                  onClick={handleVideoClick}
+                />
+              ))}
+            </div>
+          )}
         </div>
-
-      </div>
+      </main>
     </div>
   );
 };
