@@ -1,5 +1,5 @@
 // Backend URL (used by API and Socket)
-export const BACKEND = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
+export const API_BASE = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
 
 // Helper to attach auth headers if a token exists
 function authHeaders() {
