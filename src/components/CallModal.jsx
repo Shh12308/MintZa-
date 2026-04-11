@@ -3,7 +3,7 @@ import { useAgora } from "../hooks/useAgora";
 import { useCall } from "../contexts/CallContext";
 import { useCallOverlay } from "../contexts/CallOverlayContext";
 import { Capacitor } from '@capacitor/core';
-// Import your custom services. Ensure these paths match your project structure.
+// Import your custom services
 import { callHandler } from "../services/callHandler"; 
 import { pushHandler } from "../services/pushHandler";
 import { FiMic, FiMicOff, FiVideo, FiVideoOff, FiPhone, FiMonitor, FiMessageSquare, FiMaximize, FiMinimize, FiSettings, FiShare2, FiCamera, FiVolume2, FiVolumeX } from "react-icons/fi";
@@ -15,7 +15,7 @@ export default function CallModal({ onClose, type = "video", channelName, callin
   const localVideoRef = useRef();
   const remoteVideoRef = useRef();
   const screenShareRef = useRef();
-  const wakeLockRef = useRef(null); // Ref to store the Wake Lock sentinel
+  const wakeLockRef = useRef(null);
   
   const [status, setStatus] = useState("Connecting...");
   const [micOn, setMicOn] = useState(true);
@@ -49,88 +49,121 @@ export default function CallModal({ onClose, type = "video", channelName, callin
   const { endCall } = useCall();
   const { moveCall } = useCallOverlay();
 
-  // --- NEW: Wake Lock & Service Integration ---
-  
-  // 1. Handle Screen Wake Lock (Prevent screen from sleeping during call)
+  // --- 1. Wake Lock Management (Critical for PWA/Capacitor Wake Up) ---
   useEffect(() => {
-    let isMounted = true;
-
-    const enableWakeLock = async () => {
-      if (status === "Live") {
-        try {
-          if ('wakeLock' in navigator) {
-            // Request a screen wake lock
-            wakeLockRef.current = await navigator.wakeLock.request('screen');
-            console.log('Wake Lock is active');
-          } else if (Capacitor.isNativePlatform()) {
-            // Fallback for native if using a specific plugin or older context
-            console.log('Native platform detected. Ensure Screen Wake Lock plugin is configured if needed.');
+    const requestWakeLock = async () => {
+      try {
+        if ('wakeLock' in navigator) {
+          // Release any existing lock first
+          if (wakeLockRef.current) {
+            await wakeLockRef.current.release();
           }
-        } catch (err) {
-          console.error(`${err.name}, ${err.message}`);
+          // Request new lock
+          wakeLockRef.current = await navigator.wakeLock.request('screen');
+          console.log('Wake Lock is active');
         }
+      } catch (err) {
+        console.error(`Wake Lock error: ${err.name}, ${err.message}`);
       }
     };
 
-    const disableWakeLock = async () => {
-      if (wakeLockRef.current !== null) {
+    const releaseWakeLock = async () => {
+      if (wakeLockRef.current) {
         await wakeLockRef.current.release();
         wakeLockRef.current = null;
         console.log('Wake Lock released');
       }
     };
 
-    enableWakeLock();
+    // Enable lock if call is live
+    if (status === "Live") {
+      requestWakeLock();
+    } else {
+      releaseWakeLock();
+    }
 
-    // Release lock when component unmounts or call ends
-    return () => {
-      if (isMounted) {
-        disableWakeLock();
+    // Handle visibility change (App waking up from background)
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && status === "Live") {
+        console.log('App visible, re-requesting Wake Lock');
+        requestWakeLock();
       }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      releaseWakeLock();
     };
   }, [status]);
 
-  // 2. Connect to PushHandler and CallHandler
+  // --- 2. Service Integration (CallHandler & PushHandler) ---
   useEffect(() => {
+    let isMounted = true;
+    let pushListener = null;
+
     const initServices = async () => {
       try {
-        // Connect to Push Handler to listen for incoming push notifications that wake the device
-        if (pushHandler && pushHandler.addListener) {
-          await pushHandler.addListener('incomingCall', (data) => {
-            console.log('Push Notification received: Wake up device/app', data);
-            // Logic to handle waking up the UI or updating state when a call comes in
-            // Example: setStatus("Incoming Call");
-          });
-        }
-
-        // Connect to Call Handler to manage call state services
-        if (callHandler && callHandler.initialize) {
-          await callHandler.initialize({
-            channelName,
-            type,
-            onWakeUp: () => {
-              // Callback specifically to trigger UI wake-up logic
-              console.log('CallHandler triggered wake up');
-              setIsMinimized(false); // Ensure UI is maximized on wake up
+        // A. Initialize Push Handler for Incoming Calls
+        if (pushHandler && typeof pushHandler.addListener === 'function') {
+          pushListener = await pushHandler.addListener('incomingCall', (data) => {
+            console.log('Push Notification received for channel:', data.channelName);
+            
+            // If the incoming call matches this modal's channel, wake up the UI
+            if (data.channelName === channelName && isMounted) {
+              setIsMinimized(false); // Maximize modal
+              setStatus("Incoming Call");
+              
+              // If using Capacitor local notifications to wake screen, ensure focus
+              if (Capacitor.isNativePlatform()) {
+                 // Optional: Logic to bring app to foreground if supported by OS
+              }
             }
           });
         }
+
+        // B. Initialize Call Handler to manage Active Call State
+        if (callHandler && typeof callHandler.initialize === 'function') {
+          await callHandler.initialize({
+            channelName,
+            uid: localTrackRef.current?.uid, // Pass current user ID if available
+            callbacks: {
+              onWakeUp: () => {
+                // Triggered by the service if a call event occurs while app is backgrounded
+                console.log('CallHandler: Wake Up trigger received');
+                if(isMounted) setIsMinimized(false);
+              },
+              onRemoteEndCall: () => {
+                // Triggered if the remote user hangs up via the service
+                console.log('CallHandler: Remote user ended call');
+                if(isMounted) handleEndCall();
+              }
+            }
+          });
+        }
+
       } catch (error) {
-        console.error("Error connecting to call/push services:", error);
+        console.error("Error connecting to services:", error);
       }
     };
 
     initServices();
 
-    // Cleanup listeners
     return () => {
-      if (pushHandler && pushHandler.removeAllListeners) {
-        pushHandler.removeAllListeners();
+      isMounted = false;
+      // Cleanup Push Listener
+      if (pushListener && pushListener.remove) {
+        pushListener.remove();
+      }
+      // Cleanup Call Handler
+      if (callHandler && callHandler.destroy) {
+        callHandler.destroy();
       }
     };
-  }, [channelName, type]);
+  }, [channelName]); // Re-run if channel changes
 
-  // --- End New Integration ---
+  // --- End Integration ---
 
   // Format call duration
   const formatDuration = (seconds) => {
@@ -163,7 +196,6 @@ export default function CallModal({ onClose, type = "video", channelName, callin
     moveCall(pipPosition);
   }, [pipPosition, moveCall]);
 
-  // Add global mouse event listeners for dragging
   useEffect(() => {
     if (isPipMode) {
       document.addEventListener('mousemove', handleMouseMove);
@@ -175,7 +207,6 @@ export default function CallModal({ onClose, type = "video", channelName, callin
     }
   }, [isPipMode, handleMouseMove, handleMouseUp]);
 
-  // Get available cameras
   const getAvailableCameras = async () => {
     try {
       const devices = await navigator.mediaDevices.enumerateDevices();
@@ -189,7 +220,6 @@ export default function CallModal({ onClose, type = "video", channelName, callin
     }
   };
 
-  // Timer for call duration
   useEffect(() => {
     let interval;
     if (status === "Live") {
@@ -200,18 +230,14 @@ export default function CallModal({ onClose, type = "video", channelName, callin
     return () => clearInterval(interval);
   }, [status]);
 
-  // Network quality monitoring
   useEffect(() => {
     let interval;
     if (status === "Live") {
       interval = setInterval(() => {
-        // This would be replaced with actual Agora network quality stats
         setNetworkQuality({
           uplink: Math.floor(Math.random() * 5) + 1,
           downlink: Math.floor(Math.random() * 5) + 1
         });
-        
-        // Mock stats
         setStats({
           bitrate: Math.floor(Math.random() * 2000) + 500,
           packetsLost: Math.floor(Math.random() * 3),
@@ -226,10 +252,8 @@ export default function CallModal({ onClose, type = "video", channelName, callin
     let mounted = true;
     (async () => {
       try {
-        // Get available cameras
         await getAvailableCameras();
         
-        // 1) request token from backend
         const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/calls/token`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -239,10 +263,8 @@ export default function CallModal({ onClose, type = "video", channelName, callin
         if (!data.token) throw new Error("No token from server");
 
         setStatus("Joining...");
-        // 2) join Agora channel
         const client = await joinChannel({ appId: data.appId, token: data.token, channel: data.channel, uid: data.uid });
 
-        // subscribe to remote users
         client.on("user-published", async (user, mediaType) => {
           await client.subscribe(user, mediaType);
           if (mediaType === "video") {
@@ -256,11 +278,9 @@ export default function CallModal({ onClose, type = "video", channelName, callin
         });
 
         client.on("user-unpublished", (user) => {
-          // stop showing remote video
           setRemoteUserId(null);
         });
 
-        // 3) create local tracks
         const tracks = await createLocalTracks({ 
           enableVideo: type === "video",
           cameraId: selectedCamera || undefined
@@ -269,7 +289,6 @@ export default function CallModal({ onClose, type = "video", channelName, callin
           tracks.videoTrack.play(localVideoRef.current);
         }
 
-        // 4) publish
         await publishLocalTracks(client);
         setStatus("Live");
       } catch (err) {
@@ -306,24 +325,20 @@ export default function CallModal({ onClose, type = "video", channelName, callin
       const newFront = !frontCam;
       setFrontCam(newFront);
       
-      // Get available cameras if not already loaded
       if (availableCameras.length === 0) {
         await getAvailableCameras();
       }
       
-      // Find the next camera in the list
       const currentIndex = availableCameras.findIndex(cam => cam.deviceId === selectedCamera);
       const nextIndex = (currentIndex + 1) % availableCameras.length;
       const nextCamera = availableCameras[nextIndex].deviceId;
       
       setSelectedCamera(nextCamera);
       
-      // Stop and close old track
       const oldVideo = localTrackRef.current.videoTrack;
       oldVideo?.stop();
       oldVideo?.close();
       
-      // Create new camera track with the selected camera
       const { audioTrack, videoTrack } = await createLocalTracks({ 
         cameraId: nextCamera,
         enableVideo: true 
@@ -331,7 +346,6 @@ export default function CallModal({ onClose, type = "video", channelName, callin
       
       videoTrack.play(localVideoRef.current);
       
-      // Publish new track
       const client = clientRef.current;
       if (client) {
         await client.publish(videoTrack);
@@ -353,16 +367,13 @@ export default function CallModal({ onClose, type = "video", channelName, callin
           screenTrack.videoTrack.play(screenShareRef.current);
           setIsScreenSharing(true);
           
-          // Publish screen share track
           const client = clientRef.current;
           if (client) {
             await client.publish(screenTrack.videoTrack);
           }
         }
       } else {
-        // Stop screen sharing
         setIsScreenSharing(false);
-        // Implementation would depend on how you track the screen share track
       }
     } catch (err) {
       console.error("Screen share error", err);
@@ -372,10 +383,8 @@ export default function CallModal({ onClose, type = "video", channelName, callin
   const toggleRecording = async () => {
     try {
       if (!isRecording) {
-        // Start recording implementation
         setIsRecording(true);
       } else {
-        // Stop recording implementation
         setIsRecording(false);
       }
     } catch (err) {
@@ -395,12 +404,9 @@ export default function CallModal({ onClose, type = "video", channelName, callin
     
     setChatMessages(prev => [...prev, newMessage]);
     setMessageInput("");
-    
-    // In a real implementation, you would send this message through the Agora data channel
   };
 
   const sendReaction = (emoji) => {
-    // In a real implementation, you would send this through the Agora data channel
     setShowReactions(false);
   };
 
@@ -420,10 +426,8 @@ export default function CallModal({ onClose, type = "video", channelName, callin
 
   const changeVideoQuality = (quality) => {
     setVideoQuality(quality);
-    // Implementation would depend on how you change video quality in Agora
   };
 
-  // If minimized/PiP mode
   if (isMinimized) {
     return (
       <div 
@@ -581,19 +585,15 @@ export default function CallModal({ onClose, type = "video", channelName, callin
         <div className="mt-4 grid grid-cols-1 lg:grid-cols-4 gap-4">
           <div className={`col-span-${showChat ? "2" : "3"}`}>
             <div className="bg-black rounded-lg overflow-hidden h-96 lg:h-[500px] relative">
-              {/* remote video */}
               <div ref={remoteVideoRef} className="w-full h-full" />
-              {/* screen share */}
               {isScreenSharing && (
                 <div ref={screenShareRef} className="absolute inset-0 w-full h-full" />
               )}
-              {/* big overlay when no remote */}
               {!remoteUserId && (
                 <div className="absolute inset-0 flex items-center justify-center text-gray-500">
                   Waiting for {callingUser} to join...
                 </div>
               )}
-              {/* network quality indicator */}
               <div className="absolute top-3 right-3 bg-black bg-opacity-50 rounded p-1">
                 <div className="flex items-center text-white text-xs">
                   <FiVolume2 className="mr-1" />
