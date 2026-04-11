@@ -5,6 +5,7 @@ import {
   Bell, BellOff, ArrowDownToLine, Home, User, 
   Film, Check, CheckCheck, Camera
 } from 'lucide-react';
+import style from './index.css';
 
 // --- Mock Data ---
 const MOCK_CHATS = [
