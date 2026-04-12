@@ -4,7 +4,7 @@ import axios from 'axios';
 import { 
   X, Check, UserPlus, ChevronLeft, Search, ShieldCheck 
 } from 'lucide-react';
-import { MessageApp } from './Messages'; // Assuming the main app is exported as MessageApp or similar
+import { MessageApp } from '../pages/Messages'; // Assuming the main app is exported as MessageApp or similar
 
 export default function MessageRequestsPage() {
   const navigate = useNavigate();
