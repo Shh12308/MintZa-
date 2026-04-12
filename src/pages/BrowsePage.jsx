@@ -31,7 +31,11 @@ const BrowsePage = () => {
 
         // 2. Fetch Products
         const productRes = await axios.get('/api/products'); // Assuming this endpoint exists
-        setProducts(productRes.data || []);
+        setProducts(
+  Array.isArray(productRes.data)
+    ? productRes.data
+    : productRes.data?.products || []
+);
       } catch (err) {
         console.error("Failed to load data:", err);
         // Fallback to empty if backend isn't ready yet
@@ -46,7 +50,7 @@ const BrowsePage = () => {
 
   // --- Filtering Logic ---
   useEffect(() => {
-    let filtered = products;
+    let filtered = Array.isArray(products) ? products : [];
 
     // Filter by Tab
     if (selectedTab !== "All") {
