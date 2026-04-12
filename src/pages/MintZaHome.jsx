@@ -5,7 +5,8 @@ import {
   Home, PlayCircle, Radio, ShoppingBag, MessageSquare, Bell, User,
   Search, Menu, Mic, Video, MoreHorizontal, TrendingUp, ShieldCheck,
   History, Heart, Clock, Flame,
-  Music, Gamepad2, Flag, HelpCircle, ChevronRight, Sparkles, ChevronLeft, ChevronDown, Grid3x3
+  Music, Gamepad2, Flag, HelpCircle, ChevronRight, Sparkles, ChevronLeft, ChevronDown, Grid3x3,
+  Trophy, Settings // ADDED THESE TWO FIXES
 } from 'lucide-react';
 
 // --- Helper Components ---
@@ -143,7 +144,7 @@ const MintZaHome = () => {
     { name: 'Music', icon: Music, path: '/music', filter: 'Music' },
     { name: 'Gaming', icon: Gamepad2, path: '/gaming', filter: 'Gaming' },
     { name: 'News', icon: Flag, path: '/news', filter: 'News' },
-    { name: 'Sports', icon: Trophy, path: '/sports', filter: 'Sports' }, // Added Trophy icon
+    { name: 'Sports', icon: Trophy, path: '/sports', filter: 'Sports' },
   ];
 
   const fetchVideos = useCallback(async (filter, query = "") => {
@@ -326,8 +327,7 @@ const MintZaHome = () => {
            {/* Settings at bottom */}
            <div className="pt-4 mt-4 border-t border-white/5">
               <button className="w-full flex items-center gap-5 px-3 py-2.5 rounded-lg text-zinc-400 hover:bg-zinc-800/60 hover:text-white transition-colors">
-                <Settings size={22} /> {/* Assuming Settings is imported or use ShieldCheck */}
-                <ShieldCheck size={22} />
+                <Settings size={22} />
                 {sidebarOpen && <span className="text-sm">Settings</span>}
               </button>
               <button className="w-full flex items-center gap-5 px-3 py-2.5 rounded-lg text-zinc-400 hover:bg-zinc-800/60 hover:text-white transition-colors">
@@ -367,17 +367,10 @@ const MintZaHome = () => {
                 className="absolute right-0 top-0 h-full px-4 bg-zinc-800 border border-l-0 border-zinc-700/50 rounded-r-full hover:bg-zinc-700 text-zinc-400 transition-colors"
                 onClick={() => {setSearchTerm(''); fetchVideos('Recommended')}}
               >
-                
+                {searchTerm ? <span className="text-xl leading-none">×</span> <Search size={18} />}
               </button>
             </div>
-            {searchTerm ? (
-  <>
-    <span className="text-xl leading-none">×</span>
-    <Search size={18} />
-  </>
-) : (
-  <Search size={18} />
-)}
+            
             <button className="p-2.5 bg-zinc-800 rounded-full text-zinc-400 hover:bg-zinc-700 hover:text-zinc-100 transition-colors hidden sm:block">
               <Mic size={20} />
             </button>
