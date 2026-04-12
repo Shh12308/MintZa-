@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import {
-  Home, Star, PlayCircle, Radio, ShoppingBag, MessageSquare, Bell, User,
+  Home, PlayCircle, Radio, ShoppingBag, MessageSquare, Bell, User,
   Search, Menu, Mic, Video, MoreHorizontal, TrendingUp, ShieldCheck,
   History, Heart, Clock, Flame,
   Music, Gamepad2, Flag, HelpCircle, ChevronRight, Sparkles, ChevronLeft, ChevronDown, Grid3x3,
