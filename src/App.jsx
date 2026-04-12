@@ -19,6 +19,7 @@ function AppRoutes() {
       <Route path="/signup" element={<SignUp />} />
       <Route path="/messages" element={<Messages />} />
       <Route path="/music" element={<Music />} />
+      <Route path="/chatmodule" element={<ChatModule />} />
       <Route path="/messagerequest" element={<MessageRequest />} />
       
       {/* fallback */}
