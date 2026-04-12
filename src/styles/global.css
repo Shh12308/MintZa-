@@ -19,6 +19,10 @@
   --primary-light: #34d399;  /* Emerald 400 */
   --primary-glow: rgba(16, 185, 129, 0.4);
   --primary-gradient: linear-gradient(135deg, #10b981 0%, #2dd4bf 100%); /* Emerald to Teal */
+  
+  /* Instagram Story Gradient */
+  --story-gradient: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+  --blue-story-gradient: linear-gradient(45deg, #405de6, #5851db, #833ab4, #c13584, #e1306c, #fd1d1d);
 
   /* Functional Colors */
   --danger: #ef4444;
@@ -29,15 +33,18 @@
   --border-color: rgba(255, 255, 255, 0.05); /* Very subtle white border */
   --border-focus: #10b981; /* Emerald focus ring */
 
-  /* Spacing */
+  /* Spacing & Radii */
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 24px;
+  --radius-2xl: 32px;  /* Added for large chat bubbles */
+  --radius-3xl: 48px;  /* Added for rounded containers */
   --radius-full: 9999px;
 
   /* Transitions */
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
   --duration-fast: 150ms;
   --duration-normal: 300ms;
   
@@ -45,6 +52,7 @@
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
   --shadow-glow: 0 0 20px rgba(16, 185, 129, 0.15);
+  --shadow-nav: 0 4px 30px rgba(0, 0, 0, 0.1);
 }
 
 /* =========================================
@@ -72,10 +80,20 @@ body {
   line-height: 1.5;
   min-height: 100vh;
   overflow-x: hidden;
-  /* Subtle mesh gradient overlay for texture */
+  /* Richer background gradients */
   background-image: 
-    radial-gradient(circle at 15% 50%, rgba(16, 185, 129, 0.03), transparent 25%),
-    radial-gradient(circle at 85% 30%, rgba(45, 212, 191, 0.03), transparent 25%);
+    radial-gradient(circle at 15% 50%, rgba(16, 185, 129, 0.04), transparent 25%),
+    radial-gradient(circle at 85% 30%, rgba(45, 212, 191, 0.04), transparent 25%);
+}
+
+/* Custom Text Selection */
+::selection {
+  background-color: rgba(16, 185, 129, 0.3);
+  color: white;
+}
+::-moz-selection {
+  background-color: rgba(16, 185, 129, 0.3);
+  color: white;
 }
 
 /* Remove tap highlight on mobile */
@@ -101,10 +119,11 @@ a:hover {
   color: var(--primary-light);
 }
 
-/* Images */
+/* Images & Media */
 img, picture, video, canvas, svg {
   display: block;
   max-width: 100%;
+  height: auto;
 }
 
 /* =========================================
@@ -133,8 +152,8 @@ p {
    ========================================= */
 /* Webkit (Chrome, Safari, Edge) */
 ::-webkit-scrollbar {
-  width: 6px; /* Thinner scrollbar for modern look */
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -144,10 +163,13 @@ p {
 ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.1);
   border-radius: 20px;
+  border: 2px solid transparent; /* Creates gap effect */
+  background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.25);
+  background-clip: content-box;
 }
 
 /* Firefox */
@@ -156,7 +178,7 @@ p {
   scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
 }
 
-/* Hide scrollbar for clean look (utility class) */
+/* Hide scrollbar utility */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -174,6 +196,7 @@ button {
   border: none;
   background: none;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 input, textarea, select {
@@ -218,6 +241,15 @@ input::placeholder {
   }
 }
 
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
 @keyframes scaleIn {
   from {
     transform: scale(0.95);
@@ -229,7 +261,6 @@ input::placeholder {
   }
 }
 
-/* Pulse animation for 'Live' badges */
 @keyframes pulse-red {
   0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
   70% { box-shadow: 0 0 0 4px rgba(239, 68, 68, 0); }
@@ -239,7 +270,8 @@ input::placeholder {
 /* Animation Utility Classes */
 .animate-fade-in { animation: fadeIn var(--duration-normal) var(--ease-in-out) forwards; }
 .animate-slide-up { animation: slideUp var(--duration-normal) var(--ease-in-out) forwards; }
-.animate-scale-in { animation: scaleIn var(--duration-normal) var(--ease-in-out) forwards; }
+.animate-slide-in-right { animation: slideInRight var(--duration-normal) var(--ease-in-out) forwards; }
+.animate-scale-in { animation: scaleIn var(--duration-normal) var(--ease-bounce) forwards; }
 .animate-pulse-live { animation: pulse-red 2s infinite; }
 
 /* =========================================
@@ -249,7 +281,7 @@ input::placeholder {
 /* Layout */
 .container {
   width: 100%;
-  max-width: 1400px; /* Slightly wider for modern layouts */
+  max-width: 1400px;
   margin-left: auto;
   margin-right: auto;
   padding-left: 1.5rem;
@@ -276,17 +308,18 @@ input::placeholder {
   overflow: hidden;
 }
 
-/* Glassmorphism Panel (Sidebar/Header) */
+/* Glassmorphism */
 .glass {
-  background: rgba(9, 9, 11, 0.6); /* Darker, matches Zinc 950 with opacity */
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(9, 9, 11, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border-color);
 }
 
 .glass-card {
   background: rgba(24, 24, 27, 0.4);
   backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
 }
@@ -300,7 +333,24 @@ input::placeholder {
   font-weight: 700;
 }
 
-/* Primary Button Style (if using non-Tailwind buttons) */
+/* Instagram/Snapchat Style Avatar Ring */
+.story-ring {
+  position: relative;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--story-gradient);
+}
+/* Inner padding to create the gap between gradient and image */
+.story-ring::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background-color: var(--bg-app); /* Matches background color */
+  z-index: 0;
+}
+
+/* Primary Button */
 .btn-primary {
   background: var(--primary-gradient);
   color: white;
@@ -316,6 +366,12 @@ input::placeholder {
 }
 .btn-primary:active {
   transform: translateY(0);
+}
+
+/* No Select (for drag interactions) */
+.no-select {
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* =========================================
