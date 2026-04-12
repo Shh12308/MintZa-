@@ -1,24 +1,21 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-// --- FIXED IMPORTS BELOW: Added Music, Gamepad2, Flag, HelpCircle ---
 import {
   Home, PlayCircle, Radio, ShoppingBag, MessageSquare, Bell, User,
   Search, Menu, Mic, Video, MoreHorizontal, TrendingUp, ShieldCheck,
   History, Heart, Clock, Flame,
-  Music,      // ADDED
-  Gamepad2,   // ADDED
-  Flag,       // ADDED
-  HelpCircle  // ADDED
+  Music,      
+  Gamepad2,   
+  Flag,       
+  HelpCircle  
 } from 'lucide-react';
 
-// --- Helper: Get Auth Token ---
 const getAuthHeader = () => {
   const token = localStorage.getItem('token'); 
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
-// --- Category Chip Component ---
 const CategoryChip = ({ label, isActive, onClick }) => (
   <button
     onClick={onClick}
@@ -28,7 +25,6 @@ const CategoryChip = ({ label, isActive, onClick }) => (
   </button>
 );
 
-// --- Video Card Component ---
 const VideoCard = ({ video, onClick }) => {
   const thumbnail = video.thumbnail_url || `https://picsum.photos/seed/${video.id}/640/360`;
   
@@ -66,7 +62,6 @@ const VideoCard = ({ video, onClick }) => {
 const MintZaHome = () => {
   const navigate = useNavigate();
   
-  // --- State ---
   const [videos, setVideos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -74,7 +69,6 @@ const MintZaHome = () => {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
 
-  // --- Navigation Config ---
   const mainNav = [
     { name: 'Home', icon: Home, path: '/', filter: 'Recommended' },
     { name: 'Shorts', icon: PlayCircle, path: '/shorts', filter: 'Shorts' },
@@ -106,7 +100,7 @@ const MintZaHome = () => {
     { name: 'Send Feedback', icon: MessageSquare, path: '/feedback' },
   ];
 
-  // --- Data Fetching Logic ---
+  // --- FIXED DATA FETCHING LOGIC ---
   const fetchVideos = useCallback(async (filter, query = "") => {
     setLoading(true);
     setError(null);
@@ -144,28 +138,47 @@ const MintZaHome = () => {
 
       const response = await axios.get(url, { headers, params });
       
+      let dataToSet = [];
+
       if (filter === 'Live') {
-        setVideos(response.data.livestreams || []);
+        // Ensure livestreams is an array
+        dataToSet = Array.isArray(response.data.livestreams) 
+          ? response.data.livestreams 
+          : [];
       } else if (url.includes('/search')) {
-        setVideos(response.data.results?.videos || []);
+        // Ensure results.videos is an array
+        dataToSet = Array.isArray(response.data?.results?.videos) 
+          ? response.data.results.videos 
+          : [];
       } else {
-        setVideos(response.data.videos || response.data || []);
+        // FIX: Handle cases where API returns array directly or wrapped in an object
+        // If response.data is an array, use it. Otherwise look for .videos property.
+        if (Array.isArray(response.data)) {
+          dataToSet = response.data;
+        } else if (Array.isArray(response.data?.videos)) {
+          dataToSet = response.data.videos;
+        } else {
+          // Fallback for other structures or if the API returns a success object without a list
+          console.warn("Unexpected API response structure:", response.data);
+          dataToSet = [];
+        }
       }
+
+      setVideos(dataToSet);
 
     } catch (err) {
       console.error("Failed to fetch videos:", err);
       setError("Failed to load content. Please try again.");
+      setVideos([]); // Ensure we reset to empty array on error
     } finally {
       setLoading(false);
     }
   }, []);
 
-  // --- Effects ---
   useEffect(() => {
     fetchVideos(activeFilter, searchTerm);
   }, [activeFilter, searchTerm, fetchVideos]);
 
-  // --- Handlers ---
   const handleVideoClick = (id) => {
     navigate(`/watch/${id}`);
   };
@@ -178,7 +191,6 @@ const MintZaHome = () => {
     setSidebarOpen(!sidebarOpen);
   };
 
-  // --- Render ---
   return (
     <div className="app-container">
       {/* SIDEBAR */}
