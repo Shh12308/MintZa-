@@ -121,7 +121,6 @@ export default function SignUp() {
     }
 
     if (age < 13) {
-      // Redirect to kids page
       window.location.href = "/kids";
       return;
     }
@@ -135,7 +134,6 @@ export default function SignUp() {
     setRayId(generateRayId());
     setStep("checking");
 
-    // Simulate network check delay for "Ray ID" effect
     setTimeout(() => {
       setStep("username");
     }, 2500);
@@ -168,7 +166,7 @@ export default function SignUp() {
     try {
       const res = await fetch(`${API_BASE}/signup`, {
         method: "POST",
-        body: formData, // Sending as FormData to handle files
+        body: formData,
       });
 
       const data = await res.json();
@@ -197,60 +195,65 @@ export default function SignUp() {
   };
 
   // --- RENDERERS ---
+  
+  // Common Input Style matching LoginPage
+  const inputStyle = "w-full p-3 rounded-xl bg-[#1f2937] border border-[#374151] text-white placeholder-gray-500 outline-none focus:border-[#facc15] transition-colors";
+  const btnPrimary = "w-full p-3 bg-[#facc15] text-black font-bold rounded-xl hover:bg-[#eab308] transition";
+  const btnSecondary = "w-full p-3 bg-[#374151] text-white font-semibold rounded-xl hover:bg-[#4b5563] transition";
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#0d0f14] to-[#1f2230] text-white p-5 relative overflow-hidden font-sans">
+    <div className="min-h-screen flex items-center justify-center bg-[#0d0f14] text-white p-5 relative overflow-hidden font-sans">
       
       {/* MAIN CARD */}
-      <div className={`w-full max-w-md transition-all duration-500 ${step === 'checking' ? 'blur-sm scale-95 opacity-50' : 'opacity-100'}`}>
+      <div className={`w-full max-w-[400px] transition-all duration-500 ${step === 'checking' ? 'blur-sm scale-95 opacity-50' : 'opacity-100'}`}>
         
-        {/* STEP 1: OPTIONS (OAUTH vs EMAIL) */}
+        {/* STEP 1: OPTIONS */}
         {step === "options" && (
-          <div className="bg-[rgba(18,28,45,0.95)] p-10 rounded-3xl shadow-[0_20px_60px_rgba(0,170,255,0.4)] border border-white/10 text-center">
-            <h2 className="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500 mb-8">
-              Join App
-            </h2>
+          <div style={box} className="text-center">
+            {/* Logo matching LoginPage style */}
+            <h1 style={logoStyle}>MintZa</h1>
+            <p className="text-sm text-gray-400 mb-6">Join the community today</p>
 
             <div className="space-y-3 mb-6">
-              <button onClick={() => oauthLogin("google")} className="w-full p-3 rounded-xl bg-white text-black font-bold flex items-center justify-center gap-2 hover:bg-gray-100 transition">
+              <button onClick={() => oauthLogin("google")} className={btnSecondary}>
                 Continue with Google
               </button>
-              <button onClick={() => oauthLogin("github")} className="w-full p-3 rounded-xl bg-[#333] text-white font-bold flex items-center justify-center gap-2 hover:bg-[#444] transition">
+              <button onClick={() => oauthLogin("github")} className={btnSecondary}>
                 Continue with GitHub
               </button>
-              <button onClick={() => oauthLogin("discord")} className="w-full p-3 rounded-xl bg-[#5865F2] text-white font-bold flex items-center justify-center gap-2 hover:bg-[#4752C4] transition">
+              <button onClick={() => oauthLogin("discord")} className={btnSecondary}>
                 Continue with Discord
               </button>
             </div>
 
             <div className="flex items-center gap-4 mb-6 opacity-50">
-              <div className="h-px bg-white flex-1"></div>
+              <div className="h-px bg-[#374151] flex-1"></div>
               <span className="text-xs uppercase">OR</span>
-              <div className="h-px bg-white flex-1"></div>
+              <div className="h-px bg-[#374151] flex-1"></div>
             </div>
 
             <button 
               onClick={handleEmailSignupClick}
-              className="w-full p-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-lg shadow-lg transition transform active:scale-95"
+              className={btnPrimary}
             >
               Sign up with email
             </button>
             
-            <p className="mt-6 text-xs text-gray-400">
+            <p className="mt-6 text-xs text-gray-500">
               By signing up, you agree to our Terms and Privacy Policy.
             </p>
           </div>
         )}
 
-        {/* STEP 2: CREDENTIALS (EMAIL, PASS, DOB) */}
+        {/* STEP 2: CREDENTIALS */}
         {step === "credentials" && (
-          <div className="bg-[rgba(18,28,45,0.95)] p-8 rounded-3xl shadow-2xl border border-white/10">
+          <div style={box}>
             <button onClick={() => setStep("options")} className="text-sm text-gray-400 mb-4 hover:text-white flex items-center gap-1">
               ← Back
             </button>
-            <h2 className="text-2xl font-bold mb-6">Create Account</h2>
+            <h2 className="text-xl font-bold mb-6 text-center">Create Account</h2>
 
-            {status && <div className="mb-4 text-center text-red-400 text-sm bg-red-400/10 p-2 rounded">{status}</div>}
+            {status && <div className="mb-4 text-center text-red-400 text-sm bg-red-400/10 p-2 rounded border border-red-400/20">{status}</div>}
 
             <form onSubmit={handleCredentialsSubmit} className="space-y-4">
               <input
@@ -259,7 +262,7 @@ export default function SignUp() {
                 placeholder="Email"
                 value={form.email}
                 onChange={handleChange}
-                className="w-full p-3 rounded-xl bg-white/5 border border-white/20 focus:border-blue-500 outline-none transition"
+                className={inputStyle}
               />
 
               <div className="relative">
@@ -269,7 +272,7 @@ export default function SignUp() {
                   placeholder="Password"
                   value={form.password}
                   onChange={handleChange}
-                  className="w-full p-3 rounded-xl bg-white/5 border border-white/20 focus:border-blue-500 outline-none transition"
+                  className={inputStyle}
                 />
                 {form.password && (
                   <div className="h-1 w-full flex gap-1 mt-2">
@@ -280,17 +283,17 @@ export default function SignUp() {
                 )}
               </div>
 
-              {/* DOB INPUTS */}
+              {/* DOB INPUTS - Styled to match inputs */}
               <div>
-                <label className="block text-xs text-gray-400 mb-2">Date of Birth</label>
+                <label className="block text-xs text-gray-400 mb-2 ml-1">Date of Birth</label>
                 <div className="flex gap-2">
-                 <select name="day" value={form.day} onChange={handleChange} required className="bg-white/5 border border-white/20 p-3 rounded-xl outline-none w-1/3">
-                    <option value="">Day</option>
-                    {[...Array(31)].map((_, i) => <option key={i} value={i+1}>{i+1}</option>)}
-                  </select> 
-                  <select name="month" value={form.month} onChange={handleChange} required className="bg-white/5 border border-white/20 p-3 rounded-xl outline-none w-1/3">
-                    <option value="">Month</option>
-                    {[...Array(12)].map((_, i) => <option key={i} value={i+1}>{i+1}</option>)}
+                  <select name="month" value={form.month} onChange={handleChange} required className={`${inputStyle} w-1/3 appearance-none cursor-pointer`}>
+                    <option value="" className="bg-[#111827]">M</option>
+                    {[...Array(12)].map((_, i) => <option key={i} value={i+1} className="bg-[#111827]">{i+1}</option>)}
+                  </select>
+                  <select name="day" value={form.day} onChange={handleChange} required className={`${inputStyle} w-1/3 appearance-none cursor-pointer`}>
+                    <option value="" className="bg-[#111827]">D</option>
+                    {[...Array(31)].map((_, i) => <option key={i} value={i+1} className="bg-[#111827]">{i+1}</option>)}
                   </select>
                   <input 
                     name="year" 
@@ -300,7 +303,7 @@ export default function SignUp() {
                     onChange={handleChange} 
                     min="1900" max="2024"
                     required 
-                    className="bg-white/5 border border-white/20 p-3 rounded-xl outline-none w-1/3" 
+                    className={`${inputStyle} w-1/3`} 
                   />
                 </div>
               </div>
@@ -308,12 +311,13 @@ export default function SignUp() {
               {/* TURNSTILE */}
               <div className="flex justify-center py-2">
                 <Turnstile
-                  siteKey="0x4AAAAAACxvfQw84rEK9JtR"
+                  siteKey="YOUR_TURNSTILE_SITE_KEY"
                   onSuccess={(token) => setCaptchaToken(token)}
+                  options={{ theme: "dark" }}
                 />
               </div>
 
-              <button type="submit" className="bg-gradient-to-r from-blue-600 to-purple-600 w-full p-3 rounded-xl font-bold shadow-lg hover:shadow-blue-500/30 transition transform active:scale-95">
+              <button type="submit" className={btnPrimary}>
                 Next
               </button>
             </form>
@@ -324,12 +328,12 @@ export default function SignUp() {
 
       {/* OVERLAY: CHECKING RAY ID */}
       {step === "checking" && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90 backdrop-blur-md text-center p-6 animate-fade-in">
-          <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-6"></div>
-          <h2 className="text-2xl font-bold mb-2">Verifying your browser...</h2>
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0d0f14] backdrop-blur-md text-center p-6 animate-fade-in">
+          <div className="w-16 h-16 border-4 border-[#facc15] border-t-transparent rounded-full animate-spin mb-6"></div>
+          <h2 className="text-2xl font-bold mb-2 text-white">Verifying your browser...</h2>
           <p className="text-gray-400 mb-6">Please wait while we check your device security.</p>
           
-          <div className="bg-white/10 p-4 rounded-lg border border-white/5 font-mono text-sm text-blue-400">
+          <div className="bg-[#1f2937] p-4 rounded-lg border border-[#374151] font-mono text-sm text-[#facc15]">
             <span className="text-gray-500 block text-xs mb-1">Checking ID:</span>
             {rayId}
           </div>
@@ -338,8 +342,8 @@ export default function SignUp() {
 
       {/* MODAL: USERNAME */}
       {step === "username" && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="bg-[#1a202c] w-full max-w-sm p-6 rounded-2xl shadow-2xl border border-white/10 relative animate-pop-up">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#0d0f14]/90 backdrop-blur-sm p-4">
+          <div style={modalBox} className="relative animate-pop-up">
             <h3 className="text-xl font-bold mb-4 text-center">Choose a username</h3>
             
             <div className="relative mb-4">
@@ -348,7 +352,7 @@ export default function SignUp() {
                 placeholder="Username"
                 value={form.username}
                 onChange={handleChange}
-                className={`w-full p-3 rounded-xl bg-white/5 border outline-none transition-colors ${usernameStatus === 'taken' ? 'border-red-500' : usernameStatus === 'available' ? 'border-green-500' : 'border-white/20'}`}
+                className={`${inputStyle} ${usernameStatus === 'taken' ? 'border-red-500' : usernameStatus === 'available' ? 'border-green-500' : ''}`}
               />
               <div className="absolute right-3 top-3.5 text-lg">
                 {usernameStatus === "checking" && <span className="animate-pulse">⏳</span>}
@@ -362,7 +366,7 @@ export default function SignUp() {
                 <p className="text-gray-400 mb-2">That's taken. Try:</p>
                 <div className="flex flex-wrap gap-2">
                   {suggestions.map((s, i) => (
-                    <button key={i} onClick={() => selectSuggestion(s)} className="bg-blue-500/20 text-blue-300 px-3 py-1 rounded-full hover:bg-blue-500/40 transition">
+                    <button key={i} onClick={() => selectSuggestion(s)} className="bg-[#1f2937] text-[#facc15] px-3 py-1 rounded-full border border-[#374151] hover:bg-[#374151] transition text-xs">
                       {s}
                     </button>
                   ))}
@@ -373,7 +377,7 @@ export default function SignUp() {
             <button 
               onClick={handleUsernameNext}
               disabled={usernameStatus !== "available"}
-              className="w-full p-3 rounded-xl font-bold bg-blue-600 disabled:bg-gray-700 disabled:text-gray-500 transition"
+              className={`${btnPrimary} disabled:bg-[#374151] disabled:text-gray-500`}
             >
               Next
             </button>
@@ -383,8 +387,8 @@ export default function SignUp() {
 
       {/* MODAL: PROFILE PICS */}
       {step === "profile" && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="bg-[#1a202c] w-full max-w-sm p-6 rounded-2xl shadow-2xl border border-white/10 animate-pop-up">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#0d0f14]/90 backdrop-blur-sm p-4">
+          <div style={modalBox} className="animate-pop-up">
             <h3 className="text-xl font-bold mb-2 text-center">Add Profile Photo</h3>
             <p className="text-gray-400 text-center text-sm mb-6">Optional, but recommended</p>
 
@@ -393,14 +397,14 @@ export default function SignUp() {
             <form onSubmit={handleFinalSubmit} className="space-y-4">
               {/* Avatar Upload */}
               <div className="flex flex-col items-center gap-2">
-                <div className="w-24 h-24 rounded-full bg-white/10 flex items-center justify-center overflow-hidden border-2 border-dashed border-gray-500">
+                <div className="w-24 h-24 rounded-full bg-[#1f2937] flex items-center justify-center overflow-hidden border-2 border-dashed border-[#374151]">
                   {form.profilePic ? (
                     <img src={URL.createObjectURL(form.profilePic)} alt="Preview" className="w-full h-full object-cover" />
                   ) : (
                     <span className="text-2xl">👤</span>
                   )}
                 </div>
-                <label className="cursor-pointer text-sm text-blue-400 hover:underline">
+                <label className="cursor-pointer text-sm text-[#facc15] hover:underline">
                   Upload Avatar
                   <input type="file" className="hidden" accept="image/*" onChange={(e) => setForm({...form, profilePic: e.target.files[0]})} />
                 </label>
@@ -411,13 +415,13 @@ export default function SignUp() {
                  <label className="text-xs text-gray-400">Cover Photo (Optional)</label>
                  <input 
                     type="file" 
-                    className="w-full text-xs text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700"
+                    className="w-full text-xs text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-[#374151] file:text-white hover:file:bg-[#4b5563]"
                     accept="image/*"
                     onChange={(e) => setForm({...form, coverPhoto: e.target.files[0]})}
                  />
               </div>
 
-              <button type="submit" className="bg-green-600 w-full p-3 rounded-xl font-bold shadow-lg hover:bg-green-500 transition mt-4">
+              <button type="submit" className={btnPrimary}>
                 Complete Sign Up
               </button>
             </form>
@@ -440,3 +444,33 @@ export default function SignUp() {
     </div>
   );
 }
+
+/* =======================
+   STYLES OBJECTS (MATCHING LOGIN)
+======================= */
+const box = {
+  background: "#111827",
+  padding: "40px",
+  borderRadius: "24px",
+  width: "100%",
+  boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.5)",
+};
+
+const modalBox = {
+  background: "#111827",
+  width: "100%",
+  maxWidth: "400px",
+  padding: "40px",
+  borderRadius: "24px",
+  boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.7)",
+  border: "1px solid #374151"
+};
+
+const logoStyle = {
+  fontSize: "2.5rem",
+  fontWeight: "800",
+  marginBottom: "20px",
+  background: "linear-gradient(to right, #facc15, #fbbf24)",
+  WebkitBackgroundClip: "text",
+  WebkitTextFillColor: "transparent",
+};
