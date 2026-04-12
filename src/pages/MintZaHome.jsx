@@ -7,6 +7,7 @@ import {
   History, Heart, Clock, Flame,
   Music, Gamepad2, Flag, HelpCircle, ChevronRight, Sparkles
 } from 'lucide-react';
+import style from './index.css';
 
 const getAuthHeader = () => {
   const token = localStorage.getItem('token');
