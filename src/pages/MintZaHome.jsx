@@ -367,10 +367,17 @@ const MintZaHome = () => {
                 className="absolute right-0 top-0 h-full px-4 bg-zinc-800 border border-l-0 border-zinc-700/50 rounded-r-full hover:bg-zinc-700 text-zinc-400 transition-colors"
                 onClick={() => {setSearchTerm(''); fetchVideos('Recommended')}}
               >
-                {searchTerm ? <span className="text-xl leading-none">×</span> <Search size={18} />}
+                
               </button>
             </div>
-            
+            {searchTerm ? (
+  <>
+    <span className="text-xl leading-none">×</span>
+    <Search size={18} />
+  </>
+) : (
+  <Search size={18} />
+)}
             <button className="p-2.5 bg-zinc-800 rounded-full text-zinc-400 hover:bg-zinc-700 hover:text-zinc-100 transition-colors hidden sm:block">
               <Mic size={20} />
             </button>
