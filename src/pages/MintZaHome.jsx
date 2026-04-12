@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import {
-  Home, Crown, PlayCircle, Radio, ShoppingBag, MessageSquare, Bell, User,
+  Home, Star, PlayCircle, Radio, ShoppingBag, MessageSquare, Bell, User,
   Search, Menu, Mic, Video, MoreHorizontal, TrendingUp, ShieldCheck,
   History, Heart, Clock, Flame,
   Music, Gamepad2, Flag, HelpCircle, ChevronRight, Sparkles, ChevronLeft, ChevronDown, Grid3x3,
@@ -116,7 +116,7 @@ const PromotedBanner = () => (
       {/* Visual Element on the Right */}
       <div className="hidden md:block absolute right-8 top-1/2 -translate-y-1/2">
         <div className="w-24 h-24 bg-white/10 rounded-full backdrop-blur-md flex items-center justify-center border border-white/20 group-hover:scale-110 transition-transform duration-500">
-          <Crown className="text-yellow-400" size={40} />
+          <Star className="text-yellow-400" size={40} />
         </div>
       </div>
     </div>
