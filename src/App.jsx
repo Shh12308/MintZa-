@@ -4,6 +4,7 @@ import LoginPage from "pages/LoginPage";
 import SignUp from "pages/SignUp";
 import Music from "pages/Music";
 import Messages from "pages/Messages";
+import MessageRequest from "pages/MessageRequest";
 import "styles/global.css";
 
 function AppRoutes() {
@@ -17,7 +18,7 @@ function AppRoutes() {
       <Route path="/signup" element={<SignUp />} />
       <Route path="/messages" element={<Messages />} />
       <Route path="/music" element={<Music />} />
-      
+      <Route path="/messagerequest" element={<MessageRequest />} />
       
       {/* fallback */}
       <Route path="*" element={<Home />} />
