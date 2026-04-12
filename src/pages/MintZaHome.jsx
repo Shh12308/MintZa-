@@ -6,7 +6,7 @@ import {
   Search, Menu, Mic, Video, MoreHorizontal, TrendingUp, ShieldCheck,
   History, Heart, Clock, Flame,
   Music, Gamepad2, Flag, HelpCircle, ChevronRight, Sparkles, ChevronLeft, ChevronDown, Grid3x3,
-  Trophy, Settings // ADDED THESE TWO FIXES
+  Trophy, Settings
 } from 'lucide-react';
 
 // --- Helper Components ---
@@ -171,9 +171,6 @@ const MintZaHome = () => {
           params.q = query || filter;
           params.type = 'videos';
       }
-
-      // Simulate network delay for smoothness
-      // await new Promise(r => setTimeout(r, 800));
 
       const response = await axios.get(url, { headers, params });
       let dataToSet = [];
@@ -367,7 +364,8 @@ const MintZaHome = () => {
                 className="absolute right-0 top-0 h-full px-4 bg-zinc-800 border border-l-0 border-zinc-700/50 rounded-r-full hover:bg-zinc-700 text-zinc-400 transition-colors"
                 onClick={() => {setSearchTerm(''); fetchVideos('Recommended')}}
               >
-                {searchTerm ? <span className="text-xl leading-none">×</span> <Search size={18} />}
+                {/* FIX: Changed space to colon for ternary else condition */}
+                {searchTerm ? <span className="text-xl leading-none">×</span> : <Search size={18} />}
               </button>
             </div>
             
