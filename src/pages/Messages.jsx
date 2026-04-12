@@ -78,9 +78,12 @@ const ChatContextMenu = ({ chat, onClose, position, onPin, onMute, onPrivacy, on
             className="w-full flex items-center justify-between px-4 py-3.5 text-sm hover:bg-gray-700 text-left text-white border-b border-gray-700/50"
           >
             <span className="flex items-center gap-3">
-              {chat.muted ? <BellOff size={16} className="text-blue-500" /> : <Bell size={16} className="text-gray-400"} />
-              {chat.muted ? "Unmute" : "Mute"}
-            </span>
+  {chat.muted 
+    ? <BellOff size={16} className="text-blue-500" /> 
+    : <Bell size={16} className="text-gray-400" />
+  }
+  {chat.muted ? "Unmute" : "Mute"}
+</span>
             <ArrowRight size={14} className="text-gray-500" />
           </button>
 
