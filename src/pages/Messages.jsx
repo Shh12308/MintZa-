@@ -3,12 +3,35 @@ import {
   MessageSquare, Search, Pin, MoreVertical, X, 
   Image as ImageIcon, Video, Send, ChevronLeft, 
   Bell, BellOff, ArrowDownToLine, Home, User, 
-  Film, Check, CheckCheck, Camera
+  Film, Check, CheckCheck, Camera, Edit3, UserPlus,
+  Users, Clock, Ban, Trash2, ArrowRight, Eye, EyeOff
 } from 'lucide-react';
-import style from './index.css';
+// Assuming index.css handles the Tailwind classes used below.
 
 // --- Mock Data ---
-const MOCK_CHATS = [
+
+// Users for "Create Chat" (Simulating mutual followers)
+const MOCK_FOLLOWING = [
+  { id: 101, name: "Sarah Connor", avatar: "https://picsum.photos/seed/sarah/200/200", isFollowing: true, isFollowedBy: true },
+  { id: 102, name: "John Wick", avatar: "https://picsum.photos/seed/john/200/200", isFollowing: true, isFollowedBy: true },
+  { id: 103, name: "Ellen Ripley", avatar: "https://picsum.photos/seed/ellen/200/200", isFollowing: true, isFollowedBy: false }, // Not mutual
+  { id: 104, name: "Marty McFly", avatar: "https://picsum.photos/seed/marty/200/200", isFollowing: true, isFollowedBy: true },
+];
+
+// Message Requests
+const MOCK_REQUESTS = [
+  { 
+    id: 201, name: "Tony Stark", avatar: "https://picsum.photos/seed/tony/200/200", 
+    message: "Hey, are you coming to the party?", time: "2h" 
+  },
+  { 
+    id: 202, name: "Bruce Wayne", avatar: "https://picsum.photos/seed/bruce/200/200", 
+    message: "We need to talk.", time: "1d" 
+  }
+];
+
+// Main Chats
+const INITIAL_CHATS = [
   {
     id: 1,
     name: "Alice Johnson",
@@ -16,7 +39,10 @@ const MOCK_CHATS = [
     type: "dm",
     pinned: true,
     muted: false,
-    privacyMode: 'show', // 'show' or 'blur'
+    mutedUntil: null,
+    privacyMode: 'show', // 'show' (Instagram) or 'hide' (Snapchat)
+    showTyping: true,
+    unreadCount: 2,
     isTyping: false,
     lastMessage: {
       id: 101,
@@ -39,8 +65,11 @@ const MOCK_CHATS = [
     type: "group",
     pinned: false,
     muted: true,
-    privacyMode: 'blur',
-    isTyping: true, // Simulating typing
+    mutedUntil: null,
+    privacyMode: 'hide',
+    showTyping: true,
+    unreadCount: 0,
+    isTyping: true, 
     lastMessage: {
       id: 202,
       text: "Meeting in 5 mins",
@@ -59,7 +88,10 @@ const MOCK_CHATS = [
     type: "dm",
     pinned: false,
     muted: false,
+    mutedUntil: null,
     privacyMode: 'show',
+    showTyping: true,
+    unreadCount: 1,
     isTyping: false,
     lastMessage: {
       id: 303,
@@ -77,13 +109,16 @@ const MOCK_CHATS = [
     type: "dm",
     pinned: false,
     muted: false,
-    privacyMode: 'blur',
+    mutedUntil: null,
+    privacyMode: 'hide',
+    showTyping: false,
+    unreadCount: 0,
     isTyping: false,
     lastMessage: {
       id: 404,
       text: "Sent a video",
       type: "video",
-      url: "https://www.w3schools.com/html/mov_bbb.mp4", // Sample video
+      url: "https://www.w3schools.com/html/mov_bbb.mp4",
       timestamp: Date.now() - 86400000,
       senderId: 4
     },
@@ -118,54 +153,225 @@ const TypingIndicator = () => (
   </div>
 );
 
+// --- Context Menu Component for Long Press ---
+const ChatContextMenu = ({ chat, onClose, position, onPin, onMute, onPrivacy, onBlock, onDelete, onLeave }) => {
+  const [subMenu, setSubMenu] = useState(null); // 'mute' | 'privacy'
+
+  if (!chat) return null;
+
+  const handleMute = (duration) => {
+    onMute(chat.id, duration);
+    setSubMenu(null);
+    onClose();
+  };
+
+  const handlePrivacyToggle = (mode) => {
+    onPrivacy(chat.id, mode);
+    setSubMenu(null);
+    onClose();
+  };
+
+  return (
+    <div 
+      className="fixed z-50 bg-gray-800 border border-gray-700 rounded-xl shadow-2xl w-64 overflow-hidden animate-fade-in"
+      style={{ top: position.y, left: position.x, transform: 'translate(-10%, 0)' }}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {!subMenu ? (
+        <>
+          <button 
+            onClick={() => { onPin(chat.id); onClose(); }}
+            className="w-full flex items-center justify-between px-4 py-3.5 text-sm hover:bg-gray-700 text-left text-white border-b border-gray-700/50"
+          >
+            <span className="flex items-center gap-3">
+              <Pin size={16} className={chat.pinned ? "text-blue-500" : "text-gray-400"} />
+              {chat.pinned ? "Unpin Chat" : "Pin Chat"}
+            </span>
+          </button>
+
+          <button 
+            onClick={() => setSubMenu('mute')}
+            className="w-full flex items-center justify-between px-4 py-3.5 text-sm hover:bg-gray-700 text-left text-white border-b border-gray-700/50"
+          >
+            <span className="flex items-center gap-3">
+              {chat.muted ? <BellOff size={16} className="text-blue-500" /> : <Bell size={16} className="text-gray-400" />}
+              {chat.muted ? "Unmute" : "Mute"}
+            </span>
+            <ArrowRight size={14} className="text-gray-500" />
+          </button>
+
+          <button 
+            onClick={() => setSubMenu('privacy')}
+            className="w-full flex items-center justify-between px-4 py-3.5 text-sm hover:bg-gray-700 text-left text-white border-b border-gray-700/50"
+          >
+            <span className="flex items-center gap-3">
+              {chat.privacyMode === 'show' ? <Eye size={16} className="text-blue-500" /> : <EyeOff size={16} className="text-gray-400" />}
+              Notifications
+            </span>
+            <ArrowRight size={14} className="text-gray-500" />
+          </button>
+
+          <div className="h-px bg-gray-700/50 my-1"></div>
+
+          <button 
+            onClick={() => { chat.type === 'group' ? onLeave(chat.id) : onBlock(chat.id); onClose(); }}
+            className="w-full flex items-center gap-3 px-4 py-3.5 text-sm hover:bg-gray-700 text-left text-red-400"
+          >
+            {chat.type === 'group' ? <Users size={16} /> : <Ban size={16} />}
+            {chat.type === 'group' ? "Leave Group" : "Block User"}
+          </button>
+
+          <button 
+            onClick={() => { onDelete(chat.id); onClose(); }}
+            className="w-full flex items-center gap-3 px-4 py-3.5 text-sm hover:bg-gray-700 text-left text-red-400"
+          >
+            <Trash2 size={16} />
+            Delete Chat
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-700/50 bg-gray-800/50">
+            <button onClick={() => setSubMenu(null)}><ChevronLeft size={18} /></button>
+            <span className="text-sm font-semibold capitalize">{subMenu} Options</span>
+          </div>
+
+          {subMenu === 'mute' && (
+            <>
+              <button onClick={() => handleMute('1h')} className="w-full text-left px-4 py-3 text-sm hover:bg-gray-700 text-white">Mute for 1 hour</button>
+              <button onClick={() => handleMute('6h')} className="w-full text-left px-4 py-3 text-sm hover:bg-gray-700 text-white">Mute for 6 hours</button>
+              <button onClick={() => handleMute('forever')} className="w-full text-left px-4 py-3 text-sm hover:bg-gray-700 text-white">Until I turn it back on</button>
+            </>
+          )}
+
+          {subMenu === 'privacy' && (
+            <>
+              <button 
+                onClick={() => handlePrivacyToggle('show')}
+                className="w-full text-left px-4 py-3 text-sm hover:bg-gray-700 text-white flex justify-between items-center"
+              >
+                <span>Instagram Style</span>
+                <span className="text-xs text-gray-500">Show message</span>
+              </button>
+              <button 
+                onClick={() => handlePrivacyToggle('hide')}
+                className="w-full text-left px-4 py-3 text-sm hover:bg-gray-700 text-white flex justify-between items-center"
+              >
+                <span>Snapchat Style</span>
+                <span className="text-xs text-gray-500">Hide message</span>
+              </button>
+              <div className="h-px bg-gray-700/50 my-1"></div>
+              <div className="flex items-center justify-between px-4 py-3">
+                <span className="text-sm text-gray-300">Show Typing...</span>
+                <div 
+                  onClick={() => {/* Toggle typing logic would go here */}}
+                  className={`w-10 h-6 rounded-full relative cursor-pointer transition-colors ${chat.showTyping ? 'bg-blue-600' : 'bg-gray-600'}`}
+                >
+                  <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${chat.showTyping ? 'left-5' : 'left-1'}`}></div>
+                </div>
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+};
+
 // --- Main App Component ---
 
 export default function MessageApp() {
-  const [chats, setChats] = useState(MOCK_CHATS);
+  const [chats, setChats] = useState(INITIAL_CHATS);
+  const [view, setView] = useState('list'); // 'list', 'requests', 'create', 'modal'
+  const [activeChat, setActiveChat] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeChat, setActiveChat] = useState(null); // Object or null
-  const [activeTab, setActiveTab] = useState('messages'); // 'messages', 'shorts', 'profile'
-  const [mediaModal, setMediaModal] = useState(null); // { url, type } | null
-  const [showChatOptions, setShowChatOptions] = useState(null); // Chat ID
-  const [userSettings, setUserSettings] = useState({
-    showTyping: true,
-    showReadReceipts: true
-  });
+  const [mediaModal, setMediaModal] = useState(null);
+  
+  // Context Menu State
+  const [contextMenu, setContextMenu] = useState(null); // { chat, x, y } | null
+  const longPressTimer = useRef(null);
 
-  // Derive filtered chats
+  // Derived Data
   const filteredChats = chats.filter(chat => 
     chat.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
-
   const pinnedChats = filteredChats.filter(c => c.pinned);
   const otherChats = filteredChats.filter(c => !c.pinned);
+  const mutualFollowers = MOCK_FOLLOWING.filter(u => u.isFollowing && u.isFollowedBy);
 
-  // Toggle Pin
+  // --- Actions ---
+
+  const handleLongPressStart = (e, chat) => {
+    // Ignore if clicking buttons inside
+    if (e.target.closest('button')) return;
+    
+    longPressTimer.current = setTimeout(() => {
+      const touch = e.touches ? e.touches[0] : e;
+      setContextMenu({
+        chat,
+        x: touch.clientX,
+        y: touch.clientY
+      });
+      // Haptic feedback for Capacitor
+      if (navigator.vibrate) navigator.vibrate(50);
+    }, 500);
+  };
+
+  const handleLongPressEnd = () => {
+    if (longPressTimer.current) clearTimeout(longPressTimer.current);
+  };
+
+  const closeContextMenu = () => setContextMenu(null);
+
   const togglePin = (id) => {
-    setChats(chats.map(c => 
-      c.id === id ? { ...c, pinned: !c.pinned } : c
-    ));
-    setShowChatOptions(null);
+    const chat = chats.find(c => c.id === id);
+    if (chat.pinned) {
+      setChats(chats.map(c => c.id === id ? { ...c, pinned: false } : c));
+    } else {
+      const pinnedCount = chats.filter(c => c.pinned).length;
+      if (pinnedCount >= 3) {
+        alert("You can only pin up to 3 chats."); // Simple feedback
+        return;
+      }
+      setChats(chats.map(c => c.id === id ? { ...c, pinned: true } : c));
+    }
   };
 
-  // Toggle Mute
-  const toggleMute = (id) => {
-    setChats(chats.map(c => 
-      c.id === id ? { ...c, muted: !c.muted } : c
-    ));
-    setShowChatOptions(null);
+  const handleMute = (id, duration) => {
+    let mutedUntil = null;
+    if (duration !== 'forever') {
+      const hours = parseInt(duration);
+      mutedUntil = Date.now() + (hours * 60 * 60 * 1000);
+    }
+    setChats(chats.map(c => c.id === id ? { ...c, muted: true, mutedUntil } : c));
   };
 
-  // Toggle Privacy Mode
-  const togglePrivacy = (id) => {
-    setChats(chats.map(c => 
-      c.id === id ? { ...c, privacyMode: c.privacyMode === 'show' ? 'blur' : 'show' } : c
-    ));
-    setShowChatOptions(null);
+  const togglePrivacy = (id, mode) => {
+    setChats(chats.map(c => c.id === id ? { ...c, privacyMode: mode } : c));
   };
 
-  // Helper to format time
+  const deleteChat = (id) => {
+    if (window.confirm("Are you sure you want to delete this chat?")) {
+      setChats(chats.filter(c => c.id !== id));
+    }
+  };
+
+  const blockUser = (id) => {
+    if (window.confirm("Block this user?")) {
+      setChats(chats.filter(c => c.id !== id));
+    }
+  };
+
+  const leaveGroup = (id) => {
+    if (window.confirm("Leave this group?")) {
+      setChats(chats.filter(c => c.id !== id));
+    }
+  };
+
+  // --- Render Helpers ---
+
   const formatTime = (timestamp) => {
+    if (!timestamp) return "";
     const date = new Date(timestamp);
     const now = new Date();
     const isToday = date.toDateString() === now.toDateString();
@@ -174,58 +380,64 @@ export default function MessageApp() {
       : date.toLocaleDateString([], { month: 'short', day: 'numeric' });
   };
 
-  // Helper to get display text for last message
   const getLastMessageDisplay = (chat) => {
     if (!chat.lastMessage) return "No messages";
     
-    // If privacy is blur, hide content
-    if (chat.privacyMode === 'blur') {
-      const senderName = chat.lastMessage.senderId === 'me' ? 'You' : chat.name;
-      if (chat.type === 'group') return `${senderName}: New Message`;
+    // Privacy Mode: Hide (Snapchat style)
+    if (chat.privacyMode === 'hide') {
       return "New Message";
     }
 
-    // Otherwise show content based on type
+    // Show (Instagram style)
     if (chat.lastMessage.type === 'image') return "Sent a photo";
     if (chat.lastMessage.type === 'video') return "Sent a video";
     return chat.lastMessage.text;
   };
 
-  const openChat = (chat) => {
-    setActiveChat(chat);
-    setShowChatOptions(null);
-  };
-
-  const closeChat = () => {
-    setActiveChat(null);
-  };
-
   return (
     <div className="relative h-screen w-full max-w-md mx-auto bg-gray-950 text-white overflow-hidden flex flex-col font-sans">
       
-      {/* --- MAIN LIST VIEW (Visible when no active chat) --- */}
-      {!activeChat && (
+      {/* --- VIEW: MESSAGE LIST --- */}
+      {view === 'list' && !activeChat && (
         <>
           {/* Header */}
-          <div className="px-4 pt-12 pb-4 bg-gray-950 z-10 sticky top-0">
+          <div className="px-4 pt-12 pb-2 bg-gray-950 z-10 sticky top-0 shadow-sm shadow-black/20">
             <div className="flex items-center justify-between mb-4">
               <h1 className="text-2xl font-bold tracking-tight">Messages</h1>
-              <button className="p-2 bg-gray-800 rounded-full hover:bg-gray-700">
-                <Edit2 size={20} />
+              <button 
+                onClick={() => setView('create')}
+                className="p-2 bg-gray-800 rounded-full hover:bg-gray-700"
+              >
+                <Edit3 size={20} />
               </button>
             </div>
             
-            {/* Search Bar */}
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
-              <input 
-                type="text" 
-                placeholder="Search chats..." 
-                className="w-full bg-gray-900 text-gray-200 pl-10 pr-4 py-2.5 rounded-xl border border-gray-800 focus:border-blue-500 focus:outline-none transition-colors placeholder-gray-600"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
+            <div className="flex gap-2 mb-2">
+               <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
+                <input 
+                  type="text" 
+                  placeholder="Search chats..." 
+                  className="w-full bg-gray-900 text-gray-200 pl-10 pr-4 py-2.5 rounded-xl border border-gray-800 focus:border-blue-500 focus:outline-none transition-colors placeholder-gray-600"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
             </div>
+            
+            {/* Message Requests Link */}
+            <button 
+              onClick={() => setView('requests')}
+              className="w-full flex items-center justify-between bg-gray-900 p-3 rounded-xl border border-gray-800 mb-2 hover:bg-gray-800 transition-colors"
+            >
+              <div className="flex items-center gap-3">
+                <UserPlus size={20} className="text-green-500" />
+                <span className="font-semibold">Message Requests</span>
+              </div>
+              <div className="bg-blue-600 text-xs font-bold px-2 py-0.5 rounded-full">
+                {MOCK_REQUESTS.length}
+              </div>
+            </button>
           </div>
 
           {/* Chat List */}
@@ -234,20 +446,17 @@ export default function MessageApp() {
             {/* Pinned Section */}
             {pinnedChats.length > 0 && (
               <div className="mb-2">
-                <div className="px-2 py-1 text-xs font-semibold text-gray-500 uppercase tracking-wider">Pinned</div>
+                <div className="px-2 py-1 text-xs font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-1">
+                  <Pin size={10} /> Pinned
+                </div>
                 {pinnedChats.map(chat => (
                   <ChatItem 
-                    key={chat.id} 
-                    chat={chat} 
-                    onClick={() => openChat(chat)}
-                    onOptionsClick={(e) => { e.stopPropagation(); setShowChatOptions(chat.id); }}
-                    isActive={showChatOptions === chat.id}
-                    onCloseOptions={() => setShowChatOptions(null)}
+                    key={chat.id} chat={chat} 
+                    onClick={() => setActiveChat(chat)}
                     getLastMessageDisplay={getLastMessageDisplay}
                     formatTime={formatTime}
-                    onPin={togglePin}
-                    onMute={toggleMute}
-                    onPrivacy={togglePrivacy}
+                    onLongPressStart={handleLongPressStart}
+                    onLongPressEnd={handleLongPressEnd}
                   />
                 ))}
               </div>
@@ -259,17 +468,12 @@ export default function MessageApp() {
                 {pinnedChats.length > 0 && <div className="px-2 py-1 text-xs font-semibold text-gray-500 uppercase tracking-wider">Chats</div>}
                 {otherChats.map(chat => (
                   <ChatItem 
-                    key={chat.id} 
-                    chat={chat} 
-                    onClick={() => openChat(chat)}
-                    onOptionsClick={(e) => { e.stopPropagation(); setShowChatOptions(chat.id); }}
-                    isActive={showChatOptions === chat.id}
-                    onCloseOptions={() => setShowChatOptions(null)}
+                    key={chat.id} chat={chat} 
+                    onClick={() => setActiveChat(chat)}
                     getLastMessageDisplay={getLastMessageDisplay}
                     formatTime={formatTime}
-                    onPin={togglePin}
-                    onMute={toggleMute}
-                    onPrivacy={togglePrivacy}
+                    onLongPressStart={handleLongPressStart}
+                    onLongPressEnd={handleLongPressEnd}
                   />
                 ))}
               </div>
@@ -278,38 +482,103 @@ export default function MessageApp() {
         </>
       )}
 
+      {/* --- VIEW: MESSAGE REQUESTS --- */}
+      {view === 'requests' && (
+        <div className="flex-1 flex flex-col h-full bg-gray-950 animate-slide-up">
+          <div className="px-4 pt-12 pb-4 border-b border-gray-800 flex items-center gap-3 bg-gray-950">
+            <button onClick={() => setView('list')}><ChevronLeft size={24} /></button>
+            <h1 className="text-xl font-bold">Message Requests</h1>
+          </div>
+          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            {MOCK_REQUESTS.map(req => (
+              <div key={req.id} className="flex items-center gap-3 p-3 bg-gray-900 rounded-xl">
+                <img src={req.avatar} className="w-12 h-12 rounded-full" />
+                <div className="flex-1 min-w-0">
+                  <div className="flex justify-between items-center">
+                    <h3 className="font-bold truncate">{req.name}</h3>
+                    <span className="text-xs text-gray-500">{req.time}</span>
+                  </div>
+                  <p className="text-sm text-gray-400 truncate">{req.message}</p>
+                </div>
+                <button className="p-2 bg-gray-800 rounded-full text-blue-500">
+                  <MessageSquare size={20} />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* --- VIEW: CREATE CHAT --- */}
+      {view === 'create' && (
+        <div className="flex-1 flex flex-col h-full bg-gray-950 animate-slide-up">
+          <div className="px-4 pt-12 pb-4 border-b border-gray-800 flex items-center gap-3 bg-gray-950">
+            <button onClick={() => setView('list')}><ChevronLeft size={24} /></button>
+            <h1 className="text-xl font-bold">New Chat</h1>
+          </div>
+          
+          <div className="p-4">
+            <input 
+              type="text" 
+              placeholder="Search people..." 
+              className="w-full bg-gray-900 text-white px-4 py-3 rounded-xl border border-gray-800 focus:border-blue-500 outline-none mb-6"
+            />
+
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-sm font-bold text-gray-400 uppercase">Friends</h2>
+              <button className="text-blue-500 text-sm font-semibold flex items-center gap-1">
+                <Users size={16} /> Create Group
+              </button>
+            </div>
+
+            <div className="space-y-1">
+              {mutualFollowers.map(user => (
+                <div key={user.id} className="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-900 cursor-pointer">
+                  <img src={user.avatar} className="w-12 h-12 rounded-full" />
+                  <span className="font-semibold">{user.name}</span>
+                </div>
+              ))}
+              
+              {/* Show non-mutual as disabled or separate */}
+              {MOCK_FOLLOWING.filter(u => !(u.isFollowing && u.isFollowedBy)).map(user => (
+                 <div key={user.id} className="flex items-center gap-3 p-3 rounded-xl opacity-50">
+                  <img src={user.avatar} className="w-12 h-12 rounded-full" />
+                  <span className="font-semibold">{user.name} <span className="text-xs text-gray-500 font-normal">(Not following back)</span></span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* --- CHAT MODAL (Full Screen Overlay) --- */}
       {activeChat && (
         <div className="fixed inset-0 z-40 bg-gray-950 flex flex-col animate-slide-up">
           {/* Chat Header */}
           <div className="h-16 px-4 flex items-center justify-between border-b border-gray-800 bg-gray-950/95 backdrop-blur z-10">
             <div className="flex items-center gap-3">
-              <button onClick={closeChat} className="p-2 -ml-2 text-gray-400 hover:text-white">
+              <button onClick={() => setActiveChat(null)} className="p-2 -ml-2 text-gray-400 hover:text-white">
                 <ChevronLeft size={24} />
               </button>
               <div className="relative">
                 <img src={activeChat.avatar} className="w-9 h-9 rounded-full object-cover" />
-                {activeChat.isTyping && userSettings.showTyping && (
+                {activeChat.isTyping && activeChat.showTyping && (
                   <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 border-2 border-gray-950 rounded-full" />
                 )}
               </div>
               <div>
                 <h2 className="font-bold text-sm leading-tight">{activeChat.name}</h2>
                 <p className="text-xs text-gray-400">
-                  {activeChat.isTyping && userSettings.showTyping 
+                  {activeChat.isTyping && activeChat.showTyping 
                     ? "typing..." 
-                    : activeChat.type === 'group' ? "Group Chat" : "Online"
+                    : activeChat.type === 'group' ? "Group Chat" : "Active now"
                   }
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <button className="p-2 text-gray-400 hover:text-white">
-                <Video size={20} />
-              </button>
-              <button className="p-2 text-gray-400 hover:text-white">
-                <Phone size={20} />
-              </button>
+              <button className="p-2 text-gray-400 hover:text-white"><Video size={20} /></button>
+              <button className="p-2 text-gray-400 hover:text-white"><Camera size={20} /></button>
             </div>
           </div>
 
@@ -324,8 +593,8 @@ export default function MessageApp() {
               />
             ))}
             
-            {/* Typing Indicator (Snapchat Style) */}
-            {activeChat.isTyping && userSettings.showTyping && (
+            {/* Typing Indicator */}
+            {activeChat.isTyping && activeChat.showTyping && (
               <div className="flex justify-start">
                 <TypingIndicator />
               </div>
@@ -354,6 +623,24 @@ export default function MessageApp() {
         </div>
       )}
 
+      {/* --- CONTEXT MENU OVERLAY --- */}
+      {contextMenu && (
+        <>
+          <div className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm" onClick={closeContextMenu} />
+          <ChatContextMenu 
+            chat={contextMenu.chat} 
+            position={{ x: contextMenu.x, y: contextMenu.y }}
+            onClose={closeContextMenu}
+            onPin={togglePin}
+            onMute={handleMute}
+            onPrivacy={togglePrivacy}
+            onBlock={blockUser}
+            onDelete={deleteChat}
+            onLeave={leaveGroup}
+          />
+        </>
+      )}
+
       {/* --- MEDIA VIEWER MODAL --- */}
       {mediaModal && (
         <div 
@@ -374,10 +661,10 @@ export default function MessageApp() {
 
       {/* --- BOTTOM NAVIGATION --- */}
       <div className="absolute bottom-0 left-0 right-0 h-16 bg-gray-950/90 backdrop-blur border-t border-gray-800 flex justify-around items-center px-2 z-30">
-        <NavButton icon={Home} label="Home" active={activeTab === 'home'} onClick={() => setActiveTab('home')} />
-        <NavButton icon={User} label="Users" active={activeTab === 'users'} onClick={() => setActiveTab('users')} />
-        <NavButton icon={MessageSquare} label="Chats" active={activeTab === 'messages'} onClick={() => setActiveTab('messages')} />
-        <NavButton icon={Film} label="Shorts" active={activeTab === 'shorts'} onClick={() => setActiveTab('shorts')} />
+        <NavButton icon={Home} label="Home" active={view === 'list'} onClick={() => { setView('list'); setActiveChat(null); }} />
+        <NavButton icon={User} label="Users" active={false} onClick={() => {}} /> {/* Placeholder */}
+        <NavButton icon={MessageSquare} label="Chats" active={view === 'list'} onClick={() => { setView('list'); setActiveChat(null); }} />
+        <NavButton icon={Film} label="Shorts" active={false} onClick={() => {}} /> {/* Placeholder */}
       </div>
 
     </div>
@@ -386,80 +673,59 @@ export default function MessageApp() {
 
 // --- Sub-Components ---
 
-const ChatItem = ({ chat, onClick, onOptionsClick, isActive, onCloseOptions, getLastMessageDisplay, formatTime, onPin, onMute, onPrivacy }) => {
+const ChatItem = ({ chat, onClick, getLastMessageDisplay, formatTime, onLongPressStart, onLongPressEnd }) => {
   return (
-    <div className="relative group">
-      <div 
-        onClick={onClick}
-        className="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-900 transition-colors cursor-pointer"
-      >
-        {/* Avatar */}
-        <div className="relative flex-shrink-0">
-          <img src={chat.avatar} className="w-12 h-12 rounded-full object-cover" />
-          {chat.muted && (
-            <div className="absolute -bottom-1 -right-1 bg-gray-800 p-0.5 rounded-full border border-gray-900">
-              <BellOff size={12} className="text-gray-400" />
+    <div 
+      onClick={onClick}
+      onTouchStart={(e) => onLongPressStart(e, chat)}
+      onTouchEnd={onLongPressEnd}
+      onMouseDown={(e) => onLongPressStart(e, chat)}
+      onMouseUp={onLongPressEnd}
+      onMouseLeave={onLongPressEnd}
+      className="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-900 transition-colors cursor-pointer active:bg-gray-800 select-none"
+    >
+      {/* Avatar */}
+      <div className="relative flex-shrink-0">
+        <img src={chat.avatar} className="w-12 h-12 rounded-full object-cover" />
+        {chat.muted && (
+          <div className="absolute -bottom-1 -right-1 bg-gray-800 p-0.5 rounded-full border border-gray-900">
+            <BellOff size={12} className="text-gray-400" />
+          </div>
+        )}
+      </div>
+      
+      {/* Content */}
+      <div className="flex-1 min-w-0">
+        <div className="flex justify-between items-baseline mb-0.5">
+          <h3 className="font-semibold text-white truncate flex items-center gap-1">
+            {chat.name}
+            {chat.pinned && <Pin size={10} className="text-blue-500 fill-current" />}
+          </h3>
+          <span className="text-xs text-gray-500 font-medium">{formatTime(chat.lastMessage?.timestamp)}</span>
+        </div>
+        
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1.5 min-w-0">
+            {/* Media Preview */}
+            {chat.lastMessage?.type !== 'text' ? (
+              <MediaPreview 
+                type={chat.lastMessage.type} 
+              />
+            ) : (
+              <p className={`text-sm truncate ${chat.privacyMode === 'hide' ? 'text-gray-500 italic' : 'text-gray-400'}`}>
+                {getLastMessageDisplay(chat)}
+              </p>
+            )}
+          </div>
+          
+          {/* Notification Badge */}
+          {chat.unreadCount > 0 && (
+            <div className="ml-2 bg-blue-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[1.25rem] text-center">
+              {chat.unreadCount}
             </div>
           )}
         </div>
-        
-        {/* Content */}
-        <div className="flex-1 min-w-0">
-          <div className="flex justify-between items-baseline mb-0.5">
-            <h3 className="font-semibold text-white truncate">{chat.name}</h3>
-            <span className="text-xs text-gray-500 font-medium">{formatTime(chat.lastMessage?.timestamp)}</span>
-          </div>
-          
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 min-w-0">
-              {chat.pinned && <Pin size={12} className="text-blue-500 flex-shrink-0" />}
-              
-              {/* WhatsApp Style Media Preview for List */}
-              {chat.lastMessage?.type !== 'text' ? (
-                <MediaPreview 
-                  type={chat.lastMessage.type} 
-                  onClick={(e) => { e.stopPropagation(); /* Optional: Open chat at message */ }} 
-                />
-              ) : (
-                <p className="text-sm text-gray-400 truncate">
-                  {getLastMessageDisplay(chat)}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
       </div>
-
-      {/* Options Menu */}
-      {isActive && (
-        <>
-          <div className="absolute inset-0 z-10" onClick={onCloseOptions}></div>
-          <div className="absolute right-2 top-12 bg-gray-800 border border-gray-700 rounded-lg shadow-xl z-20 w-48 overflow-hidden animate-fade-in">
-            <button 
-              onClick={() => onPin(chat.id)}
-              className="w-full flex items-center gap-3 px-4 py-3 text-sm hover:bg-gray-700 text-left text-white"
-            >
-              <Pin size={16} className={chat.pinned ? "text-blue-500" : "text-gray-400"} />
-              {chat.pinned ? "Unpin Chat" : "Pin Chat"}
-            </button>
-            <button 
-              onClick={() => onMute(chat.id)}
-              className="w-full flex items-center gap-3 px-4 py-3 text-sm hover:bg-gray-700 text-left text-white"
-            >
-              {chat.muted ? <Bell size={16} className="text-blue-500" /> : <BellOff size={16} className="text-gray-400" />}
-              {chat.muted ? "Unmute Notifications" : "Mute Notifications"}
-            </button>
-            <div className="h-px bg-gray-700 my-1"></div>
-            <button 
-              onClick={() => onPrivacy(chat.id)}
-              className="w-full flex items-center gap-3 px-4 py-3 text-sm hover:bg-gray-700 text-left text-white"
-            >
-              <Eye size={16} className={chat.privacyMode === 'show' ? "text-blue-500" : "text-gray-400"} />
-              {chat.privacyMode === 'show' ? "Hide Preview" : "Show Preview"}
-            </button>
-          </div>
-        </>
-      )}
     </div>
   );
 };
@@ -513,8 +779,3 @@ const NavButton = ({ icon: Icon, label, active, onClick }) => (
     <span className="text-[10px] font-medium">{label}</span>
   </button>
 );
-
-// Dummy component for Edit2 used in header
-const Edit2 = (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>;
-const Phone = (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>;
-const Eye = (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>;
