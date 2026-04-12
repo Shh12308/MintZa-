@@ -236,12 +236,9 @@ export default function MessageApp() {
   }, [view]);
 
   // Derived Data
-  // This line was crashing because 'chats' was undefined. 
-  // The fix in fetchChats ensures 'chats' is always an array ([]).
   const filteredChats = chats.filter(chat => 
     chat.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
-  
   const pinnedChats = filteredChats.filter(c => c.pinned);
   const otherChats = filteredChats.filter(c => !c.pinned);
 
