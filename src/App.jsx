@@ -4,7 +4,7 @@ import LoginPage from "pages/LoginPage";
 import SignUp from "pages/SignUp";
 import Music from "pages/Music";
 import Messages from "pages/Messages";
-import MessageRequest from "pages/MessageRequest";
+import MessageRequest from "components/MessageRequest";
 import "styles/global.css";
 
 function AppRoutes() {
