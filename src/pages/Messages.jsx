@@ -1,130 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
 import { 
   MessageSquare, Search, Pin, MoreVertical, X, 
   Image as ImageIcon, Video, Send, ChevronLeft, 
   Bell, BellOff, ArrowDownToLine, Home, User, 
   Film, Check, CheckCheck, Camera, Edit3, UserPlus,
-  Users, Clock, Ban, Trash2, ArrowRight, Eye, EyeOff
+  Users, Clock, Ban, Trash2, ArrowRight, Eye, EyeOff,
+  Loader2
 } from 'lucide-react';
-// Assuming index.css handles the Tailwind classes used below.
-
-// --- Mock Data ---
-
-// Users for "Create Chat" (Simulating mutual followers)
-const MOCK_FOLLOWING = [
-  { id: 101, name: "Sarah Connor", avatar: "https://picsum.photos/seed/sarah/200/200", isFollowing: true, isFollowedBy: true },
-  { id: 102, name: "John Wick", avatar: "https://picsum.photos/seed/john/200/200", isFollowing: true, isFollowedBy: true },
-  { id: 103, name: "Ellen Ripley", avatar: "https://picsum.photos/seed/ellen/200/200", isFollowing: true, isFollowedBy: false }, // Not mutual
-  { id: 104, name: "Marty McFly", avatar: "https://picsum.photos/seed/marty/200/200", isFollowing: true, isFollowedBy: true },
-];
-
-// Message Requests
-const MOCK_REQUESTS = [
-  { 
-    id: 201, name: "Tony Stark", avatar: "https://picsum.photos/seed/tony/200/200", 
-    message: "Hey, are you coming to the party?", time: "2h" 
-  },
-  { 
-    id: 202, name: "Bruce Wayne", avatar: "https://picsum.photos/seed/bruce/200/200", 
-    message: "We need to talk.", time: "1d" 
-  }
-];
-
-// Main Chats
-const INITIAL_CHATS = [
-  {
-    id: 1,
-    name: "Alice Johnson",
-    avatar: "https://picsum.photos/seed/alice/200/200",
-    type: "dm",
-    pinned: true,
-    muted: false,
-    mutedUntil: null,
-    privacyMode: 'show', // 'show' (Instagram) or 'hide' (Snapchat)
-    showTyping: true,
-    unreadCount: 2,
-    isTyping: false,
-    lastMessage: {
-      id: 101,
-      text: "Check out this photo!",
-      type: "image",
-      url: "https://picsum.photos/seed/img1/400/300",
-      timestamp: Date.now() - 300000,
-      senderId: 1
-    },
-    messages: [
-      { id: 1, text: "Hey!", type: "text", isMe: false, timestamp: Date.now() - 600000 },
-      { id: 2, text: "Hey what's up?", type: "text", isMe: true, timestamp: Date.now() - 590000 },
-      { id: 101, text: "Check out this photo!", type: "image", url: "https://picsum.photos/seed/img1/400/300", isMe: false, timestamp: Date.now() - 300000 }
-    ]
-  },
-  {
-    id: 2,
-    name: "Project Alpha Group",
-    avatar: "https://picsum.photos/seed/group/200/200",
-    type: "group",
-    pinned: false,
-    muted: true,
-    mutedUntil: null,
-    privacyMode: 'hide',
-    showTyping: true,
-    unreadCount: 0,
-    isTyping: true, 
-    lastMessage: {
-      id: 202,
-      text: "Meeting in 5 mins",
-      type: "text",
-      timestamp: Date.now() - 60000,
-      senderId: 99
-    },
-    messages: [
-      { id: 201, text: "Is everyone ready?", type: "text", isMe: false, timestamp: Date.now() - 120000 }
-    ]
-  },
-  {
-    id: 3,
-    name: "Mom",
-    avatar: "https://picsum.photos/seed/mom/200/200",
-    type: "dm",
-    pinned: false,
-    muted: false,
-    mutedUntil: null,
-    privacyMode: 'show',
-    showTyping: true,
-    unreadCount: 1,
-    isTyping: false,
-    lastMessage: {
-      id: 303,
-      text: "Call me when you can",
-      type: "text",
-      timestamp: Date.now() - 3600000,
-      senderId: 3
-    },
-    messages: []
-  },
-  {
-    id: 4,
-    name: "David Miller",
-    avatar: "https://picsum.photos/seed/david/200/200",
-    type: "dm",
-    pinned: false,
-    muted: false,
-    mutedUntil: null,
-    privacyMode: 'hide',
-    showTyping: false,
-    unreadCount: 0,
-    isTyping: false,
-    lastMessage: {
-      id: 404,
-      text: "Sent a video",
-      type: "video",
-      url: "https://www.w3schools.com/html/mov_bbb.mp4",
-      timestamp: Date.now() - 86400000,
-      senderId: 4
-    },
-    messages: []
-  }
-];
 
 // --- Helper Components ---
 
@@ -153,9 +37,9 @@ const TypingIndicator = () => (
   </div>
 );
 
-// --- Context Menu Component for Long Press ---
+// --- Context Menu Component ---
 const ChatContextMenu = ({ chat, onClose, position, onPin, onMute, onPrivacy, onBlock, onDelete, onLeave }) => {
-  const [subMenu, setSubMenu] = useState(null); // 'mute' | 'privacy'
+  const [subMenu, setSubMenu] = useState(null); 
 
   if (!chat) return null;
 
@@ -281,15 +165,68 @@ const ChatContextMenu = ({ chat, onClose, position, onPin, onMute, onPrivacy, on
 // --- Main App Component ---
 
 export default function MessageApp() {
-  const [chats, setChats] = useState(INITIAL_CHATS);
-  const [view, setView] = useState('list'); // 'list', 'requests', 'create', 'modal'
+  const navigate = useNavigate();
+  
+  // State
+  const [chats, setChats] = useState([]);
+  const [requests, setRequests] = useState([]);
+  const [users, setUsers] = useState([]); // For Create Chat
+  const [loading, setLoading] = useState(true);
+  const [view, setView] = useState('list'); 
   const [activeChat, setActiveChat] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [mediaModal, setMediaModal] = useState(null);
   
   // Context Menu State
-  const [contextMenu, setContextMenu] = useState(null); // { chat, x, y } | null
+  const [contextMenu, setContextMenu] = useState(null);
   const longPressTimer = useRef(null);
+
+  // --- API FETCHING ---
+
+  // Fetch Chats
+  useEffect(() => {
+    const fetchChats = async () => {
+      try {
+        const response = await axios.get('/api/chats');
+        // Map API data to UI structure if necessary
+        setChats(response.data); 
+      } catch (error) {
+        console.error("Failed to fetch chats", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchChats();
+  }, []);
+
+  // Fetch Requests
+  useEffect(() => {
+    const fetchRequests = async () => {
+      try {
+        const response = await axios.get('/api/messages/requests');
+        setRequests(response.data);
+      } catch (error) {
+        console.error("Failed to fetch requests", error);
+      }
+    };
+    fetchRequests();
+  }, []);
+
+  // Fetch Users (for Create Chat)
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const response = await axios.get('/api/users/following');
+        setUsers(response.data);
+      } catch (error) {
+        console.error("Failed to fetch users", error);
+      }
+    };
+    // Only fetch if we enter create view to save resources
+    if (view === 'create') {
+      fetchUsers();
+    }
+  }, [view]);
 
   // Derived Data
   const filteredChats = chats.filter(chat => 
@@ -297,22 +234,14 @@ export default function MessageApp() {
   );
   const pinnedChats = filteredChats.filter(c => c.pinned);
   const otherChats = filteredChats.filter(c => !c.pinned);
-  const mutualFollowers = MOCK_FOLLOWING.filter(u => u.isFollowing && u.isFollowedBy);
 
-  // --- Actions ---
+  // --- ACTIONS ---
 
   const handleLongPressStart = (e, chat) => {
-    // Ignore if clicking buttons inside
     if (e.target.closest('button')) return;
-    
     longPressTimer.current = setTimeout(() => {
       const touch = e.touches ? e.touches[0] : e;
-      setContextMenu({
-        chat,
-        x: touch.clientX,
-        y: touch.clientY
-      });
-      // Haptic feedback for Capacitor
+      setContextMenu({ chat, x: touch.clientX, y: touch.clientY });
       if (navigator.vibrate) navigator.vibrate(50);
     }, 500);
   };
@@ -324,17 +253,17 @@ export default function MessageApp() {
   const closeContextMenu = () => setContextMenu(null);
 
   const togglePin = (id) => {
-    const chat = chats.find(c => c.id === id);
-    if (chat.pinned) {
-      setChats(chats.map(c => c.id === id ? { ...c, pinned: false } : c));
-    } else {
-      const pinnedCount = chats.filter(c => c.pinned).length;
-      if (pinnedCount >= 3) {
-        alert("You can only pin up to 3 chats."); // Simple feedback
-        return;
-      }
-      setChats(chats.map(c => c.id === id ? { ...c, pinned: true } : c));
-    }
+    // Optimistic Update
+    const newChats = chats.map(c => c.id === id ? { ...c, pinned: !c.pinned } : c);
+    // Reorder: Pinned first
+    newChats.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+    setChats(newChats);
+    
+    // API Call
+    axios.patch(`/api/chats/${id}/pin`).catch(err => {
+      console.error("Pin failed", err);
+      // Revert on error if needed
+    });
   };
 
   const handleMute = (id, duration) => {
@@ -344,6 +273,9 @@ export default function MessageApp() {
       mutedUntil = Date.now() + (hours * 60 * 60 * 1000);
     }
     setChats(chats.map(c => c.id === id ? { ...c, muted: true, mutedUntil } : c));
+    
+    // API Call
+    axios.post(`/api/chats/${id}/mute`, { duration }).catch(err => console.error(err));
   };
 
   const togglePrivacy = (id, mode) => {
@@ -353,18 +285,24 @@ export default function MessageApp() {
   const deleteChat = (id) => {
     if (window.confirm("Are you sure you want to delete this chat?")) {
       setChats(chats.filter(c => c.id !== id));
+      // API Call
+      axios.delete(`/api/chats/${id}`).catch(err => console.error(err));
     }
   };
 
   const blockUser = (id) => {
     if (window.confirm("Block this user?")) {
       setChats(chats.filter(c => c.id !== id));
+      // API Call
+      axios.post(`/api/users/${id}/block`).catch(err => console.error(err));
     }
   };
 
   const leaveGroup = (id) => {
     if (window.confirm("Leave this group?")) {
       setChats(chats.filter(c => c.id !== id));
+      // API Call
+      axios.post(`/api/groups/${id}/leave`).catch(err => console.error(err));
     }
   };
 
@@ -382,13 +320,7 @@ export default function MessageApp() {
 
   const getLastMessageDisplay = (chat) => {
     if (!chat.lastMessage) return "No messages";
-    
-    // Privacy Mode: Hide (Snapchat style)
-    if (chat.privacyMode === 'hide') {
-      return "New Message";
-    }
-
-    // Show (Instagram style)
+    if (chat.privacyMode === 'hide') return "New Message";
     if (chat.lastMessage.type === 'image') return "Sent a photo";
     if (chat.lastMessage.type === 'video') return "Sent a video";
     return chat.lastMessage.text;
@@ -425,88 +357,72 @@ export default function MessageApp() {
               </div>
             </div>
             
-            {/* Message Requests Link */}
+            {/* Message Requests Link - CONNECTED TO ROUTE */}
             <button 
-              onClick={() => setView('requests')}
+              onClick={() => navigate('/message-requests')}
               className="w-full flex items-center justify-between bg-gray-900 p-3 rounded-xl border border-gray-800 mb-2 hover:bg-gray-800 transition-colors"
             >
               <div className="flex items-center gap-3">
                 <UserPlus size={20} className="text-green-500" />
                 <span className="font-semibold">Message Requests</span>
               </div>
-              <div className="bg-blue-600 text-xs font-bold px-2 py-0.5 rounded-full">
-                {MOCK_REQUESTS.length}
-              </div>
+              {requests.length > 0 && (
+                <div className="bg-blue-600 text-xs font-bold px-2 py-0.5 rounded-full">
+                  {requests.length}
+                </div>
+              )}
             </button>
           </div>
 
           {/* Chat List */}
           <div className="flex-1 overflow-y-auto px-2 pb-20">
-            
-            {/* Pinned Section */}
-            {pinnedChats.length > 0 && (
-              <div className="mb-2">
-                <div className="px-2 py-1 text-xs font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-1">
-                  <Pin size={10} /> Pinned
-                </div>
-                {pinnedChats.map(chat => (
-                  <ChatItem 
-                    key={chat.id} chat={chat} 
-                    onClick={() => setActiveChat(chat)}
-                    getLastMessageDisplay={getLastMessageDisplay}
-                    formatTime={formatTime}
-                    onLongPressStart={handleLongPressStart}
-                    onLongPressEnd={handleLongPressEnd}
-                  />
-                ))}
+            {loading ? (
+              <div className="flex justify-center py-10 text-gray-500">
+                <Loader2 className="animate-spin" />
               </div>
-            )}
+            ) : (
+              <>
+                {/* Pinned Section */}
+                {pinnedChats.length > 0 && (
+                  <div className="mb-2">
+                    <div className="px-2 py-1 text-xs font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-1">
+                      <Pin size={10} /> Pinned
+                    </div>
+                    {pinnedChats.map(chat => (
+                      <ChatItem 
+                        key={chat.id} chat={chat} 
+                        onClick={() => setActiveChat(chat)}
+                        getLastMessageDisplay={getLastMessageDisplay}
+                        formatTime={formatTime}
+                        onLongPressStart={handleLongPressStart}
+                        onLongPressEnd={handleLongPressEnd}
+                      />
+                    ))}
+                  </div>
+                )}
 
-            {/* Other Chats Section */}
-            {otherChats.length > 0 && (
-              <div>
-                {pinnedChats.length > 0 && <div className="px-2 py-1 text-xs font-semibold text-gray-500 uppercase tracking-wider">Chats</div>}
-                {otherChats.map(chat => (
-                  <ChatItem 
-                    key={chat.id} chat={chat} 
-                    onClick={() => setActiveChat(chat)}
-                    getLastMessageDisplay={getLastMessageDisplay}
-                    formatTime={formatTime}
-                    onLongPressStart={handleLongPressStart}
-                    onLongPressEnd={handleLongPressEnd}
-                  />
-                ))}
-              </div>
+                {/* Other Chats Section */}
+                {otherChats.length > 0 ? (
+                  <div>
+                    {pinnedChats.length > 0 && <div className="px-2 py-1 text-xs font-semibold text-gray-500 uppercase tracking-wider">Chats</div>}
+                    {otherChats.map(chat => (
+                      <ChatItem 
+                        key={chat.id} chat={chat} 
+                        onClick={() => setActiveChat(chat)}
+                        getLastMessageDisplay={getLastMessageDisplay}
+                        formatTime={formatTime}
+                        onLongPressStart={handleLongPressStart}
+                        onLongPressEnd={handleLongPressEnd}
+                      />
+                    ))}
+                  </div>
+                ) : !loading && (
+                  <div className="text-center text-gray-500 mt-10 text-sm">No chats yet</div>
+                )}
+              </>
             )}
           </div>
         </>
-      )}
-
-      {/* --- VIEW: MESSAGE REQUESTS --- */}
-      {view === 'requests' && (
-        <div className="flex-1 flex flex-col h-full bg-gray-950 animate-slide-up">
-          <div className="px-4 pt-12 pb-4 border-b border-gray-800 flex items-center gap-3 bg-gray-950">
-            <button onClick={() => setView('list')}><ChevronLeft size={24} /></button>
-            <h1 className="text-xl font-bold">Message Requests</h1>
-          </div>
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
-            {MOCK_REQUESTS.map(req => (
-              <div key={req.id} className="flex items-center gap-3 p-3 bg-gray-900 rounded-xl">
-                <img src={req.avatar} className="w-12 h-12 rounded-full" />
-                <div className="flex-1 min-w-0">
-                  <div className="flex justify-between items-center">
-                    <h3 className="font-bold truncate">{req.name}</h3>
-                    <span className="text-xs text-gray-500">{req.time}</span>
-                  </div>
-                  <p className="text-sm text-gray-400 truncate">{req.message}</p>
-                </div>
-                <button className="p-2 bg-gray-800 rounded-full text-blue-500">
-                  <MessageSquare size={20} />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
       )}
 
       {/* --- VIEW: CREATE CHAT --- */}
@@ -532,26 +448,21 @@ export default function MessageApp() {
             </div>
 
             <div className="space-y-1">
-              {mutualFollowers.map(user => (
+              {users.map(user => (
                 <div key={user.id} className="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-900 cursor-pointer">
                   <img src={user.avatar} className="w-12 h-12 rounded-full" />
                   <span className="font-semibold">{user.name}</span>
                 </div>
               ))}
-              
-              {/* Show non-mutual as disabled or separate */}
-              {MOCK_FOLLOWING.filter(u => !(u.isFollowing && u.isFollowedBy)).map(user => (
-                 <div key={user.id} className="flex items-center gap-3 p-3 rounded-xl opacity-50">
-                  <img src={user.avatar} className="w-12 h-12 rounded-full" />
-                  <span className="font-semibold">{user.name} <span className="text-xs text-gray-500 font-normal">(Not following back)</span></span>
-                </div>
-              ))}
+              {users.length === 0 && (
+                <div className="text-center text-gray-500 text-sm py-4">No followers found</div>
+              )}
             </div>
           </div>
         </div>
       )}
 
-      {/* --- CHAT MODAL (Full Screen Overlay) --- */}
+      {/* --- CHAT MODAL (Connected to real data) --- */}
       {activeChat && (
         <div className="fixed inset-0 z-40 bg-gray-950 flex flex-col animate-slide-up">
           {/* Chat Header */}
@@ -584,16 +495,19 @@ export default function MessageApp() {
 
           {/* Messages Area */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-900">
-            {activeChat.messages.map((msg) => (
-              <MessageBubble 
-                key={msg.id} 
-                msg={msg} 
-                onMediaClick={(url, type) => setMediaModal({ url, type })}
-                isMe={msg.isMe}
-              />
-            ))}
+            {activeChat.messages && activeChat.messages.length > 0 ? (
+               activeChat.messages.map((msg) => (
+                <MessageBubble 
+                  key={msg.id} 
+                  msg={msg} 
+                  onMediaClick={(url, type) => setMediaModal({ url, type })}
+                  isMe={msg.isMe}
+                />
+              ))
+            ) : (
+              <div className="text-center text-gray-600 text-xs mt-10">Start of conversation</div>
+            )}
             
-            {/* Typing Indicator */}
             {activeChat.isTyping && activeChat.showTyping && (
               <div className="flex justify-start">
                 <TypingIndicator />
@@ -662,9 +576,9 @@ export default function MessageApp() {
       {/* --- BOTTOM NAVIGATION --- */}
       <div className="absolute bottom-0 left-0 right-0 h-16 bg-gray-950/90 backdrop-blur border-t border-gray-800 flex justify-around items-center px-2 z-30">
         <NavButton icon={Home} label="Home" active={view === 'list'} onClick={() => { setView('list'); setActiveChat(null); }} />
-        <NavButton icon={User} label="Users" active={false} onClick={() => {}} /> {/* Placeholder */}
+        <NavButton icon={User} label="Users" active={false} onClick={() => {}} /> 
         <NavButton icon={MessageSquare} label="Chats" active={view === 'list'} onClick={() => { setView('list'); setActiveChat(null); }} />
-        <NavButton icon={Film} label="Shorts" active={false} onClick={() => {}} /> {/* Placeholder */}
+        <NavButton icon={Film} label="Shorts" active={false} onClick={() => {}} /> 
       </div>
 
     </div>
@@ -684,7 +598,6 @@ const ChatItem = ({ chat, onClick, getLastMessageDisplay, formatTime, onLongPres
       onMouseLeave={onLongPressEnd}
       className="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-900 transition-colors cursor-pointer active:bg-gray-800 select-none"
     >
-      {/* Avatar */}
       <div className="relative flex-shrink-0">
         <img src={chat.avatar} className="w-12 h-12 rounded-full object-cover" />
         {chat.muted && (
@@ -694,7 +607,6 @@ const ChatItem = ({ chat, onClick, getLastMessageDisplay, formatTime, onLongPres
         )}
       </div>
       
-      {/* Content */}
       <div className="flex-1 min-w-0">
         <div className="flex justify-between items-baseline mb-0.5">
           <h3 className="font-semibold text-white truncate flex items-center gap-1">
@@ -706,11 +618,8 @@ const ChatItem = ({ chat, onClick, getLastMessageDisplay, formatTime, onLongPres
         
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 min-w-0">
-            {/* Media Preview */}
             {chat.lastMessage?.type !== 'text' ? (
-              <MediaPreview 
-                type={chat.lastMessage.type} 
-              />
+              <MediaPreview type={chat.lastMessage.type} />
             ) : (
               <p className={`text-sm truncate ${chat.privacyMode === 'hide' ? 'text-gray-500 italic' : 'text-gray-400'}`}>
                 {getLastMessageDisplay(chat)}
@@ -718,7 +627,6 @@ const ChatItem = ({ chat, onClick, getLastMessageDisplay, formatTime, onLongPres
             )}
           </div>
           
-          {/* Notification Badge */}
           {chat.unreadCount > 0 && (
             <div className="ml-2 bg-blue-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[1.25rem] text-center">
               {chat.unreadCount}
