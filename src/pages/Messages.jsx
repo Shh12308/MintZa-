@@ -78,7 +78,7 @@ const ChatContextMenu = ({ chat, onClose, position, onPin, onMute, onPrivacy, on
             className="w-full flex items-center justify-between px-4 py-3.5 text-sm hover:bg-gray-700 text-left text-white border-b border-gray-700/50"
           >
             <span className="flex items-center gap-3">
-              {chat.muted ? <BellOff size={16} className="text-blue-500" /> : <Bell size={16} className="text-gray-400" />}
+              {chat.muted ? <BellOff size={16} className="text-blue-500" /> : <Bell size={16} className="text-gray-400"} />
               {chat.muted ? "Unmute" : "Mute"}
             </span>
             <ArrowRight size={14} className="text-gray-500" />
@@ -89,7 +89,7 @@ const ChatContextMenu = ({ chat, onClose, position, onPin, onMute, onPrivacy, on
             className="w-full flex items-center justify-between px-4 py-3.5 text-sm hover:bg-gray-700 text-left text-white border-b border-gray-700/50"
           >
             <span className="flex items-center gap-3">
-              {chat.privacyMode === 'show' ? <Eye size={16} className="text-blue-500" /> : <EyeOff size={16} className="text-gray-400" />}
+              {chat.privacyMode === 'show' ? <Eye size={16} className="text-blue-500" : <EyeOff size={16} className="text-gray-400" />}
               Notifications
             </span>
             <ArrowRight size={14} className="text-gray-500" />
@@ -188,10 +188,14 @@ export default function MessageApp() {
     const fetchChats = async () => {
       try {
         const response = await axios.get('/api/chats');
-        // Map API data to UI structure if necessary
-        setChats(response.data); 
+        // FIX: Ensure response.data is an array. 
+        // If the API returns null/undefined, this prevents the crash.
+        const data = Array.isArray(response.data) ? response.data : [];
+        setChats(data); 
       } catch (error) {
         console.error("Failed to fetch chats", error);
+        // FIX: Ensure we set an empty array on error so the UI doesn't crash
+        setChats([]); 
       } finally {
         setLoading(false);
       }
@@ -204,9 +208,11 @@ export default function MessageApp() {
     const fetchRequests = async () => {
       try {
         const response = await axios.get('/api/messages/requests');
-        setRequests(response.data);
+        // Safety check for requests as well
+        setRequests(Array.isArray(response.data) ? response.data : []);
       } catch (error) {
         console.error("Failed to fetch requests", error);
+        setRequests([]);
       }
     };
     fetchRequests();
@@ -217,9 +223,10 @@ export default function MessageApp() {
     const fetchUsers = async () => {
       try {
         const response = await axios.get('/api/users/following');
-        setUsers(response.data);
+        setUsers(Array.isArray(response.data) ? response.data : []);
       } catch (error) {
         console.error("Failed to fetch users", error);
+        setUsers([]);
       }
     };
     // Only fetch if we enter create view to save resources
@@ -229,9 +236,12 @@ export default function MessageApp() {
   }, [view]);
 
   // Derived Data
+  // This line was crashing because 'chats' was undefined. 
+  // The fix in fetchChats ensures 'chats' is always an array ([]).
   const filteredChats = chats.filter(chat => 
     chat.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
+  
   const pinnedChats = filteredChats.filter(c => c.pinned);
   const otherChats = filteredChats.filter(c => !c.pinned);
 
