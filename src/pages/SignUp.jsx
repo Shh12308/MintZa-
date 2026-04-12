@@ -284,13 +284,13 @@ export default function SignUp() {
               <div>
                 <label className="block text-xs text-gray-400 mb-2">Date of Birth</label>
                 <div className="flex gap-2">
+                 <select name="day" value={form.day} onChange={handleChange} required className="bg-white/5 border border-white/20 p-3 rounded-xl outline-none w-1/3">
+                    <option value="">Day</option>
+                    {[...Array(31)].map((_, i) => <option key={i} value={i+1}>{i+1}</option>)}
+                  </select> 
                   <select name="month" value={form.month} onChange={handleChange} required className="bg-white/5 border border-white/20 p-3 rounded-xl outline-none w-1/3">
                     <option value="">Month</option>
                     {[...Array(12)].map((_, i) => <option key={i} value={i+1}>{i+1}</option>)}
-                  </select>
-                  <select name="day" value={form.day} onChange={handleChange} required className="bg-white/5 border border-white/20 p-3 rounded-xl outline-none w-1/3">
-                    <option value="">Day</option>
-                    {[...Array(31)].map((_, i) => <option key={i} value={i+1}>{i+1}</option>)}
                   </select>
                   <input 
                     name="year" 
@@ -308,7 +308,7 @@ export default function SignUp() {
               {/* TURNSTILE */}
               <div className="flex justify-center py-2">
                 <Turnstile
-                  siteKey="YOUR_TURNSTILE_SITE_KEY"
+                  siteKey="0x4AAAAAACxvfQw84rEK9JtR"
                   onSuccess={(token) => setCaptchaToken(token)}
                 />
               </div>
