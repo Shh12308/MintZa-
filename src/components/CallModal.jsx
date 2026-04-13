@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useAgora } from "../hooks/useAgora";
-import { useCall } from "../contexts/CallContext";
-import { useCallOverlay } from "../contexts/CallOverlayContext";
+import { useCall } from "../context/CallContext";
+import { useCallOverlay } from "../context/CallOverlayContext";
 import { Capacitor } from '@capacitor/core';
 // Import your custom services
 import { callHandler } from "../services/callHandler"; 
