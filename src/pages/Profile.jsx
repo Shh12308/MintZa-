@@ -4,7 +4,6 @@ import { UserContext } from "../context/UserContext";
 import {
   Play,
   Eye,
-  EyeOff,
   Repeat,
   X,
   User,
@@ -36,6 +35,9 @@ import {
   Camera,
   Mail
 } from "lucide-react";
+
+// IMPORT THE NEW COMPONENT
+import EditProfile from "./EditProfile"; 
 
 const API = import.meta.env.VITE_BACKEND_URL;
 
@@ -71,11 +73,7 @@ export default function ProfilePage() {
   const [currentStoryIndex, setCurrentStoryIndex] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   
-  // Edit profile states
-  const [editName, setEditName] = useState("");
-  const [editBio, setEditBio] = useState("");
-  const [editLocation, setEditLocation] = useState("");
-  const [editWebsite, setEditWebsite] = useState("");
+  // Upload states (kept here for API logic, but UI is in EditProfile)
   const [uploadingProfilePic, setUploadingProfilePic] = useState(false);
   const [uploadingCoverPhoto, setUploadingCoverPhoto] = useState(false);
   
@@ -91,7 +89,7 @@ export default function ProfilePage() {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   
-  // Refs
+  // Refs for the main page uploads (outside of the modal)
   const profilePicRef = useRef(null);
   const coverPhotoRef = useRef(null);
 
@@ -108,12 +106,6 @@ export default function ProfilePage() {
         setFollowers(data.followers || []);
         setFollowing(data.following || []);
         setIsFollowing(data.isFollowing || false);
-        
-        // Set edit form values
-        setEditName(data.user.displayName);
-        setEditBio(data.user.bio || "");
-        setEditLocation(data.user.location || "");
-        setEditWebsite(data.user.website || "");
         
         // Set account settings
         setEmail(data.user.email || "");
@@ -193,29 +185,25 @@ export default function ProfilePage() {
     }
   };
 
-  const updateProfile = async () => {
+  // Update Profile Text Data
+  const updateProfile = async (data) => {
     try {
       const res = await fetch(`${API}/api/users/${username}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          displayName: editName,
-          bio: editBio,
-          location: editLocation,
-          website: editWebsite
-        })
+        body: JSON.stringify(data)
       });
       
       if (res.ok) {
         const updatedProfile = await res.json();
         setProfile(updatedProfile);
-        setShowEditProfile(false);
       }
     } catch (error) {
       console.error("Error updating profile:", error);
     }
   };
 
+  // Upload Profile Picture
   const uploadProfilePic = async (file) => {
     setUploadingProfilePic(true);
     try {
@@ -238,6 +226,7 @@ export default function ProfilePage() {
     }
   };
 
+  // Upload Cover Photo
   const uploadCoverPhoto = async (file) => {
     setUploadingCoverPhoto(true);
     try {
@@ -297,7 +286,6 @@ export default function ProfilePage() {
         body: JSON.stringify({ emoji }),
       });
       
-      // Update stories to reflect the reaction
       const updatedStories = [...stories];
       const storyIndex = updatedStories.findIndex(s => s.id === story.id);
       
@@ -339,7 +327,6 @@ export default function ProfilePage() {
 
   const copyProfileLink = () => {
     navigator.clipboard.writeText(`${window.location.origin}/${username}`);
-    // Show toast notification
   };
 
   const getContentForTab = () => {
@@ -399,24 +386,20 @@ export default function ProfilePage() {
             className="w-full h-full object-cover"
           />
           
-          {/* Overlay with play button */}
           <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-40 transition-all flex items-center justify-center">
             <Play className="w-12 h-12 text-white opacity-0 group-hover:opacity-100 transition-all" />
           </div>
           
-          {/* Duration badge */}
           <div className="absolute bottom-2 right-2 bg-black bg-opacity-70 text-white text-xs px-1 rounded">
             {originalVideo.duration}
           </div>
           
-          {/* Views count */}
           <div className="absolute bottom-2 left-2 bg-black bg-opacity-70 text-white text-xs px-1 rounded flex items-center gap-1">
             <Eye className="w-3 h-3" />
             {originalVideo.views > 1000 ? `${(originalVideo.views / 1000).toFixed(1)}K` : originalVideo.views}
           </div>
         </div>
         
-        {/* Repost badge */}
         {isRepost && (
           <div className="absolute top-2 left-2 bg-blue-600 text-white text-xs px-2 py-1 rounded flex items-center gap-1">
             <Repeat className="w-3 h-3" />
@@ -424,14 +407,12 @@ export default function ProfilePage() {
           </div>
         )}
         
-        {/* Pin badge */}
         {isRepost && item.pinned && (
           <div className="absolute top-2 right-2 bg-yellow-500 text-black text-xs px-2 py-1 rounded">
             📌 Pinned
           </div>
         )}
         
-        {/* Title */}
         <div className="mt-2">
           <h3 className="text-sm font-medium truncate">{originalVideo.title}</h3>
           <p className="text-xs text-gray-400">
@@ -440,7 +421,6 @@ export default function ProfilePage() {
           </p>
         </div>
         
-        {/* Owner controls */}
         {isOwner && isRepost && (
           <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-60 transition-all flex items-center justify-center opacity-0 group-hover:opacity-100">
             <div className="flex gap-2">
@@ -481,7 +461,6 @@ export default function ProfilePage() {
         </div>
         
         <div className="p-6">
-          {/* Profile Settings */}
           <div className="mb-6">
             <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
               <User className="w-5 h-5" />
@@ -496,7 +475,6 @@ export default function ProfilePage() {
             </button>
           </div>
           
-          {/* Account Settings */}
           <div className="mb-6">
             <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
               <Settings className="w-5 h-5" />
@@ -511,7 +489,6 @@ export default function ProfilePage() {
             </button>
           </div>
           
-          {/* Creator Dashboard */}
           {isOwner && (
             <div className="mb-6">
               <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
@@ -538,7 +515,6 @@ export default function ProfilePage() {
             </div>
           )}
           
-          {/* Logout */}
           <div>
             <button
               onClick={logout}
@@ -551,7 +527,6 @@ export default function ProfilePage() {
         </div>
       </div>
       
-      {/* Sidebar Overlay */}
       {sidebarOpen && (
         <div 
           className="fixed inset-0 bg-black bg-opacity-50 z-30"
@@ -559,7 +534,6 @@ export default function ProfilePage() {
         />
       )}
       
-      {/* Header */}
       <header className="sticky top-0 z-20 bg-gray-900 bg-opacity-90 backdrop-blur-md border-b border-gray-800">
         <div className="container mx-auto px-4 py-3 flex justify-between items-center">
           <div className="flex items-center gap-4">
@@ -592,7 +566,6 @@ export default function ProfilePage() {
         </div>
       </header>
       
-      {/* Cover Photo */}
       <div className="relative h-48 md:h-64 bg-gray-800">
         <img
           src={profile.coverPhoto || "/default-cover.jpg"}
@@ -602,26 +575,21 @@ export default function ProfilePage() {
         
         {isOwner && (
           <button
-            onClick={() => coverPhotoRef.current?.click()}
+            onClick={() => {
+              setShowEditProfile(true);
+              // Small timeout to allow the modal to open before focusing (optional)
+              setTimeout(() => document.getElementById('cover-upload')?.click(), 100);
+            }}
             className="absolute bottom-4 right-4 bg-black bg-opacity-50 hover:bg-opacity-70 text-white p-2 rounded-full"
+            title="Edit Cover Photo"
           >
             <Camera className="w-5 h-5" />
           </button>
         )}
-        
-        <input
-          ref={coverPhotoRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => e.target.files[0] && uploadCoverPhoto(e.target.files[0])}
-        />
       </div>
       
-      {/* Profile Info */}
       <div className="container mx-auto px-4 py-6">
         <div className="flex flex-col md:flex-row gap-6">
-          {/* Profile Picture and Basic Info */}
           <div className="flex flex-col items-center md:items-start">
             <div className="relative -mt-16 mb-4">
               <div
@@ -639,20 +607,13 @@ export default function ProfilePage() {
               
               {isOwner && (
                 <button
-                  onClick={() => profilePicRef.current?.click()}
+                  onClick={() => setShowEditProfile(true)}
                   className="absolute bottom-0 right-0 bg-blue-600 hover:bg-blue-700 text-white p-2 rounded-full"
+                  title="Edit Profile Picture"
                 >
                   <Camera className="w-4 h-4" />
                 </button>
               )}
-              
-              <input
-                ref={profilePicRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => e.target.files[0] && uploadProfilePic(e.target.files[0])}
-              />
             </div>
             
             <div className="text-center md:text-left">
@@ -711,7 +672,7 @@ export default function ProfilePage() {
                       Edit Profile
                     </button>
                     <button
-                      onClick={() => copyProfileLink()}
+                      onClick={copyProfileLink}
                       className="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded flex items-center gap-2"
                     >
                       <Copy className="w-4 h-4" />
@@ -750,7 +711,6 @@ export default function ProfilePage() {
             </div>
           </div>
           
-          {/* Stats */}
           <div className="flex-1 grid grid-cols-3 gap-4 mt-6 md:mt-0">
             <div className="bg-gray-800 rounded-lg p-4 text-center">
               <div className="text-2xl font-bold">{videos.length}</div>
@@ -767,7 +727,6 @@ export default function ProfilePage() {
           </div>
         </div>
         
-        {/* Stories */}
         {stories.length > 0 && (
           <div className="mt-8">
             <h2 className="text-xl font-bold mb-4">Stories</h2>
@@ -798,7 +757,6 @@ export default function ProfilePage() {
           </div>
         )}
         
-        {/* Highlights */}
         {highlights.length > 0 && (
           <div className="mt-8">
             <h2 className="text-xl font-bold mb-4">Highlights</h2>
@@ -825,7 +783,6 @@ export default function ProfilePage() {
           </div>
         )}
         
-        {/* Tabs */}
         <div className="mt-8 border-b border-gray-800">
           <div className="flex gap-8 overflow-x-auto">
             {[
@@ -851,7 +808,6 @@ export default function ProfilePage() {
           </div>
         </div>
         
-        {/* Content Grid */}
         <div className="mt-6">
           {getContentForTab().length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -884,7 +840,6 @@ export default function ProfilePage() {
       {/* Story Viewer Modal */}
       {showStoryViewer && stories[currentStoryIndex] && (
         <div className="fixed inset-0 bg-black z-50 flex flex-col">
-          {/* Progress Bar */}
           <div className="flex gap-1 p-4">
             {stories.map((_, index) => (
               <div
@@ -900,7 +855,6 @@ export default function ProfilePage() {
             ))}
           </div>
           
-          {/* Story Content */}
           <div className="flex-1 relative">
             <img
               src={stories[currentStoryIndex].media}
@@ -908,7 +862,6 @@ export default function ProfilePage() {
               className="w-full h-full object-contain"
             />
             
-            {/* User Info */}
             <div className="absolute top-4 left-4 flex items-center gap-2">
               <img
                 src={profile.profilePicture}
@@ -923,7 +876,6 @@ export default function ProfilePage() {
               </div>
             </div>
             
-            {/* Navigation */}
             <button
               onClick={prevStory}
               className="absolute left-4 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-50 hover:bg-opacity-70 text-white p-2 rounded-full"
@@ -940,7 +892,6 @@ export default function ProfilePage() {
               <ChevronRight className="w-6 h-6" />
             </button>
             
-            {/* Close Button */}
             <button
               onClick={() => setShowStoryViewer(false)}
               className="absolute top-4 right-4 bg-black bg-opacity-50 hover:bg-opacity-70 text-white p-2 rounded-full"
@@ -949,7 +900,6 @@ export default function ProfilePage() {
             </button>
           </div>
           
-          {/* Reactions */}
           <div className="p-4 flex justify-around text-2xl">
             {STORY_REACTIONS.map((emoji) => (
               <button
@@ -964,79 +914,19 @@ export default function ProfilePage() {
         </div>
       )}
       
-      {/* Edit Profile Modal */}
-      {showEditProfile && (
-        <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-900 rounded-lg w-full max-w-md p-6">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">Edit Profile</h2>
-              <button onClick={() => setShowEditProfile(false)}>
-                <X className="w-6 h-6" />
-              </button>
-            </div>
-            
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">Name</label>
-                <input
-                  type="text"
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500"
-                />
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium mb-1">Bio</label>
-                <textarea
-                  value={editBio}
-                  onChange={(e) => setEditBio(e.target.value)}
-                  rows={3}
-                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500 resize-none"
-                />
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium mb-1">Location</label>
-                <input
-                  type="text"
-                  value={editLocation}
-                  onChange={(e) => setEditLocation(e.target.value)}
-                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500"
-                />
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium mb-1">Website</label>
-                <input
-                  type="text"
-                  value={editWebsite}
-                  onChange={(e) => setEditWebsite(e.target.value)}
-                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500"
-                />
-              </div>
-            </div>
-            
-            <div className="flex gap-3 mt-6">
-              <button
-                onClick={() => setShowEditProfile(false)}
-                className="flex-1 bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={updateProfile}
-                className="flex-1 bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded flex items-center justify-center gap-2"
-              >
-                <Save className="w-4 h-4" />
-                Save
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* NEW EDIT PROFILE COMPONENT CONNECTION */}
+      <EditProfile
+        isOpen={showEditProfile}
+        onClose={() => setShowEditProfile(false)}
+        profile={profile}
+        onSave={updateProfile}
+        onUploadProfilePic={uploadProfilePic}
+        onUploadCoverPhoto={uploadCoverPhoto}
+        uploadingProfilePic={uploadingProfilePic}
+        uploadingCoverPhoto={uploadingCoverPhoto}
+      />
       
-      {/* Account Settings Modal */}
+      {/* Account Settings Modal (Kept as is) */}
       {showAccountSettings && (
         <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 p-4">
           <div className="bg-gray-900 rounded-lg w-full max-w-md max-h-[90vh] overflow-y-auto p-6">
@@ -1048,7 +938,6 @@ export default function ProfilePage() {
             </div>
             
             <div className="space-y-6">
-              {/* Email */}
               <div>
                 <label className="block text-sm font-medium mb-1 flex items-center gap-2">
                   <Mail className="w-4 h-4" />
@@ -1062,7 +951,6 @@ export default function ProfilePage() {
                 />
               </div>
               
-              {/* Phone */}
               <div>
                 <label className="block text-sm font-medium mb-1 flex items-center gap-2">
                   <Phone className="w-4 h-4" />
@@ -1076,7 +964,6 @@ export default function ProfilePage() {
                 />
               </div>
               
-              {/* Password */}
               <div>
                 <label className="block text-sm font-medium mb-1 flex items-center gap-2">
                   <Lock className="w-4 h-4" />
@@ -1123,7 +1010,6 @@ export default function ProfilePage() {
                 </div>
               </div>
               
-              {/* 2FA */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Shield className="w-4 h-4" />
@@ -1143,7 +1029,6 @@ export default function ProfilePage() {
                 </button>
               </div>
               
-              {/* Private Account */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   {accountPrivate ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
