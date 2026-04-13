@@ -6,7 +6,7 @@ import LoginPage from "../pages/LoginPage";
 import SignUp from "../pages/SignUp";
 import Music from "../pages/Music";
 import Profile from "../pages/Profile";
-import BrowsePage from "./pages/BrowsePage";
+import BrowsePage from "../pages/BrowsePage";
 import Messages from "../pages/Messages";
 
 // Components
