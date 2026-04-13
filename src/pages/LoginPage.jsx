@@ -248,7 +248,7 @@ export default function LoginPage() {
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px' }}>
               <Turnstile
                 ref={turnstileRef}
-                siteKey="YOUR_TURNSTILE_SITE_KEY"
+                siteKey="0x4AAAAAAC8mcwppYVkNORuA"
                 onSuccess={(token) => setCaptchaToken(token)}
                 onExpire={() => setCaptchaToken(null)}
                 options={{ theme: "dark" }}
