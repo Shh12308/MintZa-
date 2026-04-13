@@ -1,0 +1,60 @@
+import { Routes, Route } from "react-router-dom";
+
+// Pages
+import Home from "./pages/MintZaHome";
+import LoginPage from "./pages/LoginPage";
+import SignUp from "./pages/SignUp";
+import Music from "./pages/Music";
+import Profile from "./pages/Profile";
+import BrowsePage from "./pages/BrowsePage";
+import Messages from "./pages/Messages";
+
+// Components
+import ChatModule from "./components/ChatModule";
+import MessageRequest from "./components/MessageRequest";
+
+// Guards
+import AuthRoute from "./guards/AuthRoute";
+
+function AppRoutes() {
+  return (
+    <Routes>
+      {/* Public */}
+      <Route path="/" element={<Home />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/signup" element={<SignUp />} />
+
+      {/* Protected */}
+      <Route
+        path="/profile"
+        element={
+          <AuthRoute>
+            <Profile />
+          </AuthRoute>
+        }
+      />
+
+      <Route
+        path="/messages"
+        element={
+          <AuthRoute>
+            <Messages />
+          </AuthRoute>
+        }
+      />
+
+      {/* Content */}
+      <Route path="/music" element={<Music />} />
+      <Route path="/shop" element={<BrowsePage />} />
+
+      {/* Components routes (optional) */}
+      <Route path="/chatmodule" element={<ChatModule />} />
+      <Route path="/messagerequest" element={<MessageRequest />} />
+
+      {/* fallback */}
+      <Route path="*" element={<Home />} />
+    </Routes>
+  );
+}
+
+export default AppRoutes;
