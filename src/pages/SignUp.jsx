@@ -202,10 +202,22 @@ export default function SignUp() {
   const btnSecondary = "w-full p-3 bg-[#374151] text-white font-semibold rounded-xl hover:bg-[#4b5563] transition";
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#0d0f14] text-white p-5 relative overflow-hidden font-sans">
+    <div className="min-h-screen flex items-center justify-center bg-black text-white p-5 relative overflow-hidden font-sans">
       
+      {/* FULL PAGE BACKGROUND */}
+      <div className="absolute inset-0 z-0">
+        {/* Abstract Dark Tech Background Image */}
+        <img 
+          src="https://images.unsplash.com/photo-1519389950473-47ba0277781c?q=80&w=2070&auto=format&fit=crop" 
+          alt="Background" 
+          className="w-full h-full object-cover opacity-60"
+        />
+        {/* Dark Gradient Overlay to ensure text readability */}
+        <div className="absolute inset-0 bg-gradient-to-br from-black/90 via-black/70 to-black/90"></div>
+      </div>
+
       {/* MAIN CARD */}
-      <div className={`w-full max-w-[400px] transition-all duration-500 ${step === 'checking' ? 'blur-sm scale-95 opacity-50' : 'opacity-100'}`}>
+      <div className={`w-full max-w-[400px] transition-all duration-500 relative z-10 ${step === 'checking' ? 'blur-sm scale-95 opacity-50' : 'opacity-100'}`}>
         
         {/* STEP 1: OPTIONS */}
         {step === "options" && (
@@ -328,7 +340,7 @@ export default function SignUp() {
 
       {/* OVERLAY: CHECKING RAY ID */}
       {step === "checking" && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0d0f14] backdrop-blur-md text-center p-6 animate-fade-in">
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90 backdrop-blur-md text-center p-6 animate-fade-in">
           <div className="w-16 h-16 border-4 border-[#facc15] border-t-transparent rounded-full animate-spin mb-6"></div>
           <h2 className="text-2xl font-bold mb-2 text-white">Verifying your browser...</h2>
           <p className="text-gray-400 mb-6">Please wait while we check your device security.</p>
@@ -342,7 +354,7 @@ export default function SignUp() {
 
       {/* MODAL: USERNAME */}
       {step === "username" && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#0d0f14]/90 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <div style={modalBox} className="relative animate-pop-up">
             <h3 className="text-xl font-bold mb-4 text-center">Choose a username</h3>
             
@@ -387,7 +399,7 @@ export default function SignUp() {
 
       {/* MODAL: PROFILE PICS */}
       {step === "profile" && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#0d0f14]/90 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <div style={modalBox} className="animate-pop-up">
             <h3 className="text-xl font-bold mb-2 text-center">Add Profile Photo</h3>
             <p className="text-gray-400 text-center text-sm mb-6">Optional, but recommended</p>
@@ -454,6 +466,7 @@ const box = {
   borderRadius: "24px",
   width: "100%",
   boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.5)",
+  border: "1px solid rgba(255,255,255,0.05)"
 };
 
 const modalBox = {
