@@ -39,17 +39,15 @@ export default function ChatModule({ chat, active, onOpen, onClose, onStartCall,
     return age >= 18;
   }, [currentUser]);
 
-  // Determine if the other user(s) are adults. 
-  // In a real app, you'd fetch specific participant data. Here we check a flag on the chat or simulate.
-  // Assuming chat.hasAdults or chat.isGroup.
-  const isChatRestricted = useMemo(() => {
-    if (chat.type === 'group') {
-       // In groups, if any minor is present with an adult, restrict features for everyone to be safe
-       return chat.hasMixedAges; 
-    }
-    // DM
-    return isUserAdult !== chat.remoteUserIsAdult;
-  }, [chat, isUserAdult]);
+const isChatRestricted = useMemo(() => {
+  if (!chat) return false;
+
+  if (chat.type === 'group') {
+    return chat.hasMixedAges;
+  }
+
+  return isUserAdult !== chat.remoteUserIsAdult;
+}, [chat, isUserAdult]);
 
   // --- Effects ---
   useEffect(() => {
