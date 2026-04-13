@@ -1,57 +1,41 @@
 import { useEffect, useState, useRef } from "react";
 import Chart from "chart.js/auto";
+import { io } from "socket.io-client";
 
 export default function CreatorDashboard({ userEmail }) {
   const [dashboardData, setDashboardData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  
+  // Refs for Charts
+  const countryChartRef = useRef(null);
+  const retentionChartRef = useRef(null);
+  
+  // State for Chart Instances
+  const countryChartInstance = useRef(null);
+  const retentionChartInstance = useRef(null);
 
-  const [modalVisible, setModalVisible] = useState(false);
-  const [modalLabel, setModalLabel] = useState("");
-  const [currentDetailItems, setCurrentDetailItems] = useState([]);
+  const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
 
-  const [countryFilter, setCountryFilter] = useState("");
-  const [ageFilter, setAgeFilter] = useState("");
-
-  const [withdrawn, setWithdrawn] = useState(false);
-  const [lastWithdrawal, setLastWithdrawal] = useState(() => {
-    const saved = localStorage.getItem("lastWithdrawal");
-    return saved ? new Date(saved) : null;
-  });
-
-  const chartRef = useRef(null);
-  const demographicChart = useRef(null);
-
-  // ✅ FIXED backend URL handling
-  const BACKEND_URL =
-    import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
+  // ✅ Initialize Socket
+  const socket = useRef(io(BACKEND_URL)).current;
 
   useEffect(() => {
     if (!userEmail) return;
+    const userId = "user_123"; // Hardcoded or fetched from your auth context
 
+    // 1. Fetch Initial Data
     async function fetchData() {
       try {
         setLoading(true);
-        setError("");
-
-        const res = await fetch(
-          `${BACKEND_URL}/api/dashboard?email=${encodeURIComponent(userEmail)}`
-        );
-
-        if (!res.ok) {
-          throw new Error("Failed to fetch dashboard");
-        }
-
+        // Use the updated analytics endpoint
+        const res = await fetch(`${BACKEND_URL}/api/analytics/creator?userId=${userId}`);
         const data = await res.json();
-
         setDashboardData(data);
-
-        renderGenderAgeChart(
-          data.genderCounts || {},
-          data.ageBuckets || {}
-        );
+        
+        renderCharts(data);
       } catch (err) {
-        console.error("Dashboard error:", err);
+        console.error(err);
         setError("Failed to load dashboard");
       } finally {
         setLoading(false);
@@ -59,152 +43,160 @@ export default function CreatorDashboard({ userEmail }) {
     }
 
     fetchData();
+
+    // 2. Setup Socket Listeners
+    socket.emit("join_creator_room", userId);
+
+    socket.on("new_view", (data) => {
+      // Real-time Update Logic
+      setDashboardData((prev) => ({
+        ...prev,
+        videos: {
+          ...prev.videos,
+          total_views: (prev.videos.total_views || 0) + 1,
+        },
+        // We would ideally push to the daily chart here too, 
+        // but for simplicity we update the total count.
+      }));
+      
+      // Optional: Trigger a toast notification
+      console.log("New view from:", data.countryCode);
+    });
+
+    return () => {
+      socket.off("new_view");
+    };
   }, [userEmail, BACKEND_URL]);
 
-  // ✅ Chart rendering
-  function renderGenderAgeChart(genderCounts = {}, ageBuckets = {}) {
-    if (!chartRef.current) return;
+  // ✅ Render Charts
+  function renderCharts(data) {
+    // --- 1. Country Chart (Geo-IP) ---
+    const ctxCountry = countryChartRef.current.getContext("2d");
+    if (countryChartInstance.current) countryChartInstance.current.destroy();
 
-    if (demographicChart.current) {
-      demographicChart.current.destroy();
-    }
-
-    demographicChart.current = new Chart(chartRef.current, {
+    countryChartInstance.current = new Chart(ctxCountry, {
       type: "bar",
       data: {
-        labels: [
-          "Male",
-          "Female",
-          "Other",
-          "13-17",
-          "18-24",
-          "25-34",
-          "35-44",
-          "45+",
-        ],
+        labels: data.countries?.map((c) => c.country_code) || [],
+        datasets: [{
+          label: "Views by Country",
+          data: data.countries?.map((c) => c.count) || [],
+          backgroundColor: "rgba(54, 162, 235, 0.6)",
+        }],
+      },
+      options: { responsive: true, scales: { y: { beginAtZero: true } } },
+    });
+
+    // --- 2. Follower Retention / Growth Chart ---
+    const ctxRetention = retentionChartRef.current.getContext("2d");
+    if (retentionChartInstance.current) retentionChartInstance.current.destroy();
+
+    retentionChartInstance.current = new Chart(ctxRetention, {
+      type: "line",
+      data: {
+        labels: data.retention?.map((r) => new Date(r.week_start).toLocaleDateString()) || [],
         datasets: [
           {
-            label: "Audience Demographics",
-            data: [
-              genderCounts.Male || 0,
-              genderCounts.Female || 0,
-              genderCounts.Other || 0,
-              ageBuckets["13-17"] || 0,
-              ageBuckets["18-24"] || 0,
-              ageBuckets["25-34"] || 0,
-              ageBuckets["35-44"] || 0,
-              ageBuckets["45+"] || 0,
-            ],
+            label: "New Followers",
+            data: data.retention?.map((r) => r.gained) || [],
+            borderColor: "green",
+            fill: false,
+          },
+          {
+            label: "Lost Followers",
+            data: data.retention?.map((r) => r.lost) || [],
+            borderColor: "red",
+            fill: false,
           },
         ],
       },
-      options: {
-        responsive: true,
-        scales: {
-          y: { beginAtZero: true },
-        },
-        onClick: (evt, elements) => {
-          if (!elements.length) return;
-          const index = elements[0].index;
-          const label =
-            demographicChart.current.data.labels[index];
-          showDetail(label);
-        },
-      },
+      options: { responsive: true },
     });
   }
 
-  const showDetail = (label) => {
-    setModalLabel(label);
-    setCurrentDetailItems(dashboardData?.details?.[label] || []);
-    setModalVisible(true);
-  };
-
-  const applyFilter = () => {
-    const filtered =
-      dashboardData?.details?.[modalLabel]?.filter((item) => {
-        const matchCountry = countryFilter
-          ? item.country
-              ?.toLowerCase()
-              .includes(countryFilter.toLowerCase())
-          : true;
-
-        const matchAge =
-          ageFilter && !isNaN(ageFilter)
-            ? item.age === parseInt(ageFilter)
-            : true;
-
-        return matchCountry && matchAge;
-      }) || [];
-
-    setCurrentDetailItems(filtered);
-  };
-
-  const clearFilter = () => {
-    setCountryFilter("");
-    setAgeFilter("");
-    setCurrentDetailItems(
-      dashboardData?.details?.[modalLabel] || []
-    );
-  };
-
-  // ✅ Earnings
-  const earningsFromLikes = (dashboardData?.likes || 0) * 0.025;
-  const earningsFromViews = (dashboardData?.views || 0) * 0.015;
-  const totalRevenue =
-    earningsFromLikes +
-    earningsFromViews +
-    (dashboardData?.tips || 0);
-
-  const creatorShare = totalRevenue * 0.85;
-
-  const handleWithdraw = () => {
-    const now = new Date();
-
-    if (lastWithdrawal) {
-      const diff = now - new Date(lastWithdrawal);
-      if (diff < 7 * 24 * 60 * 60 * 1000) {
-        alert("You can only withdraw once a week!");
-        return;
-      }
+  // ✅ Stripe Withdrawal Handler
+  const handleWithdraw = async () => {
+    const amount = dashboardData?.earnings || 0;
+    if (amount <= 0) {
+      alert("No earnings to withdraw.");
+      return;
     }
 
-    alert(`You withdrew $${creatorShare.toFixed(2)}!`);
-    setLastWithdrawal(now);
-    localStorage.setItem("lastWithdrawal", now.toISOString());
-    setWithdrawn(true);
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/creator/withdraw`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: "user_123", amount }),
+      });
+
+      const result = await res.json();
+      if (result.success) {
+        alert(`Successfully withdrew $${amount}! (Stripe Transfer ID: ${result.transferId})`);
+        // Reset earnings visually
+        setDashboardData((prev) => ({ ...prev, earnings: 0 }));
+      } else {
+        alert("Withdrawal failed: " + result.error);
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Error processing withdrawal.");
+    }
   };
 
-  const canWithdraw =
-    !withdrawn &&
-    creatorShare > 0 &&
-    (!lastWithdrawal ||
-      new Date() - new Date(lastWithdrawal) >=
-        7 * 24 * 60 * 60 * 1000);
-
-  // ✅ Loading / Error states
-  if (loading) return <p>Loading dashboard...</p>;
-  if (error) return <p>{error}</p>;
-  if (!dashboardData) return <p>No data available</p>;
+  if (loading) return <p className="p-5">Loading analytics...</p>;
+  if (error) return <p className="p-5 text-red-500">{error}</p>;
 
   return (
     <div className="p-5 max-w-6xl mx-auto bg-white rounded-lg shadow-lg">
-      <h1 className="text-3xl font-bold text-blue-600 mb-6">
-        Creator Dashboard
-      </h1>
+      <h1 className="text-3xl font-bold text-blue-600 mb-6">Creator Studio</h1>
 
-      <p>Views: {dashboardData.views || 0}</p>
-      <p>Total Posts: {dashboardData.totalPosts || 0}</p>
+      {/* Key Metrics */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+        <div className="p-4 border rounded">
+          <h3 className="text-gray-500">Total Views</h3>
+          <p className="text-2xl font-bold">{dashboardData?.videos?.total_views || 0}</p>
+        </div>
+        <div className="p-4 border rounded">
+          <h3 className="text-gray-500">Total Likes</h3>
+          <p className="text-2xl font-bold">{dashboardData?.videos?.total_likes || 0}</p>
+        </div>
+        <div className="p-4 border rounded">
+          <h3 className="text-gray-500">Available Earnings</h3>
+          <p className="text-2xl font-bold text-green-600">
+            ${dashboardData?.earnings?.toFixed(2) || "0.00"}
+          </p>
+        </div>
+      </div>
 
-      <canvas ref={chartRef}></canvas>
+      {/* Charts Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+        {/* Country Chart */}
+        <div className="border p-4 rounded">
+          <h3 className="font-bold mb-4">Audience by Country (Geo-IP)</h3>
+          <canvas ref={countryChartRef}></canvas>
+        </div>
 
-      <button
-        onClick={handleWithdraw}
-        disabled={!canWithdraw}
-        className="bg-yellow-500 text-white px-4 py-2 rounded mt-4"
-      >
-        Withdraw Funds
-      </button>
+        {/* Retention Chart */}
+        <div className="border p-4 rounded">
+          <h3 className="font-bold mb-4">Follower Growth vs Churn</h3>
+          <canvas ref={retentionChartRef}></canvas>
+        </div>
+      </div>
+
+      {/* Payout Section */}
+      <div className="border-t pt-6">
+        <h3 className="text-xl font-bold mb-2">Financials</h3>
+        <p className="text-sm text-gray-600 mb-4">
+          Funds are securely transferred via Stripe Connect to your linked bank account.
+        </p>
+        <button
+          onClick={handleWithdraw}
+          disabled={!dashboardData?.earnings || dashboardData.earnings <= 0}
+          className="bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white px-6 py-2 rounded font-bold transition"
+        >
+          Withdraw to Bank
+        </button>
+      </div>
     </div>
   );
 }
