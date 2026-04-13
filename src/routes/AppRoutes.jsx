@@ -1,20 +1,20 @@
 import { Routes, Route } from "react-router-dom";
 
 // Pages
-import Home from "./pages/MintZaHome";
-import LoginPage from "./pages/LoginPage";
-import SignUp from "./pages/SignUp";
-import Music from "./pages/Music";
-import Profile from "./pages/Profile";
+import Home from "../pages/MintZaHome";
+import LoginPage from "../pages/LoginPage";
+import SignUp from "../pages/SignUp";
+import Music from "../pages/Music";
+import Profile from "../pages/Profile";
 import BrowsePage from "./pages/BrowsePage";
-import Messages from "./pages/Messages";
+import Messages from "../pages/Messages";
 
 // Components
-import ChatModule from "./components/ChatModule";
-import MessageRequest from "./components/MessageRequest";
+import ChatModule from "../components/ChatModule";
+import MessageRequest from "../components/MessageRequest";
 
 // Guards
-import AuthRoute from "./guards/AuthRoute";
+import AuthRoute from "../guards/AuthRoute";
 
 function AppRoutes() {
   return (
