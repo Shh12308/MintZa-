@@ -107,7 +107,6 @@ const ChatContextMenu = ({ chat, onClose, position, onPin, onMute, onPrivacy, on
             onClick={() => handleAction(() => onPrivacy(chat.id, 'show'))}
             className="w-full flex flex-col items-start px-4 py-3 hover:bg-white/5 transition-colors"
           >
-            <span className="text-sm text-white">Instagram Style</span>
             <span className="text-xs text-gray-500">Show message preview</span>
           </button>
           
@@ -115,7 +114,6 @@ const ChatContextMenu = ({ chat, onClose, position, onPin, onMute, onPrivacy, on
             onClick={() => handleAction(() => onPrivacy(chat.id, 'hide'))}
             className="w-full flex flex-col items-start px-4 py-3 hover:bg-white/5 transition-colors"
           >
-            <span className="text-sm text-white">Snapchat Style</span>
             <span className="text-xs text-gray-500">Hide message (New Snap)</span>
           </button>
         </div>
@@ -294,7 +292,7 @@ export default function MessageApp() {
               </div>
             </div>
             
-            {/* Search Bar (Instagram Style) */}
+            {/* Search Bar  */}
             <div className="mb-2">
                <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
@@ -310,7 +308,7 @@ export default function MessageApp() {
             
             {/* Message Requests Link */}
             <button 
-              onClick={() => navigate('/message-requests')}
+              onClick={() => navigate('/messagerequests')}
               className="w-full flex items-center justify-between bg-[#1e1e1e] p-3 rounded-2xl mb-3 hover:bg-[#252525] transition-colors border border-white/5"
             >
               <div className="flex items-center gap-3">
