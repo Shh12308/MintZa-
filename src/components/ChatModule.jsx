@@ -6,7 +6,9 @@ import {
   ChevronRight, Info, Film, Gif, Trash2, LogOut
 } from "lucide-react";
 import EmojiPicker from "emoji-picker-react";
-// Ensure these are installed: agora-rtc-sdk-ng, mic-recorder-to-mp3
+
+// Placeholder avatar constant
+const PLACEHOLDER_AVATAR = "https://via.placeholder.com/50";
 
 export default function ChatModule({ chat, active, onOpen, onClose, onStartCall, currentUser, backendUrl }) {
   const navigate = useNavigate();
@@ -18,44 +20,44 @@ export default function ChatModule({ chat, active, onOpen, onClose, onStartCall,
   const messagesEndRef = useRef(null);
 
   // --- State ---
-  const [messages, setMessages] = useState(chat?.messages ?? []);
+  const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState("");
   const [showEmoji, setShowEmoji] = useState(false);
   const [showMediaModal, setShowMediaModal] = useState(false);
-  const [mediaTab, setMediaTab] = useState("gallery"); // gallery, camera, gif
+  const [mediaTab, setMediaTab] = useState("gallery");
   const [showChatInfo, setShowChatInfo] = useState(false);
-  
-  // Recording States
   const [isRecordingAudio, setIsRecordingAudio] = useState(false);
   const [isRecordingVideo, setIsRecordingVideo] = useState(false);
   const [recordingDuration, setRecordingDuration] = useState(0);
-  const [capturedImage, setCapturedImage] = useState(null); // For camera preview
+  const [capturedImage, setCapturedImage] = useState(null);
   const [recordedVideoBlob, setRecordedVideoBlob] = useState(null);
 
-  if (!chat) {
-  return (
-    <div className="text-white p-4">
-      Loading chat...
-    </div>
-  );
-}
+  // --- EARLY RETURN BEFORE ANY HOOKS THAT USE CHAT ---
+  // Note: React hooks must be called unconditionally, so we handle undefined inside hooks
   
   // --- SAFETY & AGE LOGIC ---
   const isUserAdult = useMemo(() => {
-    if (!currentUser?.dob) return true; // Default to adult if unknown
+    if (!currentUser?.dob) return true;
     const age = new Date().getFullYear() - new Date(currentUser.dob).getFullYear();
     return age >= 18;
-  }, [currentUser]);
+  }, [currentUser?.dob]);
 
-const isChatRestricted = useMemo(() => {
-  if (!chat) return false;
+  const isChatRestricted = useMemo(() => {
+    if (!chat) return false;
+    if (chat?.type === 'group') {
+      return chat?.hasMixedAges ?? false;
+    }
+    return isUserAdult !== (chat?.remoteUserIsAdult ?? true);
+  }, [chat, isUserAdult]);
 
-  if (chat.type === 'group') {
-    return chat.hasMixedAges;
-  }
-
-  return isUserAdult !== chat.remoteUserIsAdult;
-}, [chat, isUserAdult]);
+  // Sync messages when chat changes
+  useEffect(() => {
+    if (chat?.messages) {
+      setMessages(chat.messages);
+    } else {
+      setMessages([]);
+    }
+  }, [chat?.messages, chat?.id]);
 
   // --- Effects ---
   useEffect(() => {
@@ -70,19 +72,36 @@ const isChatRestricted = useMemo(() => {
     return () => clearInterval(interval);
   }, [isRecordingVideo]);
 
+  // --- NULL CHECK FOR ENTIRE COMPONENT ---
+  if (!chat) {
+    return (
+      <div className="text-white p-4">Loading chat...</div>
+    );
+  }
+
+  // --- Helper: Safe avatar access ---
+  const getAvatar = (source) => {
+    if (!source) return PLACEHOLDER_AVATAR;
+    return source;
+  };
+
   // --- Helper: Moderation ---
   const moderateText = (text) => {
+    if (!text) return "";
     if (isChatRestricted) {
-      const badWords = ["badword", "hate", "violence"]; // Replace with real list/API
+      const badWords = ["badword", "hate", "violence"];
       return badWords.reduce((acc, word) => acc.replaceAll(word, "***"), text);
     }
     return text;
   };
 
-  // --- Camera & Media Logic (Snapchat Style) ---
+  // --- Camera & Media Logic ---
   const startCamera = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        video: { facingMode: "environment" }, 
+        audio: true 
+      });
       streamRef.current = stream;
       if (videoRef.current) videoRef.current.srcObject = stream;
       setMediaTab("camera");
@@ -96,17 +115,17 @@ const isChatRestricted = useMemo(() => {
   const stopCamera = () => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
     }
   };
 
   const handleCameraPressStart = () => {
     if (isChatRestricted) return alert("Media sharing is restricted for this chat.");
-    
     longPressTimer.current = setTimeout(() => {
       setIsRecordingVideo(true);
       setRecordingDuration(0);
       startRecordingVideo();
-    }, 300); // 300ms hold to start video
+    }, 300);
   };
 
   const handleCameraPressEnd = () => {
@@ -114,7 +133,6 @@ const isChatRestricted = useMemo(() => {
     if (isRecordingVideo) {
       stopRecordingVideo();
     } else {
-      // It was a tap, take photo
       takePhoto();
     }
   };
@@ -137,7 +155,7 @@ const isChatRestricted = useMemo(() => {
       const blob = new Blob(chunks, { type: "video/mp4" });
       setRecordedVideoBlob(blob);
       setIsRecordingVideo(false);
-      stopCamera(); // Stop stream after recording
+      stopCamera();
     };
     mediaRecorderRef.current.start();
   };
@@ -149,12 +167,13 @@ const isChatRestricted = useMemo(() => {
   };
 
   const handleFileUpload = (e) => {
-    if (isChatRestricted && (e.target.files[0].type.startsWith('image') || e.target.files[0].type.startsWith('video'))) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (isChatRestricted && (file.type.startsWith('image') || file.type.startsWith('video'))) {
       alert("Media sharing is restricted for this chat.");
       return;
     }
-    // Handle file upload logic here
-    console.log("File selected:", e.target.files[0]);
+    console.log("File selected:", file);
   };
 
   // --- Sending Logic ---
@@ -162,8 +181,6 @@ const isChatRestricted = useMemo(() => {
     if (!content && type === 'text') return;
     
     const payload = { type, content };
-    
-    // Optimistic UI
     const tempMsg = {
       id: Date.now(),
       fromSelf: true,
@@ -176,17 +193,20 @@ const isChatRestricted = useMemo(() => {
     try {
       await fetch(`${backendUrl}/chats/${chat.id}/messages`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${localStorage.getItem('token')}` },
+        headers: { 
+          "Content-Type": "application/json", 
+          "Authorization": `Bearer ${localStorage.getItem('token')}` 
+        },
         body: JSON.stringify(payload),
       });
     } catch (e) {
       console.error("Send failed", e);
     }
     
-    // Reset states
     setCapturedImage(null);
     setRecordedVideoBlob(null);
     setShowMediaModal(false);
+    setNewMessage("");
   };
 
   const handleInitiateCall = (type) => {
@@ -194,38 +214,45 @@ const isChatRestricted = useMemo(() => {
       alert("Calls are restricted between minors and adults for safety.");
       return;
     }
-    // Pass necessary data to the parent CallModal
+    const remoteUser = chat.type === 'dm' && chat.participants?.[0] ? chat.participants[0] : null;
     onStartCall({
       chatId: chat.id,
-      type, // 'audio' or 'video'
-      remoteUser: chat.type === 'dm' ? chat.participants[0] : null
+      type,
+      remoteUser
     });
   };
 
   const handleNavigateProfile = (userId) => {
+    if (!userId) return;
     navigate(`/viewprofile/${userId}`);
-    onClose(); // Close chat modal to view profile
+    onClose();
   };
 
-  // --- Render ---
+  // --- Render: Inactive Chat Preview ---
   if (!active) {
     return (
       <div onClick={onOpen} className="bg-gray-800 p-4 rounded-xl mb-2 flex items-center gap-3 cursor-pointer hover:bg-gray-700 transition">
-        <img src={chat.avatar || "https://via.placeholder.com/50"} className="w-12 h-12 rounded-full" />
+        <img 
+          src={getAvatar(chat.avatar)} 
+          className="w-12 h-12 rounded-full" 
+          alt={chat.name || "Chat"} 
+        />
         <div>
-          <h3 className="font-bold text-white">{chat.name}</h3>
-          <p className="text-xs text-gray-400 truncate w-48">{chat.lastMessage || "Tap to open chat"}</p>
+          <h3 className="font-bold text-white">{chat.name || "Unknown Chat"}</h3>
+          <p className="text-xs text-gray-400 truncate w-48">
+            {chat.lastMessage || "Tap to open chat"}
+          </p>
         </div>
       </div>
     );
   }
 
+  // --- Render: Active Chat ---
   return (
     <div className="fixed inset-0 bg-gray-950 z-50 flex flex-col font-sans">
       
       {/* --- HEADER --- */}
       <header className="h-16 bg-gray-900/90 backdrop-blur-md border-b border-white/10 flex items-center justify-between px-4 shrink-0">
-        {/* Left: Close + Profile */}
         <div className="flex items-center gap-3">
           <button onClick={onClose} className="p-2 -ml-2 text-gray-400 hover:text-white rounded-full hover:bg-white/10">
             <X size={24} />
@@ -237,13 +264,14 @@ const isChatRestricted = useMemo(() => {
           >
             <div className="relative">
               <img 
-                src={chat.avatar || "https://via.placeholder.com/50"} 
+                src={getAvatar(chat.avatar)} 
                 className="w-9 h-9 rounded-full object-cover border border-white/20" 
+                alt={chat.name || "User"} 
               />
               <span className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-gray-900 ${chat.isOnline ? 'bg-green-500' : 'bg-gray-500'}`} />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-white leading-tight">{chat.name}</h2>
+              <h2 className="text-sm font-bold text-white leading-tight">{chat.name || "Unknown"}</h2>
               <p className="text-[10px] text-gray-400">
                 {chat.isOnline ? 'Active now' : 'Last seen recently'}
                 {isChatRestricted && <span className="ml-1 text-yellow-500">• Restricted Mode</span>}
@@ -252,7 +280,6 @@ const isChatRestricted = useMemo(() => {
           </div>
         </div>
 
-        {/* Middle: Info Button */}
         <button 
           onClick={() => setShowChatInfo(true)}
           className="p-2 text-gray-400 hover:text-white hover:bg-white/10 rounded-full transition"
@@ -260,7 +287,6 @@ const isChatRestricted = useMemo(() => {
           <Info size={20} />
         </button>
 
-        {/* Right: Calls */}
         <div className="flex items-center gap-2">
           <button 
             onClick={() => handleInitiateCall('audio')}
@@ -281,8 +307,13 @@ const isChatRestricted = useMemo(() => {
 
       {/* --- MESSAGES AREA --- */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-950 scroll-smooth">
+        {messages.length === 0 && (
+          <div className="flex items-center justify-center h-full text-gray-500 text-sm">
+            No messages yet. Say hello!
+          </div>
+        )}
         {messages.map((msg, idx) => (
-          <div key={idx} className={`flex ${msg.fromSelf ? 'justify-end' : 'justify-start'}`}>
+          <div key={msg.id || idx} className={`flex ${msg.fromSelf ? 'justify-end' : 'justify-start'}`}>
             <div className={`max-w-[75%] p-3 rounded-2xl ${
               msg.fromSelf 
                 ? 'bg-blue-600 text-white rounded-br-sm' 
@@ -295,7 +326,7 @@ const isChatRestricted = useMemo(() => {
               {msg.type === 'voice' && <audio src={msg.content} controls className="w-40" />}
               
               <span className="text-[10px] opacity-70 block text-right mt-1">
-                {new Date(msg.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                {msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : ''}
               </span>
             </div>
           </div>
@@ -305,7 +336,6 @@ const isChatRestricted = useMemo(() => {
 
       {/* --- INPUT AREA --- */}
       <div className="p-3 bg-gray-900 border-t border-white/10 pb-safe">
-        {/* Emoji Picker */}
         {showEmoji && (
           <div className="absolute bottom-20 left-4 z-50">
             <EmojiPicker onEmojiClick={(e) => setNewMessage(prev => prev + e.emoji)} />
@@ -313,7 +343,6 @@ const isChatRestricted = useMemo(() => {
         )}
 
         <div className="flex items-end gap-2">
-          {/* Camera Button (Snapchat Logic) */}
           <button 
             disabled={isChatRestricted}
             onMouseDown={handleCameraPressStart}
@@ -327,7 +356,6 @@ const isChatRestricted = useMemo(() => {
             <Camera size={24} />
           </button>
 
-          {/* Gallery / GIF Button */}
           <button 
             onClick={() => { setShowMediaModal(true); setMediaTab('gallery'); }}
             className="p-3 rounded-full text-gray-400 bg-gray-800 hover:text-blue-400 shrink-0 transition"
@@ -335,12 +363,12 @@ const isChatRestricted = useMemo(() => {
             <ImageIcon size={24} />
           </button>
 
-          {/* Text Input */}
           <div className="flex-1 bg-gray-800 rounded-2xl flex items-center px-4 py-2">
             <input
               type="text"
               value={newMessage}
               onChange={(e) => setNewMessage(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && sendMessage('text', newMessage)}
               placeholder={isChatRestricted ? "Restricted chat..." : "Message..."}
               className="bg-transparent w-full text-white text-sm focus:outline-none"
             />
@@ -349,26 +377,24 @@ const isChatRestricted = useMemo(() => {
             </button>
           </div>
 
-          {/* Mic Button (Voice Note) */}
           <button 
             disabled={isChatRestricted}
             className={`p-3 rounded-full ${isChatRestricted ? 'text-gray-600' : 'text-pink-500 bg-gray-800'} shrink-0 transition`}
-            // Mic logic implementation similar to previous step or use library
           >
             <Mic size={24} />
           </button>
 
-          {/* Send Button */}
           <button 
             onClick={() => sendMessage('text', newMessage)}
-            className="p-3 rounded-full bg-blue-600 text-white hover:bg-blue-500 shrink-0 shadow-lg shadow-blue-600/30 transition"
+            disabled={!newMessage.trim()}
+            className="p-3 rounded-full bg-blue-600 text-white hover:bg-blue-500 shrink-0 shadow-lg shadow-blue-600/30 transition disabled:opacity-50"
           >
             <Send size={20} />
           </button>
         </div>
       </div>
 
-      {/* --- MEDIA MODAL (Gallery/Camera/GIF) --- */}
+      {/* --- MEDIA MODAL --- */}
       {showMediaModal && (
         <div className="fixed inset-0 bg-black z-[60] flex flex-col">
           <div className="h-14 bg-gray-900 flex items-center justify-between px-4 border-b border-white/10">
@@ -377,7 +403,7 @@ const isChatRestricted = useMemo(() => {
               {['gallery', 'camera', 'gif'].map(tab => (
                 <button
                   key={tab}
-                  onClick={() => { setMediaTab(tab); if(tab === 'camera') startCamera(); }}
+                  onClick={() => { setMediaTab(tab); if(tab === 'camera') startCamera(); else stopCamera(); }}
                   className={`px-4 py-1.5 rounded-md text-xs font-bold capitalize transition ${mediaTab === tab ? 'bg-blue-600 text-white' : 'text-gray-400'}`}
                 >
                   {tab}
@@ -395,19 +421,17 @@ const isChatRestricted = useMemo(() => {
               disabled={!capturedImage && !recordedVideoBlob}
               className={`text-blue-400 font-bold text-sm ${!capturedImage && !recordedVideoBlob ? 'opacity-50' : ''}`}
             >
-              Send to {chat.name}
+              Send
             </button>
           </div>
 
           <div className="flex-1 relative bg-black flex items-center justify-center overflow-hidden">
-            
-            {/* Tab: Camera */}
             {mediaTab === 'camera' && (
               <div className="relative w-full h-full flex flex-col items-center justify-center">
                 {isRecordingVideo && (
                   <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-red-600/80 text-white px-3 py-1 rounded-full text-xs flex items-center gap-2">
                     <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
-                    {recordingDuration / 1000}s
+                    {(recordingDuration / 1000).toFixed(1)}s
                   </div>
                 )}
                 
@@ -415,7 +439,7 @@ const isChatRestricted = useMemo(() => {
                   <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
                 ) : (
                   <div className="relative w-full h-full flex items-center justify-center bg-black">
-                    {capturedImage && <img src={capturedImage} className="max-w-full max-h-full" />}
+                    {capturedImage && <img src={capturedImage} className="max-w-full max-h-full" alt="Preview" />}
                     {recordedVideoBlob && <video src={URL.createObjectURL(recordedVideoBlob)} controls className="max-w-full max-h-full" />}
                     <button onClick={() => { setCapturedImage(null); setRecordedVideoBlob(null); startCamera(); }} className="absolute top-4 right-4 p-2 bg-black/50 rounded-full text-white">
                       <X size={20} />
@@ -425,27 +449,24 @@ const isChatRestricted = useMemo(() => {
               </div>
             )}
 
-            {/* Tab: Gallery */}
             {mediaTab === 'gallery' && (
               <div className="w-full p-4 grid grid-cols-3 gap-2 overflow-y-auto h-full content-start">
                 <input type="file" ref={fileInputRef} onChange={handleFileUpload} className="hidden" accept="image/*,video/*" />
-                {/* Mock Gallery Items */}
                 {[1,2,3,4,5,6].map(i => (
-                  <div key={i} onClick={() => fileInputRef.current.click()} className="aspect-square bg-gray-800 rounded-lg cursor-pointer hover:opacity-80 transition" />
+                  <div key={i} onClick={() => fileInputRef.current?.click()} className="aspect-square bg-gray-800 rounded-lg cursor-pointer hover:opacity-80 transition" />
                 ))}
               </div>
             )}
 
-            {/* Tab: GIF */}
             {mediaTab === 'gif' && (
               <div className="w-full p-4 grid grid-cols-2 gap-2 overflow-y-auto h-full content-start">
-                 {/* Mock GIFs */}
-                 {[1,2,3,4].map(i => (
+                {[1,2,3,4].map(i => (
                   <img 
                     key={i} 
-                    src={`https://media.giphy.com/media/${i === 1 ? 'xT9IgusfDfqpQF7QAo/giphy.gif' : '3o7TKrEzvGbkm1u0W8/giphy.gif'}`} 
+                    src={`https://media.giphy.com/media/${i === 1 ? 'xT9IgusfDfqpQF7QAo' : '3o7TKrEzvGbkm1u0W8'}/giphy.gif`} 
                     className="w-full rounded-lg cursor-pointer hover:opacity-80 transition"
                     onClick={() => sendMessage('gif', `https://media.giphy.com/media/${i === 1 ? 'xT9IgusfDfqpQF7QAo' : '3o7TKrEzvGbkm1u0W8'}/giphy.gif`)}
+                    alt="GIF"
                   />
                 ))}
               </div>
@@ -463,27 +484,40 @@ const isChatRestricted = useMemo(() => {
               <button onClick={() => setShowChatInfo(false)}><X size={24} /></button>
             </div>
 
-            {/* Chat Header Info */}
             <div className="flex flex-col items-center mb-6">
-              <img src={chat.avatar} className="w-20 h-20 rounded-full mb-3" />
-              <h3 className="text-lg font-bold">{chat.name}</h3>
-              {isChatRestricted && <div className="mt-2 bg-yellow-500/20 text-yellow-500 text-xs px-2 py-1 rounded flex items-center gap-1"><ShieldAlert size={12} /> Restricted Interaction</div>}
+              <img 
+                src={getAvatar(chat.avatar)} 
+                className="w-20 h-20 rounded-full mb-3" 
+                alt={chat.name || "Chat"} 
+              />
+              <h3 className="text-lg font-bold">{chat.name || "Unknown Chat"}</h3>
+              {isChatRestricted && (
+                <div className="mt-2 bg-yellow-500/20 text-yellow-500 text-xs px-2 py-1 rounded flex items-center gap-1">
+                  <ShieldAlert size={12} /> Restricted Interaction
+                </div>
+              )}
             </div>
 
-            {/* Actions */}
             <div className="space-y-2">
-              <button className="w-full flex items-center gap-3 p-3 hover:bg-white/5 rounded-xl text-left text-red-400" onClick={() => { /* Leave Chat Logic */ }}>
+              <button className="w-full flex items-center gap-3 p-3 hover:bg-white/5 rounded-xl text-left text-red-400">
                 <LogOut size={20} /> Leave Chat
               </button>
               
-              {chat.type === 'group' && currentUser?.role === 'admin' && (
+              {chat.type === 'group' && currentUser?.role === 'admin' && Array.isArray(chat.participants) && (
                  <div className="pt-4 border-t border-white/10">
                     <h4 className="text-xs font-bold text-gray-500 uppercase mb-2">Admin Controls</h4>
-                    {chat.participants?.map(p => (
-                      <div key={p.id} className="flex items-center justify-between p-2 hover:bg-white/5 rounded-lg">
-                        <div className="flex items-center gap-2" onClick={() => handleNavigateProfile(p.id)}>
-                           <img src={p.avatar} className="w-8 h-8 rounded-full" />
-                           <span className="text-sm">{p.name}</span>
+                    {chat.participants.map((p) => (
+                      <div key={p.id || Math.random()} className="flex items-center justify-between p-2 hover:bg-white/5 rounded-lg">
+                        <div 
+                          className="flex items-center gap-2 cursor-pointer" 
+                          onClick={() => handleNavigateProfile(p.id)}
+                        >
+                           <img 
+                             src={getAvatar(p.avatar)} 
+                             className="w-8 h-8 rounded-full" 
+                             alt={p.name || "User"} 
+                           />
+                           <span className="text-sm">{p.name || "Unknown"}</span>
                         </div>
                         <button className="text-red-500 p-1 hover:bg-red-500/10 rounded-full">
                            <UserX size={16} />
@@ -496,7 +530,6 @@ const isChatRestricted = useMemo(() => {
           </div>
         </div>
       )}
-
     </div>
   );
 }
