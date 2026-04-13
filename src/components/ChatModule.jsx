@@ -18,7 +18,7 @@ export default function ChatModule({ chat, active, onOpen, onClose, onStartCall,
   const messagesEndRef = useRef(null);
 
   // --- State ---
-  const [messages, setMessages] = useState(chat.messages || []);
+  const [messages, setMessages] = useState(chat?.messages ?? []);
   const [newMessage, setNewMessage] = useState("");
   const [showEmoji, setShowEmoji] = useState(false);
   const [showMediaModal, setShowMediaModal] = useState(false);
