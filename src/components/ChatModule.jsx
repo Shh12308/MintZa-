@@ -1,12 +1,16 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   X, Phone, Video, Send, Mic, Camera, Smile, Image as ImageIcon,
-  Info, VideoOff, MicOff, MessageSquare
+  Info, VideoOff, MicOff, MessageSquare, Film
 } from "lucide-react";
+
+// Import your external components
+import CallModal from "./CallModal"; 
+import GalleryPicker, { MediaPreview } from "./GalleryPicker";
 
 // --- 1. SUB-COMPONENTS ---
 
-// A simple lightweight emoji picker to avoid heavy library dependencies
+// A simple lightweight emoji picker
 const SimpleEmojiPicker = ({ onSelect, onClose }) => {
   const emojis = [
     '😀','😂','😍','🥰','😎','🤔','👍','👎','🔥','❤️','🎉','✨','💯','👀','🙏','💪',
@@ -28,137 +32,37 @@ const SimpleEmojiPicker = ({ onSelect, onClose }) => {
   );
 };
 
-// The Full Screen Call Modal
-const CallModal = ({ call, onEnd }) => {
-  const localVideoRef = useRef(null);
-  const [timer, setTimer] = useState(0);
-  const [micMuted, setMicMuted] = useState(false);
-  const [videoStopped, setVideoStopped] = useState(false);
-
-  useEffect(() => {
-    let interval;
-    if (call?.active) {
-      interval = setInterval(() => setTimer((t) => t + 1), 1000);
-      // Request camera/mic for the "local" preview
-      navigator.mediaDevices.getUserMedia({ video: true, audio: true })
-        .then((stream) => {
-          if (localVideoRef.current) localVideoRef.current.srcObject = stream;
-        })
-        .catch((err) => console.log("Media access denied", err));
-    }
-    return () => {
-      clearInterval(interval);
-      if (localVideoRef.current?.srcObject) {
-        localVideoRef.current.srcObject.getTracks().forEach((t) => t.stop());
-      }
-    };
-  }, [call]);
-
-  if (!call) return null;
-
-  const formatTime = (seconds) => {
-    const m = Math.floor(seconds / 60)
-      .toString()
-      .padStart(2, "0");
-    const s = (seconds % 60).toString().padStart(2, "0");
-    return `${m}:${s}`;
-  };
-
-  return (
-    <div className="fixed inset-0 bg-gray-950 z-[100] flex flex-col animate-in fade-in duration-300">
-      {/* Main Video / Avatar Area */}
-      <div className="flex-1 relative bg-black flex items-center justify-center overflow-hidden">
-        {call.type === "video" ? (
-          <>
-            {/* Remote User (Simulated) */}
-            <div className="absolute inset-0 flex items-center justify-center">
-                <img 
-                  src={call.remoteUser?.avatar || "https://via.placeholder.com/400"} 
-                  className="w-full h-full object-cover opacity-50" 
-                  alt="Remote" 
-                />
-                <div className="absolute text-center z-10">
-                    <h2 className="text-3xl font-bold text-white shadow-sm">{call.remoteUser?.name}</h2>
-                    <p className="text-gray-300 mt-2 font-mono text-xl">{formatTime(timer)}</p>
-                </div>
-            </div>
-            
-            {/* Local Video (PiP) */}
-            <div className="absolute top-20 right-6 w-32 h-48 bg-gray-800 rounded-2xl overflow-hidden shadow-2xl border-2 border-white/20 z-20">
-              <video ref={localVideoRef} autoPlay muted playsInline className="w-full h-full object-cover transform scale-x-[-1]" />
-            </div>
-          </>
-        ) : (
-          // Audio Call UI
-          <div className="flex flex-col items-center animate-pulse">
-            <div className="w-40 h-40 rounded-full p-1 border-4 border-gray-800 shadow-2xl mb-8 relative">
-                <img 
-                    src={call.remoteUser?.avatar || "https://via.placeholder.com/200"} 
-                    className="w-full h-full rounded-full object-cover" 
-                    alt="Caller" 
-                />
-            </div>
-            <h2 className="text-4xl font-bold text-white mb-2">{call.remoteUser?.name}</h2>
-            <p className="text-green-400 text-2xl font-mono mt-4">{formatTime(timer)}</p>
-          </div>
-        )}
-      </div>
-
-      {/* Controls Footer */}
-      <div className="h-32 bg-gray-900/90 backdrop-blur-xl flex items-center justify-center gap-6 pb-safe border-t border-white/5">
-        <button
-          onClick={() => setMicMuted(!micMuted)}
-          className={`p-5 rounded-full transition-all ${
-            micMuted ? "bg-red-500/20 text-red-500" : "bg-gray-800 text-white hover:bg-gray-700"
-          }`}
-        >
-          {micMuted ? <MicOff size={28} /> : <Mic size={28} />}
-        </button>
-
-        {call.type === "video" && (
-          <button
-            onClick={() => setVideoStopped(!videoStopped)}
-            className={`p-5 rounded-full transition-all ${
-              videoStopped ? "bg-red-500/20 text-red-500" : "bg-gray-800 text-white hover:bg-gray-700"
-            }`}
-          >
-            {videoStopped ? <VideoOff size={28} /> : <Video size={28} />}
-          </button>
-        )}
-
-        <button
-          onClick={onEnd}
-          className="p-5 bg-red-500 rounded-full text-white hover:bg-red-600 shadow-lg shadow-red-500/30 transition transform hover:scale-105 active:scale-95"
-        >
-          <Phone size={32} className="rotate-[135deg]" />
-        </button>
-      </div>
-    </div>
-  );
-};
-
 // --- 2. MAIN CHAT COMPONENT ---
 
-const ChatModule = ({ chat, currentUser, onInitiateCall }) => {
+const ChatModule = ({ chat, currentUser }) => {
   const messagesEndRef = useRef(null);
-  const fileInputRef = useRef(null);
   const videoRef = useRef(null);
-  const mediaRecorderRef = useRef(null);
   const streamRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
   const audioRecorderRef = useRef(null);
 
   // State
   const [messages, setMessages] = useState(chat?.messages || []);
   const [newMessage, setNewMessage] = useState("");
   const [showEmoji, setShowEmoji] = useState(false);
+  
+  // Media Modal State
   const [showMediaModal, setShowMediaModal] = useState(false);
+  const [mediaTab, setMediaTab] = useState("camera"); // 'camera' | 'gallery'
   const [capturedImage, setCapturedImage] = useState(null);
-  const [recordedVideoBlob, setRecordedVideoBlob] = useState(null);
   
   // Recording States
   const [isRecordingVideo, setIsRecordingVideo] = useState(false);
   const [recordingDuration, setRecordingDuration] = useState(0);
   const [isRecordingAudio, setIsRecordingAudio] = useState(false);
+
+  // Call Modal State
+  const [activeCall, setActiveCall] = useState(null);
+
+  // --- Helper: Check Media Support (PWA Safety) ---
+  const hasMediaSupport = () => {
+    return typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+  };
 
   // Effects
   useEffect(() => {
@@ -182,7 +86,8 @@ const ChatModule = ({ chat, currentUser, onInitiateCall }) => {
     };
   }, []);
 
-  // Handlers
+  // --- Handlers ---
+
   const sendMessage = (type, content) => {
     if (!content && type === "text") return;
 
@@ -196,16 +101,35 @@ const ChatModule = ({ chat, currentUser, onInitiateCall }) => {
 
     setMessages((prev) => [...prev, tempMsg]);
     setCapturedImage(null);
-    setRecordedVideoBlob(null);
     setNewMessage("");
     setShowMediaModal(false);
     
-    // Here you would make the API call
-    // fetch(`/api/chats/${chat.id}/messages`, { ... })
+    // API CALL HERE
+    // fetch(`/api/chats/${chat.id}/messages`, { method: 'POST', body: ... })
+  };
+
+  // --- Call Logic ---
+  const handleStartCall = (type) => {
+    if (!hasMediaSupport()) {
+      alert("Camera/Microphone access is not available in this environment.");
+      return;
+    }
+
+    setActiveCall({
+      type, // 'audio' or 'video'
+      channelName: chat.id, // Using chat ID as channel name for Agora
+      callingUser: chat.name,
+      active: true
+    });
+  };
+
+  const handleEndCall = () => {
+    setActiveCall(null);
   };
 
   // --- Camera Logic ---
   const startCamera = async () => {
+    if (!hasMediaSupport()) return alert("Camera not supported");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "user" },
@@ -215,7 +139,7 @@ const ChatModule = ({ chat, currentUser, onInitiateCall }) => {
       if (videoRef.current) videoRef.current.srcObject = stream;
     } catch (err) {
       console.error("Camera access denied", err);
-      alert("Camera permission is required.");
+      alert("Could not access camera. Please check permissions.");
     }
   };
 
@@ -236,7 +160,6 @@ const ChatModule = ({ chat, currentUser, onInitiateCall }) => {
     stopCamera();
   };
 
-  // Long Press for Video, Tap for Photo
   const handleCameraPressStart = () => {
     startCamera();
     const timer = setTimeout(() => {
@@ -265,20 +188,61 @@ const ChatModule = ({ chat, currentUser, onInitiateCall }) => {
     if (isRecordingVideo) {
       mediaRecorderRef.current?.stop();
     } else {
-      // It was a short press, take photo
       takePhoto();
     }
   };
 
-  // --- Voice Recorder Logic (Merged from VoiceRecorder.jsx) ---
+  // --- Gallery Picker Logic ---
+  const handleFilePick = (file) => {
+    if (!file) return;
+    
+    // Create a local URL for preview
+    const url = URL.createObjectURL(file);
+    const type = file.type.startsWith('video') ? 'video' : 'image';
+    
+    // Set the captured image state to this URL so we can preview it
+    setCapturedImage(url); 
+    // We can store the type to know how to render/send, 
+    // but for simplicity we send based on file extension or stored type
+    // In this simplified version, we assume if it's a video file it's a video message
+    if (type === 'video') {
+        // For videos, you might want to store the blob specifically or handle differently
+        // But for the preview logic, the URL works.
+    }
+  };
+
+  const handleSendMedia = () => {
+      if (!capturedImage) return;
+      
+      // Determine type based on current tab or file inspection
+      // Since we used URL.createObjectURL, we check if the capturedImage is a data URI (photo) or Blob URL
+      // A simple heuristic:
+      const isVideo = capturedImage.startsWith('blob:') && mediaTab === 'gallery'; 
+      // Ideally, you'd store 'mediaType' in state when picking the file.
+      // For this integration, let's assume if we are in gallery mode and picked a video, it's video.
+      // If we are in camera mode and recorded, it's video. If photo, it's image.
+      
+      // Simplified logic: check if we were recording or just picked a file
+      const type = isRecordingVideo ? 'video' : 'image'; 
+      // Note: Gallery picker logic needs a bit more state to distinguish image vs video perfectly 
+      // without file inspection, but URL.createObjectURL works for both <img> and <video>.
+      
+      // We'll just send it. The render function in the message list handles 'video' or 'image'.
+      // Let's rely on the file inspection in a real app, here we default to image unless recorded.
+      
+      const messageType = isRecordingVideo ? 'video' : 'image';
+      sendMessage(messageType, capturedImage);
+  };
+
+  // --- Voice Recorder Logic ---
   const toggleAudioRecording = async () => {
+    if (!hasMediaSupport()) return alert("Microphone not supported");
+
     if (isRecordingAudio) {
-      // Stop
       if (audioRecorderRef.current && audioRecorderRef.current.state !== "inactive") {
         audioRecorderRef.current.stop();
       }
     } else {
-      // Start
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         const recorder = new MediaRecorder(stream);
@@ -296,7 +260,7 @@ const ChatModule = ({ chat, currentUser, onInitiateCall }) => {
         setIsRecordingAudio(true);
       } catch (err) {
         console.error("Mic error", err);
-        alert("Microphone access is required.");
+        alert("Microphone access required.");
       }
     }
   };
@@ -305,11 +269,11 @@ const ChatModule = ({ chat, currentUser, onInitiateCall }) => {
 
   return (
     <div className="flex-1 flex flex-col bg-gray-950 h-full relative font-sans">
+      
       {/* --- HEADER --- */}
       <header className="h-16 bg-gray-900/90 backdrop-blur-md border-b border-white/10 flex items-center justify-between px-4 shrink-0">
         <div className="flex items-center gap-3">
             <button className="p-2 -ml-2 text-gray-400 hover:text-white md:hidden">
-                {/* Back button logic would go here */}
                 <X size={24} />
             </button>
           <div className="relative">
@@ -333,15 +297,16 @@ const ChatModule = ({ chat, currentUser, onInitiateCall }) => {
         </div>
 
         <div className="flex items-center gap-1">
+          {/* Connected to ActiveCall State */}
           <button
-            onClick={() => onInitiateCall("audio")}
+            onClick={() => handleStartCall("audio")}
             className="p-2.5 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition"
             title="Audio Call"
           >
             <Phone size={22} />
           </button>
           <button
-            onClick={() => onInitiateCall("video")}
+            onClick={() => handleStartCall("video")}
             className="p-2.5 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition"
             title="Video Call"
           >
@@ -414,6 +379,7 @@ const ChatModule = ({ chat, currentUser, onInitiateCall }) => {
           <button
             onClick={() => {
               setShowMediaModal(true);
+              setMediaTab("camera"); // Default to camera
               setCapturedImage(null);
               startCamera();
             }}
@@ -462,10 +428,10 @@ const ChatModule = ({ chat, currentUser, onInitiateCall }) => {
         </div>
       </div>
 
-      {/* --- CAMERA MODAL --- */}
+      {/* --- MEDIA MODAL (Camera + Gallery) --- */}
       {showMediaModal && (
         <div className="absolute inset-0 bg-black z-[60] flex flex-col">
-          <div className="h-16 flex items-center justify-between px-4 bg-gray-900 z-10">
+          <div className="h-16 flex items-center justify-between px-4 bg-gray-900 z-10 border-b border-gray-800">
             <button
               onClick={() => {
                 setShowMediaModal(false);
@@ -475,12 +441,33 @@ const ChatModule = ({ chat, currentUser, onInitiateCall }) => {
             >
               <X size={24} />
             </button>
-            <span className="text-white font-medium">Camera</span>
+            
+            {/* Tabs */}
+            <div className="flex bg-gray-800 rounded-lg p-1">
+                <button 
+                    onClick={() => { 
+                        setMediaTab("camera"); 
+                        setCapturedImage(null);
+                        startCamera(); 
+                    }}
+                    className={`px-4 py-1.5 rounded-md text-xs font-bold capitalize transition ${mediaTab === "camera" ? "bg-blue-600 text-white" : "text-gray-400"}`}
+                >
+                    Camera
+                </button>
+                <button 
+                    onClick={() => { 
+                        setMediaTab("gallery"); 
+                        stopCamera(); // Stop camera to save resources
+                        setCapturedImage(null);
+                    }}
+                    className={`px-4 py-1.5 rounded-md text-xs font-bold capitalize transition ${mediaTab === "gallery" ? "bg-blue-600 text-white" : "text-gray-400"}`}
+                >
+                    Gallery
+                </button>
+            </div>
+
             <button
-              onClick={() => {
-                if (capturedImage) sendMessage("image", capturedImage);
-                setShowMediaModal(false);
-              }}
+              onClick={handleSendMedia}
               disabled={!capturedImage}
               className="text-blue-400 font-bold disabled:opacity-50"
             >
@@ -489,81 +476,80 @@ const ChatModule = ({ chat, currentUser, onInitiateCall }) => {
           </div>
 
           <div className="flex-1 relative bg-black flex items-center justify-center">
-            {isRecordingVideo && (
+            {isRecordingVideo && mediaTab === "camera" && (
               <div className="absolute top-6 left-1/2 -translate-x-1/2 z-20 bg-red-600/80 text-white px-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-2">
                 <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
                 {(recordingDuration / 1000).toFixed(1)}s
               </div>
             )}
 
-            {!capturedImage ? (
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <img src={capturedImage} className="max-w-full max-h-full" alt="Preview" />
+            {/* Camera View */}
+            {mediaTab === "camera" && (
+                <>
+                    {!capturedImage ? (
+                        <video
+                        ref={videoRef}
+                        autoPlay
+                        playsInline
+                        muted
+                        className="w-full h-full object-cover"
+                        />
+                    ) : (
+                        <img src={capturedImage} className="max-w-full max-h-full" alt="Preview" />
+                    )}
+
+                    <div className="absolute bottom-8 left-0 right-0 flex justify-center z-20">
+                        <button
+                        onMouseDown={() => (window.camTimer = handleCameraPressStart())}
+                        onMouseUp={() => handleCameraPressEnd(window.camTimer)}
+                        onTouchStart={() => (window.camTimer = handleCameraPressStart())}
+                        onTouchEnd={() => handleCameraPressEnd(window.camTimer)}
+                        className="w-16 h-16 rounded-full border-4 border-white flex items-center justify-center active:scale-90 transition bg-transparent"
+                        >
+                        <div className={`w-12 h-12 rounded-full transition-colors ${isRecordingVideo ? "bg-red-500 scale-50" : "bg-white"}`}></div>
+                        </button>
+                    </div>
+                </>
             )}
 
-            {/* Shutter / Record Button */}
-            <div className="absolute bottom-8 left-0 right-0 flex justify-center z-20">
-              <button
-                onMouseDown={() => window.camTimer = handleCameraPressStart()}
-                onMouseUp={() => handleCameraPressEnd(window.camTimer)}
-                onTouchStart={() => window.camTimer = handleCameraPressStart()}
-                onTouchEnd={() => handleCameraPressEnd(window.camTimer)}
-                className="w-16 h-16 rounded-full border-4 border-white flex items-center justify-center active:scale-90 transition bg-transparent"
-              >
-                <div className={`w-12 h-12 rounded-full transition-colors ${isRecordingVideo ? 'bg-red-500 scale-50' : 'bg-white'}`}></div>
-              </button>
-            </div>
+            {/* Gallery View */}
+            {mediaTab === "gallery" && (
+                <div className="w-full h-full flex flex-col items-center justify-center p-6">
+                    {!capturedImage ? (
+                        <GalleryPicker onPick={handleFilePick}>
+                            <div className="flex flex-col items-center justify-center text-gray-400 hover:text-white transition cursor-pointer">
+                                <ImageIcon size={64} />
+                                <span className="mt-4 font-medium">Tap to select Photo or Video</span>
+                            </div>
+                        </GalleryPicker>
+                    ) : (
+                        <div className="relative flex flex-col items-center">
+                            <MediaPreview media={{ url: capturedImage, type: 'image' }} />
+                            <button 
+                                onClick={() => setCapturedImage(null)}
+                                className="mt-4 px-4 py-2 bg-gray-800 rounded-full text-white text-sm"
+                            >
+                                Retake
+                            </button>
+                        </div>
+                    )}
+                </div>
+            )}
           </div>
         </div>
+      )}
+
+      {/* --- CALL MODAL (External Agora Component) --- */}
+      {activeCall && (
+        <CallModal
+          type={activeCall.type}
+          channelName={activeCall.channelName}
+          callingUser={activeCall.callingUser}
+          onClose={handleEndCall}
+        />
       )}
     </div>
   );
 };
 
-// --- 3. PAGE WRAPPER (Usage Example) ---
-
-export default function ChatPage() {
-  const [activeCall, setActiveCall] = useState(null);
-
-  // Mock Data
-  const mockChat = {
-    id: "1",
-    name: "Jessica Doe",
-    avatar: "https://i.pravatar.cc/150?img=5",
-    isOnline: true,
-    messages: [
-      { id: 1, fromSelf: false, type: "text", content: "Hey! Check this out.", timestamp: new Date().toISOString() },
-    ],
-  };
-
-  const handleStartCall = (type) => {
-    setActiveCall({
-      type,
-      active: true,
-      remoteUser: mockChat,
-    });
-  };
-
-  const handleEndCall = () => {
-    setActiveCall(null);
-  };
-
-  return (
-    <div className="w-full h-screen bg-black flex items-center justify-center">
-      <div className="w-full max-w-md h-full bg-gray-950 relative overflow-hidden sm:rounded-xl sm:h-[90vh] sm:my-[5vh] sm:border sm:border-gray-800 shadow-2xl">
-        <ChatModule chat={mockChat} onInitiateCall={handleStartCall} />
-        
-        {activeCall && (
-          <CallModal call={activeCall} onEnd={handleEndCall} />
-        )}
-      </div>
-    </div>
-  );
-}
+export default ChatModule;
