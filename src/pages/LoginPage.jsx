@@ -232,11 +232,12 @@ export default function LoginPage() {
         {activeTab === "email" && (
           <form onSubmit={handleLogin} style={tabContent}>
             <input
-              name="identifier"
-              placeholder="Email or Username"
-              required
-              style={input}
-            />
+  name="identifier"
+  placeholder="Email or Username"
+  autoComplete="username"
+  required
+  style={input}
+/>
             <input
               type="password"
               name="password"
