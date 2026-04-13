@@ -37,7 +37,7 @@ import {
 } from "lucide-react";
 
 // IMPORT THE NEW COMPONENT
-import EditProfile from "./components/EditProfile"; 
+import EditProfile from "../components/EditProfile"; 
 
 const API = import.meta.env.VITE_BACKEND_URL;
 
