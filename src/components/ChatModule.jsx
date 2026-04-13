@@ -32,6 +32,14 @@ export default function ChatModule({ chat, active, onOpen, onClose, onStartCall,
   const [capturedImage, setCapturedImage] = useState(null); // For camera preview
   const [recordedVideoBlob, setRecordedVideoBlob] = useState(null);
 
+  if (!chat) {
+  return (
+    <div className="text-white p-4">
+      Loading chat...
+    </div>
+  );
+}
+  
   // --- SAFETY & AGE LOGIC ---
   const isUserAdult = useMemo(() => {
     if (!currentUser?.dob) return true; // Default to adult if unknown
