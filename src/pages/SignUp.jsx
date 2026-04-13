@@ -322,11 +322,12 @@ export default function SignUp() {
 
               {/* TURNSTILE */}
               <div className="flex justify-center py-2">
-                <Turnstile
-                  siteKey="0x4AAAAAAC8mcwppYVkNORuA"
-                  onSuccess={(token) => setCaptchaToken(token)}
-                  options={{ theme: "dark" }}
-                />
+              <Turnstile
+  siteKey="0x4AAAAAAC8mcwppYVkNORuA"
+  onSuccess={(token) => setCaptchaToken(token)}
+  onExpire={() => setCaptchaToken(null)}
+  options={{ theme: "dark" }}
+/>
               </div>
 
               <button type="submit" className={btnPrimary}>
