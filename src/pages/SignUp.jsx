@@ -5,10 +5,11 @@ export default function SignUp() {
   const API_BASE = "https://quick-production-b60d.up.railway.app";
 
   // --- STATE MANAGEMENT ---
-  const [step, setStep] = useState("options"); // options, credentials, checking, username, profile
+  const [step, setStep] = useState("options");
   const [status, setStatus] = useState("");
   const [rayId, setRayId] = useState("");
   const [captchaToken, setCaptchaToken] = useState(null);
+  const [turnstileState, setTurnstileState] = useState("loading"); // loading, ready, verifying, success, error
 
   // Form State
   const [form, setForm] = useState({
@@ -24,7 +25,7 @@ export default function SignUp() {
 
   // UI State
   const [passwordStrength, setPasswordStrength] = useState(0);
-  const [usernameStatus, setUsernameStatus] = useState("idle"); // idle, checking, available, taken
+  const [usernameStatus, setUsernameStatus] = useState("idle");
   const [suggestions, setSuggestions] = useState([]);
   const [emailValid, setEmailValid] = useState(false);
 
@@ -99,7 +100,6 @@ export default function SignUp() {
     e.preventDefault();
     setStatus("");
 
-    // Validate DOB
     const day = parseInt(form.day);
     const month = parseInt(form.month);
     const year = parseInt(form.year);
@@ -129,7 +129,6 @@ export default function SignUp() {
     if (passwordStrength < 3) return setStatus("Password is too weak.");
     if (!captchaToken) return setStatus("Please complete the verification.");
 
-    // Start Checking Overlay
     setStatus("");
     setRayId(generateRayId());
     setStep("checking");
@@ -189,40 +188,37 @@ export default function SignUp() {
     return "bg-green-500";
   };
 
-  // --- OAUTH ---
   const oauthLogin = (provider) => {
     window.location.href = `${API_BASE}/auth/${provider}`;
   };
 
   // --- RENDERERS ---
-  
-  // Common Input Style matching LoginPage
+
   const inputStyle = "w-full p-3 rounded-xl bg-[#1f2937] border border-[#374151] text-white placeholder-gray-500 outline-none focus:border-[#facc15] transition-colors";
   const btnPrimary = "w-full p-3 bg-[#facc15] text-black font-bold rounded-xl hover:bg-[#eab308] transition";
   const btnSecondary = "w-full p-3 bg-[#374151] text-white font-semibold rounded-xl hover:bg-[#4b5563] transition";
 
+  const isTurnstileActive = turnstileState === "loading" || turnstileState === "verifying";
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-black text-white p-5 relative overflow-hidden font-sans">
-      
+
       {/* FULL PAGE BACKGROUND */}
       <div className="absolute inset-0 z-0">
-        {/* Abstract Dark Tech Background Image */}
-        <img 
-          src="https://images.unsplash.com/photo-1519389950473-47ba0277781c?q=80&w=2070&auto=format&fit=crop" 
-          alt="Background" 
+        <img
+          src="https://images.unsplash.com/photo-1519389950473-47ba0277781c?q=80&w=2070&auto=format&fit=crop"
+          alt="Background"
           className="w-full h-full object-cover opacity-60"
         />
-        {/* Dark Gradient Overlay to ensure text readability */}
         <div className="absolute inset-0 bg-gradient-to-br from-black/90 via-black/70 to-black/90"></div>
       </div>
 
       {/* MAIN CARD */}
       <div className={`w-full max-w-[400px] transition-all duration-500 relative z-10 ${step === 'checking' ? 'blur-sm scale-95 opacity-50' : 'opacity-100'}`}>
-        
+
         {/* STEP 1: OPTIONS */}
         {step === "options" && (
           <div style={box} className="text-center">
-            {/* Logo matching LoginPage style */}
             <h1 style={logoStyle}>MintZa</h1>
             <p className="text-sm text-gray-400 mb-6">Join the community today</p>
 
@@ -244,13 +240,13 @@ export default function SignUp() {
               <div className="h-px bg-[#374151] flex-1"></div>
             </div>
 
-            <button 
+            <button
               onClick={handleEmailSignupClick}
               className={btnPrimary}
             >
               Sign up with email
             </button>
-            
+
             <p className="mt-6 text-xs text-gray-500">
               By signing up, you agree to our Terms and Privacy Policy.
             </p>
@@ -288,46 +284,104 @@ export default function SignUp() {
                 />
                 {form.password && (
                   <div className="h-1 w-full flex gap-1 mt-2">
-                    {[1,2,3,4].map((i) => (
+                    {[1, 2, 3, 4].map((i) => (
                       <div key={i} className={`h-1 flex-1 rounded-full transition-colors duration-300 ${passwordStrength >= i ? getStrengthColor() : "bg-gray-700"}`} />
                     ))}
                   </div>
                 )}
               </div>
 
-              {/* DOB INPUTS - Styled to match inputs */}
+              {/* DOB INPUTS */}
               <div>
                 <label className="block text-xs text-gray-400 mb-2 ml-1">Date of Birth</label>
                 <div className="flex gap-2">
                   <select name="day" value={form.day} onChange={handleChange} required className={`${inputStyle} w-1/3 appearance-none cursor-pointer`}>
                     <option value="" className="bg-[#111827]">D</option>
-                    {[...Array(31)].map((_, i) => <option key={i} value={i+1} className="bg-[#111827]">{i+1}</option>)}
+                    {[...Array(31)].map((_, i) => <option key={i} value={i + 1} className="bg-[#111827]">{i + 1}</option>)}
                   </select>
                   <select name="month" value={form.month} onChange={handleChange} required className={`${inputStyle} w-1/3 appearance-none cursor-pointer`}>
                     <option value="" className="bg-[#111827]">M</option>
-                    {[...Array(12)].map((_, i) => <option key={i} value={i+1} className="bg-[#111827]">{i+1}</option>)}
+                    {[...Array(12)].map((_, i) => <option key={i} value={i + 1} className="bg-[#111827]">{i + 1}</option>)}
                   </select>
-                  <input 
-                    name="year" 
-                    type="number" 
-                    placeholder="Year" 
-                    value={form.year} 
-                    onChange={handleChange} 
+                  <input
+                    name="year"
+                    type="number"
+                    placeholder="Year"
+                    value={form.year}
+                    onChange={handleChange}
                     min="1900" max="2024"
-                    required 
-                    className={`${inputStyle} w-1/3`} 
+                    required
+                    className={`${inputStyle} w-1/3`}
                   />
                 </div>
               </div>
 
-              {/* TURNSTILE */}
+              {/* TURNSTILE WITH OVERLAY */}
               <div className="flex justify-center py-2">
-              <Turnstile
-  siteKey="0x4AAAAAAC8mcwppYVkNORuA"
-  onSuccess={(token) => setCaptchaToken(token)}
-  onExpire={() => setCaptchaToken(null)}
-  options={{ theme: "dark" }}
-/>
+                <div className="relative inline-block">
+                  {/* Scanning Overlay */}
+                  {isTurnstileActive && (
+                    <div className="absolute inset-0 z-20 bg-[#1a1f2e] rounded-lg flex flex-col items-center justify-center gap-2 border border-[#374151] animate-fade-in" style={{ minWidth: 300, minHeight: 65 }}>
+                      <div className="flex items-center gap-2">
+                        {/* Scanning pulse ring */}
+                        <div className="relative">
+                          <div className="w-5 h-5 border-2 border-[#facc15]/60 border-t-[#facc15] rounded-full animate-spin"></div>
+                          <div className="absolute inset-0 w-5 h-5 border-2 border-transparent border-b-[#facc15]/30 rounded-full animate-spin" style={{ animationDirection: "reverse", animationDuration: "1.5s" }}></div>
+                        </div>
+                        <span className="text-sm text-gray-300 font-medium">
+                          {turnstileState === "loading" ? "Loading verification..." : "Scanning environment..."}
+                        </span>
+                      </div>
+                      {/* Animated scanning line */}
+                      <div className="w-[80%] h-0.5 bg-gray-700 rounded-full overflow-hidden">
+                        <div className="h-full bg-gradient-to-r from-transparent via-[#facc15] to-transparent rounded-full animate-scan-line"></div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Error State Overlay */}
+                  {turnstileState === "error" && (
+                    <div className="absolute inset-0 z-20 bg-[#1a1f2e] rounded-lg flex flex-col items-center justify-center gap-2 border border-red-500/30 animate-fade-in" style={{ minWidth: 300, minHeight: 65 }}>
+                      <div className="flex items-center gap-2">
+                        <span className="text-red-400 text-lg">⚠</span>
+                        <span className="text-sm text-red-400 font-medium">Verification failed</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setTurnstileState("loading")}
+                        className="text-xs text-[#facc15] hover:underline"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Success indicator (subtle check) */}
+                  {turnstileState === "success" && (
+                    <div className="absolute -top-1 -right-1 z-20 w-5 h-5 bg-green-500 rounded-full flex items-center justify-center animate-pop-up">
+                      <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                      </svg>
+                    </div>
+                  )}
+
+                  <Turnstile
+                    siteKey="0x4AAAAAAC8mcwppYVkNORuA"
+                    onSuccess={(token) => {
+                      setCaptchaToken(token);
+                      setTurnstileState("success");
+                    }}
+                    onBeforeRender={() => setTurnstileState("loading")}
+                    onAfterRender={() => setTurnstileState("ready")}
+                    onChallengeExecuting={() => setTurnstileState("verifying")}
+                    onError={() => setTurnstileState("error")}
+                    onExpire={() => {
+                      setCaptchaToken(null);
+                      setTurnstileState("ready");
+                    }}
+                    options={{ theme: "dark" }}
+                  />
+                </div>
               </div>
 
               <button type="submit" className={btnPrimary}>
@@ -345,7 +399,7 @@ export default function SignUp() {
           <div className="w-16 h-16 border-4 border-[#facc15] border-t-transparent rounded-full animate-spin mb-6"></div>
           <h2 className="text-2xl font-bold mb-2 text-white">Verifying your browser...</h2>
           <p className="text-gray-400 mb-6">Please wait while we check your device security.</p>
-          
+
           <div className="bg-[#1f2937] p-4 rounded-lg border border-[#374151] font-mono text-sm text-[#facc15]">
             <span className="text-gray-500 block text-xs mb-1">Checking ID:</span>
             {rayId}
@@ -358,7 +412,7 @@ export default function SignUp() {
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <div style={modalBox} className="relative animate-pop-up">
             <h3 className="text-xl font-bold mb-4 text-center">Choose a username</h3>
-            
+
             <div className="relative mb-4">
               <input
                 name="username"
@@ -387,7 +441,7 @@ export default function SignUp() {
               </div>
             )}
 
-            <button 
+            <button
               onClick={handleUsernameNext}
               disabled={usernameStatus !== "available"}
               className={`${btnPrimary} disabled:bg-[#374151] disabled:text-gray-500`}
@@ -408,7 +462,6 @@ export default function SignUp() {
             {status && <div className="text-center text-red-400 text-xs mb-4">{status}</div>}
 
             <form onSubmit={handleFinalSubmit} className="space-y-4">
-              {/* Avatar Upload */}
               <div className="flex flex-col items-center gap-2">
                 <div className="w-24 h-24 rounded-full bg-[#1f2937] flex items-center justify-center overflow-hidden border-2 border-dashed border-[#374151]">
                   {form.profilePic ? (
@@ -419,19 +472,18 @@ export default function SignUp() {
                 </div>
                 <label className="cursor-pointer text-sm text-[#facc15] hover:underline">
                   Upload Avatar
-                  <input type="file" className="hidden" accept="image/*" onChange={(e) => setForm({...form, profilePic: e.target.files[0]})} />
+                  <input type="file" className="hidden" accept="image/*" onChange={(e) => setForm({ ...form, profilePic: e.target.files[0] })} />
                 </label>
               </div>
 
-              {/* Cover Upload */}
               <div className="space-y-1">
-                 <label className="text-xs text-gray-400">Cover Photo (Optional)</label>
-                 <input 
-                    type="file" 
-                    className="w-full text-xs text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-[#374151] file:text-white hover:file:bg-[#4b5563]"
-                    accept="image/*"
-                    onChange={(e) => setForm({...form, coverPhoto: e.target.files[0]})}
-                 />
+                <label className="text-xs text-gray-400">Cover Photo (Optional)</label>
+                <input
+                  type="file"
+                  className="w-full text-xs text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-[#374151] file:text-white hover:file:bg-[#4b5563]"
+                  accept="image/*"
+                  onChange={(e) => setForm({ ...form, coverPhoto: e.target.files[0] })}
+                />
               </div>
 
               <button type="submit" className={btnPrimary}>
@@ -451,8 +503,13 @@ export default function SignUp() {
           from { opacity: 0; transform: scale(0.9); }
           to { opacity: 1; transform: scale(1); }
         }
-        .animate-fade-in { animation: fade-in 0.5s ease-out forwards; }
+        @keyframes scan-line {
+          0% { transform: translateX(-100%); }
+          100% { transform: translateX(200%); }
+        }
+        .animate-fade-in { animation: fade-in 0.4s ease-out forwards; }
         .animate-pop-up { animation: pop-up 0.3s ease-out forwards; }
+        .animate-scan-line { animation: scan-line 1.2s ease-in-out infinite; }
       `}</style>
     </div>
   );
