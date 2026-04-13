@@ -3,6 +3,7 @@ import Home from "pages/MintZaHome";
 import LoginPage from "pages/LoginPage";
 import SignUp from "pages/SignUp";
 import Music from "pages/Music";
+import Profile from "pages/Profile";
 import BrowsePage from "pages/BrowsePage";
 import ChatModule from "components/ChatModule";
 import Messages from "pages/Messages";
@@ -20,6 +21,7 @@ function AppRoutes() {
       <Route path="/signup" element={<SignUp />} />
       <Route path="/messages" element={<Messages />} />
       <Route path="/music" element={<Music />} />
+      <Route path="/profile" element={<Profile />} />
       <Route path="/shop" element={<BrowsePage />} />
       <Route path="/chatmodule" element={<ChatModule />} />
       <Route path="/messagerequest" element={<MessageRequest />} />
