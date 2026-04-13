@@ -323,7 +323,7 @@ export default function SignUp() {
               {/* TURNSTILE */}
               <div className="flex justify-center py-2">
                 <Turnstile
-                  siteKey="0x4AAAAAACxvfQw84rEK9JtR"
+                  siteKey="0x4AAAAAAC8mcwppYVkNORuA"
                   onSuccess={(token) => setCaptchaToken(token)}
                   options={{ theme: "dark" }}
                 />
