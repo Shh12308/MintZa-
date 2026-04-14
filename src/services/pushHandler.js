@@ -7,7 +7,7 @@ export const setCallNavigator = (fn) => {
   navigateToCall = fn;
 };
 
-export const initPushHandler = async () => {
+export const pushHandler = async () => {
   if (!PushNotifications) {
     console.log("Running in PWA mode - push disabled");
     return;
