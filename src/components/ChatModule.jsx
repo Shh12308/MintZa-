@@ -74,6 +74,16 @@ const PollCreator = ({ onSend, onClose, groupId }) => {
     setOptions(newOpts);
   };
 
+  const handleStartCall = () => {
+  console.log("Call started");
+  // your call start logic here
+};
+
+const handleEndCall = () => {
+  console.log("Call ended");
+  // your call end logic here
+};
+
   const addOption = () => {
     if (options.length < 10) setOptions([...options, ""]);
   };
