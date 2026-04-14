@@ -47,7 +47,15 @@ const STORY_REACTIONS = ["❤️", "😂", "😮", "🔥", "👏"];
 export default function ProfilePage() {
   const { username } = useParams();
   const navigate = useNavigate();
-  const { currentUser, accounts, switchAccount, addAccount, logout } = useContext(UserContext);
+  const userContext = useContext(UserContext) || {};
+
+const {
+  currentUser,
+  accounts,
+  switchAccount,
+  addAccount,
+  logout
+} = userContext;
 
   // Profile states
   const [profile, setProfile] = useState(null);
