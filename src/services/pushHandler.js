@@ -1,37 +1,21 @@
-// pushHandler.js
-
 import { App } from '@capacitor/app';
+import { PushNotifications, CallKit } from './nativeBridge';
 
 let navigateToCall = null;
+
 export const setCallNavigator = (fn) => {
   navigateToCall = fn;
 };
 
-// helper: check if running in Capacitor native app
-const isNative = () =>
-  typeof window !== 'undefined' &&
-  window.Capacitor &&
-  window.Capacitor.isNativePlatform;
-
 export const initPushHandler = async () => {
-  // ❌ If running on web, skip Capacitor entirely
-  if (!isNative()) {
-    console.log('Push disabled (web environment)');
+  if (!PushNotifications) {
+    console.log("Running in PWA mode - push disabled");
     return;
   }
 
-  // 👉 dynamically import so web build does NOT crash
-  const { PushNotifications } = await import(
-    '@capacitor/push-notifications'
-  );
-
-  // Request permission
   const permission = await PushNotifications.requestPermissions();
 
-  if (permission.receive !== 'granted') {
-    console.error('Push permission not granted');
-    return;
-  }
+  if (permission.receive !== 'granted') return;
 
   await PushNotifications.register();
 
@@ -39,57 +23,29 @@ export const initPushHandler = async () => {
     console.log('Push Token:', token.value);
   });
 
-  PushNotifications.addListener('registrationError', (err) => {
-    console.error('Push registration error:', err);
-  });
-
-  PushNotifications.addListener(
-    'pushNotificationReceived',
-    async (notification) => {
-      handleIncomingCall(notification.data);
-    }
-  );
-
-  PushNotifications.addListener(
-    'pushNotificationActionPerformed',
-    async (notification) => {
-      handleIncomingCall(notification.notification.data);
-    }
-  );
-
-  App.addListener('appUrlOpen', (data) => {
-    const url = new URL(data.url);
-    const channel = url.searchParams.get('channel');
-    const caller = url.searchParams.get('caller');
-
-    if (channel && navigateToCall) {
-      navigateToCall({ channel, caller });
-    }
+  PushNotifications.addListener('pushNotificationReceived', (notification) => {
+    handleIncomingCall(notification.data);
   });
 };
 
-// 📞 CALL HANDLER
 const handleIncomingCall = async (data) => {
   if (!data || data.type !== 'incoming_call') return;
 
   const { channel, caller } = data;
 
-  console.log('Incoming call from:', caller);
+  console.log('Incoming call:', caller);
 
-  // ❌ dynamic import (prevents build crash)
-  try {
-    const CallKit = await import('capacitor-callkit');
-
-    if (CallKit?.displayIncomingCall) {
+  if (CallKit?.displayIncomingCall) {
+    try {
       await CallKit.displayIncomingCall({
         uuid: channel,
         handle: caller,
         localizedCallerName: caller,
         hasVideo: true,
       });
+    } catch (e) {
+      console.log("CallKit failed");
     }
-  } catch (err) {
-    console.warn('CallKit not available (web fallback)');
   }
 
   if (navigateToCall) {
