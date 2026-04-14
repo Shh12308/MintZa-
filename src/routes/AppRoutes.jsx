@@ -11,7 +11,7 @@ import BrowsePage from "../pages/BrowsePage";
 import Messages from "../pages/Messages";
 
 // Components
-import ChatModule from "../components/watch";
+import Watch from "../components/Watch";
 import MessageRequest from "../components/MessageRequest";
 
 // Guards
@@ -51,7 +51,7 @@ function AppRoutes() {
       <Route path="/shop" element={<BrowsePage />} />
 
       {/* Components routes (optional) */}
-      <Route path="/watch" element={<watch />} />
+      <Route path="/watch" element={<Watch />} />
       <Route path="/messagerequest" element={<MessageRequest />} />
 
       {/* fallback */}
