@@ -3,39 +3,32 @@ import React, { useEffect, useRef, useImperativeHandle, forwardRef } from "react
 import shaka from "shaka-player/dist/shaka-player.ui.js";
 import "shaka-player/dist/controls.css";
 
-/**
- * ShakaVideo
- * props:
- *  - src: string (HLS/DASH manifest)
- *  - subtitles: [{src, label, language}]
- *  - autoplay: bool
- *  - controls: bool
- *  - onPlayerReady: (api) => void  // receives { videoEl, shakaPlayer, getVariantTracks, selectVariantTrack }
- *
- * Usage:
- *  <ShakaVideo src="..." playerRef={playerRef} onPlayerReady={(api) => setApi(api)} />
- */
 const ShakaVideo = forwardRef(function ShakaVideo(
   { src, subtitles = [], autoplay = true, controls = true, onPlayerReady = () => {} },
   forwardedRef
 ) {
+  // We use a container ref so the parent can query inside it (e.g. querySelector('video'))
+  const containerRef = useRef(null);
   const videoRef = useRef(null);
   const playerRef = useRef(null);
 
-  // Expose the underlying video element as ref.current
-  useImperativeHandle(forwardedRef, () => videoRef.current, []);
+  // Expose the container div to the parent.
+  // This fixes the parent's: videoElRef.current?.querySelector('video')
+  useImperativeHandle(forwardedRef, () => containerRef.current, []);
 
+  // 1. Initialize Player (Run only once)
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
 
-    // polyfill for browsers if necessary
     shaka.polyfill.installAll();
 
     const player = new shaka.Player(video);
     playerRef.current = player;
 
     player.addEventListener("error", (e) => {
+      // Ignore errors caused by unmounting/loading a new src quickly
+      if (e.detail.code === shaka.util.Error.Code.LOAD_INTERRUPTED) return;
       console.error("Shaka error", e.detail);
     });
 
@@ -53,78 +46,50 @@ const ShakaVideo = forwardRef(function ShakaVideo(
       load: (manifest) => player.load(manifest),
     };
 
-    // Call the ready callback with helpers
     onPlayerReady(api);
 
-    // Load the src
-    if (src) {
-      player.load(src).catch((err) => console.error("Shaka load error:", err));
-    }
-
-    // Add text tracks via native API (also Shaka supports textTracks ingestion)
-    // We'll attach native <track> elements so textTracks are available on videoEl
-    const createdTracks = [];
-    subtitles.forEach((sub) => {
-      try {
-        const t = document.createElement("track");
-        t.kind = "subtitles";
-        t.label = sub.label || sub.language || "Subtitle";
-        t.srclang = sub.language || "en";
-        t.src = sub.src;
-        t.default = false;
-        video.appendChild(t);
-        createdTracks.push(t);
-      } catch (err) { console.warn("Failed to add track", err); }
-    });
-
-    // Cleanup
     return () => {
-      try {
-        player.destroy();
-      } catch (err) {}
-      createdTracks.forEach((t) => {
-        try { video.removeChild(t); } catch {}
-      });
+      // Cleanup player on unmount
+      player.destroy();
+      playerRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // run only once on mount
+  }, [onPlayerReady]);
 
-  // React to src changes (load new manifest)
+  // 2. Handle Source Changes (Load video)
   useEffect(() => {
     const player = playerRef.current;
     if (!player || !src) return;
-    player.load(src).catch((err) => console.error("Shaka reload error:", err));
-  }, [src]);
 
-  // React to subtitle changes: add track nodes if new ones appear
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !subtitles.length) return;
-    // Remove existing non-native tracks we created previously (best-effort)
-    // Add new tracks (this is intentionally simple)
-    const existing = Array.from(video.querySelectorAll("track"));
-    const existingSrcs = new Set(existing.map((t) => t.src));
-    subtitles.forEach((sub) => {
-      if (!existingSrcs.has(sub.src)) {
-        const t = document.createElement("track");
-        t.kind = "subtitles";
-        t.label = sub.label || sub.language || "Subtitle";
-        t.srclang = sub.language || "en";
-        t.src = sub.src;
-        t.default = false;
-        video.appendChild(t);
-      }
+    // Load the source
+    player.load(src).catch((err) => {
+      // If we navigate away while loading, this error is expected. Ignore it.
+      if (err.code === shaka.util.Error.Code.LOAD_INTERRUPTED) return;
+      console.error("Shaka load error:", err);
     });
-  }, [subtitles]);
+  }, [src]); // Only depend on src
 
   return (
-    <video
-      ref={videoRef}
-      controls={controls}
-      autoPlay={autoplay}
-      playsInline
-      style={{ width: "100%", borderRadius: 8, maxHeight: "75vh" }}
-    />
+    <div ref={containerRef} style={{ width: "100%", height: "100%", position: "relative" }}>
+      <video
+        ref={videoRef}
+        controls={controls}
+        autoPlay={autoplay}
+        playsInline
+        style={{ width: "100%", height: "100%", borderRadius: 8, maxHeight: "75vh" }}
+      >
+        {/* 3. Declarative Subtitles: Let React handle the DOM nodes */}
+        {subtitles.map((sub, index) => (
+          <track
+            key={sub.src || index}
+            kind="subtitles"
+            label={sub.label || sub.language || "Subtitle"}
+            srcLang={sub.language || "en"}
+            src={sub.src}
+            default={index === 0}
+          />
+        ))}
+      </video>
+    </div>
   );
 });
 
