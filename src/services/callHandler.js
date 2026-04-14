@@ -14,6 +14,13 @@ const loadPush = async () => {
   return true;
 };
 
+const showNativeCallUI = (data) => {
+  console.log("Incoming call:", data);
+
+  // Example fallback UI
+  alert(`Incoming call from ${data?.caller || "Unknown"}`);
+};
+
 export const initPushService = async () => {
   const ok = await loadPush();
   if (!ok) return;
