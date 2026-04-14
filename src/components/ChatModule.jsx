@@ -189,7 +189,7 @@ const ChatSettingsModal = ({ chat, onClose, currentUser }) => {
   };
 
   const handleLeaveGroup = () => {
-    if (confirm("Are you sure you want to leave this group?")) {
+    if (window.confirm("Are you sure you want to leave this group?")) {
       console.log("Leaving group...");
       // Logic to remove user from group
       onClose();
@@ -198,7 +198,7 @@ const ChatSettingsModal = ({ chat, onClose, currentUser }) => {
 
   const handleBlockSelected = () => {
     if (selectedUsers.length === 0) return;
-    if (confirm(`Block ${selectedUsers.length} user(s)?`)) {
+    if (window.confirm(`Block ${selectedUsers.length} user(s)?`)) {
       console.log("Blocking users:", selectedUsers);
       // Logic to block users
       setSelectedUsers([]);
@@ -206,7 +206,7 @@ const ChatSettingsModal = ({ chat, onClose, currentUser }) => {
   };
 
   const handleDeleteChat = () => {
-    if (confirm("Delete this chat for you? This cannot be undone.")) {
+    if (window.confirm("Delete this chat for you? This cannot be undone.")) {
       console.log("Deleting chat...");
       onClose();
     }
