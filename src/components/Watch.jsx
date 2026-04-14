@@ -197,27 +197,27 @@ export default function Watch() {
   }, [currentVideo]);
 
    useEffect(() => {
-  if (!currentVideo) return;
+    if (!currentVideo) return;
 
-  const fetchReactionStatus = async () => {
-    try {
-      const res = await fetch(
-        `${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/reaction-status`,
-        { credentials: "include" }
-      );
+    const fetchReactionStatus = async () => {
+      try {
+        const res = await fetch(
+          `${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/reaction-status`,
+          { credentials: "include" }
+        );
 
-      if (res.ok) {
-        const data = await res.json();
-        setLiked(data.liked);
-        setDisliked(data.disliked);
+        if (res.ok) {
+          const data = await res.json();
+          setLiked(data.liked);
+          setDisliked(data.disliked);
+        }
+      } catch (err) {
+        console.error(err);
       }
-    } catch (err) {
-      console.error(err);
-    }
-  };
+    };
 
-  fetchReactionStatus();
-}, [currentVideo]);
+    fetchReactionStatus();
+  }, [currentVideo]);
 
   // Global Keyboard Shortcuts
   useEffect(() => {
@@ -225,6 +225,7 @@ export default function Watch() {
       // Ignore if typing in input
       if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
 
+      // videoElRef.current points to the container div from ShakaVideo
       const video = videoElRef.current?.querySelector('video');
       if (!video) return;
 
@@ -498,12 +499,18 @@ const handleDislike = async () => {
               </div>
             </div>
 
+            {/* 
+               FIX: 
+               1. Added 'key={currentVideo?.id}' to force remount on video change.
+               2. Changed 'playerRef' to 'ref' because ShakaVideo uses forwardRef.
+            */}
             <ShakaVideo
-              playerRef={videoElRef}
+              key={currentVideo?.id}
+              ref={videoElRef}
               src={getVideoSrc()}
               subtitles={currentVideo.subtitles || []}
               autoplay
-              controls // Native controls for base functionality, can be swapped for custom
+              controls 
             />
 
             {/* Custom Top Controls (for features not in native) */}
