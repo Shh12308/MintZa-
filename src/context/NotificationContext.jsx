@@ -16,4 +16,4 @@ export const NotificationProvider = ({ children }) => {
   );
 };
 
-export const useNotification = () => useContext(NotificationContext);
+export const useNotifications = () => useContext(NotificationContext);
