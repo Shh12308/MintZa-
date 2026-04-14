@@ -9,39 +9,27 @@ export const MediaPreview = ({ file }) => {
     const objectUrl = URL.createObjectURL(file);
     setUrl(objectUrl);
 
-    return () => {
-      URL.revokeObjectURL(objectUrl);
-    };
+    return () => URL.revokeObjectURL(objectUrl);
   }, [file]);
 
-  if (!file) return null;
+  if (!file || !url) return null;
 
-  const isImage = file.type?.startsWith("image");
-  const isVideo = file.type?.startsWith("video");
-
-  if (!url) {
-    return (
-      <div className="w-full h-40 bg-gray-800 animate-pulse rounded" />
-    );
-  }
-
-  if (isImage) {
+  if (file.type.startsWith("image")) {
     return (
       <img
         src={url}
-        alt="preview"
-        className="max-w-full rounded object-cover"
+        className="max-w-full max-h-full rounded-xl object-cover"
       />
     );
   }
 
-  if (isVideo) {
+  if (file.type.startsWith("video")) {
     return (
       <video
         src={url}
         controls
         playsInline
-        className="max-w-full rounded object-cover"
+        className="max-w-full max-h-full rounded-xl object-cover"
       />
     );
   }
