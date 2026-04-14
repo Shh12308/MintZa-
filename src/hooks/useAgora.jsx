@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import AgoraRTC from 'agora-rtc-sdk-ng';
+import { useState, useRef } from "react";
 
 export const useAgora = () => {
   const clientRef = useRef(null);
   const localTracksRef = useRef({ video: null, audio: null });
+  const [localTracks, setLocalTracks] = useState([]);
+  const localTrackRef = useRef(null);
   const [isJoined, setIsJoined] = useState(false);
   const [connectionState, setConnectionState] = useState('DISCONNECTED'); // DISCONNECTED, CONNECTING, CONNECTED, FAILED
 
