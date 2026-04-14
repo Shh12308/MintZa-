@@ -18,6 +18,7 @@ import {
   Link as LinkIcon,
   Copy,
   UserMinus,
+  EyePff,
   UserPlus,
   MessageSquare,
   Grid,
