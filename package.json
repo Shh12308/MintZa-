@@ -3,7 +3,7 @@
   "version": "1.0.1",
   "private": true,
   "engines": {
-    "node": "20.x",
+    "node": ">=20",
     "npm": ">=10"
   },
   "dependencies": {
@@ -15,20 +15,19 @@
     "zod": "^4.3.6",
     "react-icons": "^5.5.0",
     "@mui/icons-material": "^5.15.0",
-    "framer-motion": "^11.0.0",
     "@mui/material": "^5.15.0",
-    "@capacitor/core": "^6.0.0",
-"@emotion/react": "^11.11.0",
-"@emotion/styled": "^11.11.0",
+    "@emotion/react": "^11.11.0",
+    "@emotion/styled": "^11.11.0",
+    "framer-motion": "^11.0.0",
     "jwt-decode": "^3.1.2",
     "@heroicons/react": "^2.0.18",
     "agora-rtc-sdk-ng": "^4.0.0",
     "react": "^18.2.0",
-    "lucide-react": "^0.344.0",
     "react-dom": "^18.2.0",
+    "lucide-react": "^0.344.0",
     "react-dnd": "^16.0.1",
-    "@ffmpeg/ffmpeg": "^0.11.6",
     "react-dnd-html5-backend": "^16.0.1",
+    "@ffmpeg/ffmpeg": "^0.11.6",
     "react-onesignal": "^3.2.2",
     "react-router-dom": "^6.15.0",
     "react-scripts": "5.0.1",
@@ -43,7 +42,10 @@
     "@fortawesome/free-brands-svg-icons": "^6.5.0",
     "chart.js": "^4.4.0",
     "react-chartjs-2": "^5.2.0",
-    "wavesurfer.js": "^7.8.0"
+    "wavesurfer.js": "^7.8.0",
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/push-notifications": "^6.0.0"
   },
   "devDependencies": {
     "eslint-plugin-react-hooks": "^4.6.0"
