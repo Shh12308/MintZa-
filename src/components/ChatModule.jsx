@@ -545,32 +545,22 @@ const ChatModule = ({ chat, currentUser }) => {
                 </>
             )}
 
-            {/* Gallery View */}
-            {mediaTab === "gallery" && (
-                <div className="w-full h-full flex flex-col items-center justify-center p-6">
-                    {!capturedImage ? (
-                        <GalleryPicker onPick={handleFilePick}>
-                            <div className="flex flex-col items-center justify-center text-gray-400 hover:text-white transition cursor-pointer">
-                                <ImageIcon size={64} />
-                                <span className="mt-4 font-medium">Tap to select Photo or Video</span>
-                            </div>
-                        </GalleryPicker>
-                    ) : (
-                        <div className="relative flex flex-col items-center">
-                            <MediaPreview media={{ url: capturedImage, type: 'image' }} />
-                            <button 
-                                onClick={() => setCapturedImage(null)}
-                                className="mt-4 px-4 py-2 bg-gray-800 rounded-full text-white text-sm"
-                            >
-                                Retake
-                            </button>
-                        </div>
-                    )}
-                </div>
-            )}
-          </div>
-        </div>
-      )}
+ <input
+  type="file"
+  accept="image/*,video/*"
+  onChange={(e) => handleFilePick(e.target.files[0])}
+  className="hidden"
+  id="media-picker"
+/>
+
+<label htmlFor="media-picker">
+  <div className="flex flex-col items-center justify-center text-gray-400 hover:text-white transition cursor-pointer">
+    <ImageIcon size={64} />
+    <span className="mt-4 font-medium">
+      Tap to select Photo or Video
+    </span>
+  </div>
+</label>
 
       {/* --- CALL MODAL (External Agora Component) --- */}
       {activeCall && (
