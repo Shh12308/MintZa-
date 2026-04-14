@@ -7,6 +7,7 @@ import {
 // Import your external components
 import CallModal from "./CallModal"; 
 import GalleryPicker, { MediaPreview } from "./GalleryPicker";
+import GifPicker from "./GifPicker"; // <--- IMPORT GIF PICKER
 
 // --- 1. SUB-COMPONENTS ---
 
@@ -45,6 +46,9 @@ const ChatModule = ({ chat, currentUser }) => {
   const [messages, setMessages] = useState(chat?.messages || []);
   const [newMessage, setNewMessage] = useState("");
   const [showEmoji, setShowEmoji] = useState(false);
+  
+  // GIF Picker State
+  const [showGifPicker, setShowGifPicker] = useState(false); // <--- NEW STATE
   
   // Media Modal State
   const [showMediaModal, setShowMediaModal] = useState(false);
@@ -103,9 +107,19 @@ const ChatModule = ({ chat, currentUser }) => {
     setCapturedImage(null);
     setNewMessage("");
     setShowMediaModal(false);
+    setShowGifPicker(false); // Close GIF picker on send
     
     // API CALL HERE
     // fetch(`/api/chats/${chat.id}/messages`, { method: 'POST', body: ... })
+  };
+
+  // --- GIF Handler ---
+  const handleGifSelect = (gif) => {
+    // Extract the URL from the Tenor GIF object
+    const url = gif.media && gif.media[0] && (gif.media[0].tinygif?.url || gif.media[0].gif?.url) || gif.url;
+    if (url) {
+      sendMessage("gif", url);
+    }
   };
 
   // --- Call Logic ---
@@ -341,7 +355,8 @@ const ChatModule = ({ chat, currentUser }) => {
               {msg.type === "text" && (
                 <p className="text-sm leading-relaxed break-words">{msg.content}</p>
               )}
-              {msg.type === "image" && (
+              {/* Added 'gif' type check here alongside image */}
+              {(msg.type === "image" || msg.type === "gif") && (
                 <img src={msg.content} className="rounded-lg max-w-full" alt="sent" />
               )}
               {msg.type === "video" && (
@@ -397,6 +412,16 @@ const ChatModule = ({ chat, currentUser }) => {
               placeholder="Message..."
               className="bg-transparent w-full text-white text-sm focus:outline-none placeholder-gray-500"
             />
+            
+            {/* GIF Button */}
+            <button
+              onClick={() => setShowGifPicker(true)}
+              className="text-gray-400 hover:text-purple-400 ml-2 transition"
+              title="Choose GIF"
+            >
+              <Film size={20} />
+            </button>
+
             <button
               onClick={() => setShowEmoji(!showEmoji)}
               className="text-gray-400 hover:text-yellow-400 ml-2"
@@ -427,6 +452,14 @@ const ChatModule = ({ chat, currentUser }) => {
           </button>
         </div>
       </div>
+
+      {/* --- GIF PICKER MODAL --- */}
+      {showGifPicker && (
+        <GifPicker 
+          onSelect={handleGifSelect} 
+          onClose={() => setShowGifPicker(false)} 
+        />
+      )}
 
       {/* --- MEDIA MODAL (Camera + Gallery) --- */}
       {showMediaModal && (
