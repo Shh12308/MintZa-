@@ -6,7 +6,7 @@ import {
 
 // Import your external components
 import CallModal from "./CallModal"; 
-import GalleryPicker, { MediaPreview } from "./GalleryPicker";
+import { MediaPreview } from "./GalleryPicker";
 import GifPicker from "./GifPicker"; // <--- IMPORT GIF PICKER
 
 // --- 1. SUB-COMPONENTS ---
