@@ -1,9 +1,9 @@
-let PushNotifications;
+import { Capacitor } from '@capacitor/core';
 
-const isNative = () =>
-  typeof window !== 'undefined' &&
-  window.Capacitor &&
-  window.Capacitor.isNativePlatform;
+let PushNotifications = null;
+let initialized = false;
+
+const isNative = () => Capacitor.isNativePlatform();
 
 const loadPush = async () => {
   if (!isNative()) return false;
@@ -16,21 +16,21 @@ const loadPush = async () => {
 
 const showNativeCallUI = (data) => {
   console.log("Incoming call:", data);
-
-  // Example fallback UI
   alert(`Incoming call from ${data?.caller || "Unknown"}`);
 };
 
 export const initPushService = async () => {
+  if (initialized) return; // prevent duplicate listeners
+  initialized = true;
+
   const ok = await loadPush();
   if (!ok) return;
 
-  PushNotifications.addListener(
-    'pushNotificationReceived',
-    (notification) => {
-      if (notification.data?.type === 'incoming_call') {
-        showNativeCallUI(notification.data);
-      }
+  PushNotifications.addListener('pushNotificationReceived', (notification) => {
+    const data = notification?.data;
+
+    if (data?.type === 'incoming_call') {
+      showNativeCallUI(data);
     }
-  );
+  });
 };
