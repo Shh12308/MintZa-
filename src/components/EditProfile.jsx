@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Camera, X, Save, MapPin, Link as LinkIcon } from "lucide-react";
+import { Camera, X, EyeOff, Save, MapPin, Link as LinkIcon } from "lucide-react";
 
 export default function EditProfile({
   isOpen,
