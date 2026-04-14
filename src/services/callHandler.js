@@ -19,7 +19,7 @@ const showNativeCallUI = (data) => {
   alert(`Incoming call from ${data?.caller || "Unknown"}`);
 };
 
-export const initPushService = async () => {
+export const callHandler = async () => {
   if (initialized) return; // prevent duplicate listeners
   initialized = true;
 
