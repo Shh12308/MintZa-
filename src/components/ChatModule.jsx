@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 
 // Import your external components
-import { handleStartCall } from "../services/callHandlers";
+import { handleStartCall } from "../services/callHandler";
 import CallModal from "./CallModal"; 
 import { MediaPreview } from "./GalleryPicker";
 import GifPicker from "./GifPicker";
