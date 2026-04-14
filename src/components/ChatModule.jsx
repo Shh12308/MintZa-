@@ -571,7 +571,6 @@ const ChatModule = ({ chat, currentUser }) => {
           onClose={handleEndCall}
         />
       )}
-    </div>
   );
 };
 
