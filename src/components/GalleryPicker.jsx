@@ -1,30 +1,50 @@
-// src/components/GalleryPicker.jsx
-import React, { useRef } from "react";
+import { useEffect, useState } from "react";
 
-/**
- * Gallery picker that opens native file input; supports images & videos.
- * Returns File object(s) to onPick callback.
- *
- * Use accept param to control type: "image/*,video/*"
- */
+export const MediaPreview = ({ file }) => {
+  const [url, setUrl] = useState(null);
 
-export default function GalleryPicker({ multiple = false, accept = "image/*,video/*", onPick, children }) {
-  const inputRef = useRef();
+  useEffect(() => {
+    if (!file) return;
 
-  const open = () => inputRef.current && inputRef.current.click();
-  const onChange = (e) => {
-    const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-    onPick && onPick(multiple ? files : files[0]);
-    e.target.value = "";
-  };
+    const objectUrl = URL.createObjectURL(file);
+    setUrl(objectUrl);
 
-  return (
-    <>
-      <input ref={inputRef} type="file" accept={accept} multiple={multiple} onChange={onChange} className="hidden" />
-      <button onClick={open} className="px-3 py-2 bg-gray-800 rounded">
-        {children || "Open Gallery"}
-      </button>
-    </>
-  );
-}
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [file]);
+
+  if (!file) return null;
+
+  const isImage = file.type?.startsWith("image");
+  const isVideo = file.type?.startsWith("video");
+
+  if (!url) {
+    return (
+      <div className="w-full h-40 bg-gray-800 animate-pulse rounded" />
+    );
+  }
+
+  if (isImage) {
+    return (
+      <img
+        src={url}
+        alt="preview"
+        className="max-w-full rounded object-cover"
+      />
+    );
+  }
+
+  if (isVideo) {
+    return (
+      <video
+        src={url}
+        controls
+        playsInline
+        className="max-w-full rounded object-cover"
+      />
+    );
+  }
+
+  return null;
+};
