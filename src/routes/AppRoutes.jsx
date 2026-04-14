@@ -13,7 +13,7 @@ import Messages from "../pages/Messages";
 // Components
 import Watch from "../components/Watch";
 import MessageRequest from "../components/MessageRequest";
-import "../styles/global.css";
+import "./styles/global.css";
 // Guards
 import AuthRoute from "../guards/AuthRoute";
 
