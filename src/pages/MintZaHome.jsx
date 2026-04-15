@@ -5,32 +5,111 @@ import {
   Search, Menu, Mic, Video, MoreHorizontal, ShieldCheck,
   History, Heart, Clock, Flame, Music, Gamepad2, Flag, HelpCircle,
   ChevronRight, Sparkles, ChevronLeft, ChevronDown, Grid3x3,
-  Trophy, Settings, Upload, Star, Camera, X, Users
+  Trophy, Settings, Upload, Star, Camera, X, Users, 
+  Download, EyeOff, Ban, Check, LogOut // Added icons for menu
 } from 'lucide-react';
 
-// --- MOCK DATA (Simulating AWS S3 & Backend Response) ---
+// --- UTILS ---
+const formatTimeAgo = (dateString) => {
+  if (!dateString) return "Unknown time";
+  
+  const date = new Date(dateString);
+  const now = new Date();
+  const seconds = Math.floor((now - date) / 1000);
+  
+  let interval = seconds / 31536000;
+  if (interval > 1) return Math.floor(interval) + " year" + (Math.floor(interval) > 1 ? "s" : "") + " ago";
+  
+  interval = seconds / 2592000;
+  if (interval > 1) return Math.floor(interval) + " month" + (Math.floor(interval) > 1 ? "s" : "") + " ago";
+  
+  interval = seconds / 86400;
+  if (interval > 1) return Math.floor(interval) + " day" + (Math.floor(interval) > 1 ? "s" : "") + " ago";
+  
+  interval = seconds / 3600;
+  if (interval > 1) return Math.floor(interval) + " hour" + (Math.floor(interval) > 1 ? "s" : "") + " ago";
+  
+  interval = seconds / 60;
+  if (interval > 1) return Math.floor(interval) + " minute" + (Math.floor(interval) > 1 ? "s" : "") + " ago";
+  
+  return "Just now";
+};
+
+// --- MOCK DATA ---
 const MOCK_VIDEOS = [
-  { id: 1, title: "Building a YouTube Clone in React", username: "DevMaster", views: "1.2M", created_at: "2 days ago", duration: "12:45", thumbnail_url: "https://picsum.photos/seed/v1/640/360", category: "Tech", is_live: false },
-  { id: 2, title: "Lofi Hip Hop Radio - Beats to Relax/Study to", username: "Lofi Girl", views: "25K", created_at: "Live", duration: "LIVE", thumbnail_url: "https://picsum.photos/seed/v2/640/360", category: "Music", is_live: true },
-  { id: 3, title: "Top 10 Goals of the Month", username: "Sports Hub", views: "500K", created_at: "5 hours ago", duration: "08:20", thumbnail_url: "https://picsum.photos/seed/v3/640/360", category: "Sports", is_live: false },
-  { id: 4, title: "Gaming Setup Tour 2024", username: "Tech reviewer", views: "200K", created_at: "1 day ago", duration: "15:30", thumbnail_url: "https://picsum.photos/seed/v4/640/360", category: "Gaming", is_live: false },
-  { id: 5, title: "Learn React in 10 Minutes", username: "Code Fast", views: "50K", created_at: "1 week ago", duration: "10:01", thumbnail_url: "https://picsum.photos/seed/v5/640/360", category: "Education", is_live: false },
-  { id: 6, title: "Street Food in Tokyo", username: "Travel Eats", views: "3.4M", created_at: "1 month ago", duration: "22:15", thumbnail_url: "https://picsum.photos/seed/v6/640/360", category: "Vlog", is_live: false },
-  { id: 7, title: "MintZa Premium Review", username: "Tech Insider", views: "10K", created_at: "Just now", duration: "05:50", thumbnail_url: "https://picsum.photos/seed/v7/640/360", category: "Tech", is_live: false },
-  { id: 8, title: "ASMR Tingle Triggers", username: "Relax Zone", views: "800K", created_at: "3 days ago", duration: "45:00", thumbnail_url: "https://picsum.photos/seed/v8/640/360", category: "Music", is_live: false },
-  { id: 9, title: "New Music Video Launch", username: "Pop Star", views: "2M", created_at: "2 days ago", duration: "03:45", thumbnail_url: "https://picsum.photos/seed/v9/640/360", category: "Music", is_live: false },
-  { id: 10, title: "How to Cook Steak Perfectly", username: "Chef Mike", views: "1.5M", created_at: "1 year ago", duration: "08:12", thumbnail_url: "https://picsum.photos/seed/v10/640/360", category: "Education", is_live: false },
-  { id: 11, title: "Crypto Market Analysis", username: "Finance King", views: "45K", created_at: "6 hours ago", duration: "18:30", thumbnail_url: "https://picsum.photos/seed/v11/640/360", category: "News", is_live: false },
-  { id: 12, title: "Funny Cat Compilation 2024", username: "MeowTV", views: "10M", created_at: "5 years ago", duration: "10:00", thumbnail_url: "https://picsum.photos/seed/v12/640/360", category: "Comedy", is_live: false },
+  { 
+    id: 1, 
+    title: "Building a YouTube Clone in React - Full Tutorial", 
+    username: "DevMaster", 
+    userId: 101,
+    avatar: "https://picsum.photos/seed/devmaster/100/100",
+    views: "1.2M", 
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString(), // 2 days ago
+    duration: "12:45", 
+    thumbnail_url: "https://picsum.photos/seed/v1/640/360", 
+    category: "Tech", 
+    is_live: false 
+  },
+  { 
+    id: 2, 
+    title: "Lofi Hip Hop Radio - Beats to Relax/Study to", 
+    username: "Lofi Girl", 
+    userId: 102,
+    avatar: "https://picsum.photos/seed/lofi/100/100",
+    views: "25K", 
+    created_at: new Date().toISOString(), 
+    duration: "LIVE", 
+    thumbnail_url: "https://picsum.photos/seed/v2/640/360", 
+    category: "Music", 
+    is_live: true 
+  },
+  { 
+    id: 3, 
+    title: "Top 10 Goals of the Month", 
+    username: "Sports Hub", 
+    userId: 103,
+    avatar: "https://picsum.photos/seed/sport/100/100",
+    views: "500K", 
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(), // 5 hours ago
+    duration: "08:20", 
+    thumbnail_url: "https://picsum.photos/seed/v3/640/360", 
+    category: "Sports", 
+    is_live: false 
+  },
+  { 
+    id: 4, 
+    title: "Gaming Setup Tour 2024", 
+    username: "Tech reviewer", 
+    userId: 104,
+    avatar: "https://picsum.photos/seed/tech/100/100",
+    views: "200K", 
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 30).toISOString(), // 1 month ago
+    duration: "15:30", 
+    thumbnail_url: "https://picsum.photos/seed/v4/640/360", 
+    category: "Gaming", 
+    is_live: false 
+  },
+  { 
+    id: 5, 
+    title: "Learn React in 10 Minutes", 
+    username: "Code Fast", 
+    userId: 105,
+    avatar: "https://picsum.photos/seed/code/100/100",
+    views: "50K", 
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 7).toISOString(), // 1 week ago
+    duration: "10:01", 
+    thumbnail_url: "https://picsum.photos/seed/v5/640/360", 
+    category: "Education", 
+    is_live: false 
+  },
 ];
 
 const MOCK_USERS = [
-  { id: 101, username: "DevMaster", handle: "@devmaster", followers: "500K", avatar: "https://picsum.photos/seed/u1/100/100" },
-  { id: 102, username: "Lofi Girl", handle: "@lofigirl", followers: "12M", avatar: "https://picsum.photos/seed/u2/100/100" },
-  { id: 103, username: "GamerPro", handle: "@gamerpro", followers: "1.2M", avatar: "https://picsum.photos/seed/u3/100/100" },
+  { id: 101, username: "DevMaster", handle: "@devmaster", followers: "500K", avatar: "https://picsum.photos/seed/devmaster/100/100" },
+  { id: 102, username: "Lofi Girl", handle: "@lofigirl", followers: "12M", avatar: "https://picsum.photos/seed/lofi/100/100" },
 ];
 
-// --- HELPER COMPONENTS ---
+// --- SUB-COMPONENTS ---
 
 const CategoryChip = ({ label, isActive, onClick }) => (
   <button
@@ -60,29 +139,68 @@ const UserCard = ({ user, onClick }) => (
   </div>
 );
 
-const VideoCard = ({ video, onClick }) => {
-  // In a real app, thumbnail_url would be an S3 signed URL
-  const thumbnail = video.thumbnail_url || `https://picsum.photos/seed/${video.id}/640/360`;
+// Updated Video Card with Profile Pic, Time, and Menu
+const VideoCard = ({ video, onClick, onUserClick, onRemoveVideo }) => {
+  const [showMenu, setShowMenu] = useState(false);
+  const menuRef = useRef(null);
+
+  // Close menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setShowMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [menuRef]);
+
+  const handleMenuAction = (action) => {
+    setShowMenu(false);
+    if (action === 'dont_see') {
+      if (onRemoveVideo) onRemoveVideo(video.id);
+    } else if (action === 'download') {
+      console.log("Downloading video:", video.id);
+      // Simulate download
+      const link = document.createElement('a');
+      link.href = video.thumbnail_url; // Using thumbnail as placeholder
+      link.download = `video_${video.id}.jpg`;
+      link.click();
+    } else if (action === 'history') {
+      console.log("Added to watch history");
+      alert("Added to Watch History");
+    } else if (action === 'block') {
+      console.log("Blocked user:", video.userId);
+      alert(`You have blocked ${video.username}`);
+      // Optionally remove video
+      if (onRemoveVideo) onRemoveVideo(video.id);
+    }
+  };
+
+  const timeAgo = formatTimeAgo(video.created_at);
 
   return (
     <div 
       className="group cursor-pointer flex flex-col gap-2.5 w-full"
       onClick={() => onClick(video)}
     >
+      {/* Thumbnail Section */}
       <div className="relative aspect-video rounded-xl overflow-hidden bg-zinc-800 border border-transparent group-hover:border-zinc-700 transition-all duration-300 group-hover:shadow-xl group-hover:-translate-y-1">
         <img 
-          src={thumbnail} 
+          src={video.thumbnail_url} 
           alt={video.title} 
           loading="lazy" 
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out" 
         />
         
+        {/* Hover Play Button */}
         <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
           <div className="bg-black/60 backdrop-blur-sm p-2 rounded-full transform translate-y-4 group-hover:translate-y-0 transition-transform duration-300">
             <PlayCircle className="text-white fill-white" size={32} />
           </div>
         </div>
 
+        {/* Badges */}
         {video.is_live && (
           <div className="absolute top-2 left-2 bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 shadow-sm">
             <span className="w-1.5 h-1.5 bg-white rounded-full animate-pulse"></span> LIVE
@@ -91,39 +209,99 @@ const VideoCard = ({ video, onClick }) => {
         
         {!video.is_live && (
           <span className="absolute bottom-2 right-2 bg-black/80 text-white text-[11px] font-medium px-1 py-0.5 rounded backdrop-blur-sm">
-            {video.duration_formatted || video.duration}
+            {video.duration}
           </span>
         )}
       </div>
 
+      {/* Meta Data Section */}
       <div className="flex gap-3 px-0.5">
-        <div className="flex-shrink-0 mt-0.5">
-           {/* Placeholder for channel avatar - in real app fetch from S3/DB */}
-           <div className="w-9 h-9 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-400 text-xs font-bold ring-1 ring-white/10">
-              {video.username?.[0]?.toUpperCase()}
-          </div>
+        {/* Profile Pic - Clickable */}
+        <div 
+          className="flex-shrink-0 mt-0.5 cursor-pointer"
+          onClick={(e) => {
+            e.stopPropagation();
+            onUserClick(video.userId);
+          }}
+        >
+           <img 
+            src={video.avatar || `https://ui-avatars.com/api/?name=${video.username}&background=random`} 
+            alt={video.username} 
+            className="w-9 h-9 rounded-full object-cover ring-1 ring-white/10 hover:ring-emerald-500 transition-all" 
+          />
         </div>
+
+        {/* Title & Info */}
         <div className="flex flex-col flex-1 min-w-0">
-          <h3 className="text-white font-semibold text-sm leading-tight line-clamp-2 group-hover:text-emerald-400 transition-colors mb-1">
+          <h3 className="text-white font-semibold text-sm leading-tight line-clamp-2 group-hover:text-emerald-400 transition-colors mb-0.5">
             {video.title}
           </h3>
-          <div className="text-zinc-400 text-xs hover:text-zinc-300 transition-colors flex items-center gap-1">
-            <span>{video.username || 'Unknown Channel'}</span>
+          
+          {/* Username - Clickable */}
+          <div 
+            className="text-zinc-400 text-xs hover:text-zinc-200 flex items-center gap-1 cursor-pointer w-fit"
+            onClick={(e) => {
+              e.stopPropagation();
+              onUserClick(video.userId);
+            }}
+          >
+            <span>{video.username}</span>
           </div>
+          
+          {/* Views & Time */}
           <div className="text-zinc-500 text-xs mt-0.5">
-            {video.views} views • {video.created_at}
+            {video.views} views • {timeAgo}
           </div>
         </div>
         
-        <button className="opacity-0 group-hover:opacity-100 h-fit p-1 rounded-full hover:bg-zinc-800 text-zinc-400 transition-all self-start" onClick={(e) => { e.stopPropagation(); }}>
-          <MoreHorizontal size={16} />
-        </button>
+        {/* Options Button with Dropdown */}
+        <div className="relative" ref={menuRef}>
+          <button 
+            className="opacity-0 group-hover:opacity-100 h-fit p-1 rounded-full hover:bg-zinc-800 text-zinc-400 hover:text-white transition-all self-start"
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowMenu(!showMenu);
+            }}
+          >
+            <MoreHorizontal size={16} />
+          </button>
+
+          {/* Dropdown Menu */}
+          {showMenu && (
+            <div className="absolute right-0 top-8 w-48 bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl py-1 z-50 flex flex-col">
+              <button 
+                onClick={() => handleMenuAction('dont_see')}
+                className="flex items-center gap-3 px-4 py-2 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white"
+              >
+                <EyeOff size={16} /> Don't see again
+              </button>
+              <button 
+                onClick={() => handleMenuAction('download')}
+                className="flex items-center gap-3 px-4 py-2 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white"
+              >
+                <Download size={16} /> Download
+              </button>
+              <button 
+                onClick={() => handleMenuAction('history')}
+                className="flex items-center gap-3 px-4 py-2 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white"
+              >
+                <Clock size={16} /> Add to history
+              </button>
+              <div className="h-px bg-zinc-800 my-1"></div>
+              <button 
+                onClick={() => handleMenuAction('block')}
+                className="flex items-center gap-3 px-4 py-2 text-sm text-red-400 hover:bg-zinc-800 hover:text-red-300"
+              >
+                <Ban size={16} /> Block account
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
 };
 
-// --- PROMOTED BANNER ---
 const PromotedBanner = () => (
   <div className="w-full h-40 md:h-48 rounded-2xl overflow-hidden relative mb-8 group cursor-pointer border border-white/10 shadow-lg shadow-black/20 bg-gradient-to-r from-indigo-900 via-purple-900 to-pink-900 flex items-center px-6">
     <div className="absolute inset-0 opacity-30 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]"></div>
@@ -145,7 +323,6 @@ const PromotedBanner = () => (
 const MintZaHome = () => {
   const navigate = useNavigate();
   
-  // State
   const [videos, setVideos] = useState(MOCK_VIDEOS);
   const [users, setUsers] = useState([]); 
   const [loading, setLoading] = useState(false);
@@ -156,7 +333,6 @@ const MintZaHome = () => {
   const [isScanning, setIsScanning] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
 
-  // Refs
   const fileInputRef = useRef(null);
   const recognitionRef = useRef(null);
 
@@ -171,7 +347,6 @@ const MintZaHome = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // --- NAVIGATION LINKS (Updated Request) ---
   const mainNav = [
     { name: 'Home', icon: Home, path: '/', filter: 'Recommended' },
     { name: 'Shorts', icon: Flame, path: '/shorts' },
@@ -190,14 +365,14 @@ const MintZaHome = () => {
     'All', 'Recommended', 'Gaming', 'Music', 'Live', 'News', 'Sports', 'Podcasts', 'Education', 'Tech', 'Shopping'
   ];
 
-  // --- BACKEND & SEARCH LOGIC ---
+  // Function to remove video (Don't see again)
+  const handleRemoveVideo = useCallback((videoId) => {
+    setVideos(prev => prev.filter(v => v.id !== videoId));
+  }, []);
 
-  // Simulates fetching from AWS S3 / API
   const performSearch = useCallback(async (query, type = 'text') => {
     setLoading(true);
     setUsers([]);
-    
-    // Simulate API latency (replace with actual axios.get)
     await new Promise(r => setTimeout(r, 800));
 
     if (!query.trim()) {
@@ -207,8 +382,6 @@ const MintZaHome = () => {
     }
 
     const lowerQ = query.toLowerCase();
-
-    // Simulated DB filtering
     const filteredVideos = MOCK_VIDEOS.filter(v => 
       v.title.toLowerCase().includes(lowerQ) || 
       v.username.toLowerCase().includes(lowerQ) ||
@@ -222,18 +395,14 @@ const MintZaHome = () => {
 
     setVideos(filteredVideos);
     if (type === 'camera') {
-      console.log("Scan complete, showing similar videos");
+      console.log("Scan complete");
     }
-    
     setUsers(filteredUsers);
     setLoading(false);
   }, []);
 
-  // Speech to Text (STT) Logic
   const toggleVoiceSearch = () => {
-    // Browser compatibility check
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    
     if (!SpeechRecognition) {
       alert("Speech recognition not supported in this browser.");
       return;
@@ -250,51 +419,32 @@ const MintZaHome = () => {
     recognition.interimResults = false;
     recognition.lang = 'en-US';
 
-    recognition.onstart = () => {
-      setIsListening(true);
-    };
-
-    recognition.onresult = (event) => {
-      const transcript = event.results[0][0].transcript;
-      setSearchTerm(transcript);
-    };
-
+    recognition.onstart = () => setIsListening(true);
+    recognition.onresult = (event) => setSearchTerm(event.results[0][0].transcript);
     recognition.onend = () => {
       setIsListening(false);
-      // Requirement: "when users release it automatically clicks search"
-      if (searchTerm) {
-        performSearch(searchTerm, 'voice');
-      }
+      if (searchTerm) performSearch(searchTerm, 'voice');
     };
-
-    recognition.onerror = (event) => {
-      console.error(event.error);
-      setIsListening(false);
-    };
+    recognition.onerror = () => setIsListening(false);
 
     recognitionRef.current = recognition;
     recognition.start();
   };
 
-  // Camera / File Search Logic
-  const triggerFileInput = () => {
-    fileInputRef.current.click();
-  };
+  const triggerFileInput = () => fileInputRef.current.click();
 
   const handleFileUpload = (event) => {
     const file = event.target.files[0];
     if (file) {
       setIsScanning(true);
-      // Simulate processing logic
       setTimeout(() => {
         setIsScanning(false);
         setVideos(MOCK_VIDEOS.slice().sort(() => 0.5 - Math.random())); 
-        alert(`Scanned "${file.name}". Found similar videos based on visual content.`);
+        alert(`Scanned "${file.name}". Found similar videos.`);
       }, 2000);
     }
   };
 
-  // Handlers
   const handleSearchChange = (e) => setSearchTerm(e.target.value);
   const handleSearchSubmit = (e) => {
     e?.preventDefault();
@@ -307,15 +457,10 @@ const MintZaHome = () => {
     performSearch(''); 
   };
 
-  const handleVideoClick = (video) => {
-    // Connects to /watch component
-    console.log(`Navigating to /watch/${video.id} (Source: AWS S3)`);
-    navigate(`/watch/${video.id}`); 
-  };
-
+  const handleVideoClick = (video) => navigate(`/watch/${video.id}`);
+  
   const handleUserClick = (userId) => {
-    // Connects to /viewprofile
-    console.log(`Navigating to /viewprofile/${userId}`);
+    // Connect to /viewprofile
     navigate(`/viewprofile/${userId}`);
   };
 
@@ -327,7 +472,7 @@ const MintZaHome = () => {
   return (
     <div className="flex h-screen bg-[#0f0f0f] text-white font-sans overflow-hidden selection:bg-emerald-500/30">
       
-      {/* --- SIDEBAR --- */}
+      {/* SIDEBAR */}
       <aside 
         className={`
           fixed z-40 h-full bg-[#0f0f0f] border-r border-white/5 transition-all duration-300 ease-in-out flex flex-col
@@ -382,7 +527,7 @@ const MintZaHome = () => {
         </div>
       </aside>
 
-      {/* --- MAIN CONTENT WRAPPER --- */}
+      {/* MAIN CONTENT */}
       <main 
         className={`
           flex-1 flex flex-col h-full transition-all duration-300 ease-in-out
@@ -390,10 +535,8 @@ const MintZaHome = () => {
           ml-0
         `}
       >
-        
-        {/* --- HEADER & SEARCH --- */}
+        {/* HEADER */}
         <header className="h-14 flex items-center justify-between px-4 sticky top-0 z-30 bg-[#0f0f0f]/95 backdrop-blur-sm border-b border-white/5">
-          
           <div className="flex items-center gap-2 sm:gap-4 flex-1 justify-center lg:justify-start max-w-3xl mx-auto lg:mx-0">
             <form onSubmit={handleSearchSubmit} className="relative w-full group flex">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -445,10 +588,7 @@ const MintZaHome = () => {
                   )}
                 </button>
 
-                <button 
-                  type="submit" 
-                  className="px-4 bg-zinc-700 hover:bg-zinc-600 text-white transition-colors"
-                >
+                <button type="submit" className="px-4 bg-zinc-700 hover:bg-zinc-600 text-white transition-colors">
                   <Search size={18} />
                 </button>
               </div>
@@ -470,10 +610,10 @@ const MintZaHome = () => {
           </div>
         </header>
 
-        {/* --- SCROLLABLE CONTENT --- */}
+        {/* CONTENT */}
         <div className="flex-1 overflow-y-auto custom-scroll bg-[#0f0f0f]">
           
-          {/* --- STICKY CHIPS --- */}
+          {/* CATEGORY CHIPS */}
           <div className="sticky top-0 z-20 bg-[#0f0f0f]/95 backdrop-blur-md border-b border-white/5 px-4 py-3">
             <div className="flex gap-3 overflow-x-auto scrollbar-hide">
               {categoryTabs.map((cat) => (
@@ -489,7 +629,7 @@ const MintZaHome = () => {
 
           <div className="p-4 lg:p-6 pb-20">
             
-            {/* --- USER RESULTS --- */}
+            {/* USER RESULTS */}
             {users.length > 0 && (
               <div className="mb-8">
                 <h3 className="text-white font-semibold mb-3 flex items-center gap-2">
@@ -503,10 +643,10 @@ const MintZaHome = () => {
               </div>
             )}
 
-            {/* --- PROMOTED BANNER --- */}
+            {/* BANNER */}
             {!searchTerm && !loading && activeFilter === 'Recommended' && <PromotedBanner />}
 
-            {/* --- VIDEO GRID (Responsive) --- */}
+            {/* VIDEO GRID */}
             <div className="content-area">
               {loading ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-y-8 gap-x-4">
@@ -535,6 +675,8 @@ const MintZaHome = () => {
                       key={video.id}
                       video={video}
                       onClick={handleVideoClick}
+                      onUserClick={handleUserClick}
+                      onRemoveVideo={handleRemoveVideo}
                     />
                   ))}
                 </div>
@@ -544,26 +686,12 @@ const MintZaHome = () => {
         </div>
       </main>
 
-      {/* --- GLOBAL CSS INJECTED FOR COMPONENT --- */}
       <style>{`
-        .scrollbar-hide::-webkit-scrollbar {
-            display: none;
-        }
-        .custom-scroll::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-        .custom-scroll::-webkit-scrollbar-track {
-            background: #0f0f0f; 
-        }
-        .custom-scroll::-webkit-scrollbar-thumb {
-            background: #27272a; 
-            border-radius: 4px;
-            border: 2px solid #0f0f0f;
-        }
-        .custom-scroll::-webkit-scrollbar-thumb:hover {
-            background: #3f3f46; 
-        }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .custom-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #0f0f0f; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #27272a; border-radius: 4px; border: 2px solid #0f0f0f; }
+        .custom-scroll::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
         .spinner {
             border: 3px solid rgba(255,255,255,0.1);
             border-left-color: #10b981;
