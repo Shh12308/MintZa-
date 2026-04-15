@@ -5,6 +5,7 @@ import Home from "../pages/MintZaHome";
 import LoginPage from "../pages/LoginPage";
 import SignUp from "../pages/SignUp";
 import Music from "../pages/Music";
+import SettingsAndPrivacy from "../pages/SettingsAndPrivacy";
 import ShopPage from "../pages/BuyCoin";
 import ShortsPage from "../pages/ShortsPage";
 import AdminDashboard from "../pages/AdminDashboard";
@@ -31,6 +32,7 @@ function AppRoutes() {
       <Route path="/shorts" element={<ShortsPage />} />
       <Route path="/lives" element={<Livestreams />} />
       <Route path="/coin" element={<ShopPage />} />
+      <Route path="/settings" element={<SettingsAndPrivacy />} />
       
 
       {/* Protected */}
