@@ -5,6 +5,7 @@ import Home from "../pages/MintZaHome";
 import LoginPage from "../pages/LoginPage";
 import SignUp from "../pages/SignUp";
 import Music from "../pages/Music";
+import ShopPage from "../pages/BuyCoin";
 import ShortsPage from "../pages/ShortsPage";
 import AdminDashboard from "../pages/AdminDashboard";
 import Profile from "../pages/Profile";
