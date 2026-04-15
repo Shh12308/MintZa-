@@ -38,7 +38,7 @@ function AppRoutes() {
       <Route path="/coin" element={<ShopPage />} />
       <Route path="/createproduct" element={<CreateProduct />} />
       <Route path="/prem" element={<Premium />} />
-      <Route path="/apply" element={<Apply />} />
+      <Route path="/apply" element={<ApplyPage />} />
       <Route path="/viewprofile" element={<ViewProfilePage />} />
       <Route path="/settings" element={<SettingsAndPrivacy />} />
       
