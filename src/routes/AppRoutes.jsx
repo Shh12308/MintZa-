@@ -11,6 +11,7 @@ import AdminDashboard from "../pages/AdminDashboard";
 import Profile from "../pages/Profile";
 import BrowsePage from "../pages/BrowsePage";
 import Messages from "../pages/Messages";
+import Livestreams from "../pages/Livestreams";
 
 // Components
 import Watch from "../components/Watch";
@@ -29,7 +30,7 @@ function AppRoutes() {
       <Route path="/admin" element={<AdminDashboard />} />
       <Route path="/shorts" element={<ShortsPage />} />
       <Route path="/lives" element={<Livestreams />} />
-      <Route path="/coin" element={<BuyCoin />} />
+      <Route path="/coin" element={<ShopPage />} />
       
 
       {/* Protected */}
