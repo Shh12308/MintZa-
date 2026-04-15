@@ -9,10 +9,13 @@ import {
   ChevronDown, 
   ChevronUp,
   Palette,
-  Eye,  // Add this line
-  Loader
+  Eye,
+  Loader,
+  PlayCircle,
+  Sparkles
 } from 'lucide-react';
-// Initialize Stripe with your publishable key
+
+// Initialize Stripe
 const stripePromise = loadStripe(process.env.REACT_APP_STRIPE_KEY);
 
 const Premium = () => {
@@ -22,13 +25,10 @@ const Premium = () => {
   const [processingPlan, setProcessingPlan] = useState(null);
   const navigate = useNavigate();
 
-  // Your custom backend URL
   const BACKEND_URL = 'https://quick-production-b60d.up.railway.app';
-  // Example
-const authToken = localStorage.getItem("authToken");
+  const authToken = localStorage.getItem("authToken");
   
   useEffect(() => {
-    // Check if user is logged in (you can replace this with your auth logic)
     const checkAuthStatus = async () => {
       try {
         const token = localStorage.getItem('authToken');
@@ -58,60 +58,58 @@ const authToken = localStorage.getItem("authToken");
   };
 
   const handleSubscribe = async (plan) => {
-  if (!user) {
-    navigate('/login?redirect=/premium');
-    return;
-  }
-
-  setProcessingPlan(plan);
-  setLoading(true);
-
-  try {
-    const token = localStorage.getItem('authToken');
-
-    // Map plan to tierId (adjust based on your DB)
-    const tierMap = {
-      monthly: 1,
-      yearly: 2,
-      elite: 3
-    };
-
-    const response = await fetch(`${BACKEND_URL}/api/subscriptions/checkout`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        tierId: tierMap[plan]
-      })
-    });
-
-    if (!response.ok) {
-      throw new Error('Failed to create checkout session');
+    if (!user) {
+      navigate('/login?redirect=/premium');
+      return;
     }
 
-    const { sessionId } = await response.json();
+    setProcessingPlan(plan);
+    setLoading(true);
 
-    const stripe = await stripePromise;
+    try {
+      const token = localStorage.getItem('authToken');
 
-    const { error } = await stripe.redirectToCheckout({
-      sessionId,
-    });
+      const tierMap = {
+        monthly: 1,
+        yearly: 2,
+        elite: 3
+      };
 
-    if (error) {
-      console.error('Stripe redirect error:', error);
-      alert('Payment failed. Please try again.');
+      const response = await fetch(`${BACKEND_URL}/api/subscriptions/checkout`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          tierId: tierMap[plan]
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to create checkout session');
+      }
+
+      const { sessionId } = await response.json();
+      const stripe = await stripePromise;
+
+      const { error } = await stripe.redirectToCheckout({
+        sessionId,
+      });
+
+      if (error) {
+        console.error('Stripe redirect error:', error);
+        alert('Payment failed. Please try again.');
+      }
+
+    } catch (error) {
+      console.error("Error during subscription:", error);
+      alert('Failed to process subscription.');
+    } finally {
+      setLoading(false);
+      setProcessingPlan(null);
     }
-
-  } catch (error) {
-    console.error("Error during subscription:", error);
-    alert('Failed to process subscription.');
-  } finally {
-    setLoading(false);
-    setProcessingPlan(null);
-  }
-};
+  };
 
   const faqData = [
     {
@@ -145,255 +143,174 @@ const authToken = localStorage.getItem("authToken");
   ];
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white">
-      <div className="container mx-auto p-6 text-center">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center space-x-3">
-            <svg className="w-10 h-10 text-blue-400" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2a10 10 0 0 0-3.9 19.3c.6.1.8-.2.8-.5v-2c-3.3.7-4-1.6-4-1.6-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 3 .9.1-.7.4-1.1.7-1.3-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.4 1.2-3.3 0-.3-.5-1.3.1-2.6 0 0 1-.3 3.3 1.2a11.6 11.6 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.3.1 2.3.1 2.6.7.9 1.2 2 1.2 3.3 0 4.5-2.7 5.5-5.3 5.8.4.3.7.9.7 1.9v2.8c0 .3.2.6.8.5A10 10 0 0 0 12 2z"/>
-            </svg>
-            <h1 className="text-4xl font-bold text-blue-400">MintZa Premium</h1>
+    <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
+      <div className="container mx-auto px-4 py-12 md:py-20 text-center max-w-7xl relative">
+        
+        {/* Header */}
+        <div className="flex flex-col md:flex-row items-center justify-between mb-12 pb-8 border-b border-[var(--border-color)]">
+          <div className="flex items-center space-x-4 mb-6 md:mb-0">
+             <div className="w-12 h-12 rounded-xl bg-[var(--accent-gradient)] flex items-center justify-center shadow-[var(--shadow-glow)]">
+                <PlayCircle className="text-[var(--bg-primary)]" size={28} />
+             </div>
+            <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight">
+              MintZa <span className="text-[var(--accent-color)]">Premium</span>
+            </h1>
           </div>
           
           {user && (
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-3 bg-[var(--bg-tertiary)] px-5 py-2.5 rounded-full border border-[var(--border-color)] shadow-[var(--shadow-sm)]">
               <img 
                 src={user.avatar || `https://ui-avatars.com/api/?name=${user.name}&background=random`} 
                 alt={user.name}
-                className="w-10 h-10 rounded-full"
+                className="w-9 h-9 rounded-full"
               />
-              <span className="text-sm">{user.name}</span>
+              <span className="text-sm font-semibold text-[var(--text-primary)]">{user.name}</span>
             </div>
           )}
         </div>
 
-        <p className="mb-4 text-lg">Unlock the <strong>best video experience</strong> and <strong>enjoy content like never before</strong>!</p>
+        <p className="mb-16 text-lg md:text-xl text-[var(--text-secondary)] max-w-2xl mx-auto leading-relaxed">
+          Unlock the <span className="text-[var(--accent-light)] font-bold">best video experience</span> and enjoy content like never before!
+        </p>
 
-        <div className="flex flex-wrap justify-center gap-6">
+        {/* Pricing Grid */}
+        <div className="pricing-grid">
+          
           {/* Monthly Plan */}
-          <div className="bg-gray-800 p-6 rounded-lg shadow-lg w-80 border-2 border-yellow-400 transform transition-all duration-300 hover:scale-105 hover:shadow-xl">
-            <h2 className="text-xl font-bold text-yellow-400 flex items-center justify-center gap-1">
-              Monthly Plan
-              <Star className="w-4 h-4 text-yellow-400" />
-            </h2>
-            <p className="text-lg mt-2">$4.99 / month</p>
-            <ul className="text-left mt-4 text-sm space-y-2">
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>7-day Free Trial</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>3-day Refund Window</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>Ad-Free Viewing</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>HD & 4K Streaming</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>Unlimited Watch History</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>Personalized Recommendations</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>1 Free Highlighted Comment/Month</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>Invite Friends to Earn Free Months</span>
-              </li>
-            </ul>
-            <div className="mt-4">
-              <button 
-                className="w-full bg-yellow-500 hover:bg-yellow-600 px-4 py-2 rounded transition-colors duration-200 flex items-center justify-center gap-2"
-                onClick={() => handleSubscribe('monthly')}
-                disabled={loading}
-              >
-                {processingPlan === 'monthly' ? (
-                  <>
-                    <Loader className="w-4 h-4 animate-spin" />
-                    Processing...
-                  </>
-                ) : (
-                  'Subscribe'
-                )}
-              </button>
+          <div className="plan-card plan-monthly">
+            <div className="plan-icon text-[var(--warning-color)]">
+              <Star size={24} />
             </div>
+            <h2 className="text-2xl font-bold text-[var(--warning-color)] mb-2">Monthly Plan</h2>
+            <div className="text-4xl font-extrabold text-[var(--text-primary)] mb-6">
+              $4.99 <span className="text-base font-normal text-[var(--text-muted)]">/ mo</span>
+            </div>
+            
+            <ul className="features-list">
+              {[
+                "7-day Free Trial", "3-day Refund Window", "Ad-Free Viewing", "HD & 4K Streaming",
+                "Unlimited Watch History", "Personalized Recommendations", "1 Highlighted Comment", "Invite Friends"
+              ].map((item, i) => (
+                <li key={i}>
+                  <Check className="w-4 h-4 text-[var(--text-muted)] flex-shrink-0" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+            
+            <button 
+              className="btn-sub btn-monthly"
+              onClick={() => handleSubscribe('monthly')}
+              disabled={loading}
+            >
+              {processingPlan === 'monthly' ? <><Loader className="w-4 h-4 animate-spin mr-2"/>Processing...</> : 'Subscribe Now'}
+            </button>
           </div>
 
-          {/* Yearly Plan */}
-          <div className="bg-gray-800 p-6 rounded-lg shadow-lg w-80 border-2 border-green-400 transform transition-all duration-300 hover:scale-105 hover:shadow-xl">
-            <h2 className="text-xl font-bold text-green-400 flex items-center justify-center gap-1">
-              Yearly Plan
-              <Shield className="w-4 h-4 text-yellow-500" />
-            </h2>
-            <p className="text-lg mt-2">$49.99 / year</p>
-            <ul className="text-left mt-4 text-sm space-y-2">
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>Save 30% vs Monthly</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>7-day Refund Window</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>All Monthly Features</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>8K Ultra HD Streaming</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>Early Access to New Videos</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>Premium Curated Playlists</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>10 Highlighted Comments/Year</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>Send 1 Gift Plan Per Year</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>"Founding Member" Badge</span>
-              </li>
-              <li className="flex items-start gap-2 mt-3 pt-3 border-t border-gray-700">
-                <Palette className="w-4 h-4 text-purple-400 mt-0.5 flex-shrink-0" />
-                <span className="text-purple-400 font-semibold">Custom Themes</span>
+          {/* Yearly Plan (Best Value) */}
+          <div className="plan-card plan-yearly featured">
+            <div className="plan-badge bg-[var(--accent-color)]">BEST VALUE</div>
+            <div className="plan-icon text-[var(--accent-color)]">
+              <Shield size={24} />
+            </div>
+            <h2 className="text-2xl font-bold text-[var(--accent-color)] mb-2">Yearly Plan</h2>
+            <div className="text-4xl font-extrabold text-[var(--text-primary)] mb-6">
+              $49.99 <span className="text-base font-normal text-[var(--text-muted)]">/ yr</span>
+            </div>
+            
+            <ul className="features-list">
+              {[
+                "Save 30% vs Monthly", "7-day Refund Window", "All Monthly Features", "8K Ultra HD",
+                "Early Access", "Premium Playlists", "10 Highlighted Comments", "Send 1 Gift Plan"
+              ].map((item, i) => (
+                <li key={i}>
+                  <Check className="w-4 h-4 text-[var(--accent-color)] flex-shrink-0" />
+                  <span>{item}</span>
+                </li>
+              ))}
+              <li className="feature-special">
+                <Palette className="w-4 h-4 text-[var(--accent-color)] flex-shrink-0" />
+                <span className="text-[var(--accent-color)]">Custom Themes</span>
               </li>
             </ul>
-            <div className="mt-4">
-              <button 
-                className="w-full bg-green-500 hover:bg-green-600 px-4 py-2 rounded transition-colors duration-200 flex items-center justify-center gap-2"
-                onClick={() => handleSubscribe('yearly')}
-                disabled={loading}
-              >
-                {processingPlan === 'yearly' ? (
-                  <>
-                    <Loader className="w-4 h-4 animate-spin" />
-                    Processing...
-                  </>
-                ) : (
-                  'Subscribe'
-                )}
-              </button>
-            </div>
+            
+            <button 
+              className="btn-sub btn-yearly"
+              onClick={() => handleSubscribe('yearly')}
+              disabled={loading}
+            >
+              {processingPlan === 'yearly' ? <><Loader className="w-4 h-4 animate-spin mr-2"/>Processing...</> : 'Subscribe Now'}
+            </button>
           </div>
 
           {/* Elite Plan */}
-          <div className="bg-gray-800 p-6 rounded-lg shadow-lg w-80 border-2 border-red-500 transform transition-all duration-300 hover:scale-105 hover:shadow-xl relative">
-            <div className="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-red-500 px-3 py-1 rounded-full text-xs font-bold">
-              MOST POPULAR
+          <div className="plan-card plan-elite">
+            <div className="plan-badge bg-[var(--danger-color)]">MOST POPULAR</div>
+            <div className="plan-icon text-[var(--danger-color)]">
+              <Crown size={24} />
             </div>
-            <h2 className="text-xl font-bold text-red-400 flex items-center justify-center gap-1">
-              Elite Plan
-              <Crown className="w-4 h-4 text-red-500" />
-            </h2>
-            <p className="text-lg mt-2">$14.99 / month</p>
-            <ul className="text-left mt-4 text-sm space-y-2">
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>3-day Refund Window</span>
+            <h2 className="text-2xl font-bold text-[var(--danger-color)] mb-2">Elite Plan</h2>
+            <div className="text-4xl font-extrabold text-[var(--text-primary)] mb-6">
+              $14.99 <span className="text-base font-normal text-[var(--text-muted)]">/ mo</span>
+            </div>
+            
+            <ul className="features-list">
+              {[
+                "3-day Refund Window", "All Yearly Features", "Fast Lane (No Buffer)", "5 Devices",
+                "VIP Badge", "Beta Features", "Exclusive Content", "Direct Feedback"
+              ].map((item, i) => (
+                <li key={i}>
+                  <Check className="w-4 h-4 text-[var(--text-muted)] flex-shrink-0" />
+                  <span>{item}</span>
+                </li>
+              ))}
+              <li className="feature-special">
+                <Palette className="w-4 h-4 text-[var(--accent-color)] flex-shrink-0" />
+                <span className="text-[var(--accent-color)]">Custom Themes</span>
               </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>All Yearly Features</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>Fast Lane Streaming (No Buffering)</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>5 Devices at Once</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>VIP Badge in Comments</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>Access to Beta Features</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>Exclusive Lounge Content</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                <span>Direct Feedback on Features</span>
-              </li>
-              <li className="flex items-start gap-2 mt-3 pt-3 border-t border-gray-700">
-                <Palette className="w-4 h-4 text-purple-400 mt-0.5 flex-shrink-0" />
-                <span className="text-purple-400 font-semibold">Custom Themes</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Eye className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" />
-                <span className="text-red-400 font-semibold">Message Screenshots/Saves Notifications</span>
+              <li className="feature-special">
+                <Eye className="w-4 h-4 text-[var(--danger-color)] flex-shrink-0" />
+                <span className="text-[var(--danger-color)]">Message Privacy Alerts</span>
               </li>
             </ul>
-            <div className="mt-4">
-              <button 
-                className="w-full bg-red-500 hover:bg-red-600 px-4 py-2 rounded transition-colors duration-200 flex items-center justify-center gap-2"
-                onClick={() => handleSubscribe('elite')}
-                disabled={loading}
-              >
-                {processingPlan === 'elite' ? (
-                  <>
-                    <Loader className="w-4 h-4 animate-spin" />
-                    Processing...
-                  </>
-                ) : (
-                  'Subscribe'
-                )}
-              </button>
-            </div>
+            
+            <button 
+              className="btn-sub btn-elite"
+              onClick={() => handleSubscribe('elite')}
+              disabled={loading}
+            >
+              {processingPlan === 'elite' ? <><Loader className="w-4 h-4 animate-spin mr-2"/>Processing...</> : 'Subscribe Now'}
+            </button>
           </div>
+
         </div>
 
-        <p className="mt-6 text-sm text-gray-400">
-          * Monthly & Elite: 3-day refund window<br />
-          * Yearly: 7-day refund window<br />
-          * Cancel anytime. No hidden fees.<br />
-          * Secure payments powered by Stripe
-        </p>
+        <div className="mt-16 text-sm text-[var(--text-muted)] max-w-2xl mx-auto opacity-80">
+          <p className="mb-1">* Monthly & Elite: 3-day refund window | Yearly: 7-day refund window</p>
+          <p className="mb-1">* Cancel anytime. No hidden fees.</p>
+          <p>* Secure payments powered by Stripe</p>
+        </div>
       </div>
 
       {/* FAQ Section */}
-      <div className="max-w-3xl mx-auto mt-16 px-6">
-        <h2 className="text-3xl font-bold text-center mb-6">Frequently Asked Questions</h2>
+      <div className="max-w-4xl mx-auto px-6 pb-20">
+        <h2 className="text-3xl font-bold text-center mb-8 text-[var(--text-primary)]">Frequently Asked Questions</h2>
         <div className="space-y-4">
           {faqData.map((faq, index) => (
-            <div key={index} className="bg-gray-800 rounded-lg overflow-hidden">
+            <div key={index} className="faq-item">
               <button
-                className="w-full text-left p-4 focus:outline-none focus:bg-gray-700 transition-colors duration-200 flex justify-between items-center"
+                className="w-full text-left p-5 focus:outline-none flex justify-between items-center transition-colors"
                 onClick={() => toggleFaq(index)}
               >
-                <span className="font-semibold text-lg">{faq.question}</span>
+                <span className="font-semibold text-lg text-[var(--text-primary)]">{faq.question}</span>
                 {expandedFaq === index ? (
-                  <ChevronUp className="w-5 h-5 text-gray-400" />
+                  <ChevronUp className="w-5 h-5 text-[var(--accent-color)]" />
                 ) : (
-                  <ChevronDown className="w-5 h-5 text-gray-400" />
+                  <ChevronDown className="w-5 h-5 text-[var(--text-muted)]" />
                 )}
               </button>
               {expandedFaq === index && (
-                <div className="px-4 pb-4 text-sm text-gray-300">
+                <div className="px-5 pb-5 text-sm text-[var(--text-secondary)] border-t border-[var(--border-color)] pt-4 leading-relaxed">
                   {faq.answer}
                 </div>
               )}
@@ -401,6 +318,159 @@ const authToken = localStorage.getItem("authToken");
           ))}
         </div>
       </div>
+
+      {/* CSS Specific to this Page to work with Global Variables */}
+      <style>{`
+        /* Pricing Grid Layout */
+        .pricing-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2rem;
+            align-items: stretch;
+        }
+
+        @media (min-width: 1024px) {
+            .pricing-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 2.5rem;
+            }
+        }
+
+        /* Plan Cards */
+        .plan-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-top-width: 4px;
+            border-radius: var(--radius-xl);
+            padding: 2.5rem 2rem;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            transition: transform var(--transition-normal), box-shadow var(--transition-normal);
+        }
+
+        .plan-card:hover {
+            transform: translateY(-8px);
+            box-shadow: var(--shadow-lg);
+            border-color: rgba(255,255,255,0.15);
+        }
+
+        /* Featured Card (Yearly) */
+        .plan-card.featured {
+            transform: scale(1.05);
+            z-index: 10;
+            border-color: var(--accent-color);
+            box-shadow: 0 10px 40px -10px rgba(16, 185, 129, 0.3);
+        }
+        
+        .plan-card.featured:hover {
+            transform: scale(1.05) translateY(-8px);
+            box-shadow: 0 20px 50px -10px rgba(16, 185, 129, 0.4);
+        }
+
+        /* Card Borders */
+        .plan-monthly { border-top-color: var(--warning-color); }
+        .plan-elite { border-top-color: var(--danger-color); }
+
+        /* Badges */
+        .plan-badge {
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 4px 16px;
+            border-radius: 99px;
+            font-size: 0.75rem;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            box-shadow: var(--shadow-sm);
+            color: white;
+            z-index: 20;
+        }
+
+        /* Icons */
+        .plan-icon {
+            width: 48px;
+            height: 48px;
+            margin: 0 auto 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-tertiary);
+            border-radius: 50%;
+        }
+
+        /* Features List */
+        .features-list {
+            list-style: none;
+            padding: 0;
+            margin: 0 0 2rem;
+            text-align: left;
+            flex: 1;
+        }
+
+        .features-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            margin-bottom: 12px;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .feature-special {
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border-color);
+            font-weight: 600 !important;
+        }
+
+        /* Buttons */
+        .btn-sub {
+            width: 100%;
+            padding: 12px 20px;
+            border-radius: var(--radius-md);
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            border: none;
+            color: var(--bg-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-monthly { background-color: var(--warning-color); }
+        .btn-monthly:hover { background-color: #ca8a04; }
+
+        .btn-yearly { 
+            background-color: var(--accent-color); 
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
+        }
+        .btn-yearly:hover { background-color: var(--accent-hover); }
+
+        .btn-elite { background-color: var(--danger-color); }
+        .btn-elite:hover { background-color: #dc2626; }
+
+        .btn-sub:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        /* FAQ Item */
+        .faq-item {
+            background: var(--bg-secondary);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+            transition: border-color var(--transition-fast);
+        }
+        .faq-item:hover {
+            border-color: rgba(255,255,255,0.1);
+        }
+      `}</style>
     </div>
   );
 };
