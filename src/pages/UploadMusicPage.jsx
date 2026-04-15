@@ -1,326 +1,217 @@
-import { useState, useRef, useEffect } from "react";
+// src/pages/MusicUploadPage.jsx
+import React, { useState, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import WaveSurfer from "wavesurfer.js";
+import UploadProgress from "../components/UploadProgress";
+import {
+  Upload, X, ArrowLeft, Music, Image as ImageIcon, Loader2, CheckCircle, AlertCircle
+} from "lucide-react";
 
-const API_BASE = process.env.REACT_APP_API_BASE;
-const MAX_AUDIO_SIZE = 50 * 1024 * 1024; // 50MB
-const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
+const API_BASE = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
 
-const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+const getAuthHeaders = () => {
+  const token = localStorage.getItem("token");
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
 
-export default function UploadMusicPage() {
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [genre, setGenre] = useState("");
-  const [tags, setTags] = useState("");
+export default function MusicUploadPage() {
+  const navigate = useNavigate();
+  const audioInputRef = useRef();
+  const coverInputRef = useRef();
+
   const [audioFile, setAudioFile] = useState(null);
   const [coverFile, setCoverFile] = useState(null);
   const [coverPreview, setCoverPreview] = useState(null);
+
+  const [title, setTitle] = useState("");
+  const [artist, setArtist] = useState("");
+  const [album, setAlbum] = useState("");
+  const [genre, setGenre] = useState("");
+  const [tags, setTags] = useState([]);
+  const [tagInput, setTagInput] = useState("");
+  const [explicit, setExplicit] = useState(false);
+
   const [uploading, setUploading] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadStatus, setUploadStatus] = useState("Uploading...");
+  const [error, setError] = useState(null);
+  const [success, setSuccess] = useState(false);
 
-  const [moderation, setModeration] = useState({
-    explicit: "idle",
-    copyright: "idle",
-    quality: "idle",
-    metadata: "idle",
-  });
-
-  const waveformRef = useRef(null);
-  const wavesurferRef = useRef(null);
-
-  /* =======================
-     Cleanup
-  ======================= */
-  useEffect(() => {
-    return () => {
-      if (wavesurferRef.current) wavesurferRef.current.destroy();
-      if (coverPreview) URL.revokeObjectURL(coverPreview);
-    };
-  }, [coverPreview]);
-
-  /* =======================
-     Cover Upload
-  ======================= */
-  const handleCoverUpload = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      return alert("Invalid image file");
+  const handleAudioSelect = (e) => {
+    const f = e.target.files[0];
+    if (f && f.type.startsWith('audio/')) {
+      if (f.size > 100 * 1024 * 1024) return setError("Max audio size is 100MB.");
+      setAudioFile(f);
+      setError(null);
+      if (!title) setTitle(f.name.replace(/\.[^/.]+$/, ""));
+    } else {
+      setError("Please select a valid audio file.");
     }
-
-    if (file.size > MAX_IMAGE_SIZE) {
-      return alert("Cover image too large (max 5MB)");
-    }
-
-    const preview = URL.createObjectURL(file);
-    setCoverFile(file);
-    setCoverPreview(preview);
   };
 
-  /* =======================
-     Audio Upload
-  ======================= */
-  const handleAudioUpload = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    if (!file.type.startsWith("audio/")) {
-      return alert("Invalid audio file");
+  const handleCoverSelect = (e) => {
+    const f = e.target.files[0];
+    if (f && f.type.startsWith('image/')) {
+      setCoverFile(f);
+      setCoverPreview(URL.createObjectURL(f));
     }
-
-    if (file.size > MAX_AUDIO_SIZE) {
-      return alert("Audio file too large (max 50MB)");
-    }
-
-    setAudioFile(file);
-
-    if (wavesurferRef.current) {
-      wavesurferRef.current.destroy();
-    }
-
-    wavesurferRef.current = WaveSurfer.create({
-      container: waveformRef.current,
-      waveColor: "#4ade80",
-      progressColor: "#22c55e",
-      height: 80,
-      responsive: true,
-    });
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      wavesurferRef.current.loadBlob(new Blob([event.target.result]));
-    };
-    reader.readAsArrayBuffer(file);
   };
 
-  /* =======================
-     Moderation (Blocking)
-  ======================= */
-  const runModeration = async () => {
-    const result = {
-      explicit: "safe",
-      copyright: "safe",
-      quality: "safe",
-      metadata: "safe",
-    };
-
-    setModeration({
-      explicit: "loading",
-      copyright: "loading",
-      quality: "loading",
-      metadata: "loading",
-    });
-
-    await delay(700);
-    setModeration((p) => ({ ...p, explicit: result.explicit }));
-
-    await delay(700);
-    setModeration((p) => ({ ...p, copyright: result.copyright }));
-
-    await delay(700);
-    setModeration((p) => ({ ...p, quality: result.quality }));
-
-    await delay(700);
-    setModeration((p) => ({ ...p, metadata: result.metadata }));
-
-    return Object.values(result).every((v) => v === "safe");
+  const addTag = (e) => {
+    if (e.key === "Enter" && tagInput.trim() && tags.length < 15) {
+      e.preventDefault();
+      if (!tags.includes(tagInput.trim().toLowerCase())) {
+        setTags([...tags, tagInput.trim().toLowerCase()]);
+      }
+      setTagInput("");
+    }
   };
 
-  /* =======================
-     Submit
-  ======================= */
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    if (!audioFile) return alert("Please upload audio");
-    if (!title.trim()) return alert("Title is required");
-    if (!genre) return alert("Please select a genre");
+  const handleUpload = async () => {
+    if (!audioFile || !title.trim() || !artist.trim()) {
+      return setError("Audio file, Title, and Artist are required.");
+    }
 
     setUploading(true);
-    setProgress(0);
-
-    const safe = await runModeration();
-    if (!safe) {
-      setUploading(false);
-      return alert("Upload blocked by moderation");
-    }
+    setError(null);
+    setUploadProgress(0);
 
     const formData = new FormData();
-    formData.append("title", title);
-    formData.append("description", description);
-    formData.append("genre", genre);
-    formData.append("tags", tags);
     formData.append("audio", audioFile);
     if (coverFile) formData.append("cover", coverFile);
+    
+    formData.append("title", title.trim());
+    formData.append("artist", artist.trim());
+    formData.append("album", album.trim());
+    formData.append("genre", genre);
+    formData.append("explicit", explicit);
+    formData.append("tags", JSON.stringify(tags)); // Backend expects JSON string or array
 
     try {
-      await axios.post(`${API_BASE}/music/upload`, formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-        onUploadProgress: (e) => {
-          if (e.total) {
-            setProgress(Math.round((e.loaded / e.total) * 100));
-          }
+      await axios.post(`${API_BASE}/api/music/upload`, formData, {
+        headers: {
+          ...getAuthHeaders(),
+          "Content-Type": "multipart/form-data",
+        },
+        onUploadProgress: (progressEvent) => {
+          const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          setUploadProgress(percent);
+          setUploadStatus(`Uploading track... ${percent}%`);
         },
       });
 
-      alert("Music uploaded successfully!");
-
-      setTitle("");
-      setDescription("");
-      setGenre("");
-      setTags("");
-      setAudioFile(null);
-      setCoverFile(null);
-      setCoverPreview(null);
-      setProgress(0);
-      setModeration({
-        explicit: "idle",
-        copyright: "idle",
-        quality: "idle",
-        metadata: "idle",
-      });
-
-      if (wavesurferRef.current) wavesurferRef.current.destroy();
+      setUploadProgress(100);
+      setSuccess(true);
     } catch (err) {
-      console.error(err);
-      alert("Upload failed");
+      setError(err.response?.data?.error || err.message || "Upload failed.");
     } finally {
       setUploading(false);
     }
   };
 
-  const renderDot = (status) => {
-    const colors = {
-      idle: "#6b7280",
-      loading: "#3b82f6",
-      safe: "#22c55e",
-      unsafe: "#ef4444",
-    };
-
-    return (
-      <span
-        style={{
-          width: 14,
-          height: 14,
-          borderRadius: "50%",
-          background: colors[status],
-          display: "inline-block",
-          marginRight: 8,
-          animation: status === "loading" ? "spin 1s linear infinite" : "none",
-        }}
-      />
-    );
-  };
+  if (success) return (
+    <div className="min-h-screen bg-[#0f0f0f] text-white flex flex-col items-center justify-center p-6">
+      <CheckCircle className="w-20 h-20 text-green-500 mb-6" />
+      <h2 className="text-2xl font-bold mb-2">Track Uploaded!</h2>
+      <p className="text-zinc-400 mb-8">Your music has been added to your profile.</p>
+      <button onClick={() => navigate("/")} className="bg-blue-600 hover:bg-blue-700 px-8 py-3 rounded-full font-semibold">
+        Go to Home Feed
+      </button>
+    </div>
+  );
 
   return (
-    <div className="min-h-screen bg-black text-white p-6 flex justify-center">
-      <form
-        onSubmit={handleSubmit}
-        className="w-full max-w-xl bg-gray-900 p-6 rounded-lg space-y-5"
-        style={{
-          pointerEvents: uploading ? "none" : "auto",
-          opacity: uploading ? 0.6 : 1,
-        }}
-      >
-        <h1 className="text-3xl font-bold text-center">Upload Music</h1>
-
-        {/* Cover */}
-        <label className="cursor-pointer block">
-          {coverPreview ? (
-            <img
-              src={coverPreview}
-              alt="Cover"
-              className="w-32 h-32 object-cover rounded"
-            />
-          ) : (
-            <div className="w-32 h-32 bg-gray-800 rounded flex items-center justify-center">
-              Upload Cover
-            </div>
-          )}
-          <input type="file" accept="image/*" hidden onChange={handleCoverUpload} />
-        </label>
-
-        {/* Metadata */}
-        <input
-          className="w-full p-3 bg-gray-800 rounded"
-          placeholder="Song Title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          required
-        />
-
-        <textarea
-          className="w-full p-3 bg-gray-800 rounded h-24"
-          placeholder="Description"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-
-        <select
-          className="w-full p-3 bg-gray-800 rounded"
-          value={genre}
-          onChange={(e) => setGenre(e.target.value)}
-        >
-          <option value="">Select Genre</option>
-          <option>Hip-Hop</option>
-          <option>Pop</option>
-          <option>EDM</option>
-          <option>Rock</option>
-          <option>Classical</option>
-          <option>Instrumental</option>
-        </select>
-
-        <input
-          className="w-full p-3 bg-gray-800 rounded"
-          placeholder="Tags (comma separated)"
-          value={tags}
-          onChange={(e) => setTags(e.target.value)}
-        />
-
-        {/* Audio */}
-        <label className="block bg-gray-800 p-3 rounded text-center cursor-pointer">
-          {audioFile ? audioFile.name : "Upload Audio"}
-          <input type="file" accept="audio/*" hidden onChange={handleAudioUpload} />
-        </label>
-
-        {audioFile && <div ref={waveformRef} />}
-
-        <button
-          type="submit"
-          disabled={uploading}
-          className="w-full bg-green-500 hover:bg-green-600 p-3 rounded font-bold"
-        >
-          {uploading ? `Uploading ${progress}%` : "Upload Song"}
+    <div className="min-h-screen bg-[#0f0f0f] text-white">
+      {uploading && <UploadProgress progress={uploadProgress} status={uploadStatus} />}
+      
+      <header className="sticky top-0 bg-[#0f0f0f]/95 backdrop-blur-md border-b border-white/5 z-40 px-4 py-3 flex items-center gap-4">
+        <button onClick={() => navigate(-1)} className="text-zinc-400 hover:text-white">
+          <ArrowLeft className="w-6 h-6" />
         </button>
+        <h1 className="text-lg font-bold">Upload Music</h1>
+      </header>
 
-        {uploading && (
-          <div className="w-full bg-gray-700 rounded h-2">
-            <div
-              className="bg-green-500 h-2 rounded"
-              style={{ width: `${progress}%` }}
-            />
+      <div className="max-w-4xl mx-auto p-4 md:p-8 grid grid-cols-1 md:grid-cols-3 gap-8">
+        {/* Left: Cover Art */}
+        <div className="space-y-4 flex flex-col items-center">
+          <div className="w-48 h-48 aspect-square bg-zinc-900 rounded-lg overflow-hidden border border-zinc-800 relative shadow-lg">
+            {coverPreview ? (
+              <img src={coverPreview} className="w-full h-full object-cover" alt="Cover" />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-zinc-800 to-zinc-900">
+                <Music className="w-12 h-12 text-zinc-600" />
+              </div>
+            )}
           </div>
-        )}
-
-        {/* Moderation */}
-        <div className="space-y-1 text-sm">
-          {Object.keys(moderation).map((key) => (
-            <div key={key} className="flex items-center">
-              {renderDot(moderation[key])}
-              <span className="capitalize">{key} check</span>
-            </div>
-          ))}
+          <label className="cursor-pointer text-sm text-blue-400 hover:text-blue-300 flex items-center gap-1">
+            <ImageIcon className="w-4 h-4" /> Change Cover Art
+            <input ref={coverInputRef} type="file" accept="image/*" onChange={handleCoverSelect} className="hidden" disabled={uploading} />
+          </label>
+          
+          {/* Audio Select */}
+          <div className="w-full mt-4">
+            <label className="block text-sm font-medium text-zinc-400 mb-1">Audio File</label>
+            <button 
+              onClick={() => audioInputRef.current?.click()} 
+              className="w-full bg-zinc-800 border border-dashed border-zinc-600 rounded-lg px-4 py-8 text-center hover:border-blue-500 transition-colors"
+            >
+              <Music className="w-8 h-8 mx-auto mb-2 text-zinc-400" />
+              {audioFile ? <span className="text-sm text-white truncate block px-2">{audioFile.name}</span> : <span className="text-sm text-zinc-400">Select MP3, WAV</span>}
+            </button>
+            <input ref={audioInputRef} type="file" accept="audio/*" onChange={handleAudioSelect} className="hidden" disabled={uploading} />
+          </div>
         </div>
-      </form>
 
-      <style>{`
-        @keyframes spin {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
+        {/* Right: Form */}
+        <div className="md:col-span-2 space-y-5">
+          {error && <div className="bg-red-900/30 border border-red-800 text-red-400 text-sm p-3 rounded-lg flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" />{error}</div>}
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-zinc-400 mb-1">Title <span className="text-red-400">*</span></label>
+              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Song Title" className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500" disabled={uploading} />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-zinc-400 mb-1">Artist <span className="text-red-400">*</span></label>
+              <input value={artist} onChange={(e) => setArtist(e.target.value)} placeholder="Artist Name" className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500" disabled={uploading} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-zinc-400 mb-1">Album</label>
+              <input value={album} onChange={(e) => setAlbum(e.target.value)} placeholder="Album Name (Optional)" className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500" disabled={uploading} />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-zinc-400 mb-1">Genre</label>
+              <select value={genre} onChange={(e) => setGenre(e.target.value)} className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none appearance-none" disabled={uploading}>
+                <option value="">Select Genre</option>
+                {["Pop", "Hip-Hop", "Rock", "Electronic", "R&B", "Country", "Classical", "Jazz", "Other"].map(g => <option key={g} value={g.toLowerCase()} className="bg-zinc-900">{g}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-zinc-400 mb-1">Tags</label>
+            <input value={tagInput} onChange={(e) => setTagInput(e.target.value)} onKeyDown={addTag} placeholder="Press Enter to add" className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500" disabled={uploading} />
+            <div className="flex flex-wrap gap-2 mt-2">
+              {tags.map(t => (
+                <span key={t} className="bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded text-xs flex items-center gap-1">#{t} <button onClick={() => setTags(tags.filter(x=>x!==t))} className="text-zinc-500 hover:text-red-400">&times;</button></span>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 mt-2">
+            <input type="checkbox" id="explicit" checked={explicit} onChange={(e) => setExplicit(e.target.checked)} className="w-4 h-4 rounded bg-zinc-900 border-zinc-700 text-blue-600 focus:ring-blue-500" disabled={uploading} />
+            <label htmlFor="explicit" className="text-sm text-zinc-400">Explicit Content</label>
+          </div>
+
+          <button onClick={handleUpload} disabled={uploading || !audioFile || !title.trim() || !artist.trim()} className="w-full bg-green-600 hover:bg-green-700 disabled:bg-zinc-800 disabled:text-zinc-600 py-3 rounded-lg font-semibold flex items-center justify-center gap-2 transition-colors">
+            {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Upload className="w-5 h-5" />}
+            {uploading ? "Uploading..." : "Publish Track"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
