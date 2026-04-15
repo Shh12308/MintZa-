@@ -23,7 +23,7 @@ const Premium = () => {
   const navigate = useNavigate();
 
   // Your custom backend URL
-  const BACKEND_URL = 'https://api.mintza.com';
+  const BACKEND_URL = 'https://quick-production-b60d.up.railway.app';
   // Example
 const authToken = localStorage.getItem("authToken");
   
