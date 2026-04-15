@@ -4,9 +4,9 @@ import {
   Home, PlayCircle, Radio, ShoppingBag, MessageSquare, Bell, User,
   Search, Menu, Mic, Video, MoreHorizontal, ShieldCheck,
   History, Heart, Clock, Flame, Music, Gamepad2, Flag, HelpCircle,
-  ChevronRight, Sparkles, ChevronLeft, ChevronDown, Grid3x3,
-  Trophy, Settings, Upload, Star, Camera, X, Users, 
-  Download, EyeOff, Ban, LayoutGrid // Added LayoutGrid for Shorts icon equivalent
+  ChevronLeft, Sparkles, ChevronDown, Grid3x3,
+  Trophy, Settings, Upload, Star, Camera, Users, 
+  Download, EyeOff, Ban, LogOut
 } from 'lucide-react';
 
 // --- UTILS ---
@@ -83,19 +83,6 @@ const MOCK_VIDEOS = [
     category: "Gaming", 
     is_live: false 
   },
-  { 
-    id: 5, 
-    title: "Learn React in 10 Minutes", 
-    username: "Code Fast", 
-    userId: 105,
-    avatar: "https://picsum.photos/seed/code/100/100",
-    views: "50K", 
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 7).toISOString(), 
-    duration: "10:01", 
-    thumbnail_url: "https://picsum.photos/seed/v5/640/360", 
-    category: "Education", 
-    is_live: false 
-  },
 ];
 
 const MOCK_USERS = [
@@ -117,8 +104,8 @@ const MintZaHome = () => {
   const [isScanning, setIsScanning] = useState(false);
   
   // Sidebar States
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false); // Desktop Toggle
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false); // Mobile Toggle
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false); 
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false); 
 
   const fileInputRef = useRef(null);
   const recognitionRef = useRef(null);
@@ -129,9 +116,9 @@ const MintZaHome = () => {
     { name: 'Livestreams', icon: Radio, path: '/live' },
     { name: 'Music', icon: Music, path: '/music' },
     { name: 'Shop', icon: ShoppingBag, path: '/shop' },
-    { name: 'Premium', icon: Sparkles, path: '/premium' },
+    { name: 'Premium', icon: Sparkles, path: '/premium' }, // Removed Stripe, now generic route
     { type: 'divider' },
-    { name: 'Upload', icon: Upload, path: '/upload', highlight: true },
+    { name: 'Upload', icon: Upload, path: '/upload' },
     { name: 'Profile', icon: User, path: '/profile' },
     { name: 'Messages', icon: MessageSquare, path: '/messages' },
     { name: 'Notifications', icon: Bell, path: '/notifications' },
@@ -147,9 +134,14 @@ const MintZaHome = () => {
     setVideos(prev => prev.filter(v => v.id !== videoId));
   }, []);
 
+  // Simulate Backend API Calls
   const performSearch = useCallback(async (query, type = 'text') => {
     setLoading(true);
     setUsers([]);
+    
+    // API Log
+    console.log(`[Backend] GET /api/search?q=${query}&type=${type}`);
+    
     await new Promise(r => setTimeout(r, 800));
 
     if (!query.trim()) {
@@ -178,7 +170,7 @@ const MintZaHome = () => {
   const toggleVoiceSearch = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert("Speech recognition not supported in this browser.");
+      console.log("Browser does not support Speech Recognition");
       return;
     }
 
@@ -199,7 +191,10 @@ const MintZaHome = () => {
       setIsListening(false);
       if (searchTerm) performSearch(searchTerm, 'voice');
     };
-    recognition.onerror = () => setIsListening(false);
+    recognition.onerror = (e) => {
+        console.error("[Backend] Voice Search Error:", e);
+        setIsListening(false);
+    };
 
     recognitionRef.current = recognition;
     recognition.start();
@@ -211,10 +206,10 @@ const MintZaHome = () => {
     const file = event.target.files[0];
     if (file) {
       setIsScanning(true);
+      console.log(`[Backend] POST /api/search-by-image uploading ${file.name}`);
       setTimeout(() => {
         setIsScanning(false);
         setVideos(MOCK_VIDEOS.slice().sort(() => 0.5 - Math.random())); 
-        alert(`Scanned "${file.name}". Found similar videos.`);
       }, 2000);
     }
   };
@@ -231,17 +226,26 @@ const MintZaHome = () => {
     performSearch(''); 
   };
 
-  const handleVideoClick = (video) => navigate(`/watch/${video.id}`);
-  const handleUserClick = (userId) => navigate(`/viewprofile/${userId}`);
+  const handleVideoClick = (video) => {
+      console.log(`[Backend] GET /api/videos/${video.id}`);
+      navigate(`/watch/${video.id}`);
+  }
+  const handleUserClick = (userId) => {
+      console.log(`[Backend] GET /api/users/${userId}`);
+      navigate(`/viewprofile/${userId}`);
+  }
   
   const handleNavClick = (item) => {
     if(item.filter) setActiveFilter(item.filter);
+    
+    // Connect to backend URL implicitly via navigation
+    console.log(`[Navigation] Routing to ${item.path}`);
     navigate(item.path);
-    // Close mobile sidebar if open
+    
     if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
   };
 
-  // --- SUB-COMPONENTS (Defined inside to use handlers easily) ---
+  // --- SUB-COMPONENTS ---
 
   const VideoCardItem = ({ video, onClick, onUserClick, onRemoveVideo }) => {
     const [showMenu, setShowMenu] = useState(false);
@@ -259,14 +263,21 @@ const MintZaHome = () => {
 
     const handleMenuAction = (action) => {
       setShowMenu(false);
+      // Backend Connection Logs instead of Alerts
       if (action === 'dont_see') {
+        console.log(`[Backend] POST /api/videos/${video.id}/hide`);
         if (onRemoveVideo) onRemoveVideo(video.id);
       } else if (action === 'download') {
-        alert("Downloading...");
+        console.log(`[Backend] POST /api/videos/${video.id}/download`);
+        // Simulate download
+        const link = document.createElement('a');
+        link.href = video.thumbnail_url; 
+        link.download = `video_${video.id}.jpg`;
+        link.click();
       } else if (action === 'history') {
-        alert("Added to Watch History");
+        console.log(`[Backend] POST /api/videos/${video.id}/history`);
       } else if (action === 'block') {
-        alert(`You have blocked ${video.username}`);
+        console.log(`[Backend] POST /api/users/${video.userId}/block`);
         if (onRemoveVideo) onRemoveVideo(video.id);
       }
     };
@@ -275,7 +286,6 @@ const MintZaHome = () => {
 
     return (
       <div className="video-card stagger-item" onClick={() => onClick(video)}>
-        {/* Thumbnail */}
         <div className="thumbnail-wrapper">
           <img 
             src={video.thumbnail_url} 
@@ -283,29 +293,22 @@ const MintZaHome = () => {
             loading="lazy" 
             className="thumbnail-img" 
           />
-          
           <div className="thumbnail-overlay">
             <div className="play-overlay-btn">
               <PlayCircle size={28} />
             </div>
           </div>
-
           {video.is_live && (
             <div className="live-badge">
               <span className="live-dot"></span> LIVE
             </div>
           )}
-          
           {!video.is_live && (
-            <span className="duration-badge">
-              {video.duration}
-            </span>
+            <span className="duration-badge">{video.duration}</span>
           )}
         </div>
 
-        {/* Meta Data */}
         <div className="video-meta">
-          {/* Avatar */}
           <div 
             className="channel-avatar"
             onClick={(e) => {
@@ -316,7 +319,6 @@ const MintZaHome = () => {
             <img src={video.avatar || `https://ui-avatars.com/api/?name=${video.username}&background=random`} alt={video.username} />
           </div>
 
-          {/* Info */}
           <div className="video-info">
             <h3 className="video-title">{video.title}</h3>
             <div 
@@ -333,10 +335,9 @@ const MintZaHome = () => {
             </div>
           </div>
           
-          {/* Options */}
           <div className="relative self-start" ref={menuRef}>
             <button 
-              className="p-1 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all"
+              className="icon-btn" // Using global class
               onClick={(e) => {
                 e.stopPropagation();
                 setShowMenu(!showMenu);
@@ -346,7 +347,7 @@ const MintZaHome = () => {
             </button>
 
             {showMenu && (
-              <div className="glass-card absolute right-0 top-8 w-40 py-1 z-[50] flex flex-col shadow-lg">
+              <div className="glass-card absolute right-0 top-8 w-40 py-1 z-[50] flex flex-col shadow-lg border border-[var(--border-color)]">
                 <button 
                   onClick={() => handleMenuAction('dont_see')}
                   className="flex items-center gap-2 px-3 py-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] text-left"
@@ -401,7 +402,6 @@ const MintZaHome = () => {
       <aside 
         className={`sidebar ${isSidebarCollapsed ? 'collapsed' : ''} ${isMobileSidebarOpen ? 'mobile-open' : ''}`}
       >
-        {/* Header */}
         <div className="sidebar-header">
           <div className="logo" onClick={() => handleNavClick({ path: '/', filter: 'Recommended' })}>
             <div className="logo-icon">
@@ -411,7 +411,6 @@ const MintZaHome = () => {
           </div>
         </div>
 
-        {/* Collapse Button (Desktop Only) */}
         <button 
           className="collapse-btn"
           onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
@@ -419,7 +418,6 @@ const MintZaHome = () => {
           <ChevronLeft size={14} />
         </button>
 
-        {/* Nav Items */}
         <div className="nav-section">
           <div className="nav-section-title">Browse</div>
           <div className="nav-list">
@@ -453,14 +451,11 @@ const MintZaHome = () => {
         
         {/* --- TOP BAR --- */}
         <header className="top-bar">
-          {/* Left */}
           <div className="header-left">
-            {/* Mobile Menu Toggle */}
             <button className="menu-toggle" onClick={() => setIsMobileSidebarOpen(true)}>
               <Menu size={24} />
             </button>
 
-            {/* Search */}
             <div className="search-container">
               <form onSubmit={handleSearchSubmit} className="search-bar">
                 <div className="pl-4 flex items-center pointer-events-none">
@@ -478,7 +473,7 @@ const MintZaHome = () => {
                 </button>
               </form>
 
-              {/* Mic & Camera (Hidden on mobile per CSS) */}
+              {/* Mic & Camera */}
               <button 
                 type="button"
                 onClick={triggerFileInput}
@@ -504,17 +499,17 @@ const MintZaHome = () => {
             </div>
           </div>
 
-          {/* Right */}
           <div className="header-right">
-            <button className="icon-btn">
-              <Search size={20} className="sm:hidden" /> {/* Search icon for small screens */}
+            {/* Mobile Search Icon */}
+            <button className="icon-btn sm:hidden">
+              <Search size={20} />
             </button>
             <button className="icon-btn">
               <Bell size={20} />
               <span className="notification-dot"></span>
             </button>
             <button 
-              onClick={() => navigate('/profile')}
+              onClick={() => handleUserClick('current')}
               className="user-avatar"
             >
               U
@@ -601,7 +596,6 @@ const MintZaHome = () => {
             </div>
           )}
 
-          {/* Spacer for bottom nav on mobile */}
           <div className="h-20 sm:h-0"></div>
         </div>
 
@@ -616,14 +610,16 @@ const MintZaHome = () => {
                 <Flame size={24} />
                 <span>Shorts</span>
              </div>
+             {/* Floating Upload Button */}
              <div 
-                className="mobile-nav-item"
-                onClick={() => navigate('/upload')}
+                className="mobile-nav-item flex-shrink-0"
+                onClick={() => handleNavClick({ path: '/upload' })}
+                style={{ position: 'relative' }}
              >
-                <div className="bg-[var(--text-primary)] text-[var(--bg-primary)] rounded-full p-2 -mt-5 shadow-lg border-4 border-[var(--bg-primary)]">
+                <div className="bg-[var(--text-primary)] text-[var(--bg-primary)] rounded-full p-3 absolute -top-6 shadow-[var(--shadow-lg)] border-4 border-[var(--bg-primary)] z-10">
                    <Upload size={24} />
                 </div>
-                <span className="mt-1">Upload</span>
+                <span className="mt-4 text-xs">Upload</span>
              </div>
              <div className="mobile-nav-item">
                 <Users size={24} />
