@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import style from ../styles/global.css";
 import {
   Home, PlayCircle, Radio, ShoppingBag, MessageSquare, Bell, User,
   Search, Menu, Mic, Video, MoreHorizontal, TrendingUp, ShieldCheck,
