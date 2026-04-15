@@ -3,7 +3,7 @@ import { Routes, Route } from "react-router-dom";
 // Pages
 import Home from "../pages/MintZaHome";
 import Premium from "../pages/Premium";
-import ViewProfilePage from "../pages/ViewProfilePage";
+import ViewProfilePage from "../components/ViewProfilePage";
 import LoginPage from "../pages/LoginPage";
 import SignUp from "../pages/SignUp";
 import Music from "../pages/Music";
