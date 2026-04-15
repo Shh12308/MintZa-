@@ -45,7 +45,7 @@ const API = import.meta.env.VITE_BACKEND_URL;
 const STORY_REACTIONS = ["❤️", "😂", "😮", "🔥", "👏"];
 
 export default function ProfilePage() {
-  const { currentUser = null } = useContext(UserContext) || {};
+
   const { username } = useParams();
   const navigate = useNavigate();
   const userContext = useContext(UserContext) || {};
