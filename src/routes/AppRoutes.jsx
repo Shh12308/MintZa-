@@ -2,6 +2,7 @@ import { Routes, Route } from "react-router-dom";
 
 // Pages
 import Home from "../pages/MintZaHome";
+import ViewProfilePage from "../pages/ViewProfilePage";
 import LoginPage from "../pages/LoginPage";
 import SignUp from "../pages/SignUp";
 import Music from "../pages/Music";
@@ -32,6 +33,7 @@ function AppRoutes() {
       <Route path="/shorts" element={<ShortsPage />} />
       <Route path="/lives" element={<Livestreams />} />
       <Route path="/coin" element={<ShopPage />} />
+      <Route path="/viewprofile" element={<ViewProfilePage />} />
       <Route path="/settings" element={<SettingsAndPrivacy />} />
       
 
