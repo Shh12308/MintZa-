@@ -28,7 +28,8 @@ function AppRoutes() {
       <Route path="/signup" element={<SignUp />} />
       <Route path="/admin" element={<AdminDashboard />} />
       <Route path="/shorts" element={<ShortsPage />} />
-      
+      <Route path="/lives" element={<Livestreams />} />
+      <Route path="/coin" element={<BuyCoin />} />
       
 
       {/* Protected */}
