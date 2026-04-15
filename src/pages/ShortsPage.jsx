@@ -8,7 +8,7 @@ import {
 
 // --- CONFIGURATION ---
 // Ensure your backend is running on this URL
-const API_BASE = process.env.REACT_APP_API_URL || "http://localhost:5000";
+const API_BASE = process.env.REACT_APP_API_URL || "https://quick-production-b60d.up.railway.app";
 
 // --- AUTH HELPER ---
 const getAuthHeaders = () => {
