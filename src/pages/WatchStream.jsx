@@ -77,7 +77,7 @@ export default function WatchStream() {
   // ────────────── Agora Viewer ──────────────
   useEffect(() => {
     const join = async () => {
-      const res = await fetch(`${API_BASE}/api/agora/viewer-token`, {
+      const res = await fetch(`${BACKEND}/api/agora/viewer-token`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
