@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import Turnstile from '@marsidev/react-turnstile';
+import { Turnstile } from "@marsidev/react-turnstile";
 
 // --- ICONS (SVG Components) ---
 const Icons = {
