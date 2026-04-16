@@ -1,10 +1,9 @@
-// src/pages/MusicUploadPage.jsx
-import React, { useState, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import UploadProgress from "../components/UploadProgress";
 import {
-  Upload, X, ArrowLeft, Music, Image as ImageIcon, Loader2, CheckCircle, AlertCircle
+  Upload, X, ArrowLeft, Music, Image as ImageIcon, Loader2, CheckCircle, AlertCircle, User
 } from "lucide-react";
 
 const API_BASE = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
@@ -19,12 +18,15 @@ export default function MusicUploadPage() {
   const audioInputRef = useRef();
   const coverInputRef = useRef();
 
+  const [user, setUser] = useState(null); // Stores fetched user data
+  const [loadingUser, setLoadingUser] = useState(true);
+
   const [audioFile, setAudioFile] = useState(null);
   const [coverFile, setCoverFile] = useState(null);
   const [coverPreview, setCoverPreview] = useState(null);
 
   const [title, setTitle] = useState("");
-  const [artist, setArtist] = useState("");
+  // const [artist, setArtist] = useState(""); // REMOVED - Artist is now automatic
   const [album, setAlbum] = useState("");
   const [genre, setGenre] = useState("");
   const [tags, setTags] = useState([]);
@@ -36,6 +38,24 @@ export default function MusicUploadPage() {
   const [uploadStatus, setUploadStatus] = useState("Uploading...");
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
+
+  // --- AUTOMATIC USER FETCHING ---
+  useEffect(() => {
+    const fetchUser = async () => {
+      try {
+        const response = await axios.get(`${API_BASE}/api/auth/me`, {
+          headers: getAuthHeaders()
+        });
+        setUser(response.data);
+      } catch (err) {
+        console.error("Failed to fetch user profile:", err);
+        setError("Could not verify your account. Please login again.");
+      } finally {
+        setLoadingUser(false);
+      }
+    };
+    fetchUser();
+  }, []);
 
   const handleAudioSelect = (e) => {
     const f = e.target.files[0];
@@ -68,8 +88,11 @@ export default function MusicUploadPage() {
   };
 
   const handleUpload = async () => {
-    if (!audioFile || !title.trim() || !artist.trim()) {
-      return setError("Audio file, Title, and Artist are required.");
+    // Artist is now taken from user state automatically
+    const artistName = user?.name || user?.username || "Unknown";
+    
+    if (!audioFile || !title.trim()) {
+      return setError("Audio file and Title are required.");
     }
 
     setUploading(true);
@@ -81,11 +104,11 @@ export default function MusicUploadPage() {
     if (coverFile) formData.append("cover", coverFile);
     
     formData.append("title", title.trim());
-    formData.append("artist", artist.trim());
+    formData.append("artist", artistName.trim()); // AUTOMATIC ARTIST
     formData.append("album", album.trim());
     formData.append("genre", genre);
     formData.append("explicit", explicit);
-    formData.append("tags", JSON.stringify(tags)); // Backend expects JSON string or array
+    formData.append("tags", JSON.stringify(tags)); 
 
     try {
       await axios.post(`${API_BASE}/api/music/upload`, formData, {
@@ -119,6 +142,14 @@ export default function MusicUploadPage() {
       </button>
     </div>
   );
+
+  if (loadingUser) {
+      return (
+        <div className="min-h-screen bg-[#0f0f0f] text-white flex items-center justify-center">
+             <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
+        </div>
+      )
+  }
 
   return (
     <div className="min-h-screen bg-[#0f0f0f] text-white">
@@ -171,9 +202,23 @@ export default function MusicUploadPage() {
               <label className="block text-sm font-medium text-zinc-400 mb-1">Title <span className="text-red-400">*</span></label>
               <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Song Title" className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500" disabled={uploading} />
             </div>
+            {/* AUTOMATIC ARTIST FIELD */}
             <div>
-              <label className="block text-sm font-medium text-zinc-400 mb-1">Artist <span className="text-red-400">*</span></label>
-              <input value={artist} onChange={(e) => setArtist(e.target.value)} placeholder="Artist Name" className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500" disabled={uploading} />
+              <label className="block text-sm font-medium text-zinc-400 mb-1 flex items-center gap-1">
+                Artist <span className="text-xs bg-blue-900/50 text-blue-300 px-1.5 py-0.5 rounded border border-blue-800">Automatic</span>
+              </label>
+              <div className="relative">
+                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <User className="w-4 h-4 text-zinc-500" />
+                 </div>
+                 <input 
+                    value={user?.name || user?.username || ""} 
+                    placeholder="Loading artist..." 
+                    className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2.5 pl-9 text-sm text-zinc-400 cursor-not-allowed focus:outline-none opacity-80" 
+                    disabled 
+                    readOnly
+                  />
+              </div>
             </div>
           </div>
 
@@ -206,7 +251,7 @@ export default function MusicUploadPage() {
             <label htmlFor="explicit" className="text-sm text-zinc-400">Explicit Content</label>
           </div>
 
-          <button onClick={handleUpload} disabled={uploading || !audioFile || !title.trim() || !artist.trim()} className="w-full bg-green-600 hover:bg-green-700 disabled:bg-zinc-800 disabled:text-zinc-600 py-3 rounded-lg font-semibold flex items-center justify-center gap-2 transition-colors">
+          <button onClick={handleUpload} disabled={uploading || !audioFile || !title.trim()} className="w-full bg-green-600 hover:bg-green-700 disabled:bg-zinc-800 disabled:text-zinc-600 py-3 rounded-lg font-semibold flex items-center justify-center gap-2 transition-colors">
             {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Upload className="w-5 h-5" />}
             {uploading ? "Uploading..." : "Publish Track"}
           </button>
