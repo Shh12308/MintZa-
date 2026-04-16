@@ -31,23 +31,8 @@ const formatTimeAgo = (dateString) => {
   return "Just now";
 };
 
-// --- API WRAPPER ---
-const api = {
-  getVideos: (filter) => BACKEND.get(`/videos?filter=${filter}`),
-  getUser: () => BACKEND.get('/user/me'),
-  search: (query) => BACKEND.get(`/search?q=${encodeURIComponent(query)}`),
-  filterVideos: (category) => {
-    if (category === 'All' || category === 'Recommended') {
-      return BACKEND.get('/videos?filter=Recommended');
-    }
-    return BACKEND.get(`/videos?category=${encodeURIComponent(category)}`);
-  },
-  hideVideo: (videoId) => BACKEND.post(`/videos/${videoId}/hide`),
-  addHistory: (videoId) => BACKEND.post('/history', { videoId }),
-  blockUser: (userId) => BACKEND.post(`/users/${userId}/block`),
-};
-
 // --- MAIN COMPONENT ---
+
 const MintZaHome = () => {
   const navigate = useNavigate();
 
@@ -89,23 +74,24 @@ const MintZaHome = () => {
   // Initial Data Load
   useEffect(() => {
     const fetchData = async () => {
-      setLoading(true);
+  setLoading(true);
 
-      try {
-        const [videosRes, userRes] = await Promise.all([
-          api.getVideos("Recommended"),
-          api.getUser(),
-        ]);
+  try {
+    const [videosRes, userRes] = await Promise.all([
+      api.getVideos("Recommended"),
+      api.getUser(),
+    ]);
 
-        setVideos(videosRes?.data || []);
-        setCurrentUser(userRes?.data || null);
-      } catch (error) {
-        console.error("Fetch error:", error);
-        setVideos([]);
-      } finally {
-        setLoading(false);
-      }
-    };
+    setVideos(videosRes?.data || []);
+    setCurrentUser(userRes?.data || null);
+
+  } catch (error) {
+    console.error("Fetch error:", error);
+    setVideos([]);
+  } finally {
+    setLoading(false);
+  }
+};
 
     fetchData();
   }, []);
@@ -116,24 +102,17 @@ const MintZaHome = () => {
   }, []);
 
   // Real Search Implementation
-  const performSearch = async (query) => {
-    if (!query.trim()) return;
+ const performSearch = async (query) => {
+  if (!query.trim()) return;
 
-    setLoading(true);
-    setSearchTerm(query);
+  setLoading(true);
 
-    try {
-      const data = await api.search(query);
-      setVideos(data?.data?.videos || data?.videos || []);
-      setUsers(data?.data?.users || data?.users || []);
-    } catch (error) {
-      console.error("Search error:", error);
-      setVideos([]);
-      setUsers([]);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const data = await api.search(query);
+
+  setVideos(data?.videos || []);
+  setUsers(data?.users || []);
+  setLoading(false);
+};
 
   const toggleVoiceSearch = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -170,39 +149,32 @@ const MintZaHome = () => {
   };
 
   const handleSearchChange = (e) => setSearchTerm(e.target.value);
-
+  
   const handleSearchSubmit = (e) => {
-    e.preventDefault();
+    e.preventDefault(); // Crucial: Prevents form submission reload
     performSearch(searchTerm);
   };
 
-  const handleFilterClick = async (cat) => {
-    setActiveFilter(cat);
-    setSearchTerm("");
-    setUsers([]);
-    setLoading(true);
+const handleFilterClick = async (cat) => {
+  setActiveFilter(cat);
+  setLoading(true);
 
-    try {
-      const data = await api.filterVideos(cat);
-      setVideos(data?.data || []);
-    } catch (error) {
-      console.error("Filter error:", error);
-      setVideos([]);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const data = await api.filterVideos(cat);
+
+  setVideos(data?.data || []);
+  setLoading(false);
+};
 
   // Navigation Handlers
   const handleVideoClick = (video) => {
     console.log(`Navigating to Watch: ${video.id}`);
     navigate(`/watch/${video.id}`);
-  };
+  }
 
   const handleUserClick = (userId) => {
     console.log(`Navigating to Profile: ${userId}`);
     navigate(`/viewprofile/${userId}`);
-  };
+  }
 
   const handleNavClick = (item) => {
     console.log(`Navigating to: ${item.path}`);
@@ -225,29 +197,38 @@ const MintZaHome = () => {
       };
       document.addEventListener("mousedown", handleClickOutside);
       return () => document.removeEventListener("mousedown", handleClickOutside);
-    }, []);
+    }, [menuRef]);
 
     const handleMenuAction = async (action) => {
-      setShowMenu(false);
-      console.log(`Menu action: ${action} on video ${video.id}`);
+  setShowMenu(false);
+  console.log(`Menu action: ${action} on video ${video.id}`);
 
-      try {
-        if (action === "dont_see") {
-          await api.hideVideo(video.id);
-          onRemoveVideo?.(video.id);
-        } else if (action === "download") {
-          window.open(video.download_url || video.thumbnail_url, "_blank");
-        } else if (action === "history") {
-          await api.addHistory(video.id);
-        } else if (action === "block") {
-          await api.blockUser(video.userId);
-          onRemoveVideo?.(video.id);
-        }
-      } catch (error) {
-        console.error("Action failed:", error);
-        onRemoveVideo?.(video.id);
-      }
-    };
+  try {
+    if (action === "dont_see") {
+      await api.hideVideo(video.id);
+      onRemoveVideo?.(video.id);
+
+    } else if (action === "download") {
+      window.open(video.download_url || video.thumbnail_url, "_blank");
+
+    } else if (action === "history") {
+      await api.addHistory(video.id);
+
+    } else if (action === "block") {
+      await api.blockUser(video.userId);
+      onRemoveVideo?.(video.id);
+    }
+
+  } catch (error) {
+    console.error("Action failed:", error);
+
+    // ❌ REMOVE alert (freezes UI)
+    // alert("Action failed...");
+
+    // ✅ optional UI-safe fallback
+    onRemoveVideo?.(video.id);
+  }
+};
 
     const timeAgo = formatTimeAgo(video.created_at);
 
@@ -279,7 +260,7 @@ const MintZaHome = () => {
           <div
             className="channel-avatar"
             onClick={(e) => {
-              e.stopPropagation();
+              e.stopPropagation(); // Stop video click
               onUserClick(video.userId);
             }}
           >
@@ -292,7 +273,7 @@ const MintZaHome = () => {
             <div
               className="channel-name"
               onClick={(e) => {
-                e.stopPropagation();
+                e.stopPropagation(); // Stop video click
                 onUserClick(video.userId);
               }}
             >
@@ -307,7 +288,7 @@ const MintZaHome = () => {
             <button
               className="icon-btn"
               onClick={(e) => {
-                e.stopPropagation();
+                e.stopPropagation(); // Stop video click
                 setShowMenu(!showMenu);
               }}
               aria-label="Options"
@@ -467,6 +448,7 @@ const MintZaHome = () => {
               <span className="notification-dot"></span>
             </button>
             
+            {/* Profile Avatar Button - Links to /profile */}
             {currentUser ? (
               <button 
                 onClick={() => navigate('/profile')} 
@@ -585,6 +567,7 @@ const MintZaHome = () => {
               <span>Shorts</span>
             </div>
 
+            {/* Floating Upload Button */}
             <div 
               className="mobile-nav-item flex-shrink-0"
               onClick={() => navigate('/upload')}
