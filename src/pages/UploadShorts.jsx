@@ -6,6 +6,8 @@ import {
   Upload,
   Play,
   Pause,
+  SkipBack, // Added missing import
+  SkipForward, // Added missing import
   Scissors,
   Music,
   Type,
