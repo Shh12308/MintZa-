@@ -9,7 +9,6 @@ import {
   Download, EyeOff, Ban, LogOut
 } from 'lucide-react';
 
-// Import the separated CSS file
 import './MintZaHome.css';
 
 // --- UTILS ---
@@ -39,7 +38,7 @@ const MintZaHome = () => {
   // State
   const [videos, setVideos] = useState([]);
   const [users, setUsers] = useState([]);
-  const [currentUser, setCurrentUser] = useState(null); // Fetched from API
+  const [currentUser, setCurrentUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState("Recommended");
   const [searchTerm, setSearchTerm] = useState("");
@@ -78,14 +77,24 @@ const MintZaHome = () => {
       try {
         // Real Production API Calls
         const [videosRes, userRes] = await Promise.all([
-          fetch('/api/videos?filter=Recommended').then(res => res.json()),
-          fetch('/api/users/me').then(res => res.json()) // Get current logged-in user
+          fetch('/api/videos?filter=Recommended').then(res => {
+            if (!res.ok) throw new Error("Videos API failed");
+            return res.json();
+          }),
+          fetch('/api/users/me').then(res => {
+            if (!res.ok) throw new Error("User API failed");
+            return res.json();
+          })
         ]);
 
         if (videosRes?.data) setVideos(videosRes.data);
         if (userRes?.data) setCurrentUser(userRes.data);
       } catch (error) {
-        console.error("Failed to fetch initial data:", error);
+        console.error("Fetch error:", error);
+        // Alert user so they know the app tried to work but backend is missing
+        if (!window.location.pathname.includes('/watch')) {
+             alert("Connection Error: Could not load videos. Ensure your API is running at /api/videos");
+        }
       } finally {
         setLoading(false);
       }
@@ -95,24 +104,30 @@ const MintZaHome = () => {
   }, []);
 
   const handleRemoveVideo = useCallback((videoId) => {
-    // Optimistic UI Update
     setVideos(prev => prev.filter(v => v.id !== videoId));
+    console.log("Video removed locally:", videoId);
   }, []);
 
   // Real Search Implementation
   const performSearch = useCallback(async (query) => {
+    if (!query.trim()) return;
+    
     setLoading(true);
     setUsers([]);
     
     try {
+      console.log(`Searching for: ${query}`);
       const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+      
+      if (!res.ok) throw new Error("Search failed");
+      
       const data = await res.json();
       
-      // Assuming API returns { videos: [], users: [] }
       if (data.videos) setVideos(data.videos);
       if (data.users) setUsers(data.users);
     } catch (error) {
-      console.error("Search failed:", error);
+      console.error("Search error:", error);
+      alert("Search failed. API might be down.");
     } finally {
       setLoading(false);
     }
@@ -155,36 +170,45 @@ const MintZaHome = () => {
   const handleSearchChange = (e) => setSearchTerm(e.target.value);
   
   const handleSearchSubmit = (e) => {
-    e?.preventDefault();
+    e.preventDefault(); // Crucial: Prevents form submission reload
     performSearch(searchTerm);
   };
 
   const handleFilterClick = (cat) => {
+    console.log(`Filter clicked: ${cat}`);
     setActiveFilter(cat);
     setSearchTerm('');
+    
     // Fetch filtered videos
     setLoading(true);
     fetch(`/api/videos?category=${cat}`)
-      .then(res => res.json())
+      .then(res => {
+        if(!res.ok) throw new Error("Filter failed");
+        return res.json();
+      })
       .then(data => {
         if (data.data) setVideos(data.data);
       })
-      .catch(err => console.error(err))
+      .catch(err => {
+        console.error(err);
+        // Don't alert on every tab click, just keep existing or empty
+      })
       .finally(() => setLoading(false));
   };
 
   // Navigation Handlers
   const handleVideoClick = (video) => {
-    // Connects to Watch Component
+    console.log(`Navigating to Watch: ${video.id}`);
     navigate(`/watch/${video.id}`);
   }
 
   const handleUserClick = (userId) => {
-    // Connects to ViewProfile Component
+    console.log(`Navigating to Profile: ${userId}`);
     navigate(`/viewprofile/${userId}`);
   }
 
   const handleNavClick = (item) => {
+    console.log(`Navigating to: ${item.path}`);
     if (item.filter) setActiveFilter(item.filter);
     navigate(item.path);
     if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
@@ -208,13 +232,13 @@ const MintZaHome = () => {
 
     const handleMenuAction = async (action) => {
       setShowMenu(false);
+      console.log(`Menu action: ${action} on video ${video.id}`);
       
       try {
         if (action === 'dont_see') {
           await fetch(`/api/videos/${video.id}/hide`, { method: 'POST' });
           if (onRemoveVideo) onRemoveVideo(video.id);
         } else if (action === 'download') {
-          // Create a real download link or trigger backend stream
           window.open(video.download_url || video.thumbnail_url, '_blank');
         } else if (action === 'history') {
           await fetch(`/api/history`, { 
@@ -228,6 +252,7 @@ const MintZaHome = () => {
         }
       } catch (error) {
         console.error("Action failed:", error);
+        alert("Action failed: Could not connect to server.");
       }
     };
 
@@ -261,7 +286,7 @@ const MintZaHome = () => {
           <div
             className="channel-avatar"
             onClick={(e) => {
-              e.stopPropagation();
+              e.stopPropagation(); // Stop video click
               onUserClick(video.userId);
             }}
           >
@@ -274,7 +299,7 @@ const MintZaHome = () => {
             <div
               className="channel-name"
               onClick={(e) => {
-                e.stopPropagation();
+                e.stopPropagation(); // Stop video click
                 onUserClick(video.userId);
               }}
             >
@@ -289,7 +314,7 @@ const MintZaHome = () => {
             <button
               className="icon-btn"
               onClick={(e) => {
-                e.stopPropagation();
+                e.stopPropagation(); // Stop video click
                 setShowMenu(!showMenu);
               }}
               aria-label="Options"
