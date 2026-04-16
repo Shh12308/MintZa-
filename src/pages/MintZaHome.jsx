@@ -9,9 +9,6 @@ import {
   Download, EyeOff, Ban, LogOut
 } from 'lucide-react';
 
-// Import the separated CSS file
-import './MintZaHome.css';
-
 // --- UTILS ---
 const formatTimeAgo = (dateString) => {
   if (!dateString) return "Unknown time";
