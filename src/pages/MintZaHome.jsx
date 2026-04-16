@@ -93,7 +93,7 @@ const MintZaHome = () => {
         console.error("Fetch error:", error);
         // Alert user so they know the app tried to work but backend is missing
         if (!window.location.pathname.includes('/watch')) {
-             alert("Connection Error: Could not load videos. Ensure your API is running at /api/videos");
+             console.error("Connection Error: Could not load videos.");
         }
       } finally {
         setLoading(false);
