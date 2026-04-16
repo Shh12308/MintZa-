@@ -1,6 +1,37 @@
 import React, { useState, useEffect } from "react";
 import { Turnstile } from "@marsidev/react-turnstile";
 
+// =======================
+//   STYLES OBJECTS
+// =======================
+const box = {
+  background: "#111827",
+  padding: "40px",
+  borderRadius: "24px",
+  width: "100%",
+  boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.5)",
+  border: "1px solid rgba(255,255,255,0.05)"
+};
+
+const modalBox = {
+  background: "#111827",
+  width: "100%",
+  maxWidth: "400px",
+  padding: "40px",
+  borderRadius: "24px",
+  boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.7)",
+  border: "1px solid #374151"
+};
+
+const logoStyle = {
+  fontSize: "2.5rem",
+  fontWeight: "800",
+  marginBottom: "20px",
+  background: "linear-gradient(to right, #facc15, #fbbf24)",
+  WebkitBackgroundClip: "text",
+  WebkitTextFillColor: "transparent",
+};
+
 export default function SignUp() {
   const API_BASE = "https://quick-production-b60d.up.railway.app";
 
@@ -157,7 +188,10 @@ export default function SignUp() {
     formData.append("username", form.username);
     formData.append("email", form.email);
     formData.append("password", form.password);
-    formData.append("dob", `${form.year}-${form.month}-${form.day}`);
+    // Ensure YYYY-MM-DD format
+    const formattedMonth = form.month.toString().padStart(2, '0');
+    const formattedDay = form.day.toString().padStart(2, '0');
+    formData.append("dob", `${form.year}-${formattedMonth}-${formattedDay}`);
     formData.append("captchaToken", captchaToken);
     if (form.profilePic) formData.append("profilePic", form.profilePic);
     if (form.coverPhoto) formData.append("coverPhoto", form.coverPhoto);
@@ -494,7 +528,7 @@ export default function SignUp() {
         </div>
       )}
 
-      <style jsx global>{`
+      <style>{`
         @keyframes fade-in {
           from { opacity: 0; }
           to { opacity: 1; }
@@ -514,34 +548,3 @@ export default function SignUp() {
     </div>
   );
 }
-
-/* =======================
-   STYLES OBJECTS (MATCHING LOGIN)
-======================= */
-const box = {
-  background: "#111827",
-  padding: "40px",
-  borderRadius: "24px",
-  width: "100%",
-  boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.5)",
-  border: "1px solid rgba(255,255,255,0.05)"
-};
-
-const modalBox = {
-  background: "#111827",
-  width: "100%",
-  maxWidth: "400px",
-  padding: "40px",
-  borderRadius: "24px",
-  boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.7)",
-  border: "1px solid #374151"
-};
-
-const logoStyle = {
-  fontSize: "2.5rem",
-  fontWeight: "800",
-  marginBottom: "20px",
-  background: "linear-gradient(to right, #facc15, #fbbf24)",
-  WebkitBackgroundClip: "text",
-  WebkitTextFillColor: "transparent",
-};
