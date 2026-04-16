@@ -2,7 +2,7 @@ import { Routes, Route } from "react-router-dom";
 
 // Pages
 import Home from "../pages/MintZaHome";
-import VideoUploadPage from "../pages/VideoUpload";
+import VideoUploadPage from "../pages/UploadVideo";
 import CreatorDashboard from "../pages/CreatorDashboard";
 import MusicUploadPage from "../pages/UploadMusicPage";
 import CreateProduct from "../pages/CreateProduct";
