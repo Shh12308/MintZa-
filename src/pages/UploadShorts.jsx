@@ -427,19 +427,19 @@ export default function ProUploadStudioPage() {
   const renderToolPanel = () => {
   switch (selectedTool) {
     case "trim":
-      return <div className="text-gray-400">Trim panel loading...</div>;
+      return <div>Trim panel loading...</div>;
 
     case "audio":
-      return <div className="text-gray-400">Audio panel loading...</div>;
+      return <div>Audio panel loading...</div>;
 
     case "captions":
-      return <div className="text-gray-400">Captions panel loading...</div>;
+      return <div>Captions panel loading...</div>;
 
     case "color":
-      return <div className="text-gray-400">Color panel loading...</div>;
+      return <div>Color panel loading...</div>;
 
     case "filters":
-      return <div className="text-gray-400">Filters panel loading...</div>;
+      return <div>Filters panel loading...</div>;
 
     default:
       return null;
