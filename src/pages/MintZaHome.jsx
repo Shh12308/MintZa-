@@ -8,6 +8,7 @@ import {
   Trophy, Settings, Upload, Star, Users,
   Download, EyeOff, Ban, LogOut
 } from 'lucide-react';
+import BACKEND from "../utils/api";
 
 import './MintZaHome.css';
 
@@ -73,32 +74,24 @@ const MintZaHome = () => {
   // Initial Data Load
   useEffect(() => {
     const fetchData = async () => {
-      setLoading(true);
-      try {
-        // Real Production API Calls
-        const [videosRes, userRes] = await Promise.all([
-          fetch('/api/videos?filter=Recommended').then(res => {
-            if (!res.ok) throw new Error("Videos API failed");
-            return res.json();
-          }),
-          fetch('/api/users/me').then(res => {
-            if (!res.ok) throw new Error("User API failed");
-            return res.json();
-          })
-        ]);
+  setLoading(true);
 
-        if (videosRes?.data) setVideos(videosRes.data);
-        if (userRes?.data) setCurrentUser(userRes.data);
-      } catch (error) {
-        console.error("Fetch error:", error);
-        // Alert user so they know the app tried to work but backend is missing
-        if (!window.location.pathname.includes('/watch')) {
-             console.error("Connection Error: Could not load videos.");
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
+  try {
+    const [videosRes, userRes] = await Promise.all([
+      api.getVideos("Recommended"),
+      api.getUser(),
+    ]);
+
+    setVideos(videosRes?.data || []);
+    setCurrentUser(userRes?.data || null);
+
+  } catch (error) {
+    console.error("Fetch error:", error);
+    setVideos([]);
+  } finally {
+    setLoading(false);
+  }
+};
 
     fetchData();
   }, []);
@@ -109,29 +102,17 @@ const MintZaHome = () => {
   }, []);
 
   // Real Search Implementation
-  const performSearch = useCallback(async (query) => {
-    if (!query.trim()) return;
-    
-    setLoading(true);
-    setUsers([]);
-    
-    try {
-      console.log(`Searching for: ${query}`);
-      const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
-      
-      if (!res.ok) throw new Error("Search failed");
-      
-      const data = await res.json();
-      
-      if (data.videos) setVideos(data.videos);
-      if (data.users) setUsers(data.users);
-    } catch (error) {
-      console.error("Search error:", error);
-      alert("Search failed. API might be down.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+ const performSearch = async (query) => {
+  if (!query.trim()) return;
+
+  setLoading(true);
+
+  const data = await api.search(query);
+
+  setVideos(data?.videos || []);
+  setUsers(data?.users || []);
+  setLoading(false);
+};
 
   const toggleVoiceSearch = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -174,27 +155,15 @@ const MintZaHome = () => {
     performSearch(searchTerm);
   };
 
-  const handleFilterClick = (cat) => {
-    console.log(`Filter clicked: ${cat}`);
-    setActiveFilter(cat);
-    setSearchTerm('');
-    
-    // Fetch filtered videos
-    setLoading(true);
-    fetch(`/api/videos?category=${cat}`)
-      .then(res => {
-        if(!res.ok) throw new Error("Filter failed");
-        return res.json();
-      })
-      .then(data => {
-        if (data.data) setVideos(data.data);
-      })
-      .catch(err => {
-        console.error(err);
-        // Don't alert on every tab click, just keep existing or empty
-      })
-      .finally(() => setLoading(false));
-  };
+const handleFilterClick = async (cat) => {
+  setActiveFilter(cat);
+  setLoading(true);
+
+  const data = await api.filterVideos(cat);
+
+  setVideos(data?.data || []);
+  setLoading(false);
+};
 
   // Navigation Handlers
   const handleVideoClick = (video) => {
@@ -231,30 +200,35 @@ const MintZaHome = () => {
     }, [menuRef]);
 
     const handleMenuAction = async (action) => {
-      setShowMenu(false);
-      console.log(`Menu action: ${action} on video ${video.id}`);
-      
-      try {
-        if (action === 'dont_see') {
-          await fetch(`/api/videos/${video.id}/hide`, { method: 'POST' });
-          if (onRemoveVideo) onRemoveVideo(video.id);
-        } else if (action === 'download') {
-          window.open(video.download_url || video.thumbnail_url, '_blank');
-        } else if (action === 'history') {
-          await fetch(`/api/history`, { 
-            method: 'POST', 
-            body: JSON.stringify({ videoId: video.id }),
-            headers: { 'Content-Type': 'application/json' }
-          });
-        } else if (action === 'block') {
-          await fetch(`/api/users/${video.userId}/block`, { method: 'POST' });
-          if (onRemoveVideo) onRemoveVideo(video.id);
-        }
-      } catch (error) {
-        console.error("Action failed:", error);
-        alert("Action failed: Could not connect to server.");
-      }
-    };
+  setShowMenu(false);
+  console.log(`Menu action: ${action} on video ${video.id}`);
+
+  try {
+    if (action === "dont_see") {
+      await api.hideVideo(video.id);
+      onRemoveVideo?.(video.id);
+
+    } else if (action === "download") {
+      window.open(video.download_url || video.thumbnail_url, "_blank");
+
+    } else if (action === "history") {
+      await api.addHistory(video.id);
+
+    } else if (action === "block") {
+      await api.blockUser(video.userId);
+      onRemoveVideo?.(video.id);
+    }
+
+  } catch (error) {
+    console.error("Action failed:", error);
+
+    // ❌ REMOVE alert (freezes UI)
+    // alert("Action failed...");
+
+    // ✅ optional UI-safe fallback
+    onRemoveVideo?.(video.id);
+  }
+};
 
     const timeAgo = formatTimeAgo(video.created_at);
 
