@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Home, PlayCircle, Radio, ShoppingBag, MessageSquare, Bell, User,
-  Search, Menu, Mic, Video, MoreHorizontal, ShieldCheck,
-  History, Heart, Clock, Flame, Music, Gamepad2, Flag, HelpCircle,
-  ChevronLeft, Sparkles, ChevronDown, Grid3x3,
+  Search, Menu, Mic, Video, MoreHorizontal,
+  Clock, Flame, Music, Gamepad2,
+  ChevronLeft, Sparkles,
   Trophy, Settings, Upload, Star, Users,
-  Download, EyeOff, Ban, LogOut
+  EyeOff, Ban
 } from 'lucide-react';
-import { BACKEND } from "../utils/api";
+import BACKEND from "../utils/api";
 
 import './MintZaHome.css';
 
@@ -50,6 +50,7 @@ const api = {
 // --- MAIN COMPONENT ---
 const MintZaHome = () => {
   const navigate = useNavigate();
+  const location = useLocation();
 
   // State
   const [videos, setVideos] = useState([]);
@@ -66,27 +67,45 @@ const MintZaHome = () => {
 
   const recognitionRef = useRef(null);
 
+  // --- NAVIGATION CONFIG ---
   const mainNav = [
-    { name: 'Home', icon: Home, path: '/', filter: 'Recommended' },
-    { name: 'Shorts', icon: Flame, path: '/shorts' },
-    { name: 'Livestreams', icon: Radio, path: '/lives' },
-    { name: 'Music', icon: Music, path: '/music' },
-    { name: 'Shop', icon: ShoppingBag, path: '/shop' },
-    { name: 'Premium', icon: Sparkles, path: '/premium' },
+    { name: 'Home', icon: Home, path: '/', filter: 'Recommended', page: 'home' },
+    { name: 'Shorts', icon: Flame, path: '/shorts', page: 'shorts' },
+    { name: 'Livestreams', icon: Radio, path: '/lives', page: 'lives' },
+    { name: 'Music', icon: Music, path: '/music', page: 'music' },
+    { name: 'Shop', icon: ShoppingBag, path: '/shop', page: 'shop' },
+    { name: 'Premium', icon: Sparkles, path: '/premium', page: 'premium' },
     { type: 'divider' },
-    { name: 'Upload', icon: Upload, path: '/uploadv' },
-    { name: 'Profile', icon: User, path: '/profile' },
-    { name: 'Messages', icon: MessageSquare, path: '/messages' },
-    { name: 'Notifications', icon: Bell, path: '/notifications' },
+    { name: 'Upload', icon: Upload, path: '/upload', page: 'upload' },
+    { name: 'Profile', icon: User, path: '/profile', page: 'profile' },
+    { name: 'Messages', icon: MessageSquare, path: '/messages', page: 'messages' },
+    { name: 'Notifications', icon: Bell, path: '/notifications', page: 'notifications' },
   ];
 
   const categoryTabs = [
     'All', 'Recommended', 'Gaming', 'Music', 'Live', 'News', 'Sports', 'Podcasts', 'Education', 'Tech', 'Shopping'
   ];
 
+  // --- DETERMINE ACTIVE PAGE FROM URL ---
+  const getActivePage = useCallback(() => {
+    const path = location.pathname;
+    if (path === '/') return 'home';
+    if (path === '/shorts') return 'shorts';
+    if (path === '/lives') return 'lives';
+    if (path === '/music') return 'music';
+    if (path === '/shop') return 'shop';
+    if (path === '/premium') return 'premium';
+    if (path === '/upload') return 'upload';
+    if (path === '/profile') return 'profile';
+    if (path === '/messages') return 'messages';
+    if (path === '/notifications') return 'notifications';
+    return 'home';
+  }, [location.pathname]);
+
+  const activePage = getActivePage();
+
   // --- DATA FETCHING & HANDLERS ---
 
-  // Initial Data Load
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true);
@@ -112,10 +131,9 @@ const MintZaHome = () => {
 
   const handleRemoveVideo = useCallback((videoId) => {
     setVideos(prev => prev.filter(v => v.id !== videoId));
-    console.log("Video removed locally:", videoId);
   }, []);
 
-  // Real Search Implementation
+  // --- SEARCH ---
   const performSearch = async (query) => {
     if (!query.trim()) return;
 
@@ -176,6 +194,7 @@ const MintZaHome = () => {
     performSearch(searchTerm);
   };
 
+  // --- FILTER TABS ---
   const handleFilterClick = async (cat) => {
     setActiveFilter(cat);
     setSearchTerm("");
@@ -193,22 +212,52 @@ const MintZaHome = () => {
     }
   };
 
-  // Navigation Handlers
+  // --- NAVIGATION HANDLERS ---
   const handleVideoClick = (video) => {
-    console.log(`Navigating to Watch: ${video.id}`);
     navigate(`/watch/${video.id}`);
   };
 
   const handleUserClick = (userId) => {
-    console.log(`Navigating to Profile: ${userId}`);
     navigate(`/viewprofile/${userId}`);
   };
 
   const handleNavClick = (item) => {
-    console.log(`Navigating to: ${item.path}`);
-    if (item.filter) setActiveFilter(item.filter);
+    // Close mobile sidebar
+    if (isMobileSidebarOpen) {
+      setIsMobileSidebarOpen(false);
+    }
+
+    // Set filter if applicable (only for Home page)
+    if (item.filter) {
+      setActiveFilter(item.filter);
+      setSearchTerm("");
+      setUsers([]);
+    }
+
+    // Navigate
     navigate(item.path);
-    if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
+  };
+
+  // Mobile nav handler - resets search/filter when leaving home
+  const handleMobileNavClick = (path, page) => {
+    if (isMobileSidebarOpen) {
+      setIsMobileSidebarOpen(false);
+    }
+
+    // Reset search state when navigating away from home
+    if (page !== 'home') {
+      setSearchTerm("");
+      setUsers([]);
+    }
+
+    // Reset filter when coming back to home
+    if (page === 'home') {
+      setActiveFilter('Recommended');
+      setSearchTerm("");
+      setUsers([]);
+    }
+
+    navigate(path);
   };
 
   // --- SUB-COMPONENTS ---
@@ -229,7 +278,6 @@ const MintZaHome = () => {
 
     const handleMenuAction = async (action) => {
       setShowMenu(false);
-      console.log(`Menu action: ${action} on video ${video.id}`);
 
       try {
         if (action === "dont_see") {
@@ -351,7 +399,8 @@ const MintZaHome = () => {
   };
 
   const UserCardItem = ({ user, onClick }) => (
-    <div
+    <button
+      type="button"
       className="video-card flex-row items-center p-3 gap-3 w-[200px] flex-shrink-0 border border-[var(--border-color)] rounded-lg cursor-pointer hover:bg-[var(--bg-secondary)]"
       onClick={() => onClick(user.id)}
     >
@@ -362,8 +411,14 @@ const MintZaHome = () => {
         <h4 className="video-title text-sm">{user.username}</h4>
         <p className="video-stats text-xs">{user.handle}</p>
       </div>
-    </div>
+    </button>
   );
+
+  // --- CHECK IF TAB IS ACTIVE ---
+  const isTabActive = (cat) => {
+    if (cat === 'All') return activeFilter === 'All' || activeFilter === 'Recommended';
+    return activeFilter === cat;
+  };
 
   return (
     <div className="app-container">
@@ -372,51 +427,59 @@ const MintZaHome = () => {
       <div
         className={`sidebar-overlay ${isMobileSidebarOpen ? 'visible' : ''}`}
         onClick={() => setIsMobileSidebarOpen(false)}
-      ></div>
+      />
 
       {/* --- SIDEBAR --- */}
-      <aside
-        className={`sidebar ${isSidebarCollapsed ? 'collapsed' : ''} ${isMobileSidebarOpen ? 'mobile-open' : ''}`}
-      >
-        <div className="sidebar-header" onClick={() => handleNavClick({ path: '/', filter: 'Recommended' })}>
+      <aside className={`sidebar ${isSidebarCollapsed ? 'collapsed' : ''} ${isMobileSidebarOpen ? 'mobile-open' : ''}`}>
+        <button
+          type="button"
+          className="sidebar-header"
+          onClick={() => handleNavClick({ path: '/', filter: 'Recommended' })}
+        >
           <div className="logo">
             <div className="logo-icon">
               <PlayCircle className="text-[var(--bg-primary)]" size={20} />
             </div>
-            <span className="logo-text">MintZa</span>
+            {!isSidebarCollapsed && <span className="logo-text">MintZa</span>}
           </div>
-        </div>
+        </button>
 
         <button
+          type="button"
           className="collapse-btn"
           onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
           aria-label="Toggle Sidebar"
         >
-          <ChevronLeft size={14} />
+          <ChevronLeft size={14} className={isSidebarCollapsed ? 'rotate-180' : ''} />
         </button>
 
         <div className="nav-section">
           <div className="nav-list">
             {mainNav.map((item, idx) => {
               if (item.type === 'divider') return (
-                <div key={idx} className="nav-section-title" style={{ marginTop: '12px' }}>Library</div>
+                <div key={`divider-${idx}`} className="nav-section-title" style={{ marginTop: '12px' }}>
+                  Library
+                </div>
               );
 
-              const isActive = activeFilter === item.filter || (item.name === 'Home' && activeFilter === 'Recommended');
+              // Check active state using both page and filter
+              const isActive = item.page 
+                ? activePage === item.page 
+                : activeFilter === item.filter;
 
               return (
-                <div
+                <button
+                  type="button"
                   key={item.name}
                   onClick={() => handleNavClick(item)}
                   className={`nav-item ${isActive ? 'active' : ''}`}
                   title={item.name}
-                  role="button"
                 >
                   <div className="nav-icon">
                     <item.icon size={22} className={item.highlight ? "text-[var(--accent-color)]" : ""} />
                   </div>
-                  <span>{item.name}</span>
-                </div>
+                  {!isSidebarCollapsed && <span>{item.name}</span>}
+                </button>
               );
             })}
           </div>
@@ -429,7 +492,12 @@ const MintZaHome = () => {
         {/* --- TOP BAR --- */}
         <header className="top-bar">
           <div className="header-left">
-            <button className="menu-toggle" onClick={() => setIsMobileSidebarOpen(true)} aria-label="Menu">
+            <button 
+              type="button"
+              className="menu-toggle" 
+              onClick={() => setIsMobileSidebarOpen(true)} 
+              aria-label="Menu"
+            >
               <Menu size={24} />
             </button>
 
@@ -462,28 +530,29 @@ const MintZaHome = () => {
           </div>
 
           <div className="header-right">
-            <button className="icon-btn" aria-label="Notifications" onClick={() => navigate('/notifications')}>
+            <button 
+              type="button"
+              className={`icon-btn ${activePage === 'notifications' ? 'active' : ''}`} 
+              aria-label="Notifications" 
+              onClick={() => navigate('/notifications')}
+            >
               <Bell size={20} />
               <span className="notification-dot"></span>
             </button>
             
-            {currentUser ? (
-              <button 
-                onClick={() => navigate('/profile')} 
-                className="user-avatar"
-                title="My Profile"
-                aria-label="My Profile"
-              >
+            <button 
+              type="button"
+              onClick={() => navigate('/profile')} 
+              className={`user-avatar ${activePage === 'profile' ? 'active' : ''}`}
+              title="My Profile"
+              aria-label="My Profile"
+            >
+              {currentUser ? (
                 <img src={currentUser.avatar} alt="Profile" />
-              </button>
-            ) : (
-              <button 
-                onClick={() => navigate('/login')} 
-                className="icon-btn"
-              >
+              ) : (
                 <User size={20} />
-              </button>
-            )}
+              )}
+            </button>
           </div>
         </header>
 
@@ -491,9 +560,10 @@ const MintZaHome = () => {
         <div className="categories-bar">
           {categoryTabs.map((cat) => (
             <button
+              type="button"
               key={cat}
               onClick={() => handleFilterClick(cat)}
-              className={`category-chip ${(activeFilter === cat || (cat === 'All' && activeFilter === 'Recommended')) ? 'active' : ''}`}
+              className={`category-chip ${isTabActive(cat) ? 'active' : ''}`}
             >
               {cat}
             </button>
@@ -519,11 +589,12 @@ const MintZaHome = () => {
 
           {/* PROMOTED BANNER */}
           {!searchTerm && !loading && activeFilter === 'Recommended' && (
-            <div 
-              className="glass-card p-6 mb-8 flex items-center justify-between relative overflow-hidden group cursor-pointer rounded-xl"
+            <button
+              type="button"
+              className="glass-card p-6 mb-8 flex items-center justify-between relative overflow-hidden group cursor-pointer rounded-xl w-full text-left"
               onClick={() => navigate('/premium')}
             >
-              <div className="absolute inset-0 bg-gradient-to-r from-indigo-900 via-purple-900 to-pink-900 opacity-30"></div>
+              <div className="absolute inset-0 bg-gradient-to-r from-indigo-900 via-purple-900 to-pink-900 opacity-30" />
               <div className="relative z-10">
                 <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/20 backdrop-blur-md text-[10px] font-bold text-white uppercase tracking-wider mb-2 border border-white/10">
                   <Star size={10} fill="white" /> Sponsored
@@ -531,7 +602,7 @@ const MintZaHome = () => {
                 <h2 className="text-2xl font-bold text-white mb-1 drop-shadow-md">Upgrade to MintZa Pro</h2>
                 <p className="text-white/80 text-sm mb-3">Exclusive badges, 4K streaming, and no ads.</p>
               </div>
-            </div>
+            </button>
           )}
 
           {/* VIDEO GRID */}
@@ -539,12 +610,12 @@ const MintZaHome = () => {
             <div className="video-grid">
               {Array.from({ length: 8 }).map((_, i) => (
                 <div key={i} className="flex flex-col gap-3">
-                  <div className="thumbnail-wrapper skeleton"></div>
+                  <div className="thumbnail-wrapper skeleton" />
                   <div className="flex gap-3">
-                    <div className="channel-avatar skeleton" style={{ width: 40, height: 40 }}></div>
+                    <div className="channel-avatar skeleton" style={{ width: 40, height: 40 }} />
                     <div className="flex-1 space-y-2">
-                      <div className="h-4 skeleton w-3/4"></div>
-                      <div className="h-3 skeleton w-1/2"></div>
+                      <div className="h-4 skeleton w-3/4" />
+                      <div className="h-3 skeleton w-1/2" />
                     </div>
                   </div>
                 </div>
@@ -569,37 +640,54 @@ const MintZaHome = () => {
             </div>
           )}
 
-          <div className="h-20 sm:h-0"></div>
+          <div className="h-20 sm:h-0" />
         </div>
 
         {/* --- MOBILE BOTTOM NAV --- */}
         <nav className="mobile-nav">
           <div className="mobile-nav-inner">
-            <div className={`mobile-nav-item ${activeFilter === 'Recommended' ? 'active' : ''}`} onClick={() => navigate('/')}>
+            <button
+              type="button"
+              className={`mobile-nav-item ${activePage === 'home' ? 'active' : ''}`}
+              onClick={() => handleMobileNavClick('/', 'home')}
+            >
               <Home size={24} />
               <span>Home</span>
-            </div>
+            </button>
             
-            <div className="mobile-nav-item" onClick={() => navigate('/shorts')}>
+            <button
+              type="button"
+              className={`mobile-nav-item ${activePage === 'shorts' ? 'active' : ''}`}
+              onClick={() => handleMobileNavClick('/shorts', 'shorts')}
+            >
               <Flame size={24} />
               <span>Shorts</span>
-            </div>
+            </button>
 
-            <div 
-              className="mobile-nav-item flex-shrink-0"
-              onClick={() => navigate('/upload')}
+            <button
+              type="button"
+              className={`mobile-nav-item flex-shrink-0 ${activePage === 'upload' ? 'active' : ''}`}
+              onClick={() => handleMobileNavClick('/upload', 'upload')}
               style={{ position: 'relative' }}
             >
-              <div className="bg-[var(--text-primary)] text-[var(--bg-primary)] rounded-full p-3 absolute -top-6 shadow-[var(--shadow-lg)] border-4 border-[var(--bg-primary)] z-10">
-                 <Upload size={24} />
+              <div className={`rounded-full p-3 absolute -top-6 shadow-[var(--shadow-lg)] border-4 border-[var(--bg-primary)] z-10 ${
+                activePage === 'upload' 
+                  ? 'bg-[var(--accent-color)] text-[var(--bg-primary)]' 
+                  : 'bg-[var(--text-primary)] text-[var(--bg-primary)]'
+              }`}>
+                <Upload size={24} />
               </div>
               <span className="mt-4 text-xs">Upload</span>
-            </div>
+            </button>
 
-            <div className="mobile-nav-item" onClick={() => navigate('/profile')}>
+            <button
+              type="button"
+              className={`mobile-nav-item ${activePage === 'profile' ? 'active' : ''}`}
+              onClick={() => handleMobileNavClick('/profile', 'profile')}
+            >
               <Users size={24} />
               <span>Profile</span>
-            </div>
+            </button>
           </div>
         </nav>
 
