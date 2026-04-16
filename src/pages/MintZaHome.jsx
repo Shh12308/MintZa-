@@ -5,7 +5,7 @@ import {
   Search, Menu, Mic, Video, MoreHorizontal, ShieldCheck,
   History, Heart, Clock, Flame, Music, Gamepad2, Flag, HelpCircle,
   ChevronLeft, Sparkles, ChevronDown, Grid3x3,
-  Trophy, Settings, Upload, Star, Camera, Users,
+  Trophy, Settings, Upload, Star, Users,
   Download, EyeOff, Ban, LogOut
 } from 'lucide-react';
 
@@ -42,7 +42,7 @@ const styles = `
     position: relative;
     flex-shrink: 0;
     z-index: 20;
-    overflow-y: auto; /* Allow sidebar internal scroll */
+    overflow-y: auto; 
   }
   .sidebar.collapsed { width: 72px; }
   .sidebar.collapsed .logo-text, 
@@ -156,14 +156,18 @@ const styles = `
   }
   .icon-btn:hover { background: var(--bg-hover); }
   
+  /* HEADER USER AVATAR FIX */
   .user-avatar {
     width: 32px; height: 32px;
     border-radius: 50%;
-    background: purple;
-    color: white;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 14px; font-weight: bold; cursor: pointer;
+    overflow: hidden;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: 0.2s;
   }
+  .user-avatar:hover { border-color: var(--text-secondary); }
+  .user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
   .notification-dot {
     position: absolute; top: 6px; right: 6px;
     width: 8px; height: 8px; background: var(--danger-color);
@@ -178,10 +182,10 @@ const styles = `
     overflow-x: auto;
     border-bottom: 1px solid var(--border-color);
     background: var(--bg-primary);
-    flex-shrink: 0; /* Prevent shrinking */
-    scrollbar-width: none; /* Firefox */
+    flex-shrink: 0;
+    scrollbar-width: none;
   }
-  .categories-bar::-webkit-scrollbar { display: none; } /* Chrome/Safari */
+  .categories-bar::-webkit-scrollbar { display: none; }
   
   .category-chip {
     background: var(--bg-hover);
@@ -200,8 +204,8 @@ const styles = `
 
   /* CONTENT AREA - SCROLL FIX */
   .content-area {
-    flex: 1; /* Take remaining height */
-    overflow-y: auto; /* Scroll vertically */
+    flex: 1;
+    overflow-y: auto;
     padding: 24px;
     background: var(--bg-primary);
     position: relative;
@@ -219,12 +223,12 @@ const styles = `
     flex-direction: column;
     gap: 12px;
     cursor: pointer;
-    group: 'card';
+    position: relative;
   }
   .thumbnail-wrapper {
     position: relative;
     width: 100%;
-    padding-top: 56.25%; /* 16:9 Aspect Ratio */
+    padding-top: 56.25%;
     border-radius: 12px;
     overflow: hidden;
     background: var(--bg-secondary);
@@ -259,7 +263,9 @@ const styles = `
   .live-badge { background: var(--danger-color); display: flex; align-items: center; gap: 4px; }
   .live-dot { width: 6px; height: 6px; background: white; border-radius: 50%; animation: pulse 2s infinite; }
 
-  .video-meta { display: flex; gap: 12px; align-items: flex-start; }
+  .video-meta { display: flex; gap: 12px; align-items: flex-start; position: relative; }
+  
+  /* Card Avatar - Clickable */
   .channel-avatar {
     width: 36px; height: 36px;
     border-radius: 50%;
@@ -267,7 +273,9 @@ const styles = `
     flex-shrink: 0;
     background: #333;
     cursor: pointer;
+    transition: 0.2s;
   }
+  .channel-avatar:hover { opacity: 0.8; }
   .channel-avatar img { width: 100%; height: 100%; object-fit: cover; }
   
   .video-info { flex: 1; }
@@ -282,6 +290,7 @@ const styles = `
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
+  
   .channel-name {
     font-size: 14px;
     color: var(--text-secondary);
@@ -289,12 +298,15 @@ const styles = `
     cursor: pointer;
   }
   .channel-name:hover { color: var(--text-primary); }
+  
   .video-stats { font-size: 14px; color: var(--text-secondary); }
 
+  /* MENU FIX */
   .glass-card {
-    background: var(--bg-secondary);
+    background: #282828;
     border: 1px solid var(--border-color);
-    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    z-index: 100; /* High z-index to sit on top */
   }
 
   /* MOBILE NAV */
@@ -341,7 +353,6 @@ const formatTimeAgo = (dateString) => {
   const date = new Date(dateString);
   const now = new Date();
   const seconds = Math.floor((now - date) / 1000);
-
   let interval = seconds / 31536000;
   if (interval > 1) return Math.floor(interval) + " year" + (Math.floor(interval) > 1 ? "s" : "") + " ago";
   interval = seconds / 2592000;
@@ -415,6 +426,13 @@ const MOCK_USERS = [
   { id: 101, username: "DevMaster", handle: "@devmaster", followers: "500K", avatar: "https://picsum.photos/seed/devmaster/100/100" },
 ];
 
+// CURRENT USER MOCK
+const CURRENT_USER = {
+  id: 999,
+  username: "MyProfile",
+  avatar: "https://picsum.photos/seed/me/100/100"
+};
+
 // --- MAIN COMPONENT ---
 
 const MintZaHome = () => {
@@ -427,13 +445,11 @@ const MintZaHome = () => {
   const [activeFilter, setActiveFilter] = useState("Recommended");
   const [searchTerm, setSearchTerm] = useState("");
   const [isListening, setIsListening] = useState(false);
-  const [isScanning, setIsScanning] = useState(false);
 
   // Sidebar States
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
-  const fileInputRef = useRef(null);
   const recognitionRef = useRef(null);
 
   const mainNav = [
@@ -464,10 +480,7 @@ const MintZaHome = () => {
   const performSearch = useCallback(async (query, type = 'text') => {
     setLoading(true);
     setUsers([]);
-
-    // API Log
     console.log(`[Backend] GET /api/search?q=${query}&type=${type}`);
-
     await new Promise(r => setTimeout(r, 800));
 
     if (!query.trim()) {
@@ -526,20 +539,6 @@ const MintZaHome = () => {
     recognition.start();
   };
 
-  const triggerFileInput = () => fileInputRef.current.click();
-
-  const handleFileUpload = (event) => {
-    const file = event.target.files[0];
-    if (file) {
-      setIsScanning(true);
-      console.log(`[Backend] POST /api/search-by-image uploading ${file.name}`);
-      setTimeout(() => {
-        setIsScanning(false);
-        setVideos(MOCK_VIDEOS.slice().sort(() => 0.5 - Math.random()));
-      }, 2000);
-    }
-  };
-
   const handleSearchChange = (e) => setSearchTerm(e.target.value);
   const handleSearchSubmit = (e) => {
     e?.preventDefault();
@@ -552,19 +551,21 @@ const MintZaHome = () => {
     performSearch('');
   };
 
+  // Navigation Handlers
   const handleVideoClick = (video) => {
-    console.log(`[Backend] GET /api/videos/${video.id}`);
+    // Link to /watch component
+    console.log(`[Navigation] Routing to /watch/${video.id}`);
     navigate(`/watch/${video.id}`);
   }
+
   const handleUserClick = (userId) => {
-    console.log(`[Backend] GET /api/users/${userId}`);
+    // Link to /viewprofile component
+    console.log(`[Navigation] Routing to /viewprofile/${userId}`);
     navigate(`/viewprofile/${userId}`);
   }
 
   const handleNavClick = (item) => {
     if (item.filter) setActiveFilter(item.filter);
-
-    // Connect to backend URL implicitly via navigation
     console.log(`[Navigation] Routing to ${item.path}`);
     navigate(item.path);
 
@@ -589,13 +590,11 @@ const MintZaHome = () => {
 
     const handleMenuAction = (action) => {
       setShowMenu(false);
-      // Backend Connection Logs instead of Alerts
       if (action === 'dont_see') {
         console.log(`[Backend] POST /api/videos/${video.id}/hide`);
         if (onRemoveVideo) onRemoveVideo(video.id);
       } else if (action === 'download') {
         console.log(`[Backend] POST /api/videos/${video.id}/download`);
-        // Simulate download
         const link = document.createElement('a');
         link.href = video.thumbnail_url;
         link.download = `video_${video.id}.jpg`;
@@ -635,6 +634,7 @@ const MintZaHome = () => {
         </div>
 
         <div className="video-meta">
+          {/* Avatar click navigates to /viewprofile */}
           <div
             className="channel-avatar"
             onClick={(e) => {
@@ -647,6 +647,8 @@ const MintZaHome = () => {
 
           <div className="video-info">
             <h3 className="video-title">{video.title}</h3>
+            
+            {/* Username click navigates to /viewprofile */}
             <div
               className="channel-name"
               onClick={(e) => {
@@ -661,11 +663,12 @@ const MintZaHome = () => {
             </div>
           </div>
 
+          {/* Video Menu Toggle */}
           <div className="relative self-start" ref={menuRef}>
             <button
-              className="icon-btn" // Using global class
+              className="icon-btn"
               onClick={(e) => {
-                e.stopPropagation();
+                e.stopPropagation(); // Prevent video click
                 setShowMenu(!showMenu);
               }}
             >
@@ -673,7 +676,7 @@ const MintZaHome = () => {
             </button>
 
             {showMenu && (
-              <div className="glass-card absolute right-0 top-8 w-40 py-1 z-[50] flex flex-col shadow-lg border border-[var(--border-color)] rounded-lg">
+              <div className="glass-card absolute right-0 top-8 w-40 py-1 z-[100] flex flex-col shadow-lg border border-[var(--border-color)] rounded-lg">
                 <button
                   onClick={() => handleMenuAction('dont_see')}
                   className="flex items-center gap-2 px-3 py-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] text-left"
@@ -800,22 +803,7 @@ const MintZaHome = () => {
                   </button>
                 </form>
 
-                {/* Mic & Camera */}
-                <button
-                  type="button"
-                  onClick={triggerFileInput}
-                  className="mic-btn"
-                >
-                  {isScanning ? <div className="spinner w-4 h-4 border-2 border-t-transparent border-white rounded-full animate-spin"></div> : <Camera size={20} />}
-                </button>
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  className="hidden"
-                  accept="image/*"
-                  capture="environment"
-                  onChange={handleFileUpload}
-                />
+                {/* Voice Search Button (Camera Removed) */}
                 <button
                   type="button"
                   onClick={toggleVoiceSearch}
@@ -827,19 +815,18 @@ const MintZaHome = () => {
             </div>
 
             <div className="header-right">
-              {/* Mobile Search Icon */}
-              <button className="icon-btn sm:hidden">
-                <Search size={20} />
-              </button>
               <button className="icon-btn">
                 <Bell size={20} />
                 <span className="notification-dot"></span>
               </button>
-              <button
-                onClick={() => handleUserClick('current')}
+              
+              {/* Profile Avatar Button - Links to /profile */}
+              <button 
+                onClick={() => navigate('/profile')} 
                 className="user-avatar"
+                title="My Profile"
               >
-                U
+                <img src={CURRENT_USER.avatar} alt="Profile" />
               </button>
             </div>
           </header>
@@ -929,33 +916,34 @@ const MintZaHome = () => {
           {/* --- MOBILE BOTTOM NAV --- */}
           <nav className="mobile-nav">
             <div className="mobile-nav-inner">
-              <div className="mobile-nav-item active">
+              <div className="mobile-nav-item active" onClick={() => navigate('/')}>
                 <Home size={24} />
                 <span>Home</span>
               </div>
-              <div className="mobile-nav-item">
+              
+              <div className="mobile-nav-item" onClick={() => navigate('/shorts')}>
                 <Flame size={24} />
                 <span>Shorts</span>
               </div>
+
               {/* Floating Upload Button */}
-              <div
+              <div 
                 className="mobile-nav-item flex-shrink-0"
-                onClick={() => handleNavClick({ path: '/upload' })}
+                onClick={() => navigate('/upload')}
                 style={{ position: 'relative' }}
               >
                 <div className="bg-[var(--text-primary)] text-[var(--bg-primary)] rounded-full p-3 absolute -top-6 shadow-[var(--shadow-lg)] border-4 border-[var(--bg-primary)] z-10">
-                  <Upload size={24} />
+                   <Upload size={24} />
                 </div>
                 <span className="mt-4 text-xs">Upload</span>
               </div>
-              <div className="mobile-nav-item">
+
+              <div className="mobile-nav-item" onClick={() => navigate('/profile')}>
                 <Users size={24} />
                 <span>Profile</span>
               </div>
-              <div className="mobile-nav-item">
-                <Bell size={24} />
-                <span>Inbox</span>
-              </div>
+
+              {/* Inbox Removed as requested */}
             </div>
           </nav>
 
