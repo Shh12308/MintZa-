@@ -425,15 +425,26 @@ export default function ProUploadStudioPage() {
   };
 
   const renderToolPanel = () => {
-    switch (selectedTool) {
-      case "trim": return (/* ... keep exact same trim UI ... */)
-      case "audio": return (/* ... keep exact same audio UI ... */)
-      case "captions": return (/* ... keep exact same captions UI ... */)
-      case "color": return (/* ... keep exact same color UI ... */)
-      case "filters": return (/* ... keep exact same filters UI ... */)
-      default: return null;
-    }
-  };
+  switch (selectedTool) {
+    case "trim":
+      return <div className="text-gray-400">Trim panel loading...</div>;
+
+    case "audio":
+      return <div className="text-gray-400">Audio panel loading...</div>;
+
+    case "captions":
+      return <div className="text-gray-400">Captions panel loading...</div>;
+
+    case "color":
+      return <div className="text-gray-400">Color panel loading...</div>;
+
+    case "filters":
+      return <div className="text-gray-400">Filters panel loading...</div>;
+
+    default:
+      return null;
+  }
+};
 
   // Success Screen Overlay
   if (isSuccess) {
