@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import AgoraRTC from "agora-rtc-sdk-ng";
 import { BACKEND } from "../utils/api";
+import AgoraVideoPlayer from "./AgoraVideoPlayer";
 import { getToken } from "../utils/auth";
 import { socket } from "../utils/socket";
 import GiftAnimation from "../components/GiftAnimation";
@@ -35,14 +36,14 @@ export default function WatchStream() {
 
   // ────────────── Load Stream + Wallet ──────────────
   useEffect(() => {
-    fetch(`${API_BASE}/api/livestreams/${id}`)
+    fetch(`${BACKEND}/api/livestreams/${id}`)
       .then(r => r.json())
       .then(d => {
         setStream(d.stream);
         setMessages(d.stream.messages || []);
       });
 
-    fetch(`${API_BASE}/wallet/balance`, {
+    fetch(`${BACKEND}/wallet/balance`, {
       headers: { Authorization: `Bearer ${getToken()}` }
     })
       .then(r => r.json())
@@ -119,7 +120,7 @@ export default function WatchStream() {
   };
 
   const sendGift = async (gift) => {
-    const res = await fetch(`${API_BASE}/gifts/send`, {
+    const res = await fetch(`${BACKEND}/gifts/send`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -133,7 +134,7 @@ export default function WatchStream() {
 
   // ────────────── Donate ──────────────
   const donate = async () => {
-    const res = await fetch(`${API_BASE}/donations/create-session`, {
+    const res = await fetch(`${BACKEND}/donations/create-session`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
