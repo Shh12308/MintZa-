@@ -31,82 +31,16 @@ const formatTimeAgo = (dateString) => {
   return "Just now";
 };
 
-// --- MOCK DATA ---
-const MOCK_VIDEOS = [
-  {
-    id: 1,
-    title: "Building a YouTube Clone in React - Full Tutorial 2024",
-    username: "DevMaster",
-    userId: 101,
-    avatar: "https://picsum.photos/seed/devmaster/100/100",
-    views: "1.2M",
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString(),
-    duration: "12:45",
-    thumbnail_url: "https://picsum.photos/seed/v1/640/360",
-    category: "Tech",
-    is_live: false
-  },
-  {
-    id: 2,
-    title: "Lofi Hip Hop Radio - Beats to Relax/Study to",
-    username: "Lofi Girl",
-    userId: 102,
-    avatar: "https://picsum.photos/seed/lofi/100/100",
-    views: "25K",
-    created_at: new Date().toISOString(),
-    duration: "LIVE",
-    thumbnail_url: "https://picsum.photos/seed/v2/640/360",
-    category: "Music",
-    is_live: true
-  },
-  {
-    id: 3,
-    title: "Top 10 Goals of the Month",
-    username: "Sports Hub",
-    userId: 103,
-    avatar: "https://picsum.photos/seed/sport/100/100",
-    views: "500K",
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(),
-    duration: "08:20",
-    thumbnail_url: "https://picsum.photos/seed/v3/640/360",
-    category: "Sports",
-    is_live: false
-  },
-  {
-    id: 4,
-    title: "Gaming Setup Tour 2024",
-    username: "Tech reviewer",
-    userId: 104,
-    avatar: "https://picsum.photos/seed/tech/100/100",
-    views: "200K",
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 30).toISOString(),
-    duration: "15:30",
-    thumbnail_url: "https://picsum.photos/seed/v4/640/360",
-    category: "Gaming",
-    is_live: false
-  },
-];
-
-const MOCK_USERS = [
-  { id: 101, username: "DevMaster", handle: "@devmaster", followers: "500K", avatar: "https://picsum.photos/seed/devmaster/100/100" },
-];
-
-// CURRENT USER MOCK
-const CURRENT_USER = {
-  id: 999,
-  username: "MyProfile",
-  avatar: "https://picsum.photos/seed/me/100/100"
-};
-
 // --- MAIN COMPONENT ---
 
 const MintZaHome = () => {
   const navigate = useNavigate();
 
   // State
-  const [videos, setVideos] = useState(MOCK_VIDEOS);
+  const [videos, setVideos] = useState([]);
   const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null); // Fetched from API
+  const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState("Recommended");
   const [searchTerm, setSearchTerm] = useState("");
   const [isListening, setIsListening] = useState(false);
@@ -135,46 +69,59 @@ const MintZaHome = () => {
     'All', 'Recommended', 'Gaming', 'Music', 'Live', 'News', 'Sports', 'Podcasts', 'Education', 'Tech', 'Shopping'
   ];
 
-  // --- Handlers ---
+  // --- DATA FETCHING & HANDLERS ---
+
+  // Initial Data Load
+  useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true);
+      try {
+        // Real Production API Calls
+        const [videosRes, userRes] = await Promise.all([
+          fetch('/api/videos?filter=Recommended').then(res => res.json()),
+          fetch('/api/users/me').then(res => res.json()) // Get current logged-in user
+        ]);
+
+        if (videosRes?.data) setVideos(videosRes.data);
+        if (userRes?.data) setCurrentUser(userRes.data);
+      } catch (error) {
+        console.error("Failed to fetch initial data:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
 
   const handleRemoveVideo = useCallback((videoId) => {
+    // Optimistic UI Update
     setVideos(prev => prev.filter(v => v.id !== videoId));
   }, []);
 
-  // Simulate Backend API Calls
-  const performSearch = useCallback(async (query, type = 'text') => {
+  // Real Search Implementation
+  const performSearch = useCallback(async (query) => {
     setLoading(true);
     setUsers([]);
-    console.log(`[Backend] GET /api/search?q=${query}&type=${type}`);
-    await new Promise(r => setTimeout(r, 800));
-
-    if (!query.trim()) {
-      setVideos(MOCK_VIDEOS);
+    
+    try {
+      const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+      const data = await res.json();
+      
+      // Assuming API returns { videos: [], users: [] }
+      if (data.videos) setVideos(data.videos);
+      if (data.users) setUsers(data.users);
+    } catch (error) {
+      console.error("Search failed:", error);
+    } finally {
       setLoading(false);
-      return;
     }
-
-    const lowerQ = query.toLowerCase();
-    const filteredVideos = MOCK_VIDEOS.filter(v =>
-      v.title.toLowerCase().includes(lowerQ) ||
-      v.username.toLowerCase().includes(lowerQ) ||
-      v.category.toLowerCase().includes(lowerQ)
-    );
-
-    const filteredUsers = MOCK_USERS.filter(u =>
-      u.username.toLowerCase().includes(lowerQ) ||
-      u.handle.toLowerCase().includes(lowerQ)
-    );
-
-    setVideos(filteredVideos);
-    setUsers(filteredUsers);
-    setLoading(false);
   }, []);
 
   const toggleVoiceSearch = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      console.log("Browser does not support Speech Recognition");
+      alert("Your browser does not support Voice Search.");
       return;
     }
 
@@ -190,13 +137,14 @@ const MintZaHome = () => {
     recognition.lang = 'en-US';
 
     recognition.onstart = () => setIsListening(true);
-    recognition.onresult = (event) => setSearchTerm(event.results[0][0].transcript);
-    recognition.onend = () => {
-      setIsListening(false);
-      if (searchTerm) performSearch(searchTerm, 'voice');
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      setSearchTerm(transcript);
+      performSearch(transcript);
     };
+    recognition.onend = () => setIsListening(false);
     recognition.onerror = (e) => {
-      console.error("[Backend] Voice Search Error:", e);
+      console.error("Voice Search Error:", e);
       setIsListening(false);
     };
 
@@ -205,33 +153,40 @@ const MintZaHome = () => {
   };
 
   const handleSearchChange = (e) => setSearchTerm(e.target.value);
+  
   const handleSearchSubmit = (e) => {
-    e?.preventDefault(); // FIX: Prevent page reload
+    e?.preventDefault();
     performSearch(searchTerm);
   };
 
   const handleFilterClick = (cat) => {
     setActiveFilter(cat);
     setSearchTerm('');
-    performSearch('');
+    // Fetch filtered videos
+    setLoading(true);
+    fetch(`/api/videos?category=${cat}`)
+      .then(res => res.json())
+      .then(data => {
+        if (data.data) setVideos(data.data);
+      })
+      .catch(err => console.error(err))
+      .finally(() => setLoading(false));
   };
 
   // Navigation Handlers
   const handleVideoClick = (video) => {
-    console.log(`[Navigation] Routing to /watch/${video.id}`);
+    // Connects to Watch Component
     navigate(`/watch/${video.id}`);
   }
 
   const handleUserClick = (userId) => {
-    console.log(`[Navigation] Routing to /viewprofile/${userId}`);
+    // Connects to ViewProfile Component
     navigate(`/viewprofile/${userId}`);
   }
 
   const handleNavClick = (item) => {
     if (item.filter) setActiveFilter(item.filter);
-    console.log(`[Navigation] Routing to ${item.path}`);
     navigate(item.path);
-
     if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
   };
 
@@ -251,22 +206,28 @@ const MintZaHome = () => {
       return () => document.removeEventListener("mousedown", handleClickOutside);
     }, [menuRef]);
 
-    const handleMenuAction = (action) => {
+    const handleMenuAction = async (action) => {
       setShowMenu(false);
-      if (action === 'dont_see') {
-        console.log(`[Backend] POST /api/videos/${video.id}/hide`);
-        if (onRemoveVideo) onRemoveVideo(video.id);
-      } else if (action === 'download') {
-        console.log(`[Backend] POST /api/videos/${video.id}/download`);
-        const link = document.createElement('a');
-        link.href = video.thumbnail_url;
-        link.download = `video_${video.id}.jpg`;
-        link.click();
-      } else if (action === 'history') {
-        console.log(`[Backend] POST /api/videos/${video.id}/history`);
-      } else if (action === 'block') {
-        console.log(`[Backend] POST /api/users/${video.userId}/block`);
-        if (onRemoveVideo) onRemoveVideo(video.id);
+      
+      try {
+        if (action === 'dont_see') {
+          await fetch(`/api/videos/${video.id}/hide`, { method: 'POST' });
+          if (onRemoveVideo) onRemoveVideo(video.id);
+        } else if (action === 'download') {
+          // Create a real download link or trigger backend stream
+          window.open(video.download_url || video.thumbnail_url, '_blank');
+        } else if (action === 'history') {
+          await fetch(`/api/history`, { 
+            method: 'POST', 
+            body: JSON.stringify({ videoId: video.id }),
+            headers: { 'Content-Type': 'application/json' }
+          });
+        } else if (action === 'block') {
+          await fetch(`/api/users/${video.userId}/block`, { method: 'POST' });
+          if (onRemoveVideo) onRemoveVideo(video.id);
+        }
+      } catch (error) {
+        console.error("Action failed:", error);
       }
     };
 
@@ -297,7 +258,6 @@ const MintZaHome = () => {
         </div>
 
         <div className="video-meta">
-          {/* Avatar click navigates to /viewprofile - Stop propagation to avoid video click */}
           <div
             className="channel-avatar"
             onClick={(e) => {
@@ -311,7 +271,6 @@ const MintZaHome = () => {
           <div className="video-info">
             <h3 className="video-title">{video.title}</h3>
             
-            {/* Username click navigates to /viewprofile - Stop propagation to avoid video click */}
             <div
               className="channel-name"
               onClick={(e) => {
@@ -326,7 +285,6 @@ const MintZaHome = () => {
             </div>
           </div>
 
-          {/* Video Menu Toggle - Stop propagation to avoid video click */}
           <div className="relative self-start" ref={menuRef}>
             <button
               className="icon-btn"
@@ -343,7 +301,7 @@ const MintZaHome = () => {
               <div className="glass-card absolute right-0 top-8 w-48 py-1 z-[100] flex flex-col shadow-lg border border-[var(--border-color)]">
                 <button
                   onClick={(e) => {
-                    e.stopPropagation(); // Crucial: Prevent menu item click from bubbling to card
+                    e.stopPropagation();
                     handleMenuAction('dont_see');
                   }}
                 >
@@ -376,7 +334,7 @@ const MintZaHome = () => {
 
   const UserCardItem = ({ user, onClick }) => (
     <div
-      className="video-card flex-row items-center p-3 gap-3 w-[200px] flex-shrink-0 border border-[var(--border-color)] rounded-lg"
+      className="video-card flex-row items-center p-3 gap-3 w-[200px] flex-shrink-0 border border-[var(--border-color)] rounded-lg cursor-pointer hover:bg-[var(--bg-secondary)]"
       onClick={() => onClick(user.id)}
     >
       <div className="channel-avatar w-12 h-12">
@@ -486,20 +444,29 @@ const MintZaHome = () => {
           </div>
 
           <div className="header-right">
-            <button className="icon-btn" aria-label="Notifications">
+            <button className="icon-btn" aria-label="Notifications" onClick={() => navigate('/notifications')}>
               <Bell size={20} />
               <span className="notification-dot"></span>
             </button>
             
             {/* Profile Avatar Button - Links to /profile */}
-            <button 
-              onClick={() => navigate('/profile')} 
-              className="user-avatar"
-              title="My Profile"
-              aria-label="My Profile"
-            >
-              <img src={CURRENT_USER.avatar} alt="Profile" />
-            </button>
+            {currentUser ? (
+              <button 
+                onClick={() => navigate('/profile')} 
+                className="user-avatar"
+                title="My Profile"
+                aria-label="My Profile"
+              >
+                <img src={currentUser.avatar} alt="Profile" />
+              </button>
+            ) : (
+              <button 
+                onClick={() => navigate('/login')} 
+                className="icon-btn"
+              >
+                <User size={20} />
+              </button>
+            )}
           </div>
         </header>
 
@@ -537,7 +504,7 @@ const MintZaHome = () => {
           {!searchTerm && !loading && activeFilter === 'Recommended' && (
             <div 
               className="glass-card p-6 mb-8 flex items-center justify-between relative overflow-hidden group cursor-pointer rounded-xl"
-              onClick={() => console.log("Promoted Banner Clicked")}
+              onClick={() => navigate('/premium')}
             >
               <div className="absolute inset-0 bg-gradient-to-r from-indigo-900 via-purple-900 to-pink-900 opacity-30"></div>
               <div className="relative z-10">
@@ -591,7 +558,7 @@ const MintZaHome = () => {
         {/* --- MOBILE BOTTOM NAV --- */}
         <nav className="mobile-nav">
           <div className="mobile-nav-inner">
-            <div className="mobile-nav-item active" onClick={() => navigate('/')}>
+            <div className={`mobile-nav-item ${activeFilter === 'Recommended' ? 'active' : ''}`} onClick={() => navigate('/')}>
               <Home size={24} />
               <span>Home</span>
             </div>
