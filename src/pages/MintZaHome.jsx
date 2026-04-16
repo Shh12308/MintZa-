@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+dimport React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Home, PlayCircle, Radio, ShoppingBag, MessageSquare, Bell, User,
@@ -8,6 +8,9 @@ import {
   Trophy, Settings, Upload, Star, Users,
   Download, EyeOff, Ban, LogOut
 } from 'lucide-react';
+
+// Import the separated CSS file
+import './MintZaHome.css';
 
 // --- UTILS ---
 const formatTimeAgo = (dateString) => {
@@ -294,7 +297,7 @@ const MintZaHome = () => {
         </div>
 
         <div className="video-meta">
-          {/* Avatar click navigates to /viewprofile */}
+          {/* Avatar click navigates to /viewprofile - Stop propagation to avoid video click */}
           <div
             className="channel-avatar"
             onClick={(e) => {
@@ -308,7 +311,7 @@ const MintZaHome = () => {
           <div className="video-info">
             <h3 className="video-title">{video.title}</h3>
             
-            {/* Username click navigates to /viewprofile */}
+            {/* Username click navigates to /viewprofile - Stop propagation to avoid video click */}
             <div
               className="channel-name"
               onClick={(e) => {
@@ -323,35 +326,43 @@ const MintZaHome = () => {
             </div>
           </div>
 
-          {/* Video Menu Toggle */}
+          {/* Video Menu Toggle - Stop propagation to avoid video click */}
           <div className="relative self-start" ref={menuRef}>
             <button
               className="icon-btn"
               onClick={(e) => {
-                e.stopPropagation(); // Prevent video click
+                e.stopPropagation();
                 setShowMenu(!showMenu);
               }}
+              aria-label="Options"
             >
               <MoreHorizontal size={18} />
             </button>
 
             {showMenu && (
-              <div className="glass-card absolute right-0 top-8 w-40 py-1 z-[100] flex flex-col shadow-lg border border-[var(--border-color)] rounded-lg">
+              <div className="glass-card absolute right-0 top-8 w-48 py-1 z-[100] flex flex-col shadow-lg border border-[var(--border-color)]">
                 <button
-                  onClick={() => handleMenuAction('dont_see')}
-                  className="flex items-center gap-2 px-3 py-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] text-left"
+                  onClick={(e) => {
+                    e.stopPropagation(); // Crucial: Prevent menu item click from bubbling to card
+                    handleMenuAction('dont_see');
+                  }}
                 >
                   <EyeOff size={14} /> Don't see
                 </button>
                 <button
-                  onClick={() => handleMenuAction('history')}
-                  className="flex items-center gap-2 px-3 py-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] text-left"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleMenuAction('history');
+                  }}
                 >
                   <Clock size={14} /> Add to history
                 </button>
                 <button
-                  onClick={() => handleMenuAction('block')}
-                  className="flex items-center gap-2 px-3 py-2 text-xs text-[var(--danger-color)] hover:bg-[var(--bg-hover)] text-left border-t border-[var(--border-color)] mt-1 pt-2"
+                  className="danger"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleMenuAction('block');
+                  }}
                 >
                   <Ban size={14} /> Block
                 </button>
@@ -403,6 +414,7 @@ const MintZaHome = () => {
         <button
           className="collapse-btn"
           onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+          aria-label="Toggle Sidebar"
         >
           <ChevronLeft size={14} />
         </button>
@@ -422,6 +434,7 @@ const MintZaHome = () => {
                   onClick={() => handleNavClick(item)}
                   className={`nav-item ${isActive ? 'active' : ''}`}
                   title={item.name}
+                  role="button"
                 >
                   <div className="nav-icon">
                     <item.icon size={22} className={item.highlight ? "text-[var(--accent-color)]" : ""} />
@@ -440,7 +453,7 @@ const MintZaHome = () => {
         {/* --- TOP BAR --- */}
         <header className="top-bar">
           <div className="header-left">
-            <button className="menu-toggle" onClick={() => setIsMobileSidebarOpen(true)}>
+            <button className="menu-toggle" onClick={() => setIsMobileSidebarOpen(true)} aria-label="Menu">
               <Menu size={24} />
             </button>
 
@@ -456,16 +469,16 @@ const MintZaHome = () => {
                   onChange={handleSearchChange}
                   className="search-input"
                 />
-                <button type="submit" className="search-btn">
+                <button type="submit" className="search-btn" aria-label="Search">
                   <Search size={18} />
                 </button>
               </form>
 
-              {/* Voice Search Button (Camera Removed) */}
               <button
                 type="button"
                 onClick={toggleVoiceSearch}
-                className={`mic-btn ${isListening ? 'text-[var(--danger-color)] border-[var(--danger-color)]' : ''}`}
+                className={`mic-btn ${isListening ? 'listening' : ''}`}
+                aria-label="Voice Search"
               >
                 <Mic size={20} />
               </button>
@@ -473,7 +486,7 @@ const MintZaHome = () => {
           </div>
 
           <div className="header-right">
-            <button className="icon-btn">
+            <button className="icon-btn" aria-label="Notifications">
               <Bell size={20} />
               <span className="notification-dot"></span>
             </button>
@@ -483,6 +496,7 @@ const MintZaHome = () => {
               onClick={() => navigate('/profile')} 
               className="user-avatar"
               title="My Profile"
+              aria-label="My Profile"
             >
               <img src={CURRENT_USER.avatar} alt="Profile" />
             </button>
