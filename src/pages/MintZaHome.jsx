@@ -8,7 +8,7 @@ import {
   Trophy, Settings, Upload, Star, Users,
   EyeOff, Ban
 } from 'lucide-react';
-import BACKEND from "../utils/api";
+import { BACKEND } from "../utils/api";
 
 import './MintZaHome.css';
 
