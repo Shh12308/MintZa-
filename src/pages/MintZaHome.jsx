@@ -206,7 +206,7 @@ const MintZaHome = () => {
 
   const handleSearchChange = (e) => setSearchTerm(e.target.value);
   const handleSearchSubmit = (e) => {
-    e?.preventDefault();
+    e?.preventDefault(); // FIX: Prevent page reload
     performSearch(searchTerm);
   };
 
@@ -535,7 +535,10 @@ const MintZaHome = () => {
 
           {/* PROMOTED BANNER */}
           {!searchTerm && !loading && activeFilter === 'Recommended' && (
-            <div className="glass-card p-6 mb-8 flex items-center justify-between relative overflow-hidden group cursor-pointer rounded-xl">
+            <div 
+              className="glass-card p-6 mb-8 flex items-center justify-between relative overflow-hidden group cursor-pointer rounded-xl"
+              onClick={() => console.log("Promoted Banner Clicked")}
+            >
               <div className="absolute inset-0 bg-gradient-to-r from-indigo-900 via-purple-900 to-pink-900 opacity-30"></div>
               <div className="relative z-10">
                 <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/20 backdrop-blur-md text-[10px] font-bold text-white uppercase tracking-wider mb-2 border border-white/10">
