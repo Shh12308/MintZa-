@@ -9,7 +9,10 @@ import { socket } from "../utils/socket";
 import GiftAnimation from "../components/GiftAnimation";
 import GiftSub from "../components/GiftSub";
 
-const agoraClient = createClient({ mode: "rtc", codec: "vp8" });
+const agoraClient = AgoraRTC.createClient({
+  mode: "rtc",
+  codec: "vp8",
+});
 
 export default function WatchStream() {
   const { id } = useParams();
