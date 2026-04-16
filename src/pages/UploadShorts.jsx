@@ -6,8 +6,8 @@ import {
   Upload,
   Play,
   Pause,
-  SkipBack, // Added missing import
-  SkipForward, // Added missing import
+  SkipBack,
+  SkipForward,
   Scissors,
   Music,
   Type,
@@ -91,7 +91,7 @@ export default function ProUploadStudioPage() {
   // Editing states
   const [trimStart, setTrimStart] = useState(0);
   const [trimEnd, setTrimEnd] = useState(10);
-  const [selectedTool, setSelectedTool] = useState("filters"); // Default to filters for "Shorts" feel
+  const [selectedTool, setSelectedTool] = useState("filters");
   const [activePanel, setActivePanel] = useState("edit");
 
   // Filter states
@@ -104,7 +104,7 @@ export default function ProUploadStudioPage() {
   const [recordingDuration, setRecordingDuration] = useState(0);
   const [useCountdown, setUseCountdown] = useState(false);
   const [countdownVal, setCountdownVal] = useState(0);
-  const [facingMode, setFacingMode] = useState("user"); // 'user' or 'environment'
+  const [facingMode, setFacingMode] = useState("user");
 
   // Export/Upload states
   const [exportSettings, setExportSettings] = useState({
@@ -133,6 +133,22 @@ export default function ProUploadStudioPage() {
     setTimeout(() => setNotifications(prev => prev.filter(n => n.id !== id)), 5000);
   }, []);
 
+  // ================= FIX: STREAM SYNCHRONIZATION =================
+
+  // This useEffect ensures that when the stream is available in state,
+  // it gets attached to the video element in the DOM.
+  useEffect(() => {
+    if (cameraStream && videoRef.current) {
+      videoRef.current.srcObject = cameraStream;
+      videoRef.current.muted = true;
+      // Ensure it plays automatically
+      videoRef.current.play().catch(e => console.log("Auto-play prevented", e));
+    } else if (!cameraStream && videoRef.current) {
+      // Clear the stream if it becomes null (e.g., during upload)
+      videoRef.current.srcObject = null;
+    }
+  }, [cameraStream]);
+
   // ================= CAMERA & RECORDING LOGIC =================
 
   const startCamera = async () => {
@@ -148,10 +164,9 @@ export default function ProUploadStudioPage() {
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
       setCameraStream(stream);
       streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.muted = true; // Mute local preview
-      }
+      // Note: We removed the direct videoRef.current assignment here
+      // to avoid the race condition where the DOM element doesn't exist yet.
+      // The useEffect above handles the assignment.
     } catch (err) {
       console.error("Camera error:", err);
       addNotification("Could not access camera", "error");
@@ -168,10 +183,10 @@ export default function ProUploadStudioPage() {
 
   const switchCamera = () => {
     setFacingMode(prev => prev === "user" ? "environment" : "user");
-    stopCamera();
+    // The useEffect hook handling [facingMode] will stop and restart the camera
   };
 
-  // Re-start camera when facingMode changes
+  // Re-start camera when facingMode changes or when there is no file
   useEffect(() => {
     if (!file) {
       startCamera();
@@ -223,7 +238,7 @@ export default function ProUploadStudioPage() {
   };
 
   const handleRecordButtonPress = (e) => {
-    e.preventDefault(); // Prevent ghost clicks
+    e.preventDefault();
     
     const triggerStart = async () => {
       if (useCountdown) {
@@ -424,7 +439,7 @@ export default function ProUploadStudioPage() {
           title: title.trim(),
           description: description.trim(),
           category: category,
-          isShort: true, // It's a "Shorts" style upload
+          isShort: true, 
           isPublic: true,
           ageRestriction: "none"
         })
@@ -543,7 +558,7 @@ export default function ProUploadStudioPage() {
                     autoPlay 
                     muted 
                     playsInline
-                    className="w-full h-full object-cover transform scale-x-[-1]" // Mirror effect
+                    className="w-full h-full object-cover transform scale-x-[-1]"
                     style={{ filter: getFilterStyle() }}
                   />
                 ) : (
