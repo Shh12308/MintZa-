@@ -58,7 +58,8 @@ const MintZaHome = () => {
     { name: 'Shop', icon: ShoppingBag, path: '/shop' },
     { name: 'Premium', icon: Sparkles, path: '/premium' },
     { type: 'divider' },
-    { name: 'Upload', icon: Upload, path: '/uploadv' },
+    // Fixed path from /uploadv to /upload for consistency
+    { name: 'Upload', icon: Upload, path: '/upload' },
     { name: 'Profile', icon: User, path: '/profile' },
     { name: 'Messages', icon: MessageSquare, path: '/messages' },
     { name: 'Notifications', icon: Bell, path: '/notifications' },
@@ -91,7 +92,6 @@ const MintZaHome = () => {
         if (userRes?.data) setCurrentUser(userRes.data);
       } catch (error) {
         console.error("Fetch error:", error);
-        // Alert user so they know the app tried to work but backend is missing
         if (!window.location.pathname.includes('/watch')) {
              console.error("Connection Error: Could not load videos.");
         }
@@ -170,7 +170,7 @@ const MintZaHome = () => {
   const handleSearchChange = (e) => setSearchTerm(e.target.value);
   
   const handleSearchSubmit = (e) => {
-    e.preventDefault(); // Crucial: Prevents form submission reload
+    e.preventDefault();
     performSearch(searchTerm);
   };
 
@@ -179,7 +179,6 @@ const MintZaHome = () => {
     setActiveFilter(cat);
     setSearchTerm('');
     
-    // Fetch filtered videos
     setLoading(true);
     fetch(`/api/videos?category=${cat}`)
       .then(res => {
@@ -191,12 +190,10 @@ const MintZaHome = () => {
       })
       .catch(err => {
         console.error(err);
-        // Don't alert on every tab click, just keep existing or empty
       })
       .finally(() => setLoading(false));
   };
 
-  // Navigation Handlers
   const handleVideoClick = (video) => {
     console.log(`Navigating to Watch: ${video.id}`);
     navigate(`/watch/${video.id}`);
@@ -286,7 +283,7 @@ const MintZaHome = () => {
           <div
             className="channel-avatar"
             onClick={(e) => {
-              e.stopPropagation(); // Stop video click
+              e.stopPropagation();
               onUserClick(video.userId);
             }}
           >
@@ -299,7 +296,7 @@ const MintZaHome = () => {
             <div
               className="channel-name"
               onClick={(e) => {
-                e.stopPropagation(); // Stop video click
+                e.stopPropagation();
                 onUserClick(video.userId);
               }}
             >
@@ -310,11 +307,15 @@ const MintZaHome = () => {
             </div>
           </div>
 
-          <div className="relative self-start" ref={menuRef}>
+          <div 
+            className="video-menu-container" 
+            ref={menuRef}
+            style={{ position: 'relative', alignSelf: 'flex-start' }}
+          >
             <button
               className="icon-btn"
               onClick={(e) => {
-                e.stopPropagation(); // Stop video click
+                e.stopPropagation();
                 setShowMenu(!showMenu);
               }}
               aria-label="Options"
@@ -323,8 +324,9 @@ const MintZaHome = () => {
             </button>
 
             {showMenu && (
-              <div className="glass-card absolute right-0 top-8 w-48 py-1 z-[100] flex flex-col shadow-lg border border-[var(--border-color)]">
+              <div className="video-dropdown-menu">
                 <button
+                  className="video-menu-item"
                   onClick={(e) => {
                     e.stopPropagation();
                     handleMenuAction('dont_see');
@@ -333,6 +335,7 @@ const MintZaHome = () => {
                   <EyeOff size={14} /> Don't see
                 </button>
                 <button
+                  className="video-menu-item"
                   onClick={(e) => {
                     e.stopPropagation();
                     handleMenuAction('history');
@@ -341,7 +344,7 @@ const MintZaHome = () => {
                   <Clock size={14} /> Add to history
                 </button>
                 <button
-                  className="danger"
+                  className="video-menu-item danger"
                   onClick={(e) => {
                     e.stopPropagation();
                     handleMenuAction('block');
@@ -359,15 +362,15 @@ const MintZaHome = () => {
 
   const UserCardItem = ({ user, onClick }) => (
     <div
-      className="video-card flex-row items-center p-3 gap-3 w-[200px] flex-shrink-0 border border-[var(--border-color)] rounded-lg cursor-pointer hover:bg-[var(--bg-secondary)]"
+      className="user-card-item"
       onClick={() => onClick(user.id)}
     >
-      <div className="channel-avatar w-12 h-12">
+      <div className="channel-avatar user-card-avatar">
         <img src={user.avatar} alt={user.username} />
       </div>
       <div className="video-info">
-        <h4 className="video-title text-sm">{user.username}</h4>
-        <p className="video-stats text-xs">{user.handle}</p>
+        <h4 className="video-title user-card-title">{user.username}</h4>
+        <p className="video-stats user-card-handle">{user.handle}</p>
       </div>
     </div>
   );
@@ -474,7 +477,6 @@ const MintZaHome = () => {
               <span className="notification-dot"></span>
             </button>
             
-            {/* Profile Avatar Button - Links to /profile */}
             {currentUser ? (
               <button 
                 onClick={() => navigate('/profile')} 
@@ -513,11 +515,11 @@ const MintZaHome = () => {
 
           {/* USER RESULTS */}
           {users.length > 0 && (
-            <div className="mb-6">
-              <h3 className="text-[var(--text-primary)] font-semibold mb-3 flex items-center gap-2 text-sm sm:text-base">
+            <div className="mb-6 user-results-section">
+              <h3 className="user-results-title">
                 <Users size={16} className="text-[var(--accent-color)]" /> Matching Accounts
               </h3>
-              <div className="flex gap-4 overflow-x-auto no-scrollbar pb-4">
+              <div className="user-results-list">
                 {users.map(user => (
                   <UserCardItem key={user.id} user={user} onClick={handleUserClick} />
                 ))}
@@ -528,16 +530,16 @@ const MintZaHome = () => {
           {/* PROMOTED BANNER */}
           {!searchTerm && !loading && activeFilter === 'Recommended' && (
             <div 
-              className="glass-card p-6 mb-8 flex items-center justify-between relative overflow-hidden group cursor-pointer rounded-xl"
+              className="promoted-banner"
               onClick={() => navigate('/premium')}
             >
-              <div className="absolute inset-0 bg-gradient-to-r from-indigo-900 via-purple-900 to-pink-900 opacity-30"></div>
-              <div className="relative z-10">
-                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/20 backdrop-blur-md text-[10px] font-bold text-white uppercase tracking-wider mb-2 border border-white/10">
+              <div className="promoted-banner-bg"></div>
+              <div className="promoted-banner-content">
+                <div className="promoted-badge">
                   <Star size={10} fill="white" /> Sponsored
                 </div>
-                <h2 className="text-2xl font-bold text-white mb-1 drop-shadow-md">Upgrade to MintZa Pro</h2>
-                <p className="text-white/80 text-sm mb-3">Exclusive badges, 4K streaming, and no ads.</p>
+                <h2 className="promoted-title">Upgrade to MintZa Pro</h2>
+                <p className="promoted-desc">Exclusive badges, 4K streaming, and no ads.</p>
               </div>
             </div>
           )}
@@ -593,16 +595,15 @@ const MintZaHome = () => {
               <span>Shorts</span>
             </div>
 
-            {/* Floating Upload Button */}
+            {/* Fixed: Moved onClick to parent wrapper so text is clickable */}
             <div 
-              className="mobile-nav-item flex-shrink-0"
+              className="mobile-nav-item mobile-nav-item-upload"
               onClick={() => navigate('/upload')}
-              style={{ position: 'relative' }}
             >
-              <div className="bg-[var(--text-primary)] text-[var(--bg-primary)] rounded-full p-3 absolute -top-6 shadow-[var(--shadow-lg)] border-4 border-[var(--bg-primary)] z-10">
+              <div className="upload-btn-floater">
                  <Upload size={24} />
               </div>
-              <span className="mt-4 text-xs">Upload</span>
+              <span className="upload-label">Upload</span>
             </div>
 
             <div className="mobile-nav-item" onClick={() => navigate('/profile')}>
