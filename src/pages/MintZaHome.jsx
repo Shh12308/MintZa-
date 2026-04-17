@@ -51,7 +51,7 @@ const apiService = {
       params.append('limit', 10);
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3000); // 3s timeout
+      const timeoutId = setTimeout(() => controller.abort(), 35000); 
 
       const res = await fetch(`${API_BASE_URL}/videos?${params.toString()}`, { 
         signal: controller.signal 
