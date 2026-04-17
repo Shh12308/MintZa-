@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-export default function VideoCard({ video, isOwner }) {
+export default function VideoCardItem({ video, isOwner }) {
   const [showOptions, setShowOptions] = useState(false);
   const videoId = video?._id || video?.id;
 
