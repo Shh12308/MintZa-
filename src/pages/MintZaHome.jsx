@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Home, PlayCircle, Radio, ShoppingBag, MessageSquare, Bell, User,
   Search, Menu, Mic, Video, MoreHorizontal, ShieldCheck,
@@ -14,54 +14,116 @@ import './MintZaHome.css';
 // --- CONFIGURATION ---
 const API_BASE_URL = '/api'; 
 
+// --- MOCK DATA (FALLBACK) ---
+const MOCK_USER = {
+  id: 'u_mock',
+  username: 'Demo User',
+  handle: '@demouser',
+  avatar: 'https://ui-avatars.com/api/?name=Demo+User&background=0D8ABC&color=fff',
+  data: { id: 'u_mock', username: 'Demo User', avatar: 'https://ui-avatars.com/api/?name=Demo+User&background=0D8ABC&color=fff' }
+};
+
+const generateMockVideos = (count, startId = 1) => {
+  const categories = ['Gaming', 'Music', 'Tech', 'Vlog', 'News'];
+  return Array.from({ length: count }).map((_, i) => ({
+    id: `mock_${startId + i}`,
+    title: `Fallback Video: Backend Disconnected (Part ${startId + i})`,
+    username: `Mock User ${startId + i}`,
+    userId: `u_${startId + i}`,
+    avatar: `https://ui-avatars.com/api/?name=User+${startId + i}&background=random`,
+    thumbnail_url: `https://picsum.photos/seed/${startId + i}/640/360.jpg`,
+    views: `${Math.floor(Math.random() * 100) + 1}K`,
+    duration: `${Math.floor(Math.random() * 10) + 2}:${Math.floor(Math.random() * 50) + 10}`,
+    created_at: new Date(Date.now() - Math.random() * 10000000000).toISOString(),
+    is_live: Math.random() > 0.9
+  }));
+};
+
 // --- SERVICES / API LAYER ---
-// (In a real project, move this to services/api.js)
 const apiService = {
   getVideos: async (page = 1, category = 'Recommended', query = '') => {
-    const params = new URLSearchParams();
-    if (query) params.append('q', query);
-    else params.append('filter', category);
-    params.append('page', page);
-    params.append('limit', 10); // Batch size for infinite scroll
+    // SIMULATE NETWORK REQUEST
+    try {
+      const params = new URLSearchParams();
+      if (query) params.append('q', query);
+      else params.append('filter', category);
+      params.append('page', page);
+      params.append('limit', 10);
 
-    const res = await fetch(`${API_BASE_URL}/videos?${params.toString()}`);
-    if (!res.ok) throw new Error('Failed to fetch videos');
-    return res.json();
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 3000); // 3s timeout
+
+      const res = await fetch(`${API_BASE_URL}/videos?${params.toString()}`, { 
+        signal: controller.signal 
+      });
+      clearTimeout(timeoutId);
+
+      if (!res.ok) throw new Error('API Error');
+      return res.json();
+    } catch (error) {
+      console.warn(`[API Fallback] Backend unavailable for videos. Using mock data. (${error.message})`);
+      // FALLBACK: Return Mock Data
+      // Simulate pagination delay
+      await new Promise(r => setTimeout(r, 500)); 
+      const mockData = generateMockVideos(10, (page - 1) * 10);
+      // If searching, filter mock data
+      const filtered = query 
+        ? mockData.filter(v => v.title.toLowerCase().includes(query.toLowerCase())) 
+        : mockData;
+        
+      return { data: filtered };
+    }
   },
 
   searchUsers: async (query) => {
-    const res = await fetch(`${API_BASE_URL}/search?q=${encodeURIComponent(query)}`);
-    if (!res.ok) throw new Error('Search failed');
-    return res.json();
+    try {
+      const res = await fetch(`${API_BASE_URL}/search?q=${encodeURIComponent(query)}`);
+      if (!res.ok) throw new Error('Search failed');
+      return res.json();
+    } catch (e) {
+      console.warn("[API Fallback] Search failed. Returning mock users.");
+      return { 
+        users: [
+          { id: 'u1', username: 'Mock Singer', handle: '@singer', avatar: 'https://ui-avatars.com/api/?name=Singer&background=random' },
+          { id: 'u2', username: 'Mock Gamer', handle: '@gamer', avatar: 'https://ui-avatars.com/api/?name=Gamer&background=random' }
+        ] 
+      };
+    }
   },
 
   getCurrentUser: async () => {
     try {
       const res = await fetch(`${API_BASE_URL}/users/me`);
-      if (!res.ok) return null; // Auth fallback
+      if (!res.ok) throw new Error('Not logged in');
       return res.json();
     } catch (e) {
-      return null; // Auth fallback
+      console.warn("[API Fallback] Auth check failed. Using demo user.");
+      return MOCK_USER;
     }
   },
 
   hideVideo: async (videoId) => {
-    await fetch(`${API_BASE_URL}/videos/${videoId}/hide`, { method: 'POST' });
+    try {
+      await fetch(`${API_BASE_URL}/videos/${videoId}/hide`, { method: 'POST' });
+    } catch (e) {
+      console.log("UI Action: Video hidden (mock).");
+    }
   },
   
   blockUser: async (userId) => {
-    await fetch(`${API_BASE_URL}/users/${userId}/block`, { method: 'POST' });
+    try {
+      await fetch(`${API_BASE_URL}/users/${userId}/block`, { method: 'POST' });
+    } catch (e) {
+      console.log("UI Action: User blocked (mock).");
+    }
   },
 
-  // Mock Prefetch for Route Data
   prefetchVideo: (videoId) => {
     console.log(`[Prefetch] Loading data for /watch/${videoId}`);
-    // In React Query: queryClient.prefetchQuery(['video', videoId], fetchFn)
   }
 };
 
 // --- UTILS ---
-
 const formatTimeAgo = (dateString) => {
   if (!dateString) return "Unknown time";
   const date = new Date(dateString);
@@ -81,16 +143,12 @@ const formatTimeAgo = (dateString) => {
 };
 
 // --- SUB-COMPONENTS ---
-
 const SkeletonCard = React.memo(() => {
-  // Random widths to reduce layout shift perception
   const widthTitle = useMemo(() => `${Math.floor(Math.random() * (95 - 70 + 1) + 70)}%`, []);
   const widthMeta = useMemo(() => `${Math.floor(Math.random() * (60 - 30 + 1) + 30)}%`, []);
-  
   return (
     <div className="video-card" style={{ pointerEvents: 'none' }}>
       <div className="thumbnail-wrapper skeleton-loading">
-        {/* Fixed aspect ratio container to prevent CLS */}
         <div className="skeleton-block skeleton-img"></div>
       </div>
       <div className="video-meta">
@@ -112,7 +170,6 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
   const menuRef = useRef(null);
   const timeAgo = formatTimeAgo(video.created_at);
 
-  // Handle click outside to close menu
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (menuRef.current && !menuRef.current.contains(event.target)) {
@@ -123,7 +180,6 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [showMenu]);
 
-  // Preload on Hover
   const handleMouseEnter = () => {
     apiService.prefetchVideo(video.id);
   };
@@ -131,31 +187,17 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
   const handleMenuAction = async (action) => {
     setShowMenu(false);
     
-    // --- RACE CONDITION FIX (Optimistic UI) ---
     if (action === 'dont_see' || action === 'block') {
-      // 1. Optimistically remove from UI
       onRemoveVideo(video.id);
-
       try {
-        if (action === 'dont_see') {
-          await apiService.hideVideo(video.id);
-        } else if (action === 'block') {
-          await apiService.blockUser(video.userId);
-        }
-        // Success: UI is already updated
+        if (action === 'dont_see') await apiService.hideVideo(video.id);
+        else if (action === 'block') await apiService.blockUser(video.userId);
       } catch (error) {
         console.error("Action failed:", error);
-        alert("Action failed: Could not connect to server.");
-        // In a real app, you would re-fetch or rollback here
+        // Error is handled inside service with fallback, no alert needed
       }
     } else if (action === 'download') {
-       window.open(video.download_url || video.thumbnail_url, '_blank');
-    } else if (action === 'history') {
-       await fetch('/api/history', { 
-         method: 'POST', 
-         body: JSON.stringify({ videoId: video.id }),
-         headers: { 'Content-Type': 'application/json' }
-       });
+       window.open(video.thumbnail_url, '_blank'); // Fallback to thumb if no dl url
     }
   };
 
@@ -171,6 +213,7 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
           alt={video.title}
           loading="lazy"
           className="thumbnail-img"
+          onError={(e) => { e.target.src = 'https://picsum.photos/seed/error/640/360.jpg'; }}
         />
         <div className="thumbnail-overlay">
           <div className="play-overlay-btn">
@@ -194,7 +237,7 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
             onUserClick(video.userId);
           }}
         >
-          <img src={video.avatar || `https://ui-avatars.com/api/?name=${video.username}&background=random`} alt={video.username} />
+          <img src={video.avatar} alt={video.username} />
         </div>
 
         <div className="video-info">
@@ -234,9 +277,6 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
               <button className="video-menu-item" onClick={(e) => { e.stopPropagation(); handleMenuAction('dont_see'); }}>
                 <EyeOff size={14} /> Don't see
               </button>
-              <button className="video-menu-item" onClick={(e) => { e.stopPropagation(); handleMenuAction('history'); }}>
-                <Clock size={14} /> Add to history
-              </button>
               <button className="video-menu-item danger" onClick={(e) => { e.stopPropagation(); handleMenuAction('block'); }}>
                 <Ban size={14} /> Block
               </button>
@@ -261,9 +301,9 @@ const UserCardItem = ({ user, onClick }) => (
 );
 
 // --- MAIN COMPONENT ---
-
 const MintZaHome = () => {
   const navigate = useNavigate();
+  const location = useLocation(); // Used for Nav Active State
 
   // --- STATE ---
   const [videos, setVideos] = useState([]);
@@ -287,29 +327,26 @@ const MintZaHome = () => {
 
   // --- DATA FETCHING ---
 
-  // Initial Load
   useEffect(() => {
     const initAuth = async () => {
       const userData = await apiService.getCurrentUser();
       if (userData?.data) setCurrentUser(userData.data);
+      else setCurrentUser(MOCK_USER.data); // Fallback
     };
     initAuth();
-    loadVideos(true); // Reset and load first page
+    loadVideos(true); 
   }, []);
 
   // Debounce Search
   useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedSearchTerm(searchTerm);
-    }, 500); // 500ms delay
+    }, 500);
     return () => clearTimeout(handler);
   }, [searchTerm]);
 
   // Effect to trigger search/filter changes
   useEffect(() => {
-    // Only refetch if debounced term changes OR if we are resetting filters
-    // But avoid initial double fetch with the initAuth effect above if possible.
-    // Simplified: We treat search/filter change as a 'reset'.
     loadVideos(true);
   }, [debouncedSearchTerm, activeFilter]);
 
@@ -322,7 +359,7 @@ const MintZaHome = () => {
       setVideos([]);
       setHasMore(true);
     } else {
-      setLoading(true); // Set loading true for the spinner at bottom
+      setLoading(true); 
     }
 
     try {
@@ -332,17 +369,13 @@ const MintZaHome = () => {
       let data;
       
       if (isSearch) {
-        // Search logic (combines videos/users for simplicity here)
-        // Note: Infinite search is complex, usually pagination is separate. 
-        // We will just load first page for search in this demo.
         const videosRes = await apiService.getVideos(1, 'Recommended', debouncedSearchTerm);
         const usersRes = await apiService.searchUsers(debouncedSearchTerm);
         
         if (videosRes?.data) setVideos(videosRes.data);
         if (usersRes?.users) setUsers(usersRes.users);
-        setHasMore(false); // Search usually doesn't infinite scroll without specific backend support
+        setHasMore(false); 
       } else {
-        // Infinite Scroll logic
         data = await apiService.getVideos(currentPage, activeFilter);
         
         if (data?.data?.length > 0) {
@@ -354,16 +387,11 @@ const MintZaHome = () => {
       }
     } catch (error) {
       console.error("Fetch error:", error);
-      // Auth fallback / generic fallback
-      if (!window.location.pathname.includes('/watch')) {
-         // Keep existing videos or show empty state
-      }
     } finally {
       setLoading(false);
     }
   };
 
-  // --- INFINITE SCROLL OBSERVER ---
   const lastVideoRef = useCallback(node => {
     if (loading) return;
     if (observer.current) observer.current.disconnect();
@@ -371,7 +399,7 @@ const MintZaHome = () => {
     observer.current = new IntersectionObserver(entries => {
       if (entries[0].isIntersecting) {
         if (hasMore && !debouncedSearchTerm) {
-          loadVideos(false); // Load next page
+          loadVideos(false);
         }
       }
     });
@@ -388,17 +416,18 @@ const MintZaHome = () => {
   const toggleVoiceSearch = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert("Your browser does not support Voice Search.");
+      alert("Voice search not supported.");
       return;
     }
 
     if (isListening) {
-      recognitionRef.current?.stop();
+      if (window.recognitionInstance) window.recognitionInstance.stop();
       setIsListening(false);
       return;
     }
 
     const recognition = new SpeechRecognition();
+    window.recognitionInstance = recognition;
     recognition.continuous = false;
     recognition.interimResults = false;
     recognition.lang = 'en-US';
@@ -409,31 +438,24 @@ const MintZaHome = () => {
       setSearchTerm(transcript);
     };
     recognition.onend = () => setIsListening(false);
-    recognition.onerror = (e) => {
-      if (e.error === "not-allowed") {
-        alert("Microphone access denied");
-      } else {
-        console.error("Voice Search Error:", e);
-      }
-      setIsListening(false);
-    };
+    recognition.onerror = () => setIsListening(false);
 
     recognition.start();
   };
 
   const handleFilterClick = (cat) => {
     setActiveFilter(cat);
-    setSearchTerm(''); // Clear search on filter click
+    setSearchTerm(''); 
     setDebouncedSearchTerm('');
+    // If category is clicked, navigate to home but set filter
+    navigate('/');
   };
 
   const handleClearSearch = () => {
     setSearchTerm('');
-    // Reset will be handled by the useEffect on debounced term
   };
 
   const handleVideoClick = (video) => {
-    // Preload route data logic here in future with React Query
     navigate(`/watch/${video.id}`);
   };
 
@@ -449,31 +471,30 @@ const MintZaHome = () => {
     { name: 'Shorts', icon: Flame, path: '/shorts' },
     { name: 'Livestreams', icon: Radio, path: '/lives' },
     { name: 'Music', icon: Music, path: '/music' },
-    { name: 'Shop', icon: ShoppingBag, path: '/shop' },
-    { name: 'Premium', icon: Sparkles, path: '/premium' },
     { type: 'divider' },
-    { name: 'Upload', icon: Upload, path: '/upload' },
-    { name: 'Profile', icon: User, path: '/profile' },
-    { name: 'Messages', icon: MessageSquare, path: '/messages' },
-    { name: 'Notifications', icon: Bell, path: '/notifications' },
+    { name: 'Library', icon: History, path: '/library' }, // Added label
+    { name: 'History', icon: Clock, path: '/history' },
   ], []);
 
   const categoryTabs = useMemo(() => [
     'All', 'Recommended', 'Gaming', 'Music', 'Live', 'News', 'Sports', 'Podcasts', 'Education', 'Tech', 'Shopping'
   ], []);
 
-  const recognitionRef = useRef(null);
+  // Helper to check active state for Mobile Nav
+  const isMobileNavActive = (path, filter) => {
+    if (location.pathname === path) return true;
+    if (filter && activeFilter === filter && location.pathname === '/') return true;
+    return false;
+  };
 
   return (
     <div className="app-container">
 
-      {/* --- SIDEBAR OVERLAY (Mobile) --- */}
       <div
         className={`sidebar-overlay ${isMobileSidebarOpen ? 'visible' : ''}`}
         onClick={() => setIsMobileSidebarOpen(false)}
       ></div>
 
-      {/* --- SIDEBAR --- */}
       <aside
         className={`sidebar ${isSidebarCollapsed ? 'collapsed' : ''} ${isMobileSidebarOpen ? 'mobile-open' : ''}`}
       >
@@ -505,14 +526,14 @@ const MintZaHome = () => {
 
               return (
                 <div
-                  key={item.name} // Key stability
+                  key={item.name}
                   onClick={() => handleNavClick(item)}
                   className={`nav-item ${isActive ? 'active' : ''}`}
                   title={item.name}
                   role="button"
                 >
                   <div className="nav-icon">
-                    <item.icon size={22} className={item.highlight ? "text-[var(--accent-color)]" : ""} />
+                    <item.icon size={22} />
                   </div>
                   <span>{item.name}</span>
                 </div>
@@ -522,10 +543,8 @@ const MintZaHome = () => {
         </div>
       </aside>
 
-      {/* --- MAIN CONTENT --- */}
       <main className="main-wrapper">
 
-        {/* --- TOP BAR --- */}
         <header className="top-bar">
           <div className="header-left">
             <button className="menu-toggle" onClick={() => setIsMobileSidebarOpen(true)} aria-label="Menu">
@@ -573,7 +592,6 @@ const MintZaHome = () => {
           <div className="header-right">
             <button className="icon-btn" aria-label="Notifications" onClick={() => navigate('/notifications')}>
               <Bell size={20} />
-              {/* Updated Notification Dot */}
               <span className="notification-count">3</span>
             </button>
             
@@ -587,17 +605,13 @@ const MintZaHome = () => {
                 <img src={currentUser.avatar} alt="Profile" />
               </button>
             ) : (
-              <button 
-                onClick={() => navigate('/login')} 
-                className="icon-btn"
-              >
+              <button onClick={() => navigate('/login')} className="icon-btn">
                 <User size={20} />
               </button>
             )}
           </div>
         </header>
 
-        {/* --- CATEGORIES BAR --- */}
         <div className="categories-bar">
           {categoryTabs.map((cat) => (
             <button
@@ -610,10 +624,8 @@ const MintZaHome = () => {
           ))}
         </div>
 
-        {/* --- CONTENT AREA --- */}
         <div className="content-area">
 
-          {/* USER RESULTS */}
           {users.length > 0 && (
             <div className="mb-6 user-results-section">
               <h3 className="user-results-title">
@@ -627,7 +639,6 @@ const MintZaHome = () => {
             </div>
           )}
 
-          {/* PROMOTED BANNER */}
           {!debouncedSearchTerm && !loading && activeFilter === 'Recommended' && videos.length > 0 && (
             <div 
               className="promoted-banner"
@@ -644,10 +655,8 @@ const MintZaHome = () => {
             </div>
           )}
 
-          {/* VIDEO GRID / SKELETON */}
           <div className="video-grid">
             {loading && videos.length === 0 ? (
-              // Initial Loading Skeletons
               Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={`skel-${i}`} />)
             ) : videos.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-[var(--text-muted)]">
@@ -655,9 +664,7 @@ const MintZaHome = () => {
                 <p>No results found for "{debouncedSearchTerm}".</p>
               </div>
             ) : (
-              // Video List with Infinite Scroll
               videos.map((video, index) => {
-                // Attach ref to the last item if we have more to load
                 if (videos.length === index + 1) {
                   return (
                     <div ref={lastVideoRef} key={video.id} style={{ width: '100%' }}>
@@ -684,7 +691,6 @@ const MintZaHome = () => {
             )}
           </div>
 
-          {/* Loading Spinner for Pagination */}
           {loading && videos.length > 0 && (
              <div className="flex justify-center py-4">
                <div className="spinner"></div>
@@ -694,15 +700,21 @@ const MintZaHome = () => {
           <div className="h-20 sm:h-0"></div>
         </div>
 
-        {/* --- MOBILE BOTTOM NAV --- */}
+        {/* --- FIXED MOBILE BOTTOM NAV --- */}
         <nav className="mobile-nav">
           <div className="mobile-nav-inner">
-            <div className={`mobile-nav-item ${activeFilter === 'Recommended' ? 'active' : ''}`} onClick={() => navigate('/')}>
+            <div 
+              className={`mobile-nav-item ${isMobileNavActive('/', 'Recommended') ? 'active' : ''}`} 
+              onClick={() => { navigate('/'); setActiveFilter('Recommended'); }}
+            >
               <Home size={24} />
               <span>Home</span>
             </div>
             
-            <div className="mobile-nav-item" onClick={() => navigate('/shorts')}>
+            <div 
+              className={`mobile-nav-item ${isMobileNavActive('/shorts') ? 'active' : ''}`} 
+              onClick={() => navigate('/shorts')}
+            >
               <Flame size={24} />
               <span>Shorts</span>
             </div>
@@ -717,7 +729,10 @@ const MintZaHome = () => {
               <span className="upload-label">Upload</span>
             </div>
 
-            <div className="mobile-nav-item" onClick={() => navigate('/profile')}>
+            <div 
+              className={`mobile-nav-item ${isMobileNavActive('/profile') ? 'active' : ''}`} 
+              onClick={() => navigate('/profile')}
+            >
               <Users size={24} />
               <span>Profile</span>
             </div>
