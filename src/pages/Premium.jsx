@@ -27,6 +27,10 @@ const Premium = () => {
 
   const BACKEND_URL = 'https://quick-production-b60d.up.railway.app';
   const authToken = localStorage.getItem("authToken");
+
+  useEffect(() => {
+  window.scrollTo(0, 0);
+}, []);
   
   useEffect(() => {
     const checkAuthStatus = async () => {
@@ -53,9 +57,15 @@ const Premium = () => {
     checkAuthStatus();
   }, []);
 
-  const toggleFaq = (index) => {
-    setExpandedFaq(expandedFaq === index ? null : index);
-  };
+const toggleFaq = (index) => {
+  const prevScroll = window.scrollY;
+
+  setExpandedFaq(expandedFaq === index ? null : index);
+
+  setTimeout(() => {
+    window.scrollTo({ top: prevScroll });
+  }, 0);
+};
 
   const handleSubscribe = async (plan) => {
     if (!user) {
@@ -143,7 +153,7 @@ const Premium = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
+    <div className="min-h-screen overflow-y-auto bg-[var(--bg-primary)] text-[var(--text-primary)]">
       <div className="container mx-auto px-4 py-12 md:py-20 text-center max-w-7xl relative">
         
         {/* Header */}
@@ -321,6 +331,25 @@ const Premium = () => {
 
       {/* CSS Specific to this Page to work with Global Variables */}
       <style>{`
+      html, body {
+  height: 100%;
+  overflow-y: auto;
+}
+
+#root {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+body.loading {
+  overflow: hidden;
+}
+
+body {
+  -webkit-overflow-scrolling: touch;
+}
+
         /* Pricing Grid Layout */
         .pricing-grid {
             display: grid;
