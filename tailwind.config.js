@@ -1,4 +1,3 @@
-// tailwind.config.js
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   darkMode: ['class'], // class-based dark mode
@@ -6,40 +5,49 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        border: "hsl(var(--color-border))",
-        input: "hsl(var(--color-input))",
-        ring: "hsl(var(--color-ring))",
-        background: "hsl(var(--color-background))",
-        foreground: "hsl(var(--color-foreground))",
+        border: "var(--border-color)",
+        input: "var(--border-color)",
+        ring: "var(--accent-color)",
+        background: "var(--bg-primary)",
+        foreground: "var(--text-primary)",
+        
         primary: {
-          DEFAULT: "hsl(var(--color-primary))",
-          foreground: "hsl(var(--color-primary-foreground))",
+          DEFAULT: "var(--accent-color)", // Maps to MintZa Brand Blue
+          foreground: "var(--bg-primary)", // Text on Brand Blue
         },
+        
         secondary: {
-          DEFAULT: "hsl(var(--color-secondary))",
-          foreground: "hsl(var(--color-secondary-foreground))",
+          DEFAULT: "var(--bg-secondary)", // Dark Gray Panels
+          foreground: "var(--text-primary)",
         },
+        
         destructive: {
-          DEFAULT: "hsl(var(--color-destructive))",
-          foreground: "hsl(var(--color-destructive-foreground))",
+          DEFAULT: "var(--danger-color)", // Red
+          foreground: "var(--text-primary)",
         },
+        
         muted: {
-          DEFAULT: "hsl(var(--color-muted))",
-          foreground: "hsl(var(--color-muted-foreground))",
+          DEFAULT: "var(--bg-hover)", // Hover Backgrounds
+          foreground: "var(--text-secondary)",
         },
+        
         accent: {
-          DEFAULT: "hsl(var(--color-accent))",
-          foreground: "hsl(var(--color-accent-foreground))",
+          DEFAULT: "var(--accent-color)",
+          foreground: "var(--bg-primary)",
         },
+        
         card: {
-          DEFAULT: "hsl(var(--color-card))",
-          foreground: "hsl(var(--color-card-foreground))",
+          DEFAULT: "var(--bg-secondary)",
+          foreground: "var(--text-primary)",
         },
       },
       borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+        lg: "0.75rem",    // 12px - matches thumbnail/card radius
+        md: "0.625rem",   // 10px - matches button/icon radius
+        sm: "0.375rem",   // 6px  - matches badges/chips
+      },
+      height: {
+        'header': 'var(--header-height)',
       },
     },
   },
