@@ -1,4 +1,4 @@
-Will this worl const CACHE_VERSION = 'mintza-v1.0.0';
+const CACHE_VERSION = 'mintza-v1.0.0';
 const STATIC_CACHE = `static-${CACHE_VERSION}`;
 const MEDIA_CACHE = `media-${CACHE_VERSION}`;
 const OFFLINE_PAGE = '/offline.html';
