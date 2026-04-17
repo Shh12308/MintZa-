@@ -112,7 +112,7 @@ export const ChatModule = ({ chat, onClose }) => {
 
 // --- Main App Component ---
 
-export default function MessageApp() {
+export default function Messages() {
   const navigate = useNavigate();
   
   // State
