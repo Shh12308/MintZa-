@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { 
+  Sun, Moon, Monitor, Palette, ChevronRight, Check, X 
+} from 'lucide-react'; // Assuming lucide-react is installed for icons
 
 const SettingsAndPrivacy = () => {
   const navigate = useNavigate();
@@ -69,13 +72,57 @@ const SettingsAndPrivacy = () => {
       subtitles: true
     }
   });
+
+  // --- THEME STATE ---
+  const [currentTheme, setCurrentTheme] = useState('dark');
+  const [showThemeModal, setShowThemeModal] = useState(false);
+  
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [showAccountSwitcher, setShowAccountSwitcher] = useState(false);
 
+  // --- THEME CONFIGURATION ---
+  const themes = [
+    { id: 'light', name: 'Light', icon: <Sun size={20} />, color: '#ffffff', textColor: '#000000' },
+    { id: 'dark', name: 'Dark', icon: <Moon size={20} />, color: '#09090b', textColor: '#ffffff' },
+    { id: 'system', name: 'System', icon: <Monitor size={20} />, color: 'linear-gradient(135deg, #fff 50%, #000 50%)', textColor: '#ffffff' },
+    { id: 'gold', name: 'Gold', icon: <Palette size={20} />, color: '#fbbf24', textColor: '#000000' },
+    { id: 'ocean', name: 'Ocean', icon: <Palette size={20} />, color: '#0ea5e9', textColor: '#ffffff' },
+    { id: 'green', name: 'Forest', icon: <Palette size={20} />, color: '#10b981', textColor: '#ffffff' },
+    { id: 'red', name: 'Neon Red', icon: <Palette size={20} />, color: '#f43f5e', textColor: '#ffffff' },
+    { id: 'premium', name: 'Premium', icon: <Palette size={20} />, color: '#e879f9', textColor: '#ffffff' },
+  ];
+
+  // Initialize Theme
   useEffect(() => {
+    const savedTheme = localStorage.getItem('mintza-theme') || 'dark';
+    applyTheme(savedTheme);
     fetchSettings();
   }, []);
+
+  // Apply theme to document root
+  const applyTheme = (theme) => {
+    setCurrentTheme(theme);
+    localStorage.setItem('mintza-theme', theme);
+    
+    const root = document.documentElement;
+    
+    if (theme === 'system') {
+      root.removeAttribute('data-theme');
+      // System preference handling is done via CSS media query usually, 
+      // but we can set a specific class if needed.
+      // For this implementation, we rely on default CSS variables being dark/light via media queries in CSS
+      // Or simply remove attribute and let OS preference dictate default variables if CSS is set up for it.
+      // To strictly follow the CSS provided (which has :root as dark), we check matchMedia here:
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+        root.setAttribute('data-theme', 'light');
+      } else {
+        root.removeAttribute('data-theme'); // falls back to :root (Dark)
+      }
+    } else {
+      root.setAttribute('data-theme', theme);
+    }
+  };
 
   const fetchSettings = async () => {
     try {
@@ -97,6 +144,11 @@ const SettingsAndPrivacy = () => {
     } catch (error) {
       console.error('Error logging out:', error);
     }
+  };
+
+  // Helper to get theme display info
+  const getActiveThemeInfo = () => {
+    return themes.find(t => t.id === currentTheme) || themes[1];
   };
 
   const filteredSettings = [
@@ -168,11 +220,16 @@ const SettingsAndPrivacy = () => {
         { label: 'Creative Center', route: '/creative-center', icon: '💡' }
       ]
     },
-    // DISPLAY & ACCESSIBILITY SECTION
+    // DISPLAY & ACCESSIBILITY SECTION (UPDATED WITH THEME)
     {
       title: 'Display & Accessibility',
       items: [
-        { label: 'Dark mode', route: '/dark-mode', icon: '🌙', toggle: true },
+        { 
+          label: 'Theme', 
+          action: () => setShowThemeModal(true), 
+          icon: '🎨', 
+          value: getActiveThemeInfo().name 
+        },
         { label: 'Text size', route: '/text-size', icon: '🔤', value: 'Medium' },
         { label: 'High contrast', route: '/high-contrast', icon: '◐', toggle: userSettings.accessibility.highContrast },
         { label: 'Reduce motion', route: '/reduce-motion', icon: '🎬', toggle: userSettings.accessibility.reduceMotion },
@@ -353,7 +410,7 @@ const SettingsAndPrivacy = () => {
                         className="sr-only"
                         onChange={(e) => {
                           e.stopPropagation();
-                          // Handle toggle change
+                          // Handle toggle change logic here if needed locally
                         }}
                       />
                       <div className={`w-10 h-6 rounded-full transition-colors ${
@@ -365,7 +422,7 @@ const SettingsAndPrivacy = () => {
                       </div>
                     </div>
                   )}
-                  {item.route && <span className="chevron">›</span>}
+                  {item.route && !item.toggle && <span className="chevron">›</span>}
                 </div>
               </div>
             ))}
@@ -389,6 +446,61 @@ const SettingsAndPrivacy = () => {
           <div className="mt-2 text-xs">🌿 Fresh content, fresh vibes</div>
         </div>
       </div>
+
+      {/* THEME SELECTION MODAL */}
+      {showThemeModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-end justify-center z-50">
+          <div className="bg-mint-card w-full max-w-md rounded-t-2xl p-6 animate-slide-up">
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-xl font-bold">Theme</h3>
+              <button
+                onClick={() => setShowThemeModal(false)}
+                className="text-mint-muted hover:text-white p-1"
+              >
+                <X size={24} />
+              </button>
+            </div>
+            
+            <div className="grid grid-cols-2 gap-4">
+              {themes.map((theme) => (
+                <button
+                  key={theme.id}
+                  onClick={() => {
+                    applyTheme(theme.id);
+                    setShowThemeModal(false);
+                  }}
+                  className={`relative p-4 rounded-xl border-2 transition-all flex flex-col items-center justify-center gap-2 ${
+                    currentTheme === theme.id 
+                      ? 'border-mint-primary bg-mint-primary bg-opacity-10' 
+                      : 'border-mint-border hover:border-mint-muted'
+                  }`}
+                >
+                  {/* Color Preview */}
+                  <div 
+                    className="w-12 h-12 rounded-full shadow-lg flex items-center justify-center"
+                    style={{ 
+                      background: theme.color.includes('gradient') ? theme.color : theme.color,
+                      color: theme.textColor
+                    }}
+                  >
+                    {theme.icon}
+                  </div>
+                  
+                  {/* Theme Name */}
+                  <span className="font-medium">{theme.name}</span>
+
+                  {/* Checkmark for active */}
+                  {currentTheme === theme.id && (
+                    <div className="absolute top-2 right-2 text-mint-primary">
+                      <Check size={16} />
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Account Switcher Modal */}
       {showAccountSwitcher && (
