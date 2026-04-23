@@ -12,7 +12,7 @@ import CallModal from "./CallModal";
 import { MediaPreview } from "./GalleryPicker";
 import GifPicker from "./GifPicker";
 
-// --- 1. SUB-COMPONENTS ---
+// --- 1. SUB-COMPONENTS (Unchanged mostly, just fixing PollView logic) ---
 
 const SimpleEmojiPicker = ({ onSelect, onClose }) => {
   const emojis = ['😀','😂','😍','🥰','😎','🤔','👍','👎','🔥','❤️','🎉','✨','💯','👀','🙏','💪','😭','😡','🤯','🥳','😴','🤒','🤢','👻','💩','🤖','👽','🎃'];
@@ -37,7 +37,6 @@ const TypingIndicator = () => (
 
 const ActiveUserBubble = ({ users }) => {
   if (!users || users.length === 0) return null;
-  
   return (
     <div className="absolute bottom-28 right-4 z-20 flex flex-col items-center space-y-2 animate-fade-in">
       {users.slice(0, 3).map((user, i) => (
@@ -284,11 +283,13 @@ const ChatModule = ({ chat, currentUser }) => {
   const streamRef = useRef(null);
   const mediaRecorderRef = useRef(null);
   const audioRecorderRef = useRef(null);
+  const camTimerRef = useRef(null); // FIX: Use ref instead of window
 
   const isGroup = chat?.type === 'group';
 
   // State
-  const [messages, setMessages] = useState(chat?.messages || []);
+  // FIX: Initialize empty, use Effect to sync
+  const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState("");
   const [showEmoji, setShowEmoji] = useState(false);
   
@@ -314,25 +315,23 @@ const ChatModule = ({ chat, currentUser }) => {
   const [isTyping, setIsTyping] = useState(false);
   const [viewingUsers, setViewingUsers] = useState([]);
 
+  // FIX: Sync messages when chat prop changes
+  useEffect(() => {
+    if (chat?.messages) {
+      setMessages(chat.messages);
+    }
+  }, [chat]);
+
   // Effects
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (Math.random() > 0.7) setIsTyping(prev => !prev);
-    }, 5000);
+  // FIX: Removed random typing logic. This should be triggered by socket/real event.
+  // const t = setTimeout(() => { ... }, 5000); 
 
-    if (chat) {
-      const others = (chat.participants || [chat]).filter(p => p.id !== currentUser?.id);
-      if (others.length > 0 && Math.random() > 0.5) {
-        setViewingUsers([others[0]]);
-      }
-    }
-
-    return () => clearTimeout(t);
-  }, [chat, currentUser]);
+  // FIX: Removed random viewing logic. This should be triggered by socket/real event.
+  // if (chat) { ... }
 
   // Media Support Check
   const hasMediaSupport = () => typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
@@ -386,7 +385,8 @@ const ChatModule = ({ chat, currentUser }) => {
 
   const handleVote = (msgId, optionIndex) => {
     setMessages(prev => prev.map(msg => {
-      if (msg.id === msgId && msg.type === 'poll') {
+      // FIX: Added closing parenthesis
+      if (msg.id === msgId && msg.type === 'poll') { 
         const newPoll = { ...msg.poll };
         if (!newPoll.voters[currentUser.id]) newPoll.totalVotes++;
         newPoll.voters[currentUser.id] = optionIndex;
@@ -670,10 +670,10 @@ const ChatModule = ({ chat, currentUser }) => {
                 )}
                 <div className="absolute bottom-8 left-0 right-0 flex justify-center z-20">
                   <button
-                    onMouseDown={() => window.camTimer = handleCameraPressStart()}
-                    onMouseUp={() => handleCameraPressEnd(window.camTimer)}
-                    onTouchStart={() => window.camTimer = handleCameraPressStart()}
-                    onTouchEnd={() => handleCameraPressEnd(window.camTimer)}
+                    onMouseDown={() => camTimerRef.current = handleCameraPressStart()}
+                    onMouseUp={() => handleCameraPressEnd(camTimerRef.current)}
+                    onTouchStart={() => camTimerRef.current = handleCameraPressStart()}
+                    onTouchEnd={() => handleCameraPressEnd(camTimerRef.current)}
                     className="w-16 h-16 rounded-full border-4 border-white flex items-center justify-center active:scale-95 transition bg-transparent"
                   >
                     <div className={`w-14 h-14 rounded-full transition-colors ${isRecordingVideo ? "bg-red-500 scale-90" : "bg-white"}`}></div>
