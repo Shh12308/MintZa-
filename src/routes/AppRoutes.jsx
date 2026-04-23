@@ -2,6 +2,7 @@ import { Routes, Route } from "react-router-dom";
 
 // Pages
 import Home from "../pages/MintZaHome";
+import StartStream from "../pages/StartStream";
 import Notifications from "../pages/NotificationsPage";
 import ProUploadStudioPage from "../pages/UploadShorts";
 import WatchStream from "../pages/WatchStream";
@@ -41,6 +42,7 @@ function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/watchs" element={<WatchStream />} />
       <Route path="/orders" element={<Orders />} />
+      <Route path="/start" element={<StartStream />} />
       <Route path="/uploadm" element={<MusicUploadPage />} />
       <Route path="/signup" element={<SignUp />} />
       <Route path="/uploads" element={<ProUploadStudioPage />} />
