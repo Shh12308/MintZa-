@@ -1,8 +1,8 @@
- /* =========================================
-       GLOBAL CSS VARIABLES - MERGED CONFIGURATION
+/* =========================================
+       GLOBAL CSS VARIABLES - THEME SYSTEM
        ========================================= */
     :root {
-      /* === Core Background Colors === */
+      /* === Default Theme (Mint Dark) === */
       --bg-primary: #09090b;
       --bg-secondary: #121212;
       --bg-tertiary: #18181b;
@@ -15,14 +15,14 @@
       --text-muted: #71717a;
       --text-dim: #52525b;
       
-      /* === Brand Accent Colors (Emerald/Mint) === */
+      /* === Brand Accent Colors (Mint - Default) === */
       --accent-color: #10b981;
       --accent-hover: #059669;
       --accent-light: #34d399;
       --accent-glow: rgba(16, 185, 129, 0.4);
       --accent-gradient: linear-gradient(135deg, #10b981 0%, #2dd4bf 100%);
       
-      /* === Story Gradients (Instagram Style) === */
+      /* === Story Gradients === */
       --story-gradient: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
       --blue-gradient: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
       
@@ -36,6 +36,95 @@
       --border-color: rgba(255, 255, 255, 0.08);
       --border-focus: #10b981;
       
+      /* === Layout Dimensions === */
+      --sidebar-width: 260px;
+      --sidebar-collapsed: 72px;
+      --header-height: 64px;
+      --bottom-nav-height: 64px;
+      
+      /* === Border Radius === */
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 20px;
+      --radius-2xl: 24px;
+      --radius-full: 9999px;
+      
+      /* === Transitions === */
+      --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+      --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+      --transition-smooth: 400ms cubic-bezier(0.16, 1, 0.3, 1);
+      --transition-bounce: 350ms cubic-bezier(0.34, 1.56, 0.64, 1);
+      
+      /* === Shadows === */
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+      --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+      --shadow-glow: 0 0 30px rgba(16, 185, 129, 0.15);
+      --shadow-nav: 0 4px 20px rgba(0, 0, 0, 0.25);
+      
+      /* === Z-Index Scale === */
+      --z-base: 1;
+      --z-dropdown: 10;
+      --z-sticky: 50;
+      --z-sidebar: 100;
+      --z-overlay: 200;
+      --z-modal: 300;
+      --z-toast: 400;
+    }
+
+    /* =========================================
+       THEME OVERRIDE: BLUE
+       ========================================= */
+    /* This activates when <html data-theme="blue"> is set by React */
+    [data-theme="blue"] {
+      --bg-primary: #050b14;      /* Deep Blue Background */
+      --bg-secondary: #0f1c2e;    /* Lighter Blue Panel */
+      --bg-tertiary: #1e3a5f;     /* Border Blue */
+      --bg-hover: #1a2f4a;         /* Hover Blue */
+      --bg-element: #1e293b;
+
+      --text-primary: #e2e8f0;      /* Bright White Text */
+      --text-secondary: #94a3b8;    /* Muted Text */
+      --text-muted: #64748b;
+
+      /* Blue Accents */
+      --accent-color: #3b82f6;      /* Electric Blue */
+      --accent-hover: #2563eb;
+      --accent-light: #60a5fa;
+      --accent-glow: rgba(59, 130, 246, 0.3);
+      --accent-gradient: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+      
+      --border-color: #1e3a5f;
+      --border-focus: #3b82f6;
+      
+      --shadow-glow: 0 0 30px rgba(59, 130, 246, 0.2);
+    }
+
+    /* =========================================
+       THEME OVERRIDE: LIGHT (Optional Example)
+       ========================================= */
+    [data-theme="light"] {
+      --bg-primary: #ffffff;
+      --bg-secondary: #f3f4f6;
+      --bg-tertiary: #e5e7eb;
+      --bg-hover: #e2e8f0;
+      --bg-element: #ffffff;
+
+      --text-primary: #1f2937;
+      --text-secondary: #4b5563;
+      --text-muted: #9ca3af;
+
+      --accent-color: #0ea5e9; /* Ocean Blue */
+      --accent-hover: #0284c7;
+      --accent-light: #38bdf8;
+      --accent-glow: rgba(14, 165, 233, 0.3);
+      --accent-gradient: linear-gradient(135deg, #0ea5e9 0%, #38bdf8 100%);
+      
+      --border-color: #e5e7eb;
+      --border-focus: #0ea5e9;
+    }
+
       /* === Layout Dimensions === */
       --sidebar-width: 260px;
       --sidebar-collapsed: 72px;
