@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
-import AgoraRTC from "agora-rtc-sdk-ng"; // 1. Import Agora
+import AgoraRTC from "agora-rtc-sdk-ng";
 import {
   Mic, MicOff, Video, VideoOff, PhoneOff, Phone, 
-  User, MonitorSpeaker, Volume2, VolumeX
+  User, MonitorSpeaker, Volume2, VolumeX, MessageCircle, RotateCw
 } from "lucide-react";
 
 // --- CONFIGURATION ---
@@ -29,15 +29,10 @@ const CallModal = ({ type, channelName, callingUser, onClose }) => {
 
     const initCall = async () => {
       try {
-        // A. Create Client
         client = AgoraRTC.createClient({ mode: "rtc", codec: "vp8" });
         clientRef.current = client;
-
-        // B. Join Channel (Using null token for temporary dev testing, or fetch from server)
-        // Note: In production, you need a Token and UID from your backend
         const uid = await client.join(AGORA_APP_ID, channelName, null, null);
 
-        // C. Create Local Tracks (Mic & Camera)
         if (type === "video") {
           localTracks = await AgoraRTC.createMicrophoneAndCameraTracks();
         } else {
@@ -45,15 +40,12 @@ const CallModal = ({ type, channelName, callingUser, onClose }) => {
         }
         localTracksRef.current = localTracks;
 
-        // D. Play Local Video (Self View)
         if (type === "video" && localVideoRef.current) {
           localTracks[1].play(localVideoRef.current);
         }
 
-        // E. Publish Local Tracks
         await client.publish(localTracks);
 
-        // F. Handle Remote User
         client.on("user-published", async (user, mediaType) => {
           await client.subscribe(user, mediaType);
           if (mediaType === "video" && remoteVideoRef.current) {
@@ -81,7 +73,6 @@ const CallModal = ({ type, channelName, callingUser, onClose }) => {
       initCall();
     }
 
-    // Cleanup: Leave channel when modal closes
     return () => {
       if (localTracks) {
         localTracks.forEach(track => track.close());
@@ -96,158 +87,161 @@ const CallModal = ({ type, channelName, callingUser, onClose }) => {
   const toggleMute = () => {
     const newState = !isMuted;
     setIsMuted(newState);
-    
-    // 2. Update Agora Track
     if (localTracksRef.current && localTracksRef.current[0]) {
-        localTracksRef.current[0].setEnabled(newState);
+        localTracksRef.current[0].setEnabled(!newState); // Enable if NOT muted (state flip logic check)
     }
   };
 
   const toggleCamera = () => {
     const newState = !isCameraOff;
     setIsCameraOff(newState);
-
-    // 2. Update Agora Track
     if (localTracksRef.current && localTracksRef.current[1]) {
-        localTracksRef.current[1].setEnabled(newState);
+        localTracksRef.current[1].setEnabled(!newState);
     }
   };
 
   const toggleSpeaker = () => setIsSpeakerOn(!isSpeakerOn);
 
   return (
-    <div className="fixed inset-0 z-[100] bg-[#0f0f0f] flex flex-col items-center justify-between p-6 animate-fade-in relative overflow-hidden">
+    <div className="fixed inset-0 z-[100] bg-black flex flex-col relative overflow-hidden">
       
-      {/* Background Blur Overlay */}
-      <div className="absolute inset-0 bg-gradient-to-b from-gray-900/50 to-gray-950 pointer-events-none" />
-
-      {/* --- HEADER --- */}
-      <div className="relative z-10 w-full flex justify-between items-center p-4">
-        <div className="flex flex-col">
-          <span className="text-white text-2xl font-bold">{callingUser || "Unknown"}</span>
-          <span className={`text-sm font-medium flex items-center gap-2 ${isConnected ? 'text-green-400' : 'text-gray-400'}`}>
-            <span className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-400' : 'bg-yellow-400 animate-pulse'}`}></span>
-            {connectionStatus}
-          </span>
-        </div>
-        
-        {/* Optional: Swap Camera Button (Placeholder for flip logic) */}
-        {type === 'video' && (
-          <button className="p-3 bg-gray-800/80 rounded-full text-white hover:bg-gray-700 backdrop-blur-sm transition">
-            <MonitorSpeaker size={20} />
-          </button>
-        )}
-      </div>
-
-      {/* --- MAIN CONTENT AREA --- */}
-      <div className="flex-1 w-full flex flex-col items-center justify-center relative z-10">
-        
-        {type === 'video' ? (
-          // VIDEO CALL UI
-          <div className="relative w-full h-full max-w-4xl flex items-center justify-center">
-            {/* Remote Stream */}
-            <div className="w-full h-full bg-gray-800 rounded-3xl overflow-hidden relative border border-gray-700 shadow-2xl flex items-center justify-center">
-              {!isConnected && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 z-20">
-                  <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4"></div>
-                  <p className="text-white font-medium">Connecting video feed...</p>
+      {/* --- BACKGROUND LAYER --- */}
+      {type === 'video' ? (
+        <div className="absolute inset-0 bg-gray-900">
+            {!isConnected && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/90 z-20">
+                    <div className="w-12 h-12 border-4 border-white/20 border-t-white rounded-full animate-spin"></div>
                 </div>
-              )}
-              
-              {/* REAL VIDEO ELEMENT */}
-              <video 
-                ref={remoteVideoRef} 
-                className="w-full h-full object-cover" 
-                autoPlay 
-                playsInline 
-              />
-            </div>
+            )}
+            {/* Full Screen Remote Video */}
+            <video 
+              ref={remoteVideoRef} 
+              className="w-full h-full object-cover" 
+              autoPlay 
+              playsInline 
+            />
+            {/* Gradient Overlay for readability */}
+            <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/60 pointer-events-none" />
+        </div>
+      ) : (
+        // Audio Call Gradient Background
+        <div className="absolute inset-0 bg-gradient-to-br from-indigo-900 via-purple-900 to-black">
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[120%] bg-purple-600/20 rounded-full blur-[100px] animate-pulse" />
+        </div>
+      )}
 
-            {/* Self View (Picture in Picture) */}
-            <div className="absolute bottom-8 right-8 w-32 h-44 bg-gray-900 rounded-xl overflow-hidden border-2 border-gray-700 shadow-lg z-30">
-               {isCameraOff ? (
-                 <div className="w-full h-full flex items-center justify-center bg-gray-800">
-                    <VideoOff className="text-gray-500" size={24} />
-                 </div>
-               ) : (
-                 <div className="w-full h-full">
-                    {/* REAL LOCAL VIDEO ELEMENT */}
-                    <video 
-                      ref={localVideoRef} 
-                      className="w-full h-full object-cover" 
-                      autoPlay 
-                      playsInline 
-                      muted 
-                    />
-                 </div>
-               )}
-            </div>
-          </div>
-        ) : (
-          // AUDIO CALL UI
-          <div className="flex flex-col items-center justify-center space-y-8 animate-fade-in-up">
-            <div className="relative">
-              {/* Pulse Effect */}
-              <div className={`absolute inset-0 bg-blue-500/20 rounded-full blur-2xl ${isConnected ? 'animate-pulse' : ''}`}></div>
-              
-              <div className="w-40 h-40 rounded-full bg-gradient-to-br from-gray-700 to-gray-900 border-4 border-gray-800 shadow-2xl overflow-hidden relative z-10 flex items-center justify-center">
-                <img 
-                  src={`https://ui-avatars.com/api/?name=${callingUser}&background=0D8ABC&color=fff&size=128`} 
-                  alt="Caller" 
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            </div>
+      {/* --- HEADER (Floating Pill) --- */}
+      <div className="absolute top-6 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 px-5 py-2.5 bg-white/10 backdrop-blur-md rounded-full border border-white/10 shadow-lg">
+        <div className="relative">
+          <img 
+            src={`https://ui-avatars.com/api/?name=${callingUser}&background=random&color=fff&size=64`} 
+            className="w-8 h-8 rounded-full border border-white/20"
+            alt="Caller"
+          />
+          <span className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-black ${isConnected ? 'bg-green-500' : 'bg-yellow-500'}`}></span>
+        </div>
+        <div className="flex flex-col">
+            <span className="text-white text-sm font-semibold tracking-wide">{callingUser || "Unknown"}</span>
+            <span className="text-white/70 text-xs font-medium">{connectionStatus}</span>
+        </div>
+      </div>
+
+      {/* --- CENTER CONTENT (Audio Mode Only) --- */}
+      {type === 'audio' && (
+        <div className="flex-1 flex flex-col items-center justify-center z-10 px-6">
+          <div className="relative w-48 h-48 mb-8">
+            {/* Ripple Effect */}
+            <div className={`absolute inset-0 bg-blue-500/30 rounded-full blur-2xl ${isConnected ? 'animate-ping' : 'hidden'}`}></div>
             
-            <div className="text-center space-y-2">
-              <h2 className="text-3xl font-bold text-white">{callingUser}</h2>
-              <p className="text-gray-400 text-lg">
-                {isConnected ? "Connected" : connectionStatus}
-              </p>
+            <div className="relative w-full h-full rounded-full bg-gradient-to-b from-gray-700 to-gray-900 p-1 shadow-2xl">
+                <img 
+                    src={`https://ui-avatars.com/api/?name=${callingUser}&background=0D8ABC&color=fff&size=256`} 
+                    alt="Caller" 
+                    className="w-full h-full object-cover rounded-full border-4 border-black/50"
+                />
             </div>
           </div>
-        )}
+        </div>
+      )}
+
+      {/* --- SELF VIEW (PIP - Video Only) --- */}
+      {type === 'video' && (
+        <div className="absolute top-20 right-4 z-30 group cursor-pointer">
+            <div className="relative w-28 aspect-[3/4] bg-gray-800 rounded-2xl overflow-hidden shadow-2xl border border-white/10 transition-transform duration-300 group-hover:scale-105">
+                {/* Drag Handle Visual */}
+                <div className="absolute top-2 left-1/2 -translate-x-1/2 w-8 h-1 bg-white/20 rounded-full z-20" />
+                
+                {isCameraOff ? (
+                    <div className="w-full h-full flex items-center justify-center bg-gray-800 text-gray-500">
+                        <VideoOff size={24} />
+                    </div>
+                ) : (
+                    <video 
+                        ref={localVideoRef} 
+                        className="w-full h-full object-cover transform scale-x-[-1]" 
+                        autoPlay 
+                        playsInline 
+                        muted 
+                    />
+                )}
+            </div>
+        </div>
+      )}
+
+      {/* --- BOTTOM CONTROLS (Floating Dock) --- */}
+      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-40 w-full max-w-md px-4">
+        <div className="bg-white/10 backdrop-blur-xl border border-white/10 rounded-full p-2 shadow-2xl flex items-center justify-between gap-2">
+            
+            {/* 1. Left Side Actions (Mic / Message) */}
+            <div className="flex items-center gap-2">
+                <button
+                    onClick={toggleMute}
+                    className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 ${isMuted ? 'bg-red-500 text-white' : 'bg-white/10 text-white hover:bg-white/20'}`}
+                >
+                    {isMuted ? <MicOff size={20} /> : <Mic size={20} />}
+                </button>
+                
+                {/* Message Button (Visual only for aesthetics) */}
+                <button className="w-12 h-12 rounded-full flex items-center justify-center bg-white/10 text-white hover:bg-white/20 transition-all duration-200 active:scale-90">
+                    <MessageCircle size={20} />
+                </button>
+            </div>
+
+            {/* 2. End Call (Prominent) */}
+            <button
+                onClick={onClose}
+                className="w-16 h-16 rounded-full bg-red-600 text-white flex items-center justify-center hover:bg-red-700 transition-all duration-200 shadow-[0_4px_15px_rgba(220,38,38,0.5)] active:scale-95 -mt-4 border-4 border-[#0f0f0f]"
+            >
+                <PhoneOff size={26} />
+            </button>
+
+            {/* 3. Right Side Actions (Video / Flip) */}
+            <div className="flex items-center gap-2">
+                {type === 'video' ? (
+                    <>
+                        <button
+                            onClick={toggleCamera}
+                            className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 ${isCameraOff ? 'bg-red-500 text-white' : 'bg-white/10 text-white hover:bg-white/20'}`}
+                        >
+                            {isCameraOff ? <VideoOff size={20} /> : <Video size={20} />}
+                        </button>
+                        <button className="w-12 h-12 rounded-full flex items-center justify-center bg-white/10 text-white hover:bg-white/20 transition-all duration-200 active:scale-90">
+                            <RotateCw size={20} />
+                        </button>
+                    </>
+                ) : (
+                    <button
+                        onClick={toggleSpeaker}
+                        className="w-12 h-12 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 bg-white/10 text-white hover:bg-white/20"
+                    >
+                        {isSpeakerOn ? <Volume2 size={20} /> : <VolumeX size={20} />}
+                    </button>
+                )}
+            </div>
+
+        </div>
       </div>
 
-      {/* --- CONTROLS FOOTER --- */}
-      <div className="relative z-10 w-full flex justify-center items-center gap-6 pb-8 pt-4 bg-gradient-to-t from-gray-950 via-gray-950 to-transparent">
-        
-        {/* Mute Toggle */}
-        <button
-          onClick={toggleMute}
-          className={`w-16 h-16 rounded-full flex items-center justify-center transition-all duration-300 shadow-lg ${isMuted ? 'bg-red-500 text-white hover:bg-red-600' : 'bg-gray-800 text-white hover:bg-gray-700'}`}
-        >
-          {isMuted ? <MicOff size={24} /> : <Mic size={24} />}
-        </button>
-
-        {/* End Call Button */}
-        <button
-          onClick={onClose}
-          className="w-20 h-20 rounded-full bg-red-600 text-white flex items-center justify-center hover:bg-red-700 transition-all duration-300 transform hover:scale-105 shadow-[0_0_20px_rgba(220,38,38,0.5)]"
-        >
-          <PhoneOff size={32} />
-        </button>
-
-        {/* Right Side Actions */}
-        {type === 'audio' ? (
-           // Speaker Toggle for Audio
-           <button
-            onClick={toggleSpeaker}
-            className={`w-16 h-16 rounded-full flex items-center justify-center transition-all duration-300 shadow-lg ${!isSpeakerOn ? 'bg-gray-800 text-white hover:bg-gray-700' : 'bg-gray-800 text-white hover:bg-gray-700'}`}
-          >
-            {isSpeakerOn ? <Volume2 size={24} /> : <VolumeX size={24} />}
-          </button>
-        ) : (
-          // Camera Toggle for Video
-          <button
-            onClick={toggleCamera}
-            className={`w-16 h-16 rounded-full flex items-center justify-center transition-all duration-300 shadow-lg ${isCameraOff ? 'bg-red-500 text-white hover:bg-red-600' : 'bg-gray-800 text-white hover:bg-gray-700'}`}
-          >
-            {isCameraOff ? <VideoOff size={24} /> : <Video size={24} />}
-          </button>
-        )}
-
-      </div>
     </div>
   );
 };
