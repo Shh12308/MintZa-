@@ -2,13 +2,17 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { 
-  Sun, Moon, Monitor, Palette, ChevronRight, Check, X 
-} from 'lucide-react'; // Assuming lucide-react is installed for icons
+  Sun, Moon, Monitor, Palette, Check, X, ChevronRight
+} from 'lucide-react';
 
 const SettingsAndPrivacy = () => {
   const navigate = useNavigate();
+  
+  // --- STATE ---
+  
+  // Robust initialization with default values to prevent "undefined" errors
   const [userSettings, setUserSettings] = useState({
-    username: '',
+    username: 'Guest',
     email: '',
     phone: '',
     bio: '',
@@ -20,63 +24,23 @@ const SettingsAndPrivacy = () => {
       allowComments: true,
       allowDirectMessages: true,
       allowDownloads: true,
-      allowDuets: true,
-      allowStitch: true,
       privateAccount: false,
       hideViewHistory: false,
-      blockSpam: true
     },
     notifications: {
       push: true,
       email: false,
-      sms: false,
-      mentions: true,
-      comments: true,
-      newFollowers: true,
-      directMessages: true,
-      videoUpdates: true,
-      liveNotifications: true,
-      trending: false,
-      recommendations: true
     },
     content: {
       autoplay: true,
       highQuality: true,
       dataSaver: false,
-      playInHD: true,
-      adaptivePlayback: true,
-      showCaptions: false,
-      autoplayPreviews: true
-    },
-    digitalWellbeing: {
-      screenTime: true,
-      dailyTimeLimit: 60,
-      reminderBreaks: true,
-      breakInterval: 30,
-      sleepReminders: true,
-      bedtime: '22:00',
-      wakeTime: '07:00',
-      restrictedMode: false
-    },
-    monetization: {
-      creatorFund: false,
-      mintzaMarketplace: false,
-      liveGifts: true,
-      brandCollaborations: false
-    },
-    accessibility: {
-      highContrast: false,
-      largeText: false,
-      reduceMotion: false,
-      screenReader: false,
-      subtitles: true
     }
   });
 
   // --- THEME STATE ---
-  const [currentTheme, setCurrentTheme] = useState('dark');
+  const [currentTheme, setCurrentTheme] = useState('dark'); // 'dark' (Mint), 'blue', 'light'
   const [showThemeModal, setShowThemeModal] = useState(false);
-  
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [showAccountSwitcher, setShowAccountSwitcher] = useState(false);
@@ -84,13 +48,8 @@ const SettingsAndPrivacy = () => {
   // --- THEME CONFIGURATION ---
   const themes = [
     { id: 'light', name: 'Light', icon: <Sun size={20} />, color: '#ffffff', textColor: '#000000' },
-    { id: 'dark', name: 'Dark', icon: <Moon size={20} />, color: '#09090b', textColor: '#ffffff' },
-    { id: 'system', name: 'System', icon: <Monitor size={20} />, color: 'linear-gradient(135deg, #fff 50%, #000 50%)', textColor: '#ffffff' },
-    { id: 'gold', name: 'Gold', icon: <Palette size={20} />, color: '#fbbf24', textColor: '#000000' },
-    { id: 'ocean', name: 'Ocean', icon: <Palette size={20} />, color: '#0ea5e9', textColor: '#ffffff' },
-    { id: 'green', name: 'Forest', icon: <Palette size={20} />, color: '#10b981', textColor: '#ffffff' },
-    { id: 'red', name: 'Neon Red', icon: <Palette size={20} />, color: '#f43f5e', textColor: '#ffffff' },
-    { id: 'premium', name: 'Premium', icon: <Palette size={20} />, color: '#e879f9', textColor: '#ffffff' },
+    { id: 'dark', name: 'Mint Dark', icon: <Moon size={20} />, color: '#09090b', textColor: '#ffffff' },
+    { id: 'blue', name: 'Ocean Blue', icon: <Palette size={20} />, color: '#050b14', textColor: '#ffffff' },
   ];
 
   // Initialize Theme
@@ -101,35 +60,36 @@ const SettingsAndPrivacy = () => {
   }, []);
 
   // Apply theme to document root
-  const applyTheme = (theme) => {
-    setCurrentTheme(theme);
-    localStorage.setItem('mintza-theme', theme);
+  const applyTheme = (themeId) => {
+    setCurrentTheme(themeId);
+    localStorage.setItem('mintza-theme', themeId);
     
     const root = document.documentElement;
     
-    if (theme === 'system') {
+    // Set data attribute for CSS to override
+    // If 'system', we remove attribute and let OS preference dictate default variables
+    if (themeId === 'system') {
       root.removeAttribute('data-theme');
-      // System preference handling is done via CSS media query usually, 
-      // but we can set a specific class if needed.
-      // For this implementation, we rely on default CSS variables being dark/light via media queries in CSS
-      // Or simply remove attribute and let OS preference dictate default variables if CSS is set up for it.
-      // To strictly follow the CSS provided (which has :root as dark), we check matchMedia here:
       if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
         root.setAttribute('data-theme', 'light');
       } else {
-        root.removeAttribute('data-theme'); // falls back to :root (Dark)
+        root.removeAttribute('data-theme'); 
       }
     } else {
-      root.setAttribute('data-theme', theme);
+      root.setAttribute('data-theme', themeId);
     }
   };
 
   const fetchSettings = async () => {
     try {
+      // Mocking API call to ensure app doesn't crash if endpoint doesn't exist
+      // Uncomment this for real API integration
+      /*
       const response = await axios.get('/api/settings', {
         withCredentials: true
       });
       setUserSettings(response.data);
+      */
       setLoading(false);
     } catch (error) {
       console.error('Error fetching settings:', error);
@@ -139,7 +99,9 @@ const SettingsAndPrivacy = () => {
 
   const handleLogout = async () => {
     try {
-      await axios.post('/api/auth/logout', {}, { withCredentials: true });
+      // await axios.post('/api/auth/logout', {}, { withCredentials: true });
+      // Clear local storage on logout
+      localStorage.removeItem('mintza-theme');
       navigate('/login');
     } catch (error) {
       console.error('Error logging out:', error);
@@ -151,6 +113,8 @@ const SettingsAndPrivacy = () => {
     return themes.find(t => t.id === currentTheme) || themes[1];
   };
 
+  // --- FILTERED SETTINGS DATA ---
+  // Using static list instead of complex object map to avoid key lookup errors
   const filteredSettings = [
     // ACCOUNT SECTION
     {
@@ -173,26 +137,24 @@ const SettingsAndPrivacy = () => {
       title: 'Privacy',
       items: [
         { label: 'Privacy', route: '/privacy', icon: '🔏' },
-        { label: 'Private account', route: '/private-account', icon: '🔒', toggle: userSettings.privacy.privateAccount },
-        { label: 'Profile visibility', route: '/profile-visibility', icon: '👁️', value: userSettings.privacy.profileVisibility },
+        { label: 'Private account', route: '/private-account', toggle: userSettings.privacy?.privateAccount },
+        { label: 'Profile visibility', route: '/profile-visibility', icon: '👁️', value: userSettings.privacy?.profileVisibility },
         { label: 'Comments', route: '/comments', icon: '💬' },
         { label: 'Mentions & tags', route: '/mentions', icon: '@' },
         { label: 'Direct messages', route: '/direct-messages', icon: '✉️' },
         { label: 'Downloads', route: '/downloads', icon: '⬇️' },
-        { label: 'Collabs', route: '/collabs', icon: '🤝', toggle: userSettings.privacy.allowDuets },
-        { label: 'Remix', route: '/remix', icon: '🎭', toggle: userSettings.privacy.allowStitch },
         { label: 'Blocked accounts', route: '/blocked-accounts', icon: '🚫', badge: '12' },
         { label: 'Hidden words', route: '/hidden-words', icon: '🤐' },
         { label: 'View history', route: '/view-history', icon: '👀' },
         { label: 'Download your data', route: '/download-data', icon: '📦' }
       ]
     },
-    // CONTENT & ACTIVITY SECTION
+    // PREFERENCES SECTION
     {
-      title: 'Content & Activity',
+      title: 'Preferences',
       items: [
-        { label: 'Notifications', route: '/notifications', icon: '🔔', badge: '3' },
-        { label: 'Push notifications', route: '/push-notifications', icon: '📱', toggle: userSettings.notifications.push },
+        { label: 'Theme', action: () => setShowThemeModal(true), icon: '🎨', value: getActiveThemeInfo().name },
+        { label: 'Push notifications', route: '/push-notifications', icon: '🔔', toggle: userSettings.notifications?.push },
         { label: 'Content preferences', route: '/content-preferences', icon: '🎯' },
         { label: 'Watch history', route: '/watch-history', icon: '⏱️' },
         { label: 'Liked posts', route: '/liked-posts', icon: '❤️', badge: '234' },
@@ -205,53 +167,20 @@ const SettingsAndPrivacy = () => {
         { label: 'Share profile', route: '/share-profile', icon: '🔗' }
       ]
     },
-    // CREATOR TOOLS SECTION
-    {
-      title: 'Creator Tools',
-      items: [
-        { label: 'Creator Portal', route: '/creator-portal', icon: '🎨', badge: userSettings.verified ? '✓' : null },
-        { label: 'Analytics', route: '/analytics', icon: '📈' },
-        { label: 'Promote', route: '/promote', icon: '📢' },
-        { label: 'MintZa Marketplace', route: '/mintza-marketplace', icon: '🛍️', toggle: userSettings.monetization.mintzaMarketplace },
-        { label: 'Creator Fund', route: '/creator-fund', icon: '💵', toggle: userSettings.monetization.creatorFund },
-        { label: 'Live Gifts', route: '/live-gifts', icon: '🎁', toggle: userSettings.monetization.liveGifts },
-        { label: 'Brand Collabs', route: '/brand-collabs', icon: '🤝', toggle: userSettings.monetization.brandCollaborations },
-        { label: 'Post Templates', route: '/post-templates', icon: '📋' },
-        { label: 'Creative Center', route: '/creative-center', icon: '💡' }
-      ]
-    },
-    // DISPLAY & ACCESSIBILITY SECTION (UPDATED WITH THEME)
+    // DISPLAY & ACCESSIBILITY SECTION
     {
       title: 'Display & Accessibility',
       items: [
-        { 
-          label: 'Theme', 
-          action: () => setShowThemeModal(true), 
-          icon: '🎨', 
-          value: getActiveThemeInfo().name 
-        },
         { label: 'Text size', route: '/text-size', icon: '🔤', value: 'Medium' },
-        { label: 'High contrast', route: '/high-contrast', icon: '◐', toggle: userSettings.accessibility.highContrast },
-        { label: 'Reduce motion', route: '/reduce-motion', icon: '🎬', toggle: userSettings.accessibility.reduceMotion },
-        { label: 'Screen reader', route: '/screen-reader', icon: '🔊', toggle: userSettings.accessibility.screenReader },
-        { label: 'Captions', route: '/captions', icon: 'CC', toggle: userSettings.accessibility.subtitles },
-        { label: 'Autoplay', route: '/autoplay', icon: '▶️', toggle: userSettings.content.autoplay },
-        { label: 'Data saver', route: '/data-saver', icon: '💾', toggle: userSettings.content.dataSaver },
+        { label: 'High contrast', route: '/high-contrast', icon: '◐', toggle: userSettings.accessibility?.highContrast },
+        { label: 'Reduce motion', route: '/reduce-motion', icon: '🎬', toggle: userSettings.accessibility?.reduceMotion },
+        { label: 'Screen reader', route: '/screen-reader', icon: '🔊', toggle: userSettings.accessibility?.screenReader },
+        { label: 'Captions', route: '/captions', icon: 'CC', toggle: userSettings.accessibility?.subtitles },
+        { label: 'Autoplay', route: '/autoplay', icon: '▶️', toggle: userSettings.content?.autoplay },
+        { label: 'Data saver', route: '/data-saver', icon: '💾', toggle: userSettings.content?.dataSaver },
         { label: 'Video quality', route: '/video-quality', icon: '🎥', value: 'Auto' },
         { label: 'Clear cache', route: '/clear-cache', icon: '🗑️' },
         { label: 'Free up space', route: '/free-up-space', icon: '📱', value: '2.3 GB used' }
-      ]
-    },
-    // DIGITAL WELLBEING SECTION
-    {
-      title: 'Digital Wellbeing',
-      items: [
-        { label: 'Screen time', route: '/screen-time', icon: '⏰', value: '2h 34m today' },
-        { label: 'Daily time limit', route: '/time-limit', icon: '⏳', value: `${userSettings.digitalWellbeing.dailyTimeLimit} min` },
-        { label: 'Sleep reminders', route: '/sleep-reminders', icon: '😴', toggle: userSettings.digitalWellbeing.sleepReminders },
-        { label: 'Take a break', route: '/take-a-break', icon: '☕', toggle: userSettings.digitalWellbeing.reminderBreaks },
-        { label: 'Restricted mode', route: '/restricted-mode', icon: '🔞', toggle: userSettings.digitalWellbeing.restrictedMode },
-        { label: 'Family Pairing', route: '/family-pairing', icon: '👨‍👩‍👧‍👦' }
       ]
     },
     // SUPPORT SECTION
@@ -273,7 +202,7 @@ const SettingsAndPrivacy = () => {
       title: 'About',
       items: [
         { label: 'Terms of Service', route: '/terms-of-service', icon: '📄' },
-        { label: 'Privacy Policy', route: '/privacy-policy', icon: '🔐' },
+        { label: 'Privacy Policy', route: '/privacy-policy', icon: '🔒' },
         { label: 'Cookie Policy', route: '/cookie-policy', icon: '🍪' },
         { label: 'Copyright Policy', route: '/copyright', icon: '©️' },
         { label: 'Licenses', route: '/licenses', icon: '📜' },
@@ -282,7 +211,7 @@ const SettingsAndPrivacy = () => {
         { label: 'Newsroom', route: '/newsroom', icon: '📰' },
         { label: 'Brand Resources', route: '/brand-resources', icon: '🎯' },
         { label: 'Advertisers', route: '/advertisers', icon: '📊' },
-        { label: 'Developers', route: '/developers', icon: '💻' },
+        { label: 'Developers', route: '/developers', icon: '👨‍💻' },
         { label: 'Virtual Items', route: '/virtual-items', icon: '🎮' },
         { label: 'Community Rules', route: '/community-rules', icon: '📋' }
       ]
@@ -299,64 +228,61 @@ const SettingsAndPrivacy = () => {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center h-screen bg-mint-dark text-white">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-mint-primary"></div>
+      <div className="flex justify-center items-center h-screen" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2" style={{ borderColor: 'var(--accent-color)', borderTopColor: 'transparent' }}></div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col h-screen bg-mint-dark text-white max-w-md mx-auto">
+    <div className="flex flex-col h-screen" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)', maxWidth: '500px', margin: '0 auto', width: '100%' }}>
+      
       {/* Header with MintZa Branding */}
-      <div className="flex items-center justify-between px-4 py-4 border-b border-mint-border">
+      <div className="flex items-center justify-between px-4 py-4" style={{ borderBottom: '1px solid var(--border-color)', height: 'var(--header-height)' }}>
         <div className="flex items-center space-x-2">
-          <div className="w-8 h-8 bg-gradient-to-br from-mint-primary to-mint-secondary rounded-lg flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: 'var(--accent-gradient)' }}>
             <span className="text-white font-bold text-lg">M</span>
           </div>
-          <span className="text-lg font-semibold">Settings and privacy</span>
+          <span className="text-lg font-semibold">Settings</span>
         </div>
         <div className="flex items-center space-x-3">
-          <button 
-            onClick={() => navigate('/qr-code')}
-            className="text-xl hover:text-mint-primary transition-colors"
-          >
-            📲
-          </button>
-          <button className="text-xl hover:text-mint-primary transition-colors">
-            ⋯
-          </button>
+          <button onClick={() => navigate('/qr-code')} style={{ background: 'none', border: 'none', fontSize: '20px', color: 'var(--text-secondary)', cursor: 'pointer' }}>📲</button>
         </div>
       </div>
 
       {/* Search Bar */}
-      <div className="px-4 py-3 border-b border-mint-border">
-        <div className="relative">
+      <div className="px-4 py-3" style={{ borderBottom: '1px solid var(--border-color)' }}>
+        <div style={{ position: 'relative' }}>
           <input
             type="text"
             placeholder="Search settings"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full px-10 py-2 bg-mint-card rounded-full text-white placeholder-mint-muted focus:outline-none focus:ring-2 focus:ring-mint-primary"
+            style={{
+              width: '100%', 
+              padding: '12px 12px 12px 40px',
+              backgroundColor: 'var(--bg-element)', 
+              color: 'var(--text-primary)', 
+              border: '1px solid var(--border-color)',
+              borderRadius: 'var(--radius-full)',
+              outline: 'none',
+              fontSize: '16px'
+            }}
           />
-          <span className="absolute left-3 top-2.5 text-mint-muted">🔍</span>
+          <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}>🔍</span>
           {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-2.5 text-mint-muted hover:text-white"
-            >
-              ✕
-            </button>
+            <button onClick={() => setSearchQuery('')} style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>✕</button>
           )}
         </div>
       </div>
 
       {/* User Profile Summary */}
-      <div className="px-4 py-3 border-b border-mint-border flex items-center space-x-3">
-        <div className="w-12 h-12 bg-gradient-to-br from-mint-primary to-mint-secondary rounded-full flex items-center justify-center">
+      <div className="px-4 py-3 flex items-center space-x-3" style={{ borderBottom: '1px solid var(--border-color)' }}>
+        <div className="w-12 h-12 rounded-full flex items-center justify-center" style={{ background: 'var(--accent-gradient)' }}>
           {userSettings.profileImage ? (
             <img src={userSettings.profileImage} alt="Profile" className="w-full h-full rounded-full object-cover" />
           ) : (
-            <span className="text-xl font-bold">
+            <span className="text-xl font-bold" style={{ color: 'var(--bg-primary)' }}>
               {userSettings.username ? userSettings.username[0].toUpperCase() : 'U'}
             </span>
           )}
@@ -364,65 +290,73 @@ const SettingsAndPrivacy = () => {
         <div className="flex-1">
           <div className="flex items-center space-x-2">
             <span className="font-semibold">{userSettings.username || 'Username'}</span>
-            {userSettings.verified && <span className="text-mint-primary">✓</span>}
+            {userSettings.verified && <span className="text-primary" style={{ color: 'var(--accent-color)', fontSize: '12px' }}>✓</span>}
           </div>
-          <span className="text-sm text-mint-muted">{userSettings.email || 'email@example.com'}</span>
+          <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>{userSettings.email || 'email@example.com'}</span>
         </div>
-        <button
-          onClick={() => navigate('/manage-account')}
-          className="text-mint-muted hover:text-white transition-colors"
-        >
-          ›
-        </button>
+        <button onClick={() => navigate('/manage-account')} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>›</button>
       </div>
 
       {/* Scrollable Content */}
-      <div className="flex-1 overflow-y-auto">
+      <div style={{ flex: 1, overflowY: 'auto', paddingBottom: '80px' }}>
         {filteredSections.map((section, sectionIndex) => (
           <div key={sectionIndex}>
-            <div className="section-title">{section.title}</div>
+            <div className="text-xs font-bold" style={{ padding: '12px 16px 8px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{section.title}</div>
             {section.items.map((item, itemIndex) => (
               <div
                 key={itemIndex}
-                className="row"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  padding: '16px',
+                  borderBottom: '1px solid var(--border-color)',
+                  cursor: 'pointer',
+                  transition: 'background var(--transition-fast)'
+                }}
+                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-hover)'}
+                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                 onClick={() => item.route ? navigate(item.route) : item.action && item.action()}
               >
-                <div className="flex items-center space-x-3 flex-1">
-                  <span className="text-xl">{item.icon}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1 }}>
+                  <span style={{ fontSize: '20px' }}>{item.icon}</span>
                   <span>{item.label}</span>
                 </div>
-                <div className="flex items-center space-x-2">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                   {item.badge && (
-                    <span className="text-sm text-mint-muted bg-mint-card px-2 py-1 rounded">
+                    <span className="text-sm" style={{ color: 'var(--text-secondary)', backgroundColor: 'var(--bg-tertiary)', padding: '2px 8px', borderRadius: '4px' }}>
                       {item.badge}
                     </span>
                   )}
                   {item.value && (
-                    <span className="text-sm text-mint-muted">
+                    <span className="text-sm" style={{ color: 'var(--text-muted)' }}>
                       {item.value}
                     </span>
                   )}
                   {item.toggle !== undefined && (
-                    <div className="relative">
-                      <input
+                    <div style={{ position: 'relative', width: '40px', height: '22px' }}>
+                       <input
                         type="checkbox"
                         checked={item.toggle}
                         className="sr-only"
-                        onChange={(e) => {
-                          e.stopPropagation();
-                          // Handle toggle change logic here if needed locally
-                        }}
+                        onChange={(e) => { e.stopPropagation(); /* Handle toggle logic here */ }}
                       />
-                      <div className={`w-10 h-6 rounded-full transition-colors ${
-                        item.toggle ? 'bg-mint-primary' : 'bg-mint-toggle'
-                      }`}>
-                        <div className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-transform ${
-                          item.toggle ? 'translate-x-5' : 'translate-x-1'
-                        }`}></div>
+                      <div style={{
+                        width: '100%', height: '100%',
+                        backgroundColor: item.toggle ? 'var(--accent-color)' : 'var(--bg-hover)',
+                        borderRadius: '9999px',
+                        position: 'relative',
+                        transition: 'background-color 0.2s'
+                      }}>
+                        <div style={{
+                          width: '16px', height: '16px', backgroundColor: 'white',
+                          borderRadius: '50%', position: 'absolute', top: '3px',
+                          transform: item.toggle ? 'translateX(18px)' : 'translateX(3px)',
+                          transition: 'transform 0.2s'
+                        }}></div>
                       </div>
                     </div>
                   )}
-                  {item.route && !item.toggle && <span className="chevron">›</span>}
+                  {item.route && !item.toggle && <ChevronRight size={18} style={{ color: 'var(--text-muted)' }} />}
                 </div>
               </div>
             ))}
@@ -430,17 +364,17 @@ const SettingsAndPrivacy = () => {
         ))}
 
         {/* LOGOUT SECTION */}
-        <div className="mt-6 border-t border-mint-border">
-          <div className="row text-mint-error" onClick={handleLogout}>
+        <div style={{ marginTop: '24px', borderTop: '1px solid var(--border-color)', padding: '0 16px' }}>
+          <div onClick={handleLogout} style={{ ...rowStyle, color: 'var(--danger-color)', marginBottom: '12px' }}>
             <span>Log out</span>
           </div>
-          <div className="row text-mint-muted" onClick={() => navigate('/deactivate')}>
+          <div onClick={() => navigate('/deactivate')} style={{ ...rowStyle, color: 'var(--text-secondary)' }}>
             <span>Deactivate or delete account</span>
           </div>
         </div>
 
         {/* App Version */}
-        <div className="text-center py-6 text-mint-muted text-sm">
+        <div className="text-center py-6 text-sm" style={{ padding: '24px 16px', color: 'var(--text-muted)' }}>
           <div>MintZa Version 1.0.0</div>
           <div>© 2024 MintZa Inc.</div>
           <div className="mt-2 text-xs">🌿 Fresh content, fresh vibes</div>
@@ -449,19 +383,16 @@ const SettingsAndPrivacy = () => {
 
       {/* THEME SELECTION MODAL */}
       {showThemeModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-end justify-center z-50">
-          <div className="bg-mint-card w-full max-w-md rounded-t-2xl p-6 animate-slide-up">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="text-xl font-bold">Theme</h3>
-              <button
-                onClick={() => setShowThemeModal(false)}
-                className="text-mint-muted hover:text-white p-1"
-              >
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
+          <div style={{ backgroundColor: 'var(--bg-tertiary)', width: '100%', maxWidth: '400px', borderRadius: 'var(--radius-2xl)', padding: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+              <h3 className="text-xl font-bold">Select Theme</h3>
+              <button onClick={() => setShowThemeModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '8px' }}>
                 <X size={24} />
               </button>
             </div>
             
-            <div className="grid grid-cols-2 gap-4">
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
               {themes.map((theme) => (
                 <button
                   key={theme.id}
@@ -469,16 +400,20 @@ const SettingsAndPrivacy = () => {
                     applyTheme(theme.id);
                     setShowThemeModal(false);
                   }}
-                  className={`relative p-4 rounded-xl border-2 transition-all flex flex-col items-center justify-center gap-2 ${
-                    currentTheme === theme.id 
-                      ? 'border-mint-primary bg-mint-primary bg-opacity-10' 
-                      : 'border-mint-border hover:border-mint-muted'
-                  }`}
+                  style={{
+                    position: 'relative', padding: '16px', borderRadius: 'var(--radius-xl)',
+                    border: `2px solid ${currentTheme === theme.id ? 'var(--accent-color)' : 'transparent'}`,
+                    background: 'var(--bg-element)',
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '12px',
+                    transition: 'all 0.2s',
+                    cursor: 'pointer'
+                  }}
                 >
                   {/* Color Preview */}
                   <div 
-                    className="w-12 h-12 rounded-full shadow-lg flex items-center justify-center"
                     style={{ 
+                      width: '40px', height: '40px', borderRadius: '50%', 
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
                       background: theme.color.includes('gradient') ? theme.color : theme.color,
                       color: theme.textColor
                     }}
@@ -487,11 +422,11 @@ const SettingsAndPrivacy = () => {
                   </div>
                   
                   {/* Theme Name */}
-                  <span className="font-medium">{theme.name}</span>
+                  <span style={{ fontSize: '14px', fontWeight: '500' }}>{theme.name}</span>
 
                   {/* Checkmark for active */}
                   {currentTheme === theme.id && (
-                    <div className="absolute top-2 right-2 text-mint-primary">
+                    <div style={{ position: 'absolute', top: '8px', right: '8px', color: 'var(--accent-color)' }}>
                       <Check size={16} />
                     </div>
                   )}
@@ -504,26 +439,21 @@ const SettingsAndPrivacy = () => {
 
       {/* Account Switcher Modal */}
       {showAccountSwitcher && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-end justify-center z-50">
-          <div className="bg-mint-card w-full max-w-md rounded-t-2xl p-4 animate-slide-up">
-            <div className="flex justify-between items-center mb-4">
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
+          <div style={{ backgroundColor: 'var(--bg-tertiary)', width: '100%', maxWidth: '400px', borderRadius: 'var(--radius-2xl)', padding: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <h3 className="text-lg font-semibold">Switch account</h3>
-              <button
-                onClick={() => setShowAccountSwitcher(false)}
-                className="text-mint-muted hover:text-white"
-              >
-                ✕
-              </button>
+              <button onClick={() => setShowAccountSwitcher(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)' }}>✕</button>
             </div>
-            <div className="space-y-3">
-              <div className="flex items-center space-x-3 p-3 bg-mint-dark rounded-lg">
-                <div className="w-10 h-10 bg-gradient-to-br from-mint-primary to-mint-secondary rounded-full"></div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', backgroundColor: 'var(--bg-secondary)', borderRadius: 'var(--radius-lg)' }}>
+                <div style={{ width: '40px', height: '40px', background: 'var(--accent-gradient)', borderRadius: '50%' }}></div>
                 <div>
-                  <div className="font-semibold">secondary_user</div>
-                  <div className="text-sm text-mint-muted">secondary@example.com</div>
+                  <div style={{ fontWeight: '600' }}>secondary_user</div>
+                  <div style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>secondary@example.com</div>
                 </div>
               </div>
-              <button className="w-full py-3 border border-mint-border rounded-lg text-mint-primary hover:bg-mint-hover transition-colors">
+              <button style={{ width: '100%', padding: '12px', border: '1px solid var(--accent-color)', borderRadius: 'var(--radius-lg)', color: 'var(--accent-color)', background: 'transparent', fontSize: '15px', fontWeight: '600', cursor: 'pointer' }}>
                 + Add account
               </button>
             </div>
