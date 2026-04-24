@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { 
-  Sun, Moon, Monitor, Palette, Check, rowStyle, X, ChevronRight
+  Sun, Moon, Monitor, Palette, Check, X, ChevronRight
 } from 'lucide-react';
 
 const SettingsAndPrivacy = () => {
@@ -58,6 +58,11 @@ const SettingsAndPrivacy = () => {
     applyTheme(savedTheme);
     fetchSettings();
   }, []);
+
+  const rowStyle = {
+  display: "flex",
+  alignItems: "center",
+};
 
   // Apply theme to document root
   const applyTheme = (themeId) => {
