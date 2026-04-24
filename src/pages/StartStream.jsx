@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import AgoraRTC from "agora-rtc-sdk-ng";
 import { socket } from "../utils/socket";
 import { z } from "zod";
-
+import "./AgoraVideoPlayer";
 // Constants
 const API_BASE = import.meta.env.VITE_BACKEND_URL;
 const MAX_MESSAGE_LENGTH = 500;
@@ -28,7 +28,7 @@ const useStreamData = (streamId) => {
   const [topGifters, setTopGifters] = useState([]);
   const [recentDonations, setRecentDonations] = useState([]);
   const [joinRequests, setJoinRequests] = useState([]);
-
+ 
   useEffect(() => {
     if (!streamId) return;
 
@@ -53,14 +53,15 @@ const useStreamData = (streamId) => {
     };
   }, [streamId]);
 
-  return {
-    viewers,
-    messages,
-    topGifters,
-    recentDonations,
-    joinRequests,
-    clearJoinRequests: useCallback(() => setJoinRequests([]), [])
-  };
+return {
+  viewers,
+  messages,
+  topGifters,
+  recentDonations,
+  joinRequests,
+  setJoinRequests, // ✅ ADD THIS
+  clearJoinRequests: useCallback(() => setJoinRequests([]), [])
+};
 };
 
 const useAgoraClient = () => {
@@ -187,14 +188,15 @@ export default function StreamerLive() {
 
   // Custom hooks
   const {
-    viewers,
-    messages,
-    topGifters,
-    recentDonations,
-    joinRequests,
-    clearJoinRequests
-  } = useStreamData(stream?.stream_id || null);
-
+  viewers,
+  messages,
+  topGifters,
+  recentDonations,
+  joinRequests,
+  setJoinRequests, // ✅ ADD THIS
+  clearJoinRequests
+} = useStreamData(stream?.stream_id || null);
+  
   const {
     client,
     localTracks,
