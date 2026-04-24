@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import AgoraRTC from "agora-rtc-sdk-ng";
 import { socket } from "../utils/socket";
 import { z } from "zod";
-import "./AgoraVideoPlayer";
+import { AgoraVideoPlayer } from "agora-rtc-react";
 // Constants
 const API_BASE = import.meta.env.VITE_BACKEND_URL;
 const MAX_MESSAGE_LENGTH = 500;
