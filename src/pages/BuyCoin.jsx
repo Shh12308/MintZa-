@@ -3,8 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { createFFmpeg, fetchFile } from "@ffmpeg/ffmpeg";
 import UploadProgress from "../components/UploadProgress";
 import {
-  Upload, Play, Pause, SkipBack, SkipForward, Scissors, Music, Type, Palette,
-  Download, Save, Settings, X, Plus, Trash2, Film, Layers, Clock, Eye, EyeOff,
+  Upload, Play, Pause, SkipBack, SkipForward, Crown, Scissors, Music, Type, Palette,
+  Download, Save, Settings, X, Plus, Trash2, Film, Package, Layers, Clock, Eye, EyeOff,
   RefreshCw, Filter, Wand2, Video, Mic, Image, FileText, Sun, Moon, Sparkles,
   Check, AlertCircle, Info, Camera, CameraOff, Timer, RotateCcw, ChevronLeft, ChevronRight
 } from "lucide-react";
