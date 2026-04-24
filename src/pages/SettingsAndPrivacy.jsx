@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { 
-  Sun, Moon, Monitor, Palette, Check, X, ChevronRight
+  Sun, Moon, Monitor, Palette, Check, rowStyle, X, ChevronRight
 } from 'lucide-react';
 
 const SettingsAndPrivacy = () => {
