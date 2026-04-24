@@ -768,6 +768,5 @@ export default function ProUploadStudioPage() {
         </div>
 
         <input ref={fileInputRef} type="file" accept="video/*" onChange={handleVideoUpload} className="hidden" />
-    </div>
   );
 }
