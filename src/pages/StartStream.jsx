@@ -768,7 +768,7 @@ export default function StreamerLive() {
                   <span>{stream.privacy}</span>
                   <span>•</span>
                   <span>{new Date(stream.created_at).toLocaleDateString()}</span>
-                
+                </div>
                 {stream.tags.length > 0 && (
                   <div className="flex flex-wrap gap-2 mt-3">
                     {stream.tags.map(tag => (
