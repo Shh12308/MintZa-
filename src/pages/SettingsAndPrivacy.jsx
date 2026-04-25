@@ -485,7 +485,7 @@ const tabs = [
                 </div>
               </div>
               
-              <div className="grid grid-cols-1 md:grid-2 gap-4">
+              
                 <div className="bg-mintza-card rounded-2xl border border-mintza-border p-6">
                   {/* Render about items */}
                   {filteredItems({ title: 'About MintZa', items: tabs.find(t => t.id === 'about').items }).map((item, idx) => (
