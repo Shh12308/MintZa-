@@ -169,7 +169,6 @@ export default function StreamerLive() {
 
   // Stream state
   const [stream, setStream] = useState(null);
-  // ✅ UPDATE: Changed from isMinor to isCreator
   const [isCreator, setIsCreator] = useState(null); 
   const [streamError, setStreamError] = useState(null);
 
@@ -212,10 +211,15 @@ export default function StreamerLive() {
   const debouncedChat = useDebounce(chat, DEBOUNCE_DELAY);
 
   // Effects
-  // ✅ UPDATE: Changed effect to check if user is Musician/Content Creator
+  // ✅ FIXED: Robust Role Check
   useEffect(() => {
     const checkRole = async () => {
       try {
+        // Check if API_BASE is valid (in case import failed)
+        if (!BACKEND) {
+          throw new Error("BACKEND is not defined. Check utils/api file.");
+        }
+
         const response = await fetch(`${BACKEND}/api/auth/me`, {
           headers: { Authorization: `Bearer ${token}` }
         });
@@ -223,20 +227,43 @@ export default function StreamerLive() {
         if (!response.ok) throw new Error("Failed to fetch user data");
 
         const data = await response.json();
-        // Assuming the backend returns a 'role' field.
-        // Checks against PostgreSQL database via this API endpoint.
-        const userRole = data.user.role?.toLowerCase();
         
-        const authorized = userRole === "musician" || userRole === "content_creator";
+        // DEBUG: Log data to console to inspect structure
+        console.log("DEBUG Auth Response:", data);
+
+        // Safely extract user data. Handle nested { user: { ... } } or flat { ... } responses
+        const user = data?.user || data; 
+
+        // Safely extract role and convert to lowercase string
+        const role = user?.role ? user.role.toString().toLowerCase() : null;
+
+        if (!role) {
+          throw new Error("User role is missing in database response");
+        }
+
+        // Check for specific roles
+        const authorized = role === "musician" || role === "content_creator";
+        
         setIsCreator(authorized);
+
+        if (!authorized) {
+          console.warn(`Access Denied. Current role: ${role}`);
+        }
+
       } catch (error) {
         console.error("Role check failed:", error);
-        setStreamError("Failed to verify user role");
+        setStreamError(error.message || "Failed to verify user role");
         setIsCreator(false);
       }
     };
 
-    checkRole();
+    if (token) {
+      checkRole();
+    } else {
+      // No token found
+      setIsCreator(false);
+      setStreamError("You must be logged in.");
+    }
   }, [token]);
 
   useEffect(() => {
@@ -282,8 +309,6 @@ export default function StreamerLive() {
   // Stream handlers
   const startStream = useCallback(async () => {
     if (!validateForm()) return;
-    
-    // ✅ UPDATE: Check if user is authorized creator
     if (!isCreator) {
       setStreamError("You must be a musician or content creator to stream");
       return;
@@ -453,7 +478,7 @@ export default function StreamerLive() {
     [recentDonations]
   );
 
-  // Loading state (waiting for role check)
+  // Loading state
   if (isCreator === null) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-black text-white">
@@ -528,7 +553,6 @@ export default function StreamerLive() {
                 </div>
               )}
 
-              {/* ✅ UPDATE: Role restriction warning */}
               {!isCreator && (
                 <div className="mb-4 p-4 bg-yellow-900/50 border border-yellow-500 rounded-lg text-yellow-200">
                   You must be a musician or content creator to start streaming.
@@ -681,7 +705,6 @@ export default function StreamerLive() {
 
                 <button
                   type="submit"
-                  // ✅ UPDATE: Disable button if not a creator
                   disabled={isSubmitting || !formData.agreed || !isCreator}
                   className="w-full py-3 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 disabled:from-gray-600 disabled:to-gray-700 rounded-lg font-bold text-white transition-all transform hover:scale-[1.02] disabled:scale-100 disabled:cursor-not-allowed"
                 >
