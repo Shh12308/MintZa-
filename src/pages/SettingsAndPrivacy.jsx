@@ -370,7 +370,7 @@ const tabs = [
                         </button>
                       </div>
                     </div>
-                  </>
+                  
                   )}
 
                   {/* Manage Account Sub-Tab (Example Placeholder) */}
