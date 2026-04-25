@@ -310,208 +310,41 @@ const tabs = [
       <div className="flex-1 overflow-y-auto p-4 md:p-6 scroll-smooth">
         <div className="max-w-4xl mx-auto space-y-8">
             
-            {/* --- ACCOUNT TAB CONTENT --- */}
-            {activeTab === 'account' && (
-              <div className="animate-in">
-                {/* Account Sub-Navigation */}
-                <div className="flex flex-wrap justify-center gap-4 mb-8 pb-8 border-b border-mintza-border">
-                  {accountSubTabs.map((sub) => (
-                    <button
-                      key={sub.id}
-                      onClick={() => setActiveSubTab(sub.id)}
-                      className={`flex flex-col items-center gap-2 px-4 py-3 rounded-xl transition-all duration-200 w-full sm:w-auto border border-mintza-border hover:bg-mintza-secondary/20 hover:border-mintza-accent ${
-                        activeSubTab === sub.id ? "bg-mintza-accent/10 text-white" : "bg-mintza-secondary/5"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        {React.cloneElement(sub.icon, { size: 24 })}
-                        <span className="text-sm font-semibold">{sub.label}</span>
-                      </div>
-                      {activeSubTab === sub.id && <div className="h-0.5 w-full bg-mintza-accent rounded-full mt-1"></div>}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Dynamic Content Area based on Sub-Tab */}
-                <div className="bg-mintza-card rounded-2xl border border-mintza-border p-6 min-h-[400px]">
-                  {/* Overview Sub-Tab */}
-                  {activeSubTab === 'overview' && (
-                    <div className="space-y-6">
-                      <div className="flex items-center gap-4 p-4 bg-mintza-secondary/20 rounded-xl">
-                        <img 
-                          src={userSettings.profileImage || "https://via.placeholder.com/150"} 
-                          alt="Profile" 
-                          className="w-16 h-16 rounded-full object-cover ring-2 ring-mintza-accent"
-                        />
-                        <div>
-                          <h3 className="text-xl font-bold">{userSettings.username || "Username"}</h3>
-                          <p className="text-mintza-muted">{userSettings.email || "email@example.com"}</p>
-                        </div>
-                      </div>
-
-                      {/* Stats */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                        <div className="bg-mintza-secondary/30 p-4 rounded-xl text-center">
-                          <div className="text-2xl font-bold text-mintza-primary">0</div>
-                          <div className="text-xs text-mintza-muted">Posts</div>
-                        </div>
-                        <div className="bg-mintza-secondary/30 p-4 rounded-xl text-center">
-                          <div className="text-2xl font-bold text-mintza-primary">0</div>
-                          <div className="text-xs text-mintza-muted">Followers</div>
-                        </div>
-                      </div>
-
-                      {/* Action Buttons */}
-                      <div className="flex gap-3">
-                        <button className="flex-1 bg-mintza-accent hover:bg-mintza-accent/80 text-white font-medium py-3 rounded-xl shadow-md">
-                          Edit Profile
-                        </button>
-                        <button className="flex-1 bg-mintza-secondary hover:bg-mintza-secondary border-mintza-border hover:border-mintza-accent text-white font-medium py-3 rounded-xl">
-                          Settings
-                        </button>
-                      </div>
-                    </div>
-                  
-                  )}
-
-                  {/* Manage Account Sub-Tab (Example Placeholder) */}
-                  {activeSubTab === 'manage' && (
-                     <div className="text-center py-12">
-                        <Briefcase className="mx-auto h-12 w-12 text-mintza-muted" />
-                        <h2 className="text-xl font-semibold mb-2">Manage Account</h2>
-                        <p className="text-mintza-muted max-w-md mx-auto">Manage account details, bank info, and creator tools.</p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
-                          <button className="p-4 bg-mintza-secondary hover:bg-mintza-hover border-mintza-border rounded-xl">
-                            Update Personal Info
-                          </button>
-                          <button className="p-4 bg-mintza-accent hover:bg-mintza-accent/80 text-white rounded-xl">
-                            Update Creator Profile
-                          </button>
-                        </div>
-                      </div>
-                
-                
-            )}
-
-            {/* --- PRIVACY TAB CONTENT --- */}
-            {activeTab === 'privacy' && (
-              <div className="space-y-6">
-                <h2 className="text-2xl font-bold mb-6">Privacy Settings</h2>
-                <div className="bg-mintza-card rounded-2xl border border-mintza-border p-6 space-y-4">
-                  {/* Render items directly from the filtered items list */}
-                  {filteredItems({ title: 'Privacy Settings', items: tabs.find(t => t.id === 'privacy').items }).map((item, idx) => (
-                    <div key={idx} className="flex items-center justify-between p-4 bg-mintza-secondary/30 rounded-xl border border-mintza-border hover:bg-mintza-secondary/50">
-                      <div className="flex items-center gap-4">
-                        {item.icon && <div className="text-mintza-muted">{item.icon}</div>}
-                        <span className="text-sm font-medium">{item.label}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {item.action && (
-                          <div className="relative w-10 h-6 bg-mintza-primary/20 rounded-full flex items-center justify-center">
-                             <input
-                                type="checkbox"
-                                checked={item.subId ? userSettings.privacy?.[item.subId] : false}
-                                onChange={(e) => { e.stopPropagation(); /* Update local state/DB */ }}
-                                className="sr-only"
-                              />
-                             <div className={`w-full h-full rounded-full absolute left-0 top-0 transition-all duration-200 ${userSettings.privacy?.[item.subId] ? 'translate-x-3 bg-mintza-accent' : 'translate-x-0 bg-mintza-hover'}`}></div>
-                        </div>
-                        )}
-                        <ChevronRight className="text-mintza-muted" size={20} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* --- PREFERENCES TAB CONTENT --- */}
-            {activeTab === 'preferences' && (
-              <div className="space-y-6">
-                <h2 className="text-2xl font-bold mb-6">Preferences</h2>
-                <div className="bg-mintza-card rounded-2xl border border-mintza-border p-6 space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {filteredItems({ title: 'Preferences', items: tabs.find(t => t.id === 'preferences').items }).map((item, idx) => (
-                        <div key={idx} className="flex items-center justify-between p-4 bg-mintza-secondary/30 rounded-xl border border-mintza-border hover:bg-mintza-secondary/50">
-                          <div className="flex items-center gap-4">
-                            {React.cloneElement(item.icon, { size: 20 })}
-                            <span className="text-sm font-medium">{item.label}</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            {item.action && (
-                              <div className="relative w-10 h-6 bg-mintza-primary/20 rounded-full flex items-center justify-center">
-                                  <input
-                                    type="checkbox"
-                                    checked={item.subId ? userSettings.preferences?.[item.subId] : false}
-                                    onChange={(e) => { e.stopPropagation(); /* Update local state/DB */ }}
-                                    className="sr-only"
-                                  />
-                                  <div className={`w-full h-full rounded-full absolute left-0 top-0 transition-all duration-200 ${userSettings.preferences?.[item.subId] ? 'translate-x-3 bg-mintza-accent' : 'translate-x-0 bg-mintza-hover'}`}></div>
-                              </div>
-                            )}
-                            <ChevronRight className="text-mintza-muted" size={20} />
-                          </div>
-                        </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* --- SUPPORT TAB CONTENT --- */}
-            {activeTab === 'support' && (
-              <div className="space-y-6">
-                <h2 className="text-2xl font-bold mb-6">Support Center</h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                  {filteredItems({ title: 'Support', items: tabs.find(t => t.id === 'support').items }).map((item, idx) => (
-                    <button key={idx} className="p-6 bg-mintza-secondary/30 rounded-xl border border-mintza-border hover:bg-mintza-secondary/50 flex flex-col items-center justify-center gap-4 transition-colors group hover:text-mintza-accent">
-                      {React.cloneElement(item.icon, { size: 32 })}
-                      <span className="font-medium text-center">{item.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* --- ABOUT TAB CONTENT --- */}
-         {activeTab === 'about' && (
+            {activeTab === 'about' && (
   <div className="space-y-6">
-                <Globe size={64} className="text-mintza-accent" />
-                <div>
-                  <h2 className="text-3xl font-bold mb-2">About MintZa</h2>
-                  <div className="text-mintza-muted max-w-3xl">
-                    MintZa is a next-generation social media platform. Connect with creators, share your own music, and discover content you love.
-                  </div>
-                </div>
-              </div>
-              
-              
-                
-                  
-                  {filteredItems({ title: 'About MintZa', items: tabs.find(t => t.id === 'about').items }).map((item, idx) => (
-                    <button 
-                      key={idx} 
-                      onClick={item.external ? () => window.open(item.url, '_blank', 'noopener,noreferrer') : undefined}
-                      className="w-full flex items-center justify-between p-4 bg-mintza-secondary/30 rounded-xl border border-mintza-border hover:bg-mintza-secondary/50 group"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="text-mintza-muted">{React.cloneElement(item.icon, { size: 20 })}</div>
-                        <div className="flex flex-col">
-                          <span className="font-medium text-mintza-text">{item.label}</span>
-                          {item.external && (
-                            <span className="text-xs text-mintza-muted flex items-center gap-1">
-                              <CheckCircle size={14} />
-                              <span className="block">(External)</span>
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      {!item.external && <ChevronRight className="text-mintza-muted" />}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
+    <Globe size={64} className="text-mintza-accent" />
+    
+    <div>
+      <h2 className="text-3xl font-bold mb-2">About MintZa</h2>
+      <div className="text-mintza-muted max-w-3xl">
+        MintZa is a next-generation social media platform. Connect with creators, share your own music, and discover content you love.
+      </div>
+    </div>
+
+    {/* ✅ KEEP THIS INSIDE THE SAME DIV */}
+    {filteredItems({ title: 'About MintZa', items: tabs.find(t => t.id === 'about').items }).map((item, idx) => (
+      <button 
+        key={idx} 
+        onClick={item.external ? () => window.open(item.url, '_blank', 'noopener,noreferrer') : undefined}
+        className="w-full flex items-center justify-between p-4 bg-mintza-secondary/30 rounded-xl border border-mintza-border hover:bg-mintza-secondary/50 group"
+      >
+        <div className="flex items-center gap-4">
+          <div className="text-mintza-muted">{React.cloneElement(item.icon, { size: 20 })}</div>
+          <div className="flex flex-col">
+            <span className="font-medium text-mintza-text">{item.label}</span>
+            {item.external && (
+              <span className="text-xs text-mintza-muted flex items-center gap-1">
+                <CheckCircle size={14} />
+                <span>(External)</span>
+              </span>
+            )}
+          </div>
+        </div>
+        {!item.external && <ChevronRight className="text-mintza-muted" />}
+      </button>
+    ))}
+  </div>
+)}
 
             {/* --- LOGOUT FOOTER (Always visible) --- */}
             <div className="sticky bottom-0 bg-mintza-card border-t border-mintza-border p-4 mt-auto z-30">
