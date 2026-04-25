@@ -4,7 +4,7 @@ import { socket } from "../utils/socket";
 import { z } from "zod";
 import { AgoraVideoPlayer } from "agora-rtc-react";
 // ✅ UPDATE: Importing API_BASE from utils file
-import { API_BASE } from "../utils/api";
+import { BACKEND } from "../utils/api";
 
 // Constants
 const MAX_MESSAGE_LENGTH = 500;
@@ -216,7 +216,7 @@ export default function StreamerLive() {
   useEffect(() => {
     const checkRole = async () => {
       try {
-        const response = await fetch(`${API_BASE}/api/auth/me`, {
+        const response = await fetch(`${BACKEND}/api/auth/me`, {
           headers: { Authorization: `Bearer ${token}` }
         });
 
@@ -299,7 +299,7 @@ export default function StreamerLive() {
         const uploadFormData = new FormData();
         uploadFormData.append("file", formData.thumbnailFile);
 
-        const uploadResponse = await fetch(`${API_BASE}/api/upload/thumbnail`, {
+        const uploadResponse = await fetch(`${BACKEND}/api/upload/thumbnail`, {
           method: "POST",
           headers: { Authorization: `Bearer ${token}` },
           body: uploadFormData
@@ -312,7 +312,7 @@ export default function StreamerLive() {
       }
 
       // Create stream
-      const streamResponse = await fetch(`${API_BASE}/api/livestreams/create`, {
+      const streamResponse = await fetch(`${BACKEND}/api/livestreams/create`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -335,7 +335,7 @@ export default function StreamerLive() {
       setStream(streamData);
 
       // Get Agora token and join
-      const tokenResponse = await fetch(`${API_BASE}/api/agora/token`, {
+      const tokenResponse = await fetch(`${BACKEND}/api/agora/token`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -362,7 +362,7 @@ export default function StreamerLive() {
   const endStream = useCallback(async () => {
     try {
       if (stream?.stream_id) {
-        await fetch(`${API_BASE}/api/livestreams/end/${stream.stream_id}`, {
+        await fetch(`${BACKEND}/api/livestreams/end/${stream.stream_id}`, {
           method: "POST",
           headers: { Authorization: `Bearer ${token}` }
         });
