@@ -389,8 +389,8 @@ const tabs = [
                           </button>
                         </div>
                       </div>
-                  </div>
-                </div>
+                
+                
             )}
 
             {/* --- PRIVACY TAB CONTENT --- */}
