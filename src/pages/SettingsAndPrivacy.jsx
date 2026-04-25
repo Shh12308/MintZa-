@@ -241,16 +241,6 @@ const tabs = [
     };
   });
 
-  // Filter the tabs themselves based on search query
-  const filteredTabs = tabs.map(t => filteredItems(t)).filter(t => t.items && t.items.length > 0);
-
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center h-screen bg-mintza-dark text-mintza-text">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-mintza-accent"></div>
-      </div>
-    );
-  }
 
   return (
     // Using min-h-screen and flex-col to ensure full page layout
