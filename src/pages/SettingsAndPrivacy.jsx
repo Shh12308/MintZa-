@@ -487,7 +487,7 @@ const tabs = [
               
               
                 
-                  {/* Render about items */}
+                  
                   {filteredItems({ title: 'About MintZa', items: tabs.find(t => t.id === 'about').items }).map((item, idx) => (
                     <button 
                       key={idx} 
