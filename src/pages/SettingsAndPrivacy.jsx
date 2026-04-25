@@ -4,14 +4,14 @@ import {
   User, Shield, Sun, Moon, Monitor, Palette, Check, X, ChevronRight,
   Lock, Bell, Download, Block, History, Eye, Trash, EyeOff,
   AlertTriangle, LifeBuoy, BookOpen, MessageCircle, FileText, Globe,
-  ShieldAlert, Copyright, FolderOpen, Users, Zap, LogOut, Smartphone,
+  ShieldAlert,  Database, Cookie, Send, Copyright, FolderOpen, Users, Zap, LogOut, Smartphone,
   Video, Mail, QrCode, Search as SearchIcon, Hash, Filter, Megaphone,
   Code, Briefcase, Newspaper, Package, Wrench,
   CheckCircle, Settings as SettingsIcon
 } from 'lucide-react';
 
 // Connect to backend
-import { API_BASE } from '../utils/api';
+import { BACKEND } from '../utils/api';
 
 const SettingsAndPrivacy = () => {
   // --- STATE ---
@@ -20,7 +20,8 @@ const SettingsAndPrivacy = () => {
   const [showThemeModal, setShowThemeModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-
+  const [currentTheme, setCurrentTheme] = useState('dark');
+  
   // Mock user state (fetched from backend)
   const [userSettings, setUserSettings] = useState({
     username: 'Guest',
@@ -81,7 +82,7 @@ const SettingsAndPrivacy = () => {
   const fetchSettings = async () => {
     try {
       // Use API_BASE
-      const response = await axios.get(`${API_BASE}/api/me`, {
+      const response = await axios.get(`${BACKEND}/api/me`, {
         headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
       });
       
@@ -98,7 +99,7 @@ const SettingsAndPrivacy = () => {
   const handleLogout = async () => {
     try {
       // Use API_BASE
-      await axios.post(`${API_BASE}/api/auth/logout`, {}, {
+      await axios.post(`${BACKEND}/api/auth/logout`, {}, {
         headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
       });
       localStorage.removeItem('mintza-theme');
@@ -473,8 +474,8 @@ const tabs = [
             )}
 
             {/* --- ABOUT TAB CONTENT --- */}
-            {div className="space-y-6">
-              <div className="flex flex-col items-start gap-4 mb-8">
+         {activeTab === 'about' && (
+  <div className="space-y-6">
                 <Globe size={64} className="text-mintza-accent" />
                 <div>
                   <h2 className="text-3xl font-bold mb-2">About MintZa</h2>
