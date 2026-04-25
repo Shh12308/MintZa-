@@ -116,13 +116,13 @@ const SettingsAndPrivacy = () => {
   // --- DATA STRUCTURES ---
 
   // Main Tab Items
-  const tabs = [
-    { id: 'account', label: 'Account', icon: <User size={20} /> },
-    { id: 'privacy', label: 'Privacy', icon: <Lock size={20} /> },
-    { id: 'preferences', label: 'Preferences', icon: <SettingsIcon size={20} /> },
-    { id: 'support', label: 'Support', icon: <LifeBuoy size={20} /> },
-    { id: 'about', label: about: 'About MintZa', icon: <Globe size={20} /> }
-  ];
+const tabs = [
+  { id: 'account', label: 'Account', icon: <User size={20} /> },
+  { id: 'privacy', label: 'Privacy', icon: <Lock size={20} /> },
+  { id: 'preferences', label: 'Preferences', icon: <SettingsIcon size={20} /> },
+  { id: 'support', label: 'Support', icon: <LifeBuoy size={20} /> },
+  { id: 'about', label: 'About MintZa', icon: <Globe size={20} /> }
+];
 
   // Account Sub-Tabs (Navigation within the Account tab)
   const accountSubTabs = [
