@@ -3,8 +3,10 @@ import AgoraRTC from "agora-rtc-sdk-ng";
 import { socket } from "../utils/socket";
 import { z } from "zod";
 import { AgoraVideoPlayer } from "agora-rtc-react";
+// ✅ UPDATE: Importing API_BASE from utils file
+import { API_BASE } from "../utils/api";
+
 // Constants
-const API_BASE = import.meta.env.VITE_BACKEND_URL;
 const MAX_MESSAGE_LENGTH = 500;
 const GIFT_ANIMATION_DURATION = 4000;
 const DEBOUNCE_DELAY = 300;
@@ -59,7 +61,7 @@ return {
   topGifters,
   recentDonations,
   joinRequests,
-  setJoinRequests, // ✅ ADD THIS
+  setJoinRequests,
   clearJoinRequests: useCallback(() => setJoinRequests([]), [])
 };
 };
@@ -167,7 +169,8 @@ export default function StreamerLive() {
 
   // Stream state
   const [stream, setStream] = useState(null);
-  const [isMinor, setIsMinor] = useState(null);
+  // ✅ UPDATE: Changed from isMinor to isCreator
+  const [isCreator, setIsCreator] = useState(null); 
   const [streamError, setStreamError] = useState(null);
 
   // Live data
@@ -193,7 +196,7 @@ export default function StreamerLive() {
   topGifters,
   recentDonations,
   joinRequests,
-  setJoinRequests, // ✅ ADD THIS
+  setJoinRequests,
   clearJoinRequests
 } = useStreamData(stream?.stream_id || null);
   
@@ -209,8 +212,9 @@ export default function StreamerLive() {
   const debouncedChat = useDebounce(chat, DEBOUNCE_DELAY);
 
   // Effects
+  // ✅ UPDATE: Changed effect to check if user is Musician/Content Creator
   useEffect(() => {
-    const checkAge = async () => {
+    const checkRole = async () => {
       try {
         const response = await fetch(`${API_BASE}/api/auth/me`, {
           headers: { Authorization: `Bearer ${token}` }
@@ -219,17 +223,20 @@ export default function StreamerLive() {
         if (!response.ok) throw new Error("Failed to fetch user data");
 
         const data = await response.json();
-        const dob = new Date(data.user.dob);
-        const age = new Date().getFullYear() - dob.getFullYear();
-        setIsMinor(age < 18);
+        // Assuming the backend returns a 'role' field.
+        // Checks against PostgreSQL database via this API endpoint.
+        const userRole = data.user.role?.toLowerCase();
+        
+        const authorized = userRole === "musician" || userRole === "content_creator";
+        setIsCreator(authorized);
       } catch (error) {
-        console.error("Age check failed:", error);
-        setStreamError("Failed to verify age");
-        setIsMinor(false);
+        console.error("Role check failed:", error);
+        setStreamError("Failed to verify user role");
+        setIsCreator(false);
       }
     };
 
-    checkAge();
+    checkRole();
   }, [token]);
 
   useEffect(() => {
@@ -275,8 +282,10 @@ export default function StreamerLive() {
   // Stream handlers
   const startStream = useCallback(async () => {
     if (!validateForm()) return;
-    if (isMinor) {
-      setStreamError("You must be 18 or older to stream");
+    
+    // ✅ UPDATE: Check if user is authorized creator
+    if (!isCreator) {
+      setStreamError("You must be a musician or content creator to stream");
       return;
     }
 
@@ -348,7 +357,7 @@ export default function StreamerLive() {
     } finally {
       setIsSubmitting(false);
     }
-  }, [formData, isMinor, token, validateForm, joinChannel]);
+  }, [formData, isCreator, token, validateForm, joinChannel]);
 
   const endStream = useCallback(async () => {
     try {
@@ -444,8 +453,8 @@ export default function StreamerLive() {
     [recentDonations]
   );
 
-  // Loading state
-  if (isMinor === null) {
+  // Loading state (waiting for role check)
+  if (isCreator === null) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-black text-white">
         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
@@ -519,9 +528,10 @@ export default function StreamerLive() {
                 </div>
               )}
 
-              {isMinor && (
+              {/* ✅ UPDATE: Role restriction warning */}
+              {!isCreator && (
                 <div className="mb-4 p-4 bg-yellow-900/50 border border-yellow-500 rounded-lg text-yellow-200">
-                  You must be 18 or older to start streaming.
+                  You must be a musician or content creator to start streaming.
                 </div>
               )}
 
@@ -671,7 +681,8 @@ export default function StreamerLive() {
 
                 <button
                   type="submit"
-                  disabled={isSubmitting || !formData.agreed || isMinor}
+                  // ✅ UPDATE: Disable button if not a creator
+                  disabled={isSubmitting || !formData.agreed || !isCreator}
                   className="w-full py-3 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 disabled:from-gray-600 disabled:to-gray-700 rounded-lg font-bold text-white transition-all transform hover:scale-[1.02] disabled:scale-100 disabled:cursor-not-allowed"
                 >
                   {isSubmitting ? (
