@@ -414,7 +414,9 @@ const tabs = [
           </div>
         </div>
       )}
-     );
+    </div>   {/* ✅ closes flex-1 container */}
+  </div>     {/* ✅ closes main root container */}
+);
 };
 
 export default SettingsAndPrivacy;
