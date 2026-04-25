@@ -414,8 +414,7 @@ const tabs = [
           </div>
         </div>
       )}
-    </div>
-  );
+     );
 };
 
 export default SettingsAndPrivacy;
