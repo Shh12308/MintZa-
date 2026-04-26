@@ -12,7 +12,37 @@ import CallModal from "./CallModal";
 import { MediaPreview } from "./GalleryPicker";
 import GifPicker from "./GifPicker";
 
-// --- 1. SUB-COMPONENTS (Unchanged mostly, just fixing PollView logic) ---
+// --- TEST MOCK DATA ---
+const MOCK_CURRENT_USER = {
+  id: "user-me",
+  name: "You",
+  avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=me"
+};
+
+const MOCK_CHAT = {
+  id: "test-chat-1",
+  name: "Test User",
+  avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=testuser",
+  type: "private",
+  isOnline: true,
+  messages: []
+};
+
+const MOCK_GROUP_CHAT = {
+  id: "test-group-1",
+  name: "Test Group",
+  avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=group",
+  type: "group",
+  isOnline: false,
+  participants: [
+    { id: "user-1", name: "Alice", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=alice" },
+    { id: "user-2", name: "Bob", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=bob" },
+    { id: "user-3", name: "Charlie", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=charlie" },
+  ],
+  messages: []
+};
+
+// --- SUB-COMPONENTS ---
 
 const SimpleEmojiPicker = ({ onSelect, onClose }) => {
   const emojis = ['😀','😂','😍','🥰','😎','🤔','👍','👎','🔥','❤️','🎉','✨','💯','👀','🙏','💪','😭','😡','🤯','🥳','😴','🤒','🤢','👻','💩','🤖','👽','🎃'];
@@ -177,7 +207,7 @@ const PollView = ({ poll, onVote, fromSelf }) => {
 };
 
 const ChatSettingsModal = ({ chat, onClose, currentUser }) => {
-  const isGroup = chat.type === 'group';
+  const isGroup = chat?.type === 'group';
   const [selectedUsers, setSelectedUsers] = useState([]);
 
   const toggleUserSelect = (userId) => {
@@ -211,17 +241,21 @@ const ChatSettingsModal = ({ chat, onClose, currentUser }) => {
     }
   };
 
+  const participants = chat?.participants || [];
+  const chatAvatar = chat?.avatar || MOCK_CHAT.avatar;
+  const chatName = chat?.name || "Unknown Chat";
+
   return (
     <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
       <div className="bg-gray-900 rounded-3xl w-full max-w-md text-white overflow-hidden shadow-2xl border border-gray-800 relative">
         {/* Header */}
         <div className="relative h-32 bg-gradient-to-b from-blue-600/30 to-gray-900 flex items-center justify-center">
-          <img src={chat.avatar} className="w-24 h-24 rounded-full border-4 border-gray-900 absolute -bottom-12 shadow-2xl object-cover" />
+          <img src={chatAvatar} className="w-24 h-24 rounded-full border-4 border-gray-900 absolute -bottom-12 shadow-2xl object-cover" />
         </div>
         <div className="pt-16 pb-6 text-center border-b border-gray-800">
-          <h2 className="text-2xl font-bold">{chat.name}</h2>
+          <h2 className="text-2xl font-bold">{chatName}</h2>
           <p className="text-xs text-gray-400 mt-1">
-            {isGroup ? `${chat.participants?.length || 0} members` : 'Private Chat'}
+            {isGroup ? `${participants.length} members` : 'Private Chat'}
           </p>
         </div>
 
@@ -231,10 +265,10 @@ const ChatSettingsModal = ({ chat, onClose, currentUser }) => {
               {/* Participants List for Group */}
               <div className="space-y-2">
                 <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Participants</h3>
-                {chat.participants?.map(p => (
+                {participants.map(p => (
                   <div 
                     key={p.id} 
-                    onClick={() => p.id !== currentUser.id && toggleUserSelect(p.id)}
+                    onClick={() => p.id !== currentUser?.id && toggleUserSelect(p.id)}
                     className={`flex items-center justify-between p-3 rounded-xl transition cursor-pointer ${selectedUsers.includes(p.id) ? 'bg-red-500/20 border border-red-500/30' : 'hover:bg-gray-800 border border-transparent'}`}
                   >
                     <div className="flex items-center gap-3">
@@ -244,6 +278,9 @@ const ChatSettingsModal = ({ chat, onClose, currentUser }) => {
                     {selectedUsers.includes(p.id) && <Ban size={18} className="text-red-400" />}
                   </div>
                 ))}
+                {participants.length === 0 && (
+                  <p className="text-sm text-gray-500 text-center py-4">No participants</p>
+                )}
               </div>
 
               {selectedUsers.length > 0 && (
@@ -275,20 +312,92 @@ const ChatSettingsModal = ({ chat, onClose, currentUser }) => {
   );
 };
 
+// --- TEST MODE SELECTOR ---
+const TestModeSelector = ({ testMode, setTestMode }) => (
+  <div className="fixed top-4 left-4 z-[200] bg-gray-900/95 backdrop-blur-md border border-gray-700 rounded-2xl p-4 shadow-2xl">
+    <div className="flex items-center gap-2 mb-3">
+      <div className="w-2 h-2 bg-yellow-400 rounded-full animate-pulse"></div>
+      <span className="text-xs font-bold text-yellow-400 uppercase tracking-wider">Test Mode</span>
+    </div>
+    <div className="flex flex-col gap-2">
+      <button
+        onClick={() => setTestMode('empty-dm')}
+        className={`px-4 py-2 rounded-lg text-xs font-medium transition-all ${testMode === 'empty-dm' ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white hover:bg-gray-700'}`}
+      >
+        Empty DM
+      </button>
+      <button
+        onClick={() => setTestMode('empty-group')}
+        className={`px-4 py-2 rounded-lg text-xs font-medium transition-all ${testMode === 'empty-group' ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white hover:bg-gray-700'}`}
+      >
+        Empty Group
+      </button>
+      <button
+        onClick={() => setTestMode('with-messages')}
+        className={`px-4 py-2 rounded-lg text-xs font-medium transition-all ${testMode === 'with-messages' ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white hover:bg-gray-700'}`}
+      >
+        With Messages
+      </button>
+      <button
+        onClick={() => setTestMode('null-chat')}
+        className={`px-4 py-2 rounded-lg text-xs font-medium transition-all ${testMode === 'null-chat' ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white hover:bg-gray-700'}`}
+      >
+        Null Chat
+      </button>
+    </div>
+  </div>
+);
+
 // --- 2. MAIN CHAT COMPONENT ---
 
-const ChatModule = ({ chat, currentUser }) => {
+const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
   const messagesEndRef = useRef(null);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const mediaRecorderRef = useRef(null);
   const audioRecorderRef = useRef(null);
-  const camTimerRef = useRef(null); // FIX: Use ref instead of window
+  const camTimerRef = useRef(null);
+
+  // Test mode state
+  const [testMode, setTestMode] = useState('empty-dm');
+
+  // Get test chat based on mode
+  const getTestChat = useMemo(() => {
+    switch (testMode) {
+      case 'empty-dm':
+        return MOCK_CHAT;
+      case 'empty-group':
+        return MOCK_GROUP_CHAT;
+      case 'with-messages':
+        return {
+          ...MOCK_CHAT,
+          messages: [
+            { id: 1, fromSelf: false, type: "text", content: "Hey! How are you?", timestamp: new Date(Date.now() - 60000).toISOString(), status: "seen" },
+            { id: 2, fromSelf: true, type: "text", content: "I'm good! Just testing the chat.", timestamp: new Date(Date.now() - 50000).toISOString(), status: "seen" },
+            { id: 3, fromSelf: false, type: "text", content: "Nice, everything looks good! 👍", timestamp: new Date(Date.now() - 40000).toISOString(), status: "seen" },
+            { id: 4, fromSelf: true, type: "text", content: "Testing empty message:", timestamp: new Date(Date.now() - 30000).toISOString(), status: "sent" },
+            { id: 5, fromSelf: false, type: "text", content: "", timestamp: new Date(Date.now() - 25000).toISOString(), status: "seen" },
+            { id: 6, fromSelf: true, type: "image", content: "https://picsum.photos/300/200", timestamp: new Date(Date.now() - 20000).toISOString(), status: "delivered" },
+            { id: 7, fromSelf: false, type: "gif", content: "https://media.tenor.com/xyz.gif", timestamp: new Date(Date.now() - 15000).toISOString(), status: "seen" },
+            { id: 8, fromSelf: true, type: "poll", content: "New Poll", poll: { question: "Best framework?", options: ["React", "Vue", "Angular"], duration: "24h", voters: {}, totalVotes: 0 }, timestamp: new Date(Date.now() - 10000).toISOString(), status: "sent" },
+            { id: 9, fromSelf: false, type: "text", content: null, timestamp: new Date(Date.now() - 5000).toISOString(), status: "seen" },
+            { id: 10, fromSelf: true, type: "text", content: undefined, timestamp: new Date().toISOString(), status: "sent" },
+          ]
+        };
+      case 'null-chat':
+        return null;
+      default:
+        return MOCK_CHAT;
+    }
+  }, [testMode]);
+
+  // Use prop chat if provided, otherwise use test chat
+  const chat = propChat || getTestChat;
+  const currentUser = propCurrentUser || MOCK_CURRENT_USER;
 
   const isGroup = chat?.type === 'group';
 
   // State
-  // FIX: Initialize empty, use Effect to sync
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState("");
   const [showEmoji, setShowEmoji] = useState(false);
@@ -300,7 +409,7 @@ const ChatModule = ({ chat, currentUser }) => {
   const [showPollCreator, setShowPollCreator] = useState(false);
   
   // Media Specifics
-  const [mediaTab, setMediaTab] = useState("camera"); // 'camera' | 'gallery' | 'poll'
+  const [mediaTab, setMediaTab] = useState("camera");
   const [capturedImage, setCapturedImage] = useState(null);
   
   // Recording States
@@ -315,23 +424,15 @@ const ChatModule = ({ chat, currentUser }) => {
   const [isTyping, setIsTyping] = useState(false);
   const [viewingUsers, setViewingUsers] = useState([]);
 
-  // FIX: Sync messages when chat prop changes
+  // Sync messages when chat prop changes
   useEffect(() => {
-    if (chat?.messages) {
-      setMessages(chat.messages);
-    }
-  }, [chat]);
+    setMessages(chat?.messages || []);
+  }, [chat, testMode]);
 
-  // Effects
+  // Scroll to bottom on messages change
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
-
-  // FIX: Removed random typing logic. This should be triggered by socket/real event.
-  // const t = setTimeout(() => { ... }, 5000); 
-
-  // FIX: Removed random viewing logic. This should be triggered by socket/real event.
-  // if (chat) { ... }
 
   // Media Support Check
   const hasMediaSupport = () => typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
@@ -345,13 +446,12 @@ const ChatModule = ({ chat, currentUser }) => {
   // --- Handlers ---
 
   const sendMessage = (type, content, extraData = null) => {
-    if (!content && type === "text") return;
-
+    // Allow sending even with empty content for testing
     const tempMsg = {
       id: Date.now(),
       fromSelf: true,
       type,
-      content,
+      content: content || "", // Default to empty string instead of blocking
       timestamp: new Date().toISOString(),
       status: "sent", 
       ...extraData
@@ -359,7 +459,6 @@ const ChatModule = ({ chat, currentUser }) => {
 
     setMessages((prev) => [...prev, tempMsg]);
     
-    // Reset UI
     setCapturedImage(null);
     setNewMessage("");
     setShowMediaModal(false);
@@ -367,16 +466,14 @@ const ChatModule = ({ chat, currentUser }) => {
     setShowPollCreator(false);
     
     // Simulate "Seen"
-    if (Math.random() > 0.5) {
-      setTimeout(() => {
-        setMessages(prev => prev.map(m => m.id === tempMsg.id ? {...m, status: 'seen'} : m));
-      }, 2000);
-    }
+    setTimeout(() => {
+      setMessages(prev => prev.map(m => m.id === tempMsg.id ? {...m, status: 'seen'} : m));
+    }, 2000);
   };
 
   const handleGifSelect = (gif) => {
-    const url = gif.media && gif.media[0] && (gif.media[0].tinygif?.url || gif.media[0].gif?.url) || gif.url;
-    if (url) sendMessage("gif", url);
+    const url = gif?.media?.[0]?.tinygif?.url || gif?.media?.[0]?.gif?.url || gif?.url || "";
+    sendMessage("gif", url);
   };
 
   const handleCreatePoll = (pollData) => {
@@ -385,7 +482,6 @@ const ChatModule = ({ chat, currentUser }) => {
 
   const handleVote = (msgId, optionIndex) => {
     setMessages(prev => prev.map(msg => {
-      // FIX: Added closing parenthesis
       if (msg.id === msgId && msg.type === 'poll') { 
         const newPoll = { ...msg.poll };
         if (!newPoll.voters[currentUser.id]) newPoll.totalVotes++;
@@ -398,7 +494,7 @@ const ChatModule = ({ chat, currentUser }) => {
 
   const handleStartCall = (type) => {
     console.log("Starting call:", type);
-    setActiveCall({ type, channelName: chat.id, callingUser: chat.name });
+    setActiveCall({ type, channelName: chat?.id || "test-channel", callingUser: chat?.name || "Test User" });
   };
 
   const handleEndCall = () => {
@@ -459,13 +555,12 @@ const ChatModule = ({ chat, currentUser }) => {
   };
 
   const handleFilePick = (e) => {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
     if (!file) return;
     setCapturedImage(URL.createObjectURL(file));
   };
 
   const handleSendMedia = () => {
-    if (!capturedImage) return;
     sendMessage(isRecordingVideo ? "video" : "image", capturedImage);
   };
 
@@ -492,27 +587,46 @@ const ChatModule = ({ chat, currentUser }) => {
     }
   };
 
-  if (!chat) return <div className="text-white p-4">Loading chat...</div>;
+  // Render null chat state
+  if (testMode === 'null-chat' && !propChat) {
+    return (
+      <div className="flex flex-col h-screen bg-[#0f0f0f] text-white font-sans relative overflow-hidden">
+        <TestModeSelector testMode={testMode} setTestMode={setTestMode} />
+        <div className="flex flex-col items-center justify-center h-full text-gray-500 gap-4">
+          <MessageSquare size={64} className="opacity-30" />
+          <h2 className="text-xl font-bold text-gray-400">No Chat Selected</h2>
+          <p className="text-sm text-gray-600">Select a chat to start messaging</p>
+          <p className="text-xs text-gray-700 mt-4">Current test mode: null-chat</p>
+        </div>
+      </div>
+    );
+  }
+
+  const chatAvatar = chat?.avatar || MOCK_CHAT.avatar;
+  const chatName = chat?.name || "Unknown Chat";
+  const chatIsOnline = chat?.isOnline ?? false;
 
   return (
     <div className="flex flex-col h-screen bg-[#0f0f0f] text-white font-sans relative overflow-hidden">
       
+      {/* Test Mode Selector */}
+      {!propChat && <TestModeSelector testMode={testMode} setTestMode={setTestMode} />}
+      
       {/* --- HEADER --- */}
       <header className="h-16 bg-[#18181b] backdrop-blur-md border-b border-white/5 flex items-center justify-between px-4 shrink-0 z-30">
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => setShowSettingsModal(true)}>
-          {/* Back button for mobile */}
           <button className="md:hidden p-2 -ml-2 text-gray-400 hover:text-white">
             <X size={24} />
           </button>
           <div className="relative">
-            <img src={chat.avatar} className="w-10 h-10 rounded-full object-cover border-2 border-gray-700" alt={chat.name} />
-            {!isGroup && <span className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-[#18181b] ${chat.isOnline ? "bg-green-500" : "bg-gray-500"}`} />}
+            <img src={chatAvatar} className="w-10 h-10 rounded-full object-cover border-2 border-gray-700" alt={chatName} />
+            {!isGroup && <span className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-[#18181b] ${chatIsOnline ? "bg-green-500" : "bg-gray-500"}`} />}
             {isGroup && <span className="absolute -bottom-1 -right-1 bg-gray-700 rounded-full p-0.5"><Users size={10} className="text-gray-300"/></span>}
           </div>
           <div>
-            <h2 className="text-base font-bold text-white leading-tight">{chat.name}</h2>
+            <h2 className="text-base font-bold text-white leading-tight">{chatName}</h2>
             <p className="text-[11px] text-gray-400">
-              {isTyping ? "typing..." : (isGroup ? "Tap for info" : (chat.isOnline ? "Active now" : "Last seen"))}
+              {isTyping ? "typing..." : (isGroup ? "Tap for info" : (chatIsOnline ? "Active now" : "Last seen"))}
             </p>
           </div>
         </div>
@@ -530,66 +644,99 @@ const ChatModule = ({ chat, currentUser }) => {
           <div className="flex flex-col items-center justify-center h-full text-gray-600 text-sm gap-2">
             <MessageSquare size={48} className="opacity-20" />
             <span className="opacity-50">Say hello!</span>
+            <span className="text-xs text-gray-700 mt-2">Test Mode: {testMode}</span>
           </div>
         )}
         
         {isTyping && <TypingIndicator />}
 
-        {messages.map((msg, idx) => (
-          <div key={msg.id || idx} className={`flex ${msg.fromSelf ? "justify-end" : "justify-start"}`}>
-            <div className={`max-w-[75%] p-3 rounded-2xl shadow-sm relative group ${msg.fromSelf ? "bg-[#10b981] text-white rounded-br-md" : "bg-[#27272a] text-white rounded-bl-md"}`}>
-              
-              {msg.type === "text" && <p className="text-sm leading-relaxed break-words">{msg.content}</p>}
-              
-              {(msg.type === "image" || msg.type === "gif") && (
-                <img src={msg.content} className="rounded-lg max-w-full min-w-[150px]" alt="sent" />
-              )}
-              
-              {msg.type === "video" && (
-                <div className="relative rounded-lg overflow-hidden">
-                  <video src={msg.content} controls className="rounded-lg max-w-full min-w-[200px]" />
-                </div>
-              )}
-              
-              {msg.type === "voice" && (
-                <div className="bg-black/20 rounded-lg p-2 flex items-center gap-2">
-                  <audio src={msg.content} controls className="h-8 w-40" />
-                </div>
-              )}
-
-              {msg.type === "poll" && <PollView poll={msg.poll} onVote={(idx) => handleVote(msg.id, idx)} fromSelf={msg.fromSelf} />}
-
-              <div className="flex items-center justify-end gap-1 mt-1 opacity-70">
-                <span className="text-[10px]">
-                  {msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ""}
-                </span>
-                {msg.fromSelf && (
-                  <span className="text-[10px] flex items-center">
-                    {msg.status === 'seen' 
-                      ? <CheckCheck size={12} className="text-blue-200" /> 
-                      : <CheckCheck size={12} className="text-white/50" />
-                    }
-                  </span>
+        {messages.map((msg, idx) => {
+          // Handle messages with null/undefined content
+          const displayContent = msg.content ?? "(empty message)";
+          const isEmpty = msg.content === null || msg.content === undefined || msg.content === "";
+          
+          return (
+            <div key={msg.id || idx} className={`flex ${msg.fromSelf ? "justify-end" : "justify-start"}`}>
+              <div className={`max-w-[75%] p-3 rounded-2xl shadow-sm relative group ${msg.fromSelf ? "bg-[#10b981] text-white rounded-br-md" : "bg-[#27272a] text-white rounded-bl-md"}`}>
+                
+                {msg.type === "text" && (
+                  <p className={`text-sm leading-relaxed break-words ${isEmpty ? 'italic text-gray-400' : ''}`}>
+                    {displayContent}
+                  </p>
                 )}
+                
+                {(msg.type === "image" || msg.type === "gif") && (
+                  msg.content ? (
+                    <img src={msg.content} className="rounded-lg max-w-full min-w-[150px]" alt="sent" />
+                  ) : (
+                    <div className="w-[150px] h-[100px] bg-gray-800 rounded-lg flex items-center justify-center text-gray-500 text-xs">
+                      No image
+                    </div>
+                  )
+                )}
+                
+                {msg.type === "video" && (
+                  msg.content ? (
+                    <div className="relative rounded-lg overflow-hidden">
+                      <video src={msg.content} controls className="rounded-lg max-w-full min-w-[200px]" />
+                    </div>
+                  ) : (
+                    <div className="w-[200px] h-[120px] bg-gray-800 rounded-lg flex items-center justify-center text-gray-500 text-xs">
+                      No video
+                    </div>
+                  )
+                )}
+                
+                {msg.type === "voice" && (
+                  msg.content ? (
+                    <div className="bg-black/20 rounded-lg p-2 flex items-center gap-2">
+                      <audio src={msg.content} controls className="h-8 w-40" />
+                    </div>
+                  ) : (
+                    <div className="w-[150px] h-[40px] bg-gray-800 rounded-lg flex items-center justify-center text-gray-500 text-xs">
+                      No audio
+                    </div>
+                  )
+                )}
+
+                {msg.type === "poll" && msg.poll && <PollView poll={msg.poll} onVote={(optIdx) => handleVote(msg.id, optIdx)} fromSelf={msg.fromSelf} />}
+                {msg.type === "poll" && !msg.poll && (
+                  <div className="min-w-[200px] p-4 bg-gray-800/50 rounded-lg text-gray-500 text-xs text-center">
+                    Poll data missing
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end gap-1 mt-1 opacity-70">
+                  <span className="text-[10px]">
+                    {msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "No time"}
+                  </span>
+                  {msg.fromSelf && (
+                    <span className="text-[10px] flex items-center">
+                      {msg.status === 'seen' 
+                        ? <CheckCheck size={12} className="text-blue-200" /> 
+                        : msg.status === 'delivered'
+                        ? <CheckCheck size={12} className="text-white/70" />
+                        : <Check size={12} className="text-white/50" />
+                      }
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
         <div ref={messagesEndRef} />
         
-        {/* Active User Bubble (Snapchat style) */}
         <ActiveUserBubble users={viewingUsers} />
       </div>
 
       {/* --- INPUT AREA --- */}
       <div className="absolute bottom-0 left-0 right-0 bg-[#18181b] border-t border-white/5 p-2 sm:p-3 z-20 pb-safe">
         
-        {/* Emoji Picker */}
         {showEmoji && <SimpleEmojiPicker onSelect={(e) => setNewMessage(p => p + e)} onClose={() => setShowEmoji(false)} />}
 
         <div className="max-w-4xl mx-auto flex items-end gap-2 bg-[#27272a] rounded-full px-2 py-2 sm:px-4 sm:py-2 border border-white/5 focus-within:border-blue-500/50 transition-all">
           
-          {/* Left: Camera/Plus */}
           <button
             onClick={() => { setShowMediaModal(true); setMediaTab("camera"); startCamera(); }}
             className="p-2 sm:p-3 rounded-full text-gray-400 hover:text-blue-400 hover:bg-white/10 transition shrink-0"
@@ -597,7 +744,6 @@ const ChatModule = ({ chat, currentUser }) => {
             <Camera size={22} />
           </button>
 
-          {/* Middle: Input */}
           <div className="flex-1 bg-transparent flex items-center">
             <input
               type="text"
@@ -609,11 +755,9 @@ const ChatModule = ({ chat, currentUser }) => {
             />
           </div>
 
-          {/* Middle Right: GIFs */}
           <button onClick={() => setShowGifPicker(true)} className="text-gray-400 hover:text-purple-400 p-2 transition hidden sm:block"><Film size={20} /></button>
           <button onClick={() => setShowEmoji(!showEmoji)} className="text-gray-400 hover:text-yellow-400 p-2 transition"><Smile size={22} /></button>
 
-          {/* Right: Send/Mic */}
           {newMessage.trim() ? (
              <button
               onClick={() => sendMessage("text", newMessage)}
@@ -635,7 +779,7 @@ const ChatModule = ({ chat, currentUser }) => {
       {/* --- GIF PICKER MODAL --- */}
       {showGifPicker && <div className="fixed inset-0 z-[60]"><GifPicker onSelect={handleGifSelect} onClose={() => setShowGifPicker(false)} /></div>}
 
-      {/* --- MEDIA MODAL (Camera + Gallery + Poll) --- */}
+      {/* --- MEDIA MODAL --- */}
       {showMediaModal && (
         <div className="fixed inset-0 bg-black z-[60] flex flex-col">
           <div className="h-16 flex items-center justify-between px-4 bg-gray-900 z-10 border-b border-gray-800">
@@ -653,14 +797,14 @@ const ChatModule = ({ chat, currentUser }) => {
               ))}
             </div>
 
-            {mediaTab !== 'poll' && (
-              <button onClick={handleSendMedia} disabled={!capturedImage} className="text-blue-400 font-bold disabled:opacity-50">Send</button>
+            {mediaTab !== 'poll' ? (
+              <button onClick={handleSendMedia} className="text-blue-400 font-bold">Send</button>
+            ) : (
+              <div />
             )}
-            {mediaTab === 'poll' && <div />}
           </div>
 
           <div className="flex-1 relative bg-black flex items-center justify-center">
-            {/* Camera View */}
             {mediaTab === "camera" && (
               <>
                 {!capturedImage ? (
@@ -682,7 +826,6 @@ const ChatModule = ({ chat, currentUser }) => {
               </>
             )}
 
-            {/* Gallery View */}
             {mediaTab === "gallery" && (
               <div className="w-full h-full flex flex-col items-center justify-center p-6">
                 <input type="file" accept="image/*,video/*" onChange={handleFilePick} className="hidden" id="media-picker" />
@@ -700,10 +843,9 @@ const ChatModule = ({ chat, currentUser }) => {
               </div>
             )}
 
-            {/* Poll View */}
             {mediaTab === "poll" && (
               <div className="w-full h-full flex items-center justify-center p-4">
-                <PollCreator onSend={handleCreatePoll} onClose={() => setShowMediaModal(false)} groupId={chat.id} />
+                <PollCreator onSend={handleCreatePoll} onClose={() => setShowMediaModal(false)} groupId={chat?.id} />
               </div>
             )}
           </div>
@@ -713,7 +855,7 @@ const ChatModule = ({ chat, currentUser }) => {
       {/* --- SETTINGS MODAL --- */}
       {showSettingsModal && (
         <ChatSettingsModal 
-          chat={chat} 
+          chat={chat || {}} 
           currentUser={currentUser} 
           onClose={() => setShowSettingsModal(false)} 
         />
