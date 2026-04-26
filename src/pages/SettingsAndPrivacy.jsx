@@ -414,8 +414,7 @@ const tabs = [
           </div>
         </div>
       )}
-    </div>   {/* ✅ closes flex-1 container */}
-     {/* ✅ closes main root container */}
+    </div>   
 );
 };
 
