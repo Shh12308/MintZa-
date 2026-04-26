@@ -361,6 +361,9 @@ const tabs = [
                 </div>
               </div>
             </div>
+          </div>
+
+</div>
         </div>
 
       {/* THEME SELECTION MODAL */}
