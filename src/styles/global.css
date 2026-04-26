@@ -160,7 +160,165 @@
       --z-overlay: 200;
       --z-modal: 300;
       --z-toast: 400;
-    
+
+/* =========================================
+       MINTZA SETTINGS - UTILITY MAPPINGS
+       ========================================= */
+
+/* --- Core Mappings to CSS Variables --- */
+.bg-mintza-dark { background-color: var(--bg-primary); }
+.bg-mintza-card { background-color: var(--bg-secondary); }
+.bg-mintza-secondary { background-color: var(--bg-tertiary); }
+.border-mintza-border { border-color: var(--border-color); }
+
+.text-mintza-text { color: var(--text-primary); }
+.text-mintza-muted { color: var(--text-muted); }
+.text-mintza-accent { color: var(--accent-color); }
+
+/* --- Font --- */
+.font-sans {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* --- Opacity Variants (mintza-secondary) --- */
+.bg-mintza-secondary\/10 {
+  background-color: color-mix(in srgb, var(--bg-tertiary) 10%, transparent);
+}
+.bg-mintza-secondary\/20 {
+  background-color: color-mix(in srgb, var(--bg-tertiary) 20%, transparent);
+}
+.bg-mintza-secondary\/30 {
+  background-color: color-mix(in srgb, var(--bg-tertiary) 30%, transparent);
+}
+.bg-mintza-secondary\/50 {
+  background-color: color-mix(in srgb, var(--bg-tertiary) 50%, transparent);
+}
+.bg-mintza-secondary\/70 {
+  background-color: color-mix(in srgb, var(--bg-tertiary) 70%, transparent);
+}
+
+/* --- Opacity Variants (mintza-accent) --- */
+.bg-mintza-accent\/10 {
+  background-color: color-mix(in srgb, var(--accent-color) 10%, transparent);
+}
+.bg-mintza-accent\/20 {
+  background-color: color-mix(in srgb, var(--accent-color) 20%, transparent);
+}
+.bg-mintza-accent\/30 {
+  background-color: color-mix(in srgb, var(--accent-color) 30%, transparent);
+}
+.bg-mintza-accent\/50 {
+  background-color: color-mix(in srgb, var(--accent-color) 50%, transparent);
+}
+.bg-mintza-accent\/80 {
+  background-color: color-mix(in srgb, var(--accent-color) 80%, transparent);
+}
+
+/* --- Opacity Variants (border) --- */
+.border-mintza-accent\/50 {
+  border-color: color-mix(in srgb, var(--accent-color) 50%, transparent);
+}
+.border-mintza-accent {
+  border-color: var(--accent-color);
+}
+
+/* --- Hover States --- */
+.hover\:bg-mintza-secondary\/50:hover {
+  background-color: color-mix(in srgb, var(--bg-tertiary) 50%, transparent);
+}
+.hover\:bg-mintza-accent\/80:hover {
+  background-color: color-mix(in srgb, var(--accent-color) 80%, transparent);
+}
+.hover\:border-mintza-accent\/50:hover {
+  border-color: color-mix(in srgb, var(--accent-color) 50%, transparent);
+}
+.hover\:bg-red-900\/20:hover {
+  background-color: color-mix(in srgb, #7f1d1d 20%, transparent);
+}
+.hover\:text-white:hover { color: #ffffff; }
+.hover\:text-red-500:hover { color: #ef4444; }
+.hover\:text-red-300:hover { color: #fca5a5; }
+.hover\:text-mintza-text:hover { color: var(--text-primary); }
+.hover\:scale-\[1\.02\]:hover { transform: scale(1.02); }
+.hover\:scale-105:hover { transform: scale(1.05); }
+.active\:scale-\[0\.98\]:active { transform: scale(0.98); }
+
+/* Group hover */
+.group:hover .group-hover\:text-white { color: #ffffff; }
+.group:hover .group-hover\:bg-mintza-accent\/20 {
+  background-color: color-mix(in srgb, var(--accent-color) 20%, transparent);
+}
+
+/* --- Gradient Mappings --- */
+.bg-gradient-to-br {
+  background-image: linear-gradient(to bottom right, var(--tw-gradient-from), var(--tw-gradient-to));
+}
+.bg-gradient-to-r {
+  background-image: linear-gradient(to right, var(--tw-gradient-from), var(--tw-gradient-to));
+}
+.from-mintza-primary { --tw-gradient-from: var(--accent-color); }
+.to-mintza-accent { --tw-gradient-to: var(--accent-light); }
+
+/* --- Focus Ring --- */
+.focus\:ring-2:focus { box-shadow: 0 0 0 2px var(--ring-color); }
+.focus\:ring-mintza-accent { --ring-color: color-mix(in srgb, var(--accent-color) 50%, transparent); }
+.focus\:outline-none:focus { outline: none; }
+
+/* --- Shadows --- */
+.shadow-lg { box-shadow: var(--shadow-lg); }
+.shadow-2xl { box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); }
+.hover\:shadow-lg:hover { box-shadow: var(--shadow-lg); }
+.hover\:shadow-mintza-accent\/20:hover {
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--accent-color) 20%, transparent);
+}
+
+/* --- Functional Color Backgrounds --- */
+.bg-red-900\/20 { background-color: color-mix(in srgb, #7f1d1d 20%, transparent); }
+.bg-red-900\/30 { background-color: color-mix(in srgb, #7f1d1d 30%, transparent); }
+.bg-red-600 { background-color: #dc2626; }
+.bg-green-900\/30 { background-color: color-mix(in srgb, #14532d 30%, transparent); }
+.bg-black\/80 { background-color: color-mix(in srgb, #000000 80%, transparent); }
+
+.text-red-400 { color: #f87171; }
+.text-red-500 { color: #ef4444; }
+.text-red-600 { color: #dc2626; }
+.text-green-400 { color: #4ade80; }
+.text-yellow-400 { color: #facc15; }
+
+/* --- Dark overrides inside inputs --- */
+.bg-mintza-dark\/50 {
+  background-color: color-mix(in srgb, var(--bg-primary) 50%, var(--bg-secondary));
+}
+
+/* --- Backdrop blur --- */
+.backdrop-blur-sm { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+
+/* --- Disabled --- */
+.disabled\:opacity-40:disabled { opacity: 0.4; }
+.disabled\:cursor-not-allowed:disabled { cursor: not-allowed; }
+
+/* --- MintZa Black alias --- */
+.bg-mintza-black { background-color: #000000; }
+
+/* --- Animations --- */
+.animate-fadeIn {
+  animation: fadeIn 0.25s ease-out forwards;
+}
+
+/* --- Truncate --- */
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Scroll smooth (used on content areas) --- */
+.scroll-smooth { scroll-behavior: smooth; }
+
+/* --- Placeholder muted color (override for settings inputs) --- */
+.placeholder-mintza-muted::placeholder {
+  color: var(--text-muted);
+}
 
     /* =========================================
        GLOBAL RESET & BASE STYLES
