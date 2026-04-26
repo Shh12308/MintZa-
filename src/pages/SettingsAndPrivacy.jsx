@@ -9,12 +9,12 @@ import {
   Code, Briefcase, Newspaper, Package as Pkg,
   CheckCircle, Settings as SettingsIcon, ArrowLeft, ExternalLink, UserPlus, RefreshCw,
   Plus, MessageSquare, Flag, AtSign, Globe2, ShieldCheck, Info,
-  LayoutDashboard, WifiOff
+  LayoutDashboard, WifiOff, Sparkles
 } from 'lucide-react';
 
 import { BACKEND } from '../utils/api';
 
-// ─── Safe API helper — never throws, never crashes the UI ───
+// ─── Safe API helper ───
 const api = (() => {
   const getToken = () => localStorage.getItem('token') || '';
   const getBase = () => {
@@ -69,6 +69,7 @@ const SettingsAndPrivacy = () => {
   const [showThemeModal, setShowThemeModal] = useState(false);
   const [toast, setToast] = useState(null);
   const [apiReady, setApiReady] = useState(true);
+  const [pageTransition, setPageTransition] = useState('idle');
 
   const [userSettings, setUserSettings] = useState({
     username: 'Guest',
@@ -109,17 +110,17 @@ const SettingsAndPrivacy = () => {
   const [newHiddenWord, setNewHiddenWord] = useState('');
 
   const themes = [
-    { id: 'light', name: 'Light', icon: <Sun size={20} />, color: '#ffffff', textColor: '#000000' },
-    { id: 'dark', name: 'Mint Dark', icon: <Moon size={20} />, color: '#09090b', textColor: '#ffffff' },
-    { id: 'blue', name: 'Ocean Blue', icon: <Palette size={20} />, color: '#050b14', textColor: '#ffffff' },
+    { id: 'light', name: 'Light', icon: <Sun size={20} />, color: '#ffffff', textColor: '#000000', gradient: 'from-amber-100 to-white' },
+    { id: 'dark', name: 'Midnight', icon: <Moon size={20} />, color: '#09090b', textColor: '#ffffff', gradient: 'from-violet-950 to-black' },
+    { id: 'blue', name: 'Ocean', icon: <Palette size={20} />, color: '#050b14', textColor: '#ffffff', gradient: 'from-blue-950 to-slate-950' },
   ];
 
   const mainTabs = [
-    { id: 'account', label: 'Account', icon: <User size={22} /> },
-    { id: 'privacy', label: 'Privacy', icon: <Lock size={22} /> },
-    { id: 'preferences', label: 'Preferences', icon: <SettingsIcon size={22} /> },
-    { id: 'support', label: 'Support', icon: <LifeBuoy size={22} /> },
-    { id: 'about', label: 'About', icon: <Globe size={22} /> },
+    { id: 'account', label: 'Account', icon: <User size={22} />, gradient: 'from-blue-500 to-cyan-400' },
+    { id: 'privacy', label: 'Privacy', icon: <Lock size={22} />, gradient: 'from-purple-500 to-pink-400' },
+    { id: 'preferences', label: 'Preferences', icon: <SettingsIcon size={22} />, gradient: 'from-orange-500 to-amber-400' },
+    { id: 'support', label: 'Support', icon: <LifeBuoy size={22} />, gradient: 'from-green-500 to-emerald-400' },
+    { id: 'about', label: 'About', icon: <Globe size={22} />, gradient: 'from-rose-500 to-red-400' },
   ];
 
   const subTabMeta = {
@@ -167,8 +168,30 @@ const SettingsAndPrivacy = () => {
   };
 
   const showToast = (message, type = 'success') => {
-    setToast({ message, type });
+    setToast({ message, type, id: Date.now() });
     setTimeout(() => setToast(null), 3000);
+  };
+
+  const navigateTo = (tab, sub = null) => {
+    setPageTransition('exit');
+    setTimeout(() => {
+      setActiveTab(tab);
+      setActiveSubTab(sub);
+      setPageTransition('enter');
+      setTimeout(() => setPageTransition('idle'), 300);
+    }, 150);
+  };
+
+  const goBack = () => {
+    setPageTransition('exit-reverse');
+    setTimeout(() => {
+      if (activeSubTab) { setActiveSubTab(null); }
+      else if (activeTab) { setActiveTab(null); }
+      else { window.history.back(); }
+      setSearchQuery('');
+      setPageTransition('enter-reverse');
+      setTimeout(() => setPageTransition('idle'), 300);
+    }, 150);
   };
 
   const fetchSettings = async () => {
@@ -314,13 +337,6 @@ const SettingsAndPrivacy = () => {
     else showToast('Failed', 'error');
   };
 
-  const goBack = () => {
-    if (activeSubTab) { setActiveSubTab(null); }
-    else if (activeTab) { setActiveTab(null); }
-    else { window.history.back(); }
-    setSearchQuery('');
-  };
-
   // ─── SEARCH ───
   const getAllSearchableItems = () => {
     const items = [
@@ -366,21 +382,45 @@ const SettingsAndPrivacy = () => {
   const handleSearchClick = (item) => {
     setSearchQuery('');
     if (item.type === 'external') window.open(item.url, '_blank', 'noopener,noreferrer');
-    else if (item.type === 'subtab') { setActiveTab(item.tab); setActiveSubTab(item.sub); }
+    else if (item.type === 'subtab') navigateTo(item.tab, item.sub);
     else if (item.action === 'theme') setShowThemeModal(true);
-    else { setActiveTab(item.tab); setActiveSubTab(null); }
+    else navigateTo(item.tab);
   };
 
-  // ─── INSTAGRAM/SNAPCHAT STYLE COMPONENTS ───
+  // ─── SMOOTH UI COMPONENTS ───
 
   const Toggle = ({ value, onChange }) => (
-    <button onClick={() => onChange(!value)} className="relative w-[51px] h-[31px] rounded-full transition-colors duration-200 flex-shrink-0 focus:outline-none" style={{ background: value ? '#34C759' : '#393939' }}>
-      <div className="absolute top-[2px] w-[27px] h-[27px] bg-white rounded-full shadow-sm transition-transform duration-200" style={{ transform: `translateX(${value ? '22px' : '2px'})` }} />
+    <button 
+      onClick={() => onChange(!value)} 
+      className="relative w-[52px] h-[32px] rounded-full transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] flex-shrink-0 focus:outline-none active:scale-95"
+      style={{ 
+        background: value 
+          ? 'linear-gradient(135deg, #10b981 0%, #34d399 100%)' 
+          : 'rgba(255,255,255,0.08)',
+        boxShadow: value ? '0 0 20px rgba(16, 185, 129, 0.3)' : 'none'
+      }}
+    >
+      <div 
+        className="absolute top-[3px] w-[26px] h-[26px] bg-white rounded-full transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+        style={{ 
+          transform: `translateX(${value ? '23px' : '3px'})`,
+          boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
+        }} 
+      />
     </button>
   );
 
-  const CardGroup = ({ children, className = '' }) => (
-    <div className={`rounded-2xl overflow-hidden ${className}`} style={{ background: 'rgba(255,255,255,0.04)' }}>
+  const GlassCard = ({ children, className = '', hover = true, glow = false }) => (
+    <div 
+      className={`rounded-3xl overflow-hidden transition-all duration-300 ease-out ${hover ? 'hover:scale-[1.01] active:scale-[0.99]' : ''} ${className}`}
+      style={{ 
+        background: 'rgba(255,255,255,0.03)',
+        backdropFilter: 'blur(20px)',
+        WebkitBackdropFilter: 'blur(20px)',
+        border: '1px solid rgba(255,255,255,0.06)',
+        boxShadow: glow ? '0 0 40px rgba(16, 185, 129, 0.08)' : '0 4px 24px rgba(0,0,0,0.1)'
+      }}
+    >
       {children}
     </div>
   );
@@ -388,85 +428,125 @@ const SettingsAndPrivacy = () => {
   const Row = ({ icon, label, subLabel, children, onClick, danger, external }) => (
     <button
       onClick={onClick}
-      className={`w-full flex items-center justify-between px-4 py-[13px] transition-colors duration-150 group ${danger ? '' : 'active:bg-white/[0.04]'}`}
+      className={`w-full flex items-center justify-between px-5 py-4 transition-all duration-200 group ${danger ? '' : 'hover:bg-white/[0.03] active:bg-white/[0.05]'}`}
     >
-      <div className="flex items-center gap-3 min-w-0 flex-1">
-        <div className={`flex-shrink-0 ${danger ? 'text-red-500' : 'text-[#8E8E93]'}`}>{icon}</div>
+      <div className="flex items-center gap-4 min-w-0 flex-1">
+        <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-200 ${
+          danger 
+            ? 'bg-red-500/10 text-red-400 group-hover:bg-red-500/15' 
+            : 'bg-white/[0.06] text-[#8E8E93] group-hover:bg-white/[0.08]'
+        }`}>
+          {icon}
+        </div>
         <div className="flex flex-col items-start min-w-0">
-          <span className={`text-[15px] leading-tight ${danger ? 'text-red-500' : 'text-white'}`}>{label}</span>
-          {subLabel && <span className="text-[13px] text-[#8E8E93] leading-tight mt-0.5">{subLabel}</span>}
+          <span className={`text-[15px] leading-tight font-medium ${danger ? 'text-red-400' : 'text-white'}`}>{label}</span>
+          {subLabel && <span className="text-[13px] text-[#636366] leading-tight mt-0.5">{subLabel}</span>}
         </div>
       </div>
-      <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+      <div className="flex items-center gap-2 flex-shrink-0 ml-3">
         {children}
         {external && <ExternalLink size={14} className="text-[#48484A]" />}
-        {!children && !external && <ChevronRight size={18} className="text-[#48484A] group-active:text-white/40" />}
+        {!children && !external && <ChevronRight size={18} className="text-[#48484A] group-hover:text-white/30 transition-colors" />}
       </div>
     </button>
   );
 
-  const Divider = () => <div className="mx-4 h-[0.5px]" style={{ background: 'rgba(255,255,255,0.08)' }} />;
+  const Divider = () => <div className="mx-5 h-px bg-gradient-to-r from-transparent via-white/[0.06] to-transparent" />;
 
   const SectionLabel = ({ children, className = '' }) => (
-    <h3 className={`text-[13px] font-medium text-[#8E8E93] uppercase tracking-wider px-1 mb-1.5 ${className}`}>{children}</h3>
+    <h3 className={`text-[11px] font-semibold text-[#48484A] uppercase tracking-[0.1em] px-2 mb-2 ${className}`}>{children}</h3>
   );
 
   const InputField = ({ label, type = 'text', value, onChange, placeholder, rows, select, options }) => {
-    const cls = "w-full rounded-xl px-3.5 py-2.5 text-[15px] text-white placeholder-[#48484A] focus:outline-none focus:ring-1 transition-shadow";
-    const bg = "bg-[#1C1C1E]";
     return (
-      <div>
-        {label && <label className="text-[13px] text-[#8E8E93] block mb-1.5 font-medium">{label}</label>}
+      <div className="space-y-2">
+        {label && <label className="text-[13px] text-[#8E8E93] block font-medium">{label}</label>}
         {select ? (
-          <select value={value} onChange={onChange} className={`${cls} ${bg} appearance-none`}>{options}</select>
+          <select value={value} onChange={onChange} className="setting-input appearance-none">{options}</select>
         ) : rows ? (
-          <textarea value={value} onChange={onChange} placeholder={placeholder} rows={rows} className={`${cls} ${bg} resize-none`} />
+          <textarea value={value} onChange={onChange} placeholder={placeholder} rows={rows} className="setting-input resize-none" />
         ) : (
-          <input type={type} value={value} onChange={onChange} placeholder={placeholder} className={`${cls} ${bg}`} />
+          <input type={type} value={value} onChange={onChange} placeholder={placeholder} className="setting-input" />
         )}
       </div>
     );
   };
 
-  const Btn = ({ children, onClick, variant = 'primary', disabled, className = '' }) => {
-    const base = "w-full py-2.5 rounded-xl font-semibold text-[15px] transition-all duration-200";
-    const v = {
-      primary: "bg-[#0A84FF] text-white active:opacity-80",
-      danger: "bg-red-500 text-white active:opacity-80",
-      ghost: "bg-transparent text-[#0A84FF] active:bg-[#0A84FF]/10",
+  const Btn = ({ children, onClick, variant = 'primary', disabled, className = '', icon: Icon }) => {
+    const variants = {
+      primary: "bg-gradient-to-r from-[#10b981] to-[#34d399] text-white shadow-lg shadow-emerald-500/20 hover:shadow-emerald-500/30 active:scale-[0.98]",
+      danger: "bg-gradient-to-r from-red-500 to-rose-500 text-white shadow-lg shadow-red-500/20 hover:shadow-red-500/30 active:scale-[0.98]",
+      ghost: "bg-white/[0.05] text-[#10b981] hover:bg-white/[0.08] active:scale-[0.98] border border-white/[0.06]",
+      premium: "bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 text-black shadow-lg shadow-amber-500/25 hover:shadow-amber-500/35 active:scale-[0.98]",
     };
-    return <button onClick={onClick} disabled={disabled} className={`${base} ${v[variant]} disabled:opacity-30 disabled:cursor-not-allowed ${className}`}>{children}</button>;
+    return (
+      <button 
+        onClick={onClick} 
+        disabled={disabled} 
+        className={`w-full py-3.5 rounded-2xl font-semibold text-[15px] transition-all duration-200 ease-out disabled:opacity-30 disabled:cursor-not-allowed disabled:active:scale-100 flex items-center justify-center gap-2 ${variants[variant]} ${className}`}
+      >
+        {Icon && <Icon size={18} />}
+        {children}
+      </button>
+    );
   };
 
-  // Offline banner
   const OfflineBanner = () => (
-    <div className="flex items-center gap-3 p-3.5 rounded-2xl mb-5" style={{ background: 'rgba(255,149,0,0.08)' }}>
-      <WifiOff size={18} className="text-[#FF9500] flex-shrink-0" />
-      <div>
-        <p className="text-[13px] text-[#FF9500] font-semibold">Offline mode</p>
-        <p className="text-[12px] text-[#8E8E93]">Settings will be saved locally. Changes sync when connection returns.</p>
+    <div className="flex items-center gap-3 p-4 rounded-2xl mb-5" style={{ background: 'linear-gradient(135deg, rgba(245,158,11,0.1) 0%, rgba(245,158,11,0.05) 100%)', border: '1px solid rgba(245,158,11,0.15)' }}>
+      <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center flex-shrink-0">
+        <WifiOff size={18} className="text-amber-400" />
       </div>
+      <div>
+        <p className="text-[13px] text-amber-300 font-semibold">Offline mode</p>
+        <p className="text-[12px] text-[#8E8E93]">Settings saved locally. Syncs when connected.</p>
+      </div>
+    </div>
+  );
+
+  const EmptyState = ({ icon: Icon, title, subtitle }) => (
+    <div className="flex flex-col items-center justify-center py-20 px-6">
+      <div className="w-20 h-20 rounded-3xl bg-white/[0.03] flex items-center justify-center mb-5">
+        <Icon size={36} className="text-[#48484A]" />
+      </div>
+      <p className="text-[16px] text-[#8E8E93] font-medium mb-1">{title}</p>
+      {subtitle && <p className="text-[13px] text-[#48484A]">{subtitle}</p>}
     </div>
   );
 
   // ─── SUB-TAB RENDERERS ───
 
   const renderOverview = () => (
-    <div className="space-y-5 animate-fadeIn">
-      <div className="flex items-center gap-5 pb-5" style={{ borderBottom: '0.5px solid rgba(255,255,255,0.08)' }}>
-        <div className="w-[88px] h-[88px] rounded-full bg-gradient-to-br from-[#0A84FF] to-[#5E5CE6] flex items-center justify-center text-white text-3xl font-bold flex-shrink-0 overflow-hidden">
-          {userSettings.profileImage ? <img src={userSettings.profileImage} alt="" className="w-full h-full object-cover" /> : (userSettings.username?.[0]?.toUpperCase() || 'G')}
+    <div className="space-y-6">
+      <div className="flex flex-col items-center gap-4 pb-6">
+        <div className="relative group">
+          <div className="w-24 h-24 rounded-full bg-gradient-to-br from-[#10b981] to-[#8b5cf6] p-[3px] transition-transform duration-300 group-hover:scale-105">
+            <div className="w-full h-full rounded-full overflow-hidden bg-[#1C1C1E] flex items-center justify-center">
+              {userSettings.profileImage ? (
+                <img src={userSettings.profileImage} alt="" className="w-full h-full object-cover" />
+              ) : (
+                <span className="text-3xl font-bold text-white/80">{userSettings.username?.[0]?.toUpperCase() || 'G'}</span>
+              )}
+            </div>
+          </div>
+          <button className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-[#10b981] flex items-center justify-center shadow-lg shadow-emerald-500/30 active:scale-90 transition-transform">
+            <Sparkles size={14} className="text-white" />
+          </button>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xl font-bold text-white">{userSettings.username}</span>
-          {userSettings.verified && <CheckCircle size={18} className="text-[#0A84FF]" />}
+        <div className="text-center">
+          <div className="flex items-center gap-2 justify-center">
+            <span className="text-xl font-bold text-white">{userSettings.username}</span>
+            {userSettings.verified && <CheckCircle size={18} className="text-[#10b981]" />}
+          </div>
+          <p className="text-[13px] text-[#636366] mt-0.5">{userSettings.email || 'Add your email'}</p>
         </div>
       </div>
-      <div className="space-y-3.5">
+      
+      <div className="space-y-4">
         <InputField value={userSettings.username} onChange={e => setUserSettings(p => ({ ...p, username: e.target.value }))} placeholder="Username" />
         <InputField type="email" value={userSettings.email} onChange={e => setUserSettings(p => ({ ...p, email: e.target.value }))} placeholder="Email" />
-        <InputField value={userSettings.bio} onChange={e => setUserSettings(p => ({ ...p, bio: e.target.value }))} placeholder="Bio" rows={3} />
+        <InputField value={userSettings.bio} onChange={e => setUserSettings(p => ({ ...p, bio: e.target.value }))} placeholder="Tell us about yourself..." rows={3} />
       </div>
+      
       <Btn onClick={() => updateProfile({ username: userSettings.username, email: userSettings.email, bio: userSettings.bio })}>
         {apiReady ? 'Save Changes' : 'Save Locally'}
       </Btn>
@@ -474,139 +554,168 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderManage = () => (
-    <div className="space-y-5 animate-fadeIn">
-      <CardGroup>
-        <div className="px-4 py-4 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#0A84FF] to-[#5E5CE6] flex items-center justify-center text-white font-bold flex-shrink-0">
+    <div className="space-y-5">
+      <GlassCard hover={false} glow>
+        <div className="p-5 flex items-center gap-4">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#10b981] to-[#8b5cf6] flex items-center justify-center text-white font-bold text-lg flex-shrink-0">
             {userSettings.username?.[0]?.toUpperCase() || 'G'}
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-[15px] font-semibold text-white">{userSettings.username}</div>
-            <div className="text-[13px] text-[#8E8E93]">{userSettings.email || 'No email'}</div>
+            <div className="text-[16px] font-semibold text-white">{userSettings.username}</div>
+            <div className="text-[13px] text-[#636366]">{userSettings.email || 'No email'}</div>
           </div>
-          <span className="text-[12px] font-medium px-2.5 py-1 rounded-full bg-[#34C759]/15 text-[#34C759]">Active</span>
+          <div className="px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
+            <span className="text-[12px] font-semibold text-emerald-400">Active</span>
+          </div>
         </div>
-      </CardGroup>
-      <CardGroup>
-        <button onClick={() => { localStorage.removeItem('token'); window.location.href = '/login'; }} className="w-full px-4 py-[13px] flex items-center gap-3 active:bg-white/[0.04] transition-colors">
-          <UserPlus size={20} className="text-[#8E8E93]" />
-          <span className="text-[15px] text-white">Log in to Another Account</span>
+      </GlassCard>
+      
+      <GlassCard>
+        <button onClick={() => { localStorage.removeItem('token'); window.location.href = '/login'; }} className="w-full px-5 py-4 flex items-center gap-4 hover:bg-white/[0.03] active:bg-white/[0.05] transition-colors">
+          <div className="w-9 h-9 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400">
+            <UserPlus size={18} />
+          </div>
+          <span className="text-[15px] text-white font-medium">Log in to Another Account</span>
         </button>
-      </CardGroup>
+      </GlassCard>
+      
       {userSettings.isCreator && (
-        <CardGroup>
-          <button onClick={() => window.location.href = '/creatordashboard'} className="w-full px-4 py-[13px] flex items-center gap-3 active:bg-white/[0.04] transition-colors">
-            <LayoutDashboard size={20} className="text-[#8E8E93]" />
+        <GlassCard>
+          <button onClick={() => window.location.href = '/creatordashboard'} className="w-full px-5 py-4 flex items-center gap-4 hover:bg-white/[0.03] transition-colors">
+            <div className="w-9 h-9 rounded-xl bg-purple-500/10 flex items-center justify-center text-purple-400">
+              <LayoutDashboard size={18} />
+            </div>
             <div className="flex-1 text-left">
-              <div className="text-[15px] text-white">Creator Dashboard</div>
-              <div className="text-[13px] text-[#8E8E93]">Analytics, payouts & more</div>
+              <div className="text-[15px] text-white font-medium">Creator Dashboard</div>
+              <div className="text-[13px] text-[#636366]">Analytics, payouts & more</div>
             </div>
             <ChevronRight size={18} className="text-[#48484A]" />
           </button>
-        </CardGroup>
+        </GlassCard>
       )}
     </div>
   );
 
   const renderSecurity = () => (
-    <div className="space-y-4 animate-fadeIn">
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-[13px] text-[#8E8E93]">Active sessions</span>
-        <button onClick={fetchLoginActivity} className="text-[13px] text-[#0A84FF] font-medium">Refresh</button>
+    <div className="space-y-5">
+      <div className="flex items-center justify-between px-1">
+        <span className="text-[13px] text-[#636366]">Active sessions</span>
+        <button onClick={fetchLoginActivity} className="text-[13px] text-[#10b981] font-medium flex items-center gap-1.5 active:opacity-60">
+          <RefreshCw size={14} /> Refresh
+        </button>
       </div>
+      
       {userSettings.loginActivity.length === 0 ? (
-        <div className="text-center py-16">
-          <Shield size={44} className="mx-auto mb-3 text-[#48484A]" />
-          <p className="text-[15px] text-[#8E8E93]">Tap refresh to load sessions</p>
-        </div>
+        <EmptyState icon={Shield} title="No sessions loaded" subtitle="Tap refresh to load active sessions" />
       ) : (
-        <CardGroup>
+        <GlassCard>
           {userSettings.loginActivity.map((s, i) => (
             <React.Fragment key={s._id || i}>
-              <div className="px-4 py-3.5 flex items-center justify-between">
+              <div className="px-5 py-4 flex items-center justify-between">
                 <div className="flex items-center gap-3 min-w-0">
-                  <Smartphone size={18} className="text-[#8E8E93] flex-shrink-0" />
+                  <div className="w-10 h-10 rounded-xl bg-white/[0.05] flex items-center justify-center flex-shrink-0">
+                    <Smartphone size={18} className="text-[#8E8E93]" />
+                  </div>
                   <div className="min-w-0">
-                    <div className="text-[14px] text-white truncate">{s.device || 'Unknown'}</div>
-                    <div className="text-[12px] text-[#8E8E93]">{s.ip} · {new Date(s.createdAt).toLocaleString()}</div>
+                    <div className="text-[14px] text-white font-medium truncate">{s.device || 'Unknown'}</div>
+                    <div className="text-[12px] text-[#636366]">{s.ip} · {new Date(s.createdAt).toLocaleString()}</div>
                   </div>
                 </div>
                 {s.current ? (
-                  <span className="text-[12px] font-medium px-2.5 py-1 rounded-full bg-[#34C759]/15 text-[#34C759] flex-shrink-0">This device</span>
+                  <span className="text-[11px] font-semibold px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex-shrink-0">This device</span>
                 ) : (
-                  <button onClick={() => revokeSession(s._id)} className="text-[13px] text-red-500 font-medium flex-shrink-0 active:opacity-60">Revoke</button>
+                  <button onClick={() => revokeSession(s._id)} className="text-[13px] text-red-400 font-semibold flex-shrink-0 active:opacity-60 px-3 py-1.5 rounded-full hover:bg-red-500/10 transition-colors">Revoke</button>
                 )}
               </div>
               {i < userSettings.loginActivity.length - 1 && <Divider />}
             </React.Fragment>
           ))}
-        </CardGroup>
+        </GlassCard>
       )}
-      <div className="flex items-start gap-3 p-4 rounded-2xl" style={{ background: 'rgba(255,149,0,0.08)' }}>
-        <AlertTriangle size={18} className="text-[#FF9500] flex-shrink-0 mt-0.5" />
+      
+      <div className="flex items-start gap-3 p-4 rounded-2xl" style={{ background: 'linear-gradient(135deg, rgba(245,158,11,0.08) 0%, rgba(245,158,11,0.03) 100%)', border: '1px solid rgba(245,158,11,0.1)' }}>
+        <div className="w-9 h-9 rounded-xl bg-amber-500/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+          <AlertTriangle size={16} className="text-amber-400" />
+        </div>
         <div>
-          <p className="text-[13px] text-[#FF9500] font-semibold">Suspicious activity?</p>
-          <p className="text-[13px] text-[#8E8E93] mt-0.5">Revoke unknown sessions and <button onClick={() => setActiveSubTab('password')} className="text-[#0A84FF] font-medium">change your password</button>.</p>
+          <p className="text-[13px] text-amber-300 font-semibold">Suspicious activity?</p>
+          <p className="text-[13px] text-[#8E8E93] mt-1">Revoke unknown sessions and <button onClick={() => navigateTo('account', 'password')} className="text-[#10b981] font-medium">change your password</button>.</p>
         </div>
       </div>
     </div>
   );
 
   const renderPassword = () => (
-    <div className="space-y-5 animate-fadeIn">
-      <div className="space-y-3.5">
+    <div className="space-y-6">
+      <div className="space-y-4">
         <InputField label="Current Password" type="password" value={passwordForm.currentPassword} onChange={e => setPasswordForm(p => ({ ...p, currentPassword: e.target.value }))} placeholder="Current password" />
         <InputField label="New Password" type="password" value={passwordForm.newPassword} onChange={e => setPasswordForm(p => ({ ...p, newPassword: e.target.value }))} placeholder="New password" />
         <InputField label="Confirm" type="password" value={passwordForm.confirmPassword} onChange={e => setPasswordForm(p => ({ ...p, confirmPassword: e.target.value }))} placeholder="Confirm new password" />
       </div>
-      <div className="space-y-2">
+      
+      <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.04] space-y-3">
         {[
           { l: '8+ characters', m: passwordForm.newPassword.length >= 8 },
           { l: 'Contains a number', m: /\d/.test(passwordForm.newPassword) },
           { l: 'Uppercase letter', m: /[A-Z]/.test(passwordForm.newPassword) },
           { l: 'Passwords match', m: passwordForm.newPassword.length > 0 && passwordForm.newPassword === passwordForm.confirmPassword },
         ].map((r, i) => (
-          <div key={i} className="flex items-center gap-2 text-[13px]">
-            {r.m ? <Check size={14} className="text-[#34C759]" /> : <div className="w-[14px] h-[14px] rounded-full border border-[#48484A]" />}
-            <span className={r.m ? 'text-[#34C759]' : 'text-[#48484A]'}>{r.l}</span>
+          <div key={i} className="flex items-center gap-3 text-[13px]">
+            <div className={`w-5 h-5 rounded-full flex items-center justify-center transition-all duration-300 ${r.m ? 'bg-emerald-500/20 scale-100' : 'bg-white/[0.05] scale-95'}`}>
+              {r.m && <Check size={12} className="text-emerald-400" />}
+            </div>
+            <span className={`transition-colors duration-200 ${r.m ? 'text-emerald-400' : 'text-[#48484A]'}`}>{r.l}</span>
           </div>
         ))}
       </div>
-      <Btn onClick={changePassword}>Update Password</Btn>
+      
+      <Btn onClick={changePassword} icon={<Shield size={18} />}>Update Password</Btn>
     </div>
   );
 
   const renderSubscription = () => (
-    <div className="space-y-5 animate-fadeIn">
-      <div className="flex items-center gap-4 p-5 rounded-2xl" style={{ background: 'rgba(255,255,255,0.04)' }}>
-        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#0A84FF] to-[#5E5CE6] flex items-center justify-center flex-shrink-0">
-          <Zap size={24} className="text-white" />
+    <div className="space-y-5">
+      <GlassCard hover={false} glow>
+        <div className="p-6 flex items-center gap-4">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 via-yellow-400 to-orange-400 flex items-center justify-center flex-shrink-0 shadow-lg shadow-amber-500/20">
+            <Zap size={28} className="text-black" />
+          </div>
+          <div className="flex-1">
+            <div className="text-lg font-bold text-white">{userSettings.subscription.plan} Plan</div>
+            {userSettings.subscription.renewalDate && <div className="text-[13px] text-[#636366]">Renews {new Date(userSettings.subscription.renewalDate).toLocaleDateString()}</div>}
+          </div>
+          <span className={`text-[12px] font-bold px-4 py-2 rounded-full ${userSettings.subscription.plan === 'Free' ? 'bg-white/[0.06] text-[#8E8E93]' : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'}`}>
+            {userSettings.subscription.plan}
+          </span>
         </div>
-        <div className="flex-1">
-          <div className="text-lg font-bold text-white">{userSettings.subscription.plan} Plan</div>
-          {userSettings.subscription.renewalDate && <div className="text-[13px] text-[#8E8E93]">Renews {new Date(userSettings.subscription.renewalDate).toLocaleDateString()}</div>}
-        </div>
-        <span className={`text-[12px] font-semibold px-3 py-1 rounded-full ${userSettings.subscription.plan === 'Free' ? 'bg-[#1C1C1E] text-[#8E8E93]' : 'bg-[#0A84FF]/15 text-[#0A84FF]'}`}>
-          {userSettings.subscription.plan}
-        </span>
-      </div>
-      <Btn onClick={() => window.location.href = '/prem'} className="!bg-gradient-to-r !from-[#0A84FF] !to-[#5E5CE6]">
+      </GlassCard>
+      
+      <Btn variant="premium" onClick={() => window.location.href = '/prem'} icon={<Zap size={18} />}>
         {userSettings.subscription.plan === 'Free' ? 'Upgrade to Premium' : 'Manage Subscription'}
       </Btn>
+      
       <div className="grid grid-cols-1 gap-3">
         {[
-          { plan: 'Free', price: '$0', f: ['Standard quality', 'Basic profile', 'Ads included'] },
-          { plan: 'Pro', price: '$9.99/mo', f: ['HD uploads', 'No ads', 'Advanced analytics', 'Priority support'] },
-          { plan: 'Business', price: '$29.99/mo', f: ['4K uploads', 'No ads', 'API access', 'Dedicated support', 'Custom branding'] },
+          { plan: 'Free', price: '$0', f: ['Standard quality', 'Basic profile', 'Ads included'], active: false },
+          { plan: 'Pro', price: '$9.99/mo', f: ['HD uploads', 'No ads', 'Advanced analytics', 'Priority support'], active: false, popular: true },
+          { plan: 'Business', price: '$29.99/mo', f: ['4K uploads', 'No ads', 'API access', 'Dedicated support', 'Custom branding'], active: false },
         ].map((p, i) => (
-          <div key={i} className={`p-4 rounded-2xl transition-colors ${p.plan === userSettings.subscription.plan ? 'ring-1 ring-[#0A84FF]' : ''}`} style={{ background: 'rgba(255,255,255,0.04)' }}>
-            <div className="flex items-center justify-between mb-2">
+          <div key={i} className={`p-5 rounded-2xl transition-all duration-300 hover:scale-[1.01] ${p.popular ? 'ring-1 ring-amber-400/30 bg-amber-400/[0.03]' : ''}`} style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)' }}>
+            <div className="flex items-center justify-between mb-3">
               <span className="font-bold text-white">{p.plan}</span>
-              <span className="font-bold text-[#0A84FF]">{p.price}</span>
+              <div className="flex items-center gap-2">
+                {p.popular && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 uppercase">Popular</span>}
+                <span className="font-bold text-amber-400">{p.price}</span>
+              </div>
             </div>
-            <div className="space-y-1">
+            <div className="space-y-2">
               {p.f.map((f, j) => (
-                <div key={j} className="flex items-center gap-2 text-[13px] text-[#8E8E93]"><Check size={12} className="text-[#34C759]" />{f}</div>
+                <div key={j} className="flex items-center gap-2.5 text-[13px] text-[#8E8E93]">
+                  <div className="w-4 h-4 rounded-full bg-emerald-500/10 flex items-center justify-center flex-shrink-0">
+                    <Check size={10} className="text-emerald-400" />
+                  </div>
+                  {f}
+                </div>
               ))}
             </div>
           </div>
@@ -616,83 +725,96 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderDelete = () => (
-    <div className="space-y-5 animate-fadeIn">
-      <div className="p-5 rounded-2xl" style={{ background: 'rgba(255,59,48,0.08)' }}>
-        <div className="flex items-center gap-2.5 mb-3">
-          <AlertTriangle size={22} className="text-red-500" />
-          <h3 className="text-lg font-bold text-red-500">Danger Zone</h3>
+    <div className="space-y-5">
+      <div className="p-6 rounded-2xl" style={{ background: 'linear-gradient(135deg, rgba(239,68,68,0.08) 0%, rgba(239,68,68,0.03) 100%)', border: '1px solid rgba(239,68,68,0.15)' }}>
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-10 h-10 rounded-xl bg-red-500/10 flex items-center justify-center">
+            <AlertTriangle size={20} className="text-red-400" />
+          </div>
+          <h3 className="text-lg font-bold text-red-400">Danger Zone</h3>
         </div>
-        <p className="text-[14px] text-[#8E8E93] mb-4">This is permanent and cannot be undone.</p>
-        <ul className="space-y-2 mb-5">
+        <p className="text-[14px] text-[#8E8E93] mb-5">This is permanent and cannot be undone.</p>
+        <ul className="space-y-3 mb-6">
           {['All videos, comments, and likes removed', 'Followers and following deleted', 'Username released', 'Cannot re-sign up for 30 days'].map((t, i) => (
-            <li key={i} className="flex items-start gap-2 text-[13px] text-[#8E8E93]"><X size={14} className="text-red-500 mt-0.5 flex-shrink-0" />{t}</li>
+            <li key={i} className="flex items-start gap-3 text-[13px] text-[#636366]">
+              <div className="w-4 h-4 rounded-full bg-red-500/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+                <X size={10} className="text-red-400" />
+              </div>
+              {t}
+            </li>
           ))}
         </ul>
-        <Btn variant="danger" onClick={deleteAccount}>Delete My Account</Btn>
+        <Btn variant="danger" onClick={deleteAccount} icon={<Trash size={18} />}>Delete My Account</Btn>
       </div>
-      <CardGroup>
+      
+      <GlassCard>
         <Row icon={<EyeOff size={20} />} label="Deactivate instead" subLabel="Temporarily hide your account" onClick={() => setActiveSubTab(null)} />
         <Divider />
-        <Row icon={<Download size={20} />} label="Download your data" subLabel="Get a copy first" onClick={() => setActiveSubTab('data')} />
+        <Row icon={<Download size={20} />} label="Download your data" subLabel="Get a copy first" onClick={() => navigateTo('privacy', 'data')} />
         <Divider />
-        <Row icon={<MessageCircle size={20} />} label="Contact support" onClick={() => { setActiveTab('support'); setActiveSubTab('contact'); }} />
-      </CardGroup>
+        <Row icon={<MessageCircle size={20} />} label="Contact support" onClick={() => navigateTo('support', 'contact')} />
+      </GlassCard>
     </div>
   );
 
   const renderBlocked = () => (
-    <div className="space-y-4 animate-fadeIn">
-      <p className="text-[13px] text-[#8E8E93] px-1">Blocked users can't view your profile or contact you.</p>
+    <div className="space-y-5">
+      <p className="text-[13px] text-[#636366] px-1">Blocked users can't view your profile or contact you.</p>
       {blockedUsers.length === 0 ? (
-        <div className="text-center py-16">
-          <Ban size={44} className="mx-auto mb-3 text-[#48484A]" />
-          <p className="text-[15px] text-[#8E8E93]">No blocked accounts</p>
-        </div>
+        <EmptyState icon={Ban} title="No blocked accounts" subtitle="Users you block will appear here" />
       ) : (
-        <CardGroup>
+        <GlassCard>
           {blockedUsers.map((u, i) => (
             <React.Fragment key={u._id || i}>
-              <div className="px-4 py-3.5 flex items-center justify-between">
+              <div className="px-5 py-4 flex items-center justify-between">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-[#1C1C1E] flex items-center justify-center text-[#8E8E93] font-bold text-sm flex-shrink-0">{u.username?.[0]?.toUpperCase() || '?'}</div>
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">{u.username?.[0]?.toUpperCase() || '?'}</div>
                   <div className="min-w-0">
-                    <div className="text-[14px] text-white truncate">{u.username}</div>
-                    <div className="text-[12px] text-[#8E8E93]">{new Date(u.blockedAt).toLocaleDateString()}</div>
+                    <div className="text-[14px] text-white font-medium truncate">{u.username}</div>
+                    <div className="text-[12px] text-[#636366]">{new Date(u.blockedAt).toLocaleDateString()}</div>
                   </div>
                 </div>
-                <button onClick={() => unblockUser(u._id)} className="text-[13px] text-[#0A84FF] font-semibold flex-shrink-0 active:opacity-60">Unblock</button>
+                <button onClick={() => unblockUser(u._id)} className="text-[13px] text-[#10b981] font-semibold flex-shrink-0 px-4 py-2 rounded-full hover:bg-emerald-500/10 active:scale-95 transition-all">Unblock</button>
               </div>
               {i < blockedUsers.length - 1 && <Divider />}
             </React.Fragment>
           ))}
-        </CardGroup>
+        </GlassCard>
       )}
     </div>
   );
 
   const renderHidden = () => (
-    <div className="space-y-5 animate-fadeIn">
-      <p className="text-[13px] text-[#8E8E93] px-1">Comments containing these words will be filtered.</p>
-      <div className="flex gap-2.5">
-        <input type="text" value={newHiddenWord} onChange={e => setNewHiddenWord(e.target.value)} onKeyDown={e => e.key === 'Enter' && addHiddenWord()}
-          placeholder="Add a word..." className="flex-1 rounded-xl px-3.5 py-2.5 text-[15px] text-white placeholder-[#48484A] bg-[#1C1C1E] focus:outline-none focus:ring-1 focus:ring-[#0A84FF]" />
-        <button onClick={addHiddenWord} className="w-10 h-10 rounded-xl bg-[#0A84FF] flex items-center justify-center text-white active:opacity-80 flex-shrink-0"><Plus size={20} /></button>
+    <div className="space-y-5">
+      <p className="text-[13px] text-[#636366] px-1">Comments containing these words will be filtered.</p>
+      <div className="flex gap-3">
+        <input 
+          type="text" 
+          value={newHiddenWord} 
+          onChange={e => setNewHiddenWord(e.target.value)} 
+          onKeyDown={e => e.key === 'Enter' && addHiddenWord()}
+          placeholder="Add a word..."
+          className="setting-input flex-1"
+        />
+        <button onClick={addHiddenWord} className="w-12 h-12 rounded-2xl bg-gradient-to-r from-[#10b981] to-[#34d399] flex items-center justify-center text-white active:scale-90 transition-transform shadow-lg shadow-emerald-500/20 flex-shrink-0">
+          <Plus size={20} />
+        </button>
       </div>
       {hiddenWords.length === 0 ? (
-        <div className="text-center py-16">
-          <Filter size={44} className="mx-auto mb-3 text-[#48484A]" />
-          <p className="text-[15px] text-[#8E8E93]">No hidden words yet</p>
-        </div>
+        <EmptyState icon={Filter} title="No hidden words yet" subtitle="Add words to filter from comments" />
       ) : (
         <>
           <div className="flex items-center justify-between px-1">
-            <span className="text-[13px] text-[#8E8E93]">{hiddenWords.length} word{hiddenWords.length !== 1 ? 's' : ''}</span>
-            <button onClick={() => { if (window.confirm('Clear all?')) { setHiddenWords([]); showToast('Cleared'); } }} className="text-[13px] text-red-500 font-medium">Clear All</button>
+            <span className="text-[13px] text-[#636366]">{hiddenWords.length} word{hiddenWords.length !== 1 ? 's' : ''}</span>
+            <button onClick={() => { if (window.confirm('Clear all?')) { setHiddenWords([]); showToast('Cleared'); } }} className="text-[13px] text-red-400 font-medium">Clear All</button>
           </div>
           <div className="flex flex-wrap gap-2">
             {hiddenWords.map((w, i) => (
-              <span key={i} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] text-white" style={{ background: 'rgba(255,255,255,0.08)' }}>
-                {w}<button onClick={() => removeHiddenWord(w)} className="text-[#8E8E93] hover:text-red-500 transition-colors"><X size={14} /></button>
+              <span key={i} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] text-white/80 transition-all duration-200 hover:scale-105" style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                {w}
+                <button onClick={() => removeHiddenWord(w)} className="text-[#636366] hover:text-red-400 transition-colors active:scale-90">
+                  <X size={14} />
+                </button>
               </span>
             ))}
           </div>
@@ -702,69 +824,82 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderData = () => (
-    <div className="space-y-5 animate-fadeIn">
-      <div className="p-5 rounded-2xl" style={{ background: 'rgba(255,255,255,0.04)' }}>
-        <div className="flex items-center gap-3 mb-4">
-          <Database size={22} className="text-[#0A84FF]" />
-          <div>
-            <h3 className="text-[17px] font-bold text-white">Download Your Data</h3>
-            <p className="text-[13px] text-[#8E8E93]">Get a copy of everything on MintZa</p>
+    <div className="space-y-5">
+      <GlassCard hover={false} glow>
+        <div className="p-6">
+          <div className="flex items-center gap-3 mb-5">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 flex items-center justify-center">
+              <Database size={22} className="text-emerald-400" />
+            </div>
+            <div>
+              <h3 className="text-[17px] font-bold text-white">Download Your Data</h3>
+              <p className="text-[13px] text-[#636366]">Get a copy of everything on MintZa</p>
+            </div>
           </div>
+          <ul className="space-y-3 mb-6">
+            {['Profile & settings', 'Videos & thumbnails', 'Comments & likes', 'Messages', 'Login history'].map((t, i) => (
+              <li key={i} className="flex items-center gap-3 text-[13px] text-[#8E8E93]">
+                <div className="w-4 h-4 rounded-full bg-emerald-500/10 flex items-center justify-center flex-shrink-0">
+                  <Check size={10} className="text-emerald-400" />
+                </div>
+                {t}
+              </li>
+            ))}
+          </ul>
+          <Btn onClick={downloadData} icon={<Download size={18} />}>Request Download</Btn>
         </div>
-        <ul className="space-y-2 mb-5">
-          {['Profile & settings', 'Videos & thumbnails', 'Comments & likes', 'Messages', 'Login history'].map((t, i) => (
-            <li key={i} className="flex items-center gap-2 text-[13px] text-[#8E8E93]"><Check size={13} className="text-[#34C759]" />{t}</li>
-          ))}
-        </ul>
-        <Btn onClick={downloadData} className="!bg-gradient-to-r !from-[#0A84FF] !to-[#5E5CE6]">Request Download</Btn>
-      </div>
-      <div className="flex items-start gap-3 p-4 rounded-2xl" style={{ background: 'rgba(255,255,255,0.04)' }}>
-        <Info size={18} className="text-[#8E8E93] flex-shrink-0 mt-0.5" />
-        <p className="text-[13px] text-[#8E8E93]">May take up to 24 hours. You'll be notified when ready.</p>
+      </GlassCard>
+      
+      <div className="flex items-start gap-3 p-4 rounded-2xl bg-white/[0.02] border border-white/[0.04]">
+        <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+          <Info size={14} className="text-blue-400" />
+        </div>
+        <p className="text-[13px] text-[#636366]">May take up to 24 hours. You'll be notified when ready.</p>
       </div>
     </div>
   );
 
   const renderReport = () => (
-    <div className="space-y-4 animate-fadeIn">
+    <div className="space-y-5">
       <InputField label="Category *" select value={reportForm.category} onChange={e => setReportForm(p => ({ ...p, category: e.target.value }))} options={
         <><option value="">Select category</option><option value="bug">Bug / Technical</option><option value="account">Account</option><option value="content">Content</option><option value="harassment">Harassment</option><option value="copyright">Copyright</option><option value="other">Other</option></>
       } />
       <InputField label="Description *" value={reportForm.description} onChange={e => setReportForm(p => ({ ...p, description: e.target.value }))} placeholder="Describe the issue..." rows={5} />
       <InputField label="Email (optional)" type="email" value={reportForm.email} onChange={e => setReportForm(p => ({ ...p, email: e.target.value }))} placeholder="For follow-up" />
-      <Btn onClick={submitReport}>Submit Report</Btn>
+      <Btn onClick={submitReport} icon={<Flag size={18} />}>Submit Report</Btn>
     </div>
   );
 
   const renderContact = () => (
-    <div className="space-y-4 animate-fadeIn">
+    <div className="space-y-5">
       <InputField label="Name *" value={contactForm.name} onChange={e => setContactForm(p => ({ ...p, name: e.target.value }))} placeholder="Your name" />
       <InputField label="Email *" type="email" value={contactForm.email} onChange={e => setContactForm(p => ({ ...p, email: e.target.value }))} placeholder="you@email.com" />
       <InputField label="Subject" value={contactForm.subject} onChange={e => setContactForm(p => ({ ...p, subject: e.target.value }))} placeholder="What's this about?" />
       <InputField label="Message *" value={contactForm.message} onChange={e => setContactForm(p => ({ ...p, message: e.target.value }))} placeholder="Tell us more..." rows={5} />
-      <Btn onClick={submitContact}>Send Message</Btn>
-      <CardGroup className="mt-2">
+      <Btn onClick={submitContact} icon={<Send size={18} />}>Send Message</Btn>
+      
+      <GlassCard hover={false}>
         {[
           { icon: <Mail size={16} />, l: 'Email', v: 'support@mintza.com' },
           { icon: <AtSign size={16} />, l: 'X / Twitter', v: '@MintZaHelp' },
         ].map((c, i) => (
           <React.Fragment key={i}>
-            <div className="px-4 py-3 flex items-center gap-3">
-              <span className="text-[#8E8E93]">{c.icon}</span>
-              <div><div className="text-[11px] text-[#48484A]">{c.l}</div><div className="text-[14px] text-white">{c.v}</div></div>
+            <div className="px-5 py-4 flex items-center gap-4">
+              <div className="w-8 h-8 rounded-lg bg-white/[0.05] flex items-center justify-center text-[#636366]">{c.icon}</div>
+              <div><div className="text-[11px] text-[#48484A] uppercase tracking-wider">{c.l}</div><div className="text-[14px] text-white font-medium">{c.v}</div></div>
             </div>
             {i < 1 && <Divider />}
           </React.Fragment>
         ))}
-      </CardGroup>
+      </GlassCard>
     </div>
   );
 
   const renderFeedback = () => (
-    <div className="space-y-4 animate-fadeIn">
+    <div className="space-y-5">
       <InputField label="Subject *" value={feedbackForm.subject} onChange={e => setFeedbackForm(p => ({ ...p, subject: e.target.value }))} placeholder="What's your feedback about?" />
       <InputField label="Message *" value={feedbackForm.message} onChange={e => setFeedbackForm(p => ({ ...p, message: e.target.value }))} placeholder="Tell us what you think..." rows={5} />
-      <Btn onClick={submitFeedback}>Submit Feedback</Btn>
+      <Btn onClick={submitFeedback} icon={<Send size={18} />}>Submit Feedback</Btn>
     </div>
   );
 
@@ -776,34 +911,37 @@ const SettingsAndPrivacy = () => {
   // ─── TAB VIEWS ───
 
   const renderAccountTab = () => (
-    <div className="space-y-5 animate-fadeIn">
+    <div className="space-y-6">
       <SectionLabel>Account</SectionLabel>
-      <CardGroup>
-        <Row icon={<User size={20} />} label="Profile" subLabel="Name, email, bio" onClick={() => setActiveSubTab('overview')} />
+      <GlassCard>
+        <Row icon={<User size={20} />} label="Profile" subLabel="Name, email, bio" onClick={() => navigateTo('account', 'overview')} />
         <Divider />
-        <Row icon={<Briefcase size={20} />} label="Manage Accounts" subLabel="Switch or add accounts" onClick={() => setActiveSubTab('manage')} />
-      </CardGroup>
+        <Row icon={<Briefcase size={20} />} label="Manage Accounts" subLabel="Switch or add accounts" onClick={() => navigateTo('account', 'manage')} />
+      </GlassCard>
+      
       <SectionLabel>Security</SectionLabel>
-      <CardGroup>
-        <Row icon={<Shield size={20} />} label="Login Activity" subLabel="Active sessions" onClick={() => setActiveSubTab('security')} />
+      <GlassCard>
+        <Row icon={<Shield size={20} />} label="Login Activity" subLabel="Active sessions" onClick={() => navigateTo('account', 'security')} />
         <Divider />
-        <Row icon={<Lock size={20} />} label="Password" subLabel="Change your password" onClick={() => setActiveSubTab('password')} />
-      </CardGroup>
+        <Row icon={<Lock size={20} />} label="Password" subLabel="Change your password" onClick={() => navigateTo('account', 'password')} />
+      </GlassCard>
+      
       <SectionLabel>Subscription</SectionLabel>
-      <CardGroup>
-        <Row icon={<Newspaper size={20} />} label="Premium Plan" subLabel={userSettings.subscription.plan === 'Free' ? 'Upgrade for more features' : `${userSettings.subscription.plan} plan active`} onClick={() => setActiveSubTab('subscription')} />
-      </CardGroup>
-      <SectionLabel className="text-red-500/50">Danger</SectionLabel>
-      <CardGroup>
-        <Row icon={<Trash size={20} />} label="Delete Account" subLabel="Permanently delete" danger onClick={() => setActiveSubTab('delete')} />
-      </CardGroup>
+      <GlassCard>
+        <Row icon={<Newspaper size={20} />} label="Premium Plan" subLabel={userSettings.subscription.plan === 'Free' ? 'Upgrade for more features' : `${userSettings.subscription.plan} plan active`} onClick={() => navigateTo('account', 'subscription')} />
+      </GlassCard>
+      
+      <SectionLabel className="text-red-500/40">Danger</SectionLabel>
+      <GlassCard>
+        <Row icon={<Trash size={20} />} label="Delete Account" subLabel="Permanently delete" danger onClick={() => navigateTo('account', 'delete')} />
+      </GlassCard>
     </div>
   );
 
   const renderPrivacyTab = () => (
-    <div className="space-y-5 animate-fadeIn">
+    <div className="space-y-6">
       <SectionLabel>Visibility</SectionLabel>
-      <CardGroup>
+      <GlassCard>
         <Row icon={<ShieldAlert size={20} />} label="Private Account" subLabel="Only followers see content">
           <Toggle value={userSettings.privacy.privateAccount} onChange={v => updatePrivacy('privateAccount', v)} />
         </Row>
@@ -812,9 +950,10 @@ const SettingsAndPrivacy = () => {
           const n = userSettings.privacy.profileVisibility === 'public' ? 'followers' : userSettings.privacy.profileVisibility === 'followers' ? 'private' : 'public';
           updatePrivacy('profileVisibility', n);
         }} />
-      </CardGroup>
+      </GlassCard>
+      
       <SectionLabel>Interactions</SectionLabel>
-      <CardGroup>
+      <GlassCard>
         <Row icon={<MessageCircle size={20} />} label="Comments" subLabel="Allow comments on your videos">
           <Toggle value={userSettings.privacy.allowComments} onChange={v => updatePrivacy('allowComments', v)} />
         </Row>
@@ -828,64 +967,69 @@ const SettingsAndPrivacy = () => {
         <Row icon={<Download size={20} />} label="Downloads" subLabel="Let others download">
           <Toggle value={userSettings.privacy.allowDownloads} onChange={v => updatePrivacy('allowDownloads', v)} />
         </Row>
-      </CardGroup>
+      </GlassCard>
+      
       <SectionLabel>Content & Data</SectionLabel>
-      <CardGroup>
-        <Row icon={<Ban size={20} />} label="Blocked Accounts" subLabel={`${blockedUsers.length} blocked`} onClick={() => setActiveSubTab('blocked')} />
+      <GlassCard>
+        <Row icon={<Ban size={20} />} label="Blocked Accounts" subLabel={`${blockedUsers.length} blocked`} onClick={() => navigateTo('privacy', 'blocked')} />
         <Divider />
-        <Row icon={<Filter size={20} />} label="Hidden Words" subLabel={`${hiddenWords.length} filtered`} onClick={() => setActiveSubTab('hidden')} />
+        <Row icon={<Filter size={20} />} label="Hidden Words" subLabel={`${hiddenWords.length} filtered`} onClick={() => navigateTo('privacy', 'hidden')} />
         <Divider />
         <Row icon={<History size={20} />} label="View History" subLabel="Track watched videos">
           <Toggle value={!userSettings.privacy.hideViewHistory} onChange={v => updatePrivacy('hideViewHistory', !v)} />
         </Row>
         <Divider />
-        <Row icon={<Database size={20} />} label="Download Your Data" subLabel="Get a copy of everything" onClick={() => setActiveSubTab('data')} />
-      </CardGroup>
+        <Row icon={<Database size={20} />} label="Download Your Data" subLabel="Get a copy of everything" onClick={() => navigateTo('privacy', 'data')} />
+      </GlassCard>
     </div>
   );
 
   const renderPreferencesTab = () => (
-    <div className="space-y-5 animate-fadeIn">
+    <div className="space-y-6">
       <SectionLabel>Appearance</SectionLabel>
-      <CardGroup>
+      <GlassCard>
         <Row icon={<Palette size={20} />} label="Theme" subLabel={themes.find(t => t.id === currentTheme)?.name || 'Dark'} onClick={() => setShowThemeModal(true)} />
-      </CardGroup>
+      </GlassCard>
+      
       <SectionLabel>Playback</SectionLabel>
-      <CardGroup>
+      <GlassCard>
         <Row icon={<Video size={20} />} label="Autoplay" subLabel="Play videos while scrolling"><Toggle value={userSettings.preferences.autoplay} onChange={v => updatePreferences('autoplay', v)} /></Row>
         <Divider />
         <Row icon={<Monitor size={20} />} label="High Quality Upload" subLabel="Upload in highest quality"><Toggle value={userSettings.preferences.highQuality} onChange={v => updatePreferences('highQuality', v)} /></Row>
         <Divider />
         <Row icon={<Smartphone size={20} />} label="Data Saver" subLabel="Lower quality, less data"><Toggle value={userSettings.preferences.dataSaver} onChange={v => updatePreferences('dataSaver', v)} /></Row>
-      </CardGroup>
+      </GlassCard>
+      
       <SectionLabel>Notifications</SectionLabel>
-      <CardGroup>
+      <GlassCard>
         <Row icon={<Bell size={20} />} label="Push Notifications" subLabel="Likes, comments, follows"><Toggle value={userSettings.preferences.notifications} onChange={v => updatePreferences('notifications', v)} /></Row>
-      </CardGroup>
+      </GlassCard>
     </div>
   );
 
   const renderSupportTab = () => (
-    <div className="space-y-5 animate-fadeIn">
+    <div className="space-y-6">
       <SectionLabel>Help</SectionLabel>
-      <CardGroup>
-        <Row icon={<AlertTriangle size={20} />} label="Report a Problem" subLabel="Something not working?" onClick={() => setActiveSubTab('report')} />
+      <GlassCard>
+        <Row icon={<AlertTriangle size={20} />} label="Report a Problem" subLabel="Something not working?" onClick={() => navigateTo('support', 'report')} />
         <Divider />
         <Row icon={<BookOpen size={20} />} label="Help Center" subLabel="FAQs and guides" onClick={() => window.open('https://help.mintza.com', '_blank', 'noopener,noreferrer')} external />
         {userSettings.isCreator && (<><Divider /><Row icon={<LayoutDashboard size={20} />} label="Creator Dashboard" subLabel="Analytics, earnings & tools" onClick={() => window.location.href = '/creatordashboard'} /></>)}
-      </CardGroup>
+      </GlassCard>
+      
       <SectionLabel>Policies</SectionLabel>
-      <CardGroup>
+      <GlassCard>
         <Row icon={<ShieldAlert size={20} />} label="Community Guidelines" onClick={() => window.open('https://mintza.com/guidelines', '_blank', 'noopener,noreferrer')} external />
         <Divider />
         <Row icon={<Eye size={20} />} label="Transparency Center" onClick={() => window.open('https://mintza.com/transparency', '_blank', 'noopener,noreferrer')} external />
-      </CardGroup>
+      </GlassCard>
+      
       <SectionLabel>Contact & Feedback</SectionLabel>
-      <CardGroup>
-        <Row icon={<MessageCircle size={20} />} label="Contact Us" subLabel="Talk to our team" onClick={() => setActiveSubTab('contact')} />
+      <GlassCard>
+        <Row icon={<MessageCircle size={20} />} label="Contact Us" subLabel="Talk to our team" onClick={() => navigateTo('support', 'contact')} />
         <Divider />
-        <Row icon={<Send size={20} />} label="Send Feedback" subLabel="Share your thoughts" onClick={() => setActiveSubTab('feedback')} />
-      </CardGroup>
+        <Row icon={<Send size={20} />} label="Send Feedback" subLabel="Share your thoughts" onClick={() => navigateTo('support', 'feedback')} />
+      </GlassCard>
     </div>
   );
 
@@ -913,21 +1057,23 @@ const SettingsAndPrivacy = () => {
       ]},
     ];
     return (
-      <div className="space-y-5 animate-fadeIn">
+      <div className="space-y-6">
         {sections.map((s, i) => (
           <div key={i}>
             <SectionLabel>{s.title}</SectionLabel>
-            <CardGroup>
+            <GlassCard>
               {s.links.map((l, j) => (
                 <React.Fragment key={j}>
                   <Row icon={l.icon} label={l.label} onClick={() => window.open(l.url, '_blank', 'noopener,noreferrer')} external />
                   {j < s.links.length - 1 && <Divider />}
                 </React.Fragment>
               ))}
-            </CardGroup>
+            </GlassCard>
           </div>
         ))}
-        <div className="text-center pt-4 pb-2"><p className="text-[13px] text-[#48484A]">MintZa v1.0.0 · © {new Date().getFullYear()} MintZa Inc.</p></div>
+        <div className="text-center pt-6 pb-4">
+          <p className="text-[12px] text-[#48484A]">MintZa v1.0.0 · © {new Date().getFullYear()} MintZa Inc.</p>
+        </div>
       </div>
     );
   };
@@ -937,68 +1083,88 @@ const SettingsAndPrivacy = () => {
     return map[activeTab]?.() || null;
   };
 
-  // ─── SEARCH ───
+  // ─── SEARCH RESULTS ───
   const renderSearchResults = () => (
-    <div className="space-y-4 animate-fadeIn">
-      <span className="text-[13px] text-[#8E8E93] px-1">{searchResults.length} result{searchResults.length !== 1 ? 's' : ''}</span>
+    <div className="space-y-4">
+      <span className="text-[12px] text-[#636366] px-2 font-medium">{searchResults.length} result{searchResults.length !== 1 ? 's' : ''}</span>
       {searchResults.length === 0 ? (
-        <div className="text-center py-16"><SearchIcon size={44} className="mx-auto mb-3 text-[#48484A]" /><p className="text-[15px] text-[#8E8E93]">No results for "{searchQuery}"</p></div>
+        <EmptyState icon={SearchIcon} title={`No results for "${searchQuery}"`} subtitle="Try a different search term" />
       ) : (
-        <CardGroup>
+        <GlassCard>
           {searchResults.map((item, idx) => (
             <React.Fragment key={idx}>
               <Row icon={item.icon} label={item.label} onClick={() => handleSearchClick(item)} external={item.type === 'external'} />
               {idx < searchResults.length - 1 && <Divider />}
             </React.Fragment>
           ))}
-        </CardGroup>
+        </GlassCard>
       )}
     </div>
   );
 
   // ─── SHARED LAYOUT ───
+  const getTransitionClass = () => {
+    switch (pageTransition) {
+      case 'exit': return 'animate-slide-out-right';
+      case 'enter': return 'animate-slide-in-right';
+      case 'exit-reverse': return 'animate-slide-out-left';
+      case 'enter-reverse': return 'animate-slide-in-left';
+      default: return '';
+    }
+  };
+
   const renderHeader = (left) => (
-    <header className="flex items-center gap-3 px-4 py-3 sticky top-0 z-30" style={{ background: 'rgba(9,9,11,0.85)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', borderBottom: '0.5px solid rgba(255,255,255,0.06)' }}>
-      {left}
-      <div className="flex-1" />
-      {activeTab && (
-        <div className="relative w-full max-w-[200px]">
-          <input type="text" placeholder="Search..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-            className="w-full rounded-full px-3.5 py-1.5 text-[13px] text-white placeholder-[#48484A] focus:outline-none focus:ring-1 focus:ring-[#0A84FF]"
-            style={{ background: 'rgba(255,255,255,0.06)' }} />
-          {searchQuery && <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#48484A]"><X size={14} /></button>}
-        </div>
-      )}
+    <header className="sticky top-0 z-30 px-4 py-3" style={{ background: 'rgba(9,9,11,0.8)', backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+      <div className="flex items-center gap-3">
+        {left}
+        <div className="flex-1" />
+        {activeTab && (
+          <div className="relative w-full max-w-[200px] ml-2">
+            <input type="text" placeholder="Search..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+              className="w-full rounded-2xl px-4 py-2 text-[13px] text-white placeholder-[#48484A] focus:outline-none transition-all duration-200"
+              style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.06)' }} />
+            {searchQuery && <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#636366] active:scale-90 transition-transform"><X size={14} /></button>}
+          </div>
+        )}
+      </div>
     </header>
   );
 
   const renderFooter = () => (
-    <footer className="sticky bottom-0 z-30" style={{ background: 'rgba(9,9,11,0.85)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', borderTop: '0.5px solid rgba(255,255,255,0.06)' }}>
-      <div className="max-w-xl mx-auto flex items-center justify-between px-4 py-3">
-        <button onClick={handleLogout} className="flex items-center gap-2 text-red-500 active:opacity-60 transition-opacity py-1 px-2 rounded-lg active:bg-red-500/10">
+    <footer className="sticky bottom-0 z-30 mt-4" style={{ background: 'rgba(9,9,11,0.8)', backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)', borderTop: '1px solid rgba(255,255,255,0.04)' }}>
+      <div className="max-w-xl mx-auto flex items-center justify-between px-5 py-4">
+        <button onClick={handleLogout} className="flex items-center gap-2.5 text-red-400 active:opacity-60 transition-all duration-200 py-2 px-4 rounded-2xl hover:bg-red-500/10">
           <LogOut size={18} /><span className="text-[14px] font-medium">Log Out</span>
         </button>
-        <span className="text-[11px] text-[#48484A]">v1.0.0</span>
+        <span className="text-[11px] text-[#48484A] font-medium">v1.0.0</span>
       </div>
     </footer>
   );
 
   const renderThemeModal = () => showThemeModal && (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }} onClick={() => setShowThemeModal(false)}>
-      <div className="w-full sm:max-w-sm sm:rounded-2xl rounded-t-2xl p-6 animate-slideUp" style={{ background: '#1C1C1E' }} onClick={e => e.stopPropagation()}>
-        <div className="flex justify-between items-center mb-5">
-          <h3 className="text-[17px] font-bold text-white">Theme</h3>
-          <button onClick={() => setShowThemeModal(false)} className="text-[#8E8E93] p-1"><X size={22} /></button>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" style={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(8px)' }} onClick={() => setShowThemeModal(false)}>
+      <div className="w-full sm:max-w-sm sm:rounded-3xl rounded-t-3xl p-6 animate-slide-up-modal" style={{ background: 'rgba(28,28,30,0.95)', backdropFilter: 'blur(20px)', border: '1px solid rgba(255,255,255,0.08)' }} onClick={e => e.stopPropagation()}>
+        <div className="w-10 h-1 rounded-full bg-white/20 mx-auto mb-6 sm:hidden" />
+        <div className="flex justify-between items-center mb-6">
+          <h3 className="text-[18px] font-bold text-white">Theme</h3>
+          <button onClick={() => setShowThemeModal(false)} className="w-8 h-8 rounded-full bg-white/[0.06] flex items-center justify-center text-[#8E8E93] active:scale-90 transition-transform">
+            <X size={18} />
+          </button>
         </div>
-        <div className="space-y-2">
+        <div className="space-y-3">
           {themes.map(theme => (
             <button key={theme.id} onClick={() => { applyTheme(theme.id); setShowThemeModal(false); }}
-              className={`w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-colors ${currentTheme === theme.id ? 'bg-[#0A84FF]/10' : 'active:bg-white/[0.04]'}`}>
-              <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: theme.color, color: theme.textColor, boxShadow: 'inset 0 0 0 0.5px rgba(255,255,255,0.1)' }}>
-                {React.cloneElement(theme.icon, { size: 20 })}
+              className={`w-full flex items-center gap-4 px-4 py-4 rounded-2xl transition-all duration-200 active:scale-[0.98] ${currentTheme === theme.id ? 'bg-emerald-500/10 ring-1 ring-emerald-500/20' : 'hover:bg-white/[0.04]'}`}
+              style={{ background: currentTheme === theme.id ? undefined : 'rgba(255,255,255,0.02)', border: currentTheme === theme.id ? undefined : '1px solid rgba(255,255,255,0.04)' }}>
+              <div className="w-12 h-12 rounded-2xl flex items-center justify-center" style={{ background: theme.color, color: theme.textColor, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.1)' }}>
+                {React.cloneElement(theme.icon, { size: 22 })}
               </div>
-              <span className="text-[15px] text-white flex-1 text-left">{theme.name}</span>
-              {currentTheme === theme.id && <Check size={20} className="text-[#0A84FF]" />}
+              <span className="text-[15px] text-white flex-1 text-left font-medium">{theme.name}</span>
+              {currentTheme === theme.id && (
+                <div className="w-6 h-6 rounded-full bg-emerald-500 flex items-center justify-center">
+                  <Check size={14} className="text-white" />
+                </div>
+              )}
             </button>
           ))}
         </div>
@@ -1007,15 +1173,20 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderToast = () => toast && (
-    <div className={`fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full text-[14px] font-medium animate-fadeIn ${toast.type === 'error' ? 'bg-red-500 text-white' : 'bg-[#1C1C1E] text-white'}`}
-      style={{ boxShadow: '0 8px 32px rgba(0,0,0,0.4)' }}>{toast.message}</div>
+    <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 animate-toast-in">
+      <div className={`px-6 py-3 rounded-2xl text-[14px] font-medium flex items-center gap-2 ${toast.type === 'error' ? 'bg-red-500 text-white' : 'bg-white/[0.1] text-white border border-white/[0.1]'}`}
+        style={{ backdropFilter: 'blur(20px)', boxShadow: '0 12px 40px rgba(0,0,0,0.4)' }}>
+        {toast.type !== 'error' && <Check size={16} className="text-emerald-400" />}
+        {toast.message}
+      </div>
+    </div>
   );
 
   // ─── LOADING ───
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen" style={{ background: '#09090b' }}>
-        <div className="animate-spin w-7 h-7 border-2 border-[#0A84FF] border-t-transparent rounded-full" />
+        <div className="w-8 h-8 border-2 border-[#10b981] border-t-transparent rounded-full animate-spin" style={{ boxShadow: '0 0 20px rgba(16,185,129,0.3)' }} />
       </div>
     );
   }
@@ -1025,18 +1196,20 @@ const SettingsAndPrivacy = () => {
     const meta = subTabMeta[activeSubTab] || {};
     const parent = mainTabs.find(t => t.id === activeTab);
     return (
-      <div className="flex flex-col min-h-screen" style={{ background: '#09090b', color: '#fff' }}>
+      <div className={`flex flex-col min-h-screen ${getTransitionClass()}`} style={{ background: '#09090b', color: '#fff' }}>
         {renderHeader(
           <>
-            <button onClick={goBack} className="p-2 -ml-2 rounded-xl active:bg-white/[0.06] transition-colors"><ArrowLeft size={22} className="text-white" /></button>
-            <div className="flex items-center gap-1.5 min-w-0">
-              {parent && <span className="text-[13px] text-[#8E8E93] hidden sm:inline">{parent.label}</span>}
-              {parent && <ChevronRight size={14} className="text-[#48484A] hidden sm:inline" />}
+            <button onClick={goBack} className="w-10 h-10 rounded-xl bg-white/[0.05] flex items-center justify-center active:scale-90 transition-transform">
+              <ArrowLeft size={20} className="text-white" />
+            </button>
+            <div className="flex items-center gap-2 min-w-0">
+              {parent && <span className="text-[12px] text-[#48484A] hidden sm:inline font-medium">{parent.label}</span>}
+              {parent && <ChevronRight size={12} className="text-[#48484A] hidden sm:inline" />}
               <span className="text-[16px] font-semibold text-white truncate">{meta.label || activeSubTab}</span>
             </div>
           </>
         )}
-        <main className="flex-1 overflow-y-auto scroll-smooth p-4 pb-4">
+        <main className="flex-1 overflow-y-auto px-4 pb-4">
           <div className="max-w-xl mx-auto">
             {!apiReady && <OfflineBanner />}
             {searchQuery ? renderSearchResults() : renderSubTabContent()}
@@ -1052,14 +1225,16 @@ const SettingsAndPrivacy = () => {
   if (activeTab) {
     const tab = mainTabs.find(t => t.id === activeTab);
     return (
-      <div className="flex flex-col min-h-screen" style={{ background: '#09090b', color: '#fff' }}>
+      <div className={`flex flex-col min-h-screen ${getTransitionClass()}`} style={{ background: '#09090b', color: '#fff' }}>
         {renderHeader(
           <>
-            <button onClick={goBack} className="p-2 -ml-2 rounded-xl active:bg-white/[0.06] transition-colors"><ArrowLeft size={22} className="text-white" /></button>
+            <button onClick={goBack} className="w-10 h-10 rounded-xl bg-white/[0.05] flex items-center justify-center active:scale-90 transition-transform">
+              <ArrowLeft size={20} className="text-white" />
+            </button>
             <span className="text-[18px] font-bold text-white">{tab.label}</span>
           </>
         )}
-        <main className="flex-1 overflow-y-auto scroll-smooth p-4 pb-4">
+        <main className="flex-1 overflow-y-auto px-4 pb-4">
           <div className="max-w-xl mx-auto">
             {!apiReady && <OfflineBanner />}
             {searchQuery ? renderSearchResults() : renderTabContent()}
@@ -1073,86 +1248,161 @@ const SettingsAndPrivacy = () => {
 
   // ─── LEVEL 1: MAIN ───
   return (
-    <div className="flex flex-col min-h-screen" style={{ background: '#09090b', color: '#fff' }}>
-      <header className="flex items-center justify-between px-4 py-3 sticky top-0 z-30" style={{ background: 'rgba(9,9,11,0.85)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', borderBottom: '0.5px solid rgba(255,255,255,0.06)' }}>
-        <div className="flex items-center gap-3">
-          <button onClick={goBack} className="p-2 -ml-2 rounded-xl active:bg-white/[0.06] transition-colors"><ArrowLeft size={22} className="text-white" /></button>
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: 'linear-gradient(135deg, #0A84FF, #5E5CE6)' }}>
-            <span className="text-white font-black text-base">M</span>
+    <div className={`flex flex-col min-h-screen ${getTransitionClass()}`} style={{ background: '#09090b', color: '#fff' }}>
+      <header className="sticky top-0 z-30 px-4 py-4" style={{ background: 'rgba(9,9,11,0.8)', backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+        <div className="flex items-center justify-between max-w-xl mx-auto">
+          <div className="flex items-center gap-3">
+            <button onClick={goBack} className="w-10 h-10 rounded-xl bg-white/[0.05] flex items-center justify-center active:scale-90 transition-transform">
+              <ArrowLeft size={20} className="text-white" />
+            </button>
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#10b981] to-[#8b5cf6] flex items-center justify-center flex-shrink-0 shadow-lg shadow-emerald-500/20">
+              <span className="text-white font-black text-lg">M</span>
+            </div>
+            <span className="text-[20px] font-bold tracking-tight">Settings</span>
           </div>
-          <span className="text-[20px] font-bold tracking-tight">Settings</span>
-        </div>
-        <div className="relative w-full max-w-[220px] ml-4">
-          <input type="text" placeholder="Search settings..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-            className="w-full rounded-full px-4 py-2 text-[14px] text-white placeholder-[#48484A] focus:outline-none focus:ring-1 focus:ring-[#0A84FF]"
-            style={{ background: 'rgba(255,255,255,0.06)' }} />
-          <SearchIcon size={16} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#48484A] pointer-events-none" />
-          {searchQuery && <button onClick={() => setSearchQuery('')} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#48484A]"><X size={16} /></button>}
+          <div className="relative w-full max-w-[200px] ml-4">
+            <input type="text" placeholder="Search..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+              className="w-full rounded-2xl px-4 py-2.5 text-[13px] text-white placeholder-[#48484A] focus:outline-none transition-all duration-200"
+              style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.06)' }} />
+            <SearchIcon size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#48484A] pointer-events-none" />
+            {searchQuery && <button onClick={() => setSearchQuery('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#48484A] active:scale-90 transition-transform"><X size={16} /></button>}
+          </div>
         </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto scroll-smooth p-4 pb-4">
+      <main className="flex-1 overflow-y-auto px-4 pb-4">
         <div className="max-w-xl mx-auto">
           {searchQuery ? renderSearchResults() : (
             <>
               {!apiReady && <OfflineBanner />}
+              
               {userSettings.isCreator && (
-                <CardGroup className="mb-5">
-                  <button onClick={() => window.location.href = '/creatordashboard'} className="w-full px-4 py-3.5 flex items-center gap-3 active:bg-white/[0.04] transition-colors">
-                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FF9500] to-[#FF2D55] flex items-center justify-center flex-shrink-0">
-                      <LayoutDashboard size={18} className="text-white" />
+                <GlassCard className="mb-6" glow>
+                  <button onClick={() => window.location.href = '/creatordashboard'} className="w-full px-5 py-4 flex items-center gap-4 hover:bg-white/[0.03] active:bg-white/[0.05] transition-colors">
+                    <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center flex-shrink-0 shadow-lg shadow-amber-500/20">
+                      <LayoutDashboard size={20} className="text-white" />
                     </div>
                     <div className="flex-1 text-left">
                       <div className="text-[15px] font-semibold text-white">Creator Dashboard</div>
-                      <div className="text-[13px] text-[#8E8E93]">Analytics, payouts & tools</div>
+                      <div className="text-[13px] text-[#636366]">Analytics, payouts & tools</div>
                     </div>
                     <ChevronRight size={18} className="text-[#48484A]" />
                   </button>
-                </CardGroup>
+                </GlassCard>
               )}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
-                {mainTabs.map(tab => (
-                  <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                    className="flex items-center gap-3.5 p-4 rounded-2xl active:scale-[0.98] transition-all duration-150"
-                    style={{ background: 'rgba(255,255,255,0.04)' }}>
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: 'rgba(10,132,255,0.12)' }}>
-                      {React.cloneElement(tab.icon, { size: 20, className: 'text-[#0A84FF]' })}
+              
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
+                {mainTabs.map((tab, i) => (
+                  <button key={tab.id} onClick={() => navigateTo(tab.id)}
+                    className="flex flex-col items-center gap-3 p-5 rounded-3xl active:scale-[0.96] transition-all duration-200 group"
+                    style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.04)' }}>
+                    <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${tab.gradient} flex items-center justify-center flex-shrink-0 shadow-lg transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3`}>
+                      {React.cloneElement(tab.icon, { size: 22, className: 'text-white' })}
                     </div>
-                    <span className="text-[15px] font-semibold text-white">{tab.label}</span>
+                    <span className="text-[13px] font-semibold text-white/80 group-hover:text-white transition-colors">{tab.label}</span>
                   </button>
                 ))}
               </div>
+              
               <SectionLabel>Quick Actions</SectionLabel>
-              <CardGroup>
+              <GlassCard>
                 <Row icon={<Palette size={20} />} label="Theme" subLabel={themes.find(t => t.id === currentTheme)?.name || 'Dark'} onClick={() => setShowThemeModal(true)} />
                 <Divider />
-                <Row icon={<Lock size={20} />} label="Password" subLabel="Keep your account secure" onClick={() => { setActiveTab('account'); setActiveSubTab('password'); }} />
+                <Row icon={<Lock size={20} />} label="Password" subLabel="Keep your account secure" onClick={() => navigateTo('account', 'password')} />
                 {userSettings.subscription.plan === 'Free' && (<><Divider /><Row icon={<Zap size={20} />} label="Upgrade to Premium" subLabel="Unlock all features" onClick={() => window.location.href = '/prem'} /></>)}
-              </CardGroup>
+              </GlassCard>
             </>
           )}
         </div>
       </main>
 
-      <footer className="sticky bottom-0 z-30" style={{ background: 'rgba(9,9,11,0.85)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', borderTop: '0.5px solid rgba(255,255,255,0.06)' }}>
-        <div className="max-w-xl mx-auto flex items-center justify-between px-4 py-3">
-          <button onClick={handleLogout} className="flex items-center gap-2 text-red-500 active:opacity-60 transition-opacity py-1 px-2 rounded-lg active:bg-red-500/10">
+      <footer className="sticky bottom-0 z-30 mt-4" style={{ background: 'rgba(9,9,11,0.8)', backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)', borderTop: '1px solid rgba(255,255,255,0.04)' }}>
+        <div className="max-w-xl mx-auto flex items-center justify-between px-5 py-4">
+          <button onClick={handleLogout} className="flex items-center gap-2.5 text-red-400 active:opacity-60 transition-all duration-200 py-2 px-4 rounded-2xl hover:bg-red-500/10">
             <LogOut size={18} /><span className="text-[14px] font-medium">Log Out</span>
           </button>
-          <span className="text-[11px] text-[#48484A]">v1.0.0 · © {new Date().getFullYear()} MintZa</span>
+          <span className="text-[11px] text-[#48484A] font-medium">v1.0.0 · © {new Date().getFullYear()}</span>
         </div>
       </footer>
 
       {renderThemeModal()}{renderToast()}
 
       <style>{`
-        .animate-fadeIn { animation: fadeIn 0.2s ease-out; }
-        .animate-slideUp { animation: slideUp 0.25s cubic-bezier(0.32, 0.72, 0, 1); }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes slideUp { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: translateY(0); } }
-        ::-webkit-scrollbar { width: 0; }
+        .setting-input {
+          width: 100%;
+          border-radius: 16px;
+          padding: 14px 18px;
+          font-size: 15px;
+          background: rgba(255,255,255,0.03);
+          border: 1px solid rgba(255,255,255,0.06);
+          color: white;
+          transition: all 0.2s ease;
+          outline: none;
+        }
+        .setting-input:focus {
+          border-color: rgba(16, 185, 129, 0.4);
+          box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.08);
+          background: rgba(255,255,255,0.04);
+        }
+        .setting-input::placeholder { color: #48484A; }
+        
+        select.setting-input {
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%2348484A' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");
+          background-repeat: no-repeat;
+          background-position: right 14px center;
+          padding-right: 40px;
+        }
+        
+        @keyframes slide-up-modal {
+          from { transform: translateY(100%); opacity: 0; }
+          to { transform: translateY(0); opacity: 1; }
+        }
+        .animate-slide-up-modal {
+          animation: slide-up-modal 0.35s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+        }
+        
+        @keyframes toast-in {
+          from { transform: translate(-50%, 20px); opacity: 0; }
+          to { transform: translate(-50%, 0); opacity: 1; }
+        }
+        .animate-toast-in {
+          animation: toast-in 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+        
+        @keyframes slide-out-right {
+          from { transform: translateX(0); opacity: 1; }
+          to { transform: translateX(30px); opacity: 0; }
+        }
+        .animate-slide-out-right {
+          animation: slide-out-right 0.15s ease-in forwards;
+        }
+        
+        @keyframes slide-in-right {
+          from { transform: translateX(30px); opacity: 0; }
+          to { transform: translateX(0); opacity: 1; }
+        }
+        .animate-slide-in-right {
+          animation: slide-in-right 0.25s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+        }
+        
+        @keyframes slide-out-left {
+          from { transform: translateX(0); opacity: 1; }
+          to { transform: translateX(-30px); opacity: 0; }
+        }
+        .animate-slide-out-left {
+          animation: slide-out-left 0.15s ease-in forwards;
+        }
+        
+        @keyframes slide-in-left {
+          from { transform: translateX(-30px); opacity: 0; }
+          to { transform: translateX(0); opacity: 1; }
+        }
+        .animate-slide-in-left {
+          animation: slide-in-left 0.25s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+        }
+        
+        ::-webkit-scrollbar { width: 0; height: 0; }
         * { scrollbar-width: none; }
-        select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%238E8E93' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
       `}</style>
     </div>
   );
