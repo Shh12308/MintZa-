@@ -110,9 +110,11 @@ const SettingsAndPrivacy = () => {
   const [newHiddenWord, setNewHiddenWord] = useState('');
 
   const themes = [
-    { id: 'light', name: 'Light', icon: <Sun size={20} />, color: '#ffffff', textColor: '#000000', gradient: 'from-amber-100 to-white' },
-    { id: 'dark', name: 'Midnight', icon: <Moon size={20} />, color: '#09090b', textColor: '#ffffff', gradient: 'from-violet-950 to-black' },
-    { id: 'blue', name: 'Ocean', icon: <Palette size={20} />, color: '#050b14', textColor: '#ffffff', gradient: 'from-blue-950 to-slate-950' },
+    { id: 'dark', name: 'Midnight', icon: <Moon size={20} />, preview: { bg: '#0a0a0f', accent: '#10b981', text: '#ffffff' } },
+    { id: 'ocean', name: 'Ocean Blue', icon: <Palette size={20} />, preview: { bg: '#0a1628', accent: '#3b82f6', text: '#e2e8f0' } },
+    { id: 'purple', name: 'Galaxy', icon: <Sparkles size={20} />, preview: { bg: '#0f0520', accent: '#a855f7', text: '#f3e8ff' } },
+    { id: 'sunset', name: 'Sunset', icon: <Sun size={20} />, preview: { bg: '#1a0a0a', accent: '#f97316', text: '#fef3c7' } },
+    { id: 'light', name: 'Daylight', icon: <Sun size={20} />, preview: { bg: '#f8fafc', accent: '#0ea5e9', text: '#0f172a' } },
   ];
 
   const mainTabs = [
@@ -129,7 +131,7 @@ const SettingsAndPrivacy = () => {
     security: { label: 'Login Activity', icon: <Shield size={20} />, parent: 'account' },
     password: { label: 'Password', icon: <Lock size={20} />, parent: 'account' },
     subscription: { label: 'Subscription', icon: <Newspaper size={20} />, parent: 'account' },
-    delete: { label: 'Delete Account', icon: <Trash size={20} />, parent: 'account' },
+    delete: { label: 'Delete Account', icon: <Trash size={20> }, parent: 'account' },
     blocked: { label: 'Blocked Accounts', icon: <Ban size={20} />, parent: 'privacy' },
     hidden: { label: 'Hidden Words', icon: <Filter size={20} />, parent: 'privacy' },
     data: { label: 'Download Data', icon: <Database size={20} />, parent: 'privacy' },
@@ -158,12 +160,18 @@ const SettingsAndPrivacy = () => {
   const applyTheme = (themeId) => {
     setCurrentTheme(themeId);
     localStorage.setItem('mintza-theme', themeId);
+    
     const root = document.documentElement;
-    if (themeId === 'system') {
-      root.removeAttribute('data-theme');
-      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) root.setAttribute('data-theme', 'light');
-    } else {
+    root.removeAttribute('data-theme');
+    
+    if (themeId !== 'system') {
       root.setAttribute('data-theme', themeId);
+    } else {
+      if (window.matchMedia?.('(prefers-color-scheme: light)').matches) {
+        root.setAttribute('data-theme', 'light');
+      } else {
+        root.setAttribute('data-theme', 'dark');
+      }
     }
   };
 
@@ -392,34 +400,17 @@ const SettingsAndPrivacy = () => {
   const Toggle = ({ value, onChange }) => (
     <button 
       onClick={() => onChange(!value)} 
-      className="relative w-[52px] h-[32px] rounded-full transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] flex-shrink-0 focus:outline-none active:scale-95"
-      style={{ 
-        background: value 
-          ? 'linear-gradient(135deg, #10b981 0%, #34d399 100%)' 
-          : 'rgba(255,255,255,0.08)',
-        boxShadow: value ? '0 0 20px rgba(16, 185, 129, 0.3)' : 'none'
-      }}
+      className="toggle-switch"
+      data-active={value}
+      aria-label="Toggle"
     >
-      <div 
-        className="absolute top-[3px] w-[26px] h-[26px] bg-white rounded-full transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
-        style={{ 
-          transform: `translateX(${value ? '23px' : '3px'})`,
-          boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
-        }} 
-      />
+      <div className="toggle-knob" />
     </button>
   );
 
   const GlassCard = ({ children, className = '', hover = true, glow = false }) => (
     <div 
-      className={`rounded-3xl overflow-hidden transition-all duration-300 ease-out ${hover ? 'hover:scale-[1.01] active:scale-[0.99]' : ''} ${className}`}
-      style={{ 
-        background: 'rgba(255,255,255,0.03)',
-        backdropFilter: 'blur(20px)',
-        WebkitBackdropFilter: 'blur(20px)',
-        border: '1px solid rgba(255,255,255,0.06)',
-        boxShadow: glow ? '0 0 40px rgba(16, 185, 129, 0.08)' : '0 4px 24px rgba(0,0,0,0.1)'
-      }}
+      className={`glass-card ${hover ? 'glass-card-hover' : ''} ${glow ? 'glass-card-glow' : ''} ${className}`}
     >
       {children}
     </div>
@@ -428,120 +419,108 @@ const SettingsAndPrivacy = () => {
   const Row = ({ icon, label, subLabel, children, onClick, danger, external }) => (
     <button
       onClick={onClick}
-      className={`w-full flex items-center justify-between px-5 py-4 transition-all duration-200 group ${danger ? '' : 'hover:bg-white/[0.03] active:bg-white/[0.05]'}`}
+      className={`settings-row ${danger ? 'settings-row-danger' : ''}`}
     >
-      <div className="flex items-center gap-4 min-w-0 flex-1">
-        <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-200 ${
-          danger 
-            ? 'bg-red-500/10 text-red-400 group-hover:bg-red-500/15' 
-            : 'bg-white/[0.06] text-[#8E8E93] group-hover:bg-white/[0.08]'
-        }`}>
+      <div className="settings-row-left">
+        <div className={`settings-row-icon ${danger ? 'settings-row-icon-danger' : ''}`}>
           {icon}
         </div>
-        <div className="flex flex-col items-start min-w-0">
-          <span className={`text-[15px] leading-tight font-medium ${danger ? 'text-red-400' : 'text-white'}`}>{label}</span>
-          {subLabel && <span className="text-[13px] text-[#636366] leading-tight mt-0.5">{subLabel}</span>}
+        <div className="settings-row-text">
+          <span className={`settings-row-label ${danger ? 'settings-row-label-danger' : ''}`}>{label}</span>
+          {subLabel && <span className="settings-row-sublabel">{subLabel}</span>}
         </div>
       </div>
-      <div className="flex items-center gap-2 flex-shrink-0 ml-3">
+      <div className="settings-row-right">
         {children}
-        {external && <ExternalLink size={14} className="text-[#48484A]" />}
-        {!children && !external && <ChevronRight size={18} className="text-[#48484A] group-hover:text-white/30 transition-colors" />}
+        {external && <ExternalLink size={14} className="text-[var(--text-dim)]" />}
+        {!children && !external && <ChevronRight size={18} className="settings-row-chevron" />}
       </div>
     </button>
   );
 
-  const Divider = () => <div className="mx-5 h-px bg-gradient-to-r from-transparent via-white/[0.06] to-transparent" />;
+  const Divider = () => <div className="settings-divider" />;
 
   const SectionLabel = ({ children, className = '' }) => (
-    <h3 className={`text-[11px] font-semibold text-[#48484A] uppercase tracking-[0.1em] px-2 mb-2 ${className}`}>{children}</h3>
+    <h3 className={`settings-section-label ${className}`}>{children}</h3>
   );
 
   const InputField = ({ label, type = 'text', value, onChange, placeholder, rows, select, options }) => {
     return (
-      <div className="space-y-2">
-        {label && <label className="text-[13px] text-[#8E8E93] block font-medium">{label}</label>}
+      <div className="settings-field">
+        {label && <label className="settings-field-label">{label}</label>}
         {select ? (
-          <select value={value} onChange={onChange} className="setting-input appearance-none">{options}</select>
+          <select value={value} onChange={onChange} className="settings-input settings-select">{options}</select>
         ) : rows ? (
-          <textarea value={value} onChange={onChange} placeholder={placeholder} rows={rows} className="setting-input resize-none" />
+          <textarea value={value} onChange={onChange} placeholder={placeholder} rows={rows} className="settings-input settings-textarea" />
         ) : (
-          <input type={type} value={value} onChange={onChange} placeholder={placeholder} className="setting-input" />
+          <input type={type} value={value} onChange={onChange} placeholder={placeholder} className="settings-input" />
         )}
       </div>
     );
   };
 
   const Btn = ({ children, onClick, variant = 'primary', disabled, className = '', icon: Icon }) => {
-    const variants = {
-      primary: "bg-gradient-to-r from-[#10b981] to-[#34d399] text-white shadow-lg shadow-emerald-500/20 hover:shadow-emerald-500/30 active:scale-[0.98]",
-      danger: "bg-gradient-to-r from-red-500 to-rose-500 text-white shadow-lg shadow-red-500/20 hover:shadow-red-500/30 active:scale-[0.98]",
-      ghost: "bg-white/[0.05] text-[#10b981] hover:bg-white/[0.08] active:scale-[0.98] border border-white/[0.06]",
-      premium: "bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 text-black shadow-lg shadow-amber-500/25 hover:shadow-amber-500/35 active:scale-[0.98]",
-    };
     return (
       <button 
         onClick={onClick} 
         disabled={disabled} 
-        className={`w-full py-3.5 rounded-2xl font-semibold text-[15px] transition-all duration-200 ease-out disabled:opacity-30 disabled:cursor-not-allowed disabled:active:scale-100 flex items-center justify-center gap-2 ${variants[variant]} ${className}`}
+        className={`settings-btn settings-btn-${variant} ${className}`}
       >
-        {Icon && <Icon size={18} />}
-        {children}
+        {Icon && <Icon size={18} className="settings-btn-icon" />}
+        <span>{children}</span>
       </button>
     );
   };
 
   const OfflineBanner = () => (
-    <div className="flex items-center gap-3 p-4 rounded-2xl mb-5" style={{ background: 'linear-gradient(135deg, rgba(245,158,11,0.1) 0%, rgba(245,158,11,0.05) 100%)', border: '1px solid rgba(245,158,11,0.15)' }}>
-      <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center flex-shrink-0">
-        <WifiOff size={18} className="text-amber-400" />
+    <div className="offline-banner">
+      <div className="offline-banner-icon">
+        <WifiOff size={18} />
       </div>
-      <div>
-        <p className="text-[13px] text-amber-300 font-semibold">Offline mode</p>
-        <p className="text-[12px] text-[#8E8E93]">Settings saved locally. Syncs when connected.</p>
+      <div className="offline-banner-text">
+        <p className="offline-banner-title">Offline mode</p>
+        <p className="offline-banner-subtitle">Settings saved locally. Syncs when connected.</p>
       </div>
     </div>
   );
 
   const EmptyState = ({ icon: Icon, title, subtitle }) => (
-    <div className="flex flex-col items-center justify-center py-20 px-6">
-      <div className="w-20 h-20 rounded-3xl bg-white/[0.03] flex items-center justify-center mb-5">
-        <Icon size={36} className="text-[#48484A]" />
+    <div className="empty-state">
+      <div className="empty-state-icon">
+        <Icon size={36} />
       </div>
-      <p className="text-[16px] text-[#8E8E93] font-medium mb-1">{title}</p>
-      {subtitle && <p className="text-[13px] text-[#48484A]">{subtitle}</p>}
+      <p className="empty-state-title">{title}</p>
+      {subtitle && <p className="empty-state-subtitle">{subtitle}</p>}
     </div>
   );
 
   // ─── SUB-TAB RENDERERS ───
 
   const renderOverview = () => (
-    <div className="space-y-6">
-      <div className="flex flex-col items-center gap-4 pb-6">
-        <div className="relative group">
-          <div className="w-24 h-24 rounded-full bg-gradient-to-br from-[#10b981] to-[#8b5cf6] p-[3px] transition-transform duration-300 group-hover:scale-105">
-            <div className="w-full h-full rounded-full overflow-hidden bg-[#1C1C1E] flex items-center justify-center">
-              {userSettings.profileImage ? (
-                <img src={userSettings.profileImage} alt="" className="w-full h-full object-cover" />
-              ) : (
-                <span className="text-3xl font-bold text-white/80">{userSettings.username?.[0]?.toUpperCase() || 'G'}</span>
-              )}
-            </div>
+    <div className="settings-content-spacing">
+      <div className="profile-header">
+        <div className="profile-avatar-wrapper">
+          <div className="profile-avatar">
+            {userSettings.profileImage ? (
+              <img src={userSettings.profileImage} alt="" className="profile-avatar-img" />
+            ) : (
+              <span className="profile-avatar-text">{userSettings.username?.[0]?.toUpperCase() || 'G'}</span>
+            )}
           </div>
-          <button className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-[#10b981] flex items-center justify-center shadow-lg shadow-emerald-500/30 active:scale-90 transition-transform">
-            <Sparkles size={14} className="text-white" />
+          <button className="profile-avatar-edit">
+            <Sparkles size={14} />
           </button>
         </div>
-        <div className="text-center">
-          <div className="flex items-center gap-2 justify-center">
-            <span className="text-xl font-bold text-white">{userSettings.username}</span>
-            {userSettings.verified && <CheckCircle size={18} className="text-[#10b981]" />}
+        <div className="profile-info">
+          <div className="profile-name-row">
+            <span className="profile-name">{userSettings.username}</span>
+            {userSettings.verified && <CheckCircle size={18} className="profile-verified" />}
           </div>
-          <p className="text-[13px] text-[#636366] mt-0.5">{userSettings.email || 'Add your email'}</p>
+          <p className="profile-email">{userSettings.email || 'Add your email'}</p>
         </div>
       </div>
       
-      <div className="space-y-4">
+      <div className="settings-fields-stack">
         <InputField value={userSettings.username} onChange={e => setUserSettings(p => ({ ...p, username: e.target.value }))} placeholder="Username" />
         <InputField type="email" value={userSettings.email} onChange={e => setUserSettings(p => ({ ...p, email: e.target.value }))} placeholder="Email" />
         <InputField value={userSettings.bio} onChange={e => setUserSettings(p => ({ ...p, bio: e.target.value }))} placeholder="Tell us about yourself..." rows={3} />
@@ -554,42 +533,36 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderManage = () => (
-    <div className="space-y-5">
+    <div className="settings-content-spacing">
       <GlassCard hover={false} glow>
-        <div className="p-5 flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#10b981] to-[#8b5cf6] flex items-center justify-center text-white font-bold text-lg flex-shrink-0">
+        <div className="manage-account-card">
+          <div className="manage-account-avatar">
             {userSettings.username?.[0]?.toUpperCase() || 'G'}
           </div>
-          <div className="flex-1 min-w-0">
-            <div className="text-[16px] font-semibold text-white">{userSettings.username}</div>
-            <div className="text-[13px] text-[#636366]">{userSettings.email || 'No email'}</div>
+          <div className="manage-account-info">
+            <div className="manage-account-name">{userSettings.username}</div>
+            <div className="manage-account-email">{userSettings.email || 'No email'}</div>
           </div>
-          <div className="px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
-            <span className="text-[12px] font-semibold text-emerald-400">Active</span>
-          </div>
+          <span className="manage-account-badge">Active</span>
         </div>
       </GlassCard>
       
       <GlassCard>
-        <button onClick={() => { localStorage.removeItem('token'); window.location.href = '/login'; }} className="w-full px-5 py-4 flex items-center gap-4 hover:bg-white/[0.03] active:bg-white/[0.05] transition-colors">
-          <div className="w-9 h-9 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400">
-            <UserPlus size={18} />
-          </div>
-          <span className="text-[15px] text-white font-medium">Log in to Another Account</span>
+        <button onClick={() => { localStorage.removeItem('token'); window.location.href = '/login'; }} className="settings-full-btn">
+          <div className="settings-row-icon"><UserPlus size={18} /></div>
+          <span className="settings-full-btn-text">Log in to Another Account</span>
         </button>
       </GlassCard>
       
       {userSettings.isCreator && (
         <GlassCard>
-          <button onClick={() => window.location.href = '/creatordashboard'} className="w-full px-5 py-4 flex items-center gap-4 hover:bg-white/[0.03] transition-colors">
-            <div className="w-9 h-9 rounded-xl bg-purple-500/10 flex items-center justify-center text-purple-400">
-              <LayoutDashboard size={18} />
+          <button onClick={() => window.location.href = '/creatordashboard'} className="settings-full-btn">
+            <div className="settings-row-icon"><LayoutDashboard size={18} /></div>
+            <div className="settings-full-btn-content">
+              <span className="settings-full-btn-text">Creator Dashboard</span>
+              <span className="settings-full-btn-sub">Analytics, payouts & more</span>
             </div>
-            <div className="flex-1 text-left">
-              <div className="text-[15px] text-white font-medium">Creator Dashboard</div>
-              <div className="text-[13px] text-[#636366]">Analytics, payouts & more</div>
-            </div>
-            <ChevronRight size={18} className="text-[#48484A]" />
+            <ChevronRight size={18} className="settings-row-chevron" />
           </button>
         </GlassCard>
       )}
@@ -597,10 +570,10 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderSecurity = () => (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between px-1">
-        <span className="text-[13px] text-[#636366]">Active sessions</span>
-        <button onClick={fetchLoginActivity} className="text-[13px] text-[#10b981] font-medium flex items-center gap-1.5 active:opacity-60">
+    <div className="settings-content-spacing">
+      <div className="settings-row-between">
+        <span className="settings-subtext">Active sessions</span>
+        <button onClick={fetchLoginActivity} className="settings-link-btn">
           <RefreshCw size={14} /> Refresh
         </button>
       </div>
@@ -611,20 +584,18 @@ const SettingsAndPrivacy = () => {
         <GlassCard>
           {userSettings.loginActivity.map((s, i) => (
             <React.Fragment key={s._id || i}>
-              <div className="px-5 py-4 flex items-center justify-between">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-white/[0.05] flex items-center justify-center flex-shrink-0">
-                    <Smartphone size={18} className="text-[#8E8E93]" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[14px] text-white font-medium truncate">{s.device || 'Unknown'}</div>
-                    <div className="text-[12px] text-[#636366]">{s.ip} · {new Date(s.createdAt).toLocaleString()}</div>
+              <div className="session-item">
+                <div className="session-left">
+                  <div className="session-icon"><Smartphone size={18} /></div>
+                  <div className="session-info">
+                    <div className="session-name">{s.device || 'Unknown'}</div>
+                    <div className="session-meta">{s.ip} · {new Date(s.createdAt).toLocaleString()}</div>
                   </div>
                 </div>
                 {s.current ? (
-                  <span className="text-[11px] font-semibold px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex-shrink-0">This device</span>
+                  <span className="session-badge">This device</span>
                 ) : (
-                  <button onClick={() => revokeSession(s._id)} className="text-[13px] text-red-400 font-semibold flex-shrink-0 active:opacity-60 px-3 py-1.5 rounded-full hover:bg-red-500/10 transition-colors">Revoke</button>
+                  <button onClick={() => revokeSession(s._id)} className="session-revoke-btn">Revoke</button>
                 )}
               </div>
               {i < userSettings.loginActivity.length - 1 && <Divider />}
@@ -633,38 +604,34 @@ const SettingsAndPrivacy = () => {
         </GlassCard>
       )}
       
-      <div className="flex items-start gap-3 p-4 rounded-2xl" style={{ background: 'linear-gradient(135deg, rgba(245,158,11,0.08) 0%, rgba(245,158,11,0.03) 100%)', border: '1px solid rgba(245,158,11,0.1)' }}>
-        <div className="w-9 h-9 rounded-xl bg-amber-500/10 flex items-center justify-center flex-shrink-0 mt-0.5">
-          <AlertTriangle size={16} className="text-amber-400" />
-        </div>
-        <div>
-          <p className="text-[13px] text-amber-300 font-semibold">Suspicious activity?</p>
-          <p className="text-[13px] text-[#8E8E93] mt-1">Revoke unknown sessions and <button onClick={() => navigateTo('account', 'password')} className="text-[#10b981] font-medium">change your password</button>.</p>
+      <div className="warning-banner">
+        <div className="warning-banner-icon"><AlertTriangle size={16} /></div>
+        <div className="warning-banner-text">
+          <p className="warning-banner-title">Suspicious activity?</p>
+          <p className="warning-banner-sub">Revoke unknown sessions and <button onClick={() => navigateTo('account', 'password')} className="settings-inline-link">change your password</button>.</p>
         </div>
       </div>
     </div>
   );
 
   const renderPassword = () => (
-    <div className="space-y-6">
-      <div className="space-y-4">
+    <div className="settings-content-spacing">
+      <div className="settings-fields-stack">
         <InputField label="Current Password" type="password" value={passwordForm.currentPassword} onChange={e => setPasswordForm(p => ({ ...p, currentPassword: e.target.value }))} placeholder="Current password" />
         <InputField label="New Password" type="password" value={passwordForm.newPassword} onChange={e => setPasswordForm(p => ({ ...p, newPassword: e.target.value }))} placeholder="New password" />
         <InputField label="Confirm" type="password" value={passwordForm.confirmPassword} onChange={e => setPasswordForm(p => ({ ...p, confirmPassword: e.target.value }))} placeholder="Confirm new password" />
       </div>
       
-      <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.04] space-y-3">
+      <div className="password-requirements">
         {[
           { l: '8+ characters', m: passwordForm.newPassword.length >= 8 },
           { l: 'Contains a number', m: /\d/.test(passwordForm.newPassword) },
           { l: 'Uppercase letter', m: /[A-Z]/.test(passwordForm.newPassword) },
           { l: 'Passwords match', m: passwordForm.newPassword.length > 0 && passwordForm.newPassword === passwordForm.confirmPassword },
         ].map((r, i) => (
-          <div key={i} className="flex items-center gap-3 text-[13px]">
-            <div className={`w-5 h-5 rounded-full flex items-center justify-center transition-all duration-300 ${r.m ? 'bg-emerald-500/20 scale-100' : 'bg-white/[0.05] scale-95'}`}>
-              {r.m && <Check size={12} className="text-emerald-400" />}
-            </div>
-            <span className={`transition-colors duration-200 ${r.m ? 'text-emerald-400' : 'text-[#48484A]'}`}>{r.l}</span>
+          <div key={i} className={`password-req ${r.m ? 'password-req-met' : ''}`}>
+            <div className="password-req-dot">{r.m && <Check size={10} />}</div>
+            <span>{r.l}</span>
           </div>
         ))}
       </div>
@@ -674,19 +641,17 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderSubscription = () => (
-    <div className="space-y-5">
+    <div className="settings-content-spacing">
       <GlassCard hover={false} glow>
-        <div className="p-6 flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 via-yellow-400 to-orange-400 flex items-center justify-center flex-shrink-0 shadow-lg shadow-amber-500/20">
-            <Zap size={28} className="text-black" />
+        <div className="subscription-hero">
+          <div className="subscription-hero-icon">
+            <Zap size={28} />
           </div>
-          <div className="flex-1">
-            <div className="text-lg font-bold text-white">{userSettings.subscription.plan} Plan</div>
-            {userSettings.subscription.renewalDate && <div className="text-[13px] text-[#636366]">Renews {new Date(userSettings.subscription.renewalDate).toLocaleDateString()}</div>}
+          <div className="subscription-hero-info">
+            <div className="subscription-hero-title">{userSettings.subscription.plan} Plan</div>
+            {userSettings.subscription.renewalDate && <div className="subscription-hero-date">Renews {new Date(userSettings.subscription.renewalDate).toLocaleDateString()}</div>}
           </div>
-          <span className={`text-[12px] font-bold px-4 py-2 rounded-full ${userSettings.subscription.plan === 'Free' ? 'bg-white/[0.06] text-[#8E8E93]' : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'}`}>
-            {userSettings.subscription.plan}
-          </span>
+          <span className="subscription-hero-badge">{userSettings.subscription.plan}</span>
         </div>
       </GlassCard>
       
@@ -694,27 +659,25 @@ const SettingsAndPrivacy = () => {
         {userSettings.subscription.plan === 'Free' ? 'Upgrade to Premium' : 'Manage Subscription'}
       </Btn>
       
-      <div className="grid grid-cols-1 gap-3">
+      <div className="plans-grid">
         {[
-          { plan: 'Free', price: '$0', f: ['Standard quality', 'Basic profile', 'Ads included'], active: false },
-          { plan: 'Pro', price: '$9.99/mo', f: ['HD uploads', 'No ads', 'Advanced analytics', 'Priority support'], active: false, popular: true },
-          { plan: 'Business', price: '$29.99/mo', f: ['4K uploads', 'No ads', 'API access', 'Dedicated support', 'Custom branding'], active: false },
+          { plan: 'Free', price: '$0', f: ['Standard quality', 'Basic profile', 'Ads included'], popular: false },
+          { plan: 'Pro', price: '$9.99/mo', f: ['HD uploads', 'No ads', 'Advanced analytics', 'Priority support'], popular: true },
+          { plan: 'Business', price: '$29.99/mo', f: ['4K uploads', 'No ads', 'API access', 'Dedicated support', 'Custom branding'], popular: false },
         ].map((p, i) => (
-          <div key={i} className={`p-5 rounded-2xl transition-all duration-300 hover:scale-[1.01] ${p.popular ? 'ring-1 ring-amber-400/30 bg-amber-400/[0.03]' : ''}`} style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)' }}>
-            <div className="flex items-center justify-between mb-3">
-              <span className="font-bold text-white">{p.plan}</span>
-              <div className="flex items-center gap-2">
-                {p.popular && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 uppercase">Popular</span>}
-                <span className="font-bold text-amber-400">{p.price}</span>
+          <div key={i} className={`plan-card ${p.popular ? 'plan-card-popular' : ''}`}>
+            <div className="plan-header">
+              <span className="plan-name">{p.plan}</span>
+              <div className="plan-price-row">
+                {p.popular && <span className="plan-popular-badge">Popular</span>}
+                <span className="plan-price">{p.price}</span>
               </div>
             </div>
-            <div className="space-y-2">
+            <div className="plan-features">
               {p.f.map((f, j) => (
-                <div key={j} className="flex items-center gap-2.5 text-[13px] text-[#8E8E93]">
-                  <div className="w-4 h-4 rounded-full bg-emerald-500/10 flex items-center justify-center flex-shrink-0">
-                    <Check size={10} className="text-emerald-400" />
-                  </div>
-                  {f}
+                <div key={j} className="plan-feature">
+                  <Check size={12} className="plan-feature-check" />
+                  <span>{f}</span>
                 </div>
               ))}
             </div>
@@ -725,22 +688,18 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderDelete = () => (
-    <div className="space-y-5">
-      <div className="p-6 rounded-2xl" style={{ background: 'linear-gradient(135deg, rgba(239,68,68,0.08) 0%, rgba(239,68,68,0.03) 100%)', border: '1px solid rgba(239,68,68,0.15)' }}>
-        <div className="flex items-center gap-3 mb-4">
-          <div className="w-10 h-10 rounded-xl bg-red-500/10 flex items-center justify-center">
-            <AlertTriangle size={20} className="text-red-400" />
-          </div>
-          <h3 className="text-lg font-bold text-red-400">Danger Zone</h3>
+    <div className="settings-content-spacing">
+      <div className="danger-zone">
+        <div className="danger-zone-header">
+          <div className="danger-zone-icon"><AlertTriangle size={20} /></div>
+          <h3 className="danger-zone-title">Danger Zone</h3>
         </div>
-        <p className="text-[14px] text-[#8E8E93] mb-5">This is permanent and cannot be undone.</p>
-        <ul className="space-y-3 mb-6">
+        <p className="danger-zone-desc">This is permanent and cannot be undone.</p>
+        <ul className="danger-zone-list">
           {['All videos, comments, and likes removed', 'Followers and following deleted', 'Username released', 'Cannot re-sign up for 30 days'].map((t, i) => (
-            <li key={i} className="flex items-start gap-3 text-[13px] text-[#636366]">
-              <div className="w-4 h-4 rounded-full bg-red-500/10 flex items-center justify-center flex-shrink-0 mt-0.5">
-                <X size={10} className="text-red-400" />
-              </div>
-              {t}
+            <li key={i} className="danger-zone-item">
+              <X size={10} className="danger-zone-item-icon" />
+              <span>{t}</span>
             </li>
           ))}
         </ul>
@@ -758,23 +717,23 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderBlocked = () => (
-    <div className="space-y-5">
-      <p className="text-[13px] text-[#636366] px-1">Blocked users can't view your profile or contact you.</p>
+    <div className="settings-content-spacing">
+      <p className="settings-subtext">Blocked users can't view your profile or contact you.</p>
       {blockedUsers.length === 0 ? (
         <EmptyState icon={Ban} title="No blocked accounts" subtitle="Users you block will appear here" />
       ) : (
         <GlassCard>
           {blockedUsers.map((u, i) => (
             <React.Fragment key={u._id || i}>
-              <div className="px-5 py-4 flex items-center justify-between">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">{u.username?.[0]?.toUpperCase() || '?'}</div>
-                  <div className="min-w-0">
-                    <div className="text-[14px] text-white font-medium truncate">{u.username}</div>
-                    <div className="text-[12px] text-[#636366]">{new Date(u.blockedAt).toLocaleDateString()}</div>
+              <div className="blocked-item">
+                <div className="blocked-left">
+                  <div className="blocked-avatar">{u.username?.[0]?.toUpperCase() || '?'}</div>
+                  <div className="blocked-info">
+                    <div className="blocked-name">{u.username}</div>
+                    <div className="blocked-date">{new Date(u.blockedAt).toLocaleDateString()}</div>
                   </div>
                 </div>
-                <button onClick={() => unblockUser(u._id)} className="text-[13px] text-[#10b981] font-semibold flex-shrink-0 px-4 py-2 rounded-full hover:bg-emerald-500/10 active:scale-95 transition-all">Unblock</button>
+                <button onClick={() => unblockUser(u._id)} className="settings-action-btn">Unblock</button>
               </div>
               {i < blockedUsers.length - 1 && <Divider />}
             </React.Fragment>
@@ -785,18 +744,18 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderHidden = () => (
-    <div className="space-y-5">
-      <p className="text-[13px] text-[#636366] px-1">Comments containing these words will be filtered.</p>
-      <div className="flex gap-3">
+    <div className="settings-content-spacing">
+      <p className="settings-subtext">Comments containing these words will be filtered.</p>
+      <div className="hidden-word-input-row">
         <input 
           type="text" 
           value={newHiddenWord} 
           onChange={e => setNewHiddenWord(e.target.value)} 
           onKeyDown={e => e.key === 'Enter' && addHiddenWord()}
           placeholder="Add a word..."
-          className="setting-input flex-1"
+          className="settings-input settings-input-flex"
         />
-        <button onClick={addHiddenWord} className="w-12 h-12 rounded-2xl bg-gradient-to-r from-[#10b981] to-[#34d399] flex items-center justify-center text-white active:scale-90 transition-transform shadow-lg shadow-emerald-500/20 flex-shrink-0">
+        <button onClick={addHiddenWord} className="settings-icon-btn settings-icon-btn-accent">
           <Plus size={20} />
         </button>
       </div>
@@ -804,15 +763,15 @@ const SettingsAndPrivacy = () => {
         <EmptyState icon={Filter} title="No hidden words yet" subtitle="Add words to filter from comments" />
       ) : (
         <>
-          <div className="flex items-center justify-between px-1">
-            <span className="text-[13px] text-[#636366]">{hiddenWords.length} word{hiddenWords.length !== 1 ? 's' : ''}</span>
-            <button onClick={() => { if (window.confirm('Clear all?')) { setHiddenWords([]); showToast('Cleared'); } }} className="text-[13px] text-red-400 font-medium">Clear All</button>
+          <div className="settings-row-between">
+            <span className="settings-subtext">{hiddenWords.length} word{hiddenWords.length !== 1 ? 's' : ''}</span>
+            <button onClick={() => { if (window.confirm('Clear all?')) { setHiddenWords([]); showToast('Cleared'); } }} className="settings-danger-link">Clear All</button>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="hidden-words-grid">
             {hiddenWords.map((w, i) => (
-              <span key={i} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] text-white/80 transition-all duration-200 hover:scale-105" style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.06)' }}>
+              <span key={i} className="hidden-word-chip">
                 {w}
-                <button onClick={() => removeHiddenWord(w)} className="text-[#636366] hover:text-red-400 transition-colors active:scale-90">
+                <button onClick={() => removeHiddenWord(w)} className="hidden-word-chip-remove">
                   <X size={14} />
                 </button>
               </span>
@@ -824,25 +783,21 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderData = () => (
-    <div className="space-y-5">
+    <div className="settings-content-spacing">
       <GlassCard hover={false} glow>
-        <div className="p-6">
-          <div className="flex items-center gap-3 mb-5">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 flex items-center justify-center">
-              <Database size={22} className="text-emerald-400" />
-            </div>
+        <div className="data-download-card">
+          <div className="data-download-header">
+            <div className="data-download-icon"><Database size={22} /></div>
             <div>
-              <h3 className="text-[17px] font-bold text-white">Download Your Data</h3>
-              <p className="text-[13px] text-[#636366]">Get a copy of everything on MintZa</p>
+              <h3 className="data-download-title">Download Your Data</h3>
+              <p className="data-download-subtitle">Get a copy of everything on MintZa</p>
             </div>
           </div>
-          <ul className="space-y-3 mb-6">
+          <ul className="data-download-list">
             {['Profile & settings', 'Videos & thumbnails', 'Comments & likes', 'Messages', 'Login history'].map((t, i) => (
-              <li key={i} className="flex items-center gap-3 text-[13px] text-[#8E8E93]">
-                <div className="w-4 h-4 rounded-full bg-emerald-500/10 flex items-center justify-center flex-shrink-0">
-                  <Check size={10} className="text-emerald-400" />
-                </div>
-                {t}
+              <li key={i} className="data-download-item">
+                <Check size={12} className="data-download-check" />
+                <span>{t}</span>
               </li>
             ))}
           </ul>
@@ -850,17 +805,15 @@ const SettingsAndPrivacy = () => {
         </div>
       </GlassCard>
       
-      <div className="flex items-start gap-3 p-4 rounded-2xl bg-white/[0.02] border border-white/[0.04]">
-        <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center flex-shrink-0 mt-0.5">
-          <Info size={14} className="text-blue-400" />
-        </div>
-        <p className="text-[13px] text-[#636366]">May take up to 24 hours. You'll be notified when ready.</p>
+      <div className="info-banner">
+        <div className="info-banner-icon"><Info size={14} /></div>
+        <p className="info-banner-text">May take up to 24 hours. You'll be notified when ready.</p>
       </div>
     </div>
   );
 
   const renderReport = () => (
-    <div className="space-y-5">
+    <div className="settings-content-spacing">
       <InputField label="Category *" select value={reportForm.category} onChange={e => setReportForm(p => ({ ...p, category: e.target.value }))} options={
         <><option value="">Select category</option><option value="bug">Bug / Technical</option><option value="account">Account</option><option value="content">Content</option><option value="harassment">Harassment</option><option value="copyright">Copyright</option><option value="other">Other</option></>
       } />
@@ -871,7 +824,7 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderContact = () => (
-    <div className="space-y-5">
+    <div className="settings-content-spacing">
       <InputField label="Name *" value={contactForm.name} onChange={e => setContactForm(p => ({ ...p, name: e.target.value }))} placeholder="Your name" />
       <InputField label="Email *" type="email" value={contactForm.email} onChange={e => setContactForm(p => ({ ...p, email: e.target.value }))} placeholder="you@email.com" />
       <InputField label="Subject" value={contactForm.subject} onChange={e => setContactForm(p => ({ ...p, subject: e.target.value }))} placeholder="What's this about?" />
@@ -884,9 +837,12 @@ const SettingsAndPrivacy = () => {
           { icon: <AtSign size={16} />, l: 'X / Twitter', v: '@MintZaHelp' },
         ].map((c, i) => (
           <React.Fragment key={i}>
-            <div className="px-5 py-4 flex items-center gap-4">
-              <div className="w-8 h-8 rounded-lg bg-white/[0.05] flex items-center justify-center text-[#636366]">{c.icon}</div>
-              <div><div className="text-[11px] text-[#48484A] uppercase tracking-wider">{c.l}</div><div className="text-[14px] text-white font-medium">{c.v}</div></div>
+            <div className="contact-info-item">
+              <div className="contact-info-icon">{c.icon}</div>
+              <div>
+                <div className="contact-info-label">{c.l}</div>
+                <div className="contact-info-value">{c.v}</div>
+              </div>
             </div>
             {i < 1 && <Divider />}
           </React.Fragment>
@@ -896,7 +852,7 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderFeedback = () => (
-    <div className="space-y-5">
+    <div className="settings-content-spacing">
       <InputField label="Subject *" value={feedbackForm.subject} onChange={e => setFeedbackForm(p => ({ ...p, subject: e.target.value }))} placeholder="What's your feedback about?" />
       <InputField label="Message *" value={feedbackForm.message} onChange={e => setFeedbackForm(p => ({ ...p, message: e.target.value }))} placeholder="Tell us what you think..." rows={5} />
       <Btn onClick={submitFeedback} icon={<Send size={18} />}>Submit Feedback</Btn>
@@ -911,7 +867,7 @@ const SettingsAndPrivacy = () => {
   // ─── TAB VIEWS ───
 
   const renderAccountTab = () => (
-    <div className="space-y-6">
+    <div className="settings-content-spacing">
       <SectionLabel>Account</SectionLabel>
       <GlassCard>
         <Row icon={<User size={20} />} label="Profile" subLabel="Name, email, bio" onClick={() => navigateTo('account', 'overview')} />
@@ -931,7 +887,7 @@ const SettingsAndPrivacy = () => {
         <Row icon={<Newspaper size={20} />} label="Premium Plan" subLabel={userSettings.subscription.plan === 'Free' ? 'Upgrade for more features' : `${userSettings.subscription.plan} plan active`} onClick={() => navigateTo('account', 'subscription')} />
       </GlassCard>
       
-      <SectionLabel className="text-red-500/40">Danger</SectionLabel>
+      <SectionLabel className="section-label-danger">Danger</SectionLabel>
       <GlassCard>
         <Row icon={<Trash size={20} />} label="Delete Account" subLabel="Permanently delete" danger onClick={() => navigateTo('account', 'delete')} />
       </GlassCard>
@@ -939,7 +895,7 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderPrivacyTab = () => (
-    <div className="space-y-6">
+    <div className="settings-content-spacing">
       <SectionLabel>Visibility</SectionLabel>
       <GlassCard>
         <Row icon={<ShieldAlert size={20} />} label="Private Account" subLabel="Only followers see content">
@@ -985,10 +941,10 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderPreferencesTab = () => (
-    <div className="space-y-6">
+    <div className="settings-content-spacing">
       <SectionLabel>Appearance</SectionLabel>
       <GlassCard>
-        <Row icon={<Palette size={20} />} label="Theme" subLabel={themes.find(t => t.id === currentTheme)?.name || 'Dark'} onClick={() => setShowThemeModal(true)} />
+        <Row icon={<Palette size={20} />} label="Theme" subLabel={themes.find(t => t.id === currentTheme)?.name || 'Midnight'} onClick={() => setShowThemeModal(true)} />
       </GlassCard>
       
       <SectionLabel>Playback</SectionLabel>
@@ -1008,7 +964,7 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderSupportTab = () => (
-    <div className="space-y-6">
+    <div className="settings-content-spacing">
       <SectionLabel>Help</SectionLabel>
       <GlassCard>
         <Row icon={<AlertTriangle size={20} />} label="Report a Problem" subLabel="Something not working?" onClick={() => navigateTo('support', 'report')} />
@@ -1057,7 +1013,7 @@ const SettingsAndPrivacy = () => {
       ]},
     ];
     return (
-      <div className="space-y-6">
+      <div className="settings-content-spacing">
         {sections.map((s, i) => (
           <div key={i}>
             <SectionLabel>{s.title}</SectionLabel>
@@ -1071,8 +1027,8 @@ const SettingsAndPrivacy = () => {
             </GlassCard>
           </div>
         ))}
-        <div className="text-center pt-6 pb-4">
-          <p className="text-[12px] text-[#48484A]">MintZa v1.0.0 · © {new Date().getFullYear()} MintZa Inc.</p>
+        <div className="settings-footer-text">
+          <p>MintZa v1.0.0 · © {new Date().getFullYear()} MintZa Inc.</p>
         </div>
       </div>
     );
@@ -1085,8 +1041,8 @@ const SettingsAndPrivacy = () => {
 
   // ─── SEARCH RESULTS ───
   const renderSearchResults = () => (
-    <div className="space-y-4">
-      <span className="text-[12px] text-[#636366] px-2 font-medium">{searchResults.length} result{searchResults.length !== 1 ? 's' : ''}</span>
+    <div className="settings-content-spacing">
+      <span className="settings-result-count">{searchResults.length} result{searchResults.length !== 1 ? 's' : ''}</span>
       {searchResults.length === 0 ? (
         <EmptyState icon={SearchIcon} title={`No results for "${searchQuery}"`} subtitle="Try a different search term" />
       ) : (
@@ -1102,28 +1058,27 @@ const SettingsAndPrivacy = () => {
     </div>
   );
 
-  // ─── SHARED LAYOUT ───
+  // ─── TRANSITIONS ───
   const getTransitionClass = () => {
     switch (pageTransition) {
-      case 'exit': return 'animate-slide-out-right';
-      case 'enter': return 'animate-slide-in-right';
-      case 'exit-reverse': return 'animate-slide-out-left';
-      case 'enter-reverse': return 'animate-slide-in-left';
+      case 'exit': return 'page-exit-right';
+      case 'enter': return 'page-enter-right';
+      case 'exit-reverse': return 'page-exit-left';
+      case 'enter-reverse': return 'page-enter-left';
       default: return '';
     }
   };
 
   const renderHeader = (left) => (
-    <header className="sticky top-0 z-30 px-4 py-3" style={{ background: 'rgba(9,9,11,0.8)', backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-      <div className="flex items-center gap-3">
+    <header className="settings-header">
+      <div className="settings-header-inner">
         {left}
         <div className="flex-1" />
         {activeTab && (
-          <div className="relative w-full max-w-[200px] ml-2">
+          <div className="settings-header-search">
             <input type="text" placeholder="Search..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-              className="w-full rounded-2xl px-4 py-2 text-[13px] text-white placeholder-[#48484A] focus:outline-none transition-all duration-200"
-              style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.06)' }} />
-            {searchQuery && <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#636366] active:scale-90 transition-transform"><X size={14} /></button>}
+              className="settings-search-input" />
+            {searchQuery && <button onClick={() => setSearchQuery('')} className="settings-search-clear"><X size={14} /></button>}
           </div>
         )}
       </div>
@@ -1131,38 +1086,44 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderFooter = () => (
-    <footer className="sticky bottom-0 z-30 mt-4" style={{ background: 'rgba(9,9,11,0.8)', backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)', borderTop: '1px solid rgba(255,255,255,0.04)' }}>
-      <div className="max-w-xl mx-auto flex items-center justify-between px-5 py-4">
-        <button onClick={handleLogout} className="flex items-center gap-2.5 text-red-400 active:opacity-60 transition-all duration-200 py-2 px-4 rounded-2xl hover:bg-red-500/10">
-          <LogOut size={18} /><span className="text-[14px] font-medium">Log Out</span>
+    <footer className="settings-footer">
+      <div className="settings-footer-inner">
+        <button onClick={handleLogout} className="settings-logout-btn">
+          <LogOut size={18} />
+          <span>Log Out</span>
         </button>
-        <span className="text-[11px] text-[#48484A] font-medium">v1.0.0</span>
+        <span className="settings-version">v1.0.0</span>
       </div>
     </footer>
   );
 
   const renderThemeModal = () => showThemeModal && (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" style={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(8px)' }} onClick={() => setShowThemeModal(false)}>
-      <div className="w-full sm:max-w-sm sm:rounded-3xl rounded-t-3xl p-6 animate-slide-up-modal" style={{ background: 'rgba(28,28,30,0.95)', backdropFilter: 'blur(20px)', border: '1px solid rgba(255,255,255,0.08)' }} onClick={e => e.stopPropagation()}>
-        <div className="w-10 h-1 rounded-full bg-white/20 mx-auto mb-6 sm:hidden" />
-        <div className="flex justify-between items-center mb-6">
-          <h3 className="text-[18px] font-bold text-white">Theme</h3>
-          <button onClick={() => setShowThemeModal(false)} className="w-8 h-8 rounded-full bg-white/[0.06] flex items-center justify-center text-[#8E8E93] active:scale-90 transition-transform">
+    <div className="modal-overlay" onClick={() => setShowThemeModal(false)}>
+      <div className="modal-sheet" onClick={e => e.stopPropagation()}>
+        <div className="modal-handle" />
+        <div className="modal-header">
+          <h3 className="modal-title">Theme</h3>
+          <button onClick={() => setShowThemeModal(false)} className="modal-close">
             <X size={18} />
           </button>
         </div>
-        <div className="space-y-3">
+        <div className="modal-body">
           {themes.map(theme => (
             <button key={theme.id} onClick={() => { applyTheme(theme.id); setShowThemeModal(false); }}
-              className={`w-full flex items-center gap-4 px-4 py-4 rounded-2xl transition-all duration-200 active:scale-[0.98] ${currentTheme === theme.id ? 'bg-emerald-500/10 ring-1 ring-emerald-500/20' : 'hover:bg-white/[0.04]'}`}
-              style={{ background: currentTheme === theme.id ? undefined : 'rgba(255,255,255,0.02)', border: currentTheme === theme.id ? undefined : '1px solid rgba(255,255,255,0.04)' }}>
-              <div className="w-12 h-12 rounded-2xl flex items-center justify-center" style={{ background: theme.color, color: theme.textColor, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.1)' }}>
-                {React.cloneElement(theme.icon, { size: 22 })}
+              className={`theme-option ${currentTheme === theme.id ? 'theme-option-active' : ''}`}
+            >
+              <div className="theme-preview" style={{ background: theme.preview.bg, borderColor: theme.preview.accent }}>
+                <div className="theme-preview-accent" style={{ background: theme.preview.accent }} />
+                <div className="theme-preview-line" style={{ background: theme.preview.text, opacity: 0.3 }} />
+                <div className="theme-preview-line theme-preview-line-short" style={{ background: theme.preview.text, opacity: 0.2 }} />
               </div>
-              <span className="text-[15px] text-white flex-1 text-left font-medium">{theme.name}</span>
+              <div className="theme-option-content">
+                <span className="theme-option-name">{theme.name}</span>
+                <span className="theme-option-id">{theme.id}</span>
+              </div>
               {currentTheme === theme.id && (
-                <div className="w-6 h-6 rounded-full bg-emerald-500 flex items-center justify-center">
-                  <Check size={14} className="text-white" />
+                <div className="theme-option-check">
+                  <Check size={14} />
                 </div>
               )}
             </button>
@@ -1173,11 +1134,10 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderToast = () => toast && (
-    <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 animate-toast-in">
-      <div className={`px-6 py-3 rounded-2xl text-[14px] font-medium flex items-center gap-2 ${toast.type === 'error' ? 'bg-red-500 text-white' : 'bg-white/[0.1] text-white border border-white/[0.1]'}`}
-        style={{ backdropFilter: 'blur(20px)', boxShadow: '0 12px 40px rgba(0,0,0,0.4)' }}>
-        {toast.type !== 'error' && <Check size={16} className="text-emerald-400" />}
-        {toast.message}
+    <div className="toast-container">
+      <div className={`toast toast-${toast.type}`}>
+        {toast.type !== 'error' && <Check size={16} className="toast-icon" />}
+        <span>{toast.message}</span>
       </div>
     </div>
   );
@@ -1185,8 +1145,8 @@ const SettingsAndPrivacy = () => {
   // ─── LOADING ───
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen" style={{ background: '#09090b' }}>
-        <div className="w-8 h-8 border-2 border-[#10b981] border-t-transparent rounded-full animate-spin" style={{ boxShadow: '0 0 20px rgba(16,185,129,0.3)' }} />
+      <div className="loading-screen">
+        <div className="loading-spinner" />
       </div>
     );
   }
@@ -1196,21 +1156,21 @@ const SettingsAndPrivacy = () => {
     const meta = subTabMeta[activeSubTab] || {};
     const parent = mainTabs.find(t => t.id === activeTab);
     return (
-      <div className={`flex flex-col min-h-screen ${getTransitionClass()}`} style={{ background: '#09090b', color: '#fff' }}>
+      <div className={`settings-page ${getTransitionClass()}`}>
         {renderHeader(
           <>
-            <button onClick={goBack} className="w-10 h-10 rounded-xl bg-white/[0.05] flex items-center justify-center active:scale-90 transition-transform">
-              <ArrowLeft size={20} className="text-white" />
+            <button onClick={goBack} className="settings-back-btn">
+              <ArrowLeft size={20} />
             </button>
-            <div className="flex items-center gap-2 min-w-0">
-              {parent && <span className="text-[12px] text-[#48484A] hidden sm:inline font-medium">{parent.label}</span>}
-              {parent && <ChevronRight size={12} className="text-[#48484A] hidden sm:inline" />}
-              <span className="text-[16px] font-semibold text-white truncate">{meta.label || activeSubTab}</span>
+            <div className="settings-breadcrumb">
+              {parent && <span className="settings-breadcrumb-parent">{parent.label}</span>}
+              {parent && <ChevronRight size={12} className="settings-breadcrumb-sep" />}
+              <span className="settings-breadcrumb-current">{meta.label || activeSubTab}</span>
             </div>
           </>
         )}
-        <main className="flex-1 overflow-y-auto px-4 pb-4">
-          <div className="max-w-xl mx-auto">
+        <main className="settings-main">
+          <div className="settings-container">
             {!apiReady && <OfflineBanner />}
             {searchQuery ? renderSearchResults() : renderSubTabContent()}
           </div>
@@ -1225,17 +1185,17 @@ const SettingsAndPrivacy = () => {
   if (activeTab) {
     const tab = mainTabs.find(t => t.id === activeTab);
     return (
-      <div className={`flex flex-col min-h-screen ${getTransitionClass()}`} style={{ background: '#09090b', color: '#fff' }}>
+      <div className={`settings-page ${getTransitionClass()}`}>
         {renderHeader(
           <>
-            <button onClick={goBack} className="w-10 h-10 rounded-xl bg-white/[0.05] flex items-center justify-center active:scale-90 transition-transform">
-              <ArrowLeft size={20} className="text-white" />
+            <button onClick={goBack} className="settings-back-btn">
+              <ArrowLeft size={20} />
             </button>
-            <span className="text-[18px] font-bold text-white">{tab.label}</span>
+            <span className="settings-page-title">{tab.label}</span>
           </>
         )}
-        <main className="flex-1 overflow-y-auto px-4 pb-4">
-          <div className="max-w-xl mx-auto">
+        <main className="settings-main">
+          <div className="settings-container">
             {!apiReady && <OfflineBanner />}
             {searchQuery ? renderSearchResults() : renderTabContent()}
           </div>
@@ -1248,65 +1208,62 @@ const SettingsAndPrivacy = () => {
 
   // ─── LEVEL 1: MAIN ───
   return (
-    <div className={`flex flex-col min-h-screen ${getTransitionClass()}`} style={{ background: '#09090b', color: '#fff' }}>
-      <header className="sticky top-0 z-30 px-4 py-4" style={{ background: 'rgba(9,9,11,0.8)', backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-        <div className="flex items-center justify-between max-w-xl mx-auto">
-          <div className="flex items-center gap-3">
-            <button onClick={goBack} className="w-10 h-10 rounded-xl bg-white/[0.05] flex items-center justify-center active:scale-90 transition-transform">
-              <ArrowLeft size={20} className="text-white" />
+    <div className={`settings-page ${getTransitionClass()}`}>
+      <header className="settings-header">
+        <div className="settings-header-inner settings-header-main">
+          <div className="settings-header-left">
+            <button onClick={goBack} className="settings-back-btn">
+              <ArrowLeft size={20} />
             </button>
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#10b981] to-[#8b5cf6] flex items-center justify-center flex-shrink-0 shadow-lg shadow-emerald-500/20">
-              <span className="text-white font-black text-lg">M</span>
-            </div>
-            <span className="text-[20px] font-bold tracking-tight">Settings</span>
+            <div className="settings-logo">
+              <div className="settings-logo-icon">
+                <span>M</span>
+              </div>
+              <span className="settings-logo-text">Settings</span>
           </div>
-          <div className="relative w-full max-w-[200px] ml-4">
+          </div>
+          <div className="settings-header-search">
             <input type="text" placeholder="Search..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-              className="w-full rounded-2xl px-4 py-2.5 text-[13px] text-white placeholder-[#48484A] focus:outline-none transition-all duration-200"
-              style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.06)' }} />
-            <SearchIcon size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#48484A] pointer-events-none" />
-            {searchQuery && <button onClick={() => setSearchQuery('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#48484A] active:scale-90 transition-transform"><X size={16} /></button>}
+              className="settings-search-input" />
+            <SearchIcon size={16} className="settings-search-icon" />
+            {searchQuery && <button onClick={() => setSearchQuery('')} className="settings-search-clear"><X size={16} /></button>}
           </div>
         </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto px-4 pb-4">
-        <div className="max-w-xl mx-auto">
+      <main className="settings-main">
+        <div className="settings-container">
           {searchQuery ? renderSearchResults() : (
             <>
               {!apiReady && <OfflineBanner />}
               
               {userSettings.isCreator && (
                 <GlassCard className="mb-6" glow>
-                  <button onClick={() => window.location.href = '/creatordashboard'} className="w-full px-5 py-4 flex items-center gap-4 hover:bg-white/[0.03] active:bg-white/[0.05] transition-colors">
-                    <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center flex-shrink-0 shadow-lg shadow-amber-500/20">
-                      <LayoutDashboard size={20} className="text-white" />
+                  <button onClick={() => window.location.href = '/creatordashboard'} className="settings-full-btn settings-full-btn-featured">
+                    <div className="settings-row-icon settings-row-icon-featured"><LayoutDashboard size={20} /></div>
+                    <div className="settings-full-btn-content">
+                      <span className="settings-full-btn-text">Creator Dashboard</span>
+                      <span className="settings-full-btn-sub">Analytics, payouts & tools</span>
                     </div>
-                    <div className="flex-1 text-left">
-                      <div className="text-[15px] font-semibold text-white">Creator Dashboard</div>
-                      <div className="text-[13px] text-[#636366]">Analytics, payouts & tools</div>
-                    </div>
-                    <ChevronRight size={18} className="text-[#48484A]" />
+                    <ChevronRight size={18} className="settings-row-chevron" />
                   </button>
                 </GlassCard>
               )}
               
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
-                {mainTabs.map((tab, i) => (
-                  <button key={tab.id} onClick={() => navigateTo(tab.id)}
-                    className="flex flex-col items-center gap-3 p-5 rounded-3xl active:scale-[0.96] transition-all duration-200 group"
-                    style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.04)' }}>
-                    <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${tab.gradient} flex items-center justify-center flex-shrink-0 shadow-lg transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3`}>
+              <div className="settings-tabs-grid">
+                {mainTabs.map((tab) => (
+                  <button key={tab.id} onClick={() => navigateTo(tab.id)} className="settings-tab-card">
+                    <div className={`settings-tab-icon bg-gradient-to-br ${tab.gradient}`}>
                       {React.cloneElement(tab.icon, { size: 22, className: 'text-white' })}
                     </div>
-                    <span className="text-[13px] font-semibold text-white/80 group-hover:text-white transition-colors">{tab.label}</span>
+                    <span className="settings-tab-label">{tab.label}</span>
                   </button>
                 ))}
               </div>
               
               <SectionLabel>Quick Actions</SectionLabel>
               <GlassCard>
-                <Row icon={<Palette size={20} />} label="Theme" subLabel={themes.find(t => t.id === currentTheme)?.name || 'Dark'} onClick={() => setShowThemeModal(true)} />
+                <Row icon={<Palette size={20} />} label="Theme" subLabel={themes.find(t => t.id === currentTheme)?.name || 'Midnight'} onClick={() => setShowThemeModal(true)} />
                 <Divider />
                 <Row icon={<Lock size={20} />} label="Password" subLabel="Keep your account secure" onClick={() => navigateTo('account', 'password')} />
                 {userSettings.subscription.plan === 'Free' && (<><Divider /><Row icon={<Zap size={20} />} label="Upgrade to Premium" subLabel="Unlock all features" onClick={() => window.location.href = '/prem'} /></>)}
@@ -1316,93 +1273,1937 @@ const SettingsAndPrivacy = () => {
         </div>
       </main>
 
-      <footer className="sticky bottom-0 z-30 mt-4" style={{ background: 'rgba(9,9,11,0.8)', backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)', borderTop: '1px solid rgba(255,255,255,0.04)' }}>
-        <div className="max-w-xl mx-auto flex items-center justify-between px-5 py-4">
-          <button onClick={handleLogout} className="flex items-center gap-2.5 text-red-400 active:opacity-60 transition-all duration-200 py-2 px-4 rounded-2xl hover:bg-red-500/10">
-            <LogOut size={18} /><span className="text-[14px] font-medium">Log Out</span>
+      <footer className="settings-footer">
+        <div className="settings-footer-inner">
+          <button onClick={handleLogout} className="settings-logout-btn">
+            <LogOut size={18} />
+            <span>Log Out</span>
           </button>
-          <span className="text-[11px] text-[#48484A] font-medium">v1.0.0 · © {new Date().getFullYear()}</span>
+          <span className="settings-version">v1.0.0 · © {new Date().getFullYear()}</span>
         </div>
       </footer>
 
       {renderThemeModal()}{renderToast()}
 
       <style>{`
-        .setting-input {
-          width: 100%;
-          border-radius: 16px;
-          padding: 14px 18px;
-          font-size: 15px;
-          background: rgba(255,255,255,0.03);
-          border: 1px solid rgba(255,255,255,0.06);
-          color: white;
-          transition: all 0.2s ease;
-          outline: none;
-        }
-        .setting-input:focus {
-          border-color: rgba(16, 185, 129, 0.4);
-          box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.08);
-          background: rgba(255,255,255,0.04);
-        }
-        .setting-input::placeholder { color: #48484A; }
-        
-        select.setting-input {
-          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%2348484A' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");
-          background-repeat: no-repeat;
-          background-position: right 14px center;
-          padding-right: 40px;
-        }
-        
-        @keyframes slide-up-modal {
-          from { transform: translateY(100%); opacity: 0; }
-          to { transform: translateY(0); opacity: 1; }
-        }
-        .animate-slide-up-modal {
-          animation: slide-up-modal 0.35s cubic-bezier(0.32, 0.72, 0, 1) forwards;
-        }
-        
-        @keyframes toast-in {
-          from { transform: translate(-50%, 20px); opacity: 0; }
-          to { transform: translate(-50%, 0); opacity: 1; }
-        }
-        .animate-toast-in {
-          animation: toast-in 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-        }
-        
-        @keyframes slide-out-right {
-          from { transform: translateX(0); opacity: 1; }
-          to { transform: translateX(30px); opacity: 0; }
-        }
-        .animate-slide-out-right {
-          animation: slide-out-right 0.15s ease-in forwards;
-        }
-        
-        @keyframes slide-in-right {
-          from { transform: translateX(30px); opacity: 0; }
-          to { transform: translateX(0); opacity: 1; }
-        }
-        .animate-slide-in-right {
-          animation: slide-in-right 0.25s cubic-bezier(0.32, 0.72, 0, 1) forwards;
-        }
-        
-        @keyframes slide-out-left {
-          from { transform: translateX(0); opacity: 1; }
-          to { transform: translateX(-30px); opacity: 0; }
-        }
-        .animate-slide-out-left {
-          animation: slide-out-left 0.15s ease-in forwards;
-        }
-        
-        @keyframes slide-in-left {
-          from { transform: translateX(-30px); opacity: 0; }
-          to { transform: translateX(0); opacity: 1; }
-        }
-        .animate-slide-in-left {
-          animation: slide-in-left 0.25s cubic-bezier(0.32, 0.72, 0, 1) forwards;
-        }
-        
-        ::-webkit-scrollbar { width: 0; height: 0; }
-        * { scrollbar-width: none; }
+/* =========================================
+       MINTZA SETTINGS - THEME SYSTEM (SITE-WIDE)
+       ========================================= */
+:root,
+[data-theme="dark"] {
+  --bg-primary: #0a0a0f;
+  --bg-secondary: #12121a;
+  --bg-tertiary: #1a1a25;
+  --bg-hover: #222230;
+  --bg-element: #16161f;
+  --bg-glass: rgba(18, 18, 26, 0.8);
+  
+  --text-primary: #f0f0f5;
+  --text-secondary: #9898a8;
+  --text-muted: #68687a;
+  --text-dim: #48485a;
+  
+  --accent: #10b981;
+  --accent-hover: #059669;
+  --accent-light: #34d399;
+  --accent-glow: rgba(16, 185, 129, 0.2);
+  --accent-gradient: linear-gradient(135deg, #10b981 0%, #34d399 100%);
+  
+  --danger: #ef4444;
+  --danger-bg: rgba(239, 68, 68, 0.08);
+  --danger-border: rgba(239, 68, 68, 0.15);
+  --warning: #f59e0b;
+  --warning-bg: rgba(245, 158, 11, 0.08);
+  --warning-border: rgba(245, 158, 11, 0.12);
+  --success: #22c55e;
+  --info: #3b82f6;
+  
+  --border: rgba(255, 255, 255, 0.06);
+  --border-hover: rgba(255, 255, 255, 0.1);
+  --border-focus: rgba(16, 185, 129, 0.4);
+  
+  --premium-from: #f59e0b;
+  --premium-to: #f97316;
+  --premium-glow: rgba(245, 158, 11, 0.2);
+}
+
+[data-theme="ocean"] {
+  --bg-primary: #0a1628;
+  --bg-secondary: #0f1f38;
+  --bg-tertiary: #162a48;
+  --bg-hover: #1e3558;
+  --bg-element: #12203a;
+  --bg-glass: rgba(15, 31, 56, 0.8);
+  
+  --text-primary: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --text-dim: #475569;
+  
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-light: #60a5fa;
+  --accent-glow: rgba(59, 130, 246, 0.2);
+  --accent-gradient: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+  
+  --border: rgba(59, 130, 246, 0.1);
+  --border-hover: rgba(59, 130, 246, 0.15);
+  --border-focus: rgba(59, 130, 246, 0.5);
+}
+
+[data-theme="purple"] {
+  --bg-primary: #0f0520;
+  --bg-secondary: #180a30;
+  --bg-tertiary: #221040;
+  --bg-hover: #2c1555;
+  --bg-element: #1a0c35;
+  --bg-glass: rgba(24, 10, 48, 0.8);
+  
+  --text-primary: #f3e8ff;
+  --text-secondary: #c4b5fd;
+  --text-muted: #8b5cf6;
+  --text-dim: #6d28d9;
+  
+  --accent: #a855f7;
+  --accent-hover: #9333ea;
+  --accent-light: #c084fc;
+  --accent-glow: rgba(168, 85, 247, 0.2);
+  --accent-gradient: linear-gradient(135deg, #a855f7 0%, #ec4899 100%);
+  
+  --border: rgba(168, 85, 247, 0.1);
+  --border-hover: rgba(168, 85, 247, 0.15);
+  --border-focus: rgba(168, 85, 247, 0.5);
+}
+
+[data-theme="sunset"] {
+  --bg-primary: #1a0a0a;
+  --bg-secondary: #251212;
+  --bg-tertiary: #301a1a;
+  --bg-hover: #3d2222;
+  --bg-element: #221414;
+  --bg-glass: rgba(37, 18, 18, 0.8);
+  
+  --text-primary: #fef3c7;
+  --text-secondary: #fdba74;
+  --text-muted: #c2410c;
+  --text-dim: #9a3412;
+  
+  --accent: #f97316;
+  --accent-hover: #ea580c;
+  --accent-light: #fb923c;
+  --accent-glow: rgba(249, 115, 22, 0.2);
+  --accent-gradient: linear-gradient(135deg, #f97316 0%, #ef4444 100%);
+  
+  --border: rgba(249, 115, 22, 0.1);
+  --border-hover: rgba(249, 115, 22, 0.15);
+  --border-focus: rgba(249, 115, 22, 0.5);
+}
+
+[data-theme="light"] {
+  --bg-primary: #f8fafc;
+  --bg-secondary: #ffffff;
+  --bg-tertiary: #f1f5f9;
+  --bg-hover: #e2e8f0;
+  --bg-element: #ffffff;
+  --bg-glass: rgba(255, 255, 255, 0.85);
+  
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #94a3b8;
+  --text-dim: #cbd5e1;
+  
+  --accent: #0ea5e9;
+  --accent-hover: #0284c7;
+  --accent-light: #38bdf8;
+  --accent-glow: rgba(14, 165, 233, 0.15);
+  --accent-gradient: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
+  
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.06);
+  --danger-border: rgba(220, 38, 38, 0.15);
+  --warning: #d97706;
+  --warning-bg: rgba(217, 119, 6, 0.06);
+  --warning-border: rgba(217, 119, 6, 0.12);
+  
+  --border: rgba(0, 0, 0, 0.08);
+  --border-hover: rgba(0, 0, 0, 0.12);
+  --border-focus: rgba(14, 165, 233, 0.4);
+  
+  --premium-from: #d97706;
+  --premium-to: #ea580c;
+  --premium-glow: rgba(217, 119, 6, 0.15);
+}
+
+/* =========================================
+       SETTINGS COMPONENT STYLES
+       ========================================= */
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.settings-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  padding: 12px 16px;
+  background: var(--bg-glass);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-header-inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.settings-header-main {
+  justify-content: space-between;
+}
+
+.settings-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.settings-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.settings-logo-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--accent-gradient);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 16px var(--accent-glow);
+}
+
+.settings-logo-icon span {
+  color: white;
+  font-weight: 900;
+  font-size: 18px;
+}
+
+.settings-logo-text {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.settings-header-search {
+  position: relative;
+  width: 100%;
+  max-width: 220px;
+}
+
+.settings-search-input {
+  width: 100%;
+  padding: 10px 40px 10px 16px;
+  border-radius: 14px;
+  font-size: 14px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  outline: none;
+  transition: all 0.2s;
+}
+
+.settings-search-input:focus {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+.settings-search-input::placeholder {
+  color: var(--text-dim);
+}
+
+.settings-search-icon {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-dim);
+  pointer-events: none;
+}
+
+.settings-search-clear {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  padding: 2px;
+  border-radius: 50%;
+  display: flex;
+  transition: all 0.15s;
+}
+
+.settings-search-clear:active {
+  transform: translateY(-50%) scale(0.9);
+}
+
+.settings-back-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-primary);
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+
+.settings-back-btn:active {
+  transform: scale(0.92);
+}
+
+.settings-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.settings-breadcrumb-parent {
+  font-size: 12px;
+  color: var(--text-muted);
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .settings-breadcrumb-parent {
+    display: inline;
+  }
+}
+
+.settings-breadcrumb-sep {
+  color: var(--text-dim);
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .settings-breadcrumb-sep {
+    display: inline;
+  }
+}
+
+.settings-breadcrumb-current {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.settings-page-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.settings-main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  padding-bottom: 100px;
+}
+
+.settings-container {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.settings-content-spacing {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.settings-footer {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  background: var(--bg-glass);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-top: 1px solid var(--border);
+}
+
+.settings-footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.settings-logout-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-radius: 14px;
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 500;
+  transition: all 0.2s;
+}
+
+.settings-logout-btn:hover {
+  background: var(--danger-bg);
+}
+
+.settings-logout-btn:active {
+  transform: scale(0.96);
+}
+
+.settings-version {
+  font-size: 11px;
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+.settings-footer-text {
+  text-align: center;
+  padding: 24px 0 8px;
+}
+
+.settings-footer-text p {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+/* Glass Card */
+.glass-card {
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  transition: all 0.25s;
+}
+
+.glass-card-hover:hover {
+  border-color: var(--border-hover);
+}
+
+.glass-card-hover:active {
+  transform: scale(0.995);
+}
+
+.glass-card-glow {
+  box-shadow: 0 4px 30px var(--accent-glow), 0 0 0 1px var(--border);
+}
+
+/* Row */
+.settings-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  transition: background 0.15s;
+  text-align: left;
+}
+
+.settings-row:hover {
+  background: var(--bg-hover);
+}
+
+.settings-row:active {
+  background: var(--bg-tertiary);
+}
+
+.settings-row-danger:hover {
+  background: var(--danger-bg);
+}
+
+.settings-row-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  flex: 1;
+}
+
+.settings-row-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--bg-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: all 0.15s;
+}
+
+.settings-row-icon-danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.settings-row-icon-featured {
+  background: linear-gradient(135deg, var(--premium-from), var(--premium-to));
+  color: black;
+}
+
+.settings-row-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.settings-row-label {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.settings-row-label-danger {
+  color: var(--danger);
+}
+
+.settings-row-sublabel {
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.3;
+  margin-top: 2px;
+}
+
+.settings-row-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: 12px;
+}
+
+.settings-row-chevron {
+  color: var(--text-dim);
+  transition: transform 0.15s;
+}
+
+.settings-row:hover .settings-row-chevron {
+  transform: translateX(2px);
+}
+
+.settings-divider {
+  height: 1px;
+  margin: 0 20px;
+  background: linear-gradient(to right, transparent, var(--border), transparent);
+}
+
+.settings-section-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding-left: 4px;
+  margin-bottom: 8px;
+}
+
+.section-label-danger {
+  color: var(--danger);
+  opacity: 0.5;
+}
+
+/* Toggle */
+.toggle-switch {
+  position: relative;
+  width: 52px;
+  height: 32px;
+  border-radius: 16px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  cursor: pointer;
+}
+
+.toggle-switch[data-active="true"] {
+  background: var(--accent-gradient);
+  border-color: transparent;
+  box-shadow: 0 0 20px var(--accent-glow);
+}
+
+.toggle-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.toggle-switch[data-active="true"] .toggle-knob {
+  transform: translateX(20px);
+}
+
+.toggle-switch:active {
+  transform: scale(0.95);
+}
+
+/* Input */
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-field-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.settings-input {
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 16px;
+  font-size: 15px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  outline: none;
+  transition: all 0.2s;
+}
+
+.settings-input:focus {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 4px var(--accent-glow);
+  background: var(--bg-hover);
+}
+
+.settings-input::placeholder {
+  color: var(--text-dim);
+}
+
+.settings-input-flex {
+  flex: 1;
+}
+
+.settings-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%2368687a' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  padding-right: 40px;
+  cursor: pointer;
+}
+
+.settings-textarea {
+  resize: none;
+  min-height: 100px;
+}
+
+.settings-fields-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Buttons */
+.settings-btn {
+  width: 100%;
+  padding: 16px 24px;
+  border-radius: 16px;
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: all 0.2s;
+  cursor: pointer;
+  border: none;
+  outline: none;
+}
+
+.settings-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.settings-btn:disabled:active {
+  transform: none;
+}
+
+.settings-btn-icon {
+  flex-shrink: 0;
+}
+
+.settings-btn-primary {
+  background: var(--accent-gradient);
+  color: white;
+  box-shadow: 0 8px 24px var(--accent-glow);
+}
+
+.settings-btn-primary:hover {
+  box-shadow: 0 12px 32px var(--accent-glow);
+  filter: brightness(1.05);
+}
+
+.settings-btn-primary:active {
+  transform: scale(0.98);
+}
+
+.settings-btn-danger {
+  background: linear-gradient(135deg, var(--danger), #f97171);
+  color: white;
+  box-shadow: 0 8px 24px rgba(239, 68, 68, 0.2);
+}
+
+.settings-btn-danger:active {
+  transform: scale(0.98);
+}
+
+.settings-btn-ghost {
+  background: var(--bg-tertiary);
+  color: var(--accent);
+  border: 1px solid var(--border);
+}
+
+.settings-btn-ghost:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-hover);
+}
+
+.settings-btn-ghost:active {
+  transform: scale(0.98);
+}
+
+.settings-btn-premium {
+  background: linear-gradient(135deg, var(--premium-from), var(--premium-to));
+  color: black;
+  font-weight: 700;
+  box-shadow: 0 8px 24px var(--premium-glow);
+}
+
+.settings-btn-premium:hover {
+  filter: brightness(1.1);
+  box-shadow: 0 12px 32px var(--premium-glow);
+}
+
+.settings-btn-premium:active {
+  transform: scale(0.98);
+}
+
+.settings-full-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  transition: background 0.15s;
+  text-align: left;
+}
+
+.settings-full-btn:hover {
+  background: var(--bg-hover);
+}
+
+.settings-full-btn:active {
+  background: var(--bg-tertiary);
+}
+
+.settings-full-btn-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-full-btn-text {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.settings-full-btn-sub {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.settings-icon-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.15s;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.settings-icon-btn:active {
+  transform: scale(0.92);
+}
+
+.settings-icon-btn-accent {
+  background: var(--accent-gradient);
+  border: none;
+  color: white;
+  box-shadow: 0 4px 16px var(--accent-glow);
+}
+
+.settings-action-btn {
+  padding: 8px 18px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-glow);
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+
+.settings-action-btn:active {
+  transform: scale(0.95);
+}
+
+.settings-link-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  transition: opacity 0.15s;
+}
+
+.settings-link-btn:active {
+  opacity: 0.6;
+}
+
+.settings-inline-link {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.settings-danger-link {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--danger);
+  transition: opacity 0.15s;
+}
+
+.settings-danger-link:active {
+  opacity: 0.6;
+}
+
+.settings-subtext {
+  font-size: 13px;
+  color: var(--text-muted);
+  padding-left: 4px;
+}
+
+.settings-result-count {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding-left: 4px;
+  font-weight: 500;
+}
+
+.settings-row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Profile */
+.profile-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.profile-avatar-wrapper {
+  position: relative;
+}
+
+.profile-avatar {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--accent-gradient);
+  padding: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile-avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid var(--bg-primary);
+}
+
+.profile-avatar-text {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--bg-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.profile-avatar-edit {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  box-shadow: 0 4px 12px var(--accent-glow);
+  transition: transform 0.15s;
+}
+
+.profile-avatar-edit:active {
+  transform: scale(0.9);
+}
+
+.profile-info {
+  text-align: center;
+}
+
+.profile-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+}
+
+.profile-name {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.profile-verified {
+  color: var(--accent);
+}
+
+.profile-email {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* Manage Account */
+.manage-account-card {
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.manage-account-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: var(--accent-gradient);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 20px;
+  color: white;
+  flex-shrink: 0;
+}
+
+.manage-account-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.manage-account-name {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.manage-account-email {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.manage-account-badge {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: var(--accent-glow);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+/* Session */
+.session-item {
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.session-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.session-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--bg-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.session-info {
+  min-width: 0;
+}
+
+.session-name {
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.session-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.session-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: var(--accent-glow);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.session-revoke-btn {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--danger);
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: var(--danger-bg);
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+
+.session-revoke-btn:active {
+  transform: scale(0.95);
+  opacity: 0.8;
+}
+
+/* Password Requirements */
+.password-requirements {
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.password-req {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--text-dim);
+  transition: color 0.2s;
+}
+
+.password-req-met {
+  color: var(--accent);
+}
+
+.password-req-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--bg-hover);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.password-req-met .password-req-dot {
+  background: var(--accent-glow);
+}
+
+/* Subscription */
+.subscription-hero {
+  padding: 24px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.subscription-hero-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--premium-from), var(--premium-to));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: black;
+  flex-shrink: 0;
+  box-shadow: 0 8px 24px var(--premium-glow);
+}
+
+.subscription-hero-info {
+  flex: 1;
+}
+
+.subscription-hero-title {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.subscription-hero-date {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.subscription-hero-badge {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.plans-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.plan-card {
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  transition: all 0.2s;
+}
+
+.plan-card:hover {
+  border-color: var(--border-hover);
+}
+
+.plan-card-popular {
+  border-color: var(--premium-from);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.05), rgba(249, 115, 22, 0.02));
+}
+
+.plan-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.plan-name {
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.plan-price-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.plan-popular-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--premium-from), var(--premium-to));
+  color: black;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.plan-price {
+  font-weight: 700;
+  color: var(--premium-from);
+}
+
+.plan-features {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.plan-feature {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.plan-feature-check {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+/* Danger Zone */
+.danger-zone {
+  padding: 28px;
+  border-radius: 22px;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+}
+
+.danger-zone-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.danger-zone-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: var(--danger-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--danger);
+}
+
+.danger-zone-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--danger);
+}
+
+.danger-zone-desc {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin-bottom: 20px;
+}
+
+.danger-zone-list {
+  list-style: none;
+  margin-bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.danger-zone-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.danger-zone-item-icon {
+  color: var(--danger);
+  flex-shrink: 0;
+}
+
+/* Blocked */
+.blocked-item {
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.blocked-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.blocked-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #a855f7, #ec4899);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 14px;
+  color: white;
+  flex-shrink: 0;
+}
+
+.blocked-info {
+  min-width: 0;
+}
+
+.blocked-name {
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.blocked-date {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Hidden Words */
+.hidden-word-input-row {
+  display: flex;
+  gap: 12px;
+}
+
+.hidden-words-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hidden-word-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  font-size: 13px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  transition: all 0.15s;
+}
+
+.hidden-word-chip:hover {
+  border-color: var(--border-hover);
+}
+
+.hidden-word-chip-remove {
+  color: var(--text-muted);
+  padding: 2px;
+  border-radius: 50%;
+  display: flex;
+  transition: all 0.15s;
+}
+
+.hidden-word-chip-remove:hover {
+  color: var(--danger);
+}
+
+.hidden-word-chip-remove:active {
+  transform: scale(0.9);
+}
+
+/* Data Download */
+.data-download-card {
+  padding: 24px;
+}
+
+.data-download-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.data-download-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: var(--accent-glow);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+}
+
+.data-download-title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.data-download-subtitle {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.data-download-list {
+  list-style: none;
+  margin-bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.data-download-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.data-download-check {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+/* Contact Info */
+.contact-info-item {
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.contact-info-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--bg-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+.contact-info-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.contact-info-value {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Banners */
+.offline-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+}
+
+.offline-banner-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--warning);
+  flex-shrink: 0;
+}
+
+.offline-banner-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--warning);
+}
+
+.offline-banner-subtitle {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.warning-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+}
+
+.warning-banner-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--warning);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.warning-banner-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--warning);
+}
+
+.warning-banner-sub {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.info-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+}
+
+.info-banner-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: rgba(59, 130, 246, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--info);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.info-banner-text {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* Empty State */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 24px;
+}
+
+.empty-state-icon {
+  width: 80px;
+  height: 80px;
+  border-radius: 24px;
+  background: var(--bg-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
+  margin-bottom: 20px;
+}
+
+.empty-state-title {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.empty-state-subtitle {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+/* Tabs Grid */
+.settings-tabs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+@media (min-width: 640px) {
+  .settings-tabs-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.settings-tab-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 24px 16px;
+  border-radius: 22px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  transition: all 0.2s;
+}
+
+.settings-tab-card:hover {
+  border-color: var(--border-hover);
+  transform: translateY(-2px);
+}
+
+.settings-tab-card:active {
+  transform: scale(0.96);
+}
+
+.settings-tab-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+  transition: transform 0.2s;
+}
+
+.settings-tab-card:hover .settings-tab-icon {
+  transform: scale(1.1) rotate(3deg);
+}
+
+.settings-tab-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* Modal */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+@media (min-width: 640px) {
+  .modal-overlay {
+    align-items: center;
+  }
+}
+
+.modal-sheet {
+  width: 100%;
+  max-width: 420px;
+  max-height: 85vh;
+  border-radius: 28px 28px 0 0;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  overflow-y: auto;
+  animation: modal-slide-up 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@media (min-width: 640px) {
+  .modal-sheet {
+    border-radius: 28px;
+  }
+}
+
+.modal-handle {
+  width: 36px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--text-dim);
+  margin: 12px auto;
+}
+
+@media (min-width: 640px) {
+  .modal-handle {
+    display: none;
+  }
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 24px 20px;
+}
+
+.modal-title {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.modal-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--bg-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  transition: all 0.15s;
+}
+
+.modal-close:active {
+  transform: scale(0.9);
+}
+
+.modal-body {
+  padding: 0 20px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--bg-tertiary);
+  border: 2px solid transparent;
+  transition: all 0.2s;
+}
+
+.theme-option:hover {
+  background: var(--bg-hover);
+}
+
+.theme-option:active {
+  transform: scale(0.98);
+}
+
+.theme-option-active {
+  border-color: var(--accent);
+  background: var(--accent-glow);
+}
+
+.theme-preview {
+  width: 52px;
+  height: 40px;
+  border-radius: 10px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex-shrink: 0;
+  border-width: 2px;
+  border-style: solid;
+}
+
+.theme-preview-accent {
+  width: 16px;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.theme-preview-line {
+  height: 3px;
+  border-radius: 2px;
+  flex: 1;
+}
+
+.theme-preview-line-short {
+  width: 60%;
+}
+
+.theme-option-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.theme-option-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.theme-option-id {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: capitalize;
+}
+
+.theme-option-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  flex-shrink: 0;
+}
+
+/* Toast */
+.toast-container {
+  position: fixed;
+  bottom: 100px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 200;
+  animation: toast-in 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 24px;
+  border-radius: 16px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+}
+
+.toast-success {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+}
+
+.toast-icon {
+  color: var(--accent);
+}
+
+.toast-error {
+  background: var(--danger);
+  color: white;
+}
+
+/* Loading */
+.loading-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background: var(--bg-primary);
+}
+
+.loading-spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--bg-tertiary);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+/* Page Transitions */
+.page-exit-right { animation: page-exit-right 0.15s ease-in forwards; }
+.page-enter-right { animation: page-enter-right 0.25s cubic-bezier(0.32, 0.72, 0, 1) forwards; }
+.page-exit-left { animation: page-exit-left 0.15s ease-in forwards; }
+.page-enter-left { animation: page-enter-left 0.25s cubic-bezier(0.32, 0.72, 0, 1) forwards; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes modal-slide-up {
+  from { transform: translateY(100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes toast-in {
+  from { transform: translateY(20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes page-exit-right {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(30px); opacity: 0; }
+}
+@keyframes page-enter-right {
+  from { transform: translateX(30px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes page-exit-left {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(-30px); opacity: 0; }
+}
+@keyframes page-enter-left {
+  from { transform: translateX(-30px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+/* Scrollbar */
+.settings-main::-webkit-scrollbar { width: 0; height: 0; }
+.settings-main { scrollbar-width: none; }
+.modal-sheet::-webkit-scrollbar { width: 0; height: 0; }
+.modal-sheet { scrollbar-width: none; }
+
+/* Safe area */
+@media (max-width: 768px) {
+  .settings-footer-inner {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+}
       `}</style>
     </div>
   );
