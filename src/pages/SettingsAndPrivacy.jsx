@@ -4,15 +4,61 @@ import {
   User, Shield, Sun, Moon, Monitor, Palette, Check, X, ChevronRight,
   Lock, Bell, Download, Ban, History, Eye, Trash, EyeOff,
   AlertTriangle, LifeBuoy, BookOpen, MessageCircle, FileText, Globe,
-  ShieldAlert, Database, Cookie, Send, Copyright, FolderOpen, Users, Zap, LogOut, Smartphone,
+  ShieldAlert, Database, Cookie, Send, Copyright, Package, Users, Zap, LogOut, Smartphone,
   Video, Mail, QrCode, Search as SearchIcon, Hash, Filter, Megaphone,
-  Code, Briefcase, Newspaper, Package, Wrench,
+  Code, Briefcase, Newspaper, Package as Pkg,
   CheckCircle, Settings as SettingsIcon, ArrowLeft, ExternalLink, UserPlus, RefreshCw,
-  Plus, UserMinus, MessageSquare, Flag, Phone, AtSign, Globe2, ShieldCheck, Info,
-  ChevronDown, Image, LayoutDashboard
+  Plus, MessageSquare, Flag, AtSign, Globe2, ShieldCheck, Info,
+  LayoutDashboard, WifiOff
 } from 'lucide-react';
 
 import { BACKEND } from '../utils/api';
+
+// ─── Safe API helper — never throws, never crashes the UI ───
+const api = (() => {
+  const getToken = () => localStorage.getItem('token') || '';
+  const getBase = () => {
+    if (!BACKEND) return null;
+    try { return BACKEND.replace(/\/+$/, ''); } catch { return null; }
+  };
+  const headers = () => ({
+    headers: getToken() ? { Authorization: `Bearer ${getToken()}` } : {}
+  });
+
+  return {
+    get: async (path) => {
+      const base = getBase();
+      if (!base) return null;
+      try { return await axios.get(`${base}${path}`, headers()); }
+      catch { return null; }
+    },
+    post: async (path, data) => {
+      const base = getBase();
+      if (!base) return { error: true };
+      try { return await axios.post(`${base}${path}`, data, headers()); }
+      catch (e) { return { error: true, msg: e.response?.data?.message }; }
+    },
+    patch: async (path, data) => {
+      const base = getBase();
+      if (!base) return { error: true };
+      try { return await axios.patch(`${base}${path}`, data, headers()); }
+      catch (e) { return { error: true, msg: e.response?.data?.message }; }
+    },
+    delete: async (path) => {
+      const base = getBase();
+      if (!base) return { error: true };
+      try { return await axios.delete(`${base}${path}`, headers()); }
+      catch { return { error: true }; }
+    },
+    getBlob: async (path) => {
+      const base = getBase();
+      if (!base) return null;
+      try { return await axios.get(`${base}${path}`, { ...headers(), responseType: 'blob' }); }
+      catch { return null; }
+    },
+    isReady: () => !!getBase(),
+  };
+})();
 
 const SettingsAndPrivacy = () => {
   const [activeTab, setActiveTab] = useState(null);
@@ -22,6 +68,7 @@ const SettingsAndPrivacy = () => {
   const [currentTheme, setCurrentTheme] = useState('dark');
   const [showThemeModal, setShowThemeModal] = useState(false);
   const [toast, setToast] = useState(null);
+  const [apiReady, setApiReady] = useState(true);
 
   const [userSettings, setUserSettings] = useState({
     username: 'Guest',
@@ -53,9 +100,7 @@ const SettingsAndPrivacy = () => {
     loginActivity: []
   });
 
-  const [passwordForm, setPasswordForm] = useState({
-    currentPassword: '', newPassword: '', confirmPassword: ''
-  });
+  const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [feedbackForm, setFeedbackForm] = useState({ subject: '', message: '' });
   const [reportForm, setReportForm] = useState({ category: '', description: '', email: '' });
   const [contactForm, setContactForm] = useState({ name: '', email: '', subject: '', message: '' });
@@ -95,6 +140,11 @@ const SettingsAndPrivacy = () => {
   useEffect(() => {
     const savedTheme = localStorage.getItem('mintza-theme') || 'dark';
     applyTheme(savedTheme);
+    if (!api.isReady()) {
+      setApiReady(false);
+      setLoading(false);
+      return;
+    }
     fetchSettings();
   }, []);
 
@@ -122,178 +172,135 @@ const SettingsAndPrivacy = () => {
   };
 
   const fetchSettings = async () => {
-    try {
-      const res = await axios.get(`${BACKEND}/api/settings`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
-      if (res.data) setUserSettings(prev => ({ ...prev, ...res.data }));
-    } catch (e) { console.error(e); }
-    finally { setLoading(false); }
+    const res = await api.get('/api/settings');
+    if (res?.data) {
+      setUserSettings(prev => ({ ...prev, ...res.data }));
+      setApiReady(true);
+    } else {
+      setApiReady(false);
+    }
+    setLoading(false);
   };
 
   const updatePrivacy = async (key, value) => {
-    try {
-      await axios.patch(`${BACKEND}/api/settings/privacy`, { [key]: value }, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
+    const res = await api.patch('/api/settings/privacy', { [key]: value });
+    if (!res?.error) {
       setUserSettings(prev => ({ ...prev, privacy: { ...prev.privacy, [key]: value } }));
       showToast('Updated');
-    } catch { showToast('Failed to update', 'error'); }
+    } else showToast('Failed to update', 'error');
   };
 
   const updatePreferences = async (key, value) => {
-    try {
-      await axios.patch(`${BACKEND}/api/settings/preferences`, { [key]: value }, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
+    const res = await api.patch('/api/settings/preferences', { [key]: value });
+    if (!res?.error) {
       setUserSettings(prev => ({ ...prev, preferences: { ...prev.preferences, [key]: value } }));
       showToast('Updated');
-    } catch { showToast('Failed to update', 'error'); }
+    } else showToast('Failed to update', 'error');
   };
 
   const updateProfile = async (data) => {
-    try {
-      await axios.patch(`${BACKEND}/api/settings/profile`, data, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
+    const res = await api.patch('/api/settings/profile', data);
+    if (!res?.error) {
       setUserSettings(prev => ({ ...prev, ...data }));
       showToast('Profile saved');
-    } catch { showToast('Failed to save', 'error'); }
+    } else showToast('Failed to save', 'error');
   };
 
   const changePassword = async () => {
-    if (passwordForm.newPassword !== passwordForm.confirmPassword) { showToast('Passwords don\'t match', 'error'); return; }
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) { showToast("Passwords don't match", 'error'); return; }
     if (passwordForm.newPassword.length < 8) { showToast('Min 8 characters', 'error'); return; }
-    try {
-      await axios.post(`${BACKEND}/api/settings/change-password`, {
-        currentPassword: passwordForm.currentPassword, newPassword: passwordForm.newPassword
-      }, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
+    const res = await api.post('/api/settings/change-password', {
+      currentPassword: passwordForm.currentPassword, newPassword: passwordForm.newPassword
+    });
+    if (!res?.error) {
       showToast('Password changed');
       setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
-    } catch (e) { showToast(e.response?.data?.message || 'Failed', 'error'); }
+    } else showToast(res?.msg || 'Failed', 'error');
   };
 
   const downloadData = async () => {
-    try {
-      showToast('Preparing data...');
-      const res = await axios.get(`${BACKEND}/api/settings/download-data`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }, responseType: 'blob'
-      });
+    showToast('Preparing data...');
+    const res = await api.getBlob('/api/settings/download-data');
+    if (res) {
       const url = window.URL.createObjectURL(new Blob([res.data]));
       const a = document.createElement('a'); a.href = url; a.download = 'mintza-data.zip';
       document.body.appendChild(a); a.click(); a.remove();
       showToast('Download started');
-    } catch { showToast('Failed to download', 'error'); }
+    } else showToast('Failed to download', 'error');
   };
 
   const fetchLoginActivity = async () => {
-    try {
-      const res = await axios.get(`${BACKEND}/api/settings/login-activity`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
-      setUserSettings(prev => ({ ...prev, loginActivity: res.data.sessions || [] }));
-    } catch (e) { console.error(e); }
+    const res = await api.get('/api/settings/login-activity');
+    if (res?.data) setUserSettings(prev => ({ ...prev, loginActivity: res.data.sessions || [] }));
   };
 
   const revokeSession = async (id) => {
-    try {
-      await axios.delete(`${BACKEND}/api/settings/login-activity/${id}`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
+    const res = await api.delete(`/api/settings/login-activity/${id}`);
+    if (!res?.error) {
       setUserSettings(prev => ({ ...prev, loginActivity: prev.loginActivity.filter(s => s._id !== id) }));
-      showToast('Session revoked');
-    } catch { showToast('Failed', 'error'); }
+      showToast('Revoked');
+    } else showToast('Failed', 'error');
   };
 
   const fetchBlockedUsers = async () => {
-    try {
-      const res = await axios.get(`${BACKEND}/api/settings/blocked`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
-      setBlockedUsers(res.data.users || []);
-    } catch (e) { console.error(e); }
+    const res = await api.get('/api/settings/blocked');
+    if (res?.data) setBlockedUsers(res.data.users || []);
   };
 
   const unblockUser = async (id) => {
-    try {
-      await axios.delete(`${BACKEND}/api/settings/blocked/${id}`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
+    const res = await api.delete(`/api/settings/blocked/${id}`);
+    if (!res?.error) {
       setBlockedUsers(prev => prev.filter(u => u._id !== id));
       showToast('Unblocked');
-    } catch { showToast('Failed', 'error'); }
+    } else showToast('Failed', 'error');
   };
 
   const fetchHiddenWords = async () => {
-    try {
-      const res = await axios.get(`${BACKEND}/api/settings/hidden-words`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
-      setHiddenWords(res.data.words || []);
-    } catch (e) { console.error(e); }
+    const res = await api.get('/api/settings/hidden-words');
+    if (res?.data) setHiddenWords(res.data.words || []);
   };
 
   const addHiddenWord = async () => {
     if (!newHiddenWord.trim()) return;
-    try {
-      await axios.post(`${BACKEND}/api/settings/hidden-words`, { word: newHiddenWord.trim() }, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
+    const res = await api.post('/api/settings/hidden-words', { word: newHiddenWord.trim() });
+    if (!res?.error) {
       setHiddenWords(prev => [...prev, newHiddenWord.trim()]);
       setNewHiddenWord('');
       showToast('Added');
-    } catch { showToast('Failed', 'error'); }
+    } else showToast('Failed', 'error');
   };
 
   const removeHiddenWord = async (word) => {
-    try {
-      await axios.delete(`${BACKEND}/api/settings/hidden-words/${encodeURIComponent(word)}`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
+    const res = await api.delete(`/api/settings/hidden-words/${encodeURIComponent(word)}`);
+    if (!res?.error) {
       setHiddenWords(prev => prev.filter(w => w !== word));
       showToast('Removed');
-    } catch { showToast('Failed', 'error'); }
+    } else showToast('Failed', 'error');
   };
 
   const submitFeedback = async () => {
     if (!feedbackForm.subject || !feedbackForm.message) { showToast('Fill all fields', 'error'); return; }
-    try {
-      await axios.post(`${BACKEND}/api/support/feedback`, feedbackForm, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
-      showToast('Sent');
-      setFeedbackForm({ subject: '', message: '' });
-    } catch { showToast('Failed', 'error'); }
+    const res = await api.post('/api/support/feedback', feedbackForm);
+    if (!res?.error) { showToast('Sent'); setFeedbackForm({ subject: '', message: '' }); }
+    else showToast('Failed', 'error');
   };
 
   const submitReport = async () => {
     if (!reportForm.category || !reportForm.description) { showToast('Fill required fields', 'error'); return; }
-    try {
-      await axios.post(`${BACKEND}/api/support/report`, reportForm, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
-      showToast('Reported');
-      setReportForm({ category: '', description: '', email: '' });
-    } catch { showToast('Failed', 'error'); }
+    const res = await api.post('/api/support/report', reportForm);
+    if (!res?.error) { showToast('Reported'); setReportForm({ category: '', description: '', email: '' }); }
+    else showToast('Failed', 'error');
   };
 
   const submitContact = async () => {
     if (!contactForm.name || !contactForm.email || !contactForm.message) { showToast('Fill required fields', 'error'); return; }
-    try {
-      await axios.post(`${BACKEND}/api/support/contact`, contactForm, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
-      showToast('Sent');
-      setContactForm({ name: '', email: '', subject: '', message: '' });
-    } catch { showToast('Failed', 'error'); }
+    const res = await api.post('/api/support/contact', contactForm);
+    if (!res?.error) { showToast('Sent'); setContactForm({ name: '', email: '', subject: '', message: '' }); }
+    else showToast('Failed', 'error');
   };
 
   const handleLogout = async () => {
-    try {
-      await axios.post(`${BACKEND}/api/auth/logout`, {}, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
-    } catch (e) { console.error(e); }
+    await api.post('/api/auth/logout', {});
     localStorage.removeItem('mintza-theme');
     localStorage.removeItem('token');
     window.location.href = '/login';
@@ -302,13 +309,9 @@ const SettingsAndPrivacy = () => {
   const deleteAccount = async () => {
     if (!window.confirm('Are you sure? This is permanent.')) return;
     if (!window.confirm('FINAL WARNING: All data will be deleted.')) return;
-    try {
-      await axios.delete(`${BACKEND}/api/settings/account`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
-      localStorage.clear();
-      window.location.href = '/login';
-    } catch { showToast('Failed', 'error'); }
+    const res = await api.delete('/api/settings/account');
+    if (!res?.error) { localStorage.clear(); window.location.href = '/login'; }
+    else showToast('Failed', 'error');
   };
 
   const goBack = () => {
@@ -368,7 +371,7 @@ const SettingsAndPrivacy = () => {
     else { setActiveTab(item.tab); setActiveSubTab(null); }
   };
 
-  // ─── INSTAGRAM/SNAPCHAT-STYLE UI COMPONENTS ───
+  // ─── INSTAGRAM/SNAPCHAT STYLE COMPONENTS ───
 
   const Toggle = ({ value, onChange }) => (
     <button onClick={() => onChange(!value)} className="relative w-[51px] h-[31px] rounded-full transition-colors duration-200 flex-shrink-0 focus:outline-none" style={{ background: value ? '#34C759' : '#393939' }}>
@@ -376,20 +379,16 @@ const SettingsAndPrivacy = () => {
     </button>
   );
 
-  /* Grouped card container — items stacked with thin dividers, no individual borders */
   const CardGroup = ({ children, className = '' }) => (
     <div className={`rounded-2xl overflow-hidden ${className}`} style={{ background: 'rgba(255,255,255,0.04)' }}>
       {children}
     </div>
   );
 
-  /* Single row inside a CardGroup. Last child has no bottom divider. */
-  const Row = ({ icon, label, subLabel, children, onClick, danger, external, noChevron }) => (
+  const Row = ({ icon, label, subLabel, children, onClick, danger, external }) => (
     <button
       onClick={onClick}
-      className={`w-full flex items-center justify-between px-4 py-[13px] transition-colors duration-150 group ${
-        danger ? '' : 'active:bg-white/[0.04]'
-      }`}
+      className={`w-full flex items-center justify-between px-4 py-[13px] transition-colors duration-150 group ${danger ? '' : 'active:bg-white/[0.04]'}`}
     >
       <div className="flex items-center gap-3 min-w-0 flex-1">
         <div className={`flex-shrink-0 ${danger ? 'text-red-500' : 'text-[#8E8E93]'}`}>{icon}</div>
@@ -401,15 +400,15 @@ const SettingsAndPrivacy = () => {
       <div className="flex items-center gap-2 flex-shrink-0 ml-2">
         {children}
         {external && <ExternalLink size={14} className="text-[#48484A]" />}
-        {!children && !external && !noChevron && <ChevronRight size={18} className="text-[#48484A] group-active:text-white/40" />}
+        {!children && !external && <ChevronRight size={18} className="text-[#48484A] group-active:text-white/40" />}
       </div>
     </button>
   );
 
   const Divider = () => <div className="mx-4 h-[0.5px]" style={{ background: 'rgba(255,255,255,0.08)' }} />;
 
-  const SectionLabel = ({ children }) => (
-    <h3 className="text-[13px] font-medium text-[#8E8E93] uppercase tracking-wider px-1 mb-1.5">{children}</h3>
+  const SectionLabel = ({ children, className = '' }) => (
+    <h3 className={`text-[13px] font-medium text-[#8E8E93] uppercase tracking-wider px-1 mb-1.5 ${className}`}>{children}</h3>
   );
 
   const InputField = ({ label, type = 'text', value, onChange, placeholder, rows, select, options }) => {
@@ -419,9 +418,7 @@ const SettingsAndPrivacy = () => {
       <div>
         {label && <label className="text-[13px] text-[#8E8E93] block mb-1.5 font-medium">{label}</label>}
         {select ? (
-          <select value={value} onChange={onChange} className={`${cls} ${bg} appearance-none`}>
-            {options}
-          </select>
+          <select value={value} onChange={onChange} className={`${cls} ${bg} appearance-none`}>{options}</select>
         ) : rows ? (
           <textarea value={value} onChange={onChange} placeholder={placeholder} rows={rows} className={`${cls} ${bg} resize-none`} />
         ) : (
@@ -441,6 +438,17 @@ const SettingsAndPrivacy = () => {
     return <button onClick={onClick} disabled={disabled} className={`${base} ${v[variant]} disabled:opacity-30 disabled:cursor-not-allowed ${className}`}>{children}</button>;
   };
 
+  // Offline banner
+  const OfflineBanner = () => (
+    <div className="flex items-center gap-3 p-3.5 rounded-2xl mb-5" style={{ background: 'rgba(255,149,0,0.08)' }}>
+      <WifiOff size={18} className="text-[#FF9500] flex-shrink-0" />
+      <div>
+        <p className="text-[13px] text-[#FF9500] font-semibold">Offline mode</p>
+        <p className="text-[12px] text-[#8E8E93]">Settings will be saved locally. Changes sync when connection returns.</p>
+      </div>
+    </div>
+  );
+
   // ─── SUB-TAB RENDERERS ───
 
   const renderOverview = () => (
@@ -459,7 +467,9 @@ const SettingsAndPrivacy = () => {
         <InputField type="email" value={userSettings.email} onChange={e => setUserSettings(p => ({ ...p, email: e.target.value }))} placeholder="Email" />
         <InputField value={userSettings.bio} onChange={e => setUserSettings(p => ({ ...p, bio: e.target.value }))} placeholder="Bio" rows={3} />
       </div>
-      <Btn onClick={() => updateProfile({ username: userSettings.username, email: userSettings.email, bio: userSettings.bio })}>Save Changes</Btn>
+      <Btn onClick={() => updateProfile({ username: userSettings.username, email: userSettings.email, bio: userSettings.bio })}>
+        {apiReady ? 'Save Changes' : 'Save Locally'}
+      </Btn>
     </div>
   );
 
@@ -489,7 +499,7 @@ const SettingsAndPrivacy = () => {
             <LayoutDashboard size={20} className="text-[#8E8E93]" />
             <div className="flex-1 text-left">
               <div className="text-[15px] text-white">Creator Dashboard</div>
-              <div className="text-[13px] text-[#8E8E93]">View analytics, payouts & more</div>
+              <div className="text-[13px] text-[#8E8E93]">Analytics, payouts & more</div>
             </div>
             <ChevronRight size={18} className="text-[#48484A]" />
           </button>
@@ -512,7 +522,7 @@ const SettingsAndPrivacy = () => {
       ) : (
         <CardGroup>
           {userSettings.loginActivity.map((s, i) => (
-            <React.Fragment key={s._id}>
+            <React.Fragment key={s._id || i}>
               <div className="px-4 py-3.5 flex items-center justify-between">
                 <div className="flex items-center gap-3 min-w-0">
                   <Smartphone size={18} className="text-[#8E8E93] flex-shrink-0" />
@@ -596,9 +606,7 @@ const SettingsAndPrivacy = () => {
             </div>
             <div className="space-y-1">
               {p.f.map((f, j) => (
-                <div key={j} className="flex items-center gap-2 text-[13px] text-[#8E8E93]">
-                  <Check size={12} className="text-[#34C759]" />{f}
-                </div>
+                <div key={j} className="flex items-center gap-2 text-[13px] text-[#8E8E93]"><Check size={12} className="text-[#34C759]" />{f}</div>
               ))}
             </div>
           </div>
@@ -643,7 +651,7 @@ const SettingsAndPrivacy = () => {
       ) : (
         <CardGroup>
           {blockedUsers.map((u, i) => (
-            <React.Fragment key={u._id}>
+            <React.Fragment key={u._id || i}>
               <div className="px-4 py-3.5 flex items-center justify-between">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-9 h-9 rounded-full bg-[#1C1C1E] flex items-center justify-center text-[#8E8E93] font-bold text-sm flex-shrink-0">{u.username?.[0]?.toUpperCase() || '?'}</div>
@@ -720,15 +728,7 @@ const SettingsAndPrivacy = () => {
   const renderReport = () => (
     <div className="space-y-4 animate-fadeIn">
       <InputField label="Category *" select value={reportForm.category} onChange={e => setReportForm(p => ({ ...p, category: e.target.value }))} options={
-        <>
-          <option value="">Select category</option>
-          <option value="bug">Bug / Technical</option>
-          <option value="account">Account</option>
-          <option value="content">Content</option>
-          <option value="harassment">Harassment</option>
-          <option value="copyright">Copyright</option>
-          <option value="other">Other</option>
-        </>
+        <><option value="">Select category</option><option value="bug">Bug / Technical</option><option value="account">Account</option><option value="content">Content</option><option value="harassment">Harassment</option><option value="copyright">Copyright</option><option value="other">Other</option></>
       } />
       <InputField label="Description *" value={reportForm.description} onChange={e => setReportForm(p => ({ ...p, description: e.target.value }))} placeholder="Describe the issue..." rows={5} />
       <InputField label="Email (optional)" type="email" value={reportForm.email} onChange={e => setReportForm(p => ({ ...p, email: e.target.value }))} placeholder="For follow-up" />
@@ -769,24 +769,11 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderSubTabContent = () => {
-    switch (activeSubTab) {
-      case 'overview': return renderOverview();
-      case 'manage': return renderManage();
-      case 'security': return renderSecurity();
-      case 'password': return renderPassword();
-      case 'subscription': return renderSubscription();
-      case 'delete': return renderDelete();
-      case 'blocked': return renderBlocked();
-      case 'hidden': return renderHidden();
-      case 'data': return renderData();
-      case 'report': return renderReport();
-      case 'contact': return renderContact();
-      case 'feedback': return renderFeedback();
-      default: return null;
-    }
+    const map = { overview: renderOverview, manage: renderManage, security: renderSecurity, password: renderPassword, subscription: renderSubscription, delete: renderDelete, blocked: renderBlocked, hidden: renderHidden, data: renderData, report: renderReport, contact: renderContact, feedback: renderFeedback };
+    return map[activeSubTab]?.() || null;
   };
 
-  // ─── TAB VIEWS (lists with CardGroups) ───
+  // ─── TAB VIEWS ───
 
   const renderAccountTab = () => (
     <div className="space-y-5 animate-fadeIn">
@@ -796,19 +783,16 @@ const SettingsAndPrivacy = () => {
         <Divider />
         <Row icon={<Briefcase size={20} />} label="Manage Accounts" subLabel="Switch or add accounts" onClick={() => setActiveSubTab('manage')} />
       </CardGroup>
-
       <SectionLabel>Security</SectionLabel>
       <CardGroup>
         <Row icon={<Shield size={20} />} label="Login Activity" subLabel="Active sessions" onClick={() => setActiveSubTab('security')} />
         <Divider />
         <Row icon={<Lock size={20} />} label="Password" subLabel="Change your password" onClick={() => setActiveSubTab('password')} />
       </CardGroup>
-
       <SectionLabel>Subscription</SectionLabel>
       <CardGroup>
         <Row icon={<Newspaper size={20} />} label="Premium Plan" subLabel={userSettings.subscription.plan === 'Free' ? 'Upgrade for more features' : `${userSettings.subscription.plan} plan active`} onClick={() => setActiveSubTab('subscription')} />
       </CardGroup>
-
       <SectionLabel className="text-red-500/50">Danger</SectionLabel>
       <CardGroup>
         <Row icon={<Trash size={20} />} label="Delete Account" subLabel="Permanently delete" danger onClick={() => setActiveSubTab('delete')} />
@@ -829,16 +813,13 @@ const SettingsAndPrivacy = () => {
           updatePrivacy('profileVisibility', n);
         }} />
       </CardGroup>
-
       <SectionLabel>Interactions</SectionLabel>
       <CardGroup>
         <Row icon={<MessageCircle size={20} />} label="Comments" subLabel="Allow comments on your videos">
           <Toggle value={userSettings.privacy.allowComments} onChange={v => updatePrivacy('allowComments', v)} />
         </Row>
         <Divider />
-        <Row icon={<Hash size={20} />} label="Mentions & Tags" subLabel="Let others mention you">
-          <Toggle value={true} onChange={() => {}} />
-        </Row>
+        <Row icon={<Hash size={20} />} label="Mentions & Tags" subLabel="Let others mention you"><Toggle value={true} onChange={() => {}} /></Row>
         <Divider />
         <Row icon={<Mail size={20} />} label="Direct Messages" subLabel="Allow DMs">
           <Toggle value={userSettings.privacy.allowDirectMessages} onChange={v => updatePrivacy('allowDirectMessages', v)} />
@@ -848,7 +829,6 @@ const SettingsAndPrivacy = () => {
           <Toggle value={userSettings.privacy.allowDownloads} onChange={v => updatePrivacy('allowDownloads', v)} />
         </Row>
       </CardGroup>
-
       <SectionLabel>Content & Data</SectionLabel>
       <CardGroup>
         <Row icon={<Ban size={20} />} label="Blocked Accounts" subLabel={`${blockedUsers.length} blocked`} onClick={() => setActiveSubTab('blocked')} />
@@ -870,27 +850,17 @@ const SettingsAndPrivacy = () => {
       <CardGroup>
         <Row icon={<Palette size={20} />} label="Theme" subLabel={themes.find(t => t.id === currentTheme)?.name || 'Dark'} onClick={() => setShowThemeModal(true)} />
       </CardGroup>
-
       <SectionLabel>Playback</SectionLabel>
       <CardGroup>
-        <Row icon={<Video size={20} />} label="Autoplay" subLabel="Play videos while scrolling">
-          <Toggle value={userSettings.preferences.autoplay} onChange={v => updatePreferences('autoplay', v)} />
-        </Row>
+        <Row icon={<Video size={20} />} label="Autoplay" subLabel="Play videos while scrolling"><Toggle value={userSettings.preferences.autoplay} onChange={v => updatePreferences('autoplay', v)} /></Row>
         <Divider />
-        <Row icon={<Monitor size={20} />} label="High Quality Upload" subLabel="Upload in highest quality">
-          <Toggle value={userSettings.preferences.highQuality} onChange={v => updatePreferences('highQuality', v)} />
-        </Row>
+        <Row icon={<Monitor size={20} />} label="High Quality Upload" subLabel="Upload in highest quality"><Toggle value={userSettings.preferences.highQuality} onChange={v => updatePreferences('highQuality', v)} /></Row>
         <Divider />
-        <Row icon={<Smartphone size={20} />} label="Data Saver" subLabel="Lower quality, less data">
-          <Toggle value={userSettings.preferences.dataSaver} onChange={v => updatePreferences('dataSaver', v)} />
-        </Row>
+        <Row icon={<Smartphone size={20} />} label="Data Saver" subLabel="Lower quality, less data"><Toggle value={userSettings.preferences.dataSaver} onChange={v => updatePreferences('dataSaver', v)} /></Row>
       </CardGroup>
-
       <SectionLabel>Notifications</SectionLabel>
       <CardGroup>
-        <Row icon={<Bell size={20} />} label="Push Notifications" subLabel="Likes, comments, follows">
-          <Toggle value={userSettings.preferences.notifications} onChange={v => updatePreferences('notifications', v)} />
-        </Row>
+        <Row icon={<Bell size={20} />} label="Push Notifications" subLabel="Likes, comments, follows"><Toggle value={userSettings.preferences.notifications} onChange={v => updatePreferences('notifications', v)} /></Row>
       </CardGroup>
     </div>
   );
@@ -902,21 +872,14 @@ const SettingsAndPrivacy = () => {
         <Row icon={<AlertTriangle size={20} />} label="Report a Problem" subLabel="Something not working?" onClick={() => setActiveSubTab('report')} />
         <Divider />
         <Row icon={<BookOpen size={20} />} label="Help Center" subLabel="FAQs and guides" onClick={() => window.open('https://help.mintza.com', '_blank', 'noopener,noreferrer')} external />
-        {userSettings.isCreator && (
-          <>
-            <Divider />
-            <Row icon={<LayoutDashboard size={20} />} label="Creator Dashboard" subLabel="Analytics, earnings & tools" onClick={() => window.location.href = '/creatordashboard'} />
-          </>
-        )}
+        {userSettings.isCreator && (<><Divider /><Row icon={<LayoutDashboard size={20} />} label="Creator Dashboard" subLabel="Analytics, earnings & tools" onClick={() => window.location.href = '/creatordashboard'} /></>)}
       </CardGroup>
-
       <SectionLabel>Policies</SectionLabel>
       <CardGroup>
         <Row icon={<ShieldAlert size={20} />} label="Community Guidelines" onClick={() => window.open('https://mintza.com/guidelines', '_blank', 'noopener,noreferrer')} external />
         <Divider />
         <Row icon={<Eye size={20} />} label="Transparency Center" onClick={() => window.open('https://mintza.com/transparency', '_blank', 'noopener,noreferrer')} external />
       </CardGroup>
-
       <SectionLabel>Contact & Feedback</SectionLabel>
       <CardGroup>
         <Row icon={<MessageCircle size={20} />} label="Contact Us" subLabel="Talk to our team" onClick={() => setActiveSubTab('contact')} />
@@ -940,7 +903,7 @@ const SettingsAndPrivacy = () => {
         { label: 'Careers', icon: <Briefcase size={20} />, url: 'https://careers.mintza.com' },
       ]},
       { title: 'Business', links: [
-        { label: 'Brand Resources', icon: <Package size={20} />, url: 'https://brand.mintza.com' },
+        { label: 'Brand Resources', icon: <Pkg size={20} />, url: 'https://brand.mintza.com' },
         { label: 'Advertisers', icon: <Megaphone size={20} />, url: 'https://advertisers.mintza.com' },
         { label: 'Developers', icon: <Code size={20} />, url: 'https://developers.mintza.com' },
       ]},
@@ -964,33 +927,22 @@ const SettingsAndPrivacy = () => {
             </CardGroup>
           </div>
         ))}
-        <div className="text-center pt-4 pb-2">
-          <p className="text-[13px] text-[#48484A]">MintZa v1.0.0 · © {new Date().getFullYear()} MintZa Inc.</p>
-        </div>
+        <div className="text-center pt-4 pb-2"><p className="text-[13px] text-[#48484A]">MintZa v1.0.0 · © {new Date().getFullYear()} MintZa Inc.</p></div>
       </div>
     );
   };
 
   const renderTabContent = () => {
-    switch (activeTab) {
-      case 'account': return renderAccountTab();
-      case 'privacy': return renderPrivacyTab();
-      case 'preferences': return renderPreferencesTab();
-      case 'support': return renderSupportTab();
-      case 'about': return renderAboutTab();
-      default: return null;
-    }
+    const map = { account: renderAccountTab, privacy: renderPrivacyTab, preferences: renderPreferencesTab, support: renderSupportTab, about: renderAboutTab };
+    return map[activeTab]?.() || null;
   };
 
-  // ─── SEARCH RESULTS ───
+  // ─── SEARCH ───
   const renderSearchResults = () => (
     <div className="space-y-4 animate-fadeIn">
       <span className="text-[13px] text-[#8E8E93] px-1">{searchResults.length} result{searchResults.length !== 1 ? 's' : ''}</span>
       {searchResults.length === 0 ? (
-        <div className="text-center py-16">
-          <SearchIcon size={44} className="mx-auto mb-3 text-[#48484A]" />
-          <p className="text-[15px] text-[#8E8E93]">No results for "{searchQuery}"</p>
-        </div>
+        <div className="text-center py-16"><SearchIcon size={44} className="mx-auto mb-3 text-[#48484A]" /><p className="text-[15px] text-[#8E8E93]">No results for "{searchQuery}"</p></div>
       ) : (
         <CardGroup>
           {searchResults.map((item, idx) => (
@@ -1004,7 +956,7 @@ const SettingsAndPrivacy = () => {
     </div>
   );
 
-  // ─── SHARED HEADER ───
+  // ─── SHARED LAYOUT ───
   const renderHeader = (left) => (
     <header className="flex items-center gap-3 px-4 py-3 sticky top-0 z-30" style={{ background: 'rgba(9,9,11,0.85)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', borderBottom: '0.5px solid rgba(255,255,255,0.06)' }}>
       {left}
@@ -1020,10 +972,9 @@ const SettingsAndPrivacy = () => {
     </header>
   );
 
-  // ─── SHARED FOOTER ───
   const renderFooter = () => (
     <footer className="sticky bottom-0 z-30" style={{ background: 'rgba(9,9,11,0.85)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', borderTop: '0.5px solid rgba(255,255,255,0.06)' }}>
-      <div className="max-w-3xl mx-auto flex items-center justify-between px-4 py-3">
+      <div className="max-w-xl mx-auto flex items-center justify-between px-4 py-3">
         <button onClick={handleLogout} className="flex items-center gap-2 text-red-500 active:opacity-60 transition-opacity py-1 px-2 rounded-lg active:bg-red-500/10">
           <LogOut size={18} /><span className="text-[14px] font-medium">Log Out</span>
         </button>
@@ -1032,7 +983,6 @@ const SettingsAndPrivacy = () => {
     </footer>
   );
 
-  // ─── THEME MODAL ───
   const renderThemeModal = () => showThemeModal && (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }} onClick={() => setShowThemeModal(false)}>
       <div className="w-full sm:max-w-sm sm:rounded-2xl rounded-t-2xl p-6 animate-slideUp" style={{ background: '#1C1C1E' }} onClick={e => e.stopPropagation()}>
@@ -1057,10 +1007,8 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderToast = () => toast && (
-    <div className={`fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full shadow-xl text-[14px] font-medium animate-fadeIn ${toast.type === 'error' ? 'bg-red-500 text-white' : 'bg-[#1C1C1E] text-white'}`}
-      style={{ boxShadow: '0 8px 32px rgba(0,0,0,0.4)' }}>
-      {toast.message}
-    </div>
+    <div className={`fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full text-[14px] font-medium animate-fadeIn ${toast.type === 'error' ? 'bg-red-500 text-white' : 'bg-[#1C1C1E] text-white'}`}
+      style={{ boxShadow: '0 8px 32px rgba(0,0,0,0.4)' }}>{toast.message}</div>
   );
 
   // ─── LOADING ───
@@ -1090,12 +1038,12 @@ const SettingsAndPrivacy = () => {
         )}
         <main className="flex-1 overflow-y-auto scroll-smooth p-4 pb-4">
           <div className="max-w-xl mx-auto">
+            {!apiReady && <OfflineBanner />}
             {searchQuery ? renderSearchResults() : renderSubTabContent()}
           </div>
         </main>
         {renderFooter()}
-        {renderThemeModal()}
-        {renderToast()}
+        {renderThemeModal()}{renderToast()}
       </div>
     );
   }
@@ -1113,12 +1061,12 @@ const SettingsAndPrivacy = () => {
         )}
         <main className="flex-1 overflow-y-auto scroll-smooth p-4 pb-4">
           <div className="max-w-xl mx-auto">
+            {!apiReady && <OfflineBanner />}
             {searchQuery ? renderSearchResults() : renderTabContent()}
           </div>
         </main>
         {renderFooter()}
-        {renderThemeModal()}
-        {renderToast()}
+        {renderThemeModal()}{renderToast()}
       </div>
     );
   }
@@ -1128,10 +1076,7 @@ const SettingsAndPrivacy = () => {
     <div className="flex flex-col min-h-screen" style={{ background: '#09090b', color: '#fff' }}>
       <header className="flex items-center justify-between px-4 py-3 sticky top-0 z-30" style={{ background: 'rgba(9,9,11,0.85)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', borderBottom: '0.5px solid rgba(255,255,255,0.06)' }}>
         <div className="flex items-center gap-3">
-          <button onClick={goBack} className="p-2 -ml-2 rounded-xl active:bg-white/[0.06] transition-colors">
-            <ArrowLeft size={22} className="text-white" />
-          </button>
-          {/* Logo placeholder */}
+          <button onClick={goBack} className="p-2 -ml-2 rounded-xl active:bg-white/[0.06] transition-colors"><ArrowLeft size={22} className="text-white" /></button>
           <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: 'linear-gradient(135deg, #0A84FF, #5E5CE6)' }}>
             <span className="text-white font-black text-base">M</span>
           </div>
@@ -1150,7 +1095,7 @@ const SettingsAndPrivacy = () => {
         <div className="max-w-xl mx-auto">
           {searchQuery ? renderSearchResults() : (
             <>
-              {/* Creator Dashboard shortcut */}
+              {!apiReady && <OfflineBanner />}
               {userSettings.isCreator && (
                 <CardGroup className="mb-5">
                   <button onClick={() => window.location.href = '/creatordashboard'} className="w-full px-4 py-3.5 flex items-center gap-3 active:bg-white/[0.04] transition-colors">
@@ -1165,8 +1110,6 @@ const SettingsAndPrivacy = () => {
                   </button>
                 </CardGroup>
               )}
-
-              {/* Main tab grid */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
                 {mainTabs.map(tab => (
                   <button key={tab.id} onClick={() => setActiveTab(tab.id)}
@@ -1179,19 +1122,12 @@ const SettingsAndPrivacy = () => {
                   </button>
                 ))}
               </div>
-
-              {/* Quick actions */}
               <SectionLabel>Quick Actions</SectionLabel>
               <CardGroup>
                 <Row icon={<Palette size={20} />} label="Theme" subLabel={themes.find(t => t.id === currentTheme)?.name || 'Dark'} onClick={() => setShowThemeModal(true)} />
                 <Divider />
                 <Row icon={<Lock size={20} />} label="Password" subLabel="Keep your account secure" onClick={() => { setActiveTab('account'); setActiveSubTab('password'); }} />
-                {userSettings.subscription.plan === 'Free' && (
-                  <>
-                    <Divider />
-                    <Row icon={<Zap size={20} />} label="Upgrade to Premium" subLabel="Unlock all features" onClick={() => window.location.href = '/prem'} />
-                  </>
-                )}
+                {userSettings.subscription.plan === 'Free' && (<><Divider /><Row icon={<Zap size={20} />} label="Upgrade to Premium" subLabel="Unlock all features" onClick={() => window.location.href = '/prem'} /></>)}
               </CardGroup>
             </>
           )}
@@ -1207,8 +1143,7 @@ const SettingsAndPrivacy = () => {
         </div>
       </footer>
 
-      {renderThemeModal()}
-      {renderToast()}
+      {renderThemeModal()}{renderToast()}
 
       <style>{`
         .animate-fadeIn { animation: fadeIn 0.2s ease-out; }
