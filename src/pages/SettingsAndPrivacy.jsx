@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import {
   User, Shield, Sun, Moon, Monitor, Palette, Check, X, ChevronRight,
-  Lock, Bell, Download, Block, History, Eye, Trash, EyeOff,
+  Lock, Bell, Download, Ban, History, Eye, Trash, EyeOff,
   AlertTriangle, LifeBuoy, BookOpen, MessageCircle, FileText, Globe,
   ShieldAlert, Database, Cookie, Send, Copyright, FolderOpen, Users, Zap, LogOut, Smartphone,
   Video, Mail, QrCode, Search as SearchIcon, Hash, Filter, Megaphone,
@@ -278,7 +278,6 @@ const SettingsAndPrivacy = () => {
     }
   };
 
-  // --- MAIN TABS ---
   const mainTabs = [
     { id: 'account', label: 'Account', icon: <User size={22} /> },
     { id: 'privacy', label: 'Privacy', icon: <Lock size={22} /> },
@@ -287,10 +286,8 @@ const SettingsAndPrivacy = () => {
     { id: 'about', label: 'About', icon: <Globe size={22} /> },
   ];
 
-  // --- SEARCH FILTER ---
   const getAllSearchableItems = () => {
     const items = [];
-    // Account items
     items.push({ label: 'Profile Overview', tab: 'account', sub: 'overview', icon: <User size={18} /> });
     items.push({ label: 'Manage, Switch & Add Accounts', tab: 'account', sub: 'manage', icon: <Briefcase size={18} /> });
     items.push({ label: 'Login Activity & Security', tab: 'account', sub: 'security', icon: <Shield size={18} /> });
@@ -298,30 +295,26 @@ const SettingsAndPrivacy = () => {
     items.push({ label: 'Change Password', tab: 'account', sub: 'password', icon: <Code size={18} /> });
     items.push({ label: 'Subscription', tab: 'account', sub: 'subscription', icon: <Newspaper size={18} /> });
     items.push({ label: 'Delete Account', tab: 'account', sub: 'delete', icon: <Trash size={18} /> });
-    // Privacy items
     items.push({ label: 'Private Account', tab: 'privacy', sub: 'private', icon: <ShieldAlert size={18} /> });
     items.push({ label: 'Profile Visibility', tab: 'privacy', sub: 'visibility', icon: <Eye size={18} /> });
     items.push({ label: 'Allow Comments', tab: 'privacy', sub: 'comments', icon: <MessageCircle size={18} /> });
     items.push({ label: 'Direct Messages', tab: 'privacy', sub: 'dm', icon: <Mail size={18} /> });
     items.push({ label: 'Allow Downloads', tab: 'privacy', sub: 'downloads', icon: <Download size={18} /> });
-    items.push({ label: 'Blocked Accounts', tab: 'privacy', sub: 'blocked', icon: <Block size={18} /> });
+    items.push({ label: 'Blocked Accounts', tab: 'privacy', sub: 'blocked', icon: <Ban size={18} /> });
     items.push({ label: 'Hidden Words & Filters', tab: 'privacy', sub: 'hidden', icon: <Filter size={18} /> });
     items.push({ label: 'View History', tab: 'privacy', sub: 'history', icon: <History size={18} /> });
     items.push({ label: 'Download Your Data', tab: 'privacy', sub: 'data', icon: <Database size={18} /> });
-    // Preferences items
     items.push({ label: 'Theme', tab: 'preferences', sub: 'theme', icon: <Palette size={18} /> });
     items.push({ label: 'Autoplay', tab: 'preferences', sub: 'autoplay', icon: <Video size={18} /> });
     items.push({ label: 'High Quality Upload', tab: 'preferences', sub: 'quality', icon: <Monitor size={18} /> });
     items.push({ label: 'Data Saver', tab: 'preferences', sub: 'datasaver', icon: <Smartphone size={18} /> });
     items.push({ label: 'Notifications', tab: 'preferences', sub: 'notifications', icon: <Bell size={18} /> });
-    // Support items
     items.push({ label: 'Report a Problem', tab: 'support', sub: 'report', icon: <AlertTriangle size={18} /> });
     items.push({ label: 'Help Center', tab: 'support', sub: 'help', icon: <BookOpen size={18} /> });
     items.push({ label: 'Creator Portal', tab: 'support', sub: 'creator', icon: <Users size={18} /> });
     items.push({ label: 'Community Guidelines', tab: 'support', sub: 'guidelines', icon: <ShieldAlert size={18} /> });
     items.push({ label: 'Contact Us', tab: 'support', sub: 'contact', icon: <MessageCircle size={18} /> });
     items.push({ label: 'Send Feedback', tab: 'support', sub: 'feedback', icon: <Send size={18} /> });
-    // About items
     items.push({ label: 'Terms of Service', tab: 'about', sub: 'terms', icon: <FileText size={18} /> });
     items.push({ label: 'Privacy Policy', tab: 'about', sub: 'privacypolicy', icon: <Copyright size={18} /> });
     items.push({ label: 'Cookie Policy', tab: 'about', sub: 'cookie', icon: <Cookie size={18} /> });
@@ -336,7 +329,6 @@ const SettingsAndPrivacy = () => {
 
   const searchResults = getAllSearchableItems();
 
-  // --- TOGGLE COMPONENT ---
   const Toggle = ({ value, onChange }) => (
     <button onClick={() => onChange(!value)} className="flex-shrink-0 transition-all duration-200">
       {value ? (
@@ -347,7 +339,6 @@ const SettingsAndPrivacy = () => {
     </button>
   );
 
-  // --- SETTINGS ROW ---
   const SettingsRow = ({ icon, label, subLabel, children, onClick, danger, external }) => (
     <button
       onClick={onClick}
@@ -374,10 +365,8 @@ const SettingsAndPrivacy = () => {
     </button>
   );
 
-  // --- ACCOUNT TAB (FULL SCREEN) ---
   const renderAccountTab = () => (
     <div className="space-y-6 animate-fadeIn">
-      {/* Profile Overview */}
       <section className="space-y-4">
         <h3 className="text-lg font-semibold text-mintza-accent flex items-center gap-2">
           <User size={20} /> Profile Overview
@@ -435,7 +424,6 @@ const SettingsAndPrivacy = () => {
         </div>
       </section>
 
-      {/* Manage / Switch / Add Accounts — COMBINED LINK */}
       <section className="space-y-4">
         <h3 className="text-lg font-semibold text-mintza-accent flex items-center gap-2">
           <Briefcase size={20} /> Account Management
@@ -445,13 +433,11 @@ const SettingsAndPrivacy = () => {
           label="Manage, Switch & Add Accounts"
           subLabel="Manage your account settings, switch between accounts, or add a new account"
           onClick={() => {
-            // Could navigate to a dedicated page or open a modal
             window.location.href = '/settings/accounts';
           }}
         />
       </section>
 
-      {/* Login Activity */}
       <section className="space-y-4">
         <h3 className="text-lg font-semibold text-mintza-accent flex items-center gap-2">
           <Shield size={20} /> Login Activity & Security
@@ -498,7 +484,6 @@ const SettingsAndPrivacy = () => {
         </div>
       </section>
 
-      {/* Balance & Payouts */}
       <section className="space-y-4">
         <h3 className="text-lg font-semibold text-mintza-accent flex items-center gap-2">
           <Zap size={20} /> Balance & Payouts
@@ -526,7 +511,6 @@ const SettingsAndPrivacy = () => {
         </button>
       </section>
 
-      {/* Change Password */}
       <section className="space-y-4">
         <h3 className="text-lg font-semibold text-mintza-accent flex items-center gap-2">
           <Code size={20} /> Change Password
@@ -568,7 +552,6 @@ const SettingsAndPrivacy = () => {
         </div>
       </section>
 
-      {/* Subscription */}
       <section className="space-y-4">
         <h3 className="text-lg font-semibold text-mintza-accent flex items-center gap-2">
           <Newspaper size={20} /> Subscription
@@ -598,7 +581,6 @@ const SettingsAndPrivacy = () => {
         </div>
       </section>
 
-      {/* Delete Account */}
       <section className="space-y-4 pt-4 border-t border-red-900/30">
         <SettingsRow
           icon={<Trash size={20} />}
@@ -611,7 +593,6 @@ const SettingsAndPrivacy = () => {
     </div>
   );
 
-  // --- PRIVACY TAB (FULL SCREEN) ---
   const renderPrivacyTab = () => (
     <div className="space-y-6 animate-fadeIn">
       <div className="flex items-center gap-3 mb-2">
@@ -677,7 +658,7 @@ const SettingsAndPrivacy = () => {
       <section className="space-y-3">
         <h3 className="text-sm font-semibold text-mintza-muted uppercase tracking-wider">Content & Data</h3>
         <SettingsRow
-          icon={<Block size={20} />}
+          icon={<Ban size={20} />}
           label="Blocked Accounts"
           subLabel="Manage users you've blocked"
           onClick={() => window.location.href = '/settings/blocked'}
@@ -705,7 +686,6 @@ const SettingsAndPrivacy = () => {
     </div>
   );
 
-  // --- PREFERENCES TAB (FULL SCREEN) ---
   const renderPreferencesTab = () => (
     <div className="space-y-6 animate-fadeIn">
       <div className="flex items-center gap-3 mb-2">
@@ -764,7 +744,6 @@ const SettingsAndPrivacy = () => {
     </div>
   );
 
-  // --- SUPPORT TAB (FULL SCREEN) ---
   const renderSupportTab = () => (
     <div className="space-y-6 animate-fadeIn">
       <div className="flex items-center gap-3 mb-2">
@@ -827,7 +806,6 @@ const SettingsAndPrivacy = () => {
         />
       </section>
 
-      {/* Feedback Form */}
       <section className="space-y-4">
         <h3 className="text-lg font-semibold text-mintza-accent flex items-center gap-2">
           <Send size={20} /> Send Feedback
@@ -858,7 +836,6 @@ const SettingsAndPrivacy = () => {
     </div>
   );
 
-  // --- ABOUT TAB (FULL SCREEN) ---
   const renderAboutTab = () => {
     const aboutLinks = [
       { label: 'Terms of Service', icon: <FileText size={20} />, url: 'https://mintza.com/terms' },
@@ -945,7 +922,6 @@ const SettingsAndPrivacy = () => {
     );
   };
 
-  // --- RENDER ACTIVE TAB CONTENT ---
   const renderTabContent = () => {
     switch (activeTab) {
       case 'account': return renderAccountTab();
@@ -957,7 +933,6 @@ const SettingsAndPrivacy = () => {
     }
   };
 
-  // --- MAIN RENDER ---
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-mintza-dark">
@@ -966,11 +941,9 @@ const SettingsAndPrivacy = () => {
     );
   }
 
-  // If a tab is active, render full-screen tab
   if (activeTab) {
     return (
       <div className="flex flex-col min-h-screen bg-mintza-dark text-mintza-text font-sans">
-        {/* Tab Header */}
         <div className="flex items-center gap-4 px-6 py-4 border-b border-mintza-border sticky top-0 bg-mintza-card z-20">
           <button
             onClick={() => setActiveTab(null)}
@@ -982,7 +955,6 @@ const SettingsAndPrivacy = () => {
             {React.cloneElement(mainTabs.find(t => t.id === activeTab).icon, { size: 24, className: 'text-mintza-accent' })}
             <span className="text-xl font-bold text-white">{mainTabs.find(t => t.id === activeTab).label}</span>
           </div>
-          {/* Search in tab */}
           <div className="flex-1" />
           <div className="relative w-full max-w-xs">
             <input
@@ -1000,14 +972,12 @@ const SettingsAndPrivacy = () => {
           </div>
         </div>
 
-        {/* Full Screen Content */}
         <div className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
           <div className="max-w-3xl mx-auto">
             {renderTabContent()}
           </div>
         </div>
 
-        {/* Sticky Logout Footer */}
         <div className="sticky bottom-0 bg-mintza-card border-t border-mintza-border px-6 py-3 z-30">
           <div className="max-w-3xl mx-auto flex items-center justify-between">
             <button
@@ -1021,7 +991,6 @@ const SettingsAndPrivacy = () => {
           </div>
         </div>
 
-        {/* Theme Modal */}
         {showThemeModal && (
           <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
             <div className="bg-mintza-card rounded-2xl border border-mintza-border shadow-2xl p-6 w-full max-w-lg animate-fadeIn">
@@ -1061,7 +1030,6 @@ const SettingsAndPrivacy = () => {
           </div>
         )}
 
-        {/* Toast */}
         {toast && (
           <div className={`fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-xl shadow-lg font-medium text-sm animate-fadeIn ${
             toast.type === 'error' ? 'bg-red-600 text-white' : 'bg-mintza-accent text-white'
@@ -1073,10 +1041,8 @@ const SettingsAndPrivacy = () => {
     );
   }
 
-  // DEFAULT: Tab Selection View (like a home grid)
   return (
     <div className="flex flex-col min-h-screen bg-mintza-dark text-mintza-text font-sans">
-      {/* Header */}
       <div className="flex items-center justify-between px-6 py-4 border-b border-mintza-border sticky top-0 bg-mintza-card z-20">
         <div className="flex items-center space-x-3">
           <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-mintza-primary to-mintza-accent shadow-lg">
@@ -1103,10 +1069,8 @@ const SettingsAndPrivacy = () => {
         </div>
       </div>
 
-      {/* Content */}
       <div className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
         <div className="max-w-4xl mx-auto">
-          {/* Search Results */}
           {searchQuery ? (
             <div className="space-y-2 animate-fadeIn">
               <h3 className="text-sm font-semibold text-mintza-muted uppercase tracking-wider mb-4">
@@ -1130,7 +1094,6 @@ const SettingsAndPrivacy = () => {
             </div>
           ) : (
             <>
-              {/* Tab Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
                 {mainTabs.map((tab) => (
                   <button
@@ -1146,7 +1109,6 @@ const SettingsAndPrivacy = () => {
                 ))}
               </div>
 
-              {/* Quick Actions */}
               <div className="space-y-4">
                 <h3 className="text-sm font-semibold text-mintza-muted uppercase tracking-wider">Quick Actions</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1169,7 +1131,6 @@ const SettingsAndPrivacy = () => {
         </div>
       </div>
 
-      {/* Sticky Logout Footer */}
       <div className="sticky bottom-0 bg-mintza-card border-t border-mintza-border px-6 py-3 z-30">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
           <button
@@ -1183,7 +1144,6 @@ const SettingsAndPrivacy = () => {
         </div>
       </div>
 
-      {/* Theme Modal */}
       {showThemeModal && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-mintza-card rounded-2xl border border-mintza-border shadow-2xl p-6 w-full max-w-lg animate-fadeIn">
@@ -1223,7 +1183,6 @@ const SettingsAndPrivacy = () => {
         </div>
       )}
 
-      {/* Toast */}
       {toast && (
         <div className={`fixed bottom-16 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-xl shadow-lg font-medium text-sm animate-fadeIn ${
           toast.type === 'error' ? 'bg-red-600 text-white' : 'bg-mintza-accent text-white'
