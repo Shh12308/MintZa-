@@ -1,4 +1,3 @@
-// src/pages/VideoModule.jsx
 import { useState, useEffect, useRef, useCallback } from "react";
 import { usePlayer } from "../context/PlayerContext";
 import ShakaVideo from "../components/ShakaVideo";
@@ -67,6 +66,55 @@ const formatDate = (dateString) => {
   return new Date(dateString).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 };
 
+const formatTimeAgo = (dateString) => {
+  if (!dateString) return "";
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffMs = now - date;
+  const diffSecs = Math.floor(diffMs / 1000);
+  const diffMins = Math.floor(diffSecs / 60);
+  const diffHours = Math.floor(diffMins / 60);
+  const diffDays = Math.floor(diffHours / 24);
+  const diffMonths = Math.floor(diffDays / 30);
+
+  if (diffSecs < 60) return "Just now";
+  if (diffMins < 60) return `${diffMins}m ago`;
+  if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffDays < 30) return `${diffDays}d ago`;
+  return `${diffMonths}mo ago`;
+};
+
+// Maps backend field names to frontend expectations
+const mapVideo = (v) => ({
+  ...v,
+  channelName: v.username || v.channelName || "Unknown",
+  channelAvatar: v.profile_url || v.channelAvatar || "",
+  channelSubscribers: v.subscriber_count || v.channelSubscribers || 0,
+  src: v.video_url || v.src || "",
+  thumbnail: v.thumbnail_url || v.thumbnail || "",
+  timeAgo: formatTimeAgo(v.created_at) || v.timeAgo || "",
+  createdAt: v.created_at || v.createdAt || "",
+  subtitles: v.auto_captions || v.subtitles || [],
+  qualitySources: v.qualitySources || { vp9: v.video_url },
+});
+
+const mapComment = (c) => ({
+  ...c,
+  authorAvatar: c.profile_url || c.authorAvatar || "",
+  authorName: c.username || c.authorName || "Anonymous",
+  timeAgo: formatTimeAgo(c.created_at) || c.timeAgo || "",
+  text: c.content || c.text || "",
+});
+
+// Auth header helper
+const getAuthHeaders = () => {
+  const token = localStorage.getItem("token");
+  return {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+};
+
 /* ----------------------
    Main Component
 ------------------------*/
@@ -131,12 +179,20 @@ export default function Watch() {
       try {
         const [resVideos, resLive] = await Promise.all([
           fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos`, { credentials: "include" }),
-          fetch(`${import.meta.env.VITE_BACKEND_URL}/api/livestreams`, { credentials: "include" })
+          fetch(`${import.meta.env.VITE_BACKEND_URL}/api/livestreams/active`, { credentials: "include" }) // Fixed URL
         ]);
         const dataVideos = await resVideos.json();
         const dataLive = await resLive.json();
-        if (resVideos.ok) setVideos(Array.isArray(dataVideos.videos) ? dataVideos.videos : []);
-        if (resLive.ok) setLivestreams(Array.isArray(dataLive.streams) ? dataLive.streams : []);
+        
+        if (resVideos.ok) {
+          // Backend returns { data: [...] } for /api/videos
+          const rawVideos = Array.isArray(dataVideos.data) ? dataVideos.data : [];
+          setVideos(rawVideos.map(mapVideo));
+        }
+        if (resLive.ok) {
+          // Backend returns { livestreams: [...] } for /api/livestreams/active
+          setLivestreams(Array.isArray(dataLive.livestreams) ? dataLive.livestreams : []);
+        }
       } catch (err) { console.error(err); }
     };
     fetchContent();
@@ -146,6 +202,8 @@ export default function Watch() {
   useEffect(() => {
     if (!routeId) return;
     if (currentVideo && String(currentVideo.id) === String(routeId)) return;
+    
+    // Try finding in the already fetched list first
     const found = videos.find(v => String(v.id) === String(routeId));
     if (found) { setCurrentVideo(found); return; }
     
@@ -154,7 +212,7 @@ export default function Watch() {
         const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${routeId}`, { credentials: "include" });
         if (res.ok) {
           const data = await res.json();
-          setCurrentVideo(data.video);
+          setCurrentVideo(mapVideo(data.video));
         }
       } catch (err) { console.error(err); }
     };
@@ -167,10 +225,9 @@ export default function Watch() {
     setViews(currentVideo.views || 0);
     setLikes(currentVideo.likes || 0);
     setDislikes(currentVideo.dislikes || 0);
-    setLiked(currentVideo.liked || false);
-    setDisliked(currentVideo.disliked || false);
+    setLiked(false);
+    setDisliked(false);
     
-    // Reset UI state
     setShowDescription(false);
     window.scrollTo(0, 0);
 
@@ -180,7 +237,8 @@ export default function Watch() {
         const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/comments`, { credentials: "include" });
         if (res.ok) {
             const data = await res.json();
-            setComments(Array.isArray(data.comments) ? data.comments : []);
+            const rawComments = Array.isArray(data.comments) ? data.comments : [];
+            setComments(rawComments.map(mapComment));
         }
       } catch(e) { console.error(e); }
     };
@@ -196,14 +254,17 @@ export default function Watch() {
     setCreatorEarnings(computeEarnings(currentVideo.likes, currentVideo.channelSubscribers, currentVideo.views));
   }, [currentVideo]);
 
-   useEffect(() => {
+  useEffect(() => {
     if (!currentVideo) return;
 
     const fetchReactionStatus = async () => {
       try {
         const res = await fetch(
           `${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/reaction-status`,
-          { credentials: "include" }
+          { 
+            credentials: "include",
+            headers: getAuthHeaders() // Requires auth
+          }
         );
 
         if (res.ok) {
@@ -222,10 +283,8 @@ export default function Watch() {
   // Global Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // Ignore if typing in input
       if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
 
-      // videoElRef.current points to the container div from ShakaVideo
       const video = videoElRef.current?.querySelector('video');
       if (!video) return;
 
@@ -291,114 +350,73 @@ export default function Watch() {
       lastTapRef.current = 0;
     } else {
       lastTapRef.current = now;
-      // Single tap logic (toggle play) handled by video element usually, or custom controls
     }
   };
 
   /* ----------------------
      Action Handlers
   ------------------------*/
-const handleLike = async () => {
-  if (!currentVideo) return;
+  const handleLike = async () => {
+    if (!currentVideo) return;
+    
+    // If already liked, remove it. Otherwise, add like.
+    const reaction = liked ? 'none' : 'like';
 
-  const prevLiked = liked;
-  const prevDisliked = disliked;
+    try {
+      const res = await fetch(
+        `${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/react`,
+        {
+          method: "POST",
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ reaction }),
+          credentials: "include",
+        }
+      );
 
-  const newLiked = !prevLiked;
-  const action = newLiked ? "like" : "unlike";
-
-  // Optimistic UI update
-  setLiked(newLiked);
-
-  if (newLiked) {
-    setLikes((prev) => prev + 1);
-
-    if (prevDisliked) {
-      setDisliked(false);
-      setDislikes((prev) => Math.max(prev - 1, 0));
-    }
-  } else {
-    setLikes((prev) => Math.max(prev - 1, 0));
-  }
-
-  try {
-    const res = await fetch(
-      `${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/like`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ action }),
-        credentials: "include",
+      if (!res.ok) throw new Error("Like request failed");
+      
+      const data = await res.json();
+      setLiked(data.reaction === 'like');
+      setDisliked(data.reaction === 'dislike');
+      if (data.counts) {
+        setLikes(data.counts.likes);
+        setDislikes(data.counts.dislikes);
       }
-    );
-
-    if (!res.ok) throw new Error("Like request failed");
-  } catch (err) {
-    console.error(err);
-
-    // 🔁 Rollback UI if failed
-    setLiked(prevLiked);
-    setDisliked(prevDisliked);
-
-    setLikes((prev) => prevLiked ? Math.max(prev - 1, 0) : prev + 1);
-    if (prevDisliked) {
-      setDislikes((prev) => prev + 1);
+    } catch (err) {
+      console.error(err);
     }
-  }
-};
+  };
 
-const handleDislike = async () => {
-  if (!currentVideo) return;
+  const handleDislike = async () => {
+    if (!currentVideo) return;
+    
+    // If already disliked, remove it. Otherwise, add dislike.
+    const reaction = disliked ? 'none' : 'dislike';
 
-  const prevLiked = liked;
-  const prevDisliked = disliked;
+    try {
+      const res = await fetch(
+        `${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/react`,
+        {
+          method: "POST",
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ reaction }),
+          credentials: "include",
+        }
+      );
 
-  const newDisliked = !prevDisliked;
-  const action = newDisliked ? "dislike" : "undislike";
-
-  // Optimistic UI update
-  setDisliked(newDisliked);
-
-  if (newDisliked) {
-    setDislikes((prev) => prev + 1);
-
-    if (prevLiked) {
-      setLiked(false);
-      setLikes((prev) => Math.max(prev - 1, 0));
-    }
-  } else {
-    setDislikes((prev) => Math.max(prev - 1, 0));
-  }
-
-  try {
-    const res = await fetch(
-      `${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/dislike`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ action }),
-        credentials: "include",
+      if (!res.ok) throw new Error("Dislike request failed");
+      
+      const data = await res.json();
+      setLiked(data.reaction === 'like');
+      setDisliked(data.reaction === 'dislike');
+      if (data.counts) {
+        setLikes(data.counts.likes);
+        setDislikes(data.counts.dislikes);
       }
-    );
-
-    if (!res.ok) throw new Error("Dislike request failed");
-  } catch (err) {
-    console.error(err);
-
-    // 🔁 Rollback UI if failed
-    setLiked(prevLiked);
-    setDisliked(prevDisliked);
-
-    setDislikes((prev) => prevDisliked ? Math.max(prev - 1, 0) : prev + 1);
-    if (prevLiked) {
-      setLikes((prev) => prev + 1);
+    } catch (err) {
+      console.error(err);
     }
-  }
-};
+  };
 
   const toggleFullscreen = () => {
     if (!containerRef.current) return;
@@ -448,13 +466,13 @@ const handleDislike = async () => {
     try {
         const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/comments`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: newComment }),
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ content: newComment }), // Backend expects 'content'
             credentials: "include"
         });
         if (res.ok) {
             const data = await res.json();
-            setComments([data.comment, ...comments]);
+            setComments([mapComment(data.comment), ...comments]);
             setNewComment("");
         }
     } catch (err) { console.error(err); }
@@ -499,11 +517,6 @@ const handleDislike = async () => {
               </div>
             </div>
 
-            {/* 
-               FIX: 
-               1. Added 'key={currentVideo?.id}' to force remount on video change.
-               2. Changed 'playerRef' to 'ref' because ShakaVideo uses forwardRef.
-            */}
             <ShakaVideo
               key={currentVideo?.id}
               ref={videoElRef}
@@ -607,12 +620,11 @@ const handleDislike = async () => {
             <div className="mt-6">
               <div className="flex items-center gap-4 mb-4">
                 <h3 className="text-xl font-bold">{formatNumber(comments.length)} Comments</h3>
-                {/* Sort Dropdown placeholder */}
               </div>
 
               {/* Add Comment */}
               <div className="flex gap-3 mb-6">
-                <img src={user?.avatar || `https://ui-avatars.com/api/?name=User`} alt="User" className="w-10 h-10 rounded-full" />
+                <img src={user?.profile_url || user?.avatar || `https://ui-avatars.com/api/?name=User`} alt="User" className="w-10 h-10 rounded-full" />
                 <div className="flex-1">
                   <form onSubmit={handleAddComment}>
                     <input
