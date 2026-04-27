@@ -1,13 +1,12 @@
 import React, { useState, useEffect, useRef } from "react";
 import AgoraRTC from "agora-rtc-sdk-ng";
 import {
-  Mic, MicOff, Video, VideoOff, PhoneOff, Phone, 
+  Mic, MicOff, Video, VideoOff, PhoneOff, Phone,
   User, MonitorSpeaker, Volume2, VolumeX, MessageCircle, RotateCw
 } from "lucide-react";
 
-// --- CONFIGURATION ---
-// REPLACE THIS WITH YOUR ACTUAL AGORA APP ID
-const AGORA_APP_ID = "YOUR_AGORA_APP_ID"; 
+// Import our new API utility
+import { getAgoraToken } from "../utils/api"; 
 
 const CallModal = ({ type, channelName, callingUser, onClose }) => {
   const [isMuted, setIsMuted] = useState(false);
@@ -29,10 +28,20 @@ const CallModal = ({ type, channelName, callingUser, onClose }) => {
 
     const initCall = async () => {
       try {
+        // 1. Generate a random UID for this user session
+        const uid = Math.floor(Math.random() * 100000);
+
+        // 2. Fetch Token and AppID from Backend
+        const { token, appId } = await getAgoraToken(channelName, uid);
+
+        // 3. Initialize Agora Client
         client = AgoraRTC.createClient({ mode: "rtc", codec: "vp8" });
         clientRef.current = client;
-        const uid = await client.join(AGORA_APP_ID, channelName, null, null);
 
+        // 4. Join Channel using Backend credentials
+        await client.join(appId, channelName, token, uid);
+
+        // 5. Create Tracks (Microphone/Camera)
         if (type === "video") {
           localTracks = await AgoraRTC.createMicrophoneAndCameraTracks();
         } else {
@@ -40,12 +49,15 @@ const CallModal = ({ type, channelName, callingUser, onClose }) => {
         }
         localTracksRef.current = localTracks;
 
-        if (type === "video" && localVideoRef.current) {
+        // 6. Play Local Video
+        if (type === "video" && localTracks[1] && localVideoRef.current) {
           localTracks[1].play(localVideoRef.current);
         }
 
+        // 7. Publish Tracks
         await client.publish(localTracks);
 
+        // 8. Handle Remote Users
         client.on("user-published", async (user, mediaType) => {
           await client.subscribe(user, mediaType);
           if (mediaType === "video" && remoteVideoRef.current) {
@@ -74,6 +86,7 @@ const CallModal = ({ type, channelName, callingUser, onClose }) => {
     }
 
     return () => {
+      // Cleanup
       if (localTracks) {
         localTracks.forEach(track => track.close());
       }
@@ -87,14 +100,16 @@ const CallModal = ({ type, channelName, callingUser, onClose }) => {
   const toggleMute = () => {
     const newState = !isMuted;
     setIsMuted(newState);
+    // localTracks[0] is usually the Audio Track
     if (localTracksRef.current && localTracksRef.current[0]) {
-        localTracksRef.current[0].setEnabled(!newState); // Enable if NOT muted (state flip logic check)
+        localTracksRef.current[0].setEnabled(!newState);
     }
   };
 
   const toggleCamera = () => {
     const newState = !isCameraOff;
     setIsCameraOff(newState);
+    // localTracks[1] is usually the Video Track
     if (localTracksRef.current && localTracksRef.current[1]) {
         localTracksRef.current[1].setEnabled(!newState);
     }
