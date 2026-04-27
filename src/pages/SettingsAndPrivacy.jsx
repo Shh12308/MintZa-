@@ -131,7 +131,7 @@ const SettingsAndPrivacy = () => {
     security: { label: 'Login Activity', icon: <Shield size={20} />, parent: 'account' },
     password: { label: 'Password', icon: <Lock size={20} />, parent: 'account' },
     subscription: { label: 'Subscription', icon: <Newspaper size={20} />, parent: 'account' },
-    delete: { label: 'Delete Account', icon: <Trash size={20> }, parent: 'account' },
+        delete: { label: 'Delete Account', icon: <Trash size={20} />, parent: 'account' },
     blocked: { label: 'Blocked Accounts', icon: <Ban size={20} />, parent: 'privacy' },
     hidden: { label: 'Hidden Words', icon: <Filter size={20} />, parent: 'privacy' },
     data: { label: 'Download Data', icon: <Database size={20} />, parent: 'privacy' },
