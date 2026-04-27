@@ -7,6 +7,19 @@ function authHeaders() {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+export async function getAgoraToken(channelName, uid) {
+  const res = await fetch(`${BACKEND}/api/agora/token`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(),
+    },
+    body: JSON.stringify({ channelName, uid }),
+  });
+
+  return res.json();
+}
+
 // Upload media with optional progress callback
 export async function uploadMedia(formData, onProgress) {
   const url = `${BACKEND}/api/media/upload`;
