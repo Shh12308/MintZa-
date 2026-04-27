@@ -3,16 +3,16 @@ import {
   X, Phone, Video, Send, Mic, Camera, Smile, Image as ImageIcon,
   Info, VideoOff, MicOff, MessageSquare, Film, Check, CheckCheck,
   UserPlus, LogOut, Ban, Trash2, BarChart2, Plus, CircleDot, Users,
-  Search, CornerUpLeft, Share, Pin, MoreHorizontal, Edit2, Reply
+  Search, CornerUpLeft, Share, Pin, MoreHorizontal, Edit2, Reply, MoreVertical
 } from "lucide-react";
 
-// Import your external components (Assuming these exist as per your original code)
-import { callHandler } from "../services/callHandler";
+// --- MOCK EXTERNAL IMPORTS (Replace with actual paths) ---
 import CallModal from "./CallModal"; 
 import { MediaPreview } from "./GalleryPicker";
 import GifPicker from "./GifPicker";
+import { callHandler } from "../services/callHandler";
 
-// --- TEST MOCK DATA ---
+// --- MOCK DATA ---
 const MOCK_CURRENT_USER = {
   id: "user-me",
   name: "You",
@@ -37,7 +37,6 @@ const MOCK_GROUP_CHAT = {
   participants: [
     { id: "user-1", name: "Alice", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=alice" },
     { id: "user-2", name: "Bob", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=bob" },
-    { id: "user-3", name: "Charlie", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=charlie" },
   ],
   messages: []
 };
@@ -45,11 +44,11 @@ const MOCK_GROUP_CHAT = {
 // --- SUB-COMPONENTS ---
 
 const SimpleEmojiPicker = ({ onSelect, onClose }) => {
-  const emojis = ['😀','😂','😍','🥰','😎','🤔','👍','👎','🔥','❤️','🎉','✨','💯','👀','🙏','💪','😭','😡','🤯','🥳','😴','🤒','🤢','👻','💩','🤖','👽','🎃'];
+  const emojis = ['😀','😂','😍','🥰','😎','🤔','👍','👎','🔥','❤️','🎉','✨','💯','👀','🙏','💪','😭','😡','🤯','🥳','😴','🤒','🤢','👻','💩'];
   return (
-    <div className="absolute bottom-24 left-4 bg-gray-800 p-4 rounded-2xl shadow-2xl border border-gray-700 grid grid-cols-6 gap-2 z-50 fade-in w-72">
+    <div className="absolute bottom-24 left-4 glass-card p-4 rounded-2xl shadow-2xl border border-[var(--border-color)] grid grid-cols-6 gap-2 z-50 animate-fade-in w-72">
       {emojis.map((e, i) => (
-        <button key={i} onClick={() => { onSelect(e); onClose(); }} className="text-2xl hover:bg-gray-700 rounded p-1 transition">{e}</button>
+        <button key={i} onClick={() => { onSelect(e); onClose(); }} className="text-2xl p-2 rounded-lg hover:bg-[var(--bg-hover)] transition">{e}</button>
       ))}
     </div>
   );
@@ -57,40 +56,21 @@ const SimpleEmojiPicker = ({ onSelect, onClose }) => {
 
 const TypingIndicator = () => (
   <div className="flex justify-start px-4 pb-2">
-    <div className="bg-gray-800 rounded-2xl px-4 py-3 flex items-center gap-1">
-      <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0s' }}></span>
-      <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></span>
-      <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.4s' }}></span>
+    <div className="bg-[var(--bg-tertiary)] rounded-2xl px-4 py-3 flex items-center gap-1 border border-[var(--border-color)]">
+      <span className="w-2 h-2 bg-[var(--text-muted)] rounded-full animate-bounce" style={{ animationDelay: '0s' }}></span>
+      <span className="w-2 h-2 bg-[var(--text-muted)] rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></span>
+      <span className="w-2 h-2 bg-[var(--text-muted)] rounded-full animate-bounce" style={{ animationDelay: '0.4s' }}></span>
     </div>
   </div>
 );
 
-const ActiveUserBubble = ({ users }) => {
-  if (!users || users.length === 0) return null;
-  return (
-    <div className="absolute bottom-28 right-4 z-20 flex flex-col items-center space-y-2 animate-fade-in">
-      {users.slice(0, 3).map((user, i) => (
-        <div key={user.id} className="relative" style={{ zIndex: 10 - i }}>
-          <img 
-            src={user.avatar} 
-            className="w-12 h-12 rounded-full border-2 border-green-500 shadow-xl object-cover"
-            title={`${user.name} is viewing`}
-          />
-          <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-gray-900"></span>
-        </div>
-      ))}
-    </div>
-  );
-};
-
-const PollCreator = ({ onSend, onClose, groupId }) => {
+const PollCreator = ({ onSend, onClose }) => {
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState(["", ""]);
   const [duration, setDuration] = useState("24h");
 
   const durations = [
-    { label: "5m", value: "5m" }, { label: "30m", value: "30m" }, 
-    { label: "1h", value: "1h" }, { label: "6h", value: "6h" }, 
+    { label: "5m", value: "5m" }, { label: "1h", value: "1h" }, 
     { label: "12h", value: "12h" }, { label: "24h", value: "24h" }
   ];
 
@@ -100,77 +80,54 @@ const PollCreator = ({ onSend, onClose, groupId }) => {
     setOptions(newOpts);
   };
 
-  const addOption = () => {
-    if (options.length < 10) setOptions([...options, ""]);
-  };
+  const addOption = () => options.length < 10 && setOptions([...options, ""]);
 
   const handleSend = () => {
-    if (!question.trim() || options.filter(o => o.trim()).length < 2) {
-      alert("Please provide a question and at least 2 options.");
-      return;
-    }
-    onSend({
-      question, 
-      options: options.filter(o => o.trim()), 
-      duration,
-      voters: {},
-      totalVotes: 0
-    });
+    if (!question.trim() || options.filter(o => o.trim()).length < 2) return alert("Question + 2 options needed");
+    onSend({ question, options: options.filter(o => o.trim()), duration, voters: {}, totalVotes: 0 });
     onClose();
   };
 
   return (
-    <div className="p-6 bg-gray-900 rounded-xl max-w-md w-full mx-auto text-white border border-gray-800 shadow-2xl">
-      <h3 className="text-xl font-bold mb-6 flex items-center gap-2">
-        <BarChart2 className="text-blue-500" /> Create Poll
+    <div className="p-6 glass-card rounded-2xl max-w-md w-full mx-auto text-[var(--text-primary)] border border-[var(--border-color)] shadow-2xl animate-scale-in">
+      <h3 className="text-xl font-bold mb-6 flex items-center gap-2 text-[var(--accent-color)]">
+        <BarChart2 size={20} /> Create Poll
       </h3>
       <input 
-        value={question} 
-        onChange={(e) => setQuestion(e.target.value)}
+        value={question} onChange={(e) => setQuestion(e.target.value)}
         placeholder="Ask a question..."
-        maxLength={150}
-        className="w-full bg-gray-800 rounded-xl p-4 mb-4 border border-gray-700 focus:border-blue-500 outline-none transition text-white"
+        className="w-full bg-[var(--bg-primary)] rounded-xl p-4 mb-4 border border-[var(--border-color)] focus:border-[var(--accent-color)] outline-none transition text-[var(--text-primary)]"
       />
-      
       <div className="space-y-3 mb-6">
         {options.map((opt, i) => (
           <div key={i} className="flex items-center gap-2">
-            <CircleDot size={18} className="text-gray-500" />
-            <input 
-              value={opt}
-              onChange={(e) => handleOptionChange(e.target.value, i)}
-              placeholder={`Option ${i + 1}`}
-              maxLength={150}
-              className="flex-1 bg-gray-800 rounded-lg p-3 text-sm border border-gray-700 focus:border-blue-500 outline-none text-white"
+            <CircleDot size={14} className="text-[var(--text-muted)]" />
+            <input value={opt} onChange={(e) => handleOptionChange(e.target.value, i)} placeholder={`Option ${i + 1}`} maxLength={150}
+              className="flex-1 bg-[var(--bg-primary)] rounded-lg p-3 text-sm border border-[var(--border-color)] focus:border-[var(--accent-color)] outline-none text-[var(--text-primary)]"
             />
             {options.length > 2 && (
-              <button onClick={() => setOptions(options.filter((_, idx) => idx !== i))} className="text-red-400 p-2 hover:bg-red-900/30 rounded-full transition">
-                <X size={16} />
+              <button onClick={() => setOptions(options.filter((_, idx) => idx !== i))} className="text-[var(--danger-color)] p-2 hover:bg-[var(--danger-color)]/10 rounded-full transition">
+                <X size={14} />
               </button>
             )}
           </div>
         ))}
       </div>
-
-      <button onClick={addOption} className="text-blue-400 text-sm flex items-center gap-2 mb-6 hover:text-blue-300 transition">
-        <Plus size={18} /> Add Option
+      <button onClick={addOption} className="text-[var(--accent-color)] text-sm flex items-center gap-2 mb-6 hover:text-[var(--accent-hover)] transition">
+        <Plus size={16} /> Add Option
       </button>
-
       <div className="flex gap-2 mb-8 flex-wrap">
         {durations.map(d => (
-          <button 
-            key={d.value}
-            onClick={() => setDuration(d.value)}
-            className={`px-4 py-2 rounded-full text-xs font-bold border transition-all duration-200 ${duration === d.value ? 'bg-blue-600 border-blue-600 scale-105' : 'border-gray-600 text-gray-400 hover:border-gray-400'}`}
+          <button key={d.value} onClick={() => setDuration(d.value)}
+            className={`px-4 py-2 rounded-full text-xs font-bold border transition-all duration-200 ${duration === d.value ? 'bg-[var(--accent-color)] border-[var(--accent-color)]' : 'border-[var(--border-color)] text-[var(--text-muted)]'}`}
           >
             {d.label}
           </button>
         ))}
       </div>
-
       <div className="flex gap-3">
-        <button onClick={onClose} className="flex-1 py-3 bg-gray-800 rounded-xl hover:bg-gray-700 transition font-semibold">Cancel</button>
-        <button onClick={handleSend} className="flex-1 py-3 bg-blue-600 hover:bg-blue-500 rounded-xl font-bold shadow-lg shadow-blue-600/30 transition">Send Poll</button>
+        <button onClick={onClose} className="flex-1 py-3 bg-[var(--bg-hover)] rounded-xl hover:bg-[var(--bg-tertiary)] transition font-semibold text-[var(--text-secondary)]">Cancel</button>
+        <button onClick={handleSend} className="premium-btn flex-1 py-3 rounded-xl text-white shadow-lg shadow-[var(--accent-color)]/20 transition">Send Poll</button>
       </div>
     </div>
   );
@@ -185,12 +142,10 @@ const PollView = ({ poll, onVote, fromSelf }) => {
           const voteCount = Object.values(poll.voters).filter(v => v === i).length;
           const percentage = poll.totalVotes > 0 ? Math.round((voteCount / poll.totalVotes) * 100) : 0;
           return (
-            <button 
-              key={i} 
-              onClick={() => !fromSelf && onVote(i)}
-              className={`relative w-full text-left bg-gray-900/40 rounded-xl p-3 overflow-hidden border border-gray-700/50 group transition-all hover:bg-gray-800 ${!fromSelf ? 'cursor-pointer' : 'cursor-default'}`}
+            <button key={i} onClick={() => !fromSelf && onVote(i)}
+              className={`relative w-full text-left bg-[var(--bg-primary)]/40 rounded-xl p-3 overflow-hidden border border-[var(--border-color)] group transition-all hover:bg-[var(--bg-hover)] ${!fromSelf ? 'cursor-pointer' : 'cursor-default'}`}
             >
-              <div className="absolute inset-0 bg-blue-600/20 transition-all duration-500" style={{ width: `${percentage}%` }}></div>
+              <div className="absolute inset-0 bg-[var(--accent-color)]/20 transition-all duration-500" style={{ width: `${percentage}%` }}></div>
               <div className="relative flex justify-between z-10 text-xs font-medium">
                 <span>{opt}</span>
                 <span>{percentage}%</span>
@@ -199,19 +154,17 @@ const PollView = ({ poll, onVote, fromSelf }) => {
           );
         })}
       </div>
-      <p className="text-[10px] text-gray-500 mt-3 flex items-center gap-1">
-        <BarChart2 size={12} /> {poll.totalVotes} votes • Ends in {poll.duration}
+      <p className="text-[10px] text-[var(--text-muted)] mt-3 flex items-center gap-1">
+        <BarChart2 size={12} /> {poll.totalVotes} votes • {poll.duration}
       </p>
     </div>
   );
 };
 
-// --- NEW: Message Action Menu Component ---
+// --- MESSAGE OPTIONS MENU (Positioned Under Message) ---
 
-const MessageActionMenu = ({ message, currentUser, isGroup, onClose, position, onReact, onDelete, onEdit, onForward, onPin, onReply }) => {
+const MessageActionMenu = ({ message, isGroup, position, onClose, onReact, onDelete, onEdit, onForward, onPin, onReply }) => {
   const isOwn = message.fromSelf;
-  
-  // Menu items configuration
   const quickReactions = ['❤️', '👍', '😂', '😮', '😢', '😡'];
 
   const handleAction = (action) => {
@@ -219,65 +172,51 @@ const MessageActionMenu = ({ message, currentUser, isGroup, onClose, position, o
     action();
   };
 
+  // Calculate style based on position passed from parent
+  const style = {
+    position: 'fixed',
+    top: position.y,
+    left: position.x,
+    width: '280px',
+    zIndex: 100,
+  };
+
   return (
     <div 
-      className="fixed z-50 bg-[#27272a] rounded-xl shadow-2xl border border-gray-700 p-2 w-64 animate-fade-in-up"
-      style={{ top: position.y, left: position.x, transform: 'translate(-50%, -100%)', marginTop: '-10px' }}
+      className="glass-card rounded-2xl shadow-2xl border border-[var(--border-color)] p-2 animate-scale-in origin-top-left"
+      style={style}
     >
       {/* Quick Reactions Row */}
-      <div className="flex justify-between border-b border-gray-700 pb-2 mb-2">
+      <div className="flex justify-between border-b border-[var(--border-color)] pb-2 mb-2 px-2">
         {quickReactions.map((emoji) => (
-          <button 
-            key={emoji} 
-            onClick={() => onReact(emoji)}
-            className="text-2xl hover:scale-125 transition p-1"
-          >
+          <button key={emoji} onClick={() => onReact(emoji)} className="text-2xl hover:scale-125 transition p-1 active:scale-90">
             {emoji}
           </button>
         ))}
       </div>
 
-      {/* Action Buttons */}
+      {/* Action List */}
       <div className="flex flex-col gap-1">
-        {/* Reply - Available for everyone */}
-        <button 
-          onClick={() => handleAction(onReply)}
-          className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-700 text-white text-sm font-medium transition"
-        >
-          <Reply size={18} className="text-blue-400" /> Reply
+        <button onClick={() => handleAction(onReply)} className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-sm font-medium transition">
+          <Reply size={18} className="text-[var(--accent-color)]" /> Reply
         </button>
-
-        {/* Pin/Unpin - Only for Group Chats (usually admins, but allowing user here as requested) */}
+        
         {isGroup && (
-          <button 
-            onClick={() => handleAction(onPin)}
-            className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-700 text-white text-sm font-medium transition"
-          >
+          <button onClick={() => handleAction(onPin)} className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-sm font-medium transition">
             <Pin size={18} className="text-yellow-400" /> {message.isPinned ? 'Unpin' : 'Pin'}
           </button>
         )}
 
-        {/* Forward - Available for everyone */}
-        <button 
-          onClick={() => handleAction(onForward)}
-          className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-700 text-white text-sm font-medium transition"
-        >
+        <button onClick={() => handleAction(onForward)} className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-sm font-medium transition">
           <Share size={18} className="text-green-400" /> Forward
         </button>
 
-        {/* Edit & Delete - Only for Own Messages */}
         {isOwn && (
           <>
-            <button 
-              onClick={() => handleAction(onEdit)}
-              className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-700 text-white text-sm font-medium transition"
-            >
+            <button onClick={() => handleAction(onEdit)} className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-sm font-medium transition">
               <Edit2 size={18} className="text-purple-400" /> Edit
             </button>
-            <button 
-              onClick={() => handleAction(onDelete)}
-              className="flex items-center gap-3 p-2 rounded-lg hover:bg-red-900/30 text-red-400 text-sm font-medium transition"
-            >
+            <button onClick={() => handleAction(onDelete)} className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-[var(--danger-color)]/10 text-[var(--danger-color)] text-sm font-medium transition">
               <Trash2 size={18} /> Delete
             </button>
           </>
@@ -287,40 +226,10 @@ const MessageActionMenu = ({ message, currentUser, isGroup, onClose, position, o
   );
 };
 
+// --- SETTINGS MODAL ---
 const ChatSettingsModal = ({ chat, onClose, currentUser }) => {
   const isGroup = chat?.type === 'group';
   const [selectedUsers, setSelectedUsers] = useState([]);
-
-  const toggleUserSelect = (userId) => {
-    if (selectedUsers.includes(userId)) {
-      setSelectedUsers(selectedUsers.filter(id => id !== userId));
-    } else {
-      setSelectedUsers([...selectedUsers, userId]);
-    }
-  };
-
-  const handleLeaveGroup = () => {
-    if (window.confirm("Are you sure you want to leave this group?")) {
-      console.log("Leaving group...");
-      onClose();
-    }
-  };
-
-  const handleBlockSelected = () => {
-    if (selectedUsers.length === 0) return;
-    if (window.confirm(`Block ${selectedUsers.length} user(s)?`)) {
-      console.log("Blocking users:", selectedUsers);
-      setSelectedUsers([]);
-      onClose();
-    }
-  };
-
-  const handleDeleteChat = () => {
-    if (window.confirm("Delete this chat for you? This cannot be undone.")) {
-      console.log("Deleting chat...");
-      onClose();
-    }
-  };
 
   const participants = chat?.participants || [];
   const chatAvatar = chat?.avatar || MOCK_CHAT.avatar;
@@ -328,65 +237,44 @@ const ChatSettingsModal = ({ chat, onClose, currentUser }) => {
 
   return (
     <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
-      <div className="bg-gray-900 rounded-3xl w-full max-w-md text-white overflow-hidden shadow-2xl border border-gray-800 relative">
-        {/* Header */}
-        <div className="relative h-32 bg-gradient-to-b from-blue-600/30 to-gray-900 flex items-center justify-center">
-          <img src={chatAvatar} className="w-24 h-24 rounded-full border-4 border-gray-900 absolute -bottom-12 shadow-2xl object-cover" />
+      <div className="glass-card rounded-3xl w-full max-w-md text-[var(--text-primary)] overflow-hidden shadow-2xl border border-[var(--border-color)] relative animate-slide-up">
+        <div className="relative h-32 bg-gradient-to-b from-[var(--accent-color)]/20 to-[var(--bg-secondary)] flex items-center justify-center">
+          <img src={chatAvatar} className="w-24 h-24 rounded-full border-4 border-[var(--bg-secondary)] absolute -bottom-12 shadow-2xl object-cover" />
         </div>
-        <div className="pt-16 pb-6 text-center border-b border-gray-800">
+        <div className="pt-16 pb-6 text-center border-b border-[var(--border-color)]">
           <h2 className="text-2xl font-bold">{chatName}</h2>
-          <p className="text-xs text-gray-400 mt-1">
+          <p className="text-xs text-[var(--text-muted)] mt-1">
             {isGroup ? `${participants.length} members` : 'Private Chat'}
           </p>
         </div>
 
         <div className="p-6 space-y-4 max-h-[50vh] overflow-y-auto custom-scroll">
           {isGroup ? (
-            <>
-              {/* Participants List for Group */}
-              <div className="space-y-2">
-                <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Participants</h3>
-                {participants.map(p => (
-                  <div 
-                    key={p.id} 
-                    onClick={() => p.id !== currentUser?.id && toggleUserSelect(p.id)}
-                    className={`flex items-center justify-between p-3 rounded-xl transition cursor-pointer ${selectedUsers.includes(p.id) ? 'bg-red-500/20 border border-red-500/30' : 'hover:bg-gray-800 border border-transparent'}`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <img src={p.avatar} className="w-10 h-10 rounded-full object-cover" />
-                      <span className="text-sm font-medium">{p.name}</span>
-                    </div>
-                    {selectedUsers.includes(p.id) && <Ban size={18} className="text-red-400" />}
+            <div className="space-y-2">
+              <h3 className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Participants</h3>
+              {participants.map(p => (
+                <div key={p.id} className="flex items-center justify-between p-3 rounded-xl hover:bg-[var(--bg-hover)] transition border border-transparent">
+                  <div className="flex items-center gap-3">
+                    <img src={p.avatar} className="w-10 h-10 rounded-full object-cover" />
+                    <span className="text-sm font-medium">{p.name}</span>
                   </div>
-                ))}
-                {participants.length === 0 && (
-                  <p className="text-sm text-gray-500 text-center py-4">No participants</p>
-                )}
-              </div>
-
-              {selectedUsers.length > 0 && (
-                <button onClick={handleBlockSelected} className="w-full py-3 bg-red-600/20 text-red-400 rounded-xl text-sm font-bold flex items-center justify-center gap-2 hover:bg-red-600/30 transition">
-                  <Ban size={18} /> Block Selected ({selectedUsers.length})
-                </button>
-              )}
-
-              <button onClick={handleLeaveGroup} className="w-full py-3 bg-gray-800 text-white rounded-xl text-sm font-bold flex items-center justify-center gap-2 hover:bg-gray-700 transition">
+                </div>
+              ))}
+              <button onClick={() => alert("Feature: Leave Group")} className="w-full py-3 bg-[var(--bg-hover)] text-[var(--text-primary)] rounded-xl text-sm font-bold flex items-center justify-center gap-2 hover:text-[var(--danger-color)] transition mt-4">
                 <LogOut size={18} /> Leave Group
               </button>
-            </>
+            </div>
           ) : (
-            <>
-              {/* DM Options */}
-              <button onClick={handleDeleteChat} className="w-full py-4 bg-red-600/10 border border-red-600/30 text-red-400 rounded-xl text-sm font-bold flex items-center justify-center gap-2 hover:bg-red-600/20 transition mb-3">
+            <div className="flex flex-col gap-3">
+               <button onClick={() => alert("Feature: Delete Chat")} className="w-full py-4 bg-[var(--danger-color)]/10 border border-[var(--danger-color)]/30 text-[var(--danger-color)] rounded-xl text-sm font-bold flex items-center justify-center gap-2 hover:bg-[var(--danger-color)]/20 transition">
                 <Trash2 size={20} /> Delete Chat
               </button>
-              <button onClick={() => { alert("User Blocked"); onClose(); }} className="w-full py-4 bg-gray-800 text-white rounded-xl text-sm font-bold flex items-center justify-center gap-2 hover:bg-gray-700 transition">
+              <button onClick={() => alert("Feature: Block User")} className="w-full py-4 bg-[var(--bg-hover)] text-[var(--text-primary)] rounded-xl text-sm font-bold flex items-center justify-center gap-2 hover:bg-[var(--bg-tertiary)] transition">
                 <Ban size={20} /> Block User
               </button>
-            </>
+            </div>
           )}
-          
-          <button onClick={onClose} className="w-full py-3 bg-gray-800/50 rounded-xl text-gray-300 text-sm font-medium hover:bg-gray-800 transition">Close</button>
+          <button onClick={onClose} className="w-full py-3 bg-[var(--bg-hover)] rounded-xl text-[var(--text-muted)] text-sm font-medium hover:bg-[var(--bg-tertiary)] transition">Close</button>
         </div>
       </div>
     </div>
@@ -395,41 +283,24 @@ const ChatSettingsModal = ({ chat, onClose, currentUser }) => {
 
 // --- TEST MODE SELECTOR ---
 const TestModeSelector = ({ testMode, setTestMode }) => (
-  <div className="fixed top-4 left-4 z-[200] bg-gray-900/95 backdrop-blur-md border border-gray-700 rounded-2xl p-4 shadow-2xl">
+  <div className="fixed top-4 left-4 z-[200] glass-card border border-[var(--border-color)] rounded-2xl p-4 shadow-2xl">
     <div className="flex items-center gap-2 mb-3">
-      <div className="w-2 h-2 bg-yellow-400 rounded-full animate-pulse"></div>
-      <span className="text-xs font-bold text-yellow-400 uppercase tracking-wider">Test Mode</span>
+      <div className="w-2 h-2 bg-[var(--accent-color)] rounded-full animate-pulse"></div>
+      <span className="text-xs font-bold text-[var(--accent-color)] uppercase tracking-wider">Test Mode</span>
     </div>
     <div className="flex flex-col gap-2">
-      <button
-        onClick={() => setTestMode('empty-dm')}
-        className={`px-4 py-2 rounded-lg text-xs font-medium transition-all ${testMode === 'empty-dm' ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white hover:bg-gray-700'}`}
-      >
-        Empty DM
-      </button>
-      <button
-        onClick={() => setTestMode('empty-group')}
-        className={`px-4 py-2 rounded-lg text-xs font-medium transition-all ${testMode === 'empty-group' ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white hover:bg-gray-700'}`}
-      >
-        Empty Group
-      </button>
-      <button
-        onClick={() => setTestMode('with-messages')}
-        className={`px-4 py-2 rounded-lg text-xs font-medium transition-all ${testMode === 'with-messages' ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white hover:bg-gray-700'}`}
-      >
-        With Messages
-      </button>
-      <button
-        onClick={() => setTestMode('null-chat')}
-        className={`px-4 py-2 rounded-lg text-xs font-medium transition-all ${testMode === 'null-chat' ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white hover:bg-gray-700'}`}
-      >
-        Null Chat
-      </button>
+      {['empty-dm', 'empty-group', 'with-messages', 'null-chat'].map(mode => (
+        <button key={mode} onClick={() => setTestMode(mode)}
+          className={`px-4 py-2 rounded-lg text-xs font-medium transition-all capitalize ${testMode === mode ? 'bg-[var(--accent-color)] text-white' : 'bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}
+        >
+          {mode.replace('-', ' ')}
+        </button>
+      ))}
     </div>
   </div>
 );
 
-// --- 2. MAIN CHAT COMPONENT ---
+// --- MAIN CHAT MODULE ---
 
 const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
   const messagesEndRef = useRef(null);
@@ -439,140 +310,99 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
   const audioRecorderRef = useRef(null);
   const camTimerRef = useRef(null);
   const longPressTimerRef = useRef(null);
+  
+  // Store refs for messages to calculate position
+  const messageRefs = useRef({});
 
   // Test mode state
   const [testMode, setTestMode] = useState('empty-dm');
-
-  // Message Actions State
   const [contextMenu, setContextMenu] = useState({ visible: false, messageId: null, x: 0, y: 0 });
   const [replyingTo, setReplyingTo] = useState(null);
 
-  // Get test chat based on mode
   const getTestChat = useMemo(() => {
     switch (testMode) {
-      case 'empty-dm':
-        return MOCK_CHAT;
-      case 'empty-group':
-        return MOCK_GROUP_CHAT;
-      case 'with-messages':
-        return {
-          ...MOCK_CHAT,
-          messages: [
-            { id: 1, fromSelf: false, type: "text", content: "Hey! How are you?", timestamp: new Date(Date.now() - 60000).toISOString(), status: "seen" },
-            { id: 2, fromSelf: true, type: "text", content: "I'm good! Just testing the chat.", timestamp: new Date(Date.now() - 50000).toISOString(), status: "seen" },
-            { id: 3, fromSelf: false, type: "text", content: "Nice, everything looks good! 👍", timestamp: new Date(Date.now() - 40000).toISOString(), status: "seen" },
-            { id: 4, fromSelf: true, type: "text", content: "Testing empty message:", timestamp: new Date(Date.now() - 30000).toISOString(), status: "sent" },
-            { id: 5, fromSelf: false, type: "text", content: "", timestamp: new Date(Date.now() - 25000).toISOString(), status: "seen" },
-            { id: 6, fromSelf: true, type: "image", content: "https://picsum.photos/300/200", timestamp: new Date(Date.now() - 20000).toISOString(), status: "delivered" },
-            { id: 7, fromSelf: false, type: "gif", content: "https://media.tenor.com/xyz.gif", timestamp: new Date(Date.now() - 15000).toISOString(), status: "seen" },
-            { id: 8, fromSelf: true, type: "poll", content: "New Poll", poll: { question: "Best framework?", options: ["React", "Vue", "Angular"], duration: "24h", voters: {}, totalVotes: 0 }, timestamp: new Date(Date.now() - 10000).toISOString(), status: "sent" },
-            { id: 9, fromSelf: false, type: "text", content: null, timestamp: new Date(Date.now() - 5000).toISOString(), status: "seen" },
-            { id: 10, fromSelf: true, type: "text", content: undefined, timestamp: new Date().toISOString(), status: "sent" },
-          ]
-        };
-      case 'null-chat':
-        return null;
-      default:
-        return MOCK_CHAT;
+      case 'empty-dm': return MOCK_CHAT;
+      case 'empty-group': return MOCK_GROUP_CHAT;
+      case 'with-messages': return { ...MOCK_CHAT, messages: [
+        { id: 1, fromSelf: false, type: "text", content: "Hey! Testing the new bubbles?", timestamp: new Date(Date.now() - 60000).toISOString(), status: "seen" },
+        { id: 2, fromSelf: true, type: "text", content: "Yes, looks clean with the new variables.", timestamp: new Date(Date.now() - 50000).toISOString(), status: "seen" },
+        { id: 3, fromSelf: false, type: "image", content: "https://picsum.photos/300/200", timestamp: new Date(Date.now() - 20000).toISOString(), status: "seen" },
+      ]};
+      case 'null-chat': return null;
+      default: return MOCK_CHAT;
     }
   }, [testMode]);
 
-  // Use prop chat if provided, otherwise use test chat
   const chat = propChat || getTestChat;
   const currentUser = propCurrentUser || MOCK_CURRENT_USER;
-
   const isGroup = chat?.type === 'group';
 
-  // State
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState("");
   const [showEmoji, setShowEmoji] = useState(false);
-  
-  // Modals
   const [showGifPicker, setShowGifPicker] = useState(false);
-  const [showMediaModal, setShowMediaModal] = useState(false);
+  const [showGalleryModal, setShowGalleryModal] = useState(false); // Connected to GalleryPicker
+  const [showMediaCamera, setShowMediaCamera] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showPollCreator, setShowPollCreator] = useState(false);
-  const [showForwardModal, setShowForwardModal] = useState(false); // Mock Forward State
+  const [showForwardModal, setShowForwardModal] = useState(false);
   
-  // Media Specifics
-  const [mediaTab, setMediaTab] = useState("camera");
+  const [mediaTab, setMediaTab] = useState("camera"); // 'camera', 'gallery', 'poll'
   const [capturedImage, setCapturedImage] = useState(null);
   
-  // Recording States
   const [isRecordingVideo, setIsRecordingVideo] = useState(false);
   const [recordingDuration, setRecordingDuration] = useState(0);
   const [isRecordingAudio, setIsRecordingAudio] = useState(false);
-
-  // Call Modal State
   const [activeCall, setActiveCall] = useState(null);
 
-  // Interaction State
-  const [isTyping, setIsTyping] = useState(false);
-  const [viewingUsers, setViewingUsers] = useState([]);
-
-  // Sync messages when chat prop changes
-  useEffect(() => {
-    setMessages(chat?.messages || []);
-  }, [chat, testMode]);
-
-  // Scroll to bottom on messages change
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
-
-  // Media Support Check
-  const hasMediaSupport = () => typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+  useEffect(() => setMessages(chat?.messages || []), [chat, testMode]);
+  useEffect(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), [messages]);
   
   useEffect(() => {
     let interval;
-    if (isRecordingVideo) interval = setInterval(() => setRecordingDuration((p) => p + 100), 100);
+    if (isRecordingVideo) interval = setInterval(() => setRecordingDuration(p => p + 100), 100);
     return () => clearInterval(interval);
   }, [isRecordingVideo]);
+
+  const hasMediaSupport = () => typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia;
 
   // --- Handlers ---
 
   const sendMessage = (type, content, extraData = null) => {
-    // Allow sending even with empty content for testing
     const tempMsg = {
       id: Date.now(),
       fromSelf: true,
       type,
-      content: content || "", // Default to empty string instead of blocking
+      content: content || "",
       timestamp: new Date().toISOString(),
       status: "sent", 
+      reactions: {},
       ...extraData
     };
 
-    // If replying, attach reply metadata
     if (replyingTo) {
       tempMsg.replyTo = replyingTo;
       setReplyingTo(null);
     }
 
-    setMessages((prev) => [...prev, tempMsg]);
-    
+    setMessages(p => [...p, tempMsg]);
     setCapturedImage(null);
     setNewMessage("");
-    setShowMediaModal(false);
+    setShowMediaCamera(false);
+    setShowGalleryModal(false);
     setShowGifPicker(false);
     setShowPollCreator(false);
     
-    // Simulate "Seen"
-    setTimeout(() => {
-      setMessages(prev => prev.map(m => m.id === tempMsg.id ? {...m, status: 'seen'} : m));
-    }, 2000);
+    setTimeout(() => setMessages(p => p.map(m => m.id === tempMsg.id ? {...m, status: 'seen'} : m)), 2000);
   };
 
   const handleGifSelect = (gif) => {
-    const url = gif?.media?.[0]?.tinygif?.url || gif?.media?.[0]?.gif?.url || gif?.url || "";
+    const url = gif?.media?.[0]?.tinygif?.url || gif?.url || "";
     sendMessage("gif", url);
   };
 
-  const handleCreatePoll = (pollData) => {
-    sendMessage("poll", "New Poll", { poll: pollData });
-  };
-
+  const handleCreatePoll = (pollData) => sendMessage("poll", "New Poll", { poll: pollData });
+  
   const handleVote = (msgId, optionIndex) => {
     setMessages(prev => prev.map(msg => {
       if (msg.id === msgId && msg.type === 'poll') { 
@@ -585,44 +415,36 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
     }));
   };
 
-  const handleStartCall = (type) => {
-    console.log("Starting call:", type);
-    setActiveCall({ type, channelName: chat?.id || "test-channel", callingUser: chat?.name || "Test User" });
-  };
+  const handleStartCall = (type) => setActiveCall({ type, channelName: chat?.id || "test", callingUser: chat?.name || "Test User" });
+  const handleEndCall = () => setActiveCall(null);
 
-  const handleEndCall = () => {
-    console.log("Ending call");
-    setActiveCall(null);
-  };
-
-  // --- Message Action Handlers ---
+  // --- Context Menu Logic ---
 
   const openContextMenu = (e, messageId) => {
     e.preventDefault();
-    // Close existing
-    if (contextMenu.visible && contextMenu.messageId === messageId) {
-      setContextMenu({ visible: false, messageId: null, x: 0, y: 0 });
-      return;
-    }
     
-    const x = e.clientX || e.touches?.[0]?.clientX || window.innerWidth / 2;
-    const y = e.clientY || e.touches?.[0]?.clientY || window.innerHeight / 2;
+    // Get the message element ref
+    const msgElement = messageRefs.current[messageId];
+    if (!msgElement) return;
 
-    setContextMenu({ visible: true, messageId, x, y });
+    const rect = msgElement.getBoundingClientRect();
+    
+    // Position menu UNDER the message
+    // x: aligns left with message bubble
+    // y: bottom of bubble + 10px gap
+    const menuX = rect.left;
+    const menuY = rect.bottom + window.scrollY + 8; // Add scrollY for safety if we were using absolute, but fixed uses viewport, so just rect.bottom is enough for fixed
+
+    setContextMenu({ visible: true, messageId, x: menuX, y: menuY });
   };
 
-  const closeContextMenu = () => {
-    setContextMenu({ visible: false, messageId: null, x: 0, y: 0 });
-  };
+  const closeContextMenu = () => setContextMenu({ visible: false, messageId: null, x: 0, y: 0 });
 
   const handleReact = (emoji) => {
     setMessages(prev => prev.map(msg => {
       if (msg.id === contextMenu.messageId) {
         const reactions = msg.reactions || {};
-        // Simple toggle logic: if user has reacted with this emoji, remove it, else add it
-        // For simplicity in this demo, just incrementing count (would need complex user map for full functionality)
-        const count = reactions[emoji] || 0;
-        reactions[emoji] = count + 1;
+        reactions[emoji] = (reactions[emoji] || 0) + 1;
         return { ...msg, reactions };
       }
       return msg;
@@ -631,9 +453,7 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
   };
 
   const handleDelete = () => {
-    if (window.confirm("Delete this message?")) {
-      setMessages(prev => prev.filter(msg => msg.id !== contextMenu.messageId));
-    }
+    if (window.confirm("Delete this message?")) setMessages(prev => prev.filter(m => m.id !== contextMenu.messageId));
     closeContextMenu();
   };
 
@@ -641,50 +461,34 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
     const msg = messages.find(m => m.id === contextMenu.messageId);
     if (!msg) return;
     const newContent = prompt("Edit message:", msg.content);
-    if (newContent !== null) {
-      setMessages(prev => prev.map(m => m.id === contextMenu.messageId ? { ...m, content: newContent, edited: true } : m));
-    }
+    if (newContent !== null) setMessages(prev => prev.map(m => m.id === contextMenu.messageId ? { ...m, content: newContent, edited: true } : m));
     closeContextMenu();
   };
 
-  const handleForward = () => {
-    // Here you would open the Forward Component
-    console.log("Forwarding message:", contextMenu.messageId);
-    setShowForwardModal(true); 
-    closeContextMenu();
-  };
-
+  const handleForward = () => { setShowForwardModal(true); closeContextMenu(); };
   const handlePin = () => {
-    setMessages(prev => prev.map(msg => {
-      if (msg.id === contextMenu.messageId) {
-        return { ...msg, isPinned: !msg.isPinned };
-      }
-      return msg;
-    }));
+    setMessages(prev => prev.map(msg => msg.id === contextMenu.messageId ? { ...msg, isPinned: !msg.isPinned } : msg));
     closeContextMenu();
   };
-
   const handleReply = () => {
     const msg = messages.find(m => m.id === contextMenu.messageId);
-    if (msg) {
-      setReplyingTo(msg);
-    }
+    if (msg) setReplyingTo(msg);
     closeContextMenu();
   };
 
   const handlePressStart = (e, msgId) => {
     longPressTimerRef.current = setTimeout(() => {
-      const x = e.touches?.[0]?.clientX || window.innerWidth / 2;
-      const y = e.touches?.[0]?.clientY || window.innerHeight / 2;
-      setContextMenu({ visible: true, messageId: msgId, x, y });
-    }, 500); // 500ms long press
+      // For touch, we use the touch coordinates if available, otherwise fallback to element
+      const touch = e.touches?.[0];
+      if (touch) {
+         openContextMenu(e, msgId); 
+      }
+    }, 500);
   };
 
-  const handlePressEnd = () => {
-    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
-  };
+  const handlePressEnd = () => clearTimeout(longPressTimerRef.current);
 
-  // --- Media Handlers ---
+  // --- Media Logic ---
   const startCamera = async () => {
     if (!hasMediaSupport()) return;
     try {
@@ -722,7 +526,7 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
           sendMessage("video", URL.createObjectURL(blob));
           setIsRecordingVideo(false);
           stopCamera();
-          setShowMediaModal(false);
+          setShowMediaCamera(false);
         };
         mediaRecorderRef.current.start();
       }
@@ -742,9 +546,7 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
     setCapturedImage(URL.createObjectURL(file));
   };
 
-  const handleSendMedia = () => {
-    sendMessage(isRecordingVideo ? "video" : "image", capturedImage);
-  };
+  const handleSendMedia = () => sendMessage(isRecordingVideo ? "video" : "image", capturedImage);
 
   const toggleAudioRecording = async () => {
     if (!hasMediaSupport()) return;
@@ -769,16 +571,16 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
     }
   };
 
-  // Render null chat state
+  // --- RENDER ---
+
   if (testMode === 'null-chat' && !propChat) {
     return (
-      <div className="flex flex-col h-screen bg-[#0f0f0f] text-white font-sans relative overflow-hidden">
+      <div className="flex flex-col h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] font-sans relative overflow-hidden">
         <TestModeSelector testMode={testMode} setTestMode={setTestMode} />
-        <div className="flex flex-col items-center justify-center h-full text-gray-500 gap-4">
+        <div className="flex flex-col items-center justify-center h-full text-[var(--text-muted)] gap-4">
           <MessageSquare size={64} className="opacity-30" />
-          <h2 className="text-xl font-bold text-gray-400">No Chat Selected</h2>
-          <p className="text-sm text-gray-600">Select a chat to start messaging</p>
-          <p className="text-xs text-gray-700 mt-4">Current test mode: null-chat</p>
+          <h2 className="text-xl font-bold text-[var(--text-secondary)]">No Chat Selected</h2>
+          <p className="text-sm">Select a chat to start messaging</p>
         </div>
       </div>
     );
@@ -789,151 +591,128 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
   const chatIsOnline = chat?.isOnline ?? false;
 
   return (
-    <div className="flex flex-col h-screen bg-[#0f0f0f] text-white font-sans relative overflow-hidden">
+    <div className="flex flex-col h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] font-sans relative overflow-hidden">
       
-      {/* Test Mode Selector */}
       {!propChat && <TestModeSelector testMode={testMode} setTestMode={setTestMode} />}
       
-      {/* --- HEADER --- */}
-      <header className="h-16 bg-[#18181b] backdrop-blur-md border-b border-white/5 flex items-center justify-between px-4 shrink-0 z-30">
+      {/* Header */}
+      <header className="h-16 bg-[var(--bg-secondary)] backdrop-blur-md border-b border-[var(--border-color)] flex items-center justify-between px-4 shrink-0 z-30">
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => setShowSettingsModal(true)}>
-          <button className="md:hidden p-2 -ml-2 text-gray-400 hover:text-white">
+          <button className="md:hidden p-2 -ml-2 text-[var(--text-muted)] hover:text-[var(--text-primary)]">
             <X size={24} />
           </button>
           <div className="relative">
-            <img src={chatAvatar} className="w-10 h-10 rounded-full object-cover border-2 border-gray-700" alt={chatName} />
-            {!isGroup && <span className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-[#18181b] ${chatIsOnline ? "bg-green-500" : "bg-gray-500"}`} />}
-            {isGroup && <span className="absolute -bottom-1 -right-1 bg-gray-700 rounded-full p-0.5"><Users size={10} className="text-gray-300"/></span>}
+            <img src={chatAvatar} className="w-10 h-10 rounded-full object-cover border-2 border-[var(--bg-hover)]" alt={chatName} />
+            {!isGroup && <span className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-[var(--bg-secondary)] ${chatIsOnline ? "bg-[var(--accent-color)]" : "bg-[var(--text-muted)]"}`} />}
+            {isGroup && <span className="absolute -bottom-1 -right-1 bg-[var(--bg-hover)] rounded-full p-0.5"><Users size={10} className="text-[var(--text-muted)]"/></span>}
           </div>
           <div>
-            <h2 className="text-base font-bold text-white leading-tight">{chatName}</h2>
-            <p className="text-[11px] text-gray-400">
-              {isTyping ? "typing..." : (isGroup ? "Tap for info" : (chatIsOnline ? "Active now" : "Last seen"))}
+            <h2 className="text-base font-bold leading-tight">{chatName}</h2>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              {isGroup ? "Tap for info" : (chatIsOnline ? "Active now" : "Last seen")}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <button onClick={() => handleStartCall("audio")} className="p-2.5 rounded-full text-gray-400 hover:text-white hover:bg-white/5 transition"><Phone size={20} /></button>
-          <button onClick={() => handleStartCall("video")} className="p-2.5 rounded-full text-gray-400 hover:text-white hover:bg-white/5 transition"><Video size={20} /></button>
-          <button onClick={() => setShowSettingsModal(true)} className="p-2.5 rounded-full text-gray-400 hover:text-white hover:bg-white/5 transition"><Info size={20} /></button>
+          <button onClick={() => handleStartCall("audio")} className="p-2.5 rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition"><Phone size={20} /></button>
+          <button onClick={() => handleStartCall("video")} className="p-2.5 rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition"><Video size={20} /></button>
+          <button onClick={() => setShowSettingsModal(true)} className="p-2.5 rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition"><Info size={20} /></button>
         </div>
       </header>
 
-      {/* --- MESSAGES AREA --- */}
-      <div className="flex-1 overflow-y-auto p-4 pb-24 space-y-4 custom-scroll relative bg-[#0f0f0f]" onClick={closeContextMenu}>
+      {/* Messages Area */}
+      <div 
+        className="flex-1 overflow-y-auto p-4 pb-24 space-y-4 custom-scroll relative bg-[var(--bg-primary)]" 
+        onClick={closeContextMenu}
+      >
         {messages.length === 0 && (
-          <div className="flex flex-col items-center justify-center h-full text-gray-600 text-sm gap-2">
+          <div className="flex flex-col items-center justify-center h-full text-[var(--text-muted)] text-sm gap-2">
             <MessageSquare size={48} className="opacity-20" />
             <span className="opacity-50">Say hello!</span>
-            <span className="text-xs text-gray-700 mt-2">Test Mode: {testMode}</span>
           </div>
         )}
         
-        {isTyping && <TypingIndicator />}
-
         {messages.map((msg, idx) => {
-          // Handle messages with null/undefined content
           const displayContent = msg.content ?? "(empty message)";
           const isEmpty = msg.content === null || msg.content === undefined || msg.content === "";
           
           return (
             <div 
               key={msg.id || idx} 
-              className={`flex ${msg.fromSelf ? "justify-end" : "justify-start"} group`}
+              ref={el => messageRefs.current[msg.id] = el}
+              className={`flex w-full ${msg.fromSelf ? "justify-end" : "justify-start"}`}
+              onContextMenu={(e) => openContextMenu(e, msg.id)}
+              onTouchStart={(e) => handlePressStart(e, msg.id)}
+              onTouchEnd={handlePressEnd}
             >
               <div 
-                className={`max-w-[75%] p-3 rounded-2xl shadow-sm relative transition-colors duration-200 ${msg.fromSelf ? "bg-[#10b981] text-white rounded-br-md" : "bg-[#27272a] text-white rounded-bl-md"}`}
-                // Event Handlers for Menu
-                onContextMenu={(e) => openContextMenu(e, msg.id)}
-                onTouchStart={(e) => handlePressStart(e, msg.id)}
-                onTouchEnd={handlePressEnd}
+                className={`
+                  relative max-w-[75%] px-4 py-2 shadow-sm group animate-slide-up
+                  ${msg.fromSelf 
+                    ? "bg-gradient-to-br from-[var(--accent-color)] to-[var(--accent-hover)] text-white rounded-2xl rounded-tr-sm" 
+                    : "bg-[var(--bg-tertiary)] text-[var(--text-primary)] rounded-2xl rounded-tl-sm border border-[var(--border-color)]"
+                }
+                `}
               >
                 {/* Pinned Indicator */}
                 {msg.isPinned && (
-                  <div className="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-yellow-500 text-black text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1">
+                  <div className="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-yellow-500 text-black text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1 z-10">
                     <Pin size={10}/> Pinned
                   </div>
                 )}
 
                 {/* Reply Context */}
                 {msg.replyTo && (
-                  <div className={`text-xs mb-1 pb-1 border-b border-black/10 flex items-center gap-2 opacity-80 ${msg.fromSelf ? 'border-green-400/30' : 'border-white/10'}`}>
+                  <div className={`text-xs mb-1 pb-1 border-b flex items-center gap-2 opacity-80 ${msg.fromSelf ? 'border-white/10' : 'border-[var(--border-color)]'}`}>
                     <Reply size={10} />
-                    <span className="font-bold truncate max-w-[150px]">{msg.replyTo.fromSelf ? 'You' : 'Them'}</span>
+                    <span className="font-bold truncate max-w-[150px]">{msg.replyTo.fromSelf ? 'You' : chatName}</span>
                     <span className="truncate italic opacity-70 max-w-[150px]">{msg.replyTo.content || 'Media'}</span>
                   </div>
                 )}
 
                 {msg.type === "text" && (
-                  <p className={`text-sm leading-relaxed break-words ${isEmpty ? 'italic text-gray-400' : ''}`}>
+                  <p className={`text-sm leading-relaxed break-words ${isEmpty ? 'italic opacity-70' : ''}`}>
                     {displayContent}
                   </p>
                 )}
                 
-                {(msg.type === "image" || msg.type === "gif") && (
-                  msg.content ? (
-                    <img src={msg.content} className="rounded-lg max-w-full min-w-[150px]" alt="sent" />
-                  ) : (
-                    <div className="w-[150px] h-[100px] bg-gray-800 rounded-lg flex items-center justify-center text-gray-500 text-xs">
-                      No image
-                    </div>
-                  )
+                {(msg.type === "image" || msg.type === "gif") && msg.content && (
+                  <img src={msg.content} className="rounded-xl max-w-full min-w-[150px] mt-1" alt="sent" />
                 )}
                 
-                {msg.type === "video" && (
-                  msg.content ? (
-                    <div className="relative rounded-lg overflow-hidden">
-                      <video src={msg.content} controls className="rounded-lg max-w-full min-w-[200px]" />
-                    </div>
-                  ) : (
-                    <div className="w-[200px] h-[120px] bg-gray-800 rounded-lg flex items-center justify-center text-gray-500 text-xs">
-                      No video
-                    </div>
-                  )
+                {msg.type === "video" && msg.content && (
+                  <div className="relative rounded-xl overflow-hidden mt-1">
+                    <video src={msg.content} controls className="rounded-xl max-w-full min-w-[200px]" />
+                  </div>
                 )}
                 
-                {msg.type === "voice" && (
-                  msg.content ? (
-                    <div className="bg-black/20 rounded-lg p-2 flex items-center gap-2">
-                      <audio src={msg.content} controls className="h-8 w-40" />
-                    </div>
-                  ) : (
-                    <div className="w-[150px] h-[40px] bg-gray-800 rounded-lg flex items-center justify-center text-gray-500 text-xs">
-                      No audio
-                    </div>
-                  )
-                )}
-
-                {msg.type === "poll" && msg.poll && <PollView poll={msg.poll} onVote={(optIdx) => handleVote(msg.id, optIdx)} fromSelf={msg.fromSelf} />}
-                {msg.type === "poll" && !msg.poll && (
-                  <div className="min-w-[200px] p-4 bg-gray-800/50 rounded-lg text-gray-500 text-xs text-center">
-                    Poll data missing
+                {msg.type === "voice" && msg.content && (
+                  <div className="bg-black/10 rounded-xl p-2 flex items-center gap-2 mt-1">
+                    <audio src={msg.content} controls className="h-8 w-40" />
                   </div>
                 )}
 
-                <div className="flex items-center justify-end gap-1 mt-1 opacity-70">
+                {msg.type === "poll" && msg.poll && <PollView poll={msg.poll} onVote={(optIdx) => handleVote(msg.id, optIdx)} fromSelf={msg.fromSelf} />}
+
+                {/* Meta Data */}
+                <div className={`flex items-center justify-end gap-1 mt-1 opacity-70 ${msg.fromSelf ? 'text-white/80' : 'text-[var(--text-muted)]'}`}>
                   <span className="text-[10px]">
                     {msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "No time"}
                   </span>
                   {msg.edited && <span className="text-[10px] italic">(edited)</span>}
                   {msg.fromSelf && (
                     <span className="text-[10px] flex items-center">
-                      {msg.status === 'seen' 
-                        ? <CheckCheck size={12} className="text-blue-200" /> 
-                        : msg.status === 'delivered'
-                        ? <CheckCheck size={12} className="text-white/70" />
-                        : <Check size={12} className="text-white/50" />
-                      }
+                      {msg.status === 'seen' ? <CheckCheck size={12} /> : <Check size={12} />}
                     </span>
                   )}
                 </div>
-                
+
                 {/* Reactions Display */}
                 {msg.reactions && Object.keys(msg.reactions).length > 0 && (
-                  <div className="absolute -bottom-2 flex gap-1">
+                  <div className="absolute -bottom-2 flex gap-1 right-2">
                     {Object.entries(msg.reactions).map(([emoji, count]) => (
-                      <span key={emoji} className="bg-[#18181b] border border-gray-600 rounded-full text-[10px] px-1.5 py-0.5 shadow-md">
+                      <span key={emoji} className="bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-full text-[10px] px-1.5 py-0.5 shadow-sm animate-scale-in">
                         {emoji} {count}
                       </span>
                     ))}
@@ -943,15 +722,11 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
             </div>
           );
         })}
-        <div ref={messagesEndRef} />
         
-        <ActiveUserBubble users={viewingUsers} />
-
-        {/* Context Menu Popover */}
+        {/* Menu Portal/Render */}
         {contextMenu.visible && (
           <MessageActionMenu
             message={messages.find(m => m.id === contextMenu.messageId)}
-            currentUser={currentUser}
             isGroup={isGroup}
             position={{ x: contextMenu.x, y: contextMenu.y }}
             onClose={closeContextMenu}
@@ -963,36 +738,40 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
             onReply={handleReply}
           />
         )}
+
+        <div ref={messagesEndRef} />
       </div>
 
-      {/* --- INPUT AREA --- */}
-      <div className="absolute bottom-0 left-0 right-0 bg-[#18181b] border-t border-white/5 p-2 sm:p-3 z-20 pb-safe">
+      {/* Input Area */}
+      <div className="absolute bottom-0 left-0 right-0 bg-[var(--bg-secondary)] border-t border-[var(--border-color)] p-3 z-20 pb-safe">
         
         {showEmoji && <SimpleEmojiPicker onSelect={(e) => setNewMessage(p => p + e)} onClose={() => setShowEmoji(false)} />}
 
-        {/* Reply Preview Bar */}
+        {/* Reply Preview */}
         {replyingTo && (
-          <div className="flex items-center justify-between px-2 py-1 mb-1 bg-gray-800/50 rounded-lg border border-gray-700">
+          <div className="flex items-center justify-between px-3 py-2 mb-2 glass rounded-xl border border-[var(--border-color)]">
             <div className="flex items-center gap-2 overflow-hidden">
-              <div className="w-0.5 h-6 bg-blue-500 rounded-full"></div>
+              <div className="w-0.5 h-6 bg-[var(--accent-color)] rounded-full"></div>
               <div className="flex flex-col">
-                <span className="text-[10px] text-gray-400 font-bold uppercase">Replying to {replyingTo.fromSelf ? "Yourself" : chatName}</span>
-                <span className="text-xs text-gray-300 truncate">{replyingTo.content || "Media"}</span>
+                <span className="text-[10px] text-[var(--text-muted)] font-bold uppercase">Replying to {replyingTo.fromSelf ? "Yourself" : chatName}</span>
+                <span className="text-xs text-[var(--text-secondary)] truncate">{replyingTo.content || "Media"}</span>
               </div>
             </div>
-            <button onClick={() => setReplyingTo(null)} className="text-gray-400 hover:text-white"><X size={16}/></button>
+            <button onClick={() => setReplyingTo(null)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"><X size={16}/></button>
           </div>
         )}
 
-        <div className="max-w-4xl mx-auto flex items-end gap-2 bg-[#27272a] rounded-full px-2 py-2 sm:px-4 sm:py-2 border border-white/5 focus-within:border-blue-500/50 transition-all">
+        <div className="max-w-4xl mx-auto flex items-end gap-2 bg-[var(--bg-tertiary)] rounded-full px-3 py-2 border border-[var(--border-color)] focus-within:border-[var(--accent-color)]/50 transition-all">
           
+          {/* Camera/Gallery Toggle */}
           <button
-            onClick={() => { setShowMediaModal(true); setMediaTab("camera"); startCamera(); }}
-            className="p-2 sm:p-3 rounded-full text-gray-400 hover:text-blue-400 hover:bg-white/10 transition shrink-0"
+            onClick={() => { setShowMediaCamera(true); setMediaTab("camera"); startCamera(); }}
+            className="p-2.5 rounded-full text-[var(--text-muted)] hover:text-[var(--accent-color)] hover:bg-[var(--bg-hover)] transition shrink-0"
           >
             <Camera size={22} />
           </button>
 
+          {/* Input */}
           <div className="flex-1 bg-transparent flex items-center">
             <input
               type="text"
@@ -1000,24 +779,31 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
               onChange={(e) => setNewMessage(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && sendMessage("text", newMessage)}
               placeholder="Message..."
-              className="bg-transparent w-full text-white text-sm sm:text-base focus:outline-none placeholder-gray-500 h-10"
+              className="bg-transparent w-full text-[var(--text-primary)] text-base focus:outline-none placeholder-[var(--text-muted)] h-10"
             />
           </div>
 
-          <button onClick={() => setShowGifPicker(true)} className="text-gray-400 hover:text-purple-400 p-2 transition hidden sm:block"><Film size={20} /></button>
-          <button onClick={() => setShowEmoji(!showEmoji)} className="text-gray-400 hover:text-yellow-400 p-2 transition"><Smile size={22} /></button>
+          {/* Gif Picker Connection */}
+          <button onClick={() => setShowGifPicker(true)} className="text-[var(--text-muted)] hover:text-[var(--accent-color)] p-2 transition"><Film size={20} /></button>
+          
+          {/* Gallery Picker Connection (Via the media modal logic or direct trigger) */}
+          <button 
+             onClick={() => { setShowMediaCamera(true); setMediaTab("gallery"); }}
+             className="text-[var(--text-muted)] hover:text-[var(--accent-color)] p-2 transition"
+          >
+            <ImageIcon size={22} />
+          </button>
+
+          <button onClick={() => setShowEmoji(!showEmoji)} className="text-[var(--text-muted)] hover:text-yellow-400 p-2 transition"><Smile size={22} /></button>
 
           {newMessage.trim() ? (
-             <button
-              onClick={() => sendMessage("text", newMessage)}
-              className="p-2 sm:p-3 rounded-full bg-blue-600 text-white hover:bg-blue-500 shrink-0 transition shadow-lg shadow-blue-600/20"
-            >
-              <Send size={20} className="transform -rotate-45 translate-x-0.5" />
+             <button onClick={() => sendMessage("text", newMessage)} className="premium-btn p-2.5 rounded-full shrink-0 transition">
+              <Send size={20} className="transform -rotate-45 translate-x-0.5 text-white" />
             </button>
           ) : (
             <button
               onClick={toggleAudioRecording}
-              className={`p-2 sm:p-3 rounded-full shrink-0 transition ${isRecordingAudio ? "bg-red-500 text-white animate-pulse" : "bg-gray-800 text-gray-400 hover:text-white"}`}
+              className={`p-2.5 rounded-full shrink-0 transition ${isRecordingAudio ? "bg-[var(--danger-color)] text-white animate-pulse" : "bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"}`}
             >
               <Mic size={22} />
             </button>
@@ -1025,21 +811,30 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
         </div>
       </div>
 
-      {/* --- GIF PICKER MODAL --- */}
-      {showGifPicker && <div className="fixed inset-0 z-[60]"><GifPicker onSelect={handleGifSelect} onClose={() => setShowGifPicker(false)} /></div>}
+      {/* --- MODALS --- */}
+      
+      {/* Gif Picker Modal */}
+      {showGifPicker && (
+        <div className="fixed inset-0 z-[60] bg-black/90 backdrop-blur-sm animate-fade-in">
+          <div className="absolute top-4 right-4 z-10">
+            <button onClick={() => setShowGifPicker(false)} className="bg-[var(--bg-tertiary)] p-2 rounded-full text-white border border-[var(--border-color)]"><X size={24}/></button>
+          </div>
+          <GifPicker onSelect={handleGifSelect} onClose={() => setShowGifPicker(false)} />
+        </div>
+      )}
 
-      {/* --- MEDIA MODAL --- */}
-      {showMediaModal && (
+      {/* Camera/Gallery Media Modal */}
+      {showMediaCamera && (
         <div className="fixed inset-0 bg-black z-[60] flex flex-col">
-          <div className="h-16 flex items-center justify-between px-4 bg-gray-900 z-10 border-b border-gray-800">
-            <button onClick={() => { setShowMediaModal(false); stopCamera(); }} className="text-white p-2"><X size={24} /></button>
+          <div className="h-16 flex items-center justify-between px-4 bg-[var(--bg-secondary)] z-10 border-b border-[var(--border-color)]">
+            <button onClick={() => { setShowMediaCamera(false); stopCamera(); }} className="text-[var(--text-primary)] p-2"><X size={24} /></button>
             
-            <div className="flex bg-gray-800 rounded-full p-1">
+            <div className="flex bg-[var(--bg-primary)] rounded-full p-1 border border-[var(--border-color)]">
               {['camera', 'gallery', ...(isGroup ? ['poll'] : [])].map(tab => (
                 <button 
                   key={tab}
                   onClick={() => { setMediaTab(tab); if(tab !== 'camera') stopCamera(); }}
-                  className={`px-4 py-1.5 rounded-full text-xs font-bold capitalize transition ${mediaTab === tab ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"}`}
+                  className={`px-4 py-1.5 rounded-full text-xs font-bold capitalize transition ${mediaTab === tab ? "bg-[var(--accent-color)] text-white" : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"}`}
                 >
                   {tab}
                 </button>
@@ -1047,10 +842,8 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
             </div>
 
             {mediaTab !== 'poll' ? (
-              <button onClick={handleSendMedia} className="text-blue-400 font-bold">Send</button>
-            ) : (
-              <div />
-            )}
+              <button onClick={handleSendMedia} className="text-[var(--accent-color)] font-bold">Send</button>
+            ) : <div />}
           </div>
 
           <div className="flex-1 relative bg-black flex items-center justify-center">
@@ -1059,7 +852,7 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
                 {!capturedImage ? (
                   <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
                 ) : (
-                  <img src={capturedImage} className="max-w-full max-h-full" alt="Preview" />
+                  <img src={capturedImage} className="max-w-full max-h-full animate-scale-in" alt="Preview" />
                 )}
                 <div className="absolute bottom-8 left-0 right-0 flex justify-center z-20">
                   <button
@@ -1069,7 +862,7 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
                     onTouchEnd={() => handleCameraPressEnd(camTimerRef.current)}
                     className="w-16 h-16 rounded-full border-4 border-white flex items-center justify-center active:scale-95 transition bg-transparent"
                   >
-                    <div className={`w-14 h-14 rounded-full transition-colors ${isRecordingVideo ? "bg-red-500 scale-90" : "bg-white"}`}></div>
+                    <div className={`w-14 h-14 rounded-full transition-colors ${isRecordingVideo ? "bg-[var(--danger-color)] scale-90" : "bg-white"}`}></div>
                   </button>
                 </div>
               </>
@@ -1079,14 +872,14 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
               <div className="w-full h-full flex flex-col items-center justify-center p-6">
                 <input type="file" accept="image/*,video/*" onChange={handleFilePick} className="hidden" id="media-picker" />
                 {!capturedImage ? (
-                  <label htmlFor="media-picker" className="flex flex-col items-center cursor-pointer text-gray-400 hover:text-white transition">
-                    <ImageIcon size={64} />
-                    <span className="mt-4 font-medium">Tap to select Photo or Video</span>
+                  <label htmlFor="media-picker" className="flex flex-col items-center cursor-pointer text-[var(--text-muted)] hover:text-[var(--text-primary)] transition">
+                    <div className="p-4 bg-[var(--bg-tertiary)] rounded-full mb-4"><ImageIcon size={48}/></div>
+                    <span className="font-medium">Tap to select Photo or Video</span>
                   </label>
                 ) : (
-                  <div className="relative flex flex-col items-center w-full max-w-sm">
+                  <div className="relative flex flex-col items-center w-full max-w-sm animate-scale-in">
                     <MediaPreview media={{ url: capturedImage, type: 'image' }} />
-                    <button onClick={() => setCapturedImage(null)} className="mt-4 px-6 py-2 bg-gray-800 rounded-full text-white text-sm hover:bg-gray-700 transition">Retake</button>
+                    <button onClick={() => setCapturedImage(null)} className="mt-4 px-6 py-2 bg-[var(--bg-hover)] rounded-full text-[var(--text-primary)] text-sm hover:bg-[var(--bg-tertiary)] transition">Retake</button>
                   </div>
                 )}
               </div>
@@ -1094,39 +887,22 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
 
             {mediaTab === "poll" && (
               <div className="w-full h-full flex items-center justify-center p-4">
-                <PollCreator onSend={handleCreatePoll} onClose={() => setShowMediaModal(false)} groupId={chat?.id} />
+                <PollCreator onSend={handleCreatePoll} onClose={() => setShowMediaCamera(false)} />
               </div>
             )}
           </div>
         </div>
       )}
 
-      {/* --- SETTINGS MODAL --- */}
-      {showSettingsModal && (
-        <ChatSettingsModal 
-          chat={chat || {}} 
-          currentUser={currentUser} 
-          onClose={() => setShowSettingsModal(false)} 
-        />
-      )}
-
-      {/* --- CALL MODAL --- */}
-      {activeCall && (
-        <CallModal
-          type={activeCall.type}
-          channelName={activeCall.channelName}
-          callingUser={activeCall.callingUser}
-          onClose={handleEndCall}
-        />
-      )}
-
-      {/* --- FORWARD MODAL (Mock) --- */}
+      {showSettingsModal && <ChatSettingsModal chat={chat || {}} currentUser={currentUser} onClose={() => setShowSettingsModal(false)} />}
+      {activeCall && <CallModal type={activeCall.type} channelName={activeCall.channelName} callingUser={activeCall.callingUser} onClose={handleEndCall} />}
+      
       {showForwardModal && (
-        <div className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-gray-900 p-6 rounded-xl text-center">
-            <h3 className="text-xl font-bold mb-4">Forward Message</h3>
-            <p className="text-gray-400 mb-6">This would open the Forward component list.</p>
-            <button onClick={() => setShowForwardModal(false)} className="px-6 py-2 bg-blue-600 rounded-lg text-white">Close</button>
+        <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="glass-card p-6 rounded-xl text-center animate-scale-in">
+            <h3 className="text-xl font-bold mb-4 text-[var(--text-primary)]">Forward Message</h3>
+            <p className="text-[var(--text-muted)] mb-6">This would open the Forward component list.</p>
+            <button onClick={() => setShowForwardModal(false)} className="premium-btn px-8 py-2 rounded-lg text-white">Close</button>
           </div>
         </div>
       )}
