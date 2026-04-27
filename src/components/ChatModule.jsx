@@ -3,10 +3,10 @@ import {
   X, Phone, Video, Send, Mic, Camera, Smile, Image as ImageIcon,
   Info, VideoOff, MicOff, MessageSquare, Film, Check, CheckCheck,
   UserPlus, LogOut, Ban, Trash2, BarChart2, Plus, CircleDot, Users,
-  Search
+  Search, CornerUpLeft, Share, Pin, MoreHorizontal, Edit2, Reply
 } from "lucide-react";
 
-// Import your external components
+// Import your external components (Assuming these exist as per your original code)
 import { callHandler } from "../services/callHandler";
 import CallModal from "./CallModal"; 
 import { MediaPreview } from "./GalleryPicker";
@@ -206,6 +206,87 @@ const PollView = ({ poll, onVote, fromSelf }) => {
   );
 };
 
+// --- NEW: Message Action Menu Component ---
+
+const MessageActionMenu = ({ message, currentUser, isGroup, onClose, position, onReact, onDelete, onEdit, onForward, onPin, onReply }) => {
+  const isOwn = message.fromSelf;
+  
+  // Menu items configuration
+  const quickReactions = ['❤️', '👍', '😂', '😮', '😢', '😡'];
+
+  const handleAction = (action) => {
+    onClose();
+    action();
+  };
+
+  return (
+    <div 
+      className="fixed z-50 bg-[#27272a] rounded-xl shadow-2xl border border-gray-700 p-2 w-64 animate-fade-in-up"
+      style={{ top: position.y, left: position.x, transform: 'translate(-50%, -100%)', marginTop: '-10px' }}
+    >
+      {/* Quick Reactions Row */}
+      <div className="flex justify-between border-b border-gray-700 pb-2 mb-2">
+        {quickReactions.map((emoji) => (
+          <button 
+            key={emoji} 
+            onClick={() => onReact(emoji)}
+            className="text-2xl hover:scale-125 transition p-1"
+          >
+            {emoji}
+          </button>
+        ))}
+      </div>
+
+      {/* Action Buttons */}
+      <div className="flex flex-col gap-1">
+        {/* Reply - Available for everyone */}
+        <button 
+          onClick={() => handleAction(onReply)}
+          className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-700 text-white text-sm font-medium transition"
+        >
+          <Reply size={18} className="text-blue-400" /> Reply
+        </button>
+
+        {/* Pin/Unpin - Only for Group Chats (usually admins, but allowing user here as requested) */}
+        {isGroup && (
+          <button 
+            onClick={() => handleAction(onPin)}
+            className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-700 text-white text-sm font-medium transition"
+          >
+            <Pin size={18} className="text-yellow-400" /> {message.isPinned ? 'Unpin' : 'Pin'}
+          </button>
+        )}
+
+        {/* Forward - Available for everyone */}
+        <button 
+          onClick={() => handleAction(onForward)}
+          className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-700 text-white text-sm font-medium transition"
+        >
+          <Share size={18} className="text-green-400" /> Forward
+        </button>
+
+        {/* Edit & Delete - Only for Own Messages */}
+        {isOwn && (
+          <>
+            <button 
+              onClick={() => handleAction(onEdit)}
+              className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-700 text-white text-sm font-medium transition"
+            >
+              <Edit2 size={18} className="text-purple-400" /> Edit
+            </button>
+            <button 
+              onClick={() => handleAction(onDelete)}
+              className="flex items-center gap-3 p-2 rounded-lg hover:bg-red-900/30 text-red-400 text-sm font-medium transition"
+            >
+              <Trash2 size={18} /> Delete
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
 const ChatSettingsModal = ({ chat, onClose, currentUser }) => {
   const isGroup = chat?.type === 'group';
   const [selectedUsers, setSelectedUsers] = useState([]);
@@ -357,9 +438,14 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
   const mediaRecorderRef = useRef(null);
   const audioRecorderRef = useRef(null);
   const camTimerRef = useRef(null);
+  const longPressTimerRef = useRef(null);
 
   // Test mode state
   const [testMode, setTestMode] = useState('empty-dm');
+
+  // Message Actions State
+  const [contextMenu, setContextMenu] = useState({ visible: false, messageId: null, x: 0, y: 0 });
+  const [replyingTo, setReplyingTo] = useState(null);
 
   // Get test chat based on mode
   const getTestChat = useMemo(() => {
@@ -407,6 +493,7 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
   const [showMediaModal, setShowMediaModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showPollCreator, setShowPollCreator] = useState(false);
+  const [showForwardModal, setShowForwardModal] = useState(false); // Mock Forward State
   
   // Media Specifics
   const [mediaTab, setMediaTab] = useState("camera");
@@ -457,6 +544,12 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
       ...extraData
     };
 
+    // If replying, attach reply metadata
+    if (replyingTo) {
+      tempMsg.replyTo = replyingTo;
+      setReplyingTo(null);
+    }
+
     setMessages((prev) => [...prev, tempMsg]);
     
     setCapturedImage(null);
@@ -500,6 +593,95 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
   const handleEndCall = () => {
     console.log("Ending call");
     setActiveCall(null);
+  };
+
+  // --- Message Action Handlers ---
+
+  const openContextMenu = (e, messageId) => {
+    e.preventDefault();
+    // Close existing
+    if (contextMenu.visible && contextMenu.messageId === messageId) {
+      setContextMenu({ visible: false, messageId: null, x: 0, y: 0 });
+      return;
+    }
+    
+    const x = e.clientX || e.touches?.[0]?.clientX || window.innerWidth / 2;
+    const y = e.clientY || e.touches?.[0]?.clientY || window.innerHeight / 2;
+
+    setContextMenu({ visible: true, messageId, x, y });
+  };
+
+  const closeContextMenu = () => {
+    setContextMenu({ visible: false, messageId: null, x: 0, y: 0 });
+  };
+
+  const handleReact = (emoji) => {
+    setMessages(prev => prev.map(msg => {
+      if (msg.id === contextMenu.messageId) {
+        const reactions = msg.reactions || {};
+        // Simple toggle logic: if user has reacted with this emoji, remove it, else add it
+        // For simplicity in this demo, just incrementing count (would need complex user map for full functionality)
+        const count = reactions[emoji] || 0;
+        reactions[emoji] = count + 1;
+        return { ...msg, reactions };
+      }
+      return msg;
+    }));
+    closeContextMenu();
+  };
+
+  const handleDelete = () => {
+    if (window.confirm("Delete this message?")) {
+      setMessages(prev => prev.filter(msg => msg.id !== contextMenu.messageId));
+    }
+    closeContextMenu();
+  };
+
+  const handleEdit = () => {
+    const msg = messages.find(m => m.id === contextMenu.messageId);
+    if (!msg) return;
+    const newContent = prompt("Edit message:", msg.content);
+    if (newContent !== null) {
+      setMessages(prev => prev.map(m => m.id === contextMenu.messageId ? { ...m, content: newContent, edited: true } : m));
+    }
+    closeContextMenu();
+  };
+
+  const handleForward = () => {
+    // Here you would open the Forward Component
+    console.log("Forwarding message:", contextMenu.messageId);
+    setShowForwardModal(true); 
+    closeContextMenu();
+  };
+
+  const handlePin = () => {
+    setMessages(prev => prev.map(msg => {
+      if (msg.id === contextMenu.messageId) {
+        return { ...msg, isPinned: !msg.isPinned };
+      }
+      return msg;
+    }));
+    closeContextMenu();
+  };
+
+  const handleReply = () => {
+    const msg = messages.find(m => m.id === contextMenu.messageId);
+    if (msg) {
+      setReplyingTo(msg);
+    }
+    closeContextMenu();
+  };
+
+  const handlePressStart = (e, msgId) => {
+    longPressTimerRef.current = setTimeout(() => {
+      const x = e.touches?.[0]?.clientX || window.innerWidth / 2;
+      const y = e.touches?.[0]?.clientY || window.innerHeight / 2;
+      setContextMenu({ visible: true, messageId: msgId, x, y });
+    }, 500); // 500ms long press
+  };
+
+  const handlePressEnd = () => {
+    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
   };
 
   // --- Media Handlers ---
@@ -639,7 +821,7 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
       </header>
 
       {/* --- MESSAGES AREA --- */}
-      <div className="flex-1 overflow-y-auto p-4 pb-24 space-y-4 custom-scroll relative bg-[#0f0f0f]">
+      <div className="flex-1 overflow-y-auto p-4 pb-24 space-y-4 custom-scroll relative bg-[#0f0f0f]" onClick={closeContextMenu}>
         {messages.length === 0 && (
           <div className="flex flex-col items-center justify-center h-full text-gray-600 text-sm gap-2">
             <MessageSquare size={48} className="opacity-20" />
@@ -656,9 +838,33 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
           const isEmpty = msg.content === null || msg.content === undefined || msg.content === "";
           
           return (
-            <div key={msg.id || idx} className={`flex ${msg.fromSelf ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[75%] p-3 rounded-2xl shadow-sm relative group ${msg.fromSelf ? "bg-[#10b981] text-white rounded-br-md" : "bg-[#27272a] text-white rounded-bl-md"}`}>
-                
+            <div 
+              key={msg.id || idx} 
+              className={`flex ${msg.fromSelf ? "justify-end" : "justify-start"} group`}
+            >
+              <div 
+                className={`max-w-[75%] p-3 rounded-2xl shadow-sm relative transition-colors duration-200 ${msg.fromSelf ? "bg-[#10b981] text-white rounded-br-md" : "bg-[#27272a] text-white rounded-bl-md"}`}
+                // Event Handlers for Menu
+                onContextMenu={(e) => openContextMenu(e, msg.id)}
+                onTouchStart={(e) => handlePressStart(e, msg.id)}
+                onTouchEnd={handlePressEnd}
+              >
+                {/* Pinned Indicator */}
+                {msg.isPinned && (
+                  <div className="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-yellow-500 text-black text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1">
+                    <Pin size={10}/> Pinned
+                  </div>
+                )}
+
+                {/* Reply Context */}
+                {msg.replyTo && (
+                  <div className={`text-xs mb-1 pb-1 border-b border-black/10 flex items-center gap-2 opacity-80 ${msg.fromSelf ? 'border-green-400/30' : 'border-white/10'}`}>
+                    <Reply size={10} />
+                    <span className="font-bold truncate max-w-[150px]">{msg.replyTo.fromSelf ? 'You' : 'Them'}</span>
+                    <span className="truncate italic opacity-70 max-w-[150px]">{msg.replyTo.content || 'Media'}</span>
+                  </div>
+                )}
+
                 {msg.type === "text" && (
                   <p className={`text-sm leading-relaxed break-words ${isEmpty ? 'italic text-gray-400' : ''}`}>
                     {displayContent}
@@ -710,6 +916,7 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
                   <span className="text-[10px]">
                     {msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "No time"}
                   </span>
+                  {msg.edited && <span className="text-[10px] italic">(edited)</span>}
                   {msg.fromSelf && (
                     <span className="text-[10px] flex items-center">
                       {msg.status === 'seen' 
@@ -721,6 +928,17 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
                     </span>
                   )}
                 </div>
+                
+                {/* Reactions Display */}
+                {msg.reactions && Object.keys(msg.reactions).length > 0 && (
+                  <div className="absolute -bottom-2 flex gap-1">
+                    {Object.entries(msg.reactions).map(([emoji, count]) => (
+                      <span key={emoji} className="bg-[#18181b] border border-gray-600 rounded-full text-[10px] px-1.5 py-0.5 shadow-md">
+                        {emoji} {count}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           );
@@ -728,12 +946,43 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
         <div ref={messagesEndRef} />
         
         <ActiveUserBubble users={viewingUsers} />
+
+        {/* Context Menu Popover */}
+        {contextMenu.visible && (
+          <MessageActionMenu
+            message={messages.find(m => m.id === contextMenu.messageId)}
+            currentUser={currentUser}
+            isGroup={isGroup}
+            position={{ x: contextMenu.x, y: contextMenu.y }}
+            onClose={closeContextMenu}
+            onReact={handleReact}
+            onDelete={handleDelete}
+            onEdit={handleEdit}
+            onForward={handleForward}
+            onPin={handlePin}
+            onReply={handleReply}
+          />
+        )}
       </div>
 
       {/* --- INPUT AREA --- */}
       <div className="absolute bottom-0 left-0 right-0 bg-[#18181b] border-t border-white/5 p-2 sm:p-3 z-20 pb-safe">
         
         {showEmoji && <SimpleEmojiPicker onSelect={(e) => setNewMessage(p => p + e)} onClose={() => setShowEmoji(false)} />}
+
+        {/* Reply Preview Bar */}
+        {replyingTo && (
+          <div className="flex items-center justify-between px-2 py-1 mb-1 bg-gray-800/50 rounded-lg border border-gray-700">
+            <div className="flex items-center gap-2 overflow-hidden">
+              <div className="w-0.5 h-6 bg-blue-500 rounded-full"></div>
+              <div className="flex flex-col">
+                <span className="text-[10px] text-gray-400 font-bold uppercase">Replying to {replyingTo.fromSelf ? "Yourself" : chatName}</span>
+                <span className="text-xs text-gray-300 truncate">{replyingTo.content || "Media"}</span>
+              </div>
+            </div>
+            <button onClick={() => setReplyingTo(null)} className="text-gray-400 hover:text-white"><X size={16}/></button>
+          </div>
+        )}
 
         <div className="max-w-4xl mx-auto flex items-end gap-2 bg-[#27272a] rounded-full px-2 py-2 sm:px-4 sm:py-2 border border-white/5 focus-within:border-blue-500/50 transition-all">
           
@@ -869,6 +1118,17 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser }) => {
           callingUser={activeCall.callingUser}
           onClose={handleEndCall}
         />
+      )}
+
+      {/* --- FORWARD MODAL (Mock) --- */}
+      {showForwardModal && (
+        <div className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4">
+          <div className="bg-gray-900 p-6 rounded-xl text-center">
+            <h3 className="text-xl font-bold mb-4">Forward Message</h3>
+            <p className="text-gray-400 mb-6">This would open the Forward component list.</p>
+            <button onClick={() => setShowForwardModal(false)} className="px-6 py-2 bg-blue-600 rounded-lg text-white">Close</button>
+          </div>
+        </div>
       )}
     </div>
   );
