@@ -1,8 +1,8 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { usePlayer } from "../context/PlayerContext";
 import ShakaVideo from "../components/ShakaVideo";
 import { useNavigate, useParams } from "react-router-dom";
-import { HomeIcon, ArrowLeftIcon } from '@heroicons/react/24/solid';
+import { HomeIcon, ArrowLeftIcon, ExclamationTriangleIcon, PlayIcon } from '@heroicons/react/24/solid'; // Added Icons
 import { useAuth } from "../context/AuthContext";
 
 /* ----------------------
@@ -84,7 +84,6 @@ const formatTimeAgo = (dateString) => {
   return `${diffMonths}mo ago`;
 };
 
-// Maps backend field names to frontend expectations
 const mapVideo = (v) => ({
   ...v,
   channelName: v.username || v.channelName || "Unknown",
@@ -106,7 +105,6 @@ const mapComment = (c) => ({
   text: c.content || c.text || "",
 });
 
-// Auth header helper
 const getAuthHeaders = () => {
   const token = localStorage.getItem("token");
   return {
@@ -165,6 +163,10 @@ export default function Watch() {
   const [creatorEarnings, setCreatorEarnings] = useState(0);
   const [selectedFormat, setSelectedFormat] = useState("vp9");
 
+  // --- NEW: Error & Ad State ---
+  const [playerError, setPlayerError] = useState(null);
+  const [adTagUrl, setAdTagUrl] = useState(null);
+
   /* ----------------------
      Core Logic
   ------------------------*/
@@ -173,24 +175,65 @@ export default function Watch() {
     return currentVideo.qualitySources?.[selectedFormat] || currentVideo.src || "";
   }, [currentVideo, selectedFormat]);
 
+  // --- NEW: Logic to handle Ads & Provider Selection ---
+  useEffect(() => {
+    if (!currentVideo) {
+      setAdTagUrl(null);
+      return;
+    }
+
+    // Reset error state when video changes
+    setPlayerError(null);
+
+    // AD LOGIC: Only show ads if video is longer than 1 minute (60 seconds)
+    const duration = currentVideo.duration || 0;
+    if (duration > 60) {
+      // STRATEGY FOR MULTIPLE PROVIDERS (Roku, Google, etc):
+      // 1. You call your backend to get the correct VAST tag.
+      // 2. Your backend decides: "This user gets a Roku ad" OR "This user gets a Google ad".
+      // 3. The backend returns the URL.
+      
+      // Example (Simulating fetching a tag):
+      // const fetchAdTag = async () => {
+      //    const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/ad-tag`);
+      //    const data = await res.json();
+      //    setAdTagUrl(data.vastUrl);
+      // };
+      // fetchAdTag();
+
+      // FOR NOW: Using a Google Test Tag (returns 1 ad)
+      // To get "2 ads in one" (Ad Pods), use a tag that returns a pod.
+      setAdTagUrl("https://pubads.g.doubleclick.net/gampad/ads?iu=/21775744923/external/single_ad_samples&sz=640x480&cust_params=sample_ct%3Dlinear&ciu_szs=300x250%2C728x90&gdfp_req=1&output=vast&unviewed_position_start=1&env=vp&impl=s&correlator=");
+      
+    } else {
+      setAdTagUrl(null);
+    }
+
+  }, [currentVideo]);
+
+  const handleRetryVideo = () => {
+    setPlayerError(null);
+    // Forcing a remount of the ShakaVideo via key prop changes logic if needed,
+    // but here we just clear the error state. 
+    // If the error is persistent, the player will error again and we catch it.
+  };
+
   // Fetch all content
   useEffect(() => {
     const fetchContent = async () => {
       try {
         const [resVideos, resLive] = await Promise.all([
           fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos`, { credentials: "include" }),
-          fetch(`${import.meta.env.VITE_BACKEND_URL}/api/livestreams/active`, { credentials: "include" }) // Fixed URL
+          fetch(`${import.meta.env.VITE_BACKEND_URL}/api/livestreams/active`, { credentials: "include" })
         ]);
         const dataVideos = await resVideos.json();
         const dataLive = await resLive.json();
         
         if (resVideos.ok) {
-          // Backend returns { data: [...] } for /api/videos
           const rawVideos = Array.isArray(dataVideos.data) ? dataVideos.data : [];
           setVideos(rawVideos.map(mapVideo));
         }
         if (resLive.ok) {
-          // Backend returns { livestreams: [...] } for /api/livestreams/active
           setLivestreams(Array.isArray(dataLive.livestreams) ? dataLive.livestreams : []);
         }
       } catch (err) { console.error(err); }
@@ -203,7 +246,6 @@ export default function Watch() {
     if (!routeId) return;
     if (currentVideo && String(currentVideo.id) === String(routeId)) return;
     
-    // Try finding in the already fetched list first
     const found = videos.find(v => String(v.id) === String(routeId));
     if (found) { setCurrentVideo(found); return; }
     
@@ -231,7 +273,6 @@ export default function Watch() {
     setShowDescription(false);
     window.scrollTo(0, 0);
 
-    // Fetch comments
     const fetchComments = async () => {
       try {
         const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/comments`, { credentials: "include" });
@@ -244,7 +285,6 @@ export default function Watch() {
     };
     fetchComments();
 
-    // Earnings calc
     const computeEarnings = (l, s, v) => {
       const likeGroups = Math.floor((l || 0)/10);
       const subGroups = Math.floor((s || 0)/10);
@@ -263,7 +303,7 @@ export default function Watch() {
           `${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/reaction-status`,
           { 
             credentials: "include",
-            headers: getAuthHeaders() // Requires auth
+            headers: getAuthHeaders() 
           }
         );
 
@@ -326,7 +366,6 @@ export default function Watch() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Double Tap Seek Logic
   const triggerSeekAnimation = (side) => {
     setTapSide(side);
     if (skipTimeoutRef.current) clearTimeout(skipTimeoutRef.current);
@@ -334,6 +373,9 @@ export default function Watch() {
   };
 
   const handlePlayerClick = (e) => {
+    // Don't trigger play/pause if we are clicking inside an error overlay
+    if (playerError) return;
+
     const side = e.clientX < window.innerWidth / 2 ? 'left' : 'right';
     const now = Date.now();
     
@@ -358,8 +400,6 @@ export default function Watch() {
   ------------------------*/
   const handleLike = async () => {
     if (!currentVideo) return;
-    
-    // If already liked, remove it. Otherwise, add like.
     const reaction = liked ? 'none' : 'like';
 
     try {
@@ -389,8 +429,6 @@ export default function Watch() {
 
   const handleDislike = async () => {
     if (!currentVideo) return;
-    
-    // If already disliked, remove it. Otherwise, add dislike.
     const reaction = disliked ? 'none' : 'dislike';
 
     try {
@@ -467,7 +505,7 @@ export default function Watch() {
         const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/comments`, {
             method: "POST",
             headers: getAuthHeaders(),
-            body: JSON.stringify({ content: newComment }), // Backend expects 'content'
+            body: JSON.stringify({ content: newComment }),
             credentials: "include"
         });
         if (res.ok) {
@@ -507,8 +545,32 @@ export default function Watch() {
             className={`relative bg-black rounded-xl overflow-hidden shadow-2xl ${theaterMode ? 'rounded-none' : ''}`}
             onClick={handlePlayerClick}
           >
+            {/* --- NEW: Player Error Overlay --- */}
+            {playerError && (
+              <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-gray-900 p-8 text-center">
+                <ExclamationTriangleIcon className="w-16 h-16 text-red-500 mb-4" />
+                <h2 className="text-xl font-bold mb-2">Video Unavailable</h2>
+                <p className="text-sm mb-6 max-w-md text-gray-400">
+                  The video could not be loaded. This is common on iOS if Autoplay is blocked.
+                </p>
+                <button 
+                  onClick={handleRetryVideo}
+                  className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 rounded-full font-bold transition"
+                >
+                  <PlayIcon className="w-5 h-5" />
+                  Click to Play
+                </button>
+                <details className="mt-4 text-xs text-gray-600 font-mono">
+                    <summary>Technical Details</summary>
+                    <pre className="mt-2 bg-gray-800 p-2 rounded text-left overflow-auto text-red-400">
+                        {JSON.stringify(playerError, null, 2)}
+                    </pre>
+                </details>
+              </div>
+            )}
+
             {/* Player Overlay Animations */}
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+            <div className={`absolute inset-0 flex items-center justify-center pointer-events-none z-10 ${playerError ? 'hidden' : ''}`}>
               <div className={`flex items-center justify-center w-1/2 h-full transition-opacity duration-200 ${tapSide === 'left' ? 'opacity-100' : 'opacity-0'}`}>
                 {tapSide === 'left' && <BackwardArrow />}
               </div>
@@ -518,16 +580,18 @@ export default function Watch() {
             </div>
 
             <ShakaVideo
-              key={currentVideo?.id}
+              key={currentVideo?.id} // Force remount on change
               ref={videoElRef}
               src={getVideoSrc()}
               subtitles={currentVideo.subtitles || []}
+              adTagUrl={adTagUrl} {/* NEW: Pass Ads */}
               autoplay
-              controls 
+              onPlayerReady={(api) => { shakaApiRef.current = api; }}
+              onError={(error) => setPlayerError(error)} {/* NEW: Catch Errors */}
             />
 
-            {/* Custom Top Controls (for features not in native) */}
-            <div className="absolute top-0 left-0 right-0 p-2 bg-gradient-to-b from-black/70 to-transparent opacity-0 hover:opacity-100 transition-opacity z-20 flex justify-end gap-2">
+            {/* Custom Top Controls */}
+            <div className={`absolute top-0 left-0 right-0 p-2 bg-gradient-to-b from-black/70 to-transparent opacity-0 hover:opacity-100 transition-opacity z-20 flex justify-end gap-2 ${playerError ? 'hidden' : ''}`}>
                <button onClick={togglePiP} className="p-1.5 bg-gray-800/80 rounded-full hover:bg-gray-700" title="Picture in Picture">
                  <PiPIcon />
                </button>
@@ -589,7 +653,7 @@ export default function Watch() {
                     <span className="text-sm font-semibold hidden sm:inline">Save</span>
                   </button>
 
-                  {/* Earnings Badge (Creator) */}
+                  {/* Earnings Badge */}
                   {creatorEarnings > 0 && (
                      <div className="hidden sm:flex items-center gap-1 px-3 py-1 bg-green-900/50 border border-green-700 rounded-full text-green-400 text-xs font-mono">
                         Est. ${creatorEarnings} earned
@@ -632,7 +696,7 @@ export default function Watch() {
                       placeholder="Add a comment..."
                       className="w-full bg-transparent border-b border-gray-700 focus:border-blue-500 outline-none pb-1 text-sm"
                       value={newComment}
-                      onChange={(e) => setNewComment(e.target.value)}
+                      onChange={(e) => setNewComment(e.value)}
                     />
                     <div className="flex justify-end gap-2 mt-2">
                       <button type="button" className="px-3 py-1.5 rounded-full text-sm hover:bg-gray-800">CANCEL</button>
@@ -731,7 +795,6 @@ export default function Watch() {
                 muted={isDraggingMini} 
                 playsInline 
              />
-             {/* Mini Controls Overlay */}
              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 hover:opacity-100 transition-opacity flex items-end justify-between p-2">
                 <div className="text-white text-xs truncate max-w-[150px]">{currentVideo.title}</div>
                 <button 
