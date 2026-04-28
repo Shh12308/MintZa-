@@ -70,7 +70,7 @@ const SignUp = () => {
         setStep("credentials");
     }, []);
 
-    const handleCredentialsSubmit = useCallback((e) => {
+     const handleCredentialsSubmit = useCallback((e) => {
         e.preventDefault();
         setStatus("");
 
@@ -84,15 +84,9 @@ const SignUp = () => {
         if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
 
         if (isNaN(age) || age < 1) return setStatus("Invalid date.");
-        
-        // FIX: Redirect to kids page if 12 or less
-        if (age <= 12) {
-            setStatus("Redirecting to Kids Mode...");
-            setTimeout(() => {
-                window.location.href = "/kids";
-            }, 1000);
-            return;
-        }
+
+        // --- REMOVED THE KIDS REDIRECT HERE ---
+        // We will let the backend decide during final submission
         
         if (!emailValid) return setStatus("Invalid email.");
         if (passwordStrength < 3) return setStatus("Password is too weak.");
@@ -125,6 +119,7 @@ const SignUp = () => {
         formData.append("username", form.username);
         formData.append("email", form.email);
         formData.append("password", form.password);
+        // Ensure DOB is sent as a string YYYY-MM-DD
         formData.append("dob", `${form.year}-${form.month.toString().padStart(2,'0')}-${form.day.toString().padStart(2,'0')}`);
         formData.append("captchaToken", captchaToken);
         if (form.profilePic) formData.append("profilePic", form.profilePic);
@@ -140,6 +135,7 @@ const SignUp = () => {
             
             if (!res.ok) throw new Error(data.error || "Signup failed");
             
+            // Store the token
             if (data.token) {
                 localStorage.setItem('mintza_token', data.token);
                 localStorage.setItem('mintza_user', JSON.stringify(data.user));
@@ -148,9 +144,16 @@ const SignUp = () => {
             setStatus("✅ Account created!");
             
             if (data.token) {
-                setTimeout(() => {
-                    window.location.href = `/welcome?token=${data.token}`;
-                }, 1000);
+                // --- FIX: Check is_kid from response and redirect ---
+                if (data.user.is_kid) {
+                    setTimeout(() => {
+                        window.location.href = "/kids"; 
+                    }, 1000);
+                } else {
+                    setTimeout(() => {
+                        window.location.href = `/welcome?token=${data.token}`;
+                    }, 1000);
+                }
             } else {
                 setTimeout(() => window.location.href = "/login", 1500);
             }
