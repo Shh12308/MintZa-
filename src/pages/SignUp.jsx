@@ -43,6 +43,8 @@ const SignUp = () => {
     const [suggestions, setSuggestions] = useState([]);
     const [emailValid, setEmailValid] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
+    // NEW: Track checking state for UI feedback
+    const [isCheckingAvailability, setIsCheckingAvailability] = useState(false);
 
     // --- STYLES & ANIMATIONS ---
     const styles = `
@@ -117,7 +119,6 @@ const SignUp = () => {
         formData.append("username", form.username);
         formData.append("email", form.email);
         formData.append("password", form.password);
-        // Ensure DOB is sent as a string YYYY-MM-DD
         formData.append("dob", `${form.year}-${form.month.toString().padStart(2,'0')}-${form.day.toString().padStart(2,'0')}`);
         formData.append("captchaToken", captchaToken);
         if (form.profilePic) formData.append("profilePic", form.profilePic);
@@ -173,89 +174,81 @@ const SignUp = () => {
 
     useEffect(() => { setEmailValid(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)); }, [form.email]);
 
-    // --- EFFECTS: Robust Availability Check ---
+    // --- FIXED EFFECT: Robust Availability Check with DOMException Handling ---
     useEffect(() => {
         if (step !== "username") return;
         
-        // Reset statuses
+        // Reset UI
         setUsernameStatus("idle");
         setEmailStatus("idle");
-        setStatus("");
+        setSuggestions([]);
+        setIsCheckingAvailability(true);
 
-        const timer = setTimeout(() => {
-            // Only trigger if we have something to check
+        const timer = setTimeout(async () => {
             if (!form.username) { 
-                setUsernameStatus("idle"); 
+                setIsCheckingAvailability(false);
                 return; 
             }
-            
-            console.log("Checking:", form.username, "and email:", form.email);
-            setUsernameStatus("checking");
 
-            // Send both email and username
-            const params = new URLSearchParams({
-                username: form.username,
-                email: form.email 
-            }).toString();
+            try {
+                // Prepare both email and username
+                const params = new URLSearchParams({
+                    username: form.username,
+                    email: form.email
+                }).toString();
 
-            fetch(`${API_BASE}/check-username?${params}`)
-                .then(r => {
-                    console.log("Server Status:", r.status);
-                    
-                    // Strict Check for 502
-                    if (!r.ok) {
-                        if (r.status === 502 || r.status === 0) throw new Error("Server Unreachable (502)");
-                        throw new Error("Server Error");
-                    }
-                    return r.json();
-                })
-                .then(d => {
-                    console.log("Server Data:", d);
-                    
-                    // Handle Username
-                    if (d.usernameAvailable) { 
-                        setUsernameStatus("available"); 
-                    } else { 
-                        setUsernameStatus("taken");
-                    }
+                console.log("Checking:", form.username, "and email:", form.email);
 
-                    // Handle Email
-                    if (d.emailAvailable) { 
-                        setEmailStatus("available"); 
-                    } else { 
-                        setEmailStatus("taken");
-                    }
+                // Perform the fetch
+                const r = await fetch(`${API_BASE}/check-username?${params}`);
+                const data = await r.json();
+                
+                console.log("Server Status:", r.status, "Data:", data);
+                
+                // If we get here, fetch succeeded (200 OK)
+                // Now update states based on response
+                
+                if (data.usernameAvailable) { 
+                    setUsernameStatus("available"); 
+                } else { 
+                    setUsernameStatus("taken");
+                }
 
-                    // Generate suggestions only if username is taken
-                    if (!d.usernameAvailable) {
-                        setSuggestions([form.username + Math.floor(Math.random()*100), form.username + "_official"]);
-                    } else {
-                        setSuggestions([]);
-                    }
-                })
-                .catch(err => {
-                    console.error("Check Error:", err);
-                    
-                    // --- FIX: Handle DOMException (Browser Extension Noise) ---
-                    // This error is caused by extensions colliding with React DOM updates. 
-                    // We ignore it to allow the user to continue.
-                    if (err.name === 'DOMException' || err.message.includes('DOMException') || err.message.includes('line: 0')) {
-                        console.warn("Ignoring browser extension error (DOMException).");
-                        // Reset to idle so user can try again
-                        setUsernameStatus("idle");
-                        setEmailStatus("idle");
-                        return; 
-                    }
+                if (data.emailAvailable) { 
+                    setEmailStatus("available"); 
+                } else { 
+                    setEmailStatus("taken");
+                }
 
-                    if (err.message.includes("Server Unreachable")) {
-                        setStatus("⚠️ Server is currently down (502). Please try again.");
-                    } else {
-                        setStatus("❌ Connection error checking availability.");
-                    }
-                    setUsernameStatus("idle");
-                    setEmailStatus("idle");
-                });
-        }, 800); // 800ms delay
+                // Generate suggestions only if username is taken
+                if (!data.usernameAvailable) {
+                    setSuggestions([form.username + Math.floor(Math.random()*100), form.username + "_official"]);
+                } else {
+                    setSuggestions([]);
+                }
+
+            } catch (err) {
+                console.error("Check Error:", err);
+                
+                // --- FIX: Handle Browser Extension Noise (DOMException) ---
+                // This error happens when password managers try to autofill fields while React updates.
+                // We should NOT show this as a UI error to the user.
+                if (err.name === 'DOMException' || err.message.includes('DOMException') || err.message.includes('insertSync')) {
+                    console.warn("Ignoring browser extension error (DOMException).");
+                    // IMPORTANT: We do NOT set error status here to keep UI stable.
+                    return; 
+                }
+
+                // Handle Network Errors (502, etc)
+                if (err.message.includes("Server Unreachable") || err.message.includes("502")) {
+                    setStatus("⚠️ Server is experiencing issues. Please try again.");
+                } else {
+                    setStatus("❌ Error checking availability.");
+                }
+            } finally {
+                setIsCheckingAvailability(false);
+            }
+        }, 1000); // 1 second delay to allow user to finish typing
         
         return () => clearTimeout(timer);
     }, [form.username, form.email, step, API_BASE]);
@@ -397,9 +390,9 @@ const SignUp = () => {
                         <h3 className="text-xl font-bold mb-1">Choose username</h3>
                         <p className="text-xs text-gray-400 mb-6">Your unique identity on MintZa.</p>
 
-                        {/* NEW: UI Indicator for Checking Status */}
-                        {usernameStatus === "checking" && (
-                            <div style={{color: "#38bdf8", fontSize: "12px", marginTop: "5px", marginBottom: "10px"}}>
+                        {/* NEW: Checking Availability Indicator */}
+                        {isCheckingAvailability && (
+                            <div className="mb-4 text-center" style={{color: "#38bdf8", fontSize: "12px"}}>
                                 Checking availability of username and email...
                             </div>
                         )}
@@ -417,18 +410,18 @@ const SignUp = () => {
                         </div>
 
                         {/* SPECIFIC ERRORS FOR EMAIL OR USERNAME */}
-                        {emailStatus === "taken" && (
+                        {emailStatus === "taken" && !isCheckingAvailability && (
                             <div className="mb-4 p-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs">
                                 Email address is already in use.
                             </div>
                         )}
-                        {usernameStatus === "taken" && (
+                        {usernameStatus === "taken" && !isCheckingAvailability && (
                             <div className="mb-4 p-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs">
                                 Username is already taken.
                             </div>
                         )}
 
-                        {suggestions.length > 0 && (
+                        {suggestions.length > 0 && !isCheckingAvailability && (
                             <div className="mb-6">
                                 <p className="text-xs text-gray-400 mb-2">Suggestions:</p>
                                 <div className="flex flex-wrap gap-2">
