@@ -18,10 +18,10 @@ const Icons = {
 };
 
 const SignUp = () => {
-    const API_BASE = "https://quick-production-b60d.up.railway.app";
+    const API_BASE = "https://mintza.xyz"; // Updated to domain from logs
 
     // --- STATE MANAGEMENT ---
-    const [step, setStep] = useState("options"); // options, credentials, checking, username, profile
+    const [step, setStep] = useState("options"); 
     const [status, setStatus] = useState("");
     const [rayId, setRayId] = useState("");
     const [captchaToken, setCaptchaToken] = useState(null);
@@ -38,7 +38,8 @@ const SignUp = () => {
     });
 
     const [passwordStrength, setPasswordStrength] = useState(0);
-    const [usernameStatus, setUsernameStatus] = useState("idle"); // idle, checking, available, taken
+    const [usernameStatus, setUsernameStatus] = useState("idle"); 
+    const [emailStatus, setEmailStatus] = useState("idle"); 
     const [suggestions, setSuggestions] = useState([]);
     const [emailValid, setEmailValid] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
@@ -116,7 +117,6 @@ const SignUp = () => {
         formData.append("username", form.username);
         formData.append("email", form.email);
         formData.append("password", form.password);
-        // Ensure DOB is sent as a string YYYY-MM-DD
         formData.append("dob", `${form.year}-${form.month.toString().padStart(2,'0')}-${form.day.toString().padStart(2,'0')}`);
         formData.append("captchaToken", captchaToken);
         if (form.profilePic) formData.append("profilePic", form.profilePic);
@@ -132,7 +132,6 @@ const SignUp = () => {
             
             if (!res.ok) throw new Error(data.error || "Signup failed");
             
-            // Store the token
             if (data.token) {
                 localStorage.setItem('mintza_token', data.token);
                 localStorage.setItem('mintza_user', JSON.stringify(data.user));
@@ -141,16 +140,10 @@ const SignUp = () => {
             setStatus("✅ Account created!");
             
             if (data.token) {
-                // --- FIX: Check is_kid from response and redirect ---
                 if (data.user.is_kid) {
-                    setTimeout(() => {
-                        window.location.href = "/kids"; 
-                    }, 1000);
+                    setTimeout(() => window.location.href = "/kids", 1000);
                 } else {
-                    // If user is NOT 12 or below (age > 12), take them to /home
-                    setTimeout(() => {
-                        window.location.href = "/home";
-                    }, 1000);
+                    setTimeout(() => window.location.href = "/home", 1000);
                 }
             } else {
                 setTimeout(() => window.location.href = "/login", 1500);
@@ -179,65 +172,83 @@ const SignUp = () => {
 
     useEffect(() => { setEmailValid(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)); }, [form.email]);
 
-    // --- EFFECTS (Username Check with Debugging) ---
-        // --- EFFECTS (Updated for Stability) ---
+    // --- EFFECTS: Robust Availability Check ---
     useEffect(() => {
-        // Only run if we are on the username step
         if (step !== "username") return;
         
-        // Clear any previous pending checks
+        // Reset statuses
+        setUsernameStatus("idle");
+        setEmailStatus("idle");
+        setStatus("");
+
         const timer = setTimeout(() => {
             if (!form.username) { 
                 setUsernameStatus("idle"); 
                 return; 
             }
 
-            console.log("Checking username:", form.username); // Debug: Check console
+            console.log("Checking:", form.username, "and email:", form.email);
             setUsernameStatus("checking");
 
-            fetch(`${API_BASE}/check-username?username=${form.username}`)
+            // Send both username and email
+            const params = new URLSearchParams({
+                username: form.username,
+                email: form.email
+            });
+
+            fetch(`${API_BASE}/check-username?${params}`)
                 .then(r => {
-                    console.log("Response status:", r.status); // Debug: Check console
+                    console.log("Server Status:", r.status);
                     
-                    // FIX: Check if status is 502 or 5xx explicitly
+                    // Strict Check for 502
                     if (!r.ok) {
-                        throw new Error(`Server Error ${r.status}`);
+                        if (r.status === 502 || r.status === 0) {
+                            throw new Error("Server Unreachable (502)");
+                        }
+                        throw new Error("Server Error");
                     }
                     return r.json();
                 })
                 .then(d => {
-                    console.log("Response data:", d); // Debug: Check console
+                    console.log("Server Data:", d);
                     
-                    if (d.available) { 
+                    // Handle Username
+                    if (d.usernameAvailable) { 
                         setUsernameStatus("available"); 
-                        setSuggestions([]); 
-                    } else {
+                    } else { 
                         setUsernameStatus("taken");
+                    }
+
+                    // Handle Email
+                    if (d.emailAvailable) { 
+                        setEmailStatus("available"); 
+                    } else { 
+                        setEmailStatus("taken");
+                    }
+
+                    // Handle Logic for Suggestions (Username only)
+                    if (!d.usernameAvailable) {
                         setSuggestions([form.username + Math.floor(Math.random()*100), form.username + "_official"]);
+                    } else {
+                        setSuggestions([]);
                     }
                 })
                 .catch(err => {
-                    console.error("Username Check Error:", err); // Debug: Check console
-
-                    // FIX: Specific handling for 502 vs Extension Noise
-                    // If error is DOMException, it's likely a browser extension, ignore it and show server error.
-                    if (err.name === "DOMException") {
-                        console.warn("Ignoring DOMException from browser extension.");
-                        setStatus("⚠️ Server is down (502). Please check backend.");
-                    } else if (err.message.includes("Server Error 502") || err.message.includes("Failed to fetch")) {
-                        // Real network error
-                        setStatus("❌ Cannot connect to server. Check Railway logs.");
-                    } else {
-                        // Other JSON errors (e.g. server returning HTML instead of JSON)
-                        setStatus("❌ Server response error.");
-                    }
+                    console.error("Check Error:", err);
                     
-                    setUsernameStatus("idle"); 
+                    // Specific User Feedback
+                    if (err.message.includes("Server Unreachable")) {
+                        setStatus("⚠️ Cannot connect to server (502). Please try again later.");
+                    } else {
+                        setStatus("❌ Error checking availability.");
+                    }
+                    setUsernameStatus("idle");
+                    setEmailStatus("idle");
                 });
-        }, 800);
+        }, 800); // 800ms delay
         
         return () => clearTimeout(timer);
-    }, [form.username, step, API_BASE]);
+    }, [form.username, form.email, step, API_BASE]);
 
 
     return (
@@ -375,6 +386,18 @@ const SignUp = () => {
                         
                         <h3 className="text-xl font-bold mb-1">Choose username</h3>
                         <p className="text-xs text-gray-400 mb-6">Your unique identity on MintZa.</p>
+
+                        {/* SPECIFIC ERRORS FOR EMAIL OR USERNAME */}
+                        {emailStatus === "taken" && (
+                            <div className="mb-3 p-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs">
+                                Email is already in use.
+                            </div>
+                        )}
+                        {usernameStatus === "taken" && (
+                            <div className="mb-3 p-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs">
+                                Username is already taken.
+                            </div>
+                        )}
 
                         <div className="relative mb-4">
                             <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none">@</div>
