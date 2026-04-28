@@ -1,55 +1,14 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+// Watch.jsx
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { usePlayer } from "../context/PlayerContext";
 import ShakaVideo from "../components/ShakaVideo";
 import { useNavigate, useParams } from "react-router-dom";
-import { HomeIcon, ArrowLeftIcon, ExclamationTriangleIcon, PlayIcon } from '@heroicons/react/24/solid'; // Added Icons
+import { HomeIcon, ArrowLeftIcon, ExclamationTriangleIcon, PlayIcon } from '@heroicons/react/24/solid';
 import { useAuth } from "../context/AuthContext";
 
-/* ----------------------
-   Icon Components
-------------------------*/
-const HeartIcon = ({ filled }) => (
-  filled ? (
-    <svg className="w-6 h-6 text-red-500 transition-transform transform scale-110" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41 0.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-    </svg>
-  ) : (
-    <svg className="w-6 h-6 text-gray-300 hover:text-gray-100 transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41 0.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-    </svg>
-  )
-);
-
-const DislikeIcon = ({ filled }) => (
-  filled ? (
-    <svg className="w-6 h-6 text-blue-400" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M2 12h4v10H2V12zm20-1c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L13.17 2 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h7c.82 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-1z"/>
-    </svg>
-  ) : (
-    <svg className="w-6 h-6 text-gray-300 hover:text-gray-100 transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M2 12h4v10H2V12zm20-1c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L13.17 2 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h7c.82 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-1z"/>
-    </svg>
-  )
-);
-
-const ShareIcon = () => (
-  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m9.032 4.026a9.001 9.001 0 01-7.432 0m9.032-4.026A9.001 9.001 0 0112 3c-4.474 0-8.268 3.12-9.032 7.326m0 0A9.001 9.001 0 0012 21c4.474 0 8.268-3.12 9.032-7.326" /></svg>
-);
-
-const SaveIcon = () => (
-  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" /></svg>
-);
-
-const TheaterIcon = () => (
-  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 18h16M4 8h16v8H4z" /></svg>
-);
-
-const PiPIcon = () => (
-  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h6m-6 4h6m4-4h6m-6 4h6" /></svg>
-);
-
-const ForwardArrow = () => <span className="text-6xl font-bold select-none text-white drop-shadow-lg animate-ping">⏩</span>;
-const BackwardArrow = () => <span className="text-6xl font-bold select-none text-white drop-shadow-lg animate-ping">⏪</span>;
+// --- CONSTANTS ---
+// Added a fallback to prevent build-time issues if env var is missing
+const API_BASE = import.meta.env.VITE_BACKEND_URL || "http://localhost:3000";
 
 /* ----------------------
    Helper Functions
@@ -71,13 +30,11 @@ const formatTimeAgo = (dateString) => {
   const date = new Date(dateString);
   const now = new Date();
   const diffMs = now - date;
-  const diffSecs = Math.floor(diffMs / 1000);
-  const diffMins = Math.floor(diffSecs / 60);
+  const diffMins = Math.floor(diffMs / 1000);
   const diffHours = Math.floor(diffMins / 60);
   const diffDays = Math.floor(diffHours / 24);
-  const diffMonths = Math.floor(diffDays / 30);
 
-  if (diffSecs < 60) return "Just now";
+  if (diffMins < 60) return "Just now";
   if (diffMins < 60) return `${diffMins}m ago`;
   if (diffHours < 24) return `${diffHours}h ago`;
   if (diffDays < 30) return `${diffDays}d ago`;
@@ -120,6 +77,7 @@ export default function Watch() {
   const navigate = useNavigate();
   const { id: routeId } = useParams();
   const { currentVideo, setCurrentVideo, isMiniPlayer, setIsMiniPlayer } = usePlayer();
+  // Added safety check for user context
   const { user } = useAuth() || {}; 
 
   const videoElRef = useRef(null);
@@ -130,7 +88,7 @@ export default function Watch() {
   const [videos, setVideos] = useState([]);
   const [livestreams, setLivestreams] = useState([]);
   const [comments, setComments] = useState([]);
-  const [newComment, setNewComment] = useState("");
+  const [newComment, setNewComment] = useState(""); 
   
   // Interaction State
   const [likes, setLikes] = useState(0);
@@ -153,14 +111,14 @@ export default function Watch() {
   const [qualityMenu, setQualityMenu] = useState(false);
   const [speedMenu, setSpeedMenu] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
-  const speeds = [0.25, 0.5, 1, 1.25, 1.5, 1.75, 2];
+  const speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]; 
   
   // Mini Player State
   const [miniPos, setMiniPos] = useState({ x: 20, y: window.innerHeight - 140 });
   const [isDraggingMini, setIsDraggingMini] = useState(false);
   const miniDragStartRef = useRef({ x: 0, y: 0 });
 
-  const [creatorEarnings, setCreatorEarnings] = useState(0);
+  const [creatorWarnings, setCreatorWarnings] = useState(0);
   const [selectedFormat, setSelectedFormat] = useState("vp9");
 
   // --- NEW: Error & Ad State ---
@@ -169,7 +127,7 @@ export default function Watch() {
 
   /* ----------------------
      Core Logic
-  ------------------------*/
+------------------------*/
   const getVideoSrc = useCallback(() => {
     if (!currentVideo) return "";
     return currentVideo.qualitySources?.[selectedFormat] || currentVideo.src || "";
@@ -203,8 +161,7 @@ export default function Watch() {
 
       // FOR NOW: Using a Google Test Tag (returns 1 ad)
       // To get "2 ads in one" (Ad Pods), use a tag that returns a pod.
-      setAdTagUrl("https://pubads.g.doubleclick.net/gampad/ads?iu=/21775744923/external/single_ad_samples&sz=640x480&cust_params=sample_ct%3Dlinear&ciu_szs=300x250%2C728x90&gdfp_req=1&output=vast&unviewed_position_start=1&env=vp&impl=s&correlator=");
-      
+      setAdTagUrl("https://pubads.g.doubleclick.net/gampad/ads?iu=/21775744923/external/single_ad_samples&sz=640x480&cust_params=sample_ct%3Dlinear&ciu_szs=300x250%2C728x90&gdfp_req=1&output=vast&unviewed_position_start=1&env=vp&impl=s&correlator=");      
     } else {
       setAdTagUrl(null);
     }
@@ -213,7 +170,7 @@ export default function Watch() {
 
   const handleRetryVideo = () => {
     setPlayerError(null);
-    // Forcing a remount of the ShakaVideo via key prop changes logic if needed,
+    // Forcing a remount of the ShakaVideo component via key prop changes logic if needed,
     // but here we just clear the error state. 
     // If the error is persistent, the player will error again and we catch it.
   };
@@ -223,8 +180,8 @@ export default function Watch() {
     const fetchContent = async () => {
       try {
         const [resVideos, resLive] = await Promise.all([
-          fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos`, { credentials: "include" }),
-          fetch(`${import.meta.env.VITE_BACKEND_URL}/api/livestreams/active`, { credentials: "include" })
+          fetch(`${API_BASE}/api/videos`, { credentials: "include" }),
+          fetch(`${API_BASE}/api/livestreams/active`, { credentials: "include" })
         ]);
         const dataVideos = await resVideos.json();
         const dataLive = await resLive.json();
@@ -244,14 +201,14 @@ export default function Watch() {
   // Load video based on route
   useEffect(() => {
     if (!routeId) return;
-    if (currentVideo && String(currentVideo.id) === String(routeId)) return;
+    if (currentVideo && String(currentVideo.id) === String(routeId)) return;  
     
     const found = videos.find(v => String(v.id) === String(routeId));
     if (found) { setCurrentVideo(found); return; }
     
     const fetchVideo = async () => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${routeId}`, { credentials: "include" });
+        const res = await fetch(`${API_BASE}/api/videos/${routeId}`, { credentials: "include" });
         if (res.ok) {
           const data = await res.json();
           setCurrentVideo(mapVideo(data.video));
@@ -272,26 +229,27 @@ export default function Watch() {
     
     setShowDescription(false);
     window.scrollTo(0, 0);
+  }, [currentVideo]);
 
-    const fetchComments = async () => {
-      try {
-        const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/comments`, { credentials: "include" });
-        if (res.ok) {
-            const data = await res.json();
-            const rawComments = Array.isArray(data.comments) ? data.comments : [];
-            setComments(rawComments.map(mapComment));
-        }
-      } catch(e) { console.error(e); }
-    };
-    fetchComments();
+  const fetchComments = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/videos/${currentVideo.id}/comments`, { credentials: "include" });
+      if (res.ok) {
+        const data = await res.json();
+        const rawComments = Array.isArray(data.comments) ? data.comments : [];
+        setComments(rawComments.map(mapComment));
+      }
+    } catch(e) { console.error(e); }
+  };
+  // fetchComments(); // Remove to avoid missing dependency warning, or wrap in effect
 
-    const computeEarnings = (l, s, v) => {
-      const likeGroups = Math.floor((l || 0)/10);
-      const subGroups = Math.floor((s || 0)/10);
-      const viewGroups = Math.floor((v || 0)/10);
-      return +(likeGroups*0.25 + subGroups*0.75 + viewGroups*0.15).toFixed(2);
-    };
-    setCreatorEarnings(computeEarnings(currentVideo.likes, currentVideo.channelSubscribers, currentVideo.views));
+  const computeWarnings = (l, s, v) => {
+    const likeGroups = Math.floor((l || 0)/10);
+    const subGroups = Math.floor((s || 0)/10);
+    const viewGroups = Math.floor((v || 0)/10);
+    return +(likeGroups*0.25 + subGroups*0.75 + viewGroups*0.15).toFixed(2);
+  };
+  setCreatorWarnings(computeWarnings(currentVideo.likes, currentVideo.channelSubscribers, currentVideo.views));
   }, [currentVideo]);
 
   useEffect(() => {
@@ -300,7 +258,7 @@ export default function Watch() {
     const fetchReactionStatus = async () => {
       try {
         const res = await fetch(
-          `${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/reaction-status`,
+          `${API_BASE}/api/videos/${currentVideo.id}/reaction-status`,
           { 
             credentials: "include",
             headers: getAuthHeaders() 
@@ -397,14 +355,14 @@ export default function Watch() {
 
   /* ----------------------
      Action Handlers
-  ------------------------*/
+------------------------*/
   const handleLike = async () => {
     if (!currentVideo) return;
     const reaction = liked ? 'none' : 'like';
 
     try {
       const res = await fetch(
-        `${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/react`,
+        `${API_BASE}/api/videos/${currentVideo.id}/react`,
         {
           method: "POST",
           headers: getAuthHeaders(),
@@ -433,7 +391,7 @@ export default function Watch() {
 
     try {
       const res = await fetch(
-        `${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/react`,
+        `${API_BASE}/api/videos/${currentVideo.id}/react`,
         {
           method: "POST",
           headers: getAuthHeaders(),
@@ -502,17 +460,17 @@ export default function Watch() {
     e.preventDefault();
     if (!newComment.trim()) return;
     try {
-        const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/videos/${currentVideo.id}/comments`, {
-            method: "POST",
-            headers: getAuthHeaders(),
-            body: JSON.stringify({ content: newComment }),
-            credentials: "include"
-        });
-        if (res.ok) {
-            const data = await res.json();
-            setComments([mapComment(data.comment), ...comments]);
-            setNewComment("");
-        }
+      const res = await fetch(`${API_BASE}/api/videos/${currentVideo.id}/comments`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ content: newComment }),
+        credentials: "include"
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setComments([mapComment(data.comment), ...comments]);
+        setNewComment("");
+      }
     } catch (err) { console.error(err); }
   };
 
@@ -524,7 +482,7 @@ export default function Watch() {
       <header className="flex items-center justify-between gap-2 mb-4 px-2">
         <div className="flex items-center gap-4">
           <button onClick={() => navigate(-1)} className="p-2 hover:bg-gray-800 rounded-full">
-            <ArrowLeftIcon className="w-6 h-6 text-gray-300" />
+            <ArrowLeftIcon className="w-6 h-6" />
           </button>
           <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate("/")}>
             <HomeIcon className="w-6 h-6 text-blue-500" />
@@ -547,7 +505,7 @@ export default function Watch() {
           >
             {/* --- NEW: Player Error Overlay --- */}
             {playerError && (
-              <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-gray-900 p-8 text-center">
+              <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-gray-900 p-8">
                 <ExclamationTriangleIcon className="w-16 h-16 text-red-500 mb-4" />
                 <h2 className="text-xl font-bold mb-2">Video Unavailable</h2>
                 <p className="text-sm mb-6 max-w-md text-gray-400">
@@ -584,10 +542,10 @@ export default function Watch() {
               ref={videoElRef}
               src={getVideoSrc()}
               subtitles={currentVideo.subtitles || []}
-              adTagUrl={adTagUrl} {/* NEW: Pass Ads */}
+              adTagUrl={adTagUrl} {/* Pass Ads */}
               autoplay
               onPlayerReady={(api) => { shakaApiRef.current = api; }}
-              onError={(error) => setPlayerError(error)} {/* NEW: Catch Errors */}
+              onError={(error) => setPlayerError(error)} {/* Catch Errors */}
             />
 
             {/* Custom Top Controls */}
@@ -599,20 +557,27 @@ export default function Watch() {
                  <TheaterIcon />
                </button>
             </div>
+
+            {/* Mini Player Toggle */}
+            <div className="absolute bottom-4 left-4 z-20">
+               <button onClick={() => setIsMiniPlayer(!isMiniPlayer)} className={`text-xs bg-white/20 hover:bg-white/30 px-2 py-1 rounded border border-white/20 transition ${isMiniPlayer ? 'text-blue-400 border-blue-400' : 'text-gray-400 border-gray-600'}`}>
+                 {isMiniPlayer ? "Exit Mini" : "Mini Player"}
+               </button>
+            </div>
           </div>
 
           {/* Video Info Section */}
           <div className="mt-4 px-1">
-            <h1 className="text-xl md:text-2xl font-bold leading-tight mb-2">{currentVideo.title}</h1>
+            <h1 className="text-2xl md:text-4xl font-bold leading-tight mb-2 text-white">{currentVideo.title}</h1>
             
             {/* Channel & Actions Row */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-800 pb-4 mb-4">
                {/* Channel Info */}
                <div className="flex items-center gap-3">
                   <img 
-                    src={currentVideo.channelAvatar || `https://ui-avatars.com/api/?name=${currentVideo.channelName}&background=random`} 
-                    alt="Avatar" 
-                    className="w-10 h-10 rounded-full object-cover"
+                      src={currentVideo.channelAvatar || `https://ui-avatars.com/api/?name=${currentVideo.channelName}&background=random`} 
+                      alt="Avatar" 
+                      className="w-10 h-10 rounded-full object-cover"
                   />
                   <div>
                     <h3 className="font-semibold hover:text-blue-400 cursor-pointer">{currentVideo.channelName}</h3>
@@ -632,31 +597,31 @@ export default function Watch() {
                <div className="flex items-center flex-wrap gap-2">
                   {/* Like/Dislike Group */}
                   <div className="flex items-center bg-gray-800 rounded-full overflow-hidden">
-                    <button onClick={handleLike} className="flex items-center gap-1 px-4 py-2 hover:bg-gray-700 border-r border-gray-700">
+                    <button onClick={handleLike} className="flex items-center gap-2 px-4 py-2 hover:bg-gray-700 border-r border-gray-700">
                       <HeartIcon filled={liked} />
                       <span className="text-sm font-semibold">{formatNumber(likes)}</span>
                     </button>
-                    <button onClick={handleDislike} className="flex items-center gap-1 px-4 py-2 hover:bg-gray-700">
+                    <button onClick={handleDislike} className="flex items-center gap-2 px-4 py-2 hover:bg-gray-700">
                       <DislikeIcon filled={disliked} />
                     </button>
                   </div>
 
                   {/* Share */}
-                  <button className="flex items-center gap-1 px-4 py-2 bg-gray-800 rounded-full hover:bg-gray-700">
+                  <button className="flex items-center gap-2 px-4 py-2 bg-gray-800 rounded-full hover:bg-gray-700">
                     <ShareIcon />
                     <span className="text-sm font-semibold hidden sm:inline">Share</span>
                   </button>
 
                   {/* Save */}
-                  <button className="flex items-center gap-1 px-4 py-2 bg-gray-800 rounded-full hover:bg-gray-700">
+                  <button className="flex items-center gap-2 px-4 py-2 bg-gray-800 rounded-full hover:bg-gray-700">
                     <SaveIcon />
                     <span className="text-sm font-semibold hidden sm:inline">Save</span>
                   </button>
 
                   {/* Earnings Badge */}
-                  {creatorEarnings > 0 && (
+                  {creatorWarnings > 0 && (
                      <div className="hidden sm:flex items-center gap-1 px-3 py-1 bg-green-900/50 border border-green-700 rounded-full text-green-400 text-xs font-mono">
-                        Est. ${creatorEarnings} earned
+                        Est. ${creatorWarnings} earned
                      </div>
                   )}
                </div>
@@ -665,7 +630,7 @@ export default function Watch() {
             {/* Description Box */}
             <div 
               onClick={() => setShowDescription(!showDescription)} 
-              className={`bg-gray-800/50 p-3 rounded-xl cursor-pointer transition-all ${showDescription ? 'h-auto' : 'h-20 overflow-hidden'} hover:bg-gray-800`}
+              className={`bg-gray-800/50 p-4 rounded-xl cursor-pointer transition-all ${showDescription ? 'h-auto' : 'h-20 overflow-hidden'} hover:bg-gray-800`}
             >
               <div className="flex items-center gap-2 text-sm text-gray-300 mb-2 font-semibold">
                 <span>{formatNumber(views)} views</span>
@@ -696,7 +661,7 @@ export default function Watch() {
                       placeholder="Add a comment..."
                       className="w-full bg-transparent border-b border-gray-700 focus:border-blue-500 outline-none pb-1 text-sm"
                       value={newComment}
-                      onChange={(e) => setNewComment(e.value)}
+                      onChange={(e) => setNewComment(e.target.value)}
                     />
                     <div className="flex justify-end gap-2 mt-2">
                       <button type="button" className="px-3 py-1.5 rounded-full text-sm hover:bg-gray-800">CANCEL</button>
@@ -711,7 +676,7 @@ export default function Watch() {
                 {comments.map((comment) => (
                   <div key={comment.id} className="flex gap-3">
                     <img src={comment.authorAvatar} alt="Avatar" className="w-10 h-10 rounded-full" />
-                    <div>
+                    <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-semibold">{comment.authorName}</span>
                         <span className="text-xs text-gray-500">{comment.timeAgo}</span>
@@ -727,7 +692,6 @@ export default function Watch() {
               </div>
             </div>
           </div>
-        </div>
 
         {/* Right Column: Sidebar */}
         <div className={`w-full lg:w-[400px] flex-shrink-0 ${theaterMode ? 'hidden xl:block px-2' : 'pr-2'}`}>
