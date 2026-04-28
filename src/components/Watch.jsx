@@ -243,17 +243,26 @@ export default function Watch() {
   };
   // fetchComments(); // Remove to avoid missing dependency warning, or wrap in effect
 
-  const computeWarnings = (l, s, v) => {
-    const likeGroups = Math.floor((l || 0)/10);
-    const subGroups = Math.floor((s || 0)/10);
-    const viewGroups = Math.floor((v || 0)/10);
-    return +(likeGroups*0.25 + subGroups*0.75 + viewGroups*0.15).toFixed(2);
-  };
-  setCreatorWarnings(computeWarnings(currentVideo.likes, currentVideo.channelSubscribers, currentVideo.views));
-  }, [currentVideo]);
+const computeWarnings = (l, s, v) => {
+  const likeGroups = Math.floor((l || 0) / 10);
+  const subGroups = Math.floor((s || 0) / 10);
+  const viewGroups = Math.floor((v || 0) / 10);
 
-  useEffect(() => {
-    if (!currentVideo) return;
+  return +(likeGroups * 0.25 + subGroups * 0.75 + viewGroups * 0.15).toFixed(2);
+};
+
+useEffect(() => {
+  if (!currentVideo) return;
+
+  const warnings = computeWarnings(
+    currentVideo.likes,
+    currentVideo.channelSubscribers,
+    currentVideo.views
+  );
+
+  setCreatorWarnings(warnings);
+}, [currentVideo]);
+
 
     const fetchReactionStatus = async () => {
       try {
