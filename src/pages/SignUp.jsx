@@ -84,7 +84,16 @@ const SignUp = () => {
         if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
 
         if (isNaN(age) || age < 1) return setStatus("Invalid date.");
-        if (age < 13) return setStatus("You must be 13 or older.");
+        
+        // FIX: Redirect to kids page if 12 or less
+        if (age <= 12) {
+            setStatus("Redirecting to Kids Mode...");
+            setTimeout(() => {
+                window.location.href = "/kids";
+            }, 1000);
+            return;
+        }
+        
         if (!emailValid) return setStatus("Invalid email.");
         if (passwordStrength < 3) return setStatus("Password is too weak.");
         if (!captchaToken) return setStatus("Complete the security check.");
@@ -192,14 +201,14 @@ const SignUp = () => {
         <div className="min-h-screen flex items-center justify-center bg-black text-white relative font-sans selection:bg-[#facc15]/30">
             <style>{styles}</style>
 
-            {/* Background Ambience */}
-            <div className="absolute inset-0 z-0 opacity-20 pointer-events-none">
+            {/* Background Ambience - FIXED: z-[-1] to ensure it doesn't block clicks */}
+            <div className="fixed inset-0 z-[-1] opacity-20 pointer-events-none">
                 <div className="absolute top-[-20%] left-[-10%] w-[600px] h-[600px] bg-[#facc15] rounded-full blur-[120px] mix-blend-screen"></div>
                 <div className="absolute bottom-[-20%] right-[-10%] w-[600px] h-[600px] bg-blue-600 rounded-full blur-[120px] mix-blend-screen"></div>
             </div>
 
-            {/* Main Card */}
-            <div className={`w-full max-w-[400px] bg-[#121212] border border-white/8 rounded-2xl shadow-2xl relative z-10 p-8 mx-4 ${step === 'checking' ? 'blur-sm scale-95 opacity-50' : ''}`}>
+            {/* Main Card - FIXED: z-20 to sit above background */}
+            <div className={`w-full max-w-[400px] bg-[#121212] border border-white/8 rounded-2xl shadow-2xl relative z-20 p-8 mx-4 ${step === 'checking' ? 'blur-sm scale-95 opacity-50' : ''}`}>
                 
                 {/* STEP 1: OPTIONS */}
                 {step === "options" && (
@@ -292,7 +301,6 @@ const SignUp = () => {
                                         console.error("Turnstile Error:", err);
                                         setCaptchaToken(null);
                                     }}
-                                    // FIXED: Changed to 'always' and added z-index via parent div to prevent init_ts error
                                     options={{ theme: 'dark', appearance: 'always' }} 
                                 />
                             </div>
@@ -305,7 +313,7 @@ const SignUp = () => {
                 )}
             </div>
 
-            {/* OVERLAY: CHECKING */}
+            {/* OVERLAY: CHECKING - FIXED: z-50 */}
             {step === "checking" && (
                 <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90 backdrop-blur-sm animate-fade-in text-center p-6">
                     <div className="w-10 h-10 border-2 border-[#facc15] border-t-transparent rounded-full animate-spin mb-4"></div>
@@ -314,9 +322,9 @@ const SignUp = () => {
                 </div>
             )}
 
-            {/* MODAL: USERNAME */}
+            {/* MODAL: USERNAME - FIXED: z-50 */}
             {step === "username" && (
-                <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4">
                     <div className="w-full max-w-sm bg-[#1a1a1a] border border-white/10 rounded-t-2xl sm:rounded-2xl p-6 shadow-2xl animate-slide-up relative">
                         <button onClick={() => setStep("credentials")} className="absolute top-4 right-4 text-gray-500 hover:text-white">
                             <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
@@ -357,9 +365,9 @@ const SignUp = () => {
                 </div>
             )}
 
-            {/* MODAL: PROFILE */}
+            {/* MODAL: PROFILE - FIXED: z-50 */}
             {step === "profile" && (
-                <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4">
                     <div className="w-full max-w-sm bg-[#1a1a1a] border border-white/10 rounded-t-2xl sm:rounded-2xl p-6 shadow-2xl animate-slide-up">
                         <h3 className="text-xl font-bold mb-1 text-center">Profile Photo</h3>
                         <p className="text-gray-400 text-center text-xs mb-6">Optional but recommended.</p>
