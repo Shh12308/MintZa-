@@ -1,29 +1,20 @@
+// src/components/ShakaVideo.jsx
 import React, { useEffect, useRef, useImperativeHandle, forwardRef, useState } from "react";
 import shaka from "shaka-player/dist/shaka-player.ui.js";
 import "shaka-player/dist/controls.css";
 
-// Helper to load IMA SDK dynamically
+// Helper to load IMA SDK
 const useImaScript = () => {
   const [isLoaded, setIsLoaded] = useState(false);
-
   useEffect(() => {
-    // Check if already loaded
-    if (window.google && window.google.ima) {
-      setIsLoaded(true);
-      return;
-    }
-
+    if (window.google && window.google.ima) { setIsLoaded(true); return; }
     const script = document.createElement("script");
     script.src = "https://imasdk.googleapis.com/js/sdkloader/ima3.js";
     script.async = true;
     script.onload = () => setIsLoaded(true);
     document.body.appendChild(script);
-
-    return () => {
-      // Optional: cleanup script if needed, but usually keep it
-    };
+    return () => {};
   }, []);
-
   return isLoaded;
 };
 
@@ -33,21 +24,20 @@ const ShakaVideo = forwardRef(function ShakaVideo(
     subtitles = [], 
     autoplay = true, 
     controls = true, 
-    adTagUrl = null, // NEW: Prop for VAST ad tag
-    onPlayerReady = () => {} 
+    adTagUrl = null, 
+    onPlayerReady = () => {},
+    onError = () => {} // NEW: Callback for errors
   },
   forwardedRef
 ) {
   const containerRef = useRef(null);
   const videoRef = useRef(null);
   const playerRef = useRef(null);
-  const uiRef = useRef(null); // Store UI instance to destroy it later
+  const uiRef = useRef(null);
   const isImaReady = useImaScript();
 
-  // Expose the container div to the parent (for the double-tap logic)
   useImperativeHandle(forwardedRef, () => containerRef.current, []);
 
-  // 1. Initialize Player & UI
   useEffect(() => {
     const video = videoRef.current;
     const container = containerRef.current;
@@ -55,27 +45,24 @@ const ShakaVideo = forwardRef(function ShakaVideo(
 
     shaka.polyfill.installAll();
 
-    // Create Player
     const player = new shaka.Player(video);
     playerRef.current = player;
 
-    // IMPORTANT: To support Ads (VAST), we MUST use the Shaka UI Overlay.
-    // Native controls cannot display "Skip Ad" buttons.
+    // Setup UI (Required for Ads)
     const ui = new shaka.ui.Overlay(player, container, video);
     uiRef.current = ui;
 
-    // Configure UI
     ui.configure({
       addBigPlayButton: true,
       controlPanelElements: ["play_pause", "time_and_duration", "spacer", "mute", "volume", "fullscreen"],
     });
 
     player.addEventListener("error", (e) => {
-      if (e.detail.code === shaka.util.Error.Code.LOAD_INTERRUPTED) return;
-      console.error("Shaka error", e.detail);
+      console.error("Shaka Player Error:", e.detail);
+      // Send error up to parent so we can show "Video Unavailable"
+      onError(e.detail);
     });
 
-    // Create the API object for the parent
     const api = {
       videoEl: video,
       shakaPlayer: player,
@@ -87,65 +74,56 @@ const ShakaVideo = forwardRef(function ShakaVideo(
     onPlayerReady(api);
 
     return () => {
-      // Cleanup
       ui.destroy();
       player.destroy();
       playerRef.current = null;
       uiRef.current = null;
     };
-  }, [onPlayerReady, isImaReady]);
+  }, [onPlayerReady, isImaReady, onError]); // Add onError to deps
 
-  // 2. Handle Ads Configuration & Source Loading
   useEffect(() => {
     const player = playerRef.current;
     if (!player || !isImaReady) return;
 
-    // Configure Ads
-    // We configure this before loading the content
+    // Configure Ads (Pods logic is handled by the Ad Server via this URL)
     player.configure({
       ads: {
-        // Shaka handles IMA automatically if the SDK is loaded
-        // We pass the VAST tag URL here
-        tagUrl: adTagUrl, 
+        tagUrl: adTagUrl,
       }
     });
 
-    // Load the video
-    // Note: If adTagUrl is present, IMA will request the ad, play it, 
-    // and then automatically resume the video.
-    if (src) {
-      player.load(src).catch((err) => {
+    // Attempt to load. iOS might throw NotAllowedError here.
+    const loadVideo = async () => {
+      try {
+        await player.load(src);
+        // If successful, clear any previous error state
+        onError(null); 
+      } catch (err) {
+        // Catch Autoplay errors specifically
         if (err.code === shaka.util.Error.Code.LOAD_INTERRUPTED) return;
-        console.error("Shaka load error:", err);
-      });
-    }
-  }, [src, adTagUrl, isImaReady]);
+        if (err.code === shaka.util.Error.Code.REQUESTED_KEY_NOT_SUPPORTED) {
+             console.warn("HLS DRM or Format not supported on iOS");
+        }
+        console.error("Load failed", err);
+        // Send error to parent
+        onError(err);
+      }
+    };
+
+    if (src) loadVideo();
+  }, [src, adTagUrl, isImaReady, onError]);
 
   return (
-    // This container is where the Shaka UI Overlay (and Ad buttons) will be injected
-    <div 
-      ref={containerRef} 
-      className="video-container" 
-      style={{ width: "100%", height: "100%", position: "relative", background: "#000", borderRadius: 8 }}
-    >
+    <div ref={containerRef} style={{ width: "100%", height: "100%", position: "relative", background: "#000", borderRadius: 8 }}>
       <video
         ref={videoRef}
-        // We disable native controls so Shaka UI takes over (required for Ad Skip buttons)
         controls={false} 
         autoPlay={autoplay}
         playsInline
         style={{ width: "100%", height: "100%", objectFit: "contain" }}
       >
-        {/* Subtitles */}
         {subtitles.map((sub, index) => (
-          <track
-            key={sub.src || index}
-            kind="subtitles"
-            label={sub.label || sub.language || "Subtitle"}
-            srcLang={sub.language || "en"}
-            src={sub.src}
-            default={index === 0}
-          />
+          <track key={sub.src || index} kind="subtitles" label={sub.label || sub.language} srcLang={sub.language || "en"} src={sub.src} />
         ))}
       </video>
     </div>
