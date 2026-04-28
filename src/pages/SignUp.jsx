@@ -84,9 +84,6 @@ const SignUp = () => {
         if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
 
         if (isNaN(age) || age < 1) return setStatus("Invalid date.");
-
-        // --- REMOVED THE KIDS REDIRECT HERE ---
-        // We will let the backend decide during final submission
         
         if (!emailValid) return setStatus("Invalid email.");
         if (passwordStrength < 3) return setStatus("Password is too weak.");
@@ -135,7 +132,7 @@ const SignUp = () => {
             
             if (!res.ok) throw new Error(data.error || "Signup failed");
             
-            // Store the token
+            // FIXED: Use standard quotes
             if (data.token) {
                 localStorage.setItem('mintza_token', data.token);
                 localStorage.setItem('mintza_user', JSON.stringify(data.user));
@@ -144,14 +141,15 @@ const SignUp = () => {
             setStatus("✅ Account created!");
             
             if (data.token) {
-                // --- FIX: Check is_kid from response and redirect ---
+                // --- FIX: Check is_kid and redirect accordingly ---
                 if (data.user.is_kid) {
                     setTimeout(() => {
                         window.location.href = "/kids"; 
                     }, 1000);
                 } else {
+                    // If user is NOT 12 or below (age > 12), take them to /home
                     setTimeout(() => {
-                        window.location.href = `/welcome?token=${data.token}`;
+                        window.location.href = "/home";
                     }, 1000);
                 }
             } else {
