@@ -4,7 +4,7 @@ import { Routes, Route } from "react-router-dom";
 import Home from "../pages/MintZaHome";
 import StartStream from "../pages/StartStream";
 import Notifications from "../pages/NotificationsPage";
-
+import ForgotPassword from "../components/ForgotPassword";
 import WatchStream from "../pages/WatchStream";
 import Orders from "../pages/Orders";
 import ChatModule from "../components/ChatModule";
@@ -45,6 +45,7 @@ function AppRoutes() {
       <Route path="/start" element={<StartStream />} />
       <Route path="/uploadm" element={<MusicUploadPage />} />
       <Route path="/signup" element={<SignUp />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
       
       <Route path="/admin" element={<AdminDashboard />} />
       <Route path="/shorts" element={<ShortsPage />} />
