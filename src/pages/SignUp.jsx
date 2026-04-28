@@ -132,7 +132,7 @@ const SignUp = () => {
             
             if (!res.ok) throw new Error(data.error || "Signup failed");
             
-            // FIXED: Use standard quotes
+            // Store the token
             if (data.token) {
                 localStorage.setItem('mintza_token', data.token);
                 localStorage.setItem('mintza_user', JSON.stringify(data.user));
@@ -141,7 +141,7 @@ const SignUp = () => {
             setStatus("✅ Account created!");
             
             if (data.token) {
-                // --- FIX: Check is_kid and redirect accordingly ---
+                // --- FIX: Check is_kid from response and redirect ---
                 if (data.user.is_kid) {
                     setTimeout(() => {
                         window.location.href = "/kids"; 
@@ -179,21 +179,44 @@ const SignUp = () => {
 
     useEffect(() => { setEmailValid(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)); }, [form.email]);
 
+    // --- EFFECTS (Username Check with Debugging) ---
     useEffect(() => {
         if (step !== "username") return;
+        
         const timer = setTimeout(() => {
-            if (!form.username) { setUsernameStatus("idle"); return; }
+            if (!form.username) { 
+                setUsernameStatus("idle"); 
+                return; 
+            }
+            
+            console.log("Checking username:", form.username); // Debug: Check console
             setUsernameStatus("checking");
+
             fetch(`${API_BASE}/check-username?username=${form.username}`)
-                .then(r => r.json())
+                .then(r => {
+                    console.log("Response Status:", r.status); // Debug: Check console
+                    if (!r.ok) throw new Error("Server returned 50x error");
+                    return r.json();
+                })
                 .then(d => {
-                    if (d.available) { setUsernameStatus("available"); setSuggestions([]); }
-                    else {
+                    console.log("Response Data:", d); // Debug: Check console
+                    
+                    if (d.available) { 
+                        setUsernameStatus("available"); 
+                        setSuggestions([]); 
+                    } else {
                         setUsernameStatus("taken");
                         setSuggestions([form.username + Math.floor(Math.random()*100), form.username + "_official"]);
                     }
-                }).catch(() => setUsernameStatus("idle"));
-        }, 500);
+                })
+                .catch(err => {
+                    console.error("Username Check Failed:", err); // Debug: Check console
+                    // Instead of silently failing, show error to user
+                    setStatus("⚠️ Could not check username. Server might be down.");
+                    setUsernameStatus("idle");
+                });
+        }, 800); // Slight delay to prevent spamming
+        
         return () => clearTimeout(timer);
     }, [form.username, step, API_BASE]);
 
@@ -202,13 +225,13 @@ const SignUp = () => {
         <div className="min-h-screen flex items-center justify-center bg-black text-white relative font-sans selection:bg-[#facc15]/30">
             <style>{styles}</style>
 
-            {/* Background Ambience - FIXED: z-[-1] to ensure it doesn't block clicks */}
+            {/* Background Ambience */}
             <div className="fixed inset-0 z-[-1] opacity-20 pointer-events-none">
                 <div className="absolute top-[-20%] left-[-10%] w-[600px] h-[600px] bg-[#facc15] rounded-full blur-[120px] mix-blend-screen"></div>
                 <div className="absolute bottom-[-20%] right-[-10%] w-[600px] h-[600px] bg-blue-600 rounded-full blur-[120px] mix-blend-screen"></div>
             </div>
 
-            {/* Main Card - FIXED: z-20 to sit above background */}
+            {/* Main Card */}
             <div className={`w-full max-w-[400px] bg-[#121212] border border-white/8 rounded-2xl shadow-2xl relative z-20 p-8 mx-4 ${step === 'checking' ? 'blur-sm scale-95 opacity-50' : ''}`}>
                 
                 {/* STEP 1: OPTIONS */}
@@ -314,7 +337,7 @@ const SignUp = () => {
                 )}
             </div>
 
-            {/* OVERLAY: CHECKING - FIXED: z-50 */}
+            {/* OVERLAY: CHECKING */}
             {step === "checking" && (
                 <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90 backdrop-blur-sm animate-fade-in text-center p-6">
                     <div className="w-10 h-10 border-2 border-[#facc15] border-t-transparent rounded-full animate-spin mb-4"></div>
@@ -323,7 +346,7 @@ const SignUp = () => {
                 </div>
             )}
 
-            {/* MODAL: USERNAME - FIXED: z-50 */}
+            {/* MODAL: USERNAME */}
             {step === "username" && (
                 <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4">
                     <div className="w-full max-w-sm bg-[#1a1a1a] border border-white/10 rounded-t-2xl sm:rounded-2xl p-6 shadow-2xl animate-slide-up relative">
@@ -366,7 +389,7 @@ const SignUp = () => {
                 </div>
             )}
 
-            {/* MODAL: PROFILE - FIXED: z-50 */}
+            {/* MODAL: PROFILE */}
             {step === "profile" && (
                 <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4">
                     <div className="w-full max-w-sm bg-[#1a1a1a] border border-white/10 rounded-t-2xl sm:rounded-2xl p-6 shadow-2xl animate-slide-up">
