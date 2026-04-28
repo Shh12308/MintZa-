@@ -44,8 +44,6 @@ const SignUp = () => {
     const [isLoading, setIsLoading] = useState(false);
 
     // --- STYLES & ANIMATIONS ---
-    // In a real React app, these would be in a global CSS file, 
-    // but we keep them here for a single-file portable solution.
     const styles = `
         @keyframes slideUp {
             0% { opacity: 0; transform: translateY(10px); }
@@ -109,52 +107,49 @@ const SignUp = () => {
         setStep("profile");
     }, [usernameStatus]);
 
-// Replace the handleFinalSubmit function with this:
-const handleFinalSubmit = useCallback(async (e) => {
-    e.preventDefault();
-    setStatus("Creating account...");
-    setIsLoading(true);
+    const handleFinalSubmit = useCallback(async (e) => {
+        e.preventDefault();
+        setStatus("Creating account...");
+        setIsLoading(true);
 
-    const formData = new FormData();
-    formData.append("username", form.username);
-    formData.append("email", form.email);
-    formData.append("password", form.password);
-    formData.append("dob", `${form.year}-${form.month.toString().padStart(2,'0')}-${form.day.toString().padStart(2,'0')}`);
-    formData.append("captchaToken", captchaToken);
-    if (form.profilePic) formData.append("profilePic", form.profilePic);
-    if (form.coverPhoto) formData.append("coverPhoto", form.coverPhoto);
+        const formData = new FormData();
+        formData.append("username", form.username);
+        formData.append("email", form.email);
+        formData.append("password", form.password);
+        formData.append("dob", `${form.year}-${form.month.toString().padStart(2,'0')}-${form.day.toString().padStart(2,'0')}`);
+        formData.append("captchaToken", captchaToken);
+        if (form.profilePic) formData.append("profilePic", form.profilePic);
+        if (form.coverPhoto) formData.append("coverPhoto", form.coverPhoto);
 
-    try {
-        const res = await fetch(`${API_BASE}/signup`, { 
-            method: "POST", 
-            body: formData 
-        });
-        
-        const data = await res.json();
-        
-        if (!res.ok) throw new Error(data.error || "Signup failed");
-        
-        // Store the token
-        if (data.token) {
-            localStorage.setItem('mintza_token', data.token);
-            localStorage.setItem('mintza_user', JSON.stringify(data.user));
+        try {
+            const res = await fetch(`${API_BASE}/signup`, { 
+                method: "POST", 
+                body: formData 
+            });
+            
+            const data = await res.json();
+            
+            if (!res.ok) throw new Error(data.error || "Signup failed");
+            
+            if (data.token) {
+                localStorage.setItem('mintza_token', data.token);
+                localStorage.setItem('mintza_user', JSON.stringify(data.user));
+            }
+            
+            setStatus("✅ Account created!");
+            
+            if (data.token) {
+                setTimeout(() => {
+                    window.location.href = `/welcome?token=${data.token}`;
+                }, 1000);
+            } else {
+                setTimeout(() => window.location.href = "/login", 1500);
+            }
+        } catch (err) {
+            setStatus("❌ " + err.message);
+            setIsLoading(false);
         }
-        
-        setStatus("✅ Account created!");
-        
-        // Redirect to welcome page or home
-        if (data.token) {
-            setTimeout(() => {
-                window.location.href = `/welcome?token=${data.token}`;
-            }, 1000);
-        } else {
-            setTimeout(() => window.location.href = "/login", 1500);
-        }
-    } catch (err) {
-        setStatus("❌ " + err.message);
-        setIsLoading(false);
-    }
-}, [form, captchaToken, API_BASE]);
+    }, [form, captchaToken, API_BASE]);
 
     const oauthLogin = useCallback((provider) => {
         window.location.href = `${API_BASE}/auth/${provider}`;
@@ -288,16 +283,18 @@ const handleFinalSubmit = useCallback(async (e) => {
                                 </div>
                             </div>
 
-                            <div className="pt-2">
-                                <div className="flex justify-center">
-                                    <Turnstile 
-                                        siteKey="0x4AAAAAAC8mcwppYVkNORuA"
-                                        onSuccess={setCaptchaToken}
-                                        onExpire={() => setCaptchaToken(null)}
-                                        onError={() => setCaptchaToken(null)}
-                                        options={{ theme: 'dark', appearance: 'interaction-only' }}
-                                    />
-                                </div>
+                            <div className="pt-6 relative z-20 flex justify-center">
+                                <Turnstile 
+                                    siteKey="0x4AAAAAAC8mcwppYVkNORuA"
+                                    onSuccess={setCaptchaToken}
+                                    onExpire={() => setCaptchaToken(null)}
+                                    onError={(err) => {
+                                        console.error("Turnstile Error:", err);
+                                        setCaptchaToken(null);
+                                    }}
+                                    // FIXED: Changed to 'always' and added z-index via parent div to prevent init_ts error
+                                    options={{ theme: 'dark', appearance: 'always' }} 
+                                />
                             </div>
 
                             <button type="submit" disabled={!captchaToken} className={`${btnPrimary} disabled:opacity-50 disabled:cursor-not-allowed`}>
