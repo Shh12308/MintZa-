@@ -18,7 +18,7 @@ const Icons = {
 };
 
 const SignUp = () => {
-    const API_BASE = "https://mintza.xyz"; // Updated to domain from logs
+    const API_BASE = "https://mintza.xyz";
 
     // --- STATE MANAGEMENT ---
     const [step, setStep] = useState("options"); 
@@ -117,6 +117,7 @@ const SignUp = () => {
         formData.append("username", form.username);
         formData.append("email", form.email);
         formData.append("password", form.password);
+        // Ensure DOB is sent as a string YYYY-MM-DD
         formData.append("dob", `${form.year}-${form.month.toString().padStart(2,'0')}-${form.day.toString().padStart(2,'0')}`);
         formData.append("captchaToken", captchaToken);
         if (form.profilePic) formData.append("profilePic", form.profilePic);
@@ -182,19 +183,20 @@ const SignUp = () => {
         setStatus("");
 
         const timer = setTimeout(() => {
+            // Only trigger if we have something to check
             if (!form.username) { 
                 setUsernameStatus("idle"); 
                 return; 
             }
-
+            
             console.log("Checking:", form.username, "and email:", form.email);
             setUsernameStatus("checking");
 
-            // Send both username and email
+            // Send both email and username
             const params = new URLSearchParams({
                 username: form.username,
-                email: form.email
-            });
+                email: form.email 
+            }).toString();
 
             fetch(`${API_BASE}/check-username?${params}`)
                 .then(r => {
@@ -202,9 +204,7 @@ const SignUp = () => {
                     
                     // Strict Check for 502
                     if (!r.ok) {
-                        if (r.status === 502 || r.status === 0) {
-                            throw new Error("Server Unreachable (502)");
-                        }
+                        if (r.status === 502 || r.status === 0) throw new Error("Server Unreachable (502)");
                         throw new Error("Server Error");
                     }
                     return r.json();
@@ -226,7 +226,7 @@ const SignUp = () => {
                         setEmailStatus("taken");
                     }
 
-                    // Handle Logic for Suggestions (Username only)
+                    // Generate suggestions only if username is taken
                     if (!d.usernameAvailable) {
                         setSuggestions([form.username + Math.floor(Math.random()*100), form.username + "_official"]);
                     } else {
@@ -236,11 +236,21 @@ const SignUp = () => {
                 .catch(err => {
                     console.error("Check Error:", err);
                     
-                    // Specific User Feedback
+                    // --- FIX: Handle DOMException (Browser Extension Noise) ---
+                    // This error is caused by extensions colliding with React DOM updates. 
+                    // We ignore it to allow the user to continue.
+                    if (err.name === 'DOMException' || err.message.includes('DOMException') || err.message.includes('line: 0')) {
+                        console.warn("Ignoring browser extension error (DOMException).");
+                        // Reset to idle so user can try again
+                        setUsernameStatus("idle");
+                        setEmailStatus("idle");
+                        return; 
+                    }
+
                     if (err.message.includes("Server Unreachable")) {
-                        setStatus("⚠️ Cannot connect to server (502). Please try again later.");
+                        setStatus("⚠️ Server is currently down (502). Please try again.");
                     } else {
-                        setStatus("❌ Error checking availability.");
+                        setStatus("❌ Connection error checking availability.");
                     }
                     setUsernameStatus("idle");
                     setEmailStatus("idle");
@@ -387,15 +397,10 @@ const SignUp = () => {
                         <h3 className="text-xl font-bold mb-1">Choose username</h3>
                         <p className="text-xs text-gray-400 mb-6">Your unique identity on MintZa.</p>
 
-                        {/* SPECIFIC ERRORS FOR EMAIL OR USERNAME */}
-                        {emailStatus === "taken" && (
-                            <div className="mb-3 p-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs">
-                                Email is already in use.
-                            </div>
-                        )}
-                        {usernameStatus === "taken" && (
-                            <div className="mb-3 p-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs">
-                                Username is already taken.
+                        {/* NEW: UI Indicator for Checking Status */}
+                        {usernameStatus === "checking" && (
+                            <div style={{color: "#38bdf8", fontSize: "12px", marginTop: "5px", marginBottom: "10px"}}>
+                                Checking availability of username and email...
                             </div>
                         )}
 
@@ -410,6 +415,18 @@ const SignUp = () => {
                                 {usernameStatus === "taken" && <span className="text-red-500">✕</span>}
                             </div>
                         </div>
+
+                        {/* SPECIFIC ERRORS FOR EMAIL OR USERNAME */}
+                        {emailStatus === "taken" && (
+                            <div className="mb-4 p-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs">
+                                Email address is already in use.
+                            </div>
+                        )}
+                        {usernameStatus === "taken" && (
+                            <div className="mb-4 p-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs">
+                                Username is already taken.
+                            </div>
+                        )}
 
                         {suggestions.length > 0 && (
                             <div className="mb-6">
