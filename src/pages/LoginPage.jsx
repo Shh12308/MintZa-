@@ -36,12 +36,23 @@ export default function LoginPage() {
   const holdTimer = useRef(null);
 
   /* =======================
-     DEVICE ID
+     DEVICE ID (FIXED)
   ======================= */
   const getDeviceId = () => {
     let id = localStorage.getItem("device_id");
     if (!id) {
-      id = "dev-" + crypto.randomUUID();
+      try {
+        // Safely check if randomUUID exists (fails in some older browsers/webviews)
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+          id = "dev-" + crypto.randomUUID();
+        } else {
+          // Fallback for unsupported browsers
+          id = "dev-" + Date.now() + "-" + Math.random().toString(36).substring(2, 15);
+        }
+      } catch (err) {
+        // Ultimate fallback if crypto context throws an error
+        id = "dev-" + Date.now() + "-" + Math.random().toString(36).substring(2, 15);
+      }
       localStorage.setItem("device_id", id);
     }
     return id;
@@ -100,7 +111,7 @@ export default function LoginPage() {
   }, []);
 
   /* =======================
-     LOGIN
+     LOGIN (FIXED ERROR LOGGING)
   ======================= */
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -160,8 +171,9 @@ export default function LoginPage() {
         setTimeout(() => (window.location.href = "/"), 500);
       }
     } catch (err) {
-      console.error("Login error:", err);
-      setStatus("❌ Network error. Please check your connection.");
+      // IMPROVED ERROR LOGGING: Shows the actual error message instead of just "{}"
+      console.error("Login error details:", err.message || err);
+      setStatus("❌ Error: " + (err.message === "Failed to fetch" ? "Network error. Check connection." : "Something went wrong."));
       turnstileRef.current?.reset();
       setCaptchaToken(null);
     }
