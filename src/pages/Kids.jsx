@@ -5,7 +5,7 @@ import { BrowserRouter, Routes, Route, useNavigate, useParams, Link } from "reac
 /*
   CONFIG
 */
-const BACKEND_URL = "https://your-backend-domain.com"; // <-- change to your backend
+const BACKEND_URL = "https://quick-production-b60d.up.railway.app"; // <-- change to your backend
 const CHILD_ID_KEY = "mintza_child_id";
 const LOCAL_PIN_KEY = "mintza_parent_pin_local";
 const LOCAL_SCHEDULE_KEY = "mintza_screen_schedule_local";
