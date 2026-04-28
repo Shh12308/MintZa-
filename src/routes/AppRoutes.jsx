@@ -7,6 +7,7 @@ import Notifications from "../pages/NotificationsPage";
 import ForgotPassword from "../components/ForgotPassword";
 import WatchStream from "../pages/WatchStream";
 import Orders from "../pages/Orders";
+import KidsBrowse from "../pages/Kids";
 import ChatModule from "../components/ChatModule";
 import VideoUploadPage from "../pages/UploadVideo";
 import CreatorDashboard from "../pages/CreatorDashboard";
@@ -46,7 +47,7 @@ function AppRoutes() {
       <Route path="/uploadm" element={<MusicUploadPage />} />
       <Route path="/signup" element={<SignUp />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
-      
+      <Route path="/kids" element={<KidsBrowse />} />
       <Route path="/admin" element={<AdminDashboard />} />
       <Route path="/shorts" element={<ShortsPage />} />
       <Route path="/dashboard" element={<CreatorDashboard />} />
