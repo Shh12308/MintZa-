@@ -124,21 +124,30 @@ function LockScreen({ nextUnlockMinutes }) {
 
 /* ------------------ KidsBrowse (Home) ------------------ */
 function KidsBrowse() {
-  // Mock Data - Replace with API fetch
-  const videos = [
-    { id: "v1", title: "Counting 1-10", color: "#fca5a5" },
-    { id: "v2", title: "Colors of the Rainbow", color: "#fdba74" },
-    { id: "v3", title: "Space Adventures", color: "#86efac" },
-    { id: "v4", title: "Animal Sounds", color: "#93c5fd" },
-    { id: "v5", title: "Learn Shapes", color: "#c4b5fd" },
-    { id: "v6", title: "ABC Songs", color: "#f9a8d4" },
-  ];
+  const [videos, setVideos] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchVideos = async () => {
+      try {
+        const res = await fetch(`${BACKEND_URL}/api/kids/videos`);
+        const data = await res.json();
+        setVideos(data);
+      } catch (error) {
+        console.error("Failed to load videos:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchVideos();
+  }, []);
 
   return (
     <div style={{ padding: 20, minHeight: "100vh", paddingBottom: 80 }}>
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 30 }}>
         <div>
-          <h1 style={{ color: "#fff", fontSize: 28, margin: 0 }}>MintZa Kids</h1>
+          <h1 style={{ color: "#fff", fontSize: 28, margin: 0, fontWeight: 800 }}>MintZa Kids</h1>
           <span style={{ background: "#38bdf8", color: "#000", padding: "4px 8px", borderRadius: 4, fontSize: 12, fontWeight: "bold" }}>Safe Mode</span>
         </div>
         <Link to="/kids-account">
@@ -153,22 +162,35 @@ function KidsBrowse() {
 
       <section>
         <h3 style={{ color: "#cbd5e1", marginBottom: 12, fontSize: 18 }}>Recommended for You</h3>
-        <div style={{
-          display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))",
-          gap: 16
-        }}>
-          {videos.map(v => (
-            <div key={v.id} style={{
-              background: "#fff", borderRadius: 16, overflow: "hidden",
-              boxShadow: "0 4px 6px rgba(0,0,0,0.1)", transition: "transform 0.2s", cursor: "pointer"
-            }} onClick={() => window.location.href = `/kids-watch/${v.id}`}>
-              <div style={{ height: 110, background: v.color }}></div>
-              <div style={{ padding: 12, textAlign: "center" }}>
-                <div style={{ fontWeight: 700, fontSize: 14, color: "#1e293b" }}>{v.title}</div>
+        
+        {loading ? (
+          <div style={{ textAlign: "center", marginTop: 50 }}>Loading...</div>
+        ) : (
+          <div style={{
+            display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))",
+            gap: 16
+          }}>
+            {videos.map((v, index) => (
+              <div key={v.id || index} style={{
+                background: "#1e293b", borderRadius: 16, overflow: "hidden",
+                boxShadow: "0 4px 6px rgba(0,0,0,0.1)", transition: "transform 0.2s", cursor: "pointer"
+              }} onClick={() => window.location.href = `/kids-watch/${v.id}`}>
+                <div style={{ 
+                  height: 110, 
+                  background: v.thumbnail_url ? `url(${v.thumbnail_url}) center/cover no-repeat` : "#475569",
+                  display: "flex", alignItems: "center", justifyContent: "center"
+                }}>
+                  {!v.thumbnail_url && <span style={{fontSize: 24}}>▶️</span>}
+                </div>
+                <div style={{ padding: 12, textAlign: "center" }}>
+                  <div style={{ fontWeight: 700, fontSize: 14, color: "#fff", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+                    {v.title || "Untitled Video"}
+                  </div>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );
@@ -181,21 +203,35 @@ function KidsWatch() {
   const [video, setVideo] = useState(null);
   const [timeLeft, setTimeLeft] = useState(null);
   const [locked, setLocked] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Mock fetch video
-    const mockVideo = videos.find(v => v.id === id) || { title: "Video", url: "" };
-    setVideo(mockVideo);
+    const fetchVideo = async () => {
+      try {
+        setLoading(true);
+        const res = await fetch(`${BACKEND_URL}/api/kids/video/${id}`);
+        const data = await res.json();
+        setVideo(data);
+      } catch (error) {
+        console.error("Failed to load video:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
 
-    // Mock time check
-    const stored = localStorage.getItem(LOCAL_SCHEDULE_KEY);
-    if (!stored) {
-      setTimeLeft(30);
-    } else {
-      const s = isNowAllowed(JSON.parse(stored));
-      if (s.locked) setLocked(true);
-      else setTimeLeft(60);
-    }
+    const checkSchedule = () => {
+      const stored = localStorage.getItem(LOCAL_SCHEDULE_KEY);
+      if (!stored) {
+        setTimeLeft(30);
+      } else {
+        const s = isNowAllowed(JSON.parse(stored));
+        if (s.locked) setLocked(true);
+        else setTimeLeft(60);
+      }
+    };
+
+    fetchVideo();
+    checkSchedule();
   }, [id]);
 
   useEffect(() => {
@@ -233,33 +269,44 @@ function KidsWatch() {
         </div>
       </header>
 
-      <div style={{ width: "100%", aspectRatio: "16/9", background: "#000", borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 16 }}>
-        <span style={{ color: "#94a3b8" }}>Video Player Placeholder</span>
-      </div>
+      {loading ? (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: 300, color: "#94a3b8" }}>
+          Loading Video...
+        </div>
+      ) : (
+        <>
+          <div style={{ width: "100%", aspectRatio: "16/9", background: "#000", borderRadius: 12, overflow: "hidden", marginBottom: 16, boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1)" }}>
+            {/* HTML5 Video Player */}
+            <video 
+              controls 
+              style={{ width: "100%", height: "100%", objectFit: "contain" }}
+              poster={video?.thumbnail_url}
+              src={video?.video_url || ""}
+            >
+              Your browser does not support the video tag.
+            </video>
+          </div>
 
-      <div style={{ marginBottom: 24 }}>
-        <h2 style={{ fontSize: 20, margin: 0 }}>{video?.title}</h2>
-      </div>
+          <div style={{ marginBottom: 24 }}>
+            <h2 style={{ fontSize: 20, margin: 0 }}>{video?.title}</h2>
+            {/* You could add description here if your DB has it */}
+            {/* <p style={{ color: "#94a3b8", fontSize: 14, marginTop: 8 }}>{video?.description}</p> */}
+          </div>
 
-      <button
-        style={{
-          width: "100%", padding: 16, borderRadius: 12, background: "#ef4444", color: "white",
-          fontWeight: "bold", fontSize: 16, border: "none", cursor: "pointer"
-        }}
-        onClick={() => alert("Reported!")}
-      >
-        🚩 Report Video
-      </button>
+          <button
+            style={{
+              width: "100%", padding: 16, borderRadius: 12, background: "#ef4444", color: "white",
+              fontWeight: "bold", fontSize: 16, border: "none", cursor: "pointer"
+            }}
+            onClick={() => alert("Reported!")}
+          >
+            🚩 Report Video
+          </button>
+        </>
+      )}
     </div>
   );
 }
-
-// Mock Data for KidsWatch lookup
-const videos = [
-  { id: "v1", title: "Counting 1-10" },
-  { id: "v2", title: "Colors of the Rainbow" },
-  { id: "v3", title: "Space Adventures" },
-];
 
 /* ------------------ KidsAccount ------------------ */
 function KidsAccount() {
@@ -307,11 +354,11 @@ function ParentControls() {
 
   const handleSave = async () => {
     setSaving(true);
-    // Try backend, fallback to local
     try {
       await saveScheduleToBackend("child-1", schedule);
       localStorage.setItem(LOCAL_SCHEDULE_KEY, JSON.stringify(schedule));
     } catch (e) {
+      // Fallback to local if backend fails
       localStorage.setItem(LOCAL_SCHEDULE_KEY, JSON.stringify(schedule));
     }
     setTimeout(() => setSaving(false), 1000);
@@ -370,7 +417,7 @@ function KidsPortal() {
   const location = useLocation();
 
   useEffect(() => {
-    // Mock fetching schedule logic
+    // Mock fetching schedule logic (reuses stored local for performance)
     const stored = localStorage.getItem(LOCAL_SCHEDULE_KEY);
     const currentSchedule = stored ? JSON.parse(stored) : WEEK_DAYS.reduce((acc, d) => { acc[d] = { start: "09:00", end: "19:00" }; return acc; }, {});
     
