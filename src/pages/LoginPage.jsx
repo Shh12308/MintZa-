@@ -110,155 +110,179 @@ export default function LoginPage() {
      LOGIN
   ======================= */
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
+// Replace the handleLogin function with this enhanced version:
+const handleLogin = async (e) => {
+  e.preventDefault();
 
-    if (!captchaToken) {
-      setStatus("⚠️ Please verify you are human");
+  if (!captchaToken) {
+    setStatus("⚠️ Please verify you are human");
+    return;
+  }
+
+  const identifier = e.target.identifier.value.trim();
+  const password = e.target.password.value;
+
+  if (!identifier || !password) {
+    setStatus("⚠️ Please fill in all fields");
+    return;
+  }
+
+  setStatus("🔐 Verifying credentials...");
+
+  try {
+    const res = await fetch(`${API_BASE}/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        identifier,
+        password,
+        device_id: getDeviceId(),
+        vpn: vpnWarning,
+        captcha: captchaToken,
+      }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      // Handle specific error codes
+      if (data.code === "ACCOUNT_BANNED") {
+        setStatus("🚫 " + data.error);
+        return;
+      }
+      if (data.code === "ACCOUNT_SUSPENDED") {
+        setStatus("⏸️ " + data.error);
+        return;
+      }
+      if (data.code === "ACCOUNT_LOCKED") {
+        setStatus("🔒 " + data.error);
+        return;
+      }
+      if (data.code === "OAUTH_ACCOUNT") {
+        setStatus("🔗 " + data.error);
+        return;
+      }
+      
+      setStatus("❌ " + (data.error || "Login failed"));
+      turnstileRef.current?.reset();
+      setCaptchaToken(null);
       return;
     }
 
-    const identifier = e.target.identifier.value.trim();
-    const password = e.target.password.value;
+    // Success!
+    saveAccount(data.user);
+    localStorage.setItem("mintza_token", data.token);
+    localStorage.setItem("activeAccount", JSON.stringify(data.user));
 
-    setStatus("Checking security…");
-
-    try {
-      const res = await fetch(`${API_BASE}/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          identifier,
-          password,
-          device_id: getDeviceId(),
-          vpn: vpnWarning,
-          captcha: captchaToken,
-        }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        setStatus("❌ " + (data.error || "Login failed"));
-        turnstileRef.current?.reset();
-        setCaptchaToken(null);
-        return;
-      }
-
-      saveAccount(data.user);
-      localStorage.setItem("activeAccount", JSON.stringify(data.user));
-
-      // ✅ is_kid check
-      if (data.user.is_kid) {
-        setStatus("🔹 Redirecting to Kids section...");
-        setTimeout(() => (window.location.href = "/kids"), 800);
-      } else {
-        window.location.href = "/";
-      }
-    } catch {
-      setStatus("❌ Network error");
-      turnstileRef.current?.reset();
-      setCaptchaToken(null);
+    // Check if kid account
+    if (data.user.is_kid) {
+      setStatus("👶 Redirecting to Kids section...");
+      setTimeout(() => (window.location.href = "/kids"), 800);
+    } else {
+      setStatus("✅ Welcome back!");
+      setTimeout(() => (window.location.href = "/"), 500);
     }
-  };
+  } catch (err) {
+    console.error("Login error:", err);
+    setStatus("❌ Network error. Please check your connection.");
+    turnstileRef.current?.reset();
+    setCaptchaToken(null);
+  }
+};
 
-  /* =======================
-     OAUTH
-  ======================= */
+// Add this to your tabContent for email tab (after submit button):
+{activeTab === "email" && (
+  <form onSubmit={handleLogin} style={tabContent}>
+    <input
+      name="identifier"
+      placeholder="Email or Username"
+      autoComplete="username"
+      required
+      style={input}
+    />
+    <input
+      type="password"
+      name="password"
+      placeholder="Password"
+      required
+      style={input}
+    />
 
-  const oauth = (p) => {
-    window.location.href = `${API_BASE}/auth/${p}?device_id=${getDeviceId()}`;
-  };
+    <div style={{ 
+      display: 'flex', 
+      justifyContent: 'flex-end', 
+      marginBottom: '15px' 
+    }}>
+      <a 
+        href="/forgot-password" 
+        style={{ 
+          color: '#facc15', 
+          fontSize: '13px', 
+          textDecoration: 'none' 
+        }}
+      >
+        Forgot password?
+      </a>
+    </div>
 
-  /* =======================
-     LONG PRESS DELETE
-  ======================= */
+    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px' }}>
+      <Turnstile
+        ref={turnstileRef}
+        siteKey="0x4AAAAAAC8mcwppYVkNORuA"
+        onSuccess={(token) => setCaptchaToken(token)}
+        onExpire={() => setCaptchaToken(null)}
+        onError={() => {
+          setCaptchaToken(null);
+          setStatus("⚠️ Security check error. Refresh the page.");
+        }}
+        options={{ theme: "dark" }}
+      />
+    </div>
 
-  const startHold = (id) => {
-    holdTimer.current = setTimeout(() => removeAccount(id), 700);
-  };
+    <button 
+      type="submit" 
+      style={submitBtn}
+      disabled={!captchaToken}
+    >
+      Log In
+    </button>
+    
+    <p style={{ marginTop: '15px', fontSize: '13px', color: '#9ca3af' }}>
+      Don't have an account?{' '}
+      <a href="/signup" style={{ color: '#facc15', textDecoration: 'none' }}>
+        Sign up
+      </a>
+    </p>
+  </form>
+)}
 
-  const cancelHold = () => clearTimeout(holdTimer.current);
+// Update the submitBtn style to handle disabled state:
+const submitBtn = {
+  width: "100%",
+  padding: 14,
+  background: "#facc15",
+  color: "#000",
+  fontWeight: 800,
+  border: "none",
+  borderRadius: 12,
+  cursor: "pointer",
+  fontSize: "16px",
+  opacity: 1,
+  transition: "opacity 0.2s",
+};
 
-  /* =======================
-     UI
-  ======================= */
-
-  return (
-    <div style={page}>
-      <div style={box}>
-        <h1 style={logoStyle}>MintZa</h1>
-
-        {/* Saved Accounts (Always Visible) */}
-        {savedAccounts.map((acc) => (
-          <div
-            key={acc.id}
-            style={accountRow}
-            onClick={() => quickLogin(acc)}
-            onMouseDown={() => startHold(acc.id)}
-            onMouseUp={cancelHold}
-            onMouseLeave={cancelHold}
-            onTouchStart={() => startHold(acc.id)}
-            onTouchEnd={cancelHold}
-          >
-            <img
-              src={acc.profile || "https://placehold.co/40"}
-              alt=""
-              style={profileStyle}
-            />
-            <strong>
-              {acc.username || acc.email} {acc.is_kid && "👶"}
-            </strong>
-          </div>
-        ))}
-
-        {/* TABS */}
-        <div style={tabContainer}>
-          <button
-            style={activeTab === "email" ? tabBtnActive : tabBtn}
-            onClick={() => setActiveTab("email")}
-          >
-            Email
-          </button>
-          <button
-            style={activeTab === "social" ? tabBtnActive : tabBtn}
-            onClick={() => setActiveTab("social")}
-          >
-            Social
-          </button>
-        </div>
-
-        {/* TAB CONTENT: EMAIL */}
-        {activeTab === "email" && (
-          <form onSubmit={handleLogin} style={tabContent}>
-            <input
-  name="identifier"
-  placeholder="Email or Username"
-  autoComplete="username"
-  required
-  style={input}
-/>
-            <input
-              type="password"
-              name="password"
-              placeholder="Password"
-              required
-              style={input}
-            />
-
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px' }}>
-              <Turnstile
-                ref={turnstileRef}
-                siteKey="0x4AAAAAAC8mcwppYVkNORuA"
-                onSuccess={(token) => setCaptchaToken(token)}
-                onExpire={() => setCaptchaToken(null)}
-                options={{ theme: "dark" }}
-              />
-            </div>
-
-            <button type="submit" style={submitBtn}>
-              Log In
-            </button>
+// Add disabled style in the button:
+<button 
+  type="submit" 
+  style={{
+    ...submitBtn,
+    opacity: captchaToken ? 1 : 0.5,
+    cursor: captchaToken ? 'pointer' : 'not-allowed'
+  }}
+  disabled={!captchaToken}
+>
+  Log In
+</button>
           </form>
         )}
 
