@@ -7,7 +7,6 @@ const STORAGE_KEY = "savedAccounts_v2";
 /* =======================
    SAFE ENCRYPT / DECRYPT
 ======================= */
-
 const encrypt = (data) => {
   try {
     return btoa(unescape(encodeURIComponent(JSON.stringify(data))));
@@ -28,7 +27,7 @@ const decrypt = (data) => {
 export default function LoginPage() {
   const [status, setStatus] = useState("");
   const [vpnWarning, setVpnWarning] = useState(false);
-  const [activeTab, setActiveTab] = useState("email"); // 'email' or 'social'
+  const [activeTab, setActiveTab] = useState("email");
 
   const [savedAccounts, setSavedAccounts] = useState([]);
   const [captchaToken, setCaptchaToken] = useState(null);
@@ -39,7 +38,6 @@ export default function LoginPage() {
   /* =======================
      DEVICE ID
   ======================= */
-
   const getDeviceId = () => {
     let id = localStorage.getItem("device_id");
     if (!id) {
@@ -52,10 +50,7 @@ export default function LoginPage() {
   /* =======================
      STORAGE
   ======================= */
-
-  const getSavedAccounts = () => {
-    return decrypt(localStorage.getItem(STORAGE_KEY) || "");
-  };
+  const getSavedAccounts = () => decrypt(localStorage.getItem(STORAGE_KEY) || "");
 
   const saveAccount = (user) => {
     const accounts = getSavedAccounts();
@@ -85,7 +80,6 @@ export default function LoginPage() {
   /* =======================
      INIT
   ======================= */
-
   useEffect(() => {
     setSavedAccounts(getSavedAccounts());
   }, []);
@@ -93,7 +87,6 @@ export default function LoginPage() {
   /* =======================
      VPN CHECK
   ======================= */
-
   useEffect(() => {
     fetch(`${API_BASE}/auth/check-vpn`, { method: "POST" })
       .then((r) => r.json())
@@ -109,180 +102,190 @@ export default function LoginPage() {
   /* =======================
      LOGIN
   ======================= */
+  const handleLogin = async (e) => {
+    e.preventDefault();
 
-// Replace the handleLogin function with this enhanced version:
-const handleLogin = async (e) => {
-  e.preventDefault();
-
-  if (!captchaToken) {
-    setStatus("⚠️ Please verify you are human");
-    return;
-  }
-
-  const identifier = e.target.identifier.value.trim();
-  const password = e.target.password.value;
-
-  if (!identifier || !password) {
-    setStatus("⚠️ Please fill in all fields");
-    return;
-  }
-
-  setStatus("🔐 Verifying credentials...");
-
-  try {
-    const res = await fetch(`${API_BASE}/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        identifier,
-        password,
-        device_id: getDeviceId(),
-        vpn: vpnWarning,
-        captcha: captchaToken,
-      }),
-    });
-
-    const data = await res.json();
-
-    if (!res.ok) {
-      // Handle specific error codes
-      if (data.code === "ACCOUNT_BANNED") {
-        setStatus("🚫 " + data.error);
-        return;
-      }
-      if (data.code === "ACCOUNT_SUSPENDED") {
-        setStatus("⏸️ " + data.error);
-        return;
-      }
-      if (data.code === "ACCOUNT_LOCKED") {
-        setStatus("🔒 " + data.error);
-        return;
-      }
-      if (data.code === "OAUTH_ACCOUNT") {
-        setStatus("🔗 " + data.error);
-        return;
-      }
-      
-      setStatus("❌ " + (data.error || "Login failed"));
-      turnstileRef.current?.reset();
-      setCaptchaToken(null);
+    if (!captchaToken) {
+      setStatus("⚠️ Please verify you are human");
       return;
     }
 
-    // Success!
-    saveAccount(data.user);
-    localStorage.setItem("mintza_token", data.token);
-    localStorage.setItem("activeAccount", JSON.stringify(data.user));
+    const identifier = e.target.identifier.value.trim();
+    const password = e.target.password.value;
 
-    // Check if kid account
-    if (data.user.is_kid) {
-      setStatus("👶 Redirecting to Kids section...");
-      setTimeout(() => (window.location.href = "/kids"), 800);
-    } else {
-      setStatus("✅ Welcome back!");
-      setTimeout(() => (window.location.href = "/"), 500);
+    if (!identifier || !password) {
+      setStatus("⚠️ Please fill in all fields");
+      return;
     }
-  } catch (err) {
-    console.error("Login error:", err);
-    setStatus("❌ Network error. Please check your connection.");
-    turnstileRef.current?.reset();
-    setCaptchaToken(null);
-  }
-};
 
-// Add this to your tabContent for email tab (after submit button):
-{activeTab === "email" && (
-  <form onSubmit={handleLogin} style={tabContent}>
-    <input
-      name="identifier"
-      placeholder="Email or Username"
-      autoComplete="username"
-      required
-      style={input}
-    />
-    <input
-      type="password"
-      name="password"
-      placeholder="Password"
-      required
-      style={input}
-    />
+    setStatus("🔐 Verifying credentials...");
 
-    <div style={{ 
-      display: 'flex', 
-      justifyContent: 'flex-end', 
-      marginBottom: '15px' 
-    }}>
-      <a 
-        href="/forgot-password" 
-        style={{ 
-          color: '#facc15', 
-          fontSize: '13px', 
-          textDecoration: 'none' 
-        }}
-      >
-        Forgot password?
-      </a>
-    </div>
+    try {
+      const res = await fetch(`${API_BASE}/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identifier,
+          password,
+          device_id: getDeviceId(),
+          vpn: vpnWarning,
+          captcha: captchaToken,
+        }),
+      });
 
-    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px' }}>
-      <Turnstile
-        ref={turnstileRef}
-        siteKey="0x4AAAAAAC8mcwppYVkNORuA"
-        onSuccess={(token) => setCaptchaToken(token)}
-        onExpire={() => setCaptchaToken(null)}
-        onError={() => {
-          setCaptchaToken(null);
-          setStatus("⚠️ Security check error. Refresh the page.");
-        }}
-        options={{ theme: "dark" }}
-      />
-    </div>
+      const data = await res.json();
 
-    <button 
-      type="submit" 
-      style={submitBtn}
-      disabled={!captchaToken}
-    >
-      Log In
-    </button>
-    
-    <p style={{ marginTop: '15px', fontSize: '13px', color: '#9ca3af' }}>
-      Don't have an account?{' '}
-      <a href="/signup" style={{ color: '#facc15', textDecoration: 'none' }}>
-        Sign up
-      </a>
-    </p>
-  </form>
-)}
+      if (!res.ok) {
+        if (data.code === "ACCOUNT_BANNED") return setStatus("🚫 " + data.error);
+        if (data.code === "ACCOUNT_SUSPENDED") return setStatus("⏸️ " + data.error);
+        if (data.code === "ACCOUNT_LOCKED") return setStatus("🔒 " + data.error);
+        if (data.code === "OAUTH_ACCOUNT") return setStatus("🔗 " + data.error);
+        
+        setStatus("❌ " + (data.error || "Login failed"));
+        turnstileRef.current?.reset();
+        setCaptchaToken(null);
+        return;
+      }
 
-// Update the submitBtn style to handle disabled state:
-const submitBtn = {
-  width: "100%",
-  padding: 14,
-  background: "#facc15",
-  color: "#000",
-  fontWeight: 800,
-  border: "none",
-  borderRadius: 12,
-  cursor: "pointer",
-  fontSize: "16px",
-  opacity: 1,
-  transition: "opacity 0.2s",
-};
+      // Success!
+      saveAccount(data.user);
+      localStorage.setItem("mintza_token", data.token);
+      localStorage.setItem("activeAccount", JSON.stringify(data.user));
 
-// Add disabled style in the button:
-<button 
-  type="submit" 
-  style={{
-    ...submitBtn,
-    opacity: captchaToken ? 1 : 0.5,
-    cursor: captchaToken ? 'pointer' : 'not-allowed'
-  }}
-  disabled={!captchaToken}
->
-  Log In
-</button>
+      if (data.user.is_kid) {
+        setStatus("👶 Redirecting to Kids section...");
+        setTimeout(() => (window.location.href = "/kids"), 800);
+      } else {
+        setStatus("✅ Welcome back!");
+        setTimeout(() => (window.location.href = "/"), 500);
+      }
+    } catch (err) {
+      console.error("Login error:", err);
+      setStatus("❌ Network error. Please check your connection.");
+      turnstileRef.current?.reset();
+      setCaptchaToken(null);
+    }
+  };
+
+  /* =======================
+     OAUTH
+  ======================= */
+  const oauth = (p) => {
+    window.location.href = `${API_BASE}/auth/${p}?device_id=${getDeviceId()}`;
+  };
+
+  /* =======================
+     LONG PRESS DELETE
+  ======================= */
+  const startHold = (id) => {
+    holdTimer.current = setTimeout(() => removeAccount(id), 700);
+  };
+
+  const cancelHold = () => clearTimeout(holdTimer.current);
+
+  /* =======================
+     RENDER UI
+  ======================= */
+  return (
+    <div style={page}>
+      <div style={box}>
+        <h1 style={logoStyle}>MintZa</h1>
+
+        {/* Saved Accounts */}
+        {savedAccounts.map((acc) => (
+          <div
+            key={acc.id}
+            style={accountRow}
+            onClick={() => quickLogin(acc)}
+            onMouseDown={() => startHold(acc.id)}
+            onMouseUp={cancelHold}
+            onMouseLeave={cancelHold}
+            onTouchStart={() => startHold(acc.id)}
+            onTouchEnd={cancelHold}
+          >
+            <img
+              src={acc.profile || "https://placehold.co/40"}
+              alt=""
+              style={profileStyle}
+            />
+            <strong>
+              {acc.username || acc.email} {acc.is_kid && "👶"}
+            </strong>
+          </div>
+        ))}
+
+        {/* TABS */}
+        <div style={tabContainer}>
+          <button
+            style={activeTab === "email" ? tabBtnActive : tabBtn}
+            onClick={() => setActiveTab("email")}
+          >
+            Email
+          </button>
+          <button
+            style={activeTab === "social" ? tabBtnActive : tabBtn}
+            onClick={() => setActiveTab("social")}
+          >
+            Social
+          </button>
+        </div>
+
+        {/* TAB CONTENT: EMAIL */}
+        {activeTab === "email" && (
+          <form onSubmit={handleLogin} style={tabContent}>
+            <input
+              name="identifier"
+              placeholder="Email or Username"
+              autoComplete="username"
+              required
+              style={input}
+            />
+            <input
+              type="password"
+              name="password"
+              placeholder="Password"
+              required
+              style={input}
+            />
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '15px' }}>
+              <a href="/forgot-password" style={{ color: '#facc15', fontSize: '13px', textDecoration: 'none' }}>
+                Forgot password?
+              </a>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px' }}>
+              <Turnstile
+                ref={turnstileRef}
+                siteKey="0x4AAAAAAC8mcwppYVkNORuA"
+                onSuccess={(token) => setCaptchaToken(token)}
+                onExpire={() => setCaptchaToken(null)}
+                onError={() => {
+                  setCaptchaToken(null);
+                  setStatus("⚠️ Security check error. Refresh the page.");
+                }}
+                options={{ theme: "dark" }}
+              />
+            </div>
+
+            <button 
+              type="submit" 
+              style={{
+                ...submitBtn,
+                opacity: captchaToken ? 1 : 0.5,
+                cursor: captchaToken ? 'pointer' : 'not-allowed'
+              }}
+              disabled={!captchaToken}
+            >
+              Log In
+            </button>
+            
+            <p style={{ marginTop: '15px', fontSize: '13px', color: '#9ca3af' }}>
+              Don't have an account?{' '}
+              <a href="/signup" style={{ color: '#facc15', textDecoration: 'none' }}>
+                Sign up
+              </a>
+            </p>
           </form>
         )}
 
@@ -310,7 +313,6 @@ const submitBtn = {
 /* =======================
    STYLES
 ======================= */
-
 const page = {
   minHeight: "100vh",
   background: "linear-gradient(135deg,#0d0f14,#1f2230)",
@@ -352,7 +354,6 @@ const accountRow = {
   border: "1px solid #374151",
   transition: "transform 0.1s",
 };
-// accountRow active state handled by :active or can be added in style object if needed
 
 const profileStyle = {
   width: 40,
@@ -362,7 +363,6 @@ const profileStyle = {
   border: "2px solid #374151",
 };
 
-/* TAB STYLES */
 const tabContainer = {
   display: "flex",
   borderBottom: "2px solid #374151",
@@ -380,7 +380,7 @@ const tabBtn = {
   fontWeight: "600",
   borderBottom: "2px solid transparent",
   transition: "all 0.2s ease",
-  marginBottom: "-2px", // Overlap the container border
+  marginBottom: "-2px",
 };
 
 const tabBtnActive = {
@@ -415,7 +415,7 @@ const input = {
   border: "1px solid #374151",
   color: "#fff",
   outline: "none",
-  boxSizing: "border-box", // Ensure padding doesn't expand width
+  boxSizing: "border-box",
 };
 
 const submitBtn = {
