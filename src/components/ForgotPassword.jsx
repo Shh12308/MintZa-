@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 
 // --- CONFIGURATION ---
 // Change this to your actual backend URL
-const API_URL = 'http://localhost:3000'; 
+const API_URL = 'https://quick-production-b60d.up.railway.app'; 
 
 // --- STYLES (CSS-in-JS) ---
 const styles = {
