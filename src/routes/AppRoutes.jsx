@@ -17,7 +17,7 @@ import ApplyPage from "../pages/Apply";
 import Premium from "../pages/Premium";
 import ViewProfilePage from "../components/ViewProfilePage";
 import LoginPage from "../pages/LoginPage";
-import SignUp from "../pages/SignUp";
+import SignUp from "../components/SignUp";
 import Music from "../pages/Music";
 import SettingsAndPrivacy from "../pages/SettingsAndPrivacy";
 import ShopPage from "../pages/BuyCoin";
