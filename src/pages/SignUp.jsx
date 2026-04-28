@@ -180,26 +180,33 @@ const SignUp = () => {
     useEffect(() => { setEmailValid(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)); }, [form.email]);
 
     // --- EFFECTS (Username Check with Debugging) ---
+        // --- EFFECTS (Updated for Stability) ---
     useEffect(() => {
+        // Only run if we are on the username step
         if (step !== "username") return;
         
+        // Clear any previous pending checks
         const timer = setTimeout(() => {
             if (!form.username) { 
                 setUsernameStatus("idle"); 
                 return; 
             }
-            
+
             console.log("Checking username:", form.username); // Debug: Check console
             setUsernameStatus("checking");
 
             fetch(`${API_BASE}/check-username?username=${form.username}`)
                 .then(r => {
-                    console.log("Response Status:", r.status); // Debug: Check console
-                    if (!r.ok) throw new Error("Server returned 50x error");
+                    console.log("Response status:", r.status); // Debug: Check console
+                    
+                    // FIX: Check if status is 502 or 5xx explicitly
+                    if (!r.ok) {
+                        throw new Error(`Server Error ${r.status}`);
+                    }
                     return r.json();
                 })
                 .then(d => {
-                    console.log("Response Data:", d); // Debug: Check console
+                    console.log("Response data:", d); // Debug: Check console
                     
                     if (d.available) { 
                         setUsernameStatus("available"); 
@@ -210,12 +217,24 @@ const SignUp = () => {
                     }
                 })
                 .catch(err => {
-                    console.error("Username Check Failed:", err); // Debug: Check console
-                    // Instead of silently failing, show error to user
-                    setStatus("⚠️ Could not check username. Server might be down.");
-                    setUsernameStatus("idle");
+                    console.error("Username Check Error:", err); // Debug: Check console
+
+                    // FIX: Specific handling for 502 vs Extension Noise
+                    // If error is DOMException, it's likely a browser extension, ignore it and show server error.
+                    if (err.name === "DOMException") {
+                        console.warn("Ignoring DOMException from browser extension.");
+                        setStatus("⚠️ Server is down (502). Please check backend.");
+                    } else if (err.message.includes("Server Error 502") || err.message.includes("Failed to fetch")) {
+                        // Real network error
+                        setStatus("❌ Cannot connect to server. Check Railway logs.");
+                    } else {
+                        // Other JSON errors (e.g. server returning HTML instead of JSON)
+                        setStatus("❌ Server response error.");
+                    }
+                    
+                    setUsernameStatus("idle"); 
                 });
-        }, 800); // Slight delay to prevent spamming
+        }, 800);
         
         return () => clearTimeout(timer);
     }, [form.username, step, API_BASE]);
