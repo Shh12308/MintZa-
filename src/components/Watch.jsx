@@ -254,38 +254,38 @@ const computeWarnings = (l, s, v) => {
 useEffect(() => {
   if (!currentVideo) return;
 
+  // Compute warnings
   const warnings = computeWarnings(
     currentVideo.likes,
     currentVideo.channelSubscribers,
     currentVideo.views
   );
-
   setCreatorWarnings(warnings);
-}, [currentVideo]);
 
-
-    const fetchReactionStatus = async () => {
-      try {
-        const res = await fetch(
-          `${API_BASE}/api/videos/${currentVideo.id}/reaction-status`,
-          { 
-            credentials: "include",
-            headers: getAuthHeaders() 
-          }
-        );
-
-        if (res.ok) {
-          const data = await res.json();
-          setLiked(data.liked);
-          setDisliked(data.disliked);
+  // Fetch reaction status
+  const fetchReactionStatus = async () => {
+    try {
+      const res = await fetch(
+        `${API_BASE}/api/videos/${currentVideo.id}/reaction-status`,
+        {
+          credentials: "include",
+          headers: getAuthHeaders()
         }
-      } catch (err) {
-        console.error(err);
-      }
-    };
+      );
 
-    fetchReactionStatus();
-  }, [currentVideo]);
+      if (res.ok) {
+        const data = await res.json();
+        setLiked(data.liked);
+        setDisliked(data.disliked);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  fetchReactionStatus();
+
+}, [currentVideo]);
 
   // Global Keyboard Shortcuts
   useEffect(() => {
