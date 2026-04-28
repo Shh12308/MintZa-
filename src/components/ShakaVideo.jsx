@@ -1,83 +1,142 @@
-// src/components/ShakaVideo.jsx
-import React, { useEffect, useRef, useImperativeHandle, forwardRef } from "react";
+import React, { useEffect, useRef, useImperativeHandle, forwardRef, useState } from "react";
 import shaka from "shaka-player/dist/shaka-player.ui.js";
 import "shaka-player/dist/controls.css";
 
+// Helper to load IMA SDK dynamically
+const useImaScript = () => {
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  useEffect(() => {
+    // Check if already loaded
+    if (window.google && window.google.ima) {
+      setIsLoaded(true);
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = "https://imasdk.googleapis.com/js/sdkloader/ima3.js";
+    script.async = true;
+    script.onload = () => setIsLoaded(true);
+    document.body.appendChild(script);
+
+    return () => {
+      // Optional: cleanup script if needed, but usually keep it
+    };
+  }, []);
+
+  return isLoaded;
+};
+
 const ShakaVideo = forwardRef(function ShakaVideo(
-  { src, subtitles = [], autoplay = true, controls = true, onPlayerReady = () => {} },
+  { 
+    src, 
+    subtitles = [], 
+    autoplay = true, 
+    controls = true, 
+    adTagUrl = null, // NEW: Prop for VAST ad tag
+    onPlayerReady = () => {} 
+  },
   forwardedRef
 ) {
-  // We use a container ref so the parent can query inside it (e.g. querySelector('video'))
   const containerRef = useRef(null);
   const videoRef = useRef(null);
   const playerRef = useRef(null);
+  const uiRef = useRef(null); // Store UI instance to destroy it later
+  const isImaReady = useImaScript();
 
-  // Expose the container div to the parent.
-  // This fixes the parent's: videoElRef.current?.querySelector('video')
+  // Expose the container div to the parent (for the double-tap logic)
   useImperativeHandle(forwardedRef, () => containerRef.current, []);
 
-  // 1. Initialize Player (Run only once)
+  // 1. Initialize Player & UI
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    const container = containerRef.current;
+    if (!video || !container || !isImaReady) return;
 
     shaka.polyfill.installAll();
 
+    // Create Player
     const player = new shaka.Player(video);
     playerRef.current = player;
 
+    // IMPORTANT: To support Ads (VAST), we MUST use the Shaka UI Overlay.
+    // Native controls cannot display "Skip Ad" buttons.
+    const ui = new shaka.ui.Overlay(player, container, video);
+    uiRef.current = ui;
+
+    // Configure UI
+    ui.configure({
+      addBigPlayButton: true,
+      controlPanelElements: ["play_pause", "time_and_duration", "spacer", "mute", "volume", "fullscreen"],
+    });
+
     player.addEventListener("error", (e) => {
-      // Ignore errors caused by unmounting/loading a new src quickly
       if (e.detail.code === shaka.util.Error.Code.LOAD_INTERRUPTED) return;
       console.error("Shaka error", e.detail);
     });
 
+    // Create the API object for the parent
     const api = {
       videoEl: video,
       shakaPlayer: player,
       getVariantTracks: () => player.getVariantTracks ? player.getVariantTracks() : [],
-      selectVariantTrack: (track, clearBuffer = true) => {
-        try {
-          player.selectVariantTrack(track, clearBuffer);
-        } catch (err) {
-          console.warn("selectVariantTrack failed", err);
-        }
-      },
+      selectVariantTrack: (track, clearBuffer = true) => player.selectVariantTrack(track, clearBuffer),
       load: (manifest) => player.load(manifest),
     };
 
     onPlayerReady(api);
 
     return () => {
-      // Cleanup player on unmount
+      // Cleanup
+      ui.destroy();
       player.destroy();
       playerRef.current = null;
+      uiRef.current = null;
     };
-  }, [onPlayerReady]);
+  }, [onPlayerReady, isImaReady]);
 
-  // 2. Handle Source Changes (Load video)
+  // 2. Handle Ads Configuration & Source Loading
   useEffect(() => {
     const player = playerRef.current;
-    if (!player || !src) return;
+    if (!player || !isImaReady) return;
 
-    // Load the source
-    player.load(src).catch((err) => {
-      // If we navigate away while loading, this error is expected. Ignore it.
-      if (err.code === shaka.util.Error.Code.LOAD_INTERRUPTED) return;
-      console.error("Shaka load error:", err);
+    // Configure Ads
+    // We configure this before loading the content
+    player.configure({
+      ads: {
+        // Shaka handles IMA automatically if the SDK is loaded
+        // We pass the VAST tag URL here
+        tagUrl: adTagUrl, 
+      }
     });
-  }, [src]); // Only depend on src
+
+    // Load the video
+    // Note: If adTagUrl is present, IMA will request the ad, play it, 
+    // and then automatically resume the video.
+    if (src) {
+      player.load(src).catch((err) => {
+        if (err.code === shaka.util.Error.Code.LOAD_INTERRUPTED) return;
+        console.error("Shaka load error:", err);
+      });
+    }
+  }, [src, adTagUrl, isImaReady]);
 
   return (
-    <div ref={containerRef} style={{ width: "100%", height: "100%", position: "relative" }}>
+    // This container is where the Shaka UI Overlay (and Ad buttons) will be injected
+    <div 
+      ref={containerRef} 
+      className="video-container" 
+      style={{ width: "100%", height: "100%", position: "relative", background: "#000", borderRadius: 8 }}
+    >
       <video
         ref={videoRef}
-        controls={controls}
+        // We disable native controls so Shaka UI takes over (required for Ad Skip buttons)
+        controls={false} 
         autoPlay={autoplay}
         playsInline
-        style={{ width: "100%", height: "100%", borderRadius: 8, maxHeight: "75vh" }}
+        style={{ width: "100%", height: "100%", objectFit: "contain" }}
       >
-        {/* 3. Declarative Subtitles: Let React handle the DOM nodes */}
+        {/* Subtitles */}
         {subtitles.map((sub, index) => (
           <track
             key={sub.src || index}
