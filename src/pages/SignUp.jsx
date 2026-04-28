@@ -109,31 +109,52 @@ const SignUp = () => {
         setStep("profile");
     }, [usernameStatus]);
 
-    const handleFinalSubmit = useCallback(async (e) => {
-        e.preventDefault();
-        setStatus("Creating account...");
-        setIsLoading(true);
+// Replace the handleFinalSubmit function with this:
+const handleFinalSubmit = useCallback(async (e) => {
+    e.preventDefault();
+    setStatus("Creating account...");
+    setIsLoading(true);
 
-        const formData = new FormData();
-        formData.append("username", form.username);
-        formData.append("email", form.email);
-        formData.append("password", form.password);
-        formData.append("dob", `${form.year}-${form.month.toString().padStart(2,'0')}-${form.day.toString().padStart(2,'0')}`);
-        formData.append("captchaToken", captchaToken);
-        if (form.profilePic) formData.append("profilePic", form.profilePic);
-        if (form.coverPhoto) formData.append("coverPhoto", form.coverPhoto);
+    const formData = new FormData();
+    formData.append("username", form.username);
+    formData.append("email", form.email);
+    formData.append("password", form.password);
+    formData.append("dob", `${form.year}-${form.month.toString().padStart(2,'0')}-${form.day.toString().padStart(2,'0')}`);
+    formData.append("captchaToken", captchaToken);
+    if (form.profilePic) formData.append("profilePic", form.profilePic);
+    if (form.coverPhoto) formData.append("coverPhoto", form.coverPhoto);
 
-        try {
-            const res = await fetch(`${API_BASE}/signup`, { method: "POST", body: formData });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || "Signup failed");
-            setStatus("✅ Success!");
-            setTimeout(() => window.location.href = "/home", 1500);
-        } catch (err) {
-            setStatus("❌ " + err.message);
-            setIsLoading(false);
+    try {
+        const res = await fetch(`${API_BASE}/signup`, { 
+            method: "POST", 
+            body: formData 
+        });
+        
+        const data = await res.json();
+        
+        if (!res.ok) throw new Error(data.error || "Signup failed");
+        
+        // Store the token
+        if (data.token) {
+            localStorage.setItem('mintza_token', data.token);
+            localStorage.setItem('mintza_user', JSON.stringify(data.user));
         }
-    }, [form, captchaToken, API_BASE]);
+        
+        setStatus("✅ Account created!");
+        
+        // Redirect to welcome page or home
+        if (data.token) {
+            setTimeout(() => {
+                window.location.href = `/welcome?token=${data.token}`;
+            }, 1000);
+        } else {
+            setTimeout(() => window.location.href = "/login", 1500);
+        }
+    } catch (err) {
+        setStatus("❌ " + err.message);
+        setIsLoading(false);
+    }
+}, [form, captchaToken, API_BASE]);
 
     const oauthLogin = useCallback((provider) => {
         window.location.href = `${API_BASE}/auth/${provider}`;
