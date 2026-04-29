@@ -6,12 +6,13 @@ import { useNavigate, useParams } from "react-router-dom";
 import { HomeIcon, ArrowLeftIcon, ExclamationTriangleIcon, PlayIcon } from '@heroicons/react/24/solid';
 import { useAuth } from "../context/AuthContext";
 import {
- HeartIcon,
+  HeartIcon,
   HandThumbDownIcon,
   ShareIcon,
   BookmarkIcon,
   ArrowsPointingOutIcon,
-  TvIcon
+  TvIcon,
+  ArrowRightIcon
 } from '@heroicons/react/24/solid';
 
 // --- CONSTANTS ---
