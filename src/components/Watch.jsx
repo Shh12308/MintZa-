@@ -5,6 +5,18 @@ import ShakaVideo from "../components/ShakaVideo";
 import { useNavigate, useParams } from "react-router-dom";
 import { HomeIcon, ArrowLeftIcon, ExclamationTriangleIcon, PlayIcon } from '@heroicons/react/24/solid';
 import { useAuth } from "../context/AuthContext";
+import {
+  HomeIcon,
+  ArrowLeftIcon,
+  ExclamationTriangleIcon,
+  PlayIcon,
+  HeartIcon,
+  HandThumbDownIcon,
+  ShareIcon,
+  BookmarkIcon,
+  ArrowsPointingOutIcon,
+  TvIcon
+} from '@heroicons/react/24/solid';
 
 // --- CONSTANTS ---
 // Added a fallback to prevent build-time issues if env var is missing
