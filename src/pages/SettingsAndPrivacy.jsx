@@ -14,7 +14,6 @@ import {
 
 import { BACKEND } from '../utils/api';
 
-// ─── Safe API helper ───
 const api = (() => {
   const getToken = () => localStorage.getItem('token') || '';
   const getBase = () => {
@@ -131,7 +130,7 @@ const SettingsAndPrivacy = () => {
     security: { label: 'Login Activity', icon: <Shield size={20} />, parent: 'account' },
     password: { label: 'Password', icon: <Lock size={20} />, parent: 'account' },
     subscription: { label: 'Subscription', icon: <Newspaper size={20} />, parent: 'account' },
-        delete: { label: 'Delete Account', icon: <Trash size={20} />, parent: 'account' },
+    delete: { label: 'Delete Account', icon: <Trash size={20} />, parent: 'account' },
     blocked: { label: 'Blocked Accounts', icon: <Ban size={20} />, parent: 'privacy' },
     hidden: { label: 'Hidden Words', icon: <Filter size={20} />, parent: 'privacy' },
     data: { label: 'Download Data', icon: <Database size={20} />, parent: 'privacy' },
@@ -160,10 +159,8 @@ const SettingsAndPrivacy = () => {
   const applyTheme = (themeId) => {
     setCurrentTheme(themeId);
     localStorage.setItem('mintza-theme', themeId);
-    
     const root = document.documentElement;
     root.removeAttribute('data-theme');
-    
     if (themeId !== 'system') {
       root.setAttribute('data-theme', themeId);
     } else {
@@ -345,7 +342,6 @@ const SettingsAndPrivacy = () => {
     else showToast('Failed', 'error');
   };
 
-  // ─── SEARCH ───
   const getAllSearchableItems = () => {
     const items = [
       { label: 'Profile', tab: 'account', sub: 'overview', icon: <User size={16} />, type: 'subtab' },
@@ -395,11 +391,9 @@ const SettingsAndPrivacy = () => {
     else navigateTo(item.tab);
   };
 
-  // ─── SMOOTH UI COMPONENTS ───
-
   const Toggle = ({ value, onChange }) => (
-    <button 
-      onClick={() => onChange(!value)} 
+    <button
+      onClick={() => onChange(!value)}
       className="toggle-switch"
       data-active={value}
       aria-label="Toggle"
@@ -409,7 +403,7 @@ const SettingsAndPrivacy = () => {
   );
 
   const GlassCard = ({ children, className = '', hover = true, glow = false }) => (
-    <div 
+    <div
       className={`glass-card ${hover ? 'glass-card-hover' : ''} ${glow ? 'glass-card-glow' : ''} ${className}`}
     >
       {children}
@@ -444,12 +438,14 @@ const SettingsAndPrivacy = () => {
     <h3 className={`settings-section-label ${className}`}>{children}</h3>
   );
 
-  const InputField = ({ label, type = 'text', value, onChange, placeholder, rows, select, options }) => {
+  const InputField = ({ label, type = 'text', value, onChange, placeholder, rows, select, children }) => {
     return (
       <div className="settings-field">
         {label && <label className="settings-field-label">{label}</label>}
         {select ? (
-          <select value={value} onChange={onChange} className="settings-input settings-select">{options}</select>
+          <select value={value} onChange={onChange} className="settings-input settings-select">
+            {children}
+          </select>
         ) : rows ? (
           <textarea value={value} onChange={onChange} placeholder={placeholder} rows={rows} className="settings-input settings-textarea" />
         ) : (
@@ -461,9 +457,9 @@ const SettingsAndPrivacy = () => {
 
   const Btn = ({ children, onClick, variant = 'primary', disabled, className = '', icon: Icon }) => {
     return (
-      <button 
-        onClick={onClick} 
-        disabled={disabled} 
+      <button
+        onClick={onClick}
+        disabled={disabled}
         className={`settings-btn settings-btn-${variant} ${className}`}
       >
         {Icon && <Icon size={18} className="settings-btn-icon" />}
@@ -494,8 +490,6 @@ const SettingsAndPrivacy = () => {
     </div>
   );
 
-  // ─── SUB-TAB RENDERERS ───
-
   const renderOverview = () => (
     <div className="settings-content-spacing">
       <div className="profile-header">
@@ -519,13 +513,13 @@ const SettingsAndPrivacy = () => {
           <p className="profile-email">{userSettings.email || 'Add your email'}</p>
         </div>
       </div>
-      
+
       <div className="settings-fields-stack">
         <InputField value={userSettings.username} onChange={e => setUserSettings(p => ({ ...p, username: e.target.value }))} placeholder="Username" />
         <InputField type="email" value={userSettings.email} onChange={e => setUserSettings(p => ({ ...p, email: e.target.value }))} placeholder="Email" />
         <InputField value={userSettings.bio} onChange={e => setUserSettings(p => ({ ...p, bio: e.target.value }))} placeholder="Tell us about yourself..." rows={3} />
       </div>
-      
+
       <Btn onClick={() => updateProfile({ username: userSettings.username, email: userSettings.email, bio: userSettings.bio })}>
         {apiReady ? 'Save Changes' : 'Save Locally'}
       </Btn>
@@ -546,14 +540,14 @@ const SettingsAndPrivacy = () => {
           <span className="manage-account-badge">Active</span>
         </div>
       </GlassCard>
-      
+
       <GlassCard>
         <button onClick={() => { localStorage.removeItem('token'); window.location.href = '/login'; }} className="settings-full-btn">
           <div className="settings-row-icon"><UserPlus size={18} /></div>
           <span className="settings-full-btn-text">Log in to Another Account</span>
         </button>
       </GlassCard>
-      
+
       {userSettings.isCreator && (
         <GlassCard>
           <button onClick={() => window.location.href = '/creatordashboard'} className="settings-full-btn">
@@ -577,7 +571,7 @@ const SettingsAndPrivacy = () => {
           <RefreshCw size={14} /> Refresh
         </button>
       </div>
-      
+
       {userSettings.loginActivity.length === 0 ? (
         <EmptyState icon={Shield} title="No sessions loaded" subtitle="Tap refresh to load active sessions" />
       ) : (
@@ -603,7 +597,7 @@ const SettingsAndPrivacy = () => {
           ))}
         </GlassCard>
       )}
-      
+
       <div className="warning-banner">
         <div className="warning-banner-icon"><AlertTriangle size={16} /></div>
         <div className="warning-banner-text">
@@ -621,7 +615,7 @@ const SettingsAndPrivacy = () => {
         <InputField label="New Password" type="password" value={passwordForm.newPassword} onChange={e => setPasswordForm(p => ({ ...p, newPassword: e.target.value }))} placeholder="New password" />
         <InputField label="Confirm" type="password" value={passwordForm.confirmPassword} onChange={e => setPasswordForm(p => ({ ...p, confirmPassword: e.target.value }))} placeholder="Confirm new password" />
       </div>
-      
+
       <div className="password-requirements">
         {[
           { l: '8+ characters', m: passwordForm.newPassword.length >= 8 },
@@ -635,7 +629,7 @@ const SettingsAndPrivacy = () => {
           </div>
         ))}
       </div>
-      
+
       <Btn onClick={changePassword} icon={<Shield size={18} />}>Update Password</Btn>
     </div>
   );
@@ -654,11 +648,11 @@ const SettingsAndPrivacy = () => {
           <span className="subscription-hero-badge">{userSettings.subscription.plan}</span>
         </div>
       </GlassCard>
-      
+
       <Btn variant="premium" onClick={() => window.location.href = '/prem'} icon={<Zap size={18} />}>
         {userSettings.subscription.plan === 'Free' ? 'Upgrade to Premium' : 'Manage Subscription'}
       </Btn>
-      
+
       <div className="plans-grid">
         {[
           { plan: 'Free', price: '$0', f: ['Standard quality', 'Basic profile', 'Ads included'], popular: false },
@@ -705,7 +699,7 @@ const SettingsAndPrivacy = () => {
         </ul>
         <Btn variant="danger" onClick={deleteAccount} icon={<Trash size={18} />}>Delete My Account</Btn>
       </div>
-      
+
       <GlassCard>
         <Row icon={<EyeOff size={20} />} label="Deactivate instead" subLabel="Temporarily hide your account" onClick={() => setActiveSubTab(null)} />
         <Divider />
@@ -747,10 +741,10 @@ const SettingsAndPrivacy = () => {
     <div className="settings-content-spacing">
       <p className="settings-subtext">Comments containing these words will be filtered.</p>
       <div className="hidden-word-input-row">
-        <input 
-          type="text" 
-          value={newHiddenWord} 
-          onChange={e => setNewHiddenWord(e.target.value)} 
+        <input
+          type="text"
+          value={newHiddenWord}
+          onChange={e => setNewHiddenWord(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && addHiddenWord()}
           placeholder="Add a word..."
           className="settings-input settings-input-flex"
@@ -804,7 +798,7 @@ const SettingsAndPrivacy = () => {
           <Btn onClick={downloadData} icon={<Download size={18} />}>Request Download</Btn>
         </div>
       </GlassCard>
-      
+
       <div className="info-banner">
         <div className="info-banner-icon"><Info size={14} /></div>
         <p className="info-banner-text">May take up to 24 hours. You'll be notified when ready.</p>
@@ -814,9 +808,15 @@ const SettingsAndPrivacy = () => {
 
   const renderReport = () => (
     <div className="settings-content-spacing">
-      <InputField label="Category *" select value={reportForm.category} onChange={e => setReportForm(p => ({ ...p, category: e.target.value }))} options={
-        <><option value="">Select category</option><option value="bug">Bug / Technical</option><option value="account">Account</option><option value="content">Content</option><option value="harassment">Harassment</option><option value="copyright">Copyright</option><option value="other">Other</option></>
-      } />
+      <InputField label="Category *" select value={reportForm.category} onChange={e => setReportForm(p => ({ ...p, category: e.target.value }))}>
+        <option value="">Select category</option>
+        <option value="bug">Bug / Technical</option>
+        <option value="account">Account</option>
+        <option value="content">Content</option>
+        <option value="harassment">Harassment</option>
+        <option value="copyright">Copyright</option>
+        <option value="other">Other</option>
+      </InputField>
       <InputField label="Description *" value={reportForm.description} onChange={e => setReportForm(p => ({ ...p, description: e.target.value }))} placeholder="Describe the issue..." rows={5} />
       <InputField label="Email (optional)" type="email" value={reportForm.email} onChange={e => setReportForm(p => ({ ...p, email: e.target.value }))} placeholder="For follow-up" />
       <Btn onClick={submitReport} icon={<Flag size={18} />}>Submit Report</Btn>
@@ -830,7 +830,7 @@ const SettingsAndPrivacy = () => {
       <InputField label="Subject" value={contactForm.subject} onChange={e => setContactForm(p => ({ ...p, subject: e.target.value }))} placeholder="What's this about?" />
       <InputField label="Message *" value={contactForm.message} onChange={e => setContactForm(p => ({ ...p, message: e.target.value }))} placeholder="Tell us more..." rows={5} />
       <Btn onClick={submitContact} icon={<Send size={18} />}>Send Message</Btn>
-      
+
       <GlassCard hover={false}>
         {[
           { icon: <Mail size={16} />, l: 'Email', v: 'support@mintza.com' },
@@ -864,8 +864,6 @@ const SettingsAndPrivacy = () => {
     return map[activeSubTab]?.() || null;
   };
 
-  // ─── TAB VIEWS ───
-
   const renderAccountTab = () => (
     <div className="settings-content-spacing">
       <SectionLabel>Account</SectionLabel>
@@ -874,19 +872,19 @@ const SettingsAndPrivacy = () => {
         <Divider />
         <Row icon={<Briefcase size={20} />} label="Manage Accounts" subLabel="Switch or add accounts" onClick={() => navigateTo('account', 'manage')} />
       </GlassCard>
-      
+
       <SectionLabel>Security</SectionLabel>
       <GlassCard>
         <Row icon={<Shield size={20} />} label="Login Activity" subLabel="Active sessions" onClick={() => navigateTo('account', 'security')} />
         <Divider />
         <Row icon={<Lock size={20} />} label="Password" subLabel="Change your password" onClick={() => navigateTo('account', 'password')} />
       </GlassCard>
-      
+
       <SectionLabel>Subscription</SectionLabel>
       <GlassCard>
         <Row icon={<Newspaper size={20} />} label="Premium Plan" subLabel={userSettings.subscription.plan === 'Free' ? 'Upgrade for more features' : `${userSettings.subscription.plan} plan active`} onClick={() => navigateTo('account', 'subscription')} />
       </GlassCard>
-      
+
       <SectionLabel className="section-label-danger">Danger</SectionLabel>
       <GlassCard>
         <Row icon={<Trash size={20} />} label="Delete Account" subLabel="Permanently delete" danger onClick={() => navigateTo('account', 'delete')} />
@@ -907,7 +905,7 @@ const SettingsAndPrivacy = () => {
           updatePrivacy('profileVisibility', n);
         }} />
       </GlassCard>
-      
+
       <SectionLabel>Interactions</SectionLabel>
       <GlassCard>
         <Row icon={<MessageCircle size={20} />} label="Comments" subLabel="Allow comments on your videos">
@@ -924,7 +922,7 @@ const SettingsAndPrivacy = () => {
           <Toggle value={userSettings.privacy.allowDownloads} onChange={v => updatePrivacy('allowDownloads', v)} />
         </Row>
       </GlassCard>
-      
+
       <SectionLabel>Content & Data</SectionLabel>
       <GlassCard>
         <Row icon={<Ban size={20} />} label="Blocked Accounts" subLabel={`${blockedUsers.length} blocked`} onClick={() => navigateTo('privacy', 'blocked')} />
@@ -946,7 +944,7 @@ const SettingsAndPrivacy = () => {
       <GlassCard>
         <Row icon={<Palette size={20} />} label="Theme" subLabel={themes.find(t => t.id === currentTheme)?.name || 'Midnight'} onClick={() => setShowThemeModal(true)} />
       </GlassCard>
-      
+
       <SectionLabel>Playback</SectionLabel>
       <GlassCard>
         <Row icon={<Video size={20} />} label="Autoplay" subLabel="Play videos while scrolling"><Toggle value={userSettings.preferences.autoplay} onChange={v => updatePreferences('autoplay', v)} /></Row>
@@ -955,7 +953,7 @@ const SettingsAndPrivacy = () => {
         <Divider />
         <Row icon={<Smartphone size={20} />} label="Data Saver" subLabel="Lower quality, less data"><Toggle value={userSettings.preferences.dataSaver} onChange={v => updatePreferences('dataSaver', v)} /></Row>
       </GlassCard>
-      
+
       <SectionLabel>Notifications</SectionLabel>
       <GlassCard>
         <Row icon={<Bell size={20} />} label="Push Notifications" subLabel="Likes, comments, follows"><Toggle value={userSettings.preferences.notifications} onChange={v => updatePreferences('notifications', v)} /></Row>
@@ -972,14 +970,14 @@ const SettingsAndPrivacy = () => {
         <Row icon={<BookOpen size={20} />} label="Help Center" subLabel="FAQs and guides" onClick={() => window.open('https://help.mintza.com', '_blank', 'noopener,noreferrer')} external />
         {userSettings.isCreator && (<><Divider /><Row icon={<LayoutDashboard size={20} />} label="Creator Dashboard" subLabel="Analytics, earnings & tools" onClick={() => window.location.href = '/creatordashboard'} /></>)}
       </GlassCard>
-      
+
       <SectionLabel>Policies</SectionLabel>
       <GlassCard>
         <Row icon={<ShieldAlert size={20} />} label="Community Guidelines" onClick={() => window.open('https://mintza.com/guidelines', '_blank', 'noopener,noreferrer')} external />
         <Divider />
         <Row icon={<Eye size={20} />} label="Transparency Center" onClick={() => window.open('https://mintza.com/transparency', '_blank', 'noopener,noreferrer')} external />
       </GlassCard>
-      
+
       <SectionLabel>Contact & Feedback</SectionLabel>
       <GlassCard>
         <Row icon={<MessageCircle size={20} />} label="Contact Us" subLabel="Talk to our team" onClick={() => navigateTo('support', 'contact')} />
@@ -1039,7 +1037,6 @@ const SettingsAndPrivacy = () => {
     return map[activeTab]?.() || null;
   };
 
-  // ─── SEARCH RESULTS ───
   const renderSearchResults = () => (
     <div className="settings-content-spacing">
       <span className="settings-result-count">{searchResults.length} result{searchResults.length !== 1 ? 's' : ''}</span>
@@ -1058,7 +1055,6 @@ const SettingsAndPrivacy = () => {
     </div>
   );
 
-  // ─── TRANSITIONS ───
   const getTransitionClass = () => {
     switch (pageTransition) {
       case 'exit': return 'page-exit-right';
@@ -1142,7 +1138,6 @@ const SettingsAndPrivacy = () => {
     </div>
   );
 
-  // ─── LOADING ───
   if (loading) {
     return (
       <div className="loading-screen">
@@ -1151,7 +1146,6 @@ const SettingsAndPrivacy = () => {
     );
   }
 
-  // ─── LEVEL 3: SUB-TAB ───
   if (activeSubTab) {
     const meta = subTabMeta[activeSubTab] || {};
     const parent = mainTabs.find(t => t.id === activeTab);
@@ -1181,7 +1175,6 @@ const SettingsAndPrivacy = () => {
     );
   }
 
-  // ─── LEVEL 2: TAB ───
   if (activeTab) {
     const tab = mainTabs.find(t => t.id === activeTab);
     return (
@@ -1206,7 +1199,6 @@ const SettingsAndPrivacy = () => {
     );
   }
 
-  // ─── LEVEL 1: MAIN ───
   return (
     <div className={`settings-page ${getTransitionClass()}`}>
       <header className="settings-header">
@@ -1220,7 +1212,7 @@ const SettingsAndPrivacy = () => {
                 <span>M</span>
               </div>
               <span className="settings-logo-text">Settings</span>
-          </div>
+            </div>
           </div>
           <div className="settings-header-search">
             <input type="text" placeholder="Search..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
@@ -1236,7 +1228,7 @@ const SettingsAndPrivacy = () => {
           {searchQuery ? renderSearchResults() : (
             <>
               {!apiReady && <OfflineBanner />}
-              
+
               {userSettings.isCreator && (
                 <GlassCard className="mb-6" glow>
                   <button onClick={() => window.location.href = '/creatordashboard'} className="settings-full-btn settings-full-btn-featured">
@@ -1249,7 +1241,7 @@ const SettingsAndPrivacy = () => {
                   </button>
                 </GlassCard>
               )}
-              
+
               <div className="settings-tabs-grid">
                 {mainTabs.map((tab) => (
                   <button key={tab.id} onClick={() => navigateTo(tab.id)} className="settings-tab-card">
@@ -1260,7 +1252,7 @@ const SettingsAndPrivacy = () => {
                   </button>
                 ))}
               </div>
-              
+
               <SectionLabel>Quick Actions</SectionLabel>
               <GlassCard>
                 <Row icon={<Palette size={20} />} label="Theme" subLabel={themes.find(t => t.id === currentTheme)?.name || 'Midnight'} onClick={() => setShowThemeModal(true)} />
@@ -1286,9 +1278,6 @@ const SettingsAndPrivacy = () => {
       {renderThemeModal()}{renderToast()}
 
       <style>{`
-/* =========================================
-       MINTZA SETTINGS - THEME SYSTEM (SITE-WIDE)
-       ========================================= */
 :root,
 [data-theme="dark"] {
   --bg-primary: #0a0a0f;
@@ -1297,18 +1286,15 @@ const SettingsAndPrivacy = () => {
   --bg-hover: #222230;
   --bg-element: #16161f;
   --bg-glass: rgba(18, 18, 26, 0.8);
-  
   --text-primary: #f0f0f5;
   --text-secondary: #9898a8;
   --text-muted: #68687a;
   --text-dim: #48485a;
-  
   --accent: #10b981;
   --accent-hover: #059669;
   --accent-light: #34d399;
   --accent-glow: rgba(16, 185, 129, 0.2);
   --accent-gradient: linear-gradient(135deg, #10b981 0%, #34d399 100%);
-  
   --danger: #ef4444;
   --danger-bg: rgba(239, 68, 68, 0.08);
   --danger-border: rgba(239, 68, 68, 0.15);
@@ -1317,11 +1303,9 @@ const SettingsAndPrivacy = () => {
   --warning-border: rgba(245, 158, 11, 0.12);
   --success: #22c55e;
   --info: #3b82f6;
-  
   --border: rgba(255, 255, 255, 0.06);
   --border-hover: rgba(255, 255, 255, 0.1);
   --border-focus: rgba(16, 185, 129, 0.4);
-  
   --premium-from: #f59e0b;
   --premium-to: #f97316;
   --premium-glow: rgba(245, 158, 11, 0.2);
@@ -1334,18 +1318,15 @@ const SettingsAndPrivacy = () => {
   --bg-hover: #1e3558;
   --bg-element: #12203a;
   --bg-glass: rgba(15, 31, 56, 0.8);
-  
   --text-primary: #e2e8f0;
   --text-secondary: #94a3b8;
   --text-muted: #64748b;
   --text-dim: #475569;
-  
   --accent: #3b82f6;
   --accent-hover: #2563eb;
   --accent-light: #60a5fa;
   --accent-glow: rgba(59, 130, 246, 0.2);
   --accent-gradient: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
-  
   --border: rgba(59, 130, 246, 0.1);
   --border-hover: rgba(59, 130, 246, 0.15);
   --border-focus: rgba(59, 130, 246, 0.5);
@@ -1358,18 +1339,15 @@ const SettingsAndPrivacy = () => {
   --bg-hover: #2c1555;
   --bg-element: #1a0c35;
   --bg-glass: rgba(24, 10, 48, 0.8);
-  
   --text-primary: #f3e8ff;
   --text-secondary: #c4b5fd;
   --text-muted: #8b5cf6;
   --text-dim: #6d28d9;
-  
   --accent: #a855f7;
   --accent-hover: #9333ea;
   --accent-light: #c084fc;
   --accent-glow: rgba(168, 85, 247, 0.2);
   --accent-gradient: linear-gradient(135deg, #a855f7 0%, #ec4899 100%);
-  
   --border: rgba(168, 85, 247, 0.1);
   --border-hover: rgba(168, 85, 247, 0.15);
   --border-focus: rgba(168, 85, 247, 0.5);
@@ -1382,18 +1360,15 @@ const SettingsAndPrivacy = () => {
   --bg-hover: #3d2222;
   --bg-element: #221414;
   --bg-glass: rgba(37, 18, 18, 0.8);
-  
   --text-primary: #fef3c7;
   --text-secondary: #fdba74;
   --text-muted: #c2410c;
   --text-dim: #9a3412;
-  
   --accent: #f97316;
   --accent-hover: #ea580c;
   --accent-light: #fb923c;
   --accent-glow: rgba(249, 115, 22, 0.2);
   --accent-gradient: linear-gradient(135deg, #f97316 0%, #ef4444 100%);
-  
   --border: rgba(249, 115, 22, 0.1);
   --border-hover: rgba(249, 115, 22, 0.15);
   --border-focus: rgba(249, 115, 22, 0.5);
@@ -1406,37 +1381,29 @@ const SettingsAndPrivacy = () => {
   --bg-hover: #e2e8f0;
   --bg-element: #ffffff;
   --bg-glass: rgba(255, 255, 255, 0.85);
-  
   --text-primary: #0f172a;
   --text-secondary: #475569;
   --text-muted: #94a3b8;
   --text-dim: #cbd5e1;
-  
   --accent: #0ea5e9;
   --accent-hover: #0284c7;
   --accent-light: #38bdf8;
   --accent-glow: rgba(14, 165, 233, 0.15);
   --accent-gradient: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
-  
   --danger: #dc2626;
   --danger-bg: rgba(220, 38, 38, 0.06);
   --danger-border: rgba(220, 38, 38, 0.15);
   --warning: #d97706;
   --warning-bg: rgba(217, 119, 6, 0.06);
   --warning-border: rgba(217, 119, 6, 0.12);
-  
   --border: rgba(0, 0, 0, 0.08);
   --border-hover: rgba(0, 0, 0, 0.12);
   --border-focus: rgba(14, 165, 233, 0.4);
-  
   --premium-from: #d97706;
   --premium-to: #ea580c;
   --premium-glow: rgba(217, 119, 6, 0.15);
 }
 
-/* =========================================
-       SETTINGS COMPONENT STYLES
-       ========================================= */
 .settings-page {
   display: flex;
   flex-direction: column;
@@ -1694,7 +1661,6 @@ const SettingsAndPrivacy = () => {
   color: var(--text-dim);
 }
 
-/* Glass Card */
 .glass-card {
   border-radius: 20px;
   overflow: hidden;
@@ -1716,7 +1682,6 @@ const SettingsAndPrivacy = () => {
   box-shadow: 0 4px 30px var(--accent-glow), 0 0 0 1px var(--border);
 }
 
-/* Row */
 .settings-row {
   width: 100%;
   display: flex;
@@ -1833,7 +1798,6 @@ const SettingsAndPrivacy = () => {
   opacity: 0.5;
 }
 
-/* Toggle */
 .toggle-switch {
   position: relative;
   width: 52px;
@@ -1872,7 +1836,6 @@ const SettingsAndPrivacy = () => {
   transform: scale(0.95);
 }
 
-/* Input */
 .settings-field {
   display: flex;
   flex-direction: column;
@@ -1931,7 +1894,6 @@ const SettingsAndPrivacy = () => {
   gap: 16px;
 }
 
-/* Buttons */
 .settings-btn {
   width: 100%;
   padding: 16px 24px;
@@ -2142,7 +2104,6 @@ const SettingsAndPrivacy = () => {
   justify-content: space-between;
 }
 
-/* Profile */
 .profile-header {
   display: flex;
   flex-direction: column;
@@ -2234,7 +2195,6 @@ const SettingsAndPrivacy = () => {
   margin-top: 4px;
 }
 
-/* Manage Account */
 .manage-account-card {
   padding: 20px;
   display: flex;
@@ -2281,7 +2241,6 @@ const SettingsAndPrivacy = () => {
   white-space: nowrap;
 }
 
-/* Session */
 .session-item {
   padding: 16px 20px;
   display: flex;
@@ -2351,7 +2310,6 @@ const SettingsAndPrivacy = () => {
   opacity: 0.8;
 }
 
-/* Password Requirements */
 .password-requirements {
   padding: 18px;
   border-radius: 18px;
@@ -2391,7 +2349,6 @@ const SettingsAndPrivacy = () => {
   background: var(--accent-glow);
 }
 
-/* Subscription */
 .subscription-hero {
   padding: 24px;
   display: flex;
@@ -2513,7 +2470,6 @@ const SettingsAndPrivacy = () => {
   flex-shrink: 0;
 }
 
-/* Danger Zone */
 .danger-zone {
   padding: 28px;
   border-radius: 22px;
@@ -2572,7 +2528,6 @@ const SettingsAndPrivacy = () => {
   flex-shrink: 0;
 }
 
-/* Blocked */
 .blocked-item {
   padding: 16px 20px;
   display: flex;
@@ -2618,7 +2573,6 @@ const SettingsAndPrivacy = () => {
   color: var(--text-muted);
 }
 
-/* Hidden Words */
 .hidden-word-input-row {
   display: flex;
   gap: 12px;
@@ -2663,7 +2617,6 @@ const SettingsAndPrivacy = () => {
   transform: scale(0.9);
 }
 
-/* Data Download */
 .data-download-card {
   padding: 24px;
 }
@@ -2718,7 +2671,6 @@ const SettingsAndPrivacy = () => {
   flex-shrink: 0;
 }
 
-/* Contact Info */
 .contact-info-item {
   padding: 16px 20px;
   display: flex;
@@ -2749,7 +2701,6 @@ const SettingsAndPrivacy = () => {
   font-weight: 500;
 }
 
-/* Banners */
 .offline-banner {
   display: flex;
   align-items: center;
@@ -2847,7 +2798,6 @@ const SettingsAndPrivacy = () => {
   color: var(--text-muted);
 }
 
-/* Empty State */
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -2880,7 +2830,6 @@ const SettingsAndPrivacy = () => {
   color: var(--text-dim);
 }
 
-/* Tabs Grid */
 .settings-tabs-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -2936,7 +2885,6 @@ const SettingsAndPrivacy = () => {
   color: var(--text-secondary);
 }
 
-/* Modal */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -3104,7 +3052,6 @@ const SettingsAndPrivacy = () => {
   flex-shrink: 0;
 }
 
-/* Toast */
 .toast-container {
   position: fixed;
   bottom: 100px;
@@ -3142,7 +3089,6 @@ const SettingsAndPrivacy = () => {
   color: white;
 }
 
-/* Loading */
 .loading-screen {
   display: flex;
   align-items: center;
@@ -3160,7 +3106,6 @@ const SettingsAndPrivacy = () => {
   animation: spin 0.8s linear infinite;
 }
 
-/* Page Transitions */
 .page-exit-right { animation: page-exit-right 0.15s ease-in forwards; }
 .page-enter-right { animation: page-enter-right 0.25s cubic-bezier(0.32, 0.72, 0, 1) forwards; }
 .page-exit-left { animation: page-exit-left 0.15s ease-in forwards; }
@@ -3192,13 +3137,11 @@ const SettingsAndPrivacy = () => {
   to { transform: translateX(0); opacity: 1; }
 }
 
-/* Scrollbar */
 .settings-main::-webkit-scrollbar { width: 0; height: 0; }
 .settings-main { scrollbar-width: none; }
 .modal-sheet::-webkit-scrollbar { width: 0; height: 0; }
 .modal-sheet { scrollbar-width: none; }
 
-/* Safe area */
 @media (max-width: 768px) {
   .settings-footer-inner {
     padding-bottom: max(16px, env(safe-area-inset-bottom));
