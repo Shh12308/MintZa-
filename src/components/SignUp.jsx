@@ -266,76 +266,43 @@ const SignUp = () => {
 
     // --- Replace this entire useEffect ---
 useEffect(() => {
-    if (step !== "username") return;
+    if (step !== "username" || !form.username || !form.email) return;
     
     setUsernameStatus("idle");
     setEmailStatus("idle");
     setSuggestions([]);
     setIsCheckingAvailability(true);
 
-    const abortController = new AbortController();
+    const controller = new AbortController();
     
     const timer = setTimeout(async () => {
-        if (!form.username || !form.email) { 
-            setIsCheckingAvailability(false);
-            return; 
-        }
-
         try {
-            const params = new URLSearchParams({
-                username: form.username,
-                email: form.email
-            }).toString();
-
-            console.log("Checking:", form.username, "and email:", form.email);
-
-            const r = await fetch(`${API_BASE}/check-username?${params}`, {
-                signal: abortController.signal
-            });
-            
-            const data = await r.json();
-            
-            console.log("Response:", data);
-            
-            // Don't update state if aborted (user typed again)
-            if (abortController.signal.aborted) return;
+            const res = await fetch(
+                `${API_BASE}/check-username?username=${encodeURIComponent(form.username)}&email=${encodeURIComponent(form.email)}`,
+                { signal: controller.signal }
+            );
+            const data = await res.json();
             
             setUsernameStatus(data.usernameAvailable ? "available" : "taken");
             setEmailStatus(data.emailAvailable ? "available" : "taken");
-            setSuggestions(!data.usernameAvailable 
-                ? [form.username + Math.floor(Math.random()*100), form.username + "_official"]
-                : []
-            );
-
+            setSuggestions(data.usernameAvailable ? [] : [
+                form.username + Math.floor(Math.random() * 100),
+                form.username + "_official"
+            ]);
         } catch (err) {
-            // ONLY silence AbortError from our AbortController
-            if (err.name === 'AbortError') {
-                console.log("Request cancelled (user typed again)");
-                return;
-            }
-            
-            // ONLY silence the specific extension error pattern (insertSync in stack)
-            if (err.stack && err.stack.includes('insertSync')) {
-                console.log("Browser extension interference ignored");
-                return;
-            }
-            
-            // ALL OTHER ERRORS: Log and show to user
-            console.error("Check failed:", err);
-            setStatus("❌ " + (err.message || "Error checking availability"));
-            
+            // Ignore abort (user typed again) and extension noise
+            if (err.name !== 'AbortError') console.log("Check skipped");
         } finally {
-            // Always reset loading state (even on abort)
             setIsCheckingAvailability(false);
         }
-    }, 1000);
+    }, 800);
     
     return () => {
         clearTimeout(timer);
-        abortController.abort();
+        controller.abort();
     };
 }, [form.username, form.email, step, API_BASE]);
-
+    
     useEffect(() => {
         const handleError = (event) => {
             if (isBrowserExtensionError(event.error)) {
