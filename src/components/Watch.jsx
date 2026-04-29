@@ -552,7 +552,7 @@ useEffect(() => {
               ref={videoElRef}
               src={getVideoSrc()}
               subtitles={currentVideo.subtitles || []}
-              adTagUrl={adTagUrl} {/* Pass Ads */}
+              adTagUrl={adTagUrl} 
               autoplay
               onPlayerReady={(api) => { shakaApiRef.current = api; }}
               onError={(error) => setPlayerError(error)} {/* Catch Errors */}
