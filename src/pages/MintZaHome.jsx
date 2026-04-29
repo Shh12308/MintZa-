@@ -12,31 +12,31 @@ import { BACKEND } from '../utils/api';
 
 import './MintZaHome.css';
 
-// --- MOCK DATA (FALLBACK) ---
-const MOCK_USER = {
-  id: 'u_mock',
-  username: 'Demo User',
-  handle: '@demouser',
-  avatar: 'https://ui-avatars.com/api/?name=Demo+User&background=0D8ABC&color=fff',
-  data: { id: 'u_mock', username: 'Demo User', avatar: 'https://ui-avatars.com/api/?name=Demo+User&background=0D8ABC&color=fff' }
+// --- UTILS ---
+const isAbortError = (error) => {
+  // Check standard AbortError name
+  if (error.name === 'AbortError') return true;
+  // Check DOMException code 20 (ABORT_ERR) - Fix for iOS Safari behavior
+  if (error instanceof DOMException && error.code === 20) return true;
+  return false;
 };
 
-const generateMockVideos = (count, startId = 1, category = 'Recommended') => {
-  const categories = ['Gaming', 'Music', 'Tech', 'Vlog', 'News'];
-  const selectedCategory = categories.includes(category) ? category : 'General';
-  
-  return Array.from({ length: count }).map((_, i) => ({
-    id: `mock_${startId + i}`,
-    title: `${category === 'Recommended' ? 'Trending' : category} Video: Backend Disconnected (Part ${startId + i})`,
-    username: `Mock User ${startId + i}`,
-    userId: `u_${startId + i}`,
-    avatar: `https://ui-avatars.com/api/?name=User+${startId + i}&background=random`,
-    thumbnail_url: `https://picsum.photos/seed/${startId + i}${category}/640/360.jpg`,
-    views: `${Math.floor(Math.random() * 100) + 1}K`,
-    duration: `${Math.floor(Math.random() * 10) + 2}:${Math.floor(Math.random() * 50) + 10}`,
-    created_at: new Date(Date.now() - Math.random() * 10000000000).toISOString(),
-    is_live: category === 'Live' ? true : Math.random() > 0.9
-  }));
+const formatTimeAgo = (dateString) => {
+  if (!dateString) return "Unknown time";
+  const date = new Date(dateString);
+  const now = new Date();
+  const seconds = Math.floor((now - date) / 1000);
+  let interval = seconds / 31536000;
+  if (interval > 1) return Math.floor(interval) + " year" + (Math.floor(interval) > 1 ? "s" : "") + " ago";
+  interval = seconds / 2592000;
+  if (interval > 1) return Math.floor(interval) + " month" + (Math.floor(interval) > 1 ? "s" : "") + " ago";
+  interval = seconds / 86400;
+  if (interval > 1) return Math.floor(interval) + " day" + (Math.floor(interval) > 1 ? "s" : "") + " ago";
+  interval = seconds / 3600;
+  if (interval > 1) return Math.floor(interval) + " hour" + (Math.floor(interval) > 1 ? "s" : "") + " ago";
+  interval = seconds / 60;
+  if (interval > 1) return Math.floor(interval) + " minute" + (Math.floor(interval) > 1 ? "s" : "") + " ago";
+  return "Just now";
 };
 
 // --- SERVICES / API LAYER ---
@@ -52,30 +52,21 @@ const apiService = {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-      // If caller provided a signal, also listen for it
-      if (signal) {
-        signal.addEventListener('abort', () => controller.abort());
-      }
+      if (signal) signal.addEventListener('abort', () => controller.abort());
 
-      const res = await fetch(`${BACKEND}/videos?${params.toString()}`, { 
-        signal: controller.signal 
-      });
+      const res = await fetch(`${BACKEND}/videos?${params.toString()}`, { signal: controller.signal });
       clearTimeout(timeoutId);
 
       if (!res.ok) throw new Error('API Error');
       return res.json();
     } catch (error) {
-      // FIX: Check for AbortError specifically to prevent logging intentional cancellations
-      if (error.name === 'AbortError' || (error instanceof DOMException && error.name === 'AbortError')) {
-        throw error; 
+      // FIX: Handle AbortErrors silently to prevent DOMException logs
+      if (isAbortError(error)) {
+        return { data: [] };
       }
-      console.warn(`[API Fallback] Backend unavailable for category: ${category}`);
-      await new Promise(r => setTimeout(r, 300)); 
-      const mockData = generateMockVideos(10, (page - 1) * 10, category);
-      const filtered = query 
-        ? mockData.filter(v => v.title.toLowerCase().includes(query.toLowerCase())) 
-        : mockData;
-      return { data: filtered };
+      // Log real errors without falling back to mock data
+      console.error("API Error fetching videos:", error);
+      return { data: [] };
     }
   },
 
@@ -85,14 +76,9 @@ const apiService = {
       if (!res.ok) throw new Error('Search failed');
       return res.json();
     } catch (e) {
-      if (e.name === 'AbortError') throw e;
-      console.warn("[API Fallback] Search failed. Returning mock users.");
-      return { 
-        users: [
-          { id: 'u1', username: 'Mock Singer', handle: '@singer', avatar: 'https://ui-avatars.com/api/?name=Singer&background=random' },
-          { id: 'u2', username: 'Mock Gamer', handle: '@gamer', avatar: 'https://ui-avatars.com/api/?name=Gamer&background=random' }
-        ] 
-      };
+      if (isAbortError(e)) return { users: [] };
+      console.error("Search Error:", e);
+      return { users: [] };
     }
   },
 
@@ -102,8 +88,8 @@ const apiService = {
       if (!res.ok) throw new Error('Not logged in');
       return res.json();
     } catch (e) {
-      console.warn("[API Fallback] Auth check failed. Using demo user.");
-      return MOCK_USER;
+      console.error("Auth Error:", e);
+      return null; // Return null instead of mock user
     }
   },
 
@@ -126,25 +112,6 @@ const apiService = {
   prefetchVideo: (videoId) => {
     console.log(`[Prefetch] Loading data for /watch/${videoId}`);
   }
-};
-
-// --- UTILS ---
-const formatTimeAgo = (dateString) => {
-  if (!dateString) return "Unknown time";
-  const date = new Date(dateString);
-  const now = new Date();
-  const seconds = Math.floor((now - date) / 1000);
-  let interval = seconds / 31536000;
-  if (interval > 1) return Math.floor(interval) + " year" + (Math.floor(interval) > 1 ? "s" : "") + " ago";
-  interval = seconds / 2592000;
-  if (interval > 1) return Math.floor(interval) + " month" + (Math.floor(interval) > 1 ? "s" : "") + " ago";
-  interval = seconds / 86400;
-  if (interval > 1) return Math.floor(interval) + " day" + (Math.floor(interval) > 1 ? "s" : "") + " ago";
-  interval = seconds / 3600;
-  if (interval > 1) return Math.floor(interval) + " hour" + (Math.floor(interval) > 1 ? "s" : "") + " ago";
-  interval = seconds / 60;
-  if (interval > 1) return Math.floor(interval) + " minute" + (Math.floor(interval) > 1 ? "s" : "") + " ago";
-  return "Just now";
 };
 
 // --- SUB-COMPONENTS ---
@@ -177,105 +144,55 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
 
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (menuRef.current && !menuRef.current.contains(event.target)) {
-        setShowMenu(false);
-      }
+      if (menuRef.current && !menuRef.current.contains(event.target)) setShowMenu(false);
     };
     if (showMenu) document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [showMenu]);
 
-  const handleMouseEnter = () => {
-    apiService.prefetchVideo(video.id);
-  };
+  const handleMouseEnter = () => apiService.prefetchVideo(video.id);
 
   const handleMenuAction = async (action) => {
     setShowMenu(false);
-    
     if (action === 'dont_see' || action === 'block') {
       onRemoveVideo(video.id);
       try {
         if (action === 'dont_see') await apiService.hideVideo(video.id);
         else if (action === 'block') await apiService.blockUser(video.userId);
-      } catch (error) {
-        console.error("Action failed:", error);
-      }
+      } catch (error) { console.error("Action failed:", error); }
     } else if (action === 'download') {
        window.open(video.thumbnail_url, '_blank'); 
     }
   };
 
   return (
-    <div 
-      className="video-card stagger-item" 
-      onClick={() => onClick(video)}
-      onMouseEnter={handleMouseEnter} 
-    >
+    <div className="video-card stagger-item" onClick={() => onClick(video)} onMouseEnter={handleMouseEnter}>
       <div className="thumbnail-wrapper">
-        <img
-          src={video.thumbnail_url}
-          alt={video.title}
-          loading="lazy"
-          className="thumbnail-img"
-          onError={(e) => { e.target.src = 'https://picsum.photos/seed/error/640/360.jpg'; }}
-        />
+        <img src={video.thumbnail_url} alt={video.title} loading="lazy" className="thumbnail-img" onError={(e) => { e.target.src = 'https://picsum.photos/seed/error/640/360.jpg'; }} />
         <div className="thumbnail-overlay">
-          <div className="play-overlay-btn">
-            <PlayCircle size={28} />
-          </div>
+          <div className="play-overlay-btn"><PlayCircle size={28} /></div>
         </div>
         {video.is_live ? (
-          <div className="live-badge">
-            <span className="live-dot"></span> LIVE
-          </div>
+          <div className="live-badge"><span className="live-dot"></span> LIVE</div>
         ) : (
           <span className="duration-badge">{video.duration}</span>
         )}
       </div>
-
       <div className="video-meta">
-        <div
-          className="channel-avatar"
-          onClick={(e) => {
-            e.stopPropagation();
-            onUserClick(video.userId);
-          }}
-        >
+        <div className="channel-avatar" onClick={(e) => { e.stopPropagation(); onUserClick(video.userId); }}>
           <img src={video.avatar} alt={video.username} />
         </div>
-
         <div className="video-info">
           <h3 className="video-title">{video.title}</h3>
-          <div
-            className="channel-name"
-            onClick={(e) => {
-              e.stopPropagation();
-              onUserClick(video.userId);
-            }}
-          >
+          <div className="channel-name" onClick={(e) => { e.stopPropagation(); onUserClick(video.userId); }}>
             <span>{video.username}</span>
           </div>
-          <div className="video-stats">
-            {video.views} views • {timeAgo}
-          </div>
+          <div className="video-stats">{video.views} views • {timeAgo}</div>
         </div>
-
-        <div 
-          className="video-menu-container" 
-          ref={menuRef}
-          style={{ position: 'relative', alignSelf: 'flex-start' }}
-        >
-          <button
-            className="icon-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              setShowMenu(!showMenu);
-            }}
-            aria-label="Options"
-          >
+        <div className="video-menu-container" ref={menuRef} style={{ position: 'relative', alignSelf: 'flex-start' }}>
+          <button className="icon-btn" onClick={(e) => { e.stopPropagation(); setShowMenu(!showMenu); }} aria-label="Options">
             <MoreHorizontal size={18} />
           </button>
-
           {showMenu && (
             <div className="video-dropdown-menu">
               <button className="video-menu-item" onClick={(e) => { e.stopPropagation(); handleMenuAction('dont_see'); }}>
@@ -294,9 +211,7 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
 
 const UserCardItem = ({ user, onClick }) => (
   <div className="user-card-item" onClick={() => onClick(user.id)}>
-    <div className="channel-avatar user-card-avatar">
-      <img src={user.avatar} alt={user.username} />
-    </div>
+    <div className="channel-avatar user-card-avatar"><img src={user.avatar} alt={user.username} /></div>
     <div className="video-info">
       <h4 className="video-title user-card-title">{user.username}</h4>
       <p className="video-stats user-card-handle">{user.handle}</p>
@@ -313,11 +228,11 @@ const MintZaHome = () => {
   const [videos, setVideos] = useState([]);
   const [users, setUsers] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
-  
-  const pageRef = useRef(1);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   
+  // Content State
   const [activeFilter, setActiveFilter] = useState("Recommended");
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
@@ -327,140 +242,97 @@ const MintZaHome = () => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
-  // Refs for request cancellation and deduplication
+  // Refs
   const abortControllerRef = useRef(null);
-  const loadingRef = useRef(false);           
-  const fetchIdRef = useRef(0);               
-  const observerRef = useRef(null);           
-  const isInitialMount = useRef(true);        
-  // FIX: Track mounted status to prevent state updates on unmounted component
+  const observer = useRef();
   const isMounted = useRef(true);
 
   // --- AUTH ---
   useEffect(() => {
     const initAuth = async () => {
       const userData = await apiService.getCurrentUser();
+      // If null (no mock data), handle gracefully
       if (userData?.data) setCurrentUser(userData.data);
-      else setCurrentUser(MOCK_USER.data);
+      else setCurrentUser(null);
     };
     initAuth();
   }, []);
 
-  // --- DEBOUNCE SEARCH ---
+  // --- DEBOUNCE ---
   useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedSearchTerm(searchTerm);
-    }, 500);
+    const handler = setTimeout(() => setDebouncedSearchTerm(searchTerm), 500);
     return () => clearTimeout(handler);
   }, [searchTerm]);
 
-  // ─────────────────────────────────────────────────
-  // FIX: Centralised loadVideos with proper cancellation & unmount checks
-  // ─────────────────────────────────────────────────
+  // --- CORE DATA LOADING ---
   const loadVideos = useCallback(async (reset = false) => {
-    // Synchronous guard
-    if (loadingRef.current) return;
-    loadingRef.current = true;
-    setLoading(true);
-
-    // Cancel any in-flight request
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-
-    // Stamp this request
-    const thisFetchId = ++fetchIdRef.current;
-
+    if (loading) return;
     if (reset) {
-      pageRef.current = 1;
+      setPage(1);
       setVideos([]);
       setUsers([]);
       setHasMore(true);
     }
 
-    const currentPage = pageRef.current;
-    const currentSearch = debouncedSearchTerm;
-    const currentFilter = activeFilter;
+    setLoading(true);
+
+    // Abort previous request
+    if (abortControllerRef.current) abortControllerRef.current.abort();
+    abortControllerRef.current = new AbortController();
 
     try {
-      const isSearch = !!currentSearch;
-
+      const isSearch = !!debouncedSearchTerm;
+      let data;
+      
       if (isSearch) {
         const [videosRes, usersRes] = await Promise.all([
-          apiService.getVideos(1, 'Recommended', currentSearch, controller.signal),
-          apiService.searchUsers(currentSearch, controller.signal)
+          apiService.getVideos(1, 'Recommended', debouncedSearchTerm, abortControllerRef.current.signal),
+          apiService.searchUsers(debouncedSearchTerm, abortControllerRef.current.signal)
         ]);
-
-        // Discard if superseded or unmounted
-        if (thisFetchId !== fetchIdRef.current || !isMounted.current) return;
-
         if (videosRes?.data) setVideos(videosRes.data);
         if (usersRes?.users) setUsers(usersRes.users);
         setHasMore(false);
       } else {
-        const data = await apiService.getVideos(currentPage, currentFilter, '', controller.signal);
-
-        // Discard if superseded or unmounted
-        if (thisFetchId !== fetchIdRef.current || !isMounted.current) return;
-
+        data = await apiService.getVideos(page, activeFilter, '', abortControllerRef.current.signal);
         if (data?.data?.length > 0) {
           setVideos(prev => reset ? data.data : [...prev, ...data.data]);
-          pageRef.current = currentPage + 1;
+          setPage(prev => prev + 1);
         } else {
           setHasMore(false);
         }
       }
     } catch (error) {
-      // FIX: Better AbortError detection
-      if (error.name === 'AbortError' || (error instanceof DOMException && error.name === 'AbortError')) {
-        return; 
-      }
-      
-      // Only log and handle if this is still the active request and component is mounted
-      if (thisFetchId === fetchIdRef.current && isMounted.current) {
-        console.error("Fetch error:", error);
-      }
+      // FIX: Silent fail for intentional aborts
+      if (isAbortError(error)) return;
+      if (isMounted.current) console.error("Fetch error:", error);
     } finally {
-      // FIX: Check isMounted before updating state
-      if (thisFetchId === fetchIdRef.current && isMounted.current) {
-        setLoading(false);
-      }
-      loadingRef.current = false;
+      // FIX: Only update state if component is still mounted
+      if (isMounted.current) setLoading(false);
     }
-  }, [debouncedSearchTerm, activeFilter]);
+  }, [page, debouncedSearchTerm, activeFilter, loading]);
 
-  // Single effect for data loading
+  // Effect to trigger data load when filters change
   useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      loadVideos(true);
-    } else {
-      loadVideos(true);
-    }
-  }, [debouncedSearchTerm, activeFilter, loadVideos]);
+    loadVideos(true);
+  }, [debouncedSearchTerm, activeFilter]); // Run when search or category changes
 
   // --- INFINITE SCROLL ---
   const lastVideoRef = useCallback(node => {
-    if (loadingRef.current) return;
-    if (observerRef.current) observerRef.current.disconnect();
-
-    observerRef.current = new IntersectionObserver(entries => {
+    if (loading) return;
+    if (observer.current) observer.current.disconnect();
+    observer.current = new IntersectionObserver(entries => {
       if (entries[0].isIntersecting && hasMore && !debouncedSearchTerm) {
         loadVideos(false);
       }
-    }, { threshold: 0.1 });
+    });
+    if (node) observer.current.observe(node);
+  }, [loading, hasMore, debouncedSearchTerm, loadVideos]);
 
-    if (node) observerRef.current.observe(node);
-  }, [hasMore, debouncedSearchTerm, loadVideos]);
-
-  // Cleanup observer and set unmounted flag
   useEffect(() => {
     return () => {
       isMounted.current = false;
-      if (observerRef.current) observerRef.current.disconnect();
       if (abortControllerRef.current) abortControllerRef.current.abort();
+      if (observer.current) observer.current.disconnect();
     };
   }, []);
 
@@ -469,30 +341,26 @@ const MintZaHome = () => {
     setVideos(prev => prev.filter(v => v.id !== videoId));
   }, []);
 
+  // Search Submit Handler
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     setDebouncedSearchTerm(searchTerm);
   };
 
+  // Voice Search Handler
   const toggleVoiceSearch = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      alert("Voice search not supported.");
-      return;
-    }
-
+    if (!SpeechRecognition) { alert("Voice search not supported."); return; }
     if (isListening) {
       if (window.recognitionInstance) window.recognitionInstance.stop();
       setIsListening(false);
       return;
     }
-
     const recognition = new SpeechRecognition();
     window.recognitionInstance = recognition;
     recognition.continuous = false;
     recognition.interimResults = false;
     recognition.lang = 'en-US';
-
     recognition.onstart = () => setIsListening(true);
     recognition.onresult = (event) => {
       const transcript = event.results[0][0].transcript;
@@ -501,39 +369,32 @@ const MintZaHome = () => {
     };
     recognition.onend = () => setIsListening(false);
     recognition.onerror = () => setIsListening(false);
-
     recognition.start();
   };
 
+  // Tab/Category Click Handler
   const handleFilterClick = (cat) => {
     setActiveFilter(cat);
     setSearchTerm(''); 
-    setDebouncedSearchTerm('');
-    navigate('/');
+    setDebouncedSearchTerm(''); // Clear search logic
+    navigate('/'); // Reset URL
+    window.scrollTo({ top: 0, behavior: 'smooth' }); // Scroll to top
   };
 
-  const handleClearSearch = () => {
-    setSearchTerm('');
-    setDebouncedSearchTerm('');
-  };
-
-  const handleVideoClick = (video) => {
-    navigate(`/watch/${video.id}`);
-  };
-
+  // Navigation Click Handler (Sidebar + Mobile)
   const handleNavClick = (item) => {
     if (item.filter) {
       setActiveFilter(item.filter);
       setSearchTerm('');
       setDebouncedSearchTerm('');
-      navigate('/');
+      navigate('/'); 
     } else {
       navigate(item.path);
     }
     if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
   };
 
-  // --- NAVIGATION CONFIG ---
+  // --- CONFIG ---
   const mainNav = useMemo(() => [
     { name: 'Home', icon: Home, path: '/', filter: 'Recommended' },
     { name: 'Shorts', icon: Flame, path: '/shorts', filter: 'Shorts' },
@@ -548,60 +409,30 @@ const MintZaHome = () => {
     'All', 'Recommended', 'Gaming', 'Music', 'Live', 'News', 'Sports', 'Podcasts', 'Education', 'Tech', 'Shopping'
   ], []);
 
-  const isMobileNavActive = (path, filter) => {
-    if (location.pathname === path) return true;
-    if (filter && activeFilter === filter && location.pathname === '/') return true;
-    return false;
-  };
+  const isMobileNavActive = (filter) => activeFilter === filter;
 
   return (
     <div className="app-container">
+      <div className={`sidebar-overlay ${isMobileSidebarOpen ? 'visible' : ''}`} onClick={() => setIsMobileSidebarOpen(false)}></div>
 
-      <div
-        className={`sidebar-overlay ${isMobileSidebarOpen ? 'visible' : ''}`}
-        onClick={() => setIsMobileSidebarOpen(false)}
-      ></div>
-
-      <aside
-        className={`sidebar ${isSidebarCollapsed ? 'collapsed' : ''} ${isMobileSidebarOpen ? 'mobile-open' : ''}`}
-      >
+      <aside className={`sidebar ${isSidebarCollapsed ? 'collapsed' : ''} ${isMobileSidebarOpen ? 'mobile-open' : ''}`}>
         <div className="sidebar-header" onClick={() => handleNavClick({ path: '/', filter: 'Recommended' })}>
           <div className="logo">
-            <div className="logo-icon">
-              <PlayCircle className="text-[var(--bg-primary)]" size={20} />
-            </div>
+            <div className="logo-icon"><PlayCircle className="text-[var(--bg-primary)]" size={20} /></div>
             <span className="logo-text">MintZa</span>
           </div>
         </div>
-
-        <button
-          className="collapse-btn"
-          onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-          aria-label="Toggle Sidebar"
-        >
+        <button className="collapse-btn" onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)} aria-label="Toggle Sidebar">
           <ChevronLeft size={14} />
         </button>
-
         <div className="nav-section">
           <div className="nav-list">
             {mainNav.map((item, idx) => {
-              if (item.type === 'divider') return (
-                <div key={idx} className="nav-section-title" style={{ marginTop: '12px' }}>Library</div>
-              );
-
+              if (item.type === 'divider') return <div key={idx} className="nav-section-title" style={{ marginTop: '12px' }}>Library</div>;
               const isActive = activeFilter === item.filter || (item.name === 'Home' && activeFilter === 'Recommended');
-
               return (
-                <div
-                  key={item.name}
-                  onClick={() => handleNavClick(item)}
-                  className={`nav-item ${isActive ? 'active' : ''}`}
-                  title={item.name}
-                  role="button"
-                >
-                  <div className="nav-icon">
-                    <item.icon size={22} />
-                  </div>
+                <div key={item.name} onClick={() => handleNavClick(item)} className={`nav-item ${isActive ? 'active' : ''}`} title={item.name} role="button">
+                  <div className="nav-icon"><item.icon size={22} /></div>
                   <span>{item.name}</span>
                 </div>
               );
@@ -611,18 +442,12 @@ const MintZaHome = () => {
       </aside>
 
       <main className="main-wrapper">
-
         <header className="top-bar">
           <div className="header-left">
-            <button className="menu-toggle" onClick={() => setIsMobileSidebarOpen(true)} aria-label="Menu">
-              <Menu size={24} />
-            </button>
-
+            <button className="menu-toggle" onClick={() => setIsMobileSidebarOpen(true)} aria-label="Menu"><Menu size={24} /></button>
             <div className="search-container">
               <form onSubmit={handleSearchSubmit} className="search-bar">
-                <div className="pl-4 flex items-center pointer-events-none">
-                  <Search size={18} className="text-[var(--text-muted)]" />
-                </div>
+                <div className="pl-4 flex items-center pointer-events-none"><Search size={18} className="text-[var(--text-muted)]" /></div>
                 <input
                   type="text"
                   placeholder="Search"
@@ -631,50 +456,27 @@ const MintZaHome = () => {
                   className="search-input"
                 />
                 {searchTerm && (
-                  <button 
-                    type="button" 
-                    onClick={handleClearSearch}
-                    className="clear-btn"
-                    aria-label="Clear Search"
-                  >
+                  <button type="button" onClick={() => { setSearchTerm(''); setDebouncedSearchTerm(''); }} className="clear-btn" aria-label="Clear Search">
                     <X size={18} />
                   </button>
                 )}
-                <button type="submit" className="search-btn" aria-label="Search">
-                  <Search size={18} />
-                </button>
+                <button type="submit" className="search-btn" aria-label="Search"><Search size={18} /></button>
               </form>
-
-              <button
-                type="button"
-                onClick={toggleVoiceSearch}
-                className={`mic-btn ${isListening ? 'listening' : ''}`}
-                aria-label="Voice Search"
-              >
+              <button type="button" onClick={toggleVoiceSearch} className={`mic-btn ${isListening ? 'listening' : ''}`} aria-label="Voice Search">
                 <Mic size={20} />
               </button>
             </div>
           </div>
-
           <div className="header-right">
             <button className="icon-btn" aria-label="Notifications" onClick={() => navigate('/notifications')}>
-              <Bell size={20} />
-              <span className="notification-count">3</span>
+              <Bell size={20} /><span className="notification-count">3</span>
             </button>
-            
             {currentUser ? (
-              <button 
-                onClick={() => navigate('/profile')} 
-                className="user-avatar"
-                title="My Profile"
-                aria-label="My Profile"
-              >
+              <button onClick={() => navigate('/profile')} className="user-avatar" title="My Profile" aria-label="My Profile">
                 <img src={currentUser.avatar} alt="Profile" />
               </button>
             ) : (
-              <button onClick={() => navigate('/login')} className="icon-btn">
-                <User size={20} />
-              </button>
+              <button onClick={() => navigate('/login')} className="icon-btn"><User size={20} /></button>
             )}
           </div>
         </header>
@@ -692,30 +494,20 @@ const MintZaHome = () => {
         </div>
 
         <div className="content-area">
-
           {users.length > 0 && (
             <div className="mb-6 user-results-section">
-              <h3 className="user-results-title">
-                <Users size={16} className="text-[var(--accent-color)]" /> Matching Accounts
-              </h3>
+              <h3 className="user-results-title"><Users size={16} className="text-[var(--accent-color)]" /> Matching Accounts</h3>
               <div className="user-results-list">
-                {users.map(user => (
-                  <UserCardItem key={user.id} user={user} onClick={(id) => navigate(`/viewprofile/${id}`)} />
-                ))}
+                {users.map(user => <UserCardItem key={user.id} user={user} onClick={(id) => navigate(`/viewprofile/${id}`)} />)}
               </div>
             </div>
           )}
 
           {!debouncedSearchTerm && !loading && activeFilter === 'Recommended' && videos.length > 0 && (
-            <div 
-              className="promoted-banner"
-              onClick={() => navigate('/premium')}
-            >
+            <div className="promoted-banner" onClick={() => navigate('/premium')}>
               <div className="promoted-banner-bg"></div>
               <div className="promoted-banner-content">
-                <div className="promoted-badge">
-                  <Star size={10} fill="white" /> Sponsored
-                </div>
+                <div className="promoted-badge"><Star size={10} fill="white" /> Sponsored</div>
                 <h2 className="promoted-title">Upgrade to MintZa Pro</h2>
                 <p className="promoted-desc">Exclusive badges, 4K streaming, and no ads.</p>
               </div>
@@ -735,76 +527,43 @@ const MintZaHome = () => {
                 if (videos.length === index + 1) {
                   return (
                     <div ref={lastVideoRef} key={video.id} style={{ width: '100%' }}>
-                      <VideoCardItem
-                        video={video}
-                        onClick={handleVideoClick}
-                        onUserClick={(id) => navigate(`/viewprofile/${id}`)}
-                        onRemoveVideo={handleRemoveVideo}
-                      />
+                      <VideoCardItem video={video} onClick={handleVideoClick => navigate(`/watch/${handleVideoClick.id}`)} onUserClick={(id) => navigate(`/viewprofile/${id}`)} onRemoveVideo={handleRemoveVideo} />
                     </div>
                   );
-                } else {
-                  return (
-                    <VideoCardItem
-                      key={video.id}
-                      video={video}
-                      onClick={handleVideoClick}
-                      onUserClick={(id) => navigate(`/viewprofile/${id}`)}
-                      onRemoveVideo={handleRemoveVideo}
-                    />
-                  );
                 }
+                return (
+                  <VideoCardItem
+                    key={video.id}
+                    video={video}
+                    onClick={(v) => navigate(`/watch/${v.id}`)}
+                    onUserClick={(id) => navigate(`/viewprofile/${id}`)}
+                    onRemoveVideo={handleRemoveVideo}
+                  />
+                );
               })
             )}
           </div>
-
-          {loading && videos.length > 0 && (
-             <div className="flex justify-center py-4">
-               <div className="spinner"></div>
-             </div>
-          )}
-
+          {loading && videos.length > 0 && <div className="flex justify-center py-4"><div className="spinner"></div></div>}
           <div className="h-20 sm:h-0"></div>
         </div>
 
         <nav className="mobile-nav">
           <div className="mobile-nav-inner">
-            <div 
-              className={`mobile-nav-item ${isMobileNavActive('/', 'Recommended') ? 'active' : ''}`} 
-              onClick={() => { navigate('/'); setActiveFilter('Recommended'); }}
-            >
-              <Home size={24} />
-              <span>Home</span>
+            <div className={`mobile-nav-item ${isMobileNavActive('Recommended') ? 'active' : ''}`} onClick={() => { navigate('/'); setActiveFilter('Recommended'); }}>
+              <Home size={24} /><span>Home</span>
             </div>
-            
-            <div 
-              className={`mobile-nav-item ${isMobileNavActive('/shorts') ? 'active' : ''}`} 
-              onClick={() => { navigate('/'); setActiveFilter('Shorts'); }}
-            >
-              <Flame size={24} />
-              <span>Shorts</span>
+            <div className={`mobile-nav-item ${isMobileNavActive('Shorts') ? 'active' : ''}`} onClick={() => { navigate('/'); setActiveFilter('Shorts'); }}>
+              <Flame size={24} /><span>Shorts</span>
             </div>
-
-            <div 
-              className="mobile-nav-item mobile-nav-item-upload"
-              onClick={() => navigate('/upload')}
-            >
-              <div className="upload-btn-floater">
-                 <Upload size={24} />
-              </div>
+            <div className="mobile-nav-item mobile-nav-item-upload" onClick={() => navigate('/upload')}>
+              <div className="upload-btn-floater"><Upload size={24} /></div>
               <span className="upload-label">Upload</span>
             </div>
-
-            <div 
-              className={`mobile-nav-item ${isMobileNavActive('/profile') ? 'active' : ''}`} 
-              onClick={() => navigate('/profile')}
-            >
-              <Users size={24} />
-              <span>Profile</span>
+            <div className={`mobile-nav-item ${isMobileNavActive('Profile') ? 'active' : ''}`} onClick={() => navigate('/profile')}>
+              <Users size={24} /><span>Profile</span>
             </div>
           </div>
         </nav>
-
       </main>
     </div>
   );
