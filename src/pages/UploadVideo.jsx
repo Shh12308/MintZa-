@@ -7,7 +7,7 @@ import {
   Upload, X, ArrowLeft, Image as ImageIcon, Loader2, CheckCircle, AlertCircle
 } from "lucide-react";
 
-const API_BASE = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
+import BACKEND from "../utils/api";
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem("token");
@@ -86,7 +86,7 @@ export default function VideoUploadPage() {
 
     try {
       // Use the backend endpoint that handles Multer -> S3 upload
-      await axios.post(`${API_BASE}/api/videos/upload`, formData, {
+      await axios.post(`${BACKEND}/api/videos`, formData, {
         headers: {
           ...getAuthHeaders(),
           "Content-Type": "multipart/form-data",
