@@ -9,7 +9,38 @@
     <title>MintZa</title>
     <meta name="description" content="MintZa – Video, Shorts, Streaming & Creators Platform" />
     <meta name="theme-color" content="#000000" />
-
+<script>
+  (function() {
+    // Suppress DOMException / insertSync errors
+    const origError = console.error;
+    const origWarn = console.warn;
+    const origLog = console.log;
+    const errorPatterns = ['DOMException', 'insertSync', 'Load failed', 'AbortError'];
+    const agoraPatterns = ['Agora-SDK [DEBUG]', 'Agora-SDK [INFO]'];
+    
+    const check = (a, patterns) => {
+      if (typeof a === 'string') return patterns.some(p => a.includes(p));
+      if (a && typeof a === 'object') {
+        const s = `${a.message||''} ${a.name||''}`;
+        return patterns.some(p => s.includes(p));
+      }
+      return false;
+    };
+    
+    console.error = function() {
+      if (![].some.call(arguments, (a) => check(a, errorPatterns))) 
+        origError.apply(console, arguments);
+    };
+    console.warn = function() {
+      if (![].some.call(arguments, (a) => check(a, errorPatterns))) 
+        origWarn.apply(console, arguments);
+    };
+    console.log = function() {
+      if (![].some.call(arguments, (a) => check(a, agoraPatterns))) 
+        origLog.apply(console, arguments);
+    };
+  })();
+</script>
     <base href="/" />
     <!-- App icons -->
     <link rel="icon" type="image/png" sizes="32x32" href="%PUBLIC_URL%/icons/icon-32.png" />
