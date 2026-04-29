@@ -549,10 +549,10 @@ useEffect(() => {
             {/* Player Overlay Animations */}
             <div className={`absolute inset-0 flex items-center justify-center pointer-events-none z-10 ${playerError ? 'hidden' : ''}`}>
               <div className={`flex items-center justify-center w-1/2 h-full transition-opacity duration-200 ${tapSide === 'left' ? 'opacity-100' : 'opacity-0'}`}>
-                {tapSide === 'left' && <BackwardArrow />}
+                {tapSide === 'left' && <ArrowLeftIcon className="w-12 h-12 text-white opacity-80" />}
               </div>
               <div className={`flex items-center justify-center w-1/2 h-full transition-opacity duration-200 ${tapSide === 'right' ? 'opacity-100' : 'opacity-0'}`}>
-                {tapSide === 'right' && <ForwardArrow />}
+                {tapSide === 'right' && <ArrowRightIcon className="w-12 h-12 text-white opacity-80" />}
               </div>
             </div>
 
@@ -570,10 +570,10 @@ useEffect(() => {
             {/* Custom Top Controls */}
             <div className={`absolute top-0 left-0 right-0 p-2 bg-gradient-to-b from-black/70 to-transparent opacity-0 hover:opacity-100 transition-opacity z-20 flex justify-end gap-2 ${playerError ? 'hidden' : ''}`}>
                <button onClick={togglePiP} className="p-1.5 bg-gray-800/80 rounded-full hover:bg-gray-700" title="Picture in Picture">
-                 <PiPIcon />
+                 <TvIcon className="w-5 h-5 text-white" />
                </button>
                <button onClick={() => setTheaterMode(!theaterMode)} className="p-1.5 bg-gray-800/80 rounded-full hover:bg-gray-700" title="Theater Mode (t)">
-                 <TheaterIcon />
+                 <ArrowsPointingOutIcon className="w-5 h-5 text-white" />
                </button>
             </div>
 
@@ -621,7 +621,7 @@ useEffect(() => {
                       <span className="text-sm font-semibold">{formatNumber(likes)}</span>
                     </button>
                     <button onClick={handleDislike} className="flex items-center gap-2 px-4 py-2 hover:bg-gray-700">
-                      <DislikeIcon filled={disliked} />
+                      <HandThumbDownIcon className={`w-5 h-5 ${disliked ? "text-blue-500" : "text-white"}`} />
                     </button>
                   </div>
 
@@ -633,7 +633,7 @@ useEffect(() => {
 
                   {/* Save */}
                   <button className="flex items-center gap-2 px-4 py-2 bg-gray-800 rounded-full hover:bg-gray-700">
-                    <SaveIcon />
+                    <BookmarkIcon className="w-5 h-5 text-white" />
                     <span className="text-sm font-semibold hidden sm:inline">Save</span>
                   </button>
 
