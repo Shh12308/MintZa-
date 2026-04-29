@@ -781,7 +781,7 @@ useEffect(() => {
           </div>
         </div>
       )}
-      </div> {/* Video Info Section wrapper ends */}
-</div> {/* LEFT COLUMN END */}
+      </div> 
+   </div> 
   );
 }
