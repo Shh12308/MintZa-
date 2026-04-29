@@ -13,27 +13,6 @@ import { BACKEND } from '../utils/api';
 import './MintZaHome.css';
 
 // --- UTILS ---
-const isAbortError = (error) => {
-  if (!error) return false;
-  
-  // Check standard AbortError name
-  if (error.name === 'AbortError') return true;
-  
-  // Check DOMException code 20 (ABORT_ERR)
-  if (error instanceof DOMException && error.code === 20) return true;
-
-  // Check message for 'aborted' (common in non-standard implementations)
-  if (error.message && error.message.toLowerCase().includes('aborted')) return true;
-  
-  // Check string representation as a last resort
-  try {
-    const str = JSON.stringify(error).toLowerCase();
-    return str.includes('abort') || str.includes('domexception');
-  } catch (e) {
-    return false;
-  }
-};
-
 const formatTimeAgo = (dateString) => {
   if (!dateString) return "Unknown time";
   const date = new Date(dateString);
@@ -73,11 +52,11 @@ const apiService = {
       if (!res.ok) throw new Error('API Error');
       return res.json();
     } catch (error) {
-      // FIX: Return empty data for ANY DOMException/AbortError to prevent console logs
-      if (isAbortError(error)) {
+      // FIX: Silence ANY DOMException (AbortError, Network cancellation, etc.) to prevent console spam
+      if (error instanceof DOMException) {
         return { data: [] };
       }
-      // Log real errors
+      // Only log real errors (TypeErrors like "Failed to fetch" for actual connection loss)
       console.error("API Error fetching videos:", error);
       return { data: [] };
     }
@@ -89,7 +68,7 @@ const apiService = {
       if (!res.ok) throw new Error('Search failed');
       return res.json();
     } catch (e) {
-      if (isAbortError(e)) return { users: [] };
+      if (e instanceof DOMException) return { users: [] };
       console.error("Search Error:", e);
       return { users: [] };
     }
@@ -314,13 +293,12 @@ const MintZaHome = () => {
         }
       }
     } catch (error) {
-      // FIX: STRICT SILENCE for DOMExceptions/Aborts
-      // If it's an abort or DOMException, do absolutely nothing
-      if (isAbortError(error) || error instanceof DOMException) {
-        return;
+      // FIX: STRICT SILENCE for ALL DOMExceptions
+      // This covers AbortError, Network errors, and Router race conditions
+      if (error instanceof DOMException) {
+        return; 
       }
       
-      // Only log if component mounted and it's a non-network error
       if (isMounted.current) {
         console.error("Fetch error:", error);
       }
@@ -395,7 +373,13 @@ const MintZaHome = () => {
     setActiveFilter(cat);
     setSearchTerm(''); 
     setDebouncedSearchTerm('');
-    navigate('/');
+    try {
+      navigate('/');
+    } catch (e) {
+      // FIX: Silence Router DOMExceptions
+      if (e instanceof DOMException) return;
+      console.error(e);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -405,9 +389,19 @@ const MintZaHome = () => {
       setActiveFilter(item.filter);
       setSearchTerm('');
       setDebouncedSearchTerm('');
-      navigate('/'); 
+      try {
+        navigate('/');
+      } catch (e) {
+        if (e instanceof DOMException) return;
+        console.error(e);
+      }
     } else {
-      navigate(item.path);
+      try {
+        navigate(item.path);
+      } catch (e) {
+        if (e instanceof DOMException) return;
+        console.error(e);
+      }
     }
     if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
   };
