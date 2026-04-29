@@ -1,5 +1,37 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Component } from 'react';
 import { Turnstile } from "@marsidev/react-turnstile";
+
+// --- ERROR BOUNDARY TO CATCH RENDER-TIME DOMException ---
+class ErrorBoundary extends Component {
+    constructor(props) {
+        super(props);
+        this.state = { hasError: false, errorCount: 0 };
+    }
+
+    static getDerivedStateFromError(error) {
+        // Only catch DOMException errors from extensions
+        if (error instanceof DOMException || 
+            error?.constructor?.name === 'DOMException' ||
+            String(error).includes('DOMException') ||
+            String(error).includes('insertSync')) {
+            return { hasError: false, errorCount: 0 }; // Don't show error UI
+        }
+        return { hasError: true, errorCount: 0 };
+    }
+
+    componentDidCatch(error, errorInfo) {
+        // Silently ignore extension-related DOMExceptions
+        if (error instanceof DOMException || 
+            error?.constructor?.name === 'DOMException') {
+            return;
+        }
+        console.error("ErrorBoundary caught:", error, errorInfo);
+    }
+
+    render() {
+        return this.props.children;
+    }
+}
 
 // --- ICONS (SVG Components) ---
 const Icons = {
@@ -15,6 +47,44 @@ const Icons = {
     Check: () => (
         <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={4}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
     )
+};
+
+// --- HELPER: Check if error is from browser extension ---
+const isBrowserExtensionError = (err) => {
+    if (!err) return false;
+    
+    // Check various ways DOMException might be identified
+    const checks = [
+        err instanceof DOMException,
+        err?.constructor?.name === 'DOMException',
+        String(err).includes('DOMException'),
+        String(err).includes('insertSync'),
+        err?.name === 'DOMException',
+        err?.message?.includes('insertSync'),
+        // Some extensions throw errors with these messages
+        err?.message?.includes('The operation was aborted'),
+        err?.message?.includes('request was cancelled'),
+    ];
+    
+    return checks.some(Boolean);
+};
+
+// --- HELPER: Safe fetch that handles extension interference ---
+const safeFetch = async (url, options = {}) => {
+    try {
+        const response = await fetch(url, {
+            ...options,
+            // Add signal to potentially cancel if extension interferes
+            signal: AbortSignal.timeout?.(10000) || undefined,
+        });
+        return response;
+    } catch (err) {
+        // If it's an extension error, we still want to throw but mark it
+        if (isBrowserExtensionError(err)) {
+            err._isExtensionError = true;
+        }
+        throw err;
+    }
 };
 
 const SignUp = () => {
@@ -43,8 +113,8 @@ const SignUp = () => {
     const [suggestions, setSuggestions] = useState([]);
     const [emailValid, setEmailValid] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
-    // NEW: Track checking state for UI feedback
     const [isCheckingAvailability, setIsCheckingAvailability] = useState(false);
+    const [checkRetryCount, setCheckRetryCount] = useState(0);
 
     // --- STYLES & ANIMATIONS ---
     const styles = `
@@ -67,13 +137,15 @@ const SignUp = () => {
     // --- HANDLERS ---
     const handleChange = useCallback((e) => {
         setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
+        // Reset retry count on new input
+        setCheckRetryCount(0);
     }, []);
 
     const handleEmailSignupClick = useCallback(() => {
         setStep("credentials");
     }, []);
 
-     const handleCredentialsSubmit = useCallback((e) => {
+    const handleCredentialsSubmit = useCallback((e) => {
         e.preventDefault();
         setStatus("");
 
@@ -87,7 +159,6 @@ const SignUp = () => {
         if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
 
         if (isNaN(age) || age < 1) return setStatus("Invalid date.");
-        
         if (!emailValid) return setStatus("Invalid email.");
         if (passwordStrength < 3) return setStatus("Password is too weak.");
         if (!captchaToken) return setStatus("Complete the security check.");
@@ -125,7 +196,7 @@ const SignUp = () => {
         if (form.coverPhoto) formData.append("coverPhoto", form.coverPhoto);
 
         try {
-            const res = await fetch(`${API_BASE}/signup`, { 
+            const res = await safeFetch(`${API_BASE}/signup`, { 
                 method: "POST", 
                 body: formData 
             });
@@ -151,6 +222,9 @@ const SignUp = () => {
                 setTimeout(() => window.location.href = "/login", 1500);
             }
         } catch (err) {
+            // Ignore extension errors on final submit too
+            if (isBrowserExtensionError(err)) return;
+            
             setStatus("❌ " + err.message);
             setIsLoading(false);
         }
@@ -172,314 +246,378 @@ const SignUp = () => {
         setPasswordStrength(s);
     }, [form.password]);
 
-    useEffect(() => { setEmailValid(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)); }, [form.email]);
+    useEffect(() => { 
+        setEmailValid(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)); 
+    }, [form.email]);
 
-    // --- FIXED EFFECT: Robust Availability Check with DOMException Handling ---
+    // --- FIXED EFFECT: Robust Availability Check ---
     useEffect(() => {
         if (step !== "username") return;
         
-        // Reset UI
+        // Reset UI states
         setUsernameStatus("idle");
         setEmailStatus("idle");
         setSuggestions([]);
         setIsCheckingAvailability(true);
 
-        const timer = setTimeout(async () => {
-            if (!form.username) { 
+        const abortController = new AbortController();
+        
+        const checkAvailability = async () => {
+            if (!form.username || !form.email) { 
                 setIsCheckingAvailability(false);
                 return; 
             }
 
             try {
-                // Prepare both email and username
                 const params = new URLSearchParams({
                     username: form.username,
                     email: form.email
                 }).toString();
 
-                console.log("Checking:", form.username, "and email:", form.email);
-
-                // Perform the fetch
-                const r = await fetch(`${API_BASE}/check-username?${params}`);
+                // Use AbortController for cleanup
+                const r = await fetch(`${API_BASE}/check-username?${params}`, {
+                    signal: abortController.signal
+                });
+                
                 const data = await r.json();
                 
-                console.log("Server Status:", r.status, "Data:", data);
+                // Only update state if component is still mounted and request wasn't aborted
+                if (abortController.signal.aborted) return;
                 
-                // If we get here, fetch succeeded (200 OK)
-                // Now update states based on response
+                // Use functional updates to batch state changes
+                setUsernameStatus(prev => data.usernameAvailable ? "available" : "taken");
+                setEmailStatus(prev => data.emailAvailable ? "available" : "taken");
+                setSuggestions(prev => !data.usernameAvailable 
+                    ? [form.username + Math.floor(Math.random()*100), form.username + "_official"]
+                    : []
+                );
                 
-                if (data.usernameAvailable) { 
-                    setUsernameStatus("available"); 
-                } else { 
-                    setUsernameStatus("taken");
-                }
-
-                if (data.emailAvailable) { 
-                    setEmailStatus("available"); 
-                } else { 
-                    setEmailStatus("taken");
-                }
-
-                // Generate suggestions only if username is taken
-                if (!data.usernameAvailable) {
-                    setSuggestions([form.username + Math.floor(Math.random()*100), form.username + "_official"]);
-                } else {
-                    setSuggestions([]);
-                }
+                // Reset retry count on success
+                setCheckRetryCount(0);
 
             } catch (err) {
-                console.error("Check Error:", err);
+                // Ignore aborted requests (cleanup)
+                if (err.name === 'AbortError') return;
                 
-                // --- FIX: Handle Browser Extension Noise (DOMException) ---
-                // This error happens when password managers try to autofill fields while React updates.
-                // We should NOT show this as a UI error to the user.
-                if (err.name === 'DOMException' || err.message.includes('DOMException') || err.message.includes('insertSync')) {
-                    console.warn("Ignoring browser extension error (DOMException).");
-                    // IMPORTANT: We do NOT set error status here to keep UI stable.
-                    return; 
+                // CRITICAL: Check for extension errors FIRST - don't log them
+                if (isBrowserExtensionError(err)) {
+                    console.log("[MintZa] Ignored browser extension interference");
+                    
+                    // Retry automatically if under limit
+                    setCheckRetryCount(prev => {
+                        if (prev < 2) {
+                            setTimeout(() => checkAvailability(), 500);
+                            return prev + 1;
+                        }
+                        return prev;
+                    });
+                    return;
                 }
 
-                // Handle Network Errors (502, etc)
-                if (err.message.includes("Server Unreachable") || err.message.includes("502")) {
+                // Only log and show UI errors for REAL errors
+                console.error("[MintZa] Availability check failed:", err.message);
+
+                if (err.message?.includes("Server Unreachable") || 
+                    err.message?.includes("502") ||
+                    err.message?.includes("Failed to fetch")) {
                     setStatus("⚠️ Server is experiencing issues. Please try again.");
-                } else {
-                    setStatus("❌ Error checking availability.");
+                } else if (err.message) {
+                    setStatus("❌ " + err.message);
                 }
             } finally {
                 setIsCheckingAvailability(false);
             }
-        }, 1000); // 1 second delay to allow user to finish typing
+        };
+
+        const timer = setTimeout(checkAvailability, 1000);
         
-        return () => clearTimeout(timer);
+        return () => {
+            clearTimeout(timer);
+            abortController.abort();
+        };
     }, [form.username, form.email, step, API_BASE]);
 
+    // --- Global error handler for uncaught extension errors ---
+    useEffect(() => {
+        const handleError = (event) => {
+            if (isBrowserExtensionError(event.error)) {
+                event.preventDefault();
+                return true; // Prevent default error handling
+            }
+        };
+
+        const handleUnhandledRejection = (event) => {
+            if (isBrowserExtensionError(event.reason)) {
+                event.preventDefault();
+                return true;
+            }
+        };
+
+        window.addEventListener('error', handleError, true);
+        window.addEventListener('unhandledrejection', handleUnhandledRejection);
+
+        return () => {
+            window.removeEventListener('error', handleError, true);
+            window.removeEventListener('unhandledrejection', handleUnhandledRejection);
+        };
+    }, []);
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-black text-white relative font-sans selection:bg-[#facc15]/30">
-            <style>{styles}</style>
+        <ErrorBoundary>
+            <div className="min-h-screen flex items-center justify-center bg-black text-white relative font-sans selection:bg-[#facc15]/30">
+                <style>{styles}</style>
 
-            {/* Background Ambience */}
-            <div className="fixed inset-0 z-[-1] opacity-20 pointer-events-none">
-                <div className="absolute top-[-20%] left-[-10%] w-[600px] h-[600px] bg-[#facc15] rounded-full blur-[120px] mix-blend-screen"></div>
-                <div className="absolute bottom-[-20%] right-[-10%] w-[600px] h-[600px] bg-blue-600 rounded-full blur-[120px] mix-blend-screen"></div>
-            </div>
+                {/* Background Ambience */}
+                <div className="fixed inset-0 z-[-1] opacity-20 pointer-events-none">
+                    <div className="absolute top-[-20%] left-[-10%] w-[600px] h-[600px] bg-[#facc15] rounded-full blur-[120px] mix-blend-screen"></div>
+                    <div className="absolute bottom-[-20%] right-[-10%] w-[600px] h-[600px] bg-blue-600 rounded-full blur-[120px] mix-blend-screen"></div>
+                </div>
 
-            {/* Main Card */}
-            <div className={`w-full max-w-[400px] bg-[#121212] border border-white/8 rounded-2xl shadow-2xl relative z-20 p-8 mx-4 ${step === 'checking' ? 'blur-sm scale-95 opacity-50' : ''}`}>
-                
-                {/* STEP 1: OPTIONS */}
-                {step === "options" && (
-                    <div className="flex flex-col items-center animate-slide-up">
-                        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#facc15] to-yellow-600 flex items-center justify-center mb-6 shadow-lg shadow-[#facc15]/20">
-                            <svg className="w-8 h-8 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
-                        </div>
-                        
-                        <h1 className="text-2xl font-bold mb-1">Welcome to MintZa</h1>
-                        <p className="text-gray-400 text-sm mb-8 text-center">Join the community.</p>
-
-                        <div className="w-full space-y-3 mb-6">
-                            <button onClick={() => oauthLogin("google")} className={btnSecondary + " flex items-center justify-center gap-3"}>
-                                <Icons.Google /> Continue with Google
-                            </button>
-                            <button onClick={() => oauthLogin("github")} className={btnSecondary + " flex items-center justify-center gap-3"}>
-                                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
-                                Continue with GitHub
-                            </button>
-                        </div>
-
-                        <div className="flex items-center gap-4 w-full mb-6">
-                            <div className="h-px bg-white/10 flex-1"></div>
-                            <span className="text-xs text-gray-500 font-medium">OR</span>
-                            <div className="h-px bg-white/10 flex-1"></div>
-                        </div>
-
-                        <button onClick={handleEmailSignupClick} className={btnPrimary}>
-                            Sign up with email
-                        </button>
-                    </div>
-                )}
-
-                {/* STEP 2: CREDENTIALS */}
-                {step === "credentials" && (
-                    <div className="animate-slide-up">
-                        <button onClick={() => setStep("options")} className="text-xs text-gray-500 mb-6 hover:text-white transition-colors flex items-center gap-1">
-                            ← Back
-                        </button>
-                        <h2 className="text-xl font-bold mb-6">Create Account</h2>
-
-                        {status && <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-xs text-red-400">{status}</div>}
-
-                        <form onSubmit={handleCredentialsSubmit} className="space-y-4">
-                            <input name="email" type="email" placeholder="Email" value={form.email} onChange={handleChange} className={baseInputClass} />
+                {/* Main Card */}
+                <div className={`w-full max-w-[400px] bg-[#121212] border border-white/8 rounded-2xl shadow-2xl relative z-20 p-8 mx-4 ${step === 'checking' ? 'blur-sm scale-95 opacity-50' : ''}`}>
+                    
+                    {/* STEP 1: OPTIONS */}
+                    {step === "options" && (
+                        <div className="flex flex-col items-center animate-slide-up">
+                            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#facc15] to-yellow-600 flex items-center justify-center mb-6 shadow-lg shadow-[#facc15]/20">
+                                <svg className="w-8 h-8 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                            </div>
                             
-                            <div className="relative">
-                                <input name="password" type="password" placeholder="Password" value={form.password} onChange={handleChange} className={baseInputClass} />
-                                {form.password && (
-                                    <div className="absolute -bottom-3 left-0 w-full flex gap-1">
-                                        {[1,2,3,4].map(i => <div key={i} className={`h-0.5 flex-1 rounded-full transition-colors ${passwordStrength >= i ? (passwordStrength > 3 ? 'bg-green-500' : 'bg-[#facc15]') : 'bg-white/10'}`} />)}
-                                    </div>
-                                )}
-                            </div>
-                            <div className="h-2"></div>
+                            <h1 className="text-2xl font-bold mb-1">Welcome to MintZa</h1>
+                            <p className="text-gray-400 text-sm mb-8 text-center">Join the community.</p>
 
-                            <div>
-                                <label className="block text-xs text-gray-400 mb-2 ml-1 font-medium">Date of Birth</label>
-                                <div className="grid grid-cols-3 gap-2">
-                                    <div className="relative">
-                                        <select name="day" value={form.day} onChange={handleChange} required className={`${baseInputClass} appearance-none pr-8 bg-[#1f1f1f]`}>
-                                            <option value="" disabled>Day</option>
-                                            {[...Array(31)].map((_, i) => <option key={i} value={i+1}>{i+1}</option>)}
-                                        </select>
-                                        <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"><Icons.Chevron /></div>
-                                    </div>
-                                    <div className="relative">
-                                        <select name="month" value={form.month} onChange={handleChange} required className={`${baseInputClass} appearance-none pr-8 bg-[#1f1f1f]`}>
-                                            <option value="" disabled>Mth</option>
-                                            {[...Array(12)].map((_, i) => <option key={i} value={i+1}>{i+1}</option>)}
-                                        </select>
-                                        <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"><Icons.Chevron /></div>
-                                    </div>
-                                    <div className="relative">
-                                        <select name="year" value={form.year} onChange={handleChange} required className={`${baseInputClass} appearance-none pr-8 bg-[#1f1f1f]`}>
-                                            <option value="" disabled>Year</option>
-                                            {Array.from({length: 100}, (_, i) => 2024 - i).map(y => <option key={y} value={y}>{y}</option>)}
-                                        </select>
-                                        <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"><Icons.Chevron /></div>
-                                    </div>
-                                </div>
+                            <div className="w-full space-y-3 mb-6">
+                                <button onClick={() => oauthLogin("google")} className={btnSecondary + " flex items-center justify-center gap-3"}>
+                                    <Icons.Google /> Continue with Google
+                                </button>
+                                <button onClick={() => oauthLogin("github")} className={btnSecondary + " flex items-center justify-center gap-3"}>
+                                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
+                                    Continue with GitHub
+                                </button>
                             </div>
 
-                            <div className="pt-6 relative z-20 flex justify-center">
-                                <Turnstile 
-                                    siteKey="0x4AAAAAAC8mcwppYVkNORuA"
-                                    onSuccess={setCaptchaToken}
-                                    onExpire={() => setCaptchaToken(null)}
-                                    onError={(err) => {
-                                        console.error("Turnstile Error:", err);
-                                        setCaptchaToken(null);
-                                    }}
-                                    options={{ theme: 'dark', appearance: 'always' }} 
+                            <div className="flex items-center gap-4 w-full mb-6">
+                                <div className="h-px bg-white/10 flex-1"></div>
+                                <span className="text-xs text-gray-500 font-medium">OR</span>
+                                <div className="h-px bg-white/10 flex-1"></div>
+                            </div>
+
+                            <button onClick={handleEmailSignupClick} className={btnPrimary}>
+                                Sign up with email
+                            </button>
+                        </div>
+                    )}
+
+                    {/* STEP 2: CREDENTIALS */}
+                    {step === "credentials" && (
+                        <div className="animate-slide-up">
+                            <button onClick={() => setStep("options")} className="text-xs text-gray-500 mb-6 hover:text-white transition-colors flex items-center gap-1">
+                                ← Back
+                            </button>
+                            <h2 className="text-xl font-bold mb-6">Create Account</h2>
+
+                            {status && <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-xs text-red-400">{status}</div>}
+
+                            <form onSubmit={handleCredentialsSubmit} className="space-y-4">
+                                <input 
+                                    name="email" 
+                                    type="email" 
+                                    placeholder="Email" 
+                                    value={form.email} 
+                                    onChange={handleChange} 
+                                    className={baseInputClass} 
+                                    autoComplete="email"
                                 />
-                            </div>
+                                
+                                <div className="relative">
+                                    <input 
+                                        name="password" 
+                                        type="password" 
+                                        placeholder="Password" 
+                                        value={form.password} 
+                                        onChange={handleChange} 
+                                        className={baseInputClass}
+                                        autoComplete="new-password"
+                                    />
+                                    {form.password && (
+                                        <div className="absolute -bottom-3 left-0 w-full flex gap-1">
+                                            {[1,2,3,4].map(i => (
+                                                <div key={i} className={`h-0.5 flex-1 rounded-full transition-colors ${passwordStrength >= i ? (passwordStrength > 3 ? 'bg-green-500' : 'bg-[#facc15]') : 'bg-white/10'}`} />
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="h-2"></div>
 
-                            <button type="submit" disabled={!captchaToken} className={`${btnPrimary} disabled:opacity-50 disabled:cursor-not-allowed`}>
-                                Next
-                            </button>
-                        </form>
+                                <div>
+                                    <label className="block text-xs text-gray-400 mb-2 ml-1 font-medium">Date of Birth</label>
+                                    <div className="grid grid-cols-3 gap-2">
+                                        <div className="relative">
+                                            <select name="day" value={form.day} onChange={handleChange} required className={`${baseInputClass} appearance-none pr-8 bg-[#1f1f1f]`}>
+                                                <option value="" disabled>Day</option>
+                                                {[...Array(31)].map((_, i) => <option key={i} value={i+1}>{i+1}</option>)}
+                                            </select>
+                                            <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"><Icons.Chevron /></div>
+                                        </div>
+                                        <div className="relative">
+                                            <select name="month" value={form.month} onChange={handleChange} required className={`${baseInputClass} appearance-none pr-8 bg-[#1f1f1f]`}>
+                                                <option value="" disabled>Mth</option>
+                                                {[...Array(12)].map((_, i) => <option key={i} value={i+1}>{i+1}</option>)}
+                                            </select>
+                                            <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"><Icons.Chevron /></div>
+                                        </div>
+                                        <div className="relative">
+                                            <select name="year" value={form.year} onChange={handleChange} required className={`${baseInputClass} appearance-none pr-8 bg-[#1f1f1f]`}>
+                                                <option value="" disabled>Year</option>
+                                                {Array.from({length: 100}, (_, i) => 2024 - i).map(y => <option key={y} value={y}>{y}</option>)}
+                                            </select>
+                                            <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"><Icons.Chevron /></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="pt-6 relative z-20 flex justify-center">
+                                    <Turnstile 
+                                        siteKey="0x4AAAAAAC8mcwppYVkNORuA"
+                                        onSuccess={setCaptchaToken}
+                                        onExpire={() => setCaptchaToken(null)}
+                                        onError={(err) => {
+                                            console.error("Turnstile Error:", err);
+                                            setCaptchaToken(null);
+                                        }}
+                                        options={{ theme: 'dark', appearance: 'always' }} 
+                                    />
+                                </div>
+
+                                <button type="submit" disabled={!captchaToken} className={`${btnPrimary} disabled:opacity-50 disabled:cursor-not-allowed`}>
+                                    Next
+                                </button>
+                            </form>
+                        </div>
+                    )}
+                </div>
+
+                {/* OVERLAY: CHECKING */}
+                {step === "checking" && (
+                    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90 backdrop-blur-sm animate-fade-in text-center p-6">
+                        <div className="w-10 h-10 border-2 border-[#facc15] border-t-transparent rounded-full animate-spin mb-4"></div>
+                        <h2 className="text-lg font-semibold mb-1">Verifying...</h2>
+                        <p className="text-gray-500 text-sm mb-4">Checking your ID: {rayId}</p>
                     </div>
                 )}
-            </div>
 
-            {/* OVERLAY: CHECKING */}
-            {step === "checking" && (
-                <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90 backdrop-blur-sm animate-fade-in text-center p-6">
-                    <div className="w-10 h-10 border-2 border-[#facc15] border-t-transparent rounded-full animate-spin mb-4"></div>
-                    <h2 className="text-lg font-semibold mb-1">Verifying...</h2>
-                    <p className="text-gray-500 text-sm mb-4">Checking your ID: {rayId}</p>
-                </div>
-            )}
-
-            {/* MODAL: USERNAME */}
-            {step === "username" && (
-                <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-                    <div className="w-full max-w-sm bg-[#1a1a1a] border border-white/10 rounded-t-2xl sm:rounded-2xl p-6 shadow-2xl animate-slide-up relative">
-                        <button onClick={() => setStep("credentials")} className="absolute top-4 right-4 text-gray-500 hover:text-white">
-                            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                        </button>
-                        
-                        <h3 className="text-xl font-bold mb-1">Choose username</h3>
-                        <p className="text-xs text-gray-400 mb-6">Your unique identity on MintZa.</p>
-
-                        {/* NEW: Checking Availability Indicator */}
-                        {isCheckingAvailability && (
-                            <div className="mb-4 text-center" style={{color: "#38bdf8", fontSize: "12px"}}>
-                                Checking availability of username and email...
-                            </div>
-                        )}
-
-                        <div className="relative mb-4">
-                            <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none">@</div>
-                            <input name="username" placeholder="Username" value={form.username} onChange={handleChange} 
-                                className={`${baseInputClass} pl-8 ${usernameStatus === 'taken' ? 'border-red-500 focus:border-red-500' : usernameStatus === 'available' ? 'border-green-500 focus:border-green-500' : ''}`} />
+                {/* MODAL: USERNAME */}
+                {step === "username" && (
+                    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                        <div className="w-full max-w-sm bg-[#1a1a1a] border border-white/10 rounded-t-2xl sm:rounded-2xl p-6 shadow-2xl animate-slide-up relative">
+                            <button onClick={() => setStep("credentials")} className="absolute top-4 right-4 text-gray-500 hover:text-white">
+                                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+                            </button>
                             
-                            <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                                {usernameStatus === "checking" && <span className="w-4 h-4 border-2 border-[#facc15] border-t-transparent rounded-full animate-spin"></span>}
-                                {usernameStatus === "available" && <div className="w-5 h-5 bg-green-500 rounded-full flex items-center justify-center"><Icons.Check /></div>}
-                                {usernameStatus === "taken" && <span className="text-red-500">✕</span>}
-                            </div>
-                        </div>
+                            <h3 className="text-xl font-bold mb-1">Choose username</h3>
+                            <p className="text-xs text-gray-400 mb-6">Your unique identity on MintZa.</p>
 
-                        {/* SPECIFIC ERRORS FOR EMAIL OR USERNAME */}
-                        {emailStatus === "taken" && !isCheckingAvailability && (
-                            <div className="mb-4 p-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs">
-                                Email address is already in use.
-                            </div>
-                        )}
-                        {usernameStatus === "taken" && !isCheckingAvailability && (
-                            <div className="mb-4 p-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs">
-                                Username is already taken.
-                            </div>
-                        )}
+                            {isCheckingAvailability && (
+                                <div className="mb-4 text-center" style={{color: "#38bdf8", fontSize: "12px"}}>
+                                    Checking availability...
+                                </div>
+                            )}
 
-                        {suggestions.length > 0 && !isCheckingAvailability && (
-                            <div className="mb-6">
-                                <p className="text-xs text-gray-400 mb-2">Suggestions:</p>
-                                <div className="flex flex-wrap gap-2">
-                                    {suggestions.map((s, i) => (
-                                        <button key={i} onClick={() => selectSuggestion(s)} className="bg-[#262626] border border-white/10 text-[#facc15] px-3 py-1.5 rounded-full text-xs font-medium hover:bg-[#333] transition">
-                                            {s}
-                                        </button>
-                                    ))}
+                            <div className="relative mb-4">
+                                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none">@</div>
+                                <input 
+                                    name="username" 
+                                    placeholder="Username" 
+                                    value={form.username} 
+                                    onChange={handleChange}
+                                    autoComplete="off"
+                                    autoCorrect="off"
+                                    spellCheck="false"
+                                    className={`${baseInputClass} pl-8 ${usernameStatus === 'taken' ? 'border-red-500 focus:border-red-500' : usernameStatus === 'available' ? 'border-green-500 focus:border-green-500' : ''}`} 
+                                />
+                                
+                                <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                                    {usernameStatus === "checking" && <span className="w-4 h-4 border-2 border-[#facc15] border-t-transparent rounded-full animate-spin"></span>}
+                                    {usernameStatus === "available" && <div className="w-5 h-5 bg-green-500 rounded-full flex items-center justify-center"><Icons.Check /></div>}
+                                    {usernameStatus === "taken" && <span className="text-red-500">✕</span>}
                                 </div>
                             </div>
-                        )}
 
-                        <button onClick={handleUsernameNext} disabled={usernameStatus !== "available"} className={`${btnPrimary} disabled:bg-[#333] disabled:text-gray-500 disabled:cursor-not-allowed`}>
-                            Next
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            {/* MODAL: PROFILE */}
-            {step === "profile" && (
-                <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-                    <div className="w-full max-w-sm bg-[#1a1a1a] border border-white/10 rounded-t-2xl sm:rounded-2xl p-6 shadow-2xl animate-slide-up">
-                        <h3 className="text-xl font-bold mb-1 text-center">Profile Photo</h3>
-                        <p className="text-gray-400 text-center text-xs mb-6">Optional but recommended.</p>
-                        
-                        {status && <div className="text-center text-red-400 text-xs mb-4 bg-red-500/10 p-2 rounded">{status}</div>}
-
-                        <form onSubmit={handleFinalSubmit} className="space-y-6">
-                            <div className="flex flex-col items-center">
-                                <div className="relative w-24 h-24 rounded-full bg-[#262626] flex items-center justify-center overflow-hidden border-2 border-white/10 group cursor-pointer mb-3">
-                                    {form.profilePic ? (
-                                        <img src={URL.createObjectURL(form.profilePic)} alt="Preview" className="w-full h-full object-cover" />
-                                    ) : (
-                                        <svg className="w-8 h-8 text-gray-500 group-hover:text-[#facc15] transition" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                                    )}
-                                    <input type="file" className="absolute inset-0 opacity-0 cursor-pointer" accept="image/*" onChange={(e) => setForm({ ...form, profilePic: e.target.files[0] })} />
+                            {emailStatus === "taken" && !isCheckingAvailability && (
+                                <div className="mb-4 p-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs">
+                                    Email address is already in use.
                                 </div>
-                                <label className="text-xs font-semibold text-white hover:text-[#facc15] transition cursor-pointer" htmlFor="avatar-upload">
-                                    {form.profilePic ? "Change Photo" : "Upload"}
-                                </label>
-                                <input id="avatar-upload" type="file" className="hidden" accept="image/*" onChange={(e) => setForm({ ...form, profilePic: e.target.files[0] })} />
-                            </div>
+                            )}
+                            {usernameStatus === "taken" && !isCheckingAvailability && (
+                                <div className="mb-4 p-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs">
+                                    Username is already taken.
+                                </div>
+                            )}
+
+                            {suggestions.length > 0 && !isCheckingAvailability && (
+                                <div className="mb-6">
+                                    <p className="text-xs text-gray-400 mb-2">Suggestions:</p>
+                                    <div className="flex flex-wrap gap-2">
+                                        {suggestions.map((s, i) => (
+                                            <button key={i} onClick={() => selectSuggestion(s)} className="bg-[#262626] border border-white/10 text-[#facc15] px-3 py-1.5 rounded-full text-xs font-medium hover:bg-[#333] transition">
+                                                {s}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
 
                             <button 
-                                type="submit" 
-                                disabled={isLoading}
-                                className={`${btnPrimary} flex items-center justify-center gap-2`}
+                                onClick={handleUsernameNext} 
+                                disabled={usernameStatus !== "available"} 
+                                className={`${btnPrimary} disabled:bg-[#333] disabled:text-gray-500 disabled:cursor-not-allowed`}
                             >
-                                {isLoading ? (
-                                    <span className="animate-spin h-4 w-4 border-2 border-black border-t-transparent rounded-full"></span>
-                                ) : "Complete Sign Up"}
+                                Next
                             </button>
-                        </form>
+                        </div>
                     </div>
-                </div>
-            )}
-        </div>
+                )}
+
+                {/* MODAL: PROFILE */}
+                {step === "profile" && (
+                    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                        <div className="w-full max-w-sm bg-[#1a1a1a] border border-white/10 rounded-t-2xl sm:rounded-2xl p-6 shadow-2xl animate-slide-up">
+                            <h3 className="text-xl font-bold mb-1 text-center">Profile Photo</h3>
+                            <p className="text-gray-400 text-center text-xs mb-6">Optional but recommended.</p>
+                            
+                            {status && <div className="text-center text-red-400 text-xs mb-4 bg-red-500/10 p-2 rounded">{status}</div>}
+
+                            <form onSubmit={handleFinalSubmit} className="space-y-6">
+                                <div className="flex flex-col items-center">
+                                    <div className="relative w-24 h-24 rounded-full bg-[#262626] flex items-center justify-center overflow-hidden border-2 border-white/10 group cursor-pointer mb-3">
+                                        {form.profilePic ? (
+                                            <img src={URL.createObjectURL(form.profilePic)} alt="Preview" className="w-full h-full object-cover" />
+                                        ) : (
+                                            <svg className="w-8 h-8 text-gray-500 group-hover:text-[#facc15] transition" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                                        )}
+                                        <input type="file" className="absolute inset-0 opacity-0 cursor-pointer" accept="image/*" onChange={(e) => setForm({ ...form, profilePic: e.target.files[0] })} />
+                                    </div>
+                                    <label className="text-xs font-semibold text-white hover:text-[#facc15] transition cursor-pointer" htmlFor="avatar-upload">
+                                        {form.profilePic ? "Change Photo" : "Upload"}
+                                    </label>
+                                    <input id="avatar-upload" type="file" className="hidden" accept="image/*" onChange={(e) => setForm({ ...form, profilePic: e.target.files[0] })} />
+                                </div>
+
+                                <button 
+                                    type="submit" 
+                                    disabled={isLoading}
+                                    className={`${btnPrimary} flex items-center justify-center gap-2`}
+                                >
+                                    {isLoading ? (
+                                        <span className="animate-spin h-4 w-4 border-2 border-black border-t-transparent rounded-full"></span>
+                                    ) : "Complete Sign Up"}
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                )}
+            </div>
+        </ErrorBoundary>
     );
 };
 
