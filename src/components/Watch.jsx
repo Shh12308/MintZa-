@@ -555,7 +555,7 @@ useEffect(() => {
               adTagUrl={adTagUrl} 
               autoplay
               onPlayerReady={(api) => { shakaApiRef.current = api; }}
-              onError={(error) => setPlayerError(error)} {/* Catch Errors */}
+              onError={(error) => setPlayerError(error)} 
             />
 
             {/* Custom Top Controls */}
