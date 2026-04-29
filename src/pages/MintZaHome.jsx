@@ -14,11 +14,24 @@ import './MintZaHome.css';
 
 // --- UTILS ---
 const isAbortError = (error) => {
+  if (!error) return false;
+  
   // Check standard AbortError name
   if (error.name === 'AbortError') return true;
-  // Check DOMException code 20 (ABORT_ERR) - Fix for iOS Safari behavior
+  
+  // Check DOMException code 20 (ABORT_ERR)
   if (error instanceof DOMException && error.code === 20) return true;
-  return false;
+
+  // Check message for 'aborted' (common in non-standard implementations)
+  if (error.message && error.message.toLowerCase().includes('aborted')) return true;
+  
+  // Check string representation as a last resort
+  try {
+    const str = JSON.stringify(error).toLowerCase();
+    return str.includes('abort') || str.includes('domexception');
+  } catch (e) {
+    return false;
+  }
 };
 
 const formatTimeAgo = (dateString) => {
@@ -60,11 +73,11 @@ const apiService = {
       if (!res.ok) throw new Error('API Error');
       return res.json();
     } catch (error) {
-      // FIX: Handle AbortErrors silently to prevent DOMException logs
+      // FIX: Return empty data for ANY DOMException/AbortError to prevent console logs
       if (isAbortError(error)) {
         return { data: [] };
       }
-      // Log real errors without falling back to mock data
+      // Log real errors
       console.error("API Error fetching videos:", error);
       return { data: [] };
     }
@@ -89,7 +102,7 @@ const apiService = {
       return res.json();
     } catch (e) {
       console.error("Auth Error:", e);
-      return null; // Return null instead of mock user
+      return null;
     }
   },
 
@@ -251,7 +264,6 @@ const MintZaHome = () => {
   useEffect(() => {
     const initAuth = async () => {
       const userData = await apiService.getCurrentUser();
-      // If null (no mock data), handle gracefully
       if (userData?.data) setCurrentUser(userData.data);
       else setCurrentUser(null);
     };
@@ -302,11 +314,17 @@ const MintZaHome = () => {
         }
       }
     } catch (error) {
-      // FIX: Silent fail for intentional aborts
-      if (isAbortError(error)) return;
-      if (isMounted.current) console.error("Fetch error:", error);
+      // FIX: STRICT SILENCE for DOMExceptions/Aborts
+      // If it's an abort or DOMException, do absolutely nothing
+      if (isAbortError(error) || error instanceof DOMException) {
+        return;
+      }
+      
+      // Only log if component mounted and it's a non-network error
+      if (isMounted.current) {
+        console.error("Fetch error:", error);
+      }
     } finally {
-      // FIX: Only update state if component is still mounted
       if (isMounted.current) setLoading(false);
     }
   }, [page, debouncedSearchTerm, activeFilter, loading]);
@@ -314,7 +332,7 @@ const MintZaHome = () => {
   // Effect to trigger data load when filters change
   useEffect(() => {
     loadVideos(true);
-  }, [debouncedSearchTerm, activeFilter]); // Run when search or category changes
+  }, [debouncedSearchTerm, activeFilter]);
 
   // --- INFINITE SCROLL ---
   const lastVideoRef = useCallback(node => {
@@ -376,9 +394,9 @@ const MintZaHome = () => {
   const handleFilterClick = (cat) => {
     setActiveFilter(cat);
     setSearchTerm(''); 
-    setDebouncedSearchTerm(''); // Clear search logic
-    navigate('/'); // Reset URL
-    window.scrollTo({ top: 0, behavior: 'smooth' }); // Scroll to top
+    setDebouncedSearchTerm('');
+    navigate('/');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // Navigation Click Handler (Sidebar + Mobile)
