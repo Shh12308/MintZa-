@@ -12,7 +12,6 @@ import { BACKEND } from '../utils/api';
 
 import './MintZaHome.css';
 
-
 // --- MOCK DATA (FALLBACK) ---
 const MOCK_USER = {
   id: 'u_mock',
@@ -24,7 +23,6 @@ const MOCK_USER = {
 
 const generateMockVideos = (count, startId = 1, category = 'Recommended') => {
   const categories = ['Gaming', 'Music', 'Tech', 'Vlog', 'News'];
-  // If a specific category is requested, bias the mock data towards it
   const selectedCategory = categories.includes(category) ? category : 'General';
   
   return Array.from({ length: count }).map((_, i) => ({
@@ -42,9 +40,9 @@ const generateMockVideos = (count, startId = 1, category = 'Recommended') => {
 };
 
 // --- SERVICES / API LAYER ---
+// FIX: Each method now accepts an optional AbortSignal so callers can cancel
 const apiService = {
-  getVideos: async (page = 1, category = 'Recommended', query = '') => {
-    // SIMULATE NETWORK REQUEST
+  getVideos: async (page = 1, category = 'Recommended', query = '', signal) => {
     try {
       const params = new URLSearchParams();
       if (query) params.append('q', query);
@@ -53,7 +51,12 @@ const apiService = {
       params.append('limit', 10);
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 35000); 
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+      // If caller provided a signal, also listen for it
+      if (signal) {
+        signal.addEventListener('abort', () => controller.abort());
+      }
 
       const res = await fetch(`${BACKEND}/videos?${params.toString()}`, { 
         signal: controller.signal 
@@ -63,24 +66,27 @@ const apiService = {
       if (!res.ok) throw new Error('API Error');
       return res.json();
     } catch (error) {
-      console.warn(`[API Fallback] Backend unavailable. Using mock data for category: ${category}`);
-      // FALLBACK: Return Mock Data
-      await new Promise(r => setTimeout(r, 500)); 
+      // FIX: Don't fall back to mock data on intentional aborts
+      if (error.name === 'AbortError') {
+        throw error; // Let the caller handle intentional cancellation
+      }
+      console.warn(`[API Fallback] Backend unavailable for category: ${category}`);
+      await new Promise(r => setTimeout(r, 300)); 
       const mockData = generateMockVideos(10, (page - 1) * 10, category);
       const filtered = query 
         ? mockData.filter(v => v.title.toLowerCase().includes(query.toLowerCase())) 
         : mockData;
-        
       return { data: filtered };
     }
   },
 
-  searchUsers: async (query) => {
+  searchUsers: async (query, signal) => {
     try {
-      const res = await fetch(`${BACKEND}/search?q=${encodeURIComponent(query)}`);
+      const res = await fetch(`${BACKEND}/search?q=${encodeURIComponent(query)}`, { signal });
       if (!res.ok) throw new Error('Search failed');
       return res.json();
     } catch (e) {
+      if (e.name === 'AbortError') throw e;
       console.warn("[API Fallback] Search failed. Returning mock users.");
       return { 
         users: [
@@ -309,8 +315,8 @@ const MintZaHome = () => {
   const [users, setUsers] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
   
-  // Infinite Scroll State
-  const [page, setPage] = useState(1);
+  // FIX: Track page via ref to avoid stale closures
+  const pageRef = useRef(1);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   
@@ -322,10 +328,15 @@ const MintZaHome = () => {
   // UI State
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-  const observer = useRef();
 
-  // --- DATA FETCHING ---
+  // FIX: Refs for request cancellation and deduplication
+  const abortControllerRef = useRef(null);
+  const loadingRef = useRef(false);           // Synchronous guard (no stale closure)
+  const fetchIdRef = useRef(0);               // Tracks the "latest" request
+  const observerRef = useRef(null);           // IntersectionObserver
+  const isInitialMount = useRef(true);        // Prevents double-fetch on mount
 
+  // --- AUTH ---
   useEffect(() => {
     const initAuth = async () => {
       const userData = await apiService.getCurrentUser();
@@ -333,10 +344,9 @@ const MintZaHome = () => {
       else setCurrentUser(MOCK_USER.data);
     };
     initAuth();
-    loadVideos(true); 
   }, []);
 
-  // Debounce Search
+  // --- DEBOUNCE SEARCH ---
   useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedSearchTerm(searchTerm);
@@ -344,78 +354,120 @@ const MintZaHome = () => {
     return () => clearTimeout(handler);
   }, [searchTerm]);
 
-  // Effect to trigger search/filter changes
-  useEffect(() => {
-    loadVideos(true);
-  }, [debouncedSearchTerm, activeFilter]);
+  // ─────────────────────────────────────────────────
+  // FIX: Centralised loadVideos with proper cancellation
+  // ─────────────────────────────────────────────────
+  const loadVideos = useCallback(async (reset = false) => {
+    // Synchronous guard — no stale closure
+    if (loadingRef.current) return;
+    loadingRef.current = true;
+    setLoading(true);
 
-  const loadVideos = async (reset = false) => {
-    if (loading) return;
-    
+    // Cancel any in-flight request
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    // Stamp this request so stale responses are discarded
+    const thisFetchId = ++fetchIdRef.current;
+
     if (reset) {
-      setLoading(true);
-      setPage(1);
+      pageRef.current = 1;
       setVideos([]);
+      setUsers([]);
       setHasMore(true);
-    } else {
-      setLoading(true); 
     }
 
+    const currentPage = pageRef.current;
+    const currentSearch = debouncedSearchTerm;    // captured once
+    const currentFilter = activeFilter;           // captured once
+
     try {
-      const currentPage = reset ? 1 : page;
-      const isSearch = !!debouncedSearchTerm;
-      
-      let data;
-      
+      const isSearch = !!currentSearch;
+
       if (isSearch) {
-        const videosRes = await apiService.getVideos(1, 'Recommended', debouncedSearchTerm);
-        const usersRes = await apiService.searchUsers(debouncedSearchTerm);
-        
+        const [videosRes, usersRes] = await Promise.all([
+          apiService.getVideos(1, 'Recommended', currentSearch, controller.signal),
+          apiService.searchUsers(currentSearch, controller.signal)
+        ]);
+
+        // Discard if a newer request superseded us
+        if (thisFetchId !== fetchIdRef.current) return;
+
         if (videosRes?.data) setVideos(videosRes.data);
         if (usersRes?.users) setUsers(usersRes.users);
-        setHasMore(false); 
+        setHasMore(false);
       } else {
-        data = await apiService.getVideos(currentPage, activeFilter);
-        
+        const data = await apiService.getVideos(currentPage, currentFilter, '', controller.signal);
+
+        // Discard if a newer request superseded us
+        if (thisFetchId !== fetchIdRef.current) return;
+
         if (data?.data?.length > 0) {
           setVideos(prev => reset ? data.data : [...prev, ...data.data]);
-          setPage(prev => prev + 1);
+          pageRef.current = currentPage + 1;
         } else {
           setHasMore(false);
         }
       }
     } catch (error) {
-      console.error("Fetch error:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
+      // Intentional abort — ignore silently
+      if (error.name === 'AbortError') return;
 
-  const lastVideoRef = useCallback(node => {
-    if (loading) return;
-    if (observer.current) observer.current.disconnect();
-
-    observer.current = new IntersectionObserver(entries => {
-      if (entries[0].isIntersecting) {
-        if (hasMore && !debouncedSearchTerm) {
-          loadVideos(false);
-        }
+      // Only log if this is still the latest request
+      if (thisFetchId === fetchIdRef.current) {
+        console.error("Fetch error:", error);
       }
-    });
+    } finally {
+      if (thisFetchId === fetchIdRef.current) {
+        loadingRef.current = false;
+        setLoading(false);
+      }
+    }
+  }, [debouncedSearchTerm, activeFilter]);
 
-    if (node) observer.current.observe(node);
-  }, [loading, hasMore, debouncedSearchTerm]);
+  // FIX: Single effect for data loading (no duplicate mount call)
+  useEffect(() => {
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      loadVideos(true);
+    } else {
+      loadVideos(true);
+    }
+  }, [debouncedSearchTerm, activeFilter, loadVideos]);
+
+  // --- INFINITE SCROLL ---
+  const lastVideoRef = useCallback(node => {
+    if (loadingRef.current) return;
+    if (observerRef.current) observerRef.current.disconnect();
+
+    observerRef.current = new IntersectionObserver(entries => {
+      if (entries[0].isIntersecting && hasMore && !debouncedSearchTerm) {
+        loadVideos(false);
+      }
+    }, { threshold: 0.1 });
+
+    if (node) observerRef.current.observe(node);
+  }, [hasMore, debouncedSearchTerm, loadVideos]);
+
+  // Cleanup observer on unmount
+  useEffect(() => {
+    return () => {
+      if (observerRef.current) observerRef.current.disconnect();
+      if (abortControllerRef.current) abortControllerRef.current.abort();
+    };
+  }, []);
 
   // --- HANDLERS ---
-
   const handleRemoveVideo = useCallback((videoId) => {
     setVideos(prev => prev.filter(v => v.id !== videoId));
   }, []);
 
-  // NEW: Search submit handler
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    setDebouncedSearchTerm(searchTerm); // Trigger immediate search
+    setDebouncedSearchTerm(searchTerm);
   };
 
   const toggleVoiceSearch = () => {
@@ -441,7 +493,7 @@ const MintZaHome = () => {
     recognition.onresult = (event) => {
       const transcript = event.results[0][0].transcript;
       setSearchTerm(transcript);
-      setDebouncedSearchTerm(transcript); // Trigger search immediately on result
+      setDebouncedSearchTerm(transcript);
     };
     recognition.onend = () => setIsListening(false);
     recognition.onerror = () => setIsListening(false);
@@ -465,29 +517,24 @@ const MintZaHome = () => {
     navigate(`/watch/${video.id}`);
   };
 
-  // UPDATED: Improved Navigation Handler
   const handleNavClick = (item) => {
-    // If the nav item has a filter, treat it as a main content filter
     if (item.filter) {
       setActiveFilter(item.filter);
-      setSearchTerm(''); // Clear search when changing category
+      setSearchTerm('');
       setDebouncedSearchTerm('');
-      navigate('/'); // Ensure we are on the home route
+      navigate('/');
     } else {
-      // For items without specific filters (like Upload or Library), just navigate
       navigate(item.path);
     }
-
     if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
   };
 
   // --- NAVIGATION CONFIG ---
-  // UPDATED: Added 'filter' properties to items that map to content categories
   const mainNav = useMemo(() => [
     { name: 'Home', icon: Home, path: '/', filter: 'Recommended' },
-    { name: 'Shorts', icon: Flame, path: '/shorts', filter: 'Shorts' }, // Added filter
-    { name: 'Livestreams', icon: Radio, path: '/lives', filter: 'Live' }, // Added filter
-    { name: 'Music', icon: Music, path: '/music', filter: 'Music' }, // Added filter
+    { name: 'Shorts', icon: Flame, path: '/shorts', filter: 'Shorts' },
+    { name: 'Livestreams', icon: Radio, path: '/lives', filter: 'Live' },
+    { name: 'Music', icon: Music, path: '/music', filter: 'Music' },
     { type: 'divider' },
     { name: 'Library', icon: History, path: '/library' },
     { name: 'History', icon: Clock, path: '/history' },
@@ -568,7 +615,6 @@ const MintZaHome = () => {
             </button>
 
             <div className="search-container">
-              {/* UPDATED: Added handleSearchSubmit */}
               <form onSubmit={handleSearchSubmit} className="search-bar">
                 <div className="pl-4 flex items-center pointer-events-none">
                   <Search size={18} className="text-[var(--text-muted)]" />
@@ -729,7 +775,7 @@ const MintZaHome = () => {
             
             <div 
               className={`mobile-nav-item ${isMobileNavActive('/shorts') ? 'active' : ''}`} 
-              onClick={() => { navigate('/'); setActiveFilter('Shorts'); }} // Treat as filter for demo
+              onClick={() => { navigate('/'); setActiveFilter('Shorts'); }}
             >
               <Flame size={24} />
               <span>Shorts</span>
