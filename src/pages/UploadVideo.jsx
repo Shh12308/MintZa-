@@ -7,7 +7,7 @@ import {
   Upload, X, ArrowLeft, Image as ImageIcon, Loader2, CheckCircle, AlertCircle
 } from "lucide-react";
 
-import BACKEND from "../utils/api";
+import { BACKEND } from "../utils/api";
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem("token");
