@@ -5,6 +5,7 @@ import ShakaVideo from "../components/ShakaVideo";
 import { useNavigate, useParams } from "react-router-dom";
 import { HomeIcon, ArrowLeftIcon, ExclamationTriangleIcon, PlayIcon } from '@heroicons/react/24/solid';
 import { useAuth } from "../context/AuthContext";
+import { BACKEND } from "../utils/api";
 import {
   HeartIcon,
   HandThumbDownIcon,
@@ -14,10 +15,28 @@ import {
   TvIcon,
   ArrowRightIcon
 } from '@heroicons/react/24/solid';
+// --- CONSOLE ERROR SUPPRESSION ---
+(() => {
+    const originalError = console.error;
+    const originalWarn = console.warn;
+    const patterns = ['Load failed', 'DOMException', 'insertSync', 'AbortError', 'NotAllowedError'];
+    
+    const shouldSuppress = (args) => args.some(arg => {
+        if (typeof arg === 'string') return patterns.some(p => arg.includes(p));
+        if (arg instanceof Error || (arg && typeof arg === 'object' && arg.message)) {
+            const str = `${arg.message || ''} ${arg.name || ''}`;
+            return patterns.some(p => str.includes(p));
+        }
+        return false;
+    });
 
-// --- CONSTANTS ---
-// Added a fallback to prevent build-time issues if env var is missing
-const API_BASE = import.meta.env.VITE_BACKEND_URL || "http://localhost:3000";
+    console.error = function(...args) {
+        if (!shouldSuppress(args)) originalError.apply(console, args);
+    };
+    console.warn = function(...args) {
+        if (!shouldSuppress(args)) originalWarn.apply(console, args);
+    };
+})();
 
 /* ----------------------
    Helper Functions
@@ -190,8 +209,8 @@ export default function Watch() {
     const fetchContent = async () => {
       try {
         const [resVideos, resLive] = await Promise.all([
-          fetch(`${API_BASE}/api/videos`, { credentials: "include" }),
-          fetch(`${API_BASE}/api/livestreams/active`, { credentials: "include" })
+          fetch(`${BACKEND}/api/videos`, { credentials: "include" }),
+          fetch(`${BACKEND}/api/livestreams/active`, { credentials: "include" })
         ]);
         const dataVideos = await resVideos.json();
         const dataLive = await resLive.json();
@@ -381,7 +400,7 @@ useEffect(() => {
 
     try {
       const res = await fetch(
-        `${API_BASE}/api/videos/${currentVideo.id}/react`,
+        `${BACKEND}/api/videos/${currentVideo.id}/react`,
         {
           method: "POST",
           headers: getAuthHeaders(),
@@ -410,7 +429,7 @@ useEffect(() => {
 
     try {
       const res = await fetch(
-        `${API_BASE}/api/videos/${currentVideo.id}/react`,
+        `${BACKEND}/api/videos/${currentVideo.id}/react`,
         {
           method: "POST",
           headers: getAuthHeaders(),
@@ -479,7 +498,7 @@ useEffect(() => {
     e.preventDefault();
     if (!newComment.trim()) return;
     try {
-      const res = await fetch(`${API_BASE}/api/videos/${currentVideo.id}/comments`, {
+      const res = await fetch(`${BACKEND}/api/videos/${currentVideo.id}/comments`, {
         method: "POST",
         headers: getAuthHeaders(),
         body: JSON.stringify({ content: newComment }),
