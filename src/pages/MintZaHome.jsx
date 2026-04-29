@@ -40,7 +40,6 @@ const generateMockVideos = (count, startId = 1, category = 'Recommended') => {
 };
 
 // --- SERVICES / API LAYER ---
-// FIX: Each method now accepts an optional AbortSignal so callers can cancel
 const apiService = {
   getVideos: async (page = 1, category = 'Recommended', query = '', signal) => {
     try {
@@ -66,9 +65,9 @@ const apiService = {
       if (!res.ok) throw new Error('API Error');
       return res.json();
     } catch (error) {
-      // FIX: Don't fall back to mock data on intentional aborts
-      if (error.name === 'AbortError') {
-        throw error; // Let the caller handle intentional cancellation
+      // FIX: Check for AbortError specifically to prevent logging intentional cancellations
+      if (error.name === 'AbortError' || (error instanceof DOMException && error.name === 'AbortError')) {
+        throw error; 
       }
       console.warn(`[API Fallback] Backend unavailable for category: ${category}`);
       await new Promise(r => setTimeout(r, 300)); 
@@ -315,7 +314,6 @@ const MintZaHome = () => {
   const [users, setUsers] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
   
-  // FIX: Track page via ref to avoid stale closures
   const pageRef = useRef(1);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
@@ -329,12 +327,14 @@ const MintZaHome = () => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
-  // FIX: Refs for request cancellation and deduplication
+  // Refs for request cancellation and deduplication
   const abortControllerRef = useRef(null);
-  const loadingRef = useRef(false);           // Synchronous guard (no stale closure)
-  const fetchIdRef = useRef(0);               // Tracks the "latest" request
-  const observerRef = useRef(null);           // IntersectionObserver
-  const isInitialMount = useRef(true);        // Prevents double-fetch on mount
+  const loadingRef = useRef(false);           
+  const fetchIdRef = useRef(0);               
+  const observerRef = useRef(null);           
+  const isInitialMount = useRef(true);        
+  // FIX: Track mounted status to prevent state updates on unmounted component
+  const isMounted = useRef(true);
 
   // --- AUTH ---
   useEffect(() => {
@@ -355,10 +355,10 @@ const MintZaHome = () => {
   }, [searchTerm]);
 
   // ─────────────────────────────────────────────────
-  // FIX: Centralised loadVideos with proper cancellation
+  // FIX: Centralised loadVideos with proper cancellation & unmount checks
   // ─────────────────────────────────────────────────
   const loadVideos = useCallback(async (reset = false) => {
-    // Synchronous guard — no stale closure
+    // Synchronous guard
     if (loadingRef.current) return;
     loadingRef.current = true;
     setLoading(true);
@@ -370,7 +370,7 @@ const MintZaHome = () => {
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
-    // Stamp this request so stale responses are discarded
+    // Stamp this request
     const thisFetchId = ++fetchIdRef.current;
 
     if (reset) {
@@ -381,8 +381,8 @@ const MintZaHome = () => {
     }
 
     const currentPage = pageRef.current;
-    const currentSearch = debouncedSearchTerm;    // captured once
-    const currentFilter = activeFilter;           // captured once
+    const currentSearch = debouncedSearchTerm;
+    const currentFilter = activeFilter;
 
     try {
       const isSearch = !!currentSearch;
@@ -393,8 +393,8 @@ const MintZaHome = () => {
           apiService.searchUsers(currentSearch, controller.signal)
         ]);
 
-        // Discard if a newer request superseded us
-        if (thisFetchId !== fetchIdRef.current) return;
+        // Discard if superseded or unmounted
+        if (thisFetchId !== fetchIdRef.current || !isMounted.current) return;
 
         if (videosRes?.data) setVideos(videosRes.data);
         if (usersRes?.users) setUsers(usersRes.users);
@@ -402,8 +402,8 @@ const MintZaHome = () => {
       } else {
         const data = await apiService.getVideos(currentPage, currentFilter, '', controller.signal);
 
-        // Discard if a newer request superseded us
-        if (thisFetchId !== fetchIdRef.current) return;
+        // Discard if superseded or unmounted
+        if (thisFetchId !== fetchIdRef.current || !isMounted.current) return;
 
         if (data?.data?.length > 0) {
           setVideos(prev => reset ? data.data : [...prev, ...data.data]);
@@ -413,22 +413,25 @@ const MintZaHome = () => {
         }
       }
     } catch (error) {
-      // Intentional abort — ignore silently
-      if (error.name === 'AbortError') return;
-
-      // Only log if this is still the latest request
-      if (thisFetchId === fetchIdRef.current) {
+      // FIX: Better AbortError detection
+      if (error.name === 'AbortError' || (error instanceof DOMException && error.name === 'AbortError')) {
+        return; 
+      }
+      
+      // Only log and handle if this is still the active request and component is mounted
+      if (thisFetchId === fetchIdRef.current && isMounted.current) {
         console.error("Fetch error:", error);
       }
     } finally {
-      if (thisFetchId === fetchIdRef.current) {
-        loadingRef.current = false;
+      // FIX: Check isMounted before updating state
+      if (thisFetchId === fetchIdRef.current && isMounted.current) {
         setLoading(false);
       }
+      loadingRef.current = false;
     }
   }, [debouncedSearchTerm, activeFilter]);
 
-  // FIX: Single effect for data loading (no duplicate mount call)
+  // Single effect for data loading
   useEffect(() => {
     if (isInitialMount.current) {
       isInitialMount.current = false;
@@ -452,9 +455,10 @@ const MintZaHome = () => {
     if (node) observerRef.current.observe(node);
   }, [hasMore, debouncedSearchTerm, loadVideos]);
 
-  // Cleanup observer on unmount
+  // Cleanup observer and set unmounted flag
   useEffect(() => {
     return () => {
+      isMounted.current = false;
       if (observerRef.current) observerRef.current.disconnect();
       if (abortControllerRef.current) abortControllerRef.current.abort();
     };
