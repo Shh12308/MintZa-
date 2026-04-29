@@ -8,11 +8,10 @@ import {
   Trophy, Settings, Upload, Star, Users, X,
   Download, EyeOff, Ban, LogOut
 } from 'lucide-react';
+import { BACKEND } from '../utils/api';
 
 import './MintZaHome.css';
 
-// --- CONFIGURATION ---
-const API_BASE_URL = '/api'; 
 
 // --- MOCK DATA (FALLBACK) ---
 const MOCK_USER = {
@@ -56,7 +55,7 @@ const apiService = {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 35000); 
 
-      const res = await fetch(`${API_BASE_URL}/videos?${params.toString()}`, { 
+      const res = await fetch(`${BACKEND}/videos?${params.toString()}`, { 
         signal: controller.signal 
       });
       clearTimeout(timeoutId);
@@ -78,7 +77,7 @@ const apiService = {
 
   searchUsers: async (query) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/search?q=${encodeURIComponent(query)}`);
+      const res = await fetch(`${BACKEND}/search?q=${encodeURIComponent(query)}`);
       if (!res.ok) throw new Error('Search failed');
       return res.json();
     } catch (e) {
@@ -94,7 +93,7 @@ const apiService = {
 
   getCurrentUser: async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/users/me`);
+      const res = await fetch(`${BACKEND}/users/me`);
       if (!res.ok) throw new Error('Not logged in');
       return res.json();
     } catch (e) {
@@ -105,7 +104,7 @@ const apiService = {
 
   hideVideo: async (videoId) => {
     try {
-      await fetch(`${API_BASE_URL}/videos/${videoId}/hide`, { method: 'POST' });
+      await fetch(`${BACKEND}/videos/${videoId}/hide`, { method: 'POST' });
     } catch (e) {
       console.log("UI Action: Video hidden (mock).");
     }
@@ -113,7 +112,7 @@ const apiService = {
   
   blockUser: async (userId) => {
     try {
-      await fetch(`${API_BASE_URL}/users/${userId}/block`, { method: 'POST' });
+      await fetch(`${BACKEND}/users/${userId}/block`, { method: 'POST' });
     } catch (e) {
       console.log("UI Action: User blocked (mock).");
     }
