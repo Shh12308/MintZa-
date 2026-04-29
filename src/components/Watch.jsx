@@ -237,7 +237,7 @@ export default function Watch() {
     
     const fetchVideo = async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/videos/${routeId}`, { credentials: "include" });
+        const res = await fetch(`${BACKEND}/api/videos/${routeId}`, { credentials: "include" });
         if (res.ok) {
           const data = await res.json();
           setCurrentVideo(mapVideo(data.video));
@@ -262,7 +262,7 @@ export default function Watch() {
 
   const fetchComments = async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/videos/${currentVideo.id}/comments`, { credentials: "include" });
+      const res = await fetch(`${BACKEND}/api/videos/${currentVideo.id}/comments`, { credentials: "include" });
       if (res.ok) {
         const data = await res.json();
         const rawComments = Array.isArray(data.comments) ? data.comments : [];
@@ -295,7 +295,7 @@ useEffect(() => {
   const fetchReactionStatus = async () => {
     try {
       const res = await fetch(
-        `${API_BASE}/api/videos/${currentVideo.id}/reaction-status`,
+        `${BACKEND}/api/videos/${currentVideo.id}/reaction-status`,
         {
           credentials: "include",
           headers: getAuthHeaders()
