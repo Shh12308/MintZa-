@@ -88,7 +88,7 @@ const safeFetch = async (url, options = {}) => {
 };
 
 const SignUp = () => {
-    const API_BASE = "https://mintza.xyz";
+    const API_BASE = "https://quick-production-b60d.up.railway.app";
 
     // --- STATE MANAGEMENT ---
     const [step, setStep] = useState("options"); 
