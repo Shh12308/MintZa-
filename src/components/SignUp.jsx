@@ -1,6 +1,31 @@
 import React, { useState, useEffect, useCallback, Component } from 'react';
 import { Turnstile } from "@marsidev/react-turnstile";
 
+// --- CONSOLE ERROR SUPPRESSION (Fixes DOMException / insertSync logs) ---
+(() => {
+    const originalError = console.error;
+    const originalWarn = console.warn;
+    const patterns = ['DOMException', 'insertSync', 'Load failed', 'AbortError', 'NotAllowedError'];
+    
+    const shouldSuppress = (args) => args.some(arg => {
+        // Check string messages
+        if (typeof arg === 'string') return patterns.some(p => arg.includes(p));
+        // Check Error/DOMException objects
+        if (arg instanceof Error || (arg && typeof arg === 'object' && arg.message)) {
+            const str = `${arg.message || ''} ${arg.name || ''}`;
+            return patterns.some(p => str.includes(p));
+        }
+        return false;
+    });
+
+    console.error = function(...args) {
+        if (!shouldSuppress(args)) originalError.apply(console, args);
+    };
+    console.warn = function(...args) {
+        if (!shouldSuppress(args)) originalWarn.apply(console, args);
+    };
+})();
+
 // --- ERROR BOUNDARY TO CATCH RENDER-TIME DOMException ---
 class ErrorBoundary extends Component {
     constructor(props) {
@@ -9,7 +34,6 @@ class ErrorBoundary extends Component {
     }
 
     static getDerivedStateFromError(error) {
-        // Only catch DOMException errors from extensions
         if (error instanceof DOMException || 
             error?.constructor?.name === 'DOMException' ||
             String(error).includes('DOMException') ||
@@ -20,7 +44,6 @@ class ErrorBoundary extends Component {
     }
 
     componentDidCatch(error, errorInfo) {
-        // Silently ignore extension-related DOMExceptions
         if (error instanceof DOMException || 
             error?.constructor?.name === 'DOMException') {
             return;
@@ -52,8 +75,6 @@ const Icons = {
 // --- HELPER: Check if error is from browser extension ---
 const isBrowserExtensionError = (err) => {
     if (!err) return false;
-    
-    // Check various ways DOMException might be identified
     const checks = [
         err instanceof DOMException,
         err?.constructor?.name === 'DOMException',
@@ -61,11 +82,9 @@ const isBrowserExtensionError = (err) => {
         String(err).includes('insertSync'),
         err?.name === 'DOMException',
         err?.message?.includes('insertSync'),
-        // Some extensions throw errors with these messages
         err?.message?.includes('The operation was aborted'),
         err?.message?.includes('request was cancelled'),
     ];
-    
     return checks.some(Boolean);
 };
 
@@ -74,12 +93,10 @@ const safeFetch = async (url, options = {}) => {
     try {
         const response = await fetch(url, {
             ...options,
-            // Add signal to potentially cancel if extension interferes
             signal: AbortSignal.timeout?.(10000) || undefined,
         });
         return response;
     } catch (err) {
-        // If it's an extension error, we still want to throw but mark it
         if (isBrowserExtensionError(err)) {
             err._isExtensionError = true;
         }
@@ -137,7 +154,6 @@ const SignUp = () => {
     // --- HANDLERS ---
     const handleChange = useCallback((e) => {
         setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
-        // Reset retry count on new input
         setCheckRetryCount(0);
     }, []);
 
@@ -222,9 +238,7 @@ const SignUp = () => {
                 setTimeout(() => window.location.href = "/login", 1500);
             }
         } catch (err) {
-            // Ignore extension errors on final submit too
             if (isBrowserExtensionError(err)) return;
-            
             setStatus("❌ " + err.message);
             setIsLoading(false);
         }
@@ -250,11 +264,9 @@ const SignUp = () => {
         setEmailValid(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)); 
     }, [form.email]);
 
-    // --- FIXED EFFECT: Robust Availability Check ---
     useEffect(() => {
         if (step !== "username") return;
         
-        // Reset UI states
         setUsernameStatus("idle");
         setEmailStatus("idle");
         setSuggestions([]);
@@ -274,17 +286,14 @@ const SignUp = () => {
                     email: form.email
                 }).toString();
 
-                // Use AbortController for cleanup
                 const r = await fetch(`${API_BASE}/check-username?${params}`, {
                     signal: abortController.signal
                 });
                 
                 const data = await r.json();
                 
-                // Only update state if component is still mounted and request wasn't aborted
                 if (abortController.signal.aborted) return;
                 
-                // Use functional updates to batch state changes
                 setUsernameStatus(prev => data.usernameAvailable ? "available" : "taken");
                 setEmailStatus(prev => data.emailAvailable ? "available" : "taken");
                 setSuggestions(prev => !data.usernameAvailable 
@@ -292,18 +301,12 @@ const SignUp = () => {
                     : []
                 );
                 
-                // Reset retry count on success
                 setCheckRetryCount(0);
 
             } catch (err) {
-                // Ignore aborted requests (cleanup)
                 if (err.name === 'AbortError') return;
                 
-                // CRITICAL: Check for extension errors FIRST - don't log them
                 if (isBrowserExtensionError(err)) {
-                    console.log("[MintZa] Ignored browser extension interference");
-                    
-                    // Retry automatically if under limit
                     setCheckRetryCount(prev => {
                         if (prev < 2) {
                             setTimeout(() => checkAvailability(), 500);
@@ -314,7 +317,6 @@ const SignUp = () => {
                     return;
                 }
 
-                // Only log and show UI errors for REAL errors
                 console.error("[MintZa] Availability check failed:", err.message);
 
                 if (err.message?.includes("Server Unreachable") || 
@@ -337,12 +339,11 @@ const SignUp = () => {
         };
     }, [form.username, form.email, step, API_BASE]);
 
-    // --- Global error handler for uncaught extension errors ---
     useEffect(() => {
         const handleError = (event) => {
             if (isBrowserExtensionError(event.error)) {
                 event.preventDefault();
-                return true; // Prevent default error handling
+                return true; 
             }
         };
 
