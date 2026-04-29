@@ -56,8 +56,9 @@ const SignUp = () => {
     const [rayId, setRayId] = useState("");
     const [captchaToken, setCaptchaToken] = useState(null);
 
+    // Added 'age' to state to track user age locally
     const [form, setForm] = useState({
-        email: "", password: "", day: "", month: "", year: "", username: "", profilePic: null,
+        email: "", password: "", day: "", month: "", year: "", username: "", profilePic: null, age: null,
     });
 
     const [passwordStrength, setPasswordStrength] = useState(0);
@@ -87,23 +88,34 @@ const SignUp = () => {
     const handleCredentialsSubmit = useCallback((e) => {
         e.preventDefault();
         setStatus("");
-        const day = parseInt(form.day), month = parseInt(form.month), year = parseInt(form.year);
+        const day = parseInt(form.day);
+        const month = parseInt(form.month);
+        const year = parseInt(form.year);
+        
         if (!day || !month || !year) return setStatus("Enter your birthday.");
+        
         const birthDate = new Date(year, month - 1, day);
         const today = new Date();
+        
+        // Calculate Age
         let age = today.getFullYear() - birthDate.getFullYear();
         const m = today.getMonth() - birthDate.getMonth();
         if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+        
         if (isNaN(age) || age < 1) return setStatus("Invalid date.");
         if (!emailValid) return setStatus("Invalid email.");
         if (passwordStrength < 3) return setStatus("Password is too weak.");
         if (!captchaToken) {
-    console.warn("Captcha missing (possibly blocked)");
-    return setStatus("Please complete the security check or disable blockers.");
-}
+            console.warn("Captcha missing (possibly blocked)");
+            return setStatus("Please complete the security check or disable blockers.");
+        }
         
+        // Update form with calculated age so we can use it later
+        setForm(prev => ({ ...prev, age }));
+
         setRayId(Math.random().toString(36).substring(2, 15));
         setStep("checking");
+        
         setTimeout(() => setStep("username"), 2500);
     }, [form, emailValid, passwordStrength, captchaToken]);
 
@@ -111,9 +123,11 @@ const SignUp = () => {
         setForm(prev => ({ ...prev, username: name }));
         setUsernameStatus("available");
         setSuggestions([]);
+        setIsCheckingAvailability(false); // Explicitly stop loading
     }, []);
 
     const handleUsernameNext = useCallback(() => {
+        // Only allow proceeding if username is confirmed available
         if (usernameStatus !== "available") return;
         setStatus("");
         setStep("profile");
@@ -123,25 +137,39 @@ const SignUp = () => {
         e.preventDefault();
         setStatus("Creating account...");
         setIsLoading(true);
+        
         const formData = new FormData();
         formData.append("username", form.username);
         formData.append("email", form.email);
         formData.append("password", form.password);
+        // Send DOB to PostgreSQL
         formData.append("dob", `${form.year}-${form.month.toString().padStart(2,'0')}-${form.day.toString().padStart(2,'0')}`);
         formData.append("captchaToken", captchaToken);
+        
         if (form.profilePic) formData.append("profilePic", form.profilePic);
+        
         try {
             const res = await fetch(`${API_BASE}/signup`, { method: "POST", body: formData });
             const data = await res.json();
+            
             if (!res.ok) throw new Error(data.error || "Signup failed");
+            
             if (data.token) {
                 localStorage.setItem('mintza_token', data.token);
                 localStorage.setItem('mintza_user', JSON.stringify(data.user));
             }
+            
             setStatus("✅ Account created!");
-            setTimeout(() => window.location.href = data.user?.is_kid ? "/kids" : "/home", 1000);
+            
+            // Redirect Logic: Check locally calculated age or backend flag
+            // We prioritize the local age calculation for the immediate redirect logic 
+            // to ensure the "12 and below" rule is enforced on the frontend routing.
+            const isUserKid = form.age !== null && form.age <= 12;
+            const redirectUrl = isUserKid ? "/kids" : "/home";
+            
+            setTimeout(() => window.location.href = redirectUrl, 1000);
         } catch (err) {
-            if (err instanceof DOMException) return; // Ignore extension errors
+            if (err instanceof DOMException) return; 
             setStatus("❌ " + err.message);
             setIsLoading(false);
         }
@@ -164,7 +192,8 @@ const SignUp = () => {
 
     // --- SIMPLIFIED, BULLETPROOF AVAILABILITY CHECK ---
     useEffect(() => {
-        if (step !== "username" || !form.username || !form.email) {
+        // Don't check if we are not on the username step, or fields are empty, or we just selected a suggestion
+        if (step !== "username" || !form.username || !form.email || usernameStatus === "available") {
             setIsCheckingAvailability(false);
             return;
         }
@@ -190,14 +219,10 @@ const SignUp = () => {
                     form.username + "_official"
                 ]);
             } catch (err) {
-                // 1. Ignore AbortError (user typed again, or timeout)
                 if (err.name === 'AbortError') return;
-                // 2. Ignore ANY DOMException (browser extension / grammarly interference)
                 if (err instanceof DOMException) return;
-                // 3. Real network errors (server down, no internet)
                 console.warn("Network error checking username:", err.message);
             } finally {
-                // GUARANTEED to run. Fixes the "stuck on checking" bug.
                 setIsCheckingAvailability(false);
                 clearTimeout(timeoutId);
             }
@@ -210,7 +235,7 @@ const SignUp = () => {
             clearTimeout(timeoutId);
             controller.abort();
         };
-    }, [form.username, form.email, step, API_BASE]);
+    }, [form.username, form.email, step, usernameStatus, API_BASE]);
 
     const renderBack = (targetStep) => (
         <button onClick={() => { setStep(targetStep); setStatus(""); }} className="text-xs text-gray-500 mb-6 hover:text-white transition-colors flex items-center gap-1">
@@ -227,7 +252,6 @@ const SignUp = () => {
                 <div className="absolute bottom-[-20%] right-[-10%] w-[600px] h-[600px] bg-blue-600 rounded-full blur-[120px] mix-blend-screen"></div>
             </div>
 
-            {/* SINGLE CARD - NO MODALS */}
             <div className="w-full max-w-[400px] bg-[#121212] border border-white/8 rounded-2xl shadow-2xl relative z-20 p-8 mx-4 min-h-[500px] flex flex-col justify-center">
                 
                 {step === "checking" && (
@@ -319,10 +343,10 @@ const SignUp = () => {
 
                             <div className="pt-6 flex justify-center">
                                 <SafeTurnstile
-    onSuccess={setCaptchaToken}
-    onExpire={() => setCaptchaToken(null)}
-    onError={() => setCaptchaToken(null)}
-/>
+                                    onSuccess={setCaptchaToken}
+                                    onExpire={() => setCaptchaToken(null)}
+                                    onError={() => setCaptchaToken(null)}
+                                />
                             </div>
 
                             <button type="submit" disabled={!captchaToken} className={`${btnPrimary} disabled:opacity-50 disabled:cursor-not-allowed`}>
