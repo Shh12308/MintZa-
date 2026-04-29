@@ -23,19 +23,22 @@ const MOCK_USER = {
   data: { id: 'u_mock', username: 'Demo User', avatar: 'https://ui-avatars.com/api/?name=Demo+User&background=0D8ABC&color=fff' }
 };
 
-const generateMockVideos = (count, startId = 1) => {
+const generateMockVideos = (count, startId = 1, category = 'Recommended') => {
   const categories = ['Gaming', 'Music', 'Tech', 'Vlog', 'News'];
+  // If a specific category is requested, bias the mock data towards it
+  const selectedCategory = categories.includes(category) ? category : 'General';
+  
   return Array.from({ length: count }).map((_, i) => ({
     id: `mock_${startId + i}`,
-    title: `Fallback Video: Backend Disconnected (Part ${startId + i})`,
+    title: `${category === 'Recommended' ? 'Trending' : category} Video: Backend Disconnected (Part ${startId + i})`,
     username: `Mock User ${startId + i}`,
     userId: `u_${startId + i}`,
     avatar: `https://ui-avatars.com/api/?name=User+${startId + i}&background=random`,
-    thumbnail_url: `https://picsum.photos/seed/${startId + i}/640/360.jpg`,
+    thumbnail_url: `https://picsum.photos/seed/${startId + i}${category}/640/360.jpg`,
     views: `${Math.floor(Math.random() * 100) + 1}K`,
     duration: `${Math.floor(Math.random() * 10) + 2}:${Math.floor(Math.random() * 50) + 10}`,
     created_at: new Date(Date.now() - Math.random() * 10000000000).toISOString(),
-    is_live: Math.random() > 0.9
+    is_live: category === 'Live' ? true : Math.random() > 0.9
   }));
 };
 
@@ -61,12 +64,10 @@ const apiService = {
       if (!res.ok) throw new Error('API Error');
       return res.json();
     } catch (error) {
-      console.warn(`[API Fallback] Backend unavailable for videos. Using mock data. (${error.message})`);
+      console.warn(`[API Fallback] Backend unavailable. Using mock data for category: ${category}`);
       // FALLBACK: Return Mock Data
-      // Simulate pagination delay
       await new Promise(r => setTimeout(r, 500)); 
-      const mockData = generateMockVideos(10, (page - 1) * 10);
-      // If searching, filter mock data
+      const mockData = generateMockVideos(10, (page - 1) * 10, category);
       const filtered = query 
         ? mockData.filter(v => v.title.toLowerCase().includes(query.toLowerCase())) 
         : mockData;
@@ -194,10 +195,9 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
         else if (action === 'block') await apiService.blockUser(video.userId);
       } catch (error) {
         console.error("Action failed:", error);
-        // Error is handled inside service with fallback, no alert needed
       }
     } else if (action === 'download') {
-       window.open(video.thumbnail_url, '_blank'); // Fallback to thumb if no dl url
+       window.open(video.thumbnail_url, '_blank'); 
     }
   };
 
@@ -303,7 +303,7 @@ const UserCardItem = ({ user, onClick }) => (
 // --- MAIN COMPONENT ---
 const MintZaHome = () => {
   const navigate = useNavigate();
-  const location = useLocation(); // Used for Nav Active State
+  const location = useLocation();
 
   // --- STATE ---
   const [videos, setVideos] = useState([]);
@@ -331,7 +331,7 @@ const MintZaHome = () => {
     const initAuth = async () => {
       const userData = await apiService.getCurrentUser();
       if (userData?.data) setCurrentUser(userData.data);
-      else setCurrentUser(MOCK_USER.data); // Fallback
+      else setCurrentUser(MOCK_USER.data);
     };
     initAuth();
     loadVideos(true); 
@@ -413,6 +413,12 @@ const MintZaHome = () => {
     setVideos(prev => prev.filter(v => v.id !== videoId));
   }, []);
 
+  // NEW: Search submit handler
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    setDebouncedSearchTerm(searchTerm); // Trigger immediate search
+  };
+
   const toggleVoiceSearch = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
@@ -436,6 +442,7 @@ const MintZaHome = () => {
     recognition.onresult = (event) => {
       const transcript = event.results[0][0].transcript;
       setSearchTerm(transcript);
+      setDebouncedSearchTerm(transcript); // Trigger search immediately on result
     };
     recognition.onend = () => setIsListening(false);
     recognition.onerror = () => setIsListening(false);
@@ -447,32 +454,43 @@ const MintZaHome = () => {
     setActiveFilter(cat);
     setSearchTerm(''); 
     setDebouncedSearchTerm('');
-    // If category is clicked, navigate to home but set filter
     navigate('/');
   };
 
   const handleClearSearch = () => {
     setSearchTerm('');
+    setDebouncedSearchTerm('');
   };
 
   const handleVideoClick = (video) => {
     navigate(`/watch/${video.id}`);
   };
 
+  // UPDATED: Improved Navigation Handler
   const handleNavClick = (item) => {
-    if (item.filter) setActiveFilter(item.filter);
-    navigate(item.path);
+    // If the nav item has a filter, treat it as a main content filter
+    if (item.filter) {
+      setActiveFilter(item.filter);
+      setSearchTerm(''); // Clear search when changing category
+      setDebouncedSearchTerm('');
+      navigate('/'); // Ensure we are on the home route
+    } else {
+      // For items without specific filters (like Upload or Library), just navigate
+      navigate(item.path);
+    }
+
     if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
   };
 
   // --- NAVIGATION CONFIG ---
+  // UPDATED: Added 'filter' properties to items that map to content categories
   const mainNav = useMemo(() => [
     { name: 'Home', icon: Home, path: '/', filter: 'Recommended' },
-    { name: 'Shorts', icon: Flame, path: '/shorts' },
-    { name: 'Livestreams', icon: Radio, path: '/lives' },
-    { name: 'Music', icon: Music, path: '/music' },
+    { name: 'Shorts', icon: Flame, path: '/shorts', filter: 'Shorts' }, // Added filter
+    { name: 'Livestreams', icon: Radio, path: '/lives', filter: 'Live' }, // Added filter
+    { name: 'Music', icon: Music, path: '/music', filter: 'Music' }, // Added filter
     { type: 'divider' },
-    { name: 'Library', icon: History, path: '/library' }, // Added label
+    { name: 'Library', icon: History, path: '/library' },
     { name: 'History', icon: Clock, path: '/history' },
   ], []);
 
@@ -480,7 +498,6 @@ const MintZaHome = () => {
     'All', 'Recommended', 'Gaming', 'Music', 'Live', 'News', 'Sports', 'Podcasts', 'Education', 'Tech', 'Shopping'
   ], []);
 
-  // Helper to check active state for Mobile Nav
   const isMobileNavActive = (path, filter) => {
     if (location.pathname === path) return true;
     if (filter && activeFilter === filter && location.pathname === '/') return true;
@@ -552,7 +569,8 @@ const MintZaHome = () => {
             </button>
 
             <div className="search-container">
-              <form onSubmit={(e) => { e.preventDefault(); }} className="search-bar">
+              {/* UPDATED: Added handleSearchSubmit */}
+              <form onSubmit={handleSearchSubmit} className="search-bar">
                 <div className="pl-4 flex items-center pointer-events-none">
                   <Search size={18} className="text-[var(--text-muted)]" />
                 </div>
@@ -700,7 +718,6 @@ const MintZaHome = () => {
           <div className="h-20 sm:h-0"></div>
         </div>
 
-        {/* --- FIXED MOBILE BOTTOM NAV --- */}
         <nav className="mobile-nav">
           <div className="mobile-nav-inner">
             <div 
@@ -713,7 +730,7 @@ const MintZaHome = () => {
             
             <div 
               className={`mobile-nav-item ${isMobileNavActive('/shorts') ? 'active' : ''}`} 
-              onClick={() => navigate('/shorts')}
+              onClick={() => { navigate('/'); setActiveFilter('Shorts'); }} // Treat as filter for demo
             >
               <Flame size={24} />
               <span>Shorts</span>
