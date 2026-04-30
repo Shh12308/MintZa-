@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { 
   Radio, Users, Video, MoreHorizontal, Home, MessageSquare, Bell, 
-  Search, Menu, X, ChevronLeft, Settings, History 
+  Search, Menu, X, ChevronLeft, Settings, History, User // FIXED: Added User to imports
 } from 'lucide-react';
 import { BACKEND } from '../utils/api';
 
