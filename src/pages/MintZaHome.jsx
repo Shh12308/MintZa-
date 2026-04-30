@@ -297,7 +297,6 @@ const MintZaHome = () => {
         }
       }
     } catch (error) {
-      // FIX: STRICT SILENCE for ALL DOMExceptions
       if (error instanceof DOMException) {
         return; 
       }
@@ -371,6 +370,25 @@ const MintZaHome = () => {
     recognition.start();
   };
 
+  // --- SAFE NAVIGATION HELPER ---
+  // Wraps navigate to prevent DOMException from race conditions
+  const safeNavigate = useCallback((path) => {
+    if (location.pathname === path && !location.search && !location.hash) {
+      // Already there, no need to navigate
+      return;
+    }
+
+    window.requestAnimationFrame(() => {
+      try {
+        navigate(path);
+      } catch (err) {
+        // Silently ignore DOMExceptions caused by rapid history changes
+        if (err instanceof DOMException) return;
+        console.error("Navigation error:", err);
+      }
+    });
+  }, [navigate, location]);
+
   // Tab/Category Click Handler
   const handleFilterClick = (cat) => {
     setActiveFilter(cat);
@@ -378,17 +396,9 @@ const MintZaHome = () => {
     setDebouncedSearchTerm('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
-    // FIX: Defer navigation to avoid DOMException race conditions
+    // Use safeNavigate
     if (location.pathname !== '/') {
-      setTimeout(() => {
-        try {
-          navigate('/');
-        } catch (e) {
-          // Silence any remaining navigation errors
-          if (e instanceof DOMException) return;
-          console.error(e);
-        }
-      }, 0);
+      safeNavigate('/');
     }
   };
 
@@ -397,7 +407,7 @@ const MintZaHome = () => {
     // Close mobile sidebar if open
     if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
 
-    const targetPath = item.path || '/'; // Default to home if not specified (filters)
+    const targetPath = item.path || '/'; 
 
     // Update State for filters
     if (item.filter) {
@@ -407,16 +417,9 @@ const MintZaHome = () => {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    // FIX: Defer navigation to avoid DOMException race conditions
+    // Use safeNavigate
     if (location.pathname !== targetPath) {
-      setTimeout(() => {
-        try {
-          navigate(targetPath);
-        } catch (e) {
-          if (e instanceof DOMException) return;
-          console.error(e);
-        }
-      }, 0);
+      safeNavigate(targetPath);
     }
   };
 
@@ -494,15 +497,15 @@ const MintZaHome = () => {
             </div>
           </div>
           <div className="header-right">
-            <button className="icon-btn" aria-label="Notifications" onClick={() => navigate('/notifications')}>
+            <button className="icon-btn" aria-label="Notifications" onClick={() => safeNavigate('/notifications')}>
               <Bell size={20} /><span className="notification-count">3</span>
             </button>
             {currentUser ? (
-              <button onClick={() => navigate('/profile')} className="user-avatar" title="My Profile" aria-label="My Profile">
+              <button onClick={() => safeNavigate('/profile')} className="user-avatar" title="My Profile" aria-label="My Profile">
                 <img src={currentUser.avatar} alt="Profile" />
               </button>
             ) : (
-              <button onClick={() => navigate('/login')} className="icon-btn"><User size={20} /></button>
+              <button onClick={() => safeNavigate('/login')} className="icon-btn"><User size={20} /></button>
             )}
           </div>
         </header>
@@ -524,13 +527,13 @@ const MintZaHome = () => {
             <div className="mb-6 user-results-section">
               <h3 className="user-results-title"><Users size={16} className="text-[var(--accent-color)]" /> Matching Accounts</h3>
               <div className="user-results-list">
-                {users.map(user => <UserCardItem key={user.id} user={user} onClick={(id) => navigate(`/viewprofile/${id}`)} />)}
+                {users.map(user => <UserCardItem key={user.id} user={user} onClick={(id) => safeNavigate(`/viewprofile/${id}`)} />)}
               </div>
             </div>
           )}
 
           {!debouncedSearchTerm && !loading && activeFilter === 'Recommended' && videos.length > 0 && (
-            <div className="promoted-banner" onClick={() => navigate('/premium')}>
+            <div className="promoted-banner" onClick={() => safeNavigate('/premium')}>
               <div className="promoted-banner-bg"></div>
               <div className="promoted-banner-content">
                 <div className="promoted-badge"><Star size={10} fill="white" /> Sponsored</div>
@@ -553,7 +556,7 @@ const MintZaHome = () => {
                 if (videos.length === index + 1) {
                   return (
                     <div ref={lastVideoRef} key={video.id} style={{ width: '100%' }}>
-                      <VideoCardItem video={video} onClick={handleVideoClick => navigate(`/watch/${handleVideoClick.id}`)} onUserClick={(id) => navigate(`/viewprofile/${id}`)} onRemoveVideo={handleRemoveVideo} />
+                      <VideoCardItem video={video} onClick={handleVideoClick => safeNavigate(`/watch/${handleVideoClick.id}`)} onUserClick={(id) => safeNavigate(`/viewprofile/${id}`)} onRemoveVideo={handleRemoveVideo} />
                     </div>
                   );
                 }
@@ -561,8 +564,8 @@ const MintZaHome = () => {
                   <VideoCardItem
                     key={video.id}
                     video={video}
-                    onClick={(v) => navigate(`/watch/${v.id}`)}
-                    onUserClick={(id) => navigate(`/viewprofile/${id}`)}
+                    onClick={(v) => safeNavigate(`/watch/${v.id}`)}
+                    onUserClick={(id) => safeNavigate(`/viewprofile/${id}`)}
                     onRemoveVideo={handleRemoveVideo}
                   />
                 );
@@ -575,17 +578,17 @@ const MintZaHome = () => {
 
         <nav className="mobile-nav">
           <div className="mobile-nav-inner">
-            <div className={`mobile-nav-item ${isMobileNavActive('Recommended') ? 'active' : ''}`} onClick={() => { navigate('/'); setActiveFilter('Recommended'); }}>
+            <div className={`mobile-nav-item ${isMobileNavActive('Recommended') ? 'active' : ''}`} onClick={() => { safeNavigate('/'); setActiveFilter('Recommended'); }}>
               <Home size={24} /><span>Home</span>
             </div>
-            <div className={`mobile-nav-item ${isMobileNavActive('Shorts') ? 'active' : ''}`} onClick={() => { navigate('/'); setActiveFilter('Shorts'); }}>
+            <div className={`mobile-nav-item ${isMobileNavActive('Shorts') ? 'active' : ''}`} onClick={() => { safeNavigate('/'); setActiveFilter('Shorts'); }}>
               <Flame size={24} /><span>Shorts</span>
             </div>
-            <div className="mobile-nav-item mobile-nav-item-upload" onClick={() => navigate('/upload')}>
+            <div className="mobile-nav-item mobile-nav-item-upload" onClick={() => safeNavigate('/upload')}>
               <div className="upload-btn-floater"><Upload size={24} /></div>
               <span className="upload-label">Upload</span>
             </div>
-            <div className={`mobile-nav-item ${isMobileNavActive('Profile') ? 'active' : ''}`} onClick={() => navigate('/profile')}>
+            <div className={`mobile-nav-item ${isMobileNavActive('Profile') ? 'active' : ''}`} onClick={() => safeNavigate('/profile')}>
               <Users size={24} /><span>Profile</span>
             </div>
           </div>
