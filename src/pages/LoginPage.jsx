@@ -132,7 +132,7 @@ export default function LoginPage() {
     setStatus("🔐 Verifying credentials...");
 
     try {
-      const res = await fetch(`${API_BASE}/login`, {
+      const res = await fetch(`${API_BASE}/api/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -183,7 +183,7 @@ export default function LoginPage() {
      OAUTH
   ======================= */
   const oauth = (p) => {
-    window.location.href = `${API_BASE}/auth/${p}?device_id=${getDeviceId()}`;
+    window.location.href = `${API_BASE}/api/auth/${p}?device_id=${getDeviceId()}`;
   };
 
   /* =======================
