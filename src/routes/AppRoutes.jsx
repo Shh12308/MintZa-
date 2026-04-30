@@ -2,6 +2,7 @@ import { Routes, Route } from "react-router-dom";
 
 // Pages
 import Home from "../pages/MintZaHome";
+import Library from ../pages/Library";
 import StartStream from "../pages/StartStream";
 import Notifications from "../pages/NotificationsPage";
 import ForgotPassword from "../components/ForgotPassword";
@@ -46,6 +47,7 @@ function AppRoutes() {
       <Route path="/start" element={<StartStream />} />
       <Route path="/uploadm" element={<MusicUploadPage />} />
       <Route path="/signup" element={<SignUp />} />
+      <Route path="/library" element={<Library />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/kids" element={<KidsBrowse />} />
       <Route path="/admin" element={<AdminDashboard />} />
@@ -53,7 +55,7 @@ function AppRoutes() {
       <Route path="/dashboard" element={<CreatorDashboard />} />
       <Route path="/lives" element={<Livestreams />} />
       <Route path="/coin" element={<ShopPage />} />
-      <Route path="/notification" element={<Notifications />} />
+      <Route path="/notifications" element={<Notifications />} />
       <Route path="/uploadv" element={<VideoUploadPage />} />
       <Route path="/chat" element={<ChatModule />} />
       <Route path="/createproduct" element={<CreateProduct />} />
