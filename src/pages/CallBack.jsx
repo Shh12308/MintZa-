@@ -1,18 +1,15 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-
+import { BACKEND } from "../utils/api";
 export default function Callback() {
   const navigate = useNavigate();
-
-  // 🔗 BACKEND BASE URL
-  const API_BASE = "https://your-backend-domain.com";
 
   useEffect(() => {
   const run = async () => {
     try {
       const token = localStorage.getItem("token");
 
-      const res = await fetch(`${API_BASE}/api/user/access`, {
+      const res = await fetch(`${BACKEND}/api/user/access`, {
         method: "GET",
         credentials: "include",
         headers: token
