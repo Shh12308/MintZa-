@@ -44,19 +44,23 @@ const apiService = {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-      if (signal) signal.addEventListener('abort', () => controller.abort());
+      let abortListener;
+      if (signal) {
+        abortListener = () => controller.abort();
+        signal.addEventListener('abort', abortListener);
+      }
 
       const res = await fetch(`${BACKEND}/videos?${params.toString()}`, { signal: controller.signal });
+      
       clearTimeout(timeoutId);
+      if (signal && abortListener) signal.removeEventListener('abort', abortListener);
 
       if (!res.ok) throw new Error('API Error');
       return res.json();
     } catch (error) {
-      // FIX: Silence ANY DOMException (AbortError, Network cancellation, etc.) to prevent console spam
       if (error instanceof DOMException) {
         return { data: [] };
       }
-      // Only log real errors (TypeErrors like "Failed to fetch" for actual connection loss)
       console.error("API Error fetching videos:", error);
       return { data: [] };
     }
@@ -294,7 +298,6 @@ const MintZaHome = () => {
       }
     } catch (error) {
       // FIX: STRICT SILENCE for ALL DOMExceptions
-      // This covers AbortError, Network errors, and Router race conditions
       if (error instanceof DOMException) {
         return; 
       }
@@ -373,37 +376,48 @@ const MintZaHome = () => {
     setActiveFilter(cat);
     setSearchTerm(''); 
     setDebouncedSearchTerm('');
-    try {
-      navigate('/');
-    } catch (e) {
-      // FIX: Silence Router DOMExceptions
-      if (e instanceof DOMException) return;
-      console.error(e);
-    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    // FIX: Defer navigation to avoid DOMException race conditions
+    if (location.pathname !== '/') {
+      setTimeout(() => {
+        try {
+          navigate('/');
+        } catch (e) {
+          // Silence any remaining navigation errors
+          if (e instanceof DOMException) return;
+          console.error(e);
+        }
+      }, 0);
+    }
   };
 
   // Navigation Click Handler (Sidebar + Mobile)
   const handleNavClick = (item) => {
+    // Close mobile sidebar if open
+    if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
+
+    const targetPath = item.path || '/'; // Default to home if not specified (filters)
+
+    // Update State for filters
     if (item.filter) {
       setActiveFilter(item.filter);
       setSearchTerm('');
       setDebouncedSearchTerm('');
-      try {
-        navigate('/');
-      } catch (e) {
-        if (e instanceof DOMException) return;
-        console.error(e);
-      }
-    } else {
-      try {
-        navigate(item.path);
-      } catch (e) {
-        if (e instanceof DOMException) return;
-        console.error(e);
-      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
+
+    // FIX: Defer navigation to avoid DOMException race conditions
+    if (location.pathname !== targetPath) {
+      setTimeout(() => {
+        try {
+          navigate(targetPath);
+        } catch (e) {
+          if (e instanceof DOMException) return;
+          console.error(e);
+        }
+      }, 0);
+    }
   };
 
   // --- CONFIG ---
