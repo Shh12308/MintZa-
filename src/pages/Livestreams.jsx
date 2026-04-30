@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Radio, Users, Video, MoreHorizontal, User } from 'lucide-react';
+import { Link, useLocation } from "react-router-dom";
+import { 
+  Radio, Users, Video, MoreHorizontal, Home, MessageSquare, Bell, 
+  Search, Menu, X, ChevronLeft, Settings, History 
+} from 'lucide-react';
 import { BACKEND } from '../utils/api';
 
 // --- SKELETON LOADER COMPONENT ---
@@ -76,35 +79,32 @@ const StreamCard = ({ stream }) => {
 
 export default function Livestreams() {
   const [streams, setStreams] = useState([]);
-  const [userRole, setUserRole] = useState(null); // Fetching from DB
+  const [userRole, setUserRole] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-
-  // Define which roles are allowed to start a stream
+  
+  // Sidebar State
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  
   const allowedRoles = ["creator", "musician", "admin"];
 
-  // --- FETCH USER ROLE FROM DATABASE ---
+  // --- DATA FETCHING ---
   const fetchUserRole = async () => {
     try {
-      // Call your backend to get current user details
       const res = await fetch(`${BACKEND}/users/me`);
-      
       if (res.ok) {
         const data = await res.json();
-        // Adjust path based on your API response structure (e.g. data.data.role or data.role)
         const role = data.data?.role || data.role;
         setUserRole(role);
       } else {
-        // User is likely not logged in or session expired
         setUserRole(null);
       }
     } catch (err) {
-      console.error("Auth check failed:", err);
       setUserRole(null);
     }
   };
 
-  // --- FETCH STREAMS ---
   const loadStreams = async () => {
     try {
       const res = await fetch(`${BACKEND}/api/livestreams`);
@@ -113,11 +113,8 @@ export default function Livestreams() {
       setStreams(data.streams || []);
       setError(null);
     } catch (err) {
-      console.error("Stream Fetch Error:", err);
-      // Ignore DOMExceptions (Tab switching)
-      if (err instanceof DOMException) {
-        return; 
-      }
+      // Silently ignore Tab Switch Aborts (iOS Safari)
+      if (err instanceof DOMException) return; 
       setError(err.message);
     } finally {
       setLoading(false);
@@ -125,118 +122,220 @@ export default function Livestreams() {
   };
 
   useEffect(() => {
-    // 1. Check user role from Database
     fetchUserRole();
-    
-    // 2. Load streams
     loadStreams();
-
-    // Polling interval
     const interval = setInterval(loadStreams, 30000);
     return () => clearInterval(interval);
   }, []);
 
-  // Determine if user can go live
   const canGoLive = userRole && allowedRoles.includes(userRole);
+  const canCollapseSidebar = () => window.innerWidth > 768;
 
-  // Static categories
-  const categories = [
-    "All", "Just Chatting", "Gaming", "Music", "Sports", "IRL", "Tech"
+  // Navigation Links Configuration
+  const mainNav = [
+    { name: 'Home', icon: Home, path: '/' },
+    { name: 'Livestreams', icon: Radio, path: '/lives' },
+    { name: 'Shorts', icon: Video, path: '/shorts' },
+    { name: 'Messages', icon: MessageSquare, path: '/messages' },
+    { type: 'divider' },
+    { name: 'Notifications', icon: Bell, path: '/notifications' },
+    { name: 'Library', icon: History, path: '/library' },
   ];
+
+  const categories = ["All", "Just Chatting", "Gaming", "Music", "Sports", "IRL", "Tech"];
   const [activeCategory, setActiveCategory] = useState("All");
 
   return (
-    <div className="bg-[#0e0e10] min-h-screen text-[#efeff1] font-sans">
+    <div className="bg-[#0e0e10] min-h-screen text-[#efeff1] font-sans flex">
       
-      {/* STICKY HEADER */}
-      <div className="border-b border-[#1f1f23] bg-[#0e0e10] sticky top-0 z-50">
-        <div className="max-w-[1600px] mx-auto px-4 md:px-6 py-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          
-          {/* Logo / Title */}
-          <div className="flex items-center gap-4">
-            <h1 className="text-xl md:text-2xl font-bold tracking-tight flex items-center gap-2">
+      {/* SIDEBAR OVERLAY (Mobile) */}
+      <div 
+        className={`fixed inset-0 bg-black/50 z-50 transition-opacity md:hidden ${isMobileSidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`} 
+        onClick={() => setIsMobileSidebarOpen(false)}
+      ></div>
+
+      {/* SIDEBAR */}
+      <aside 
+        className={`
+          fixed md:sticky top-0 h-screen bg-[#0e0e10] border-r border-[#1f1f23] z-50 transition-all duration-300
+          ${isSidebarCollapsed ? 'w-[70px]' : 'w-[240px]'} 
+          ${isMobileSidebarOpen ? 'left-0' : '-left-[240px]'} md:left-0
+          flex flex-col
+        `}
+      >
+        {/* Logo Header */}
+        <div className="p-4 h-16 flex items-center justify-between border-b border-[#1f1f23]">
+          {!isSidebarCollapsed && (
+            <div className="flex items-center gap-2 overflow-hidden whitespace-nowrap">
               <Radio className="text-[#9146FF]" size={24} fill="#9146FF" />
-              Browse Streamers
-            </h1>
+              <span className="font-bold text-xl tracking-tight">MintZa</span>
+            </div>
+          )}
+          {isSidebarCollapsed && <Radio className="text-[#9146FF] mx-auto" size={24} fill="#9146FF" />}
+          
+          <button 
+            onClick={() => {
+               if(window.innerWidth < 768) setIsMobileSidebarOpen(false);
+               else setIsSidebarCollapsed(!isSidebarCollapsed);
+            }}
+            className="hidden md:block text-[#adadb8] hover:text-white p-1 rounded hover:bg-[#26262c]"
+          >
+            <ChevronLeft size={20} className={isSidebarCollapsed ? "rotate-180" : ""} />
+          </button>
+        </div>
+
+        {/* Navigation List */}
+        <div className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+          {mainNav.map((item, idx) => {
+            if (item.type === 'divider') return (
+              <div key={idx} className="my-2 border-t border-[#1f1f23] mx-1"></div>
+            );
+            const isActive = window.location.pathname === item.path;
+            return (
+              <Link
+                key={item.name}
+                to={item.path}
+                onClick={() => window.innerWidth < 768 && setIsMobileSidebarOpen(false)}
+                className={`
+                  flex items-center gap-4 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors
+                  ${isActive ? 'bg-[#26262c] text-[#9146FF]' : 'text-[#adadb8] hover:bg-[#1f1f23] hover:text-white'}
+                `}
+              >
+                <item.icon size={22} />
+                {!isSidebarCollapsed && <span>{item.name}</span>}
+              </Link>
+            );
+          })}
+        </div>
+
+        {/* Sidebar Footer */}
+        <div className="p-3 border-t border-[#1f1f23]">
+          <Link 
+            to="/settings" 
+            className={`
+              flex items-center gap-4 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors
+              ${isSidebarCollapsed ? 'justify-center' : ''}
+              text-[#adadb8] hover:bg-[#1f1f23] hover:text-white
+            `}
+          >
+            <Settings size={22} />
+            {!isSidebarCollapsed && <span>Settings</span>}
+          </Link>
+        </div>
+      </aside>
+
+      {/* MAIN CONTENT AREA */}
+      <main className="flex-1 flex flex-col min-w-0">
+        
+        {/* TOP HEADER (Search & User) */}
+        <header className="h-16 bg-[#0e0e10] border-b border-[#1f1f23] flex items-center justify-between px-4 md:px-6 sticky top-0 z-30">
+          <div className="flex items-center gap-4">
+            <button 
+              onClick={() => setIsMobileSidebarOpen(true)} 
+              className="md:hidden text-[#efeff1] p-1"
+            >
+              <Menu size={24} />
+            </button>
+            <div className="relative w-full max-w-md hidden md:block">
+              <input
+                type="text"
+                placeholder="Search"
+                className="w-full bg-[#18181b] text-[#efeff1] border border-transparent focus:border-[#9146FF] rounded-full px-4 py-1.5 text-sm focus:outline-none transition-all placeholder-[#adadb8]"
+              />
+              <Search size={16} className="absolute right-3 top-2 text-[#adadb8]" />
+            </div>
           </div>
 
-          {/* CONDITIONAL BUTTON: Only show if role matches DB */}
-          <div className="flex items-center gap-3">
-            {canGoLive ? (
-              <Link
-                to="/start-stream"
-                className="bg-[#9146FF] hover:bg-[#772ce8] text-white font-bold px-4 py-2 rounded-md transition-colors flex items-center gap-2 shadow-[0_0_10px_rgba(145,70,255,0.3)]"
-              >
-                <Video size={18} />
-                Go Live
-              </Link>
-            ) : userRole ? (
-              // User is logged in but not a creator
-              <span className="text-[#adadb8] text-xs italic hidden sm:block">
-                Creator required to stream
-              </span>
+          <div className="flex items-center gap-2 md:gap-4">
+             {/* Go Live Button if Authorized */}
+             {canGoLive && (
+                <Link
+                  to="/start-stream"
+                  className="hidden sm:flex items-center gap-2 bg-[#9146FF] hover:bg-[#772ce8] text-white font-bold px-3 py-1.5 rounded text-sm transition-colors"
+                >
+                  <Video size={16} /> Go Live
+                </Link>
+              )}
+            <Link to="/notifications" className="relative p-2 rounded-full hover:bg-[#26262c] text-[#efeff1]">
+              <Bell size={20} />
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border-2 border-[#0e0e10]"></span>
+            </Link>
+            <Link to="/profile" className="w-8 h-8 rounded-full bg-[#26262c] overflow-hidden border border-[#1f1f23]">
+              <img 
+                src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" 
+                alt="Profile" 
+                className="w-full h-full"
+              />
+            </Link>
+          </div>
+        </header>
+
+        {/* CATEGORY HEADER (Sticky) */}
+        <div className="border-b border-[#1f1f23] bg-[#0e0e10] sticky top-16 z-20">
+          <div className="px-4 md:px-6 overflow-x-auto hide-scrollbar">
+            <div className="flex gap-3 py-3">
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => setActiveCategory(cat)}
+                  className={`px-3 py-1.5 font-semibold text-xs md:text-sm whitespace-nowrap border-b-2 transition-colors ${
+                    activeCategory === cat
+                      ? "text-[#9146FF] border-[#9146FF]"
+                      : "text-[#adadb8] border-transparent hover:text-[#efeff1]"
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* STREAM GRID CONTENT */}
+        <div className="flex-1 px-4 md:px-6 py-6 overflow-y-auto">
+          {error && (
+            <div className="bg-[#1f1f23] border border-red-900 text-red-500 p-4 rounded-lg text-center mb-6">
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-8">
+            {loading ? (
+              Array.from({ length: 8 }).map((_, i) => <StreamCardSkeleton key={i} />)
+            ) : streams.length === 0 ? (
+              <div className="col-span-full flex flex-col items-center justify-center py-20 text-[#adadb8]">
+                <Radio size={48} className="mb-4 opacity-50" />
+                <p className="text-lg font-semibold">No one is live right now.</p>
+                <p className="text-sm mt-2">
+                  {canGoLive ? "You can start your own stream!" : "Log in to get started."}
+                </p>
+              </div>
             ) : (
-              // User is not logged in
-              <Link
-                to="/login"
-                className="text-[#adadb8] hover:text-white text-sm font-semibold flex items-center gap-1"
-              >
-                <User size={16} />
-                Login
-              </Link>
+              streams.map((stream) => <StreamCard key={stream.id} stream={stream} />)
             )}
           </div>
         </div>
 
-        {/* CATEGORY BAR */}
-        <div className="max-w-[1600px] mx-auto px-4 md:px-6 overflow-x-auto pb-0 hide-scrollbar">
-          <div className="flex gap-3 border-b border-[#1f1f23]">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setActiveCategory(cat)}
-                className={`px-3 py-3 font-semibold text-sm whitespace-nowrap border-b-2 transition-colors ${
-                  activeCategory === cat
-                    ? "text-[#9146FF] border-[#9146FF]"
-                    : "text-[#adadb8] border-transparent hover:text-[#efeff1]"
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+        {/* MOBILE NAV BAR */}
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-[#0e0e10] border-t border-[#1f1f23] flex justify-around py-3 z-40 text-[10px]">
+          <Link to="/" className="flex flex-col items-center gap-1 text-[#adadb8]">
+            <Home size={24} /> <span>Home</span>
+          </Link>
+          <Link to="/lives" className="flex flex-col items-center gap-1 text-[#9146FF]">
+            <Radio size={24} /> <span>Live</span>
+          </Link>
+          <Link to="/shorts" className="flex flex-col items-center gap-1 text-[#adadb8]">
+            <Video size={24} /> <span>Shorts</span>
+          </Link>
+          <Link to="/profile" className="flex flex-col items-center gap-1 text-[#adadb8]">
+             <div className="w-6 h-6 rounded-full bg-[#26262c] flex items-center justify-center">
+                <User size={14} />
+             </div> 
+             <span>Profile</span>
+          </Link>
+        </nav>
 
-      {/* CONTENT */}
-      <div className="max-w-[1600px] mx-auto px-4 md:px-6 py-6">
-        
-        {error && (
-          <div className="bg-[#1f1f23] border border-red-900 text-red-500 p-4 rounded-lg text-center mb-6">
-            {error}
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-x-6 gap-y-8">
-          {loading ? (
-            Array.from({ length: 8 }).map((_, i) => (
-              <StreamCardSkeleton key={i} />
-            ))
-          ) : streams.length === 0 ? (
-            <div className="col-span-full flex flex-col items-center justify-center py-20 text-[#adadb8]">
-              <Radio size={48} className="mb-4 opacity-50" />
-              <p className="text-lg font-semibold">No one is live right now.</p>
-              <p className="text-sm mt-2">
-                {canGoLive ? "You can start your own stream!" : "Log in to get started."}
-              </p>
-            </div>
-          ) : (
-            streams.map((stream) => (
-              <StreamCard key={stream.id} stream={stream} />
-            ))
-          )}
-        </div>
-      </div>
+      </main>
     </div>
   );
 }
