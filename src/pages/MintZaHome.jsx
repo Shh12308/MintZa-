@@ -9,7 +9,6 @@ import {
   Download, EyeOff, Ban, LogOut
 } from 'lucide-react';
 import { BACKEND } from '../utils/api';
-
 import './MintZaHome.css';
 
 // --- UTILS ---
@@ -242,6 +241,10 @@ const MintZaHome = () => {
   const abortControllerRef = useRef(null);
   const observer = useRef();
   const isMounted = useRef(true);
+  
+  // FIX 1: Use a ref for loading status to break the dependency cycle
+  const isLoadingRef = useRef(false);
+  const navigationRafRef = useRef(null);
 
   // --- AUTH ---
   useEffect(() => {
@@ -261,7 +264,9 @@ const MintZaHome = () => {
 
   // --- CORE DATA LOADING ---
   const loadVideos = useCallback(async (reset = false) => {
-    if (loading) return;
+    // FIX 1: Check ref instead of state to prevent cyclic dependency issues
+    if (isLoadingRef.current) return;
+    
     if (reset) {
       setPage(1);
       setVideos([]);
@@ -269,6 +274,7 @@ const MintZaHome = () => {
       setHasMore(true);
     }
 
+    isLoadingRef.current = true;
     setLoading(true);
 
     // Abort previous request
@@ -305,14 +311,18 @@ const MintZaHome = () => {
         console.error("Fetch error:", error);
       }
     } finally {
-      if (isMounted.current) setLoading(false);
+      if (isMounted.current) {
+        isLoadingRef.current = false;
+        setLoading(false);
+      }
     }
-  }, [page, debouncedSearchTerm, activeFilter, loading]);
+    // FIX 1: Removed 'loading' from dependencies. Added 'isLoadingRef' implies reading ref, not triggering change.
+  }, [page, debouncedSearchTerm, activeFilter]);
 
   // Effect to trigger data load when filters change
   useEffect(() => {
     loadVideos(true);
-  }, [debouncedSearchTerm, activeFilter]);
+  }, [debouncedSearchTerm, activeFilter, loadVideos]);
 
   // --- INFINITE SCROLL ---
   const lastVideoRef = useCallback(node => {
@@ -331,6 +341,7 @@ const MintZaHome = () => {
       isMounted.current = false;
       if (abortControllerRef.current) abortControllerRef.current.abort();
       if (observer.current) observer.current.disconnect();
+      if (navigationRafRef.current) cancelAnimationFrame(navigationRafRef.current);
     };
   }, []);
 
@@ -371,14 +382,18 @@ const MintZaHome = () => {
   };
 
   // --- SAFE NAVIGATION HELPER ---
-  // Wraps navigate to prevent DOMException from race conditions
   const safeNavigate = useCallback((path) => {
+    // FIX 2: Improved navigation logic to prevent race conditions
     if (location.pathname === path && !location.search && !location.hash) {
-      // Already there, no need to navigate
       return;
     }
 
-    window.requestAnimationFrame(() => {
+    // Cancel any pending navigation animation frame to prevent stacking
+    if (navigationRafRef.current) {
+      cancelAnimationFrame(navigationRafRef.current);
+    }
+
+    navigationRafRef.current = window.requestAnimationFrame(() => {
       try {
         navigate(path);
       } catch (err) {
