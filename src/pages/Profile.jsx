@@ -40,23 +40,22 @@ import {
 // IMPORT THE NEW COMPONENT
 import EditProfile from "../components/EditProfile"; 
 
-const API = import.meta.env.VITE_BACKEND_URL;
+const API = import.meta.env.VITE_BACKEND_URL || "";
 
 const STORY_REACTIONS = ["❤️", "😂", "😮", "🔥", "👏"];
 
 export default function ProfilePage() {
-
   const { username } = useParams();
   const navigate = useNavigate();
   const userContext = useContext(UserContext) || {};
 
-const {
-  currentUser,
-  accounts,
-  switchAccount,
-  addAccount,
-  logout
-} = userContext;
+  const {
+    currentUser,
+    accounts,
+    switchAccount,
+    addAccount,
+    logout
+  } = userContext;
 
   // Profile states
   const [profile, setProfile] = useState(null);
@@ -108,6 +107,7 @@ const {
     async function loadProfile() {
       try {
         const res = await fetch(`${API}/api/users/${username}`);
+        if (!res.ok) throw new Error("Failed to fetch profile");
         const data = await res.json();
 
         setProfile(data.user);
@@ -180,15 +180,24 @@ const {
 
   // Functions
   const handleFollow = async () => {
+    if (!currentUser) {
+      // Redirect to login if not logged in
+      navigate('/login');
+      return;
+    }
+
     try {
       const method = isFollowing ? "DELETE" : "POST";
-      await fetch(`${API}/api/users/${username}/follow`, { method });
-      setIsFollowing(!isFollowing);
+      const res = await fetch(`${API}/api/users/${username}/follow`, { method });
       
-      if (isFollowing) {
-        setFollowers(prev => prev.filter(f => f.id !== currentUser.id));
-      } else {
-        setFollowers(prev => [...prev, currentUser]);
+      if (res.ok) {
+        setIsFollowing(!isFollowing);
+        
+        if (isFollowing) {
+          setFollowers(prev => prev.filter(f => f.id !== currentUser.id));
+        } else {
+          setFollowers(prev => [...prev, currentUser]);
+        }
       }
     } catch (error) {
       console.error("Error following/unfollowing:", error);
@@ -215,6 +224,7 @@ const {
 
   // Upload Profile Picture
   const uploadProfilePic = async (file) => {
+    if (!file) return;
     setUploadingProfilePic(true);
     try {
       const formData = new FormData();
@@ -238,6 +248,7 @@ const {
 
   // Upload Cover Photo
   const uploadCoverPhoto = async (file) => {
+    if (!file) return;
     setUploadingCoverPhoto(true);
     try {
       const formData = new FormData();
@@ -269,13 +280,15 @@ const {
           phone,
           password,
           newPassword,
-          private: accountPrivate,
+          isPrivate: accountPrivate, // Renamed from 'private' to avoid strict mode issues
           twoFactorEnabled
         })
       });
       
       if (res.ok) {
         setShowAccountSettings(false);
+      } else {
+        console.error("Failed to update settings");
       }
     } catch (error) {
       console.error("Error updating account settings:", error);
@@ -288,8 +301,12 @@ const {
   };
 
   const reactToStory = async (emoji) => {
+    if (!currentUser) return;
+
     try {
       const story = stories[currentStoryIndex];
+      if (!story) return;
+
       await fetch(`${API}/api/stories/${story.id}/react`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -336,7 +353,12 @@ const {
   };
 
   const copyProfileLink = () => {
-    navigator.clipboard.writeText(`${window.location.origin}/${username}`);
+    try {
+      navigator.clipboard.writeText(`${window.location.origin}/${username}`);
+      // Optional: Add toast notification here
+    } catch (error) {
+      console.error("Failed to copy link", error);
+    }
   };
 
   const getContentForTab = () => {
@@ -382,8 +404,11 @@ const {
 
   const renderContentItem = (item, index) => {
     const isRepost = activeTab === "reposts";
-    const originalVideo = isRepost ? item.originalVideo : item;
+    // Added fallback safety check for originalVideo
+    const originalVideo = isRepost ? (item.originalVideo || item) : item;
     
+    if (!originalVideo) return null;
+
     return (
       <div key={item.id} className="relative group">
         <div 
@@ -461,6 +486,24 @@ const {
 
   return (
     <div className="min-h-screen bg-black text-white">
+      {/* FIXED: Added hidden file inputs to support the button clicks */}
+      <input
+        type="file"
+        ref={profilePicRef}
+        onChange={(e) => uploadProfilePic(e.target.files[0])}
+        className="hidden"
+        id="profile-upload"
+        accept="image/*"
+      />
+      <input
+        type="file"
+        ref={coverPhotoRef}
+        onChange={(e) => uploadCoverPhoto(e.target.files[0])}
+        className="hidden"
+        id="cover-upload"
+        accept="image/*"
+      />
+
       {/* Sidebar */}
       <div className={`fixed top-0 right-0 h-full w-80 bg-gray-900 z-40 transform transition-transform duration-300 ${sidebarOpen ? "translate-x-0" : "translate-x-full"}`}>
         <div className="p-6 border-b border-gray-800 flex justify-between items-center">
@@ -477,7 +520,10 @@ const {
               Profile Settings
             </h3>
             <button
-              onClick={() => setShowEditProfile(true)}
+              onClick={() => {
+                setShowEditProfile(true);
+                setSidebarOpen(false);
+              }}
               className="w-full bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded flex items-center justify-center gap-2"
             >
               <Edit className="w-4 h-4" />
@@ -508,6 +554,7 @@ const {
               {profile.isContentCreator || profile.isMusician ? (
                 <Link
                   to="/dashboard"
+                  onClick={() => setSidebarOpen(false)} // Close sidebar on navigation
                   className="w-full bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded flex items-center justify-center gap-2 block text-center"
                 >
                   <TrendingUp className="w-4 h-4" />
@@ -516,6 +563,7 @@ const {
               ) : (
                 <Link
                   to="/verify"
+                  onClick={() => setSidebarOpen(false)} // Close sidebar on navigation
                   className="w-full bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded flex items-center justify-center gap-2 block text-center"
                 >
                   <Award className="w-4 h-4" />
@@ -565,7 +613,7 @@ const {
                 <Settings className="w-5 h-5" />
               </button>
             )}
-            <div className="w-8 h-8 rounded-full bg-gray-700 overflow-hidden">
+            <div className="w-8 h-8 rounded-full bg-gray-700 overflow-hidden cursor-pointer" onClick={() => navigate('/profile')}>
               <img 
                 src={currentUser?.profilePicture || "/default-avatar.png"} 
                 alt={currentUser?.displayName}
@@ -586,9 +634,8 @@ const {
         {isOwner && (
           <button
             onClick={() => {
-              setShowEditProfile(true);
-              // Small timeout to allow the modal to open before focusing (optional)
-              setTimeout(() => document.getElementById('cover-upload')?.click(), 100);
+              // Small timeout to allow any modal states to settle (optional)
+              setTimeout(() => document.getElementById('cover-upload')?.click(), 50);
             }}
             className="absolute bottom-4 right-4 bg-black bg-opacity-50 hover:bg-opacity-70 text-white p-2 rounded-full"
             title="Edit Cover Photo"
@@ -805,7 +852,7 @@ const {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 pb-3 border-b-2 transition-colors ${
+                className={`flex items-center gap-2 pb-3 border-b-2 transition-colors whitespace-nowrap ${
                   activeTab === tab.id 
                     ? "border-white text-white" 
                     : "border-transparent text-gray-400 hover:text-white"
@@ -867,7 +914,7 @@ const {
           
           <div className="flex-1 relative">
             <img
-              src={stories[currentStoryIndex].media}
+              src={stories[currentStoryIndex].media || stories[currentStoryIndex].thumbnail}
               alt="Story"
               className="w-full h-full object-contain"
             />
