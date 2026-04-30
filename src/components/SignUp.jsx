@@ -227,7 +227,7 @@ const SignUp = () => {
 
         // ── Route based on backend age_group OR local state ──
         const group = data.user?.age_group || ageGroup;
-        const redirectUrl = group === "kid" ? "/kids" : "/home";
+        const redirectUrl = group === "kid" ? "/callback" : "/callback";
 
         setTimeout(() => (window.location.href = redirectUrl), 1000);
       } catch (err) {
