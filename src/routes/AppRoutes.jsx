@@ -2,7 +2,7 @@ import { Routes, Route } from "react-router-dom";
 
 // Pages
 import Home from "../pages/MintZaHome";
-import Library from ../pages/Library";
+import Library from "../pages/Library";
 import StartStream from "../pages/StartStream";
 import Notifications from "../pages/NotificationsPage";
 import ForgotPassword from "../components/ForgotPassword";
