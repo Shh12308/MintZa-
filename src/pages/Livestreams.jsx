@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Radio, Users, Video, MoreHorizontal } from 'lucide-react';
+import { Radio, Users, Video, MoreHorizontal, User } from 'lucide-react';
 import { BACKEND } from '../utils/api';
 
 // --- SKELETON LOADER COMPONENT ---
@@ -76,38 +76,48 @@ const StreamCard = ({ stream }) => {
 
 export default function Livestreams() {
   const [streams, setStreams] = useState([]);
-  const [userRole, setUserRole] = useState(null);
+  const [userRole, setUserRole] = useState(null); // Fetching from DB
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  // Define which roles are allowed to start a stream
   const allowedRoles = ["creator", "musician", "admin"];
 
-  // --- ROBUST DATA FETCHING ---
+  // --- FETCH USER ROLE FROM DATABASE ---
+  const fetchUserRole = async () => {
+    try {
+      // Call your backend to get current user details
+      const res = await fetch(`${BACKEND}/users/me`);
+      
+      if (res.ok) {
+        const data = await res.json();
+        // Adjust path based on your API response structure (e.g. data.data.role or data.role)
+        const role = data.data?.role || data.role;
+        setUserRole(role);
+      } else {
+        // User is likely not logged in or session expired
+        setUserRole(null);
+      }
+    } catch (err) {
+      console.error("Auth check failed:", err);
+      setUserRole(null);
+    }
+  };
+
+  // --- FETCH STREAMS ---
   const loadStreams = async () => {
     try {
-      // Connects to your Backend
       const res = await fetch(`${BACKEND}/api/livestreams`);
-      
       if (!res.ok) throw new Error("Failed to fetch streams");
-      
       const data = await res.json();
       setStreams(data.streams || []);
-      
-      // Clear error if successful
       setError(null);
-      
     } catch (err) {
       console.error("Stream Fetch Error:", err);
-
-      // FIX: Handle iOS Safari DOMExceptions (Tab Switching/Backgrounding)
-      // Safari throws DOMException when fetch is aborted due to tab hiding. 
-      // We should ignore this to prevent the app from crashing/showing errors.
+      // Ignore DOMExceptions (Tab switching)
       if (err instanceof DOMException) {
-        console.warn("Fetch aborted by browser (likely tab switch). Ignoring.");
         return; 
       }
-
-      // Set error only if it's a real network/API failure
       setError(err.message);
     } finally {
       setLoading(false);
@@ -115,10 +125,10 @@ export default function Livestreams() {
   };
 
   useEffect(() => {
-    // Check role from local storage
-    const storedRole = localStorage.getItem("role");
-    setUserRole(storedRole);
+    // 1. Check user role from Database
+    fetchUserRole();
     
+    // 2. Load streams
     loadStreams();
 
     // Polling interval
@@ -126,7 +136,10 @@ export default function Livestreams() {
     return () => clearInterval(interval);
   }, []);
 
-  // Static categories for the header (Visual only)
+  // Determine if user can go live
+  const canGoLive = userRole && allowedRoles.includes(userRole);
+
+  // Static categories
   const categories = [
     "All", "Just Chatting", "Gaming", "Music", "Sports", "IRL", "Tech"
   ];
@@ -138,6 +151,8 @@ export default function Livestreams() {
       {/* STICKY HEADER */}
       <div className="border-b border-[#1f1f23] bg-[#0e0e10] sticky top-0 z-50">
         <div className="max-w-[1600px] mx-auto px-4 md:px-6 py-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          
+          {/* Logo / Title */}
           <div className="flex items-center gap-4">
             <h1 className="text-xl md:text-2xl font-bold tracking-tight flex items-center gap-2">
               <Radio className="text-[#9146FF]" size={24} fill="#9146FF" />
@@ -145,17 +160,35 @@ export default function Livestreams() {
             </h1>
           </div>
 
-          {allowedRoles.includes(userRole) && (
-            <Link
-              to="/start-stream"
-              className="bg-[#9146FF] hover:bg-[#772ce8] text-white font-bold px-4 py-2 rounded-md transition-colors flex items-center gap-2 shadow-[0_0_10px_rgba(145,70,255,0.3)]"
-            >
-              <Video size={18} />
-              Go Live
-            </Link>
-          )}
+          {/* CONDITIONAL BUTTON: Only show if role matches DB */}
+          <div className="flex items-center gap-3">
+            {canGoLive ? (
+              <Link
+                to="/start-stream"
+                className="bg-[#9146FF] hover:bg-[#772ce8] text-white font-bold px-4 py-2 rounded-md transition-colors flex items-center gap-2 shadow-[0_0_10px_rgba(145,70,255,0.3)]"
+              >
+                <Video size={18} />
+                Go Live
+              </Link>
+            ) : userRole ? (
+              // User is logged in but not a creator
+              <span className="text-[#adadb8] text-xs italic hidden sm:block">
+                Creator required to stream
+              </span>
+            ) : (
+              // User is not logged in
+              <Link
+                to="/login"
+                className="text-[#adadb8] hover:text-white text-sm font-semibold flex items-center gap-1"
+              >
+                <User size={16} />
+                Login
+              </Link>
+            )}
+          </div>
         </div>
 
+        {/* CATEGORY BAR */}
         <div className="max-w-[1600px] mx-auto px-4 md:px-6 overflow-x-auto pb-0 hide-scrollbar">
           <div className="flex gap-3 border-b border-[#1f1f23]">
             {categories.map((cat) => (
@@ -193,7 +226,9 @@ export default function Livestreams() {
             <div className="col-span-full flex flex-col items-center justify-center py-20 text-[#adadb8]">
               <Radio size={48} className="mb-4 opacity-50" />
               <p className="text-lg font-semibold">No one is live right now.</p>
-              <p className="text-sm mt-2">Why not start your own stream?</p>
+              <p className="text-sm mt-2">
+                {canGoLive ? "You can start your own stream!" : "Log in to get started."}
+              </p>
             </div>
           ) : (
             streams.map((stream) => (
