@@ -2,10 +2,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Turnstile } from "@marsidev/react-turnstile";
 
 const SafeTurnstile = ({ onSuccess, onExpire, onError }) => {
-    const [mounted, setMounted] = React.useState(false);
+    const [mounted, setMounted] = useState(false); // Fixed: using imported useState
 
-    React.useEffect(() => {
-        // Delay mount to avoid DOM race conditions
+    useEffect(() => { // Fixed: using imported useEffect
         const t = setTimeout(() => setMounted(true), 100);
         return () => clearTimeout(t);
     }, []);
@@ -27,7 +26,6 @@ const SafeTurnstile = ({ onSuccess, onExpire, onError }) => {
             />
         );
     } catch (e) {
-        // Ignore extension / DOM injection crashes
         if (e instanceof DOMException) {
             console.warn("Turnstile blocked by browser/extension");
             return null;
@@ -45,8 +43,19 @@ const Icons = {
     ),
     Check: () => (
         <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={4}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+    ),
+    KidShield: () => (
+        <svg className="w-5 h-5 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
     )
 };
+
+// Helper to convert file to Base64 for JSON payload
+const fileToBase64 = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = error => reject(error);
+});
 
 const SignUp = () => {
     const API_BASE = "https://quick-production-b60d.up.railway.app";
@@ -55,10 +64,10 @@ const SignUp = () => {
     const [status, setStatus] = useState("");
     const [rayId, setRayId] = useState("");
     const [captchaToken, setCaptchaToken] = useState(null);
+    const [ageGroup, setAgeGroup] = useState(null); // "adult" (13+) or "kid" (12 & below)
 
-    // Added 'age' to state to track user age locally
     const [form, setForm] = useState({
-        email: "", password: "", day: "", month: "", year: "", username: "", profilePic: null, age: null,
+        email: "", password: "", day: "", month: "", year: "", username: "", profilePic: null,
     });
 
     const [passwordStrength, setPasswordStrength] = useState(0);
@@ -97,7 +106,7 @@ const SignUp = () => {
         const birthDate = new Date(year, month - 1, day);
         const today = new Date();
         
-        // Calculate Age
+        // Calculate Age accurately
         let age = today.getFullYear() - birthDate.getFullYear();
         const m = today.getMonth() - birthDate.getMonth();
         if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
@@ -110,8 +119,8 @@ const SignUp = () => {
             return setStatus("Please complete the security check or disable blockers.");
         }
         
-        // Update form with calculated age so we can use it later
-        setForm(prev => ({ ...prev, age }));
+        // Set Age Group state for UX routing
+        setAgeGroup(age <= 12 ? "kid" : "adult");
 
         setRayId(Math.random().toString(36).substring(2, 15));
         setStep("checking");
@@ -123,11 +132,10 @@ const SignUp = () => {
         setForm(prev => ({ ...prev, username: name }));
         setUsernameStatus("available");
         setSuggestions([]);
-        setIsCheckingAvailability(false); // Explicitly stop loading
+        setIsCheckingAvailability(false);
     }, []);
 
     const handleUsernameNext = useCallback(() => {
-        // Only allow proceeding if username is confirmed available
         if (usernameStatus !== "available") return;
         setStatus("");
         setStep("profile");
@@ -138,18 +146,26 @@ const SignUp = () => {
         setStatus("Creating account...");
         setIsLoading(true);
         
-        const formData = new FormData();
-        formData.append("username", form.username);
-        formData.append("email", form.email);
-        formData.append("password", form.password);
-        // Send DOB to PostgreSQL
-        formData.append("dob", `${form.year}-${form.month.toString().padStart(2,'0')}-${form.day.toString().padStart(2,'0')}`);
-        formData.append("captchaToken", captchaToken);
-        
-        if (form.profilePic) formData.append("profilePic", form.profilePic);
-        
         try {
-            const res = await fetch(`${API_BASE}/signup`, { method: "POST", body: formData });
+            let profilePicBase64 = null;
+            if (form.profilePic) {
+                profilePicBase64 = await fileToBase64(form.profilePic);
+            }
+
+            // Aligned with the backend /api/auth/register endpoint
+            const res = await fetch(`${API_BASE}/api/auth/register`, { 
+                method: "POST", 
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    username: form.username,
+                    email: form.email,
+                    password: form.password,
+                    dob: `${form.year}-${form.month.toString().padStart(2,'0')}-${form.day.toString().padStart(2,'0')}`,
+                    captchaToken,
+                    profile_url: profilePicBase64 // Send base64 string to backend
+                })
+            });
+            
             const data = await res.json();
             
             if (!res.ok) throw new Error(data.error || "Signup failed");
@@ -161,11 +177,8 @@ const SignUp = () => {
             
             setStatus("✅ Account created!");
             
-            // Redirect Logic: Check locally calculated age or backend flag
-            // We prioritize the local age calculation for the immediate redirect logic 
-            // to ensure the "12 and below" rule is enforced on the frontend routing.
-            const isUserKid = form.age !== null && form.age <= 12;
-            const redirectUrl = isUserKid ? "/kids" : "/home";
+            // Route based on the calculated ageGroup state
+            const redirectUrl = ageGroup === "kid" ? "/kids" : "/home";
             
             setTimeout(() => window.location.href = redirectUrl, 1000);
         } catch (err) {
@@ -173,9 +186,9 @@ const SignUp = () => {
             setStatus("❌ " + err.message);
             setIsLoading(false);
         }
-    }, [form, captchaToken, API_BASE]);
+    }, [form, captchaToken, ageGroup, API_BASE]);
 
-    const oauthLogin = useCallback((provider) => window.location.href = `${API_BASE}/auth/${provider}`, [API_BASE]);
+    const oauthLogin = useCallback((provider) => window.location.href = `${API_BASE}/api/auth/${provider}`, [API_BASE]);
 
     useEffect(() => {
         const pwd = form.password;
@@ -190,9 +203,7 @@ const SignUp = () => {
 
     useEffect(() => { setEmailValid(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)); }, [form.email]);
 
-    // --- SIMPLIFIED, BULLETPROOF AVAILABILITY CHECK ---
     useEffect(() => {
-        // Don't check if we are not on the username step, or fields are empty, or we just selected a suggestion
         if (step !== "username" || !form.username || !form.email || usernameStatus === "available") {
             setIsCheckingAvailability(false);
             return;
@@ -204,12 +215,13 @@ const SignUp = () => {
         setIsCheckingAvailability(true);
 
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 8000); // 8s timeout
+        const timeoutId = setTimeout(() => controller.abort(), 8000);
 
         const doCheck = async () => {
             try {
+                // Aligned with backend endpoint (Assuming you add /api/check-username to backend)
                 const params = new URLSearchParams({ username: form.username, email: form.email }).toString();
-                const res = await fetch(`${API_BASE}/check-username?${params}`, { signal: controller.signal });
+                const res = await fetch(`${API_BASE}/api/check-username?${params}`, { signal: controller.signal });
                 const data = await res.json();
                 
                 setUsernameStatus(data.usernameAvailable ? "available" : "taken");
@@ -372,7 +384,10 @@ const SignUp = () => {
                                 name="username" 
                                 placeholder="Username" 
                                 value={form.username} 
-                                onChange={handleChange} 
+                                onChange={(e) => {
+                                    handleChange(e);
+                                    if (usernameStatus === "available") setUsernameStatus("idle"); // Reset status on type
+                                }} 
                                 autoComplete="off" 
                                 autoCorrect="off" 
                                 spellCheck="false"
@@ -426,9 +441,23 @@ const SignUp = () => {
                 {step === "profile" && (
                     <div className="animate-slide-up">
                         {renderBack("username")}
-                        <h3 className="text-xl font-bold mb-1 text-center">Profile Photo</h3>
-                        <p className="text-gray-400 text-center text-xs mb-6">Optional but recommended.</p>
                         
+                        {/* Age Bifurcation UX */}
+                        {ageGroup === "kid" ? (
+                            <div className="mb-6 p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg flex items-center gap-3">
+                                <Icons.KidShield />
+                                <div>
+                                    <h3 className="text-sm font-bold text-blue-400">Kids Mode</h3>
+                                    <p className="text-xs text-gray-400">Your account will be set up with enhanced privacy protections for users under 13.</p>
+                                </div>
+                            </div>
+                        ) : (
+                            <>
+                                <h3 className="text-xl font-bold mb-1 text-center">Profile Photo</h3>
+                                <p className="text-gray-400 text-center text-xs mb-6">Optional but recommended.</p>
+                            </>
+                        )}
+
                         {status && <div className="text-center text-red-400 text-xs mb-4 bg-red-500/10 p-2 rounded">{status}</div>}
 
                         <form onSubmit={handleFinalSubmit} className="space-y-6">
@@ -453,7 +482,7 @@ const SignUp = () => {
                             >
                                 {isLoading ? (
                                     <span className="animate-spin h-4 w-4 border-2 border-black border-t-transparent rounded-full"></span>
-                                ) : "Complete Sign Up"}
+                                ) : ageGroup === "kid" ? "Create Kids Account" : "Complete Sign Up"}
                             </button>
                         </form>
                     </div>
