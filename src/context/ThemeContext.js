@@ -8,16 +8,16 @@ export const ThemeContext = createContext();
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState("dark");
 
-  const applyTheme = (themeId) => {
-    const root = document.documentElement;
+const applyTheme = (themeId) => {
+  const root = document.documentElement;
 
-    const selectedTheme = themes.find(t => t.id === themeId);
-    if (!selectedTheme) return;
+  if (themeId === "system") {
+    root.removeAttribute("data-theme");
+    return;
+  }
 
-    root.style.setProperty("--bg", selectedTheme.preview.bg);
-    root.style.setProperty("--accent", selectedTheme.preview.accent);
-    root.style.setProperty("--text", selectedTheme.preview.text);
-  };
+  root.setAttribute("data-theme", themeId);
+};
 
   // Load saved theme
   useEffect(() => {
