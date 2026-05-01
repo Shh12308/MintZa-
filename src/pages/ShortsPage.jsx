@@ -3,8 +3,7 @@ import axios from "axios";
 import {  
   Heart, MessageCircle, Share2, Music, X, Send, 
   Smile, UserPlus, Play, Pause, Volume2, VolumeX, 
-  MoreVertical, ChevronLeft, Loader2
- Video
+  MoreVertical, ChevronLeft, Loader2, Video
 } from "lucide-react";
 
 
