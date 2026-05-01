@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import axios from "axios";
 import { 
-  Heart, MessageCircle, Share2, Music, X, Send, 
+  Heart, MessageCircle, Share2, Video, Music, X, Send, 
   Smile, UserPlus, Play, Pause, Volume2, VolumeX, 
   MoreVertical, ChevronLeft, Loader2
 } from "lucide-react";
