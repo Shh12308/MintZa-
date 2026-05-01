@@ -30,7 +30,9 @@ const LibraryCard = ({ item, type }) => {
   
   // Select Icon based on type
   const TypeIcon = type === 'music' ? Music : (isShort ? Flame : PlayCircle);
-
+const activeTabData = tabs.find(t => t.id === activeTab)
+const ActiveIcon = activeTabData?.icon
+  
   return (
     <div className="group flex flex-col gap-3">
       {/* Thumbnail */}
@@ -295,27 +297,19 @@ export default function Library() {
             </div>
           )}
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-6 gap-y-8">
-            {loading ? (
-              Array.from({ length: 10 }).map((_, i) => <LibraryCardSkeleton key={i} />)
-            ) : data.length === 0 ? (
-              <div className="col-span-full flex flex-col items-center justify-center py-20 text-[#adadb8]">
-                <div className={`w-16 h-16 rounded-full bg-[#18181b] flex items-center justify-center mb-4`}>
-                   {tabs.find(t => t.id === activeTab)?.icon && 
-                     <tabs.find(t => t.id === activeTab).icon size={32} className="text-[#adadb8]" />
-                   }
-                </div>
-                <p className="text-lg font-semibold">No {tabs.find(t => t.id === activeTab)?.label.toLowerCase()} yet</p>
-                <p className="text-sm mt-2">Start watching to populate this list</p>
-              </div>
-            ) : (
-              data.map((item) => (
-                <LibraryCard key={item.id} item={item} type={activeTab} />
-              ))
-            )}
-          </div>
-        </div>
-      </main>
-    </div>
+          <div className="col-span-full flex flex-col items-center justify-center py-20 text-[#adadb8]">
+  
+  <div className="w-16 h-16 rounded-full bg-[#18181b] flex items-center justify-center mb-4">
+    {ActiveIcon && <ActiveIcon size={32} className="text-[#adadb8]" />}
+  </div>
+
+  <p className="text-lg font-semibold">
+    No {activeTabData?.label?.toLowerCase()} yet
+  </p>
+
+  <p className="text-sm mt-2">
+    Start watching to populate this list
+  </p>
+</div>
   );
 }
