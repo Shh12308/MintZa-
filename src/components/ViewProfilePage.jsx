@@ -43,6 +43,8 @@ const STORY_DURATION = 5000; // 5 seconds per story
 export default function ViewProfilePage() {
   const { username } = useParams();
   const navigate = useNavigate();
+
+  export const UserContext = createContext(null);
   const { currentUser, logout } = useContext(UserContext);
 
   const [profile, setProfile] = useState(null);
