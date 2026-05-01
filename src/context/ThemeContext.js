@@ -1,35 +1,38 @@
 import { createContext, useState, useEffect, useContext } from "react";
 
+// 👉 import your themes here
+import { themes } from "../themes"; // adjust path
+
 export const ThemeContext = createContext();
 
 export function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState("system");
+  const [theme, setTheme] = useState("dark");
 
+  const applyTheme = (themeId) => {
+    const root = document.documentElement;
+
+    const selectedTheme = themes.find(t => t.id === themeId);
+    if (!selectedTheme) return;
+
+    root.style.setProperty("--bg", selectedTheme.preview.bg);
+    root.style.setProperty("--accent", selectedTheme.preview.accent);
+    root.style.setProperty("--text", selectedTheme.preview.text);
+  };
+
+  // Load saved theme
   useEffect(() => {
-    const savedTheme = localStorage.getItem("theme") || "system";
+    const savedTheme = localStorage.getItem("theme") || "dark";
     setTheme(savedTheme);
-    applyTheme(savedTheme);
   }, []);
 
-  const applyTheme = (theme) => {
-    const root = document.documentElement;
-    root.classList.remove(
-      "theme-light",
-      "theme-dark",
-      "theme-blue",
-      "theme-green",
-      "theme-yellow",
-      "theme-red",
-      "theme-purple",
-      "theme-black"
-    );
-    if (theme !== "system") root.classList.add(`theme-${theme}`);
-  };
+  // Apply theme whenever it changes
+  useEffect(() => {
+    applyTheme(theme);
+    localStorage.setItem("theme", theme);
+  }, [theme]);
 
   const changeTheme = (newTheme) => {
     setTheme(newTheme);
-    localStorage.setItem("theme", newTheme);
-    applyTheme(newTheme);
   };
 
   return (
@@ -39,7 +42,7 @@ export function ThemeProvider({ children }) {
   );
 }
 
-// **Add this hook at the bottom**
+// Hook
 export const useTheme = () => {
   const context = useContext(ThemeContext);
   if (!context) {
