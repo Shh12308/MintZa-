@@ -165,20 +165,23 @@ const SignUp = () => {
         );
       }
 
-      setAgeGroup(age <= 12 ? "kid" : "adult");
+      // Set age group - 12 or under = kid, 13+ = adult
+      const isKid = age <= 12;
+      setAgeGroup(isKid ? "kid" : "adult");
       setRayId(Math.random().toString(36).substring(2, 15));
       setStep("checking");
 
+      // Both kids and adults go to username step (backend requires username)
       setTimeout(() => setStep("username"), 2500);
     },
     [form, emailValid, passwordStrength, captchaToken]
   );
 
+  // FIXED: Now properly triggers a check when suggestion is selected
   const selectSuggestion = useCallback((name) => {
     setForm((prev) => ({ ...prev, username: name }));
-    setUsernameStatus("available");
+    setUsernameStatus("idle"); // Reset to trigger verification
     setSuggestions([]);
-    setIsCheckingAvailability(false);
   }, []);
 
   const handleUsernameNext = useCallback(() => {
@@ -187,7 +190,7 @@ const SignUp = () => {
     setStep("profile");
   }, [usernameStatus]);
 
-  // ── FIXED: Final submit now matches backend contract ──
+  // FIXED: Sends is_kids flag and redirects to /kids for under 13
   const handleFinalSubmit = useCallback(
     async (e) => {
       e.preventDefault();
@@ -200,6 +203,8 @@ const SignUp = () => {
           profilePicBase64 = await fileToBase64(form.profilePic);
         }
 
+        const isKid = ageGroup === "kid";
+
         const res = await fetch(`${API_BASE}/api/auth/register`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -208,8 +213,9 @@ const SignUp = () => {
             email: form.email,
             password: form.password,
             dob: `${form.year}-${form.month.toString().padStart(2, "0")}-${form.day.toString().padStart(2, "0")}`,
-            captchaToken, // Backend now verifies this
-            profile_url: profilePicBase64, // Backend decodes & uploads to S3
+            captchaToken,
+            profile_url: profilePicBase64,
+            is_kids: isKid, // Send kids flag to backend
           }),
         });
 
@@ -217,7 +223,7 @@ const SignUp = () => {
 
         if (!res.ok) throw new Error(data.error || "Signup failed");
 
-        // ── Store auth data from response ──
+        // Store auth data from response
         if (data.token) {
           localStorage.setItem("mintza_token", data.token);
           localStorage.setItem("mintza_user", JSON.stringify(data.user));
@@ -225,9 +231,9 @@ const SignUp = () => {
 
         setStatus("✅ Account created!");
 
-        // ── Route based on backend age_group OR local state ──
+        // Route based on age: kids -> /kids, adults -> /callback
         const group = data.user?.age_group || ageGroup;
-        const redirectUrl = group === "kid" ? "/callback" : "/callback";
+        const redirectUrl = group === "kid" ? "/kids" : "/callback";
 
         setTimeout(() => (window.location.href = redirectUrl), 1000);
       } catch (err) {
@@ -259,19 +265,33 @@ const SignUp = () => {
     setEmailValid(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email));
   }, [form.email]);
 
-  // ── Username + Email availability check ──
+  // FIXED: Username checker - no more infinite loop
   useEffect(() => {
-    if (
-      step !== "username" ||
-      !form.username ||
-      !form.email ||
-      usernameStatus === "available"
-    ) {
+    // Only run on username step
+    if (step !== "username") {
       setIsCheckingAvailability(false);
       return;
     }
 
-    setUsernameStatus("idle");
+    // Don't check if username is empty
+    if (!form.username) {
+      setIsCheckingAvailability(false);
+      return;
+    }
+
+    // Don't check if email is empty
+    if (!form.email) {
+      setIsCheckingAvailability(false);
+      return;
+    }
+
+    // FIXED: Only proceed with check when status is "idle"
+    // This prevents infinite loops when status changes to "taken" or "available"
+    if (usernameStatus !== "idle") {
+      setIsCheckingAvailability(false);
+      return;
+    }
+
     setEmailStatus("idle");
     setSuggestions([]);
     setIsCheckingAvailability(true);
@@ -579,8 +599,9 @@ const SignUp = () => {
                 value={form.username}
                 onChange={(e) => {
                   handleChange(e);
-                  if (usernameStatus === "available")
-                    setUsernameStatus("idle");
+                  // FIXED: Always reset status when typing to trigger new check
+                  setUsernameStatus("idle");
+                  setSuggestions([]);
                 }}
                 autoComplete="off"
                 autoCorrect="off"
@@ -652,20 +673,21 @@ const SignUp = () => {
           <div className="animate-slide-up">
             {renderBack("username")}
 
-            {ageGroup === "kid" ? (
+            {ageGroup === "kid" && (
               <div className="mb-6 p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg flex items-center gap-3">
                 <Icons.KidShield />
                 <div>
                   <h3 className="text-sm font-bold text-blue-400">
-                    Kids Mode
+                    Kids Account
                   </h3>
                   <p className="text-xs text-gray-400">
-                    Your account will be set up with enhanced privacy protections
-                    for users under 13.
+                    Your account will have enhanced privacy protections for users under 13.
                   </p>
                 </div>
               </div>
-            ) : (
+            )}
+
+            {ageGroup !== "kid" && (
               <>
                 <h3 className="text-xl font-bold mb-1 text-center">
                   Profile Photo
@@ -677,7 +699,11 @@ const SignUp = () => {
             )}
 
             {status && (
-              <div className="text-center text-red-400 text-xs mb-4 bg-red-500/10 p-2 rounded">
+              <div className={`text-center text-xs mb-4 p-2 rounded ${
+                status.startsWith("✅") 
+                  ? "text-green-400 bg-green-500/10" 
+                  : "text-red-400 bg-red-500/10"
+              }`}>
                 {status}
               </div>
             )}
