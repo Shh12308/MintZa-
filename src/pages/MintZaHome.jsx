@@ -40,24 +40,12 @@ const apiService = {
       params.append('page', page);
       params.append('limit', 10);
 
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000);
-
-      let abortListener;
-      if (signal) {
-        abortListener = () => controller.abort();
-        signal.addEventListener('abort', abortListener);
-      }
-
-      const res = await fetch(`${BACKEND}/videos?${params.toString()}`, { signal: controller.signal });
-      
-      clearTimeout(timeoutId);
-      if (signal && abortListener) signal.removeEventListener('abort', abortListener);
+      const res = await fetch(`${BACKEND}/videos?${params.toString()}`, { signal });
 
       if (!res.ok) throw new Error('API Error');
       return res.json();
     } catch (error) {
-      if (error instanceof DOMException) {
+      if (error.name === 'AbortError') {
         return { data: [] };
       }
       console.error("API Error fetching videos:", error);
@@ -71,7 +59,7 @@ const apiService = {
       if (!res.ok) throw new Error('Search failed');
       return res.json();
     } catch (e) {
-      if (e instanceof DOMException) return { users: [] };
+      if (e.name === 'AbortError') return { users: [] };
       console.error("Search Error:", e);
       return { users: [] };
     }
@@ -95,7 +83,7 @@ const apiService = {
       console.log("UI Action: Video hidden (mock).");
     }
   },
-  
+
   blockUser: async (userId) => {
     try {
       await fetch(`${BACKEND}/users/${userId}/block`, { method: 'POST' });
@@ -156,7 +144,7 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
         else if (action === 'block') await apiService.blockUser(video.userId);
       } catch (error) { console.error("Action failed:", error); }
     } else if (action === 'download') {
-       window.open(video.thumbnail_url, '_blank'); 
+       window.open(video.thumbnail_url, '_blank');
     }
   };
 
@@ -223,10 +211,9 @@ const MintZaHome = () => {
   const [videos, setVideos] = useState([]);
   const [users, setUsers] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
-  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
-  
+
   // Content State
   const [activeFilter, setActiveFilter] = useState("Recommended");
   const [searchTerm, setSearchTerm] = useState("");
@@ -241,10 +228,9 @@ const MintZaHome = () => {
   const abortControllerRef = useRef(null);
   const observer = useRef();
   const isMounted = useRef(true);
-  
-  // FIX 1: Use a ref for loading status to break the dependency cycle
   const isLoadingRef = useRef(false);
-  const navigationRafRef = useRef(null);
+  const pageRef = useRef(1); // FIX: Use ref for page to avoid dependency issues
+  const isNavigatingRef = useRef(false); // FIX: Prevent rapid navigation
 
   // --- AUTH ---
   useEffect(() => {
@@ -264,11 +250,10 @@ const MintZaHome = () => {
 
   // --- CORE DATA LOADING ---
   const loadVideos = useCallback(async (reset = false) => {
-    // FIX 1: Check ref instead of state to prevent cyclic dependency issues
     if (isLoadingRef.current) return;
-    
+
     if (reset) {
-      setPage(1);
+      pageRef.current = 1;
       setVideos([]);
       setUsers([]);
       setHasMore(true);
@@ -278,35 +263,41 @@ const MintZaHome = () => {
     setLoading(true);
 
     // Abort previous request
-    if (abortControllerRef.current) abortControllerRef.current.abort();
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
     abortControllerRef.current = new AbortController();
+
+    const currentPage = pageRef.current;
 
     try {
       const isSearch = !!debouncedSearchTerm;
-      let data;
-      
+
       if (isSearch) {
         const [videosRes, usersRes] = await Promise.all([
           apiService.getVideos(1, 'Recommended', debouncedSearchTerm, abortControllerRef.current.signal),
           apiService.searchUsers(debouncedSearchTerm, abortControllerRef.current.signal)
         ]);
-        if (videosRes?.data) setVideos(videosRes.data);
-        if (usersRes?.users) setUsers(usersRes.users);
-        setHasMore(false);
-      } else {
-        data = await apiService.getVideos(page, activeFilter, '', abortControllerRef.current.signal);
-        if (data?.data?.length > 0) {
-          setVideos(prev => reset ? data.data : [...prev, ...data.data]);
-          setPage(prev => prev + 1);
-        } else {
+        if (isMounted.current) {
+          if (videosRes?.data) setVideos(videosRes.data);
+          if (usersRes?.users) setUsers(usersRes.users);
           setHasMore(false);
+        }
+      } else {
+        const data = await apiService.getVideos(currentPage, activeFilter, '', abortControllerRef.current.signal);
+        if (isMounted.current) {
+          if (data?.data?.length > 0) {
+            setVideos(prev => reset ? data.data : [...prev, ...data.data]);
+            pageRef.current = currentPage + 1;
+          } else {
+            setHasMore(false);
+          }
         }
       }
     } catch (error) {
-      if (error instanceof DOMException) {
-        return; 
+      if (error.name === 'AbortError') {
+        return;
       }
-      
       if (isMounted.current) {
         console.error("Fetch error:", error);
       }
@@ -316,8 +307,7 @@ const MintZaHome = () => {
         setLoading(false);
       }
     }
-    // FIX 1: Removed 'loading' from dependencies. Added 'isLoadingRef' implies reading ref, not triggering change.
-  }, [page, debouncedSearchTerm, activeFilter]);
+  }, [debouncedSearchTerm, activeFilter]); // FIX: Removed 'page' dependency
 
   // Effect to trigger data load when filters change
   useEffect(() => {
@@ -341,7 +331,6 @@ const MintZaHome = () => {
       isMounted.current = false;
       if (abortControllerRef.current) abortControllerRef.current.abort();
       if (observer.current) observer.current.disconnect();
-      if (navigationRafRef.current) cancelAnimationFrame(navigationRafRef.current);
     };
   }, []);
 
@@ -383,35 +372,38 @@ const MintZaHome = () => {
 
   // --- SAFE NAVIGATION HELPER ---
   const safeNavigate = useCallback((path) => {
-    // FIX 2: Improved navigation logic to prevent race conditions
+    if (isNavigatingRef.current) return;
     if (location.pathname === path && !location.search && !location.hash) {
       return;
     }
 
-    // Cancel any pending navigation animation frame to prevent stacking
-    if (navigationRafRef.current) {
-      cancelAnimationFrame(navigationRafRef.current);
-    }
+    isNavigatingRef.current = true;
 
-    navigationRafRef.current = window.requestAnimationFrame(() => {
+    // Use setTimeout to allow state to settle
+    setTimeout(() => {
       try {
         navigate(path);
       } catch (err) {
-        // Silently ignore DOMExceptions caused by rapid history changes
-        if (err instanceof DOMException) return;
-        console.error("Navigation error:", err);
+        // Silently ignore navigation errors
+        if (err.name !== 'AbortError') {
+          console.error("Navigation error:", err);
+        }
+      } finally {
+        // Reset flag after navigation completes
+        setTimeout(() => {
+          isNavigatingRef.current = false;
+        }, 100);
       }
-    });
+    }, 0);
   }, [navigate, location]);
 
   // Tab/Category Click Handler
   const handleFilterClick = (cat) => {
     setActiveFilter(cat);
-    setSearchTerm(''); 
+    setSearchTerm('');
     setDebouncedSearchTerm('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
-    // Use safeNavigate
     if (location.pathname !== '/') {
       safeNavigate('/');
     }
@@ -419,12 +411,10 @@ const MintZaHome = () => {
 
   // Navigation Click Handler (Sidebar + Mobile)
   const handleNavClick = (item) => {
-    // Close mobile sidebar if open
     if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
 
-    const targetPath = item.path || '/'; 
+    const targetPath = item.path || '/';
 
-    // Update State for filters
     if (item.filter) {
       setActiveFilter(item.filter);
       setSearchTerm('');
@@ -432,7 +422,6 @@ const MintZaHome = () => {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    // Use safeNavigate
     if (location.pathname !== targetPath) {
       safeNavigate(targetPath);
     }
@@ -455,6 +444,15 @@ const MintZaHome = () => {
 
   const isMobileNavActive = (filter) => activeFilter === filter;
 
+  // FIX: Consistent onClick handler for video cards
+  const handleVideoClick = useCallback((video) => {
+    safeNavigate(`/watch/${video.id}`);
+  }, [safeNavigate]);
+
+  const handleUserClick = useCallback((userId) => {
+    safeNavigate(`/viewprofile/${userId}`);
+  }, [safeNavigate]);
+
   return (
     <div className="app-container">
       <div className={`sidebar-overlay ${isMobileSidebarOpen ? 'visible' : ''}`} onClick={() => setIsMobileSidebarOpen(false)}></div>
@@ -475,7 +473,7 @@ const MintZaHome = () => {
               if (item.type === 'divider') return <div key={idx} className="nav-section-title" style={{ marginTop: '12px' }}>Library</div>;
               const isActive = activeFilter === item.filter || (item.name === 'Home' && activeFilter === 'Recommended');
               return (
-                <div key={item.name} onClick={() => handleNavClick(item)} className={`nav-item ${isActive ? 'active' : ''}`} title={item.name} role="button">
+                <div key={item.name} onClick={() => handleNavClick(item)} className={`nav-item ${isActive ? 'active' : ''}`} title={item.name} role="button" tabIndex={0}>
                   <div className="nav-icon"><item.icon size={22} /></div>
                   <span>{item.name}</span>
                 </div>
@@ -542,7 +540,7 @@ const MintZaHome = () => {
             <div className="mb-6 user-results-section">
               <h3 className="user-results-title"><Users size={16} className="text-[var(--accent-color)]" /> Matching Accounts</h3>
               <div className="user-results-list">
-                {users.map(user => <UserCardItem key={user.id} user={user} onClick={(id) => safeNavigate(`/viewprofile/${id}`)} />)}
+                {users.map(user => <UserCardItem key={user.id} user={user} onClick={handleUserClick} />)}
               </div>
             </div>
           )}
@@ -571,7 +569,13 @@ const MintZaHome = () => {
                 if (videos.length === index + 1) {
                   return (
                     <div ref={lastVideoRef} key={video.id} style={{ width: '100%' }}>
-                      <VideoCardItem video={video} onClick={handleVideoClick => safeNavigate(`/watch/${handleVideoClick.id}`)} onUserClick={(id) => safeNavigate(`/viewprofile/${id}`)} onRemoveVideo={handleRemoveVideo} />
+                      {/* FIX: Use consistent handleVideoClick */}
+                      <VideoCardItem
+                        video={video}
+                        onClick={handleVideoClick}
+                        onUserClick={handleUserClick}
+                        onRemoveVideo={handleRemoveVideo}
+                      />
                     </div>
                   );
                 }
@@ -579,8 +583,8 @@ const MintZaHome = () => {
                   <VideoCardItem
                     key={video.id}
                     video={video}
-                    onClick={(v) => safeNavigate(`/watch/${v.id}`)}
-                    onUserClick={(id) => safeNavigate(`/viewprofile/${id}`)}
+                    onClick={handleVideoClick}
+                    onUserClick={handleUserClick}
                     onRemoveVideo={handleRemoveVideo}
                   />
                 );
