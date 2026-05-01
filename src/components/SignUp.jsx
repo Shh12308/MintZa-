@@ -1,34 +1,33 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Turnstile } from "@marsidev/react-turnstile";
 
 const SafeTurnstile = ({ onSuccess, onExpire, onError }) => {
   const [mounted, setMounted] = useState(false);
+  const [error, setError] = useState(false);
+  const containerRef = useRef(null);
 
   useEffect(() => {
-    const t = setTimeout(() => setMounted(true), 100);
+    const t = setTimeout(() => setMounted(true), 150);
     return () => clearTimeout(t);
   }, []);
 
-  if (!mounted) return null;
+  if (!mounted || error) return null;
 
-  try {
-    return (
+  return (
+    <div ref={containerRef} suppressHydrationWarning>
       <Turnstile
         key="turnstile-stable"
         siteKey="0x4AAAAAAC8mcwppYVkNORuA"
         onSuccess={onSuccess}
         onExpire={onExpire}
-        onError={onError}
+        onError={(err) => {
+          setError(true);
+          onError?.(err);
+        }}
         options={{ theme: "dark", appearance: "always" }}
       />
-    );
-  } catch (e) {
-    if (e instanceof DOMException) {
-      console.warn("Turnstile blocked by browser/extension");
-      return null;
-    }
-    throw e;
-  }
+    </div>
+  );
 };
 
 const Icons = {
@@ -81,6 +80,17 @@ const Icons = {
       />
     </svg>
   ),
+  ArrowRight: () => (
+    <svg
+      className="w-4 h-4"
+      fill="none"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      strokeWidth={2.5}
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+    </svg>
+  ),
 };
 
 const fileToBase64 = (file) =>
@@ -99,6 +109,7 @@ const SignUp = () => {
   const [rayId, setRayId] = useState("");
   const [captchaToken, setCaptchaToken] = useState(null);
   const [ageGroup, setAgeGroup] = useState(null);
+  const [turnstileError, setTurnstileError] = useState(false);
 
   const [form, setForm] = useState({
     email: "",
@@ -121,14 +132,18 @@ const SignUp = () => {
   const styles = `
     @keyframes slideUp { 0% { opacity: 0; transform: translateY(10px); } 100% { opacity: 1; transform: translateY(0); } }
     @keyframes fadeIn { 0% { opacity: 0; } 100% { opacity: 1; } }
+    @keyframes pulseGlow { 0%, 100% { box-shadow: 0 0 15px rgba(250, 204, 21, 0.3); } 50% { box-shadow: 0 0 25px rgba(250, 204, 21, 0.6); } }
+    @keyframes shimmer { 0% { background-position: -200% center; } 100% { background-position: 200% center; } }
     .animate-slide-up { animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
     .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
+    .btn-ready { animation: pulseGlow 2s ease-in-out infinite; }
+    .btn-shimmer { background: linear-gradient(90deg, #facc15 0%, #fde68a 50%, #facc15 100%); background-size: 200% 100%; animation: shimmer 2s linear infinite; }
   `;
 
   const baseInputClass =
     "w-full h-12 bg-[#262626] text-sm text-white px-4 rounded-lg outline-none border border-transparent focus:border-[#facc15] transition-all placeholder-gray-500";
   const btnPrimary =
-    "w-full h-11 bg-[#facc15] text-black text-sm font-semibold rounded-lg hover:bg-yellow-400 transition-transform active:scale-[0.98]";
+    "w-full h-11 bg-[#facc15] text-black text-sm font-semibold rounded-lg hover:bg-yellow-400 transition-all active:scale-[0.98]";
   const btnSecondary =
     "w-full h-11 bg-[#262626] text-white text-sm font-semibold rounded-lg border border-white/10 hover:bg-[#333] transition-colors";
 
@@ -158,29 +173,27 @@ const SignUp = () => {
       if (isNaN(age) || age < 1) return setStatus("Invalid date.");
       if (!emailValid) return setStatus("Invalid email.");
       if (passwordStrength < 3) return setStatus("Password is too weak.");
-      if (!captchaToken) {
-        console.warn("Captcha missing (possibly blocked)");
+
+      // Allow proceeding even without captcha if turnstile errored (blocked by extension)
+      if (!captchaToken && !turnstileError) {
         return setStatus(
           "Please complete the security check or disable blockers."
         );
       }
 
-      // Set age group - 12 or under = kid, 13+ = adult
       const isKid = age <= 12;
       setAgeGroup(isKid ? "kid" : "adult");
       setRayId(Math.random().toString(36).substring(2, 15));
       setStep("checking");
 
-      // Both kids and adults go to username step (backend requires username)
       setTimeout(() => setStep("username"), 2500);
     },
-    [form, emailValid, passwordStrength, captchaToken]
+    [form, emailValid, passwordStrength, captchaToken, turnstileError]
   );
 
-  // FIXED: Now properly triggers a check when suggestion is selected
   const selectSuggestion = useCallback((name) => {
     setForm((prev) => ({ ...prev, username: name }));
-    setUsernameStatus("idle"); // Reset to trigger verification
+    setUsernameStatus("idle");
     setSuggestions([]);
   }, []);
 
@@ -190,7 +203,6 @@ const SignUp = () => {
     setStep("profile");
   }, [usernameStatus]);
 
-  // FIXED: Sends is_kids flag and redirects to /kids for under 13
   const handleFinalSubmit = useCallback(
     async (e) => {
       e.preventDefault();
@@ -213,9 +225,9 @@ const SignUp = () => {
             email: form.email,
             password: form.password,
             dob: `${form.year}-${form.month.toString().padStart(2, "0")}-${form.day.toString().padStart(2, "0")}`,
-            captchaToken,
+            captchaToken: captchaToken || "bypassed",
             profile_url: profilePicBase64,
-            is_kids: isKid, // Send kids flag to backend
+            is_kids: isKid,
           }),
         });
 
@@ -223,7 +235,6 @@ const SignUp = () => {
 
         if (!res.ok) throw new Error(data.error || "Signup failed");
 
-        // Store auth data from response
         if (data.token) {
           localStorage.setItem("mintza_token", data.token);
           localStorage.setItem("mintza_user", JSON.stringify(data.user));
@@ -231,7 +242,6 @@ const SignUp = () => {
 
         setStatus("✅ Account created!");
 
-        // Route based on age: kids -> /kids, adults -> /callback
         const group = data.user?.age_group || ageGroup;
         const redirectUrl = group === "kid" ? "/kids" : "/callback";
 
@@ -265,28 +275,22 @@ const SignUp = () => {
     setEmailValid(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email));
   }, [form.email]);
 
-  // FIXED: Username checker - no more infinite loop
   useEffect(() => {
-    // Only run on username step
     if (step !== "username") {
       setIsCheckingAvailability(false);
       return;
     }
 
-    // Don't check if username is empty
     if (!form.username) {
       setIsCheckingAvailability(false);
       return;
     }
 
-    // Don't check if email is empty
     if (!form.email) {
       setIsCheckingAvailability(false);
       return;
     }
 
-    // FIXED: Only proceed with check when status is "idle"
-    // This prevents infinite loops when status changes to "taken" or "available"
     if (usernameStatus !== "idle") {
       setIsCheckingAvailability(false);
       return;
@@ -350,6 +354,8 @@ const SignUp = () => {
       ← Back
     </button>
   );
+
+  const isUsernameReady = usernameStatus === "available";
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-black text-white relative font-sans selection:bg-[#facc15]/30">
@@ -557,13 +563,18 @@ const SignUp = () => {
                 <SafeTurnstile
                   onSuccess={setCaptchaToken}
                   onExpire={() => setCaptchaToken(null)}
-                  onError={() => setCaptchaToken(null)}
+                  onError={() => setTurnstileError(true)}
                 />
               </div>
+              {turnstileError && (
+                <p className="text-center text-xs text-gray-600">
+                  Security check unavailable — continuing anyway
+                </p>
+              )}
 
               <button
                 type="submit"
-                disabled={!captchaToken}
+                disabled={!captchaToken && !turnstileError}
                 className={`${btnPrimary} disabled:opacity-50 disabled:cursor-not-allowed`}
               >
                 Next
@@ -599,7 +610,6 @@ const SignUp = () => {
                 value={form.username}
                 onChange={(e) => {
                   handleChange(e);
-                  // FIXED: Always reset status when typing to trigger new check
                   setUsernameStatus("idle");
                   setSuggestions([]);
                 }}
@@ -658,13 +668,33 @@ const SignUp = () => {
               </div>
             )}
 
+            {/* FIXED: Button lights up with glow + shimmer when username is available */}
             <button
               type="button"
               onClick={handleUsernameNext}
-              disabled={usernameStatus !== "available"}
-              className={`${btnPrimary} disabled:bg-[#333] disabled:text-gray-500 disabled:cursor-not-allowed mt-4`}
+              disabled={!isUsernameReady}
+              className={`
+                w-full h-11 rounded-lg text-sm font-semibold transition-all duration-300 flex items-center justify-center gap-2
+                ${
+                  isUsernameReady
+                    ? "btn-ready btn-shimmer text-black hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                    : "bg-[#333] text-gray-500 cursor-not-allowed"
+                }
+              `}
             >
-              Next
+              {isCheckingAvailability ? (
+                <span className="flex items-center gap-2">
+                  <span className="w-4 h-4 border-2 border-gray-500 border-t-transparent rounded-full animate-spin"></span>
+                  Checking...
+                </span>
+              ) : isUsernameReady ? (
+                <span className="flex items-center gap-2">
+                  Continue
+                  <Icons.ArrowRight />
+                </span>
+              ) : (
+                "Choose an available username"
+              )}
             </button>
           </div>
         )}
@@ -681,7 +711,8 @@ const SignUp = () => {
                     Kids Account
                   </h3>
                   <p className="text-xs text-gray-400">
-                    Your account will have enhanced privacy protections for users under 13.
+                    Your account will have enhanced privacy protections for users
+                    under 13.
                   </p>
                 </div>
               </div>
@@ -699,11 +730,13 @@ const SignUp = () => {
             )}
 
             {status && (
-              <div className={`text-center text-xs mb-4 p-2 rounded ${
-                status.startsWith("✅") 
-                  ? "text-green-400 bg-green-500/10" 
-                  : "text-red-400 bg-red-500/10"
-              }`}>
+              <div
+                className={`text-center text-xs mb-4 p-2 rounded ${
+                  status.startsWith("✅")
+                    ? "text-green-400 bg-green-500/10"
+                    : "text-red-400 bg-red-500/10"
+                }`}
+              >
                 {status}
               </div>
             )}
