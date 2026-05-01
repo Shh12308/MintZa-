@@ -109,12 +109,42 @@ const SettingsAndPrivacy = () => {
   const [newHiddenWord, setNewHiddenWord] = useState('');
 
   const themes = [
-    { id: 'dark', name: 'Midnight', icon: <Moon size={20} />, preview: { bg: '#0a0a0f', accent: '#10b981', text: '#ffffff' } },
-    { id: 'ocean', name: 'Ocean Blue', icon: <Palette size={20} />, preview: { bg: '#0a1628', accent: '#3b82f6', text: '#e2e8f0' } },
-    { id: 'purple', name: 'Galaxy', icon: <Sparkles size={20} />, preview: { bg: '#0f0520', accent: '#a855f7', text: '#f3e8ff' } },
-    { id: 'sunset', name: 'Sunset', icon: <Sun size={20} />, preview: { bg: '#1a0a0a', accent: '#f97316', text: '#fef3c7' } },
-    { id: 'light', name: 'Daylight', icon: <Sun size={20} />, preview: { bg: '#f8fafc', accent: '#0ea5e9', text: '#0f172a' } },
-  ];
+  {
+    id: "system",
+    name: "System",
+    icon: <Monitor size={20} />,
+  },
+  {
+    id: "dark",
+    name: "Midnight",
+    icon: <Moon size={20} />,
+    preview: { bg: "#0a0a0f", accent: "#10b981", text: "#ffffff" },
+  },
+  {
+    id: "ocean",
+    name: "Ocean Blue",
+    icon: <Palette size={20} />,
+    preview: { bg: "#0a1628", accent: "#3b82f6", text: "#e2e8f0" },
+  },
+  {
+    id: "purple",
+    name: "Galaxy",
+    icon: <Sparkles size={20} />,
+    preview: { bg: "#0f0520", accent: "#a855f7", text: "#f3e8ff" },
+  },
+  {
+    id: "sunset",
+    name: "Sunset",
+    icon: <Sun size={20} />,
+    preview: { bg: "#1a0a0a", accent: "#f97316", text: "#fef3c7" },
+  },
+  {
+    id: "light",
+    name: "Daylight",
+    icon: <Sun size={20} />,
+    preview: { bg: "#f8fafc", accent: "#0ea5e9", text: "#0f172a" },
+  },
+];
 
   const mainTabs = [
     { id: 'account', label: 'Account', icon: <User size={22} />, gradient: 'from-blue-500 to-cyan-400' },
