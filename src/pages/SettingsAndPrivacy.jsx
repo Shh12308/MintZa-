@@ -520,6 +520,50 @@ const SettingsAndPrivacy = () => {
     </div>
   );
 
+  const renderThemeModal = () => showThemeModal && (
+    <div className="modal-overlay" onClick={() => setShowThemeModal(false)}>
+      <div className="modal-sheet" onClick={e => e.stopPropagation()}>
+        <div className="modal-handle" />
+        <div className="modal-header">
+          <h3 className="modal-title">Theme</h3>
+          <button onClick={() => setShowThemeModal(false)} className="modal-close">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="modal-body">
+          {themes.map(theme => (
+            <button key={theme.id} onClick={() => { applyTheme(theme.id); setShowThemeModal(false); }}
+              className={`theme-option ${currentTheme === theme.id ? 'theme-option-active' : ''}`}
+            >
+              {theme.preview ? (
+                <div className="theme-preview" style={{ background: theme.preview.bg, borderColor: theme.preview.accent }}>
+                  <div className="theme-preview-accent" style={{ background: theme.preview.accent }} />
+                  <div className="theme-preview-line" style={{ background: theme.preview.text, opacity: 0.3 }} />
+                  <div className="theme-preview-line theme-preview-line-short" style={{ background: theme.preview.text, opacity: 0.2 }} />
+                </div>
+              ) : (
+                <div className="theme-preview" style={{ background: 'var(--bg-tertiary)', borderColor: 'var(--border)' }}>
+                  <div className="theme-preview-accent" style={{ background: 'var(--accent)' }} />
+                  <div className="theme-preview-line" style={{ background: 'var(--text-primary)', opacity: 0.3 }} />
+                  <div className="theme-preview-line theme-preview-line-short" style={{ background: 'var(--text-primary)', opacity: 0.2 }} />
+                </div>
+              )}
+              <div className="theme-option-content">
+                <span className="theme-option-name">{theme.name}</span>
+                <span className="theme-option-id">{theme.id}</span>
+              </div>
+              {currentTheme === theme.id && (
+                <div className="theme-option-check">
+                  <Check size={14} />
+                </div>
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
   const renderOverview = () => (
     <div className="settings-content-spacing">
       <div className="profile-header">
