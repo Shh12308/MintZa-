@@ -9,7 +9,7 @@ import {
   Download, EyeOff, Ban, LogOut
 } from 'lucide-react';
 import { BACKEND } from '../utils/api';
-import './MintZaHome.css';
+
 
 // --- UTILS ---
 const formatTimeAgo = (dateString) => {
