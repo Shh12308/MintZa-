@@ -3,6 +3,9 @@ import { usePlayer } from "./PlayerContext";
 
 export const InternetStatusContext = createContext();
 
+const PING_URL = "https://quick-production-b60d.up.railway.app/health"; 
+// 👆 change to your backend (VERY IMPORTANT)
+
 export const InternetStatusProvider = ({ children }) => {
   const [online, setOnline] = useState(navigator.onLine);
   const [slow, setSlow] = useState(false);
@@ -12,25 +15,29 @@ export const InternetStatusProvider = ({ children }) => {
 
   const checkSpeed = async () => {
     setChecking(true);
+
     const start = Date.now();
 
     try {
-      const response = await fetch(
-        "https://www.google.com/favicon.ico?" + Date.now(),
-        { method: "HEAD", cache: "no-store" }
-      );
+      const res = await fetch(`${PING_URL}?t=${Date.now()}`, {
+        method: "GET",
+        cache: "no-store",
+      });
 
-      if (!response.ok) throw new Error("Ping failed");
+      if (!res.ok) throw new Error("Network error");
 
       const latency = Date.now() - start;
 
-      setSlow(latency > 2000);
       setOnline(true);
+      setSlow(latency > 1500);
 
-    } catch (e) {
+    } catch (err) {
       setOnline(false);
       setSlow(false);
-      player.pauseAll(); // pause if offline
+
+      if (player?.pauseAll) {
+        player.pauseAll();
+      }
     } finally {
       setChecking(false);
     }
@@ -39,60 +46,87 @@ export const InternetStatusProvider = ({ children }) => {
   useEffect(() => {
     checkSpeed();
 
-    const handleOnline = () => setOnline(true);
+    const handleOnline = () => checkSpeed();
 
     const handleOffline = () => {
       setOnline(false);
       setSlow(false);
-      player.pauseAll();
+
+      if (player?.pauseAll) {
+        player.pauseAll();
+      }
     };
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
 
-    const interval = setInterval(checkSpeed, 10000);
+    // 🔥 auto retry every 5s when offline
+    const interval = setInterval(() => {
+      if (!online) checkSpeed();
+    }, 5000);
 
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
       clearInterval(interval);
     };
-  }, []);
+  }, [online]);
 
   return (
-    <InternetStatusContext.Provider
-      value={{ online, slow, checkSpeed, checking }}
-    >
+    <InternetStatusContext.Provider value={{ online, slow, checking, checkSpeed }}>
       {children}
 
+      {/* ❌ OFFLINE FULLSCREEN UI */}
       {!online && (
         <div style={{
           position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          background: "#ff4d4f",
-          color: "#fff",
-          padding: "10px 20px",
-          zIndex: 9999,
+          inset: 0,
+          background: "#0f172a",
+          color: "white",
           display: "flex",
-          justifyContent: "space-between",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          zIndex: 9999,
+          textAlign: "center",
+          padding: 20
         }}>
-          <span>📡 No Internet Connection</span>
-          <button onClick={checkSpeed}>Retry</button>
+          <h2 style={{ fontSize: 28, marginBottom: 10 }}>📡 No Internet</h2>
+
+          <p style={{ opacity: 0.7, marginBottom: 20 }}>
+            Check your connection and try again
+          </p>
+
+          <button
+            onClick={checkSpeed}
+            disabled={checking}
+            style={{
+              padding: "12px 20px",
+              background: "#38bdf8",
+              border: "none",
+              borderRadius: 8,
+              color: "#000",
+              fontWeight: "bold",
+              cursor: "pointer"
+            }}
+          >
+            {checking ? "Checking..." : "Retry"}
+          </button>
         </div>
       )}
 
+      {/* ⚠️ SLOW NETWORK */}
       {online && slow && (
         <div style={{
           position: "fixed",
           top: 0,
           left: 0,
           right: 0,
-          background: "#ffa500",
+          background: "#facc15",
           color: "#000",
-          padding: "10px 20px",
-          zIndex: 9999,
+          padding: "10px",
+          textAlign: "center",
+          zIndex: 9999
         }}>
           ⚠️ Slow network detected
         </div>
