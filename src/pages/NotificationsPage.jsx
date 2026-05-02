@@ -18,10 +18,16 @@ export default function Notifications() {
         axios.get(`${API}/notifications`, { withCredentials: true })
       ]);
 
-      setUser(me.user);
-      setNotifications(notifs.notifications);
+      setUser(me?.user || null);
+
+      // 🔥 FIX: always ensure array
+      setNotifications(
+        Array.isArray(notifs?.notifications) ? notifs.notifications : []
+      );
+
     } catch (e) {
-      console.error(e);
+      console.error("FETCH ERROR:", e);
+      setNotifications([]); // fallback
     }
   };
 
@@ -32,18 +38,40 @@ export default function Notifications() {
   }, []);
 
   const markAsRead = async (id) => {
-    await axios.put(`${API}/notifications/${id}/read`, {}, { withCredentials: true });
-    setNotifications((prev) => prev.map((p) => (p.id === id ? { ...p, read: true } : p)));
+    try {
+      await axios.put(
+        `${API}/notifications/${id}/read`,
+        {},
+        { withCredentials: true }
+      );
+
+      setNotifications((prev = []) =>
+        prev.map((p) => (p.id === id ? { ...p, read: true } : p))
+      );
+    } catch (e) {
+      console.error("MARK READ ERROR:", e);
+    }
   };
 
   const deleteNotification = async (id) => {
-    await axios.delete(`${API}/notifications/${id}`, { withCredentials: true });
-    setNotifications((prev) => prev.filter((p) => p.id !== id));
+    try {
+      await axios.delete(`${API}/notifications/${id}`, {
+        withCredentials: true
+      });
+
+      setNotifications((prev = []) =>
+        prev.filter((p) => p.id !== id)
+      );
+    } catch (e) {
+      console.error("DELETE ERROR:", e);
+    }
   };
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  // 🔥 SAFE FILTER
+  const unreadCount = (notifications || []).filter((n) => !n.read).length;
 
   const formatTime = (t) => {
+    if (!t) return "";
     const diff = Date.now() - new Date(t).getTime();
     const minutes = Math.floor(diff / 60000);
     const hours = Math.floor(diff / 3600000);
@@ -60,9 +88,18 @@ export default function Notifications() {
         <h1 className="text-xl font-bold">Notifications</h1>
 
         <div className="relative">
-          <svg className="h-7 w-7" fill="none" stroke="white" strokeWidth="1.5" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round"
-                  d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118.6 14.6V11a6 6 0 10-12 0v3.6c0 .538-.214 1.055-.595 1.445L4 17h11z" />
+          <svg
+            className="h-7 w-7"
+            fill="none"
+            stroke="white"
+            strokeWidth="1.5"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118.6 14.6V11a6 6 0 10-12 0v3.6c0 .538-.214 1.055-.595 1.445L4 17h11z"
+            />
           </svg>
 
           {unreadCount > 0 && (
@@ -75,16 +112,18 @@ export default function Notifications() {
 
       {/* FEED */}
       <main className="pt-20 pb-32 px-4 space-y-3">
-        {notifications.length === 0 && (
+        {(notifications || []).length === 0 && (
           <div className="text-gray-400 text-center mt-20 text-sm">
             No notifications
           </div>
         )}
 
-        {notifications.map((n) => (
+        {(notifications || []).map((n) => (
           <div
             key={n.id}
-            className={`p-4 rounded-xl flex items-start gap-3 ${n.read ? "bg-gray-900" : "bg-gray-800"}`}
+            className={`p-4 rounded-xl flex items-start gap-3 ${
+              n.read ? "bg-gray-900" : "bg-gray-800"
+            }`}
             onClick={() => {
               if (!n.read) markAsRead(n.id);
               if (n.type === "Login") setSelectedLogin(n);
@@ -93,7 +132,8 @@ export default function Notifications() {
             }}
             onContextMenu={(e) => {
               e.preventDefault();
-              if (window.confirm("Delete notification?")) deleteNotification(n.id);
+              if (window.confirm("Delete notification?"))
+                deleteNotification(n.id);
             }}
           >
             <div className="text-xl">
@@ -106,17 +146,24 @@ export default function Notifications() {
               <div className="text-sm font-semibold">
                 {n.type === "Login" && "New login detected"}
                 {n.type === "Warning" && `⚠️ Warning: ${n.reason}`}
-                {n.type === "App Update" && `Update available — v${n.version}`}
+                {n.type === "App Update" &&
+                  `Update available — v${n.version}`}
               </div>
 
               <div className="text-xs text-gray-400 mt-1">
-                {n.type === "Login" && `${n.device} • ${n.browser} • ${n.location || n.ip}`}
-                {n.type === "Warning" && `${n.actionType} — ${n.issuedBy || "System"}`}
+                {n.type === "Login" &&
+                  `${n.device} • ${n.browser} • ${
+                    n.location || n.ip
+                  }`}
+                {n.type === "Warning" &&
+                  `${n.actionType} — ${n.issuedBy || "System"}`}
                 {n.type === "App Update" && n.summary}
               </div>
             </div>
 
-            <div className="text-xs text-gray-500">{formatTime(n.time)}</div>
+            <div className="text-xs text-gray-500">
+              {formatTime(n.time)}
+            </div>
           </div>
         ))}
       </main>
@@ -157,11 +204,16 @@ export default function Notifications() {
       {/* UPDATE MODAL */}
       {selectedUpdate && (
         <Modal close={() => setSelectedUpdate(null)}>
-          <h3 className="text-lg font-bold mb-3">Update — v{selectedUpdate.version}</h3>
+          <h3 className="text-lg font-bold mb-3">
+            Update — v{selectedUpdate.version}
+          </h3>
           <pre className="text-sm whitespace-pre-wrap text-gray-300">
             {selectedUpdate.changelog}
           </pre>
-          <button onClick={() => setSelectedUpdate(null)} className="bg-gray-700 w-full mt-2 py-2 rounded">
+          <button
+            onClick={() => setSelectedUpdate(null)}
+            className="bg-gray-700 w-full mt-2 py-2 rounded"
+          >
             Close
           </button>
         </Modal>
@@ -174,7 +226,12 @@ function Modal({ children, close }) {
   return (
     <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-40">
       <div className="bg-gray-900 p-6 w-96 rounded-xl relative">
-        <button className="absolute right-3 top-2 text-gray-500" onClick={close}>✕</button>
+        <button
+          className="absolute right-3 top-2 text-gray-500"
+          onClick={close}
+        >
+          ✕
+        </button>
         {children}
       </div>
     </div>
