@@ -1,56 +1,44 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { io } from "socket.io-client";
 import {
   X, Phone, Video, Send, Mic, Camera, Smile, Image as ImageIcon,
   Info, VideoOff, MicOff, MessageSquare, Film, Check, CheckCheck,
-  UserPlus, LogOut, Square, Ban, Trash2, BarChart2, Plus, CircleDot, Users,
-  Search, CornerUpLeft, Share, Pin, MoreHorizontal, Edit2, Reply, MoreVertical, 
-  ChevronLeft, CheckCircle2
+  UserPlus, LogOut, Ban, Trash2, BarChart2, Plus, CircleDot, Users,
+  Search, CornerUpLeft, Share, Pin, MoreHorizontal, Edit2, Reply, MoreVertical,
+  ChevronLeft, CheckCircle2, Camera as ScreenshotIcon
 } from "lucide-react";
 
 // Import your external components
-import CallModal from "./CallModal"; 
+import CallModal from "./CallModal";
 import { MediaPreview } from "./GalleryPicker";
 import GifPicker from "./GifPicker";
 import { callHandler } from "../services/callHandler";
 
-// --- MOCK DATA ---
-const MOCK_CURRENT_USER = {
-  id: "user-me",
-  name: "You",
-  avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=me"
-};
-
-const MOCK_CHAT = {
-  id: "test-chat-1",
-  name: "Test User",
-  avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=testuser",
-  type: "private",
-  isOnline: true,
-  messages: []
-};
-
-const MOCK_GROUP_CHAT = {
-  id: "test-group-1",
-  name: "Test Group",
-  avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=group",
-  type: "group",
-  isOnline: false,
-  participants: [
-    { id: "user-1", name: "Alice", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=alice" },
-    { id: "user-2", name: "Bob", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=bob" },
-  ],
-  messages: []
-};
-
-const MOCK_CONTACTS = [
-  { id: "user-1", name: "Alice", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=alice" },
-  { id: "user-2", name: "Bob", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=bob" },
-  { id: "user-3", name: "Charlie", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=charlie" },
-  { id: "user-4", name: "David", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=david" },
-  { id: "user-5", name: "Eve", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=eve" },
-];
+// --- CONFIGURATION ---
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'https://quick-production-b60d.up.railway.app';
 
 // --- SUB-COMPONENTS ---
+
+// New Component for Elite Notifications
+const EliteAlertBanner = ({ alert, onDismiss }) => {
+  if (!alert) return null;
+  return (
+    <div className="absolute top-20 left-4 right-4 z-40 bg-gradient-to-r from-red-500 to-pink-600 text-white p-4 rounded-2xl shadow-2xl animate-slide-down flex items-center justify-between">
+      <div className="flex items-center gap-3">
+        <div className="bg-white/20 p-2 rounded-full">
+          <ScreenshotIcon size={18} />
+        </div>
+        <div>
+          <h4 className="font-bold text-sm">Security Alert</h4>
+          <p className="text-xs opacity-90">{alert.message || "Someone took a screenshot."}</p>
+        </div>
+      </div>
+      <button onClick={onDismiss} className="bg-white/20 hover:bg-white/30 p-1 rounded-full transition">
+        <X size={14} />
+      </button>
+    </div>
+  );
+};
 
 const SimpleEmojiPicker = ({ onSelect, onClose }) => {
   const emojis = ['😀','😂','😍','🥰','😎','🤔','👍','👎','🔥','❤️','🎉','✨','💯','👀','🙏','💪','😭','😡','🤯','🥳','😴','🤒','🤢','👻','💩'];
@@ -97,7 +85,7 @@ const PollCreator = ({ onSend, onClose }) => {
       <h3 className="text-xl font-bold mb-6 flex items-center gap-2 text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-600">
         <BarChart2 size={20} /> Create Poll
       </h3>
-      <input 
+      <input
         value={question} onChange={(e) => setQuestion(e.target.value)}
         placeholder="Ask a question..."
         className="w-full bg-[#09090b] rounded-[1.5rem] p-4 mb-4 border border-white/10 focus:border-purple-500 outline-none transition text-white placeholder-white/20"
@@ -165,11 +153,11 @@ const PollView = ({ poll, onVote, fromSelf }) => {
   );
 };
 
-const ForwardModal = ({ onClose, message }) => {
+const ForwardModal = ({ onClose, message, contacts = [] }) => {
   const [selectedUsers, setSelectedUsers] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
 
-  const filteredContacts = MOCK_CONTACTS.filter(c => 
+  const filteredContacts = contacts.filter(c =>
     c.name.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
@@ -197,9 +185,9 @@ const ForwardModal = ({ onClose, message }) => {
         <div className="p-4 shrink-0">
           <div className="relative">
             <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-white/40" size={18} />
-            <input 
-              type="text" 
-              placeholder="Search friends..." 
+            <input
+              type="text"
+              placeholder="Search friends..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full bg-[#09090b] rounded-full py-3 pl-12 pr-4 text-sm text-white focus:outline-none focus:ring-1 focus:ring-purple-500 placeholder-white/30"
@@ -209,12 +197,12 @@ const ForwardModal = ({ onClose, message }) => {
         <div className="flex-1 overflow-y-auto px-4 pb-4 custom-scroll">
           <div className="space-y-1">
             {filteredContacts.map(contact => (
-              <div 
+              <div
                 key={contact.id}
                 onClick={() => toggleUser(contact.id)}
                 className={`flex items-center justify-between p-3 rounded-2xl cursor-pointer transition-all ${
-                  selectedUsers.includes(contact.id) 
-                    ? 'bg-purple-500/10 border border-purple-500/50' 
+                  selectedUsers.includes(contact.id)
+                    ? 'bg-purple-500/10 border border-purple-500/50'
                     : 'hover:bg-white/5 border border-transparent'
                 }`}
               >
@@ -232,12 +220,12 @@ const ForwardModal = ({ onClose, message }) => {
           </div>
         </div>
         <div className="p-5 border-t border-white/5 shrink-0 bg-[#18181b] rounded-b-[2.5rem]">
-          <button 
+          <button
             onClick={handleForward}
             disabled={selectedUsers.length === 0}
             className={`w-full py-4 rounded-full font-bold transition-all ${
-              selectedUsers.length > 0 
-                ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg shadow-purple-500/25' 
+              selectedUsers.length > 0
+                ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg shadow-purple-500/25'
                 : 'bg-[#27272a] text-white/40 cursor-not-allowed'
             }`}
           >
@@ -249,7 +237,7 @@ const ForwardModal = ({ onClose, message }) => {
   );
 };
 
-const MessageActionMenu = ({ message, isGroup, position, onClose, onReact, onDelete, onEdit, onForward, onPin, onReply }) => {
+const MessageActionMenu = ({ message, isGroup, position, onClose, onReact, onDelete, onEdit, onForward, onPin, onReply, onScreenshot }) => {
   const isOwn = message.fromSelf;
   const quickReactions = ['❤️', '🔥', '😂', '😮', '😢', '😡'];
 
@@ -259,7 +247,7 @@ const MessageActionMenu = ({ message, isGroup, position, onClose, onReact, onDel
   };
 
   return (
-    <div 
+    <div
       className="bg-[#27272a]/90 backdrop-blur-xl border border-white/10 p-2 rounded-2xl shadow-2xl animate-scale-in origin-top-left flex flex-col gap-1 min-w-[200px]"
       style={{ position: 'fixed', top: position.y, left: position.x, zIndex: 100 }}
     >
@@ -274,6 +262,14 @@ const MessageActionMenu = ({ message, isGroup, position, onClose, onReact, onDel
         <button onClick={() => handleAction(onReply)} className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 text-white text-sm font-medium transition">
           <Reply size={18} className="text-blue-400" /> Reply
         </button>
+        
+        {/* ELITE SCREENSHOT FEATURE */}
+        {!isOwn && (
+           <button onClick={() => handleAction(onScreenshot)} className="flex items-center gap-3 p-3 rounded-xl hover:bg-red-500/10 text-red-400 text-sm font-medium transition">
+             <ScreenshotIcon size={18} /> Take Screenshot (Notify)
+           </button>
+        )}
+
         {isGroup && (
           <button onClick={() => handleAction(onPin)} className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 text-white text-sm font-medium transition">
             <Pin size={18} className="text-yellow-400" /> {message.isPinned ? 'Unpin' : 'Pin'}
@@ -300,7 +296,7 @@ const MessageActionMenu = ({ message, isGroup, position, onClose, onReact, onDel
 const ChatSettingsModal = ({ chat, onClose, currentUser }) => {
   const isGroup = chat?.type === 'group';
   const participants = chat?.participants || [];
-  const chatAvatar = chat?.avatar || MOCK_CHAT.avatar;
+  const chatAvatar = chat?.avatar || "https://ui-avatars.com/api/?name=Unknown";
   const chatName = chat?.name || "Unknown Chat";
 
   return (
@@ -327,7 +323,7 @@ const ChatSettingsModal = ({ chat, onClose, currentUser }) => {
               {participants.map(p => (
                 <div key={p.id} className="flex items-center justify-between p-2 rounded-2xl hover:bg-white/5 transition">
                   <div className="flex items-center gap-3">
-                    <img src={p.avatar} className="w-10 h-10 rounded-full object-cover" />
+                    <img src={p.avatar || "https://ui-avatars.com/api/?name="+p.name} className="w-10 h-10 rounded-full object-cover" />
                     <span className="text-sm font-medium">{p.name}</span>
                   </div>
                 </div>
@@ -353,27 +349,9 @@ const ChatSettingsModal = ({ chat, onClose, currentUser }) => {
   );
 };
 
-const TestModeSelector = ({ testMode, setTestMode }) => (
-  <div className="fixed top-4 left-4 z-[200] bg-[#18181b]/80 backdrop-blur-md border border-white/10 rounded-2xl p-4 shadow-xl max-w-[150px]">
-    <div className="flex items-center gap-2 mb-3">
-      <div className="w-2 h-2 bg-purple-500 rounded-full animate-pulse"></div>
-      <span className="text-[10px] font-bold text-purple-400 uppercase tracking-wider">Dev Mode</span>
-    </div>
-    <div className="flex flex-col gap-1.5">
-      {['empty-dm', 'empty-group', 'with-messages', 'null-chat'].map(mode => (
-        <button key={mode} onClick={() => setTestMode(mode)}
-          className={`px-3 py-1.5 rounded-lg text-[10px] font-medium transition-all capitalize ${testMode === mode ? 'bg-purple-500 text-white' : 'bg-[#27272a] text-white/40 hover:text-white'}`}
-        >
-          {mode.replace('-', ' ')}
-        </button>
-      ))}
-    </div>
-  </div>
-);
-
 // --- MAIN CHAT MODULE ---
 
-const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) => {
+const ChatModule = ({ chatId: propChatId, onBack }) => {
   const messagesEndRef = useRef(null);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -382,31 +360,21 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
   const camTimerRef = useRef(null);
   const longPressTimerRef = useRef(null);
   const messageRefs = useRef({});
+  const socketRef = useRef(null);
 
-  const [testMode, setTestMode] = useState('empty-dm');
   const [contextMenu, setContextMenu] = useState({ visible: false, messageId: null, x: 0, y: 0 });
   const [replyingTo, setReplyingTo] = useState(null);
   const [messageToForward, setMessageToForward] = useState(null);
+  const [activeCall, setActiveCall] = useState(null);
 
-  const getTestChat = useMemo(() => {
-    switch (testMode) {
-      case 'empty-dm': return MOCK_CHAT;
-      case 'empty-group': return MOCK_GROUP_CHAT;
-      case 'with-messages': return { ...MOCK_CHAT, messages: [
-        { id: 1, fromSelf: false, type: "text", content: "Hey! Did you see the update?", timestamp: new Date(Date.now() - 60000).toISOString(), status: "seen" },
-        { id: 2, fromSelf: true, type: "text", content: "Yeah! The new UI is clean.", timestamp: new Date(Date.now() - 50000).toISOString(), status: "seen" },
-        { id: 3, fromSelf: false, type: "image", content: "https://picsum.photos/300/300", timestamp: new Date(Date.now() - 20000).toISOString(), status: "seen" },
-      ]};
-      case 'null-chat': return null;
-      default: return MOCK_CHAT;
-    }
-  }, [testMode]);
-
-  const chat = propChat || getTestChat;
-  const currentUser = propCurrentUser || MOCK_CURRENT_USER;
-  const isGroup = chat?.type === 'group';
-
+  // Real Data States
+  const [currentUser, setCurrentUser] = useState(null);
+  const [chat, setChat] = useState(null);
   const [messages, setMessages] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [eliteAlert, setEliteAlert] = useState(null);
+
+  // UI States
   const [newMessage, setNewMessage] = useState("");
   const [showEmoji, setShowEmoji] = useState(false);
   const [showGifPicker, setShowGifPicker] = useState(false);
@@ -415,18 +383,125 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showPollCreator, setShowPollCreator] = useState(false);
   const [showForwardModal, setShowForwardModal] = useState(false);
-  
+  const [contacts, setContacts] = useState([]);
+
   const [mediaTab, setMediaTab] = useState("camera");
   const [capturedImage, setCapturedImage] = useState(null);
-  
+
   const [isRecordingVideo, setIsRecordingVideo] = useState(false);
   const [recordingDuration, setRecordingDuration] = useState(0);
   const [isRecordingAudio, setIsRecordingAudio] = useState(false);
-  const [activeCall, setActiveCall] = useState(null);
 
-  useEffect(() => setMessages(chat?.messages || []), [chat, testMode]);
+  // --- API & SOCKET EFFECTS ---
+
+  // 1. Fetch Current User
+  useEffect(() => {
+    const fetchUser = async () => {
+      const token = localStorage.getItem('authToken');
+      if (!token) return;
+      try {
+        const res = await fetch(`${BACKEND_URL}/api/auth/me`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setCurrentUser(data.user);
+        }
+      } catch (err) {
+        console.error("Failed to fetch user", err);
+      }
+    };
+    fetchUser();
+  }, []);
+
+  // 2. Connect Socket & Listen for Elite Alerts
+  useEffect(() => {
+    const token = localStorage.getItem('authToken');
+    if (!token || !currentUser) return;
+
+    const socket = io(BACKEND_URL, {
+      auth: { token },
+      transports: ['websocket']
+    });
+
+    socketRef.current = socket;
+
+    socket.on('connect', () => {
+      console.log("Connected to socket");
+      // Join the specific chat room if chatId exists
+      if (propChatId) {
+        socket.emit('join-chat', propChatId);
+      }
+      // Join user room for notifications
+      if (currentUser.id) {
+        socket.emit('join-room', `user-${currentUser.id}`);
+      }
+    });
+
+    // Listen for Elite Privacy Alerts
+    socket.on('privacy_alert', (alertData) => {
+      console.log("Received Elite Alert:", alertData);
+      setEliteAlert(alertData);
+      // Auto dismiss after 5 seconds
+      setTimeout(() => setEliteAlert(null), 5000);
+    });
+
+    // Listen for new messages
+    socket.on('new-message', (msg) => {
+       // Assuming msg structure matches DB
+       // Need to add 'fromSelf' check based on msg.sender_id vs currentUser.id
+       const isSelf = msg.sender_id === currentUser.id;
+       setMessages(prev => [...prev, { ...msg, fromSelf: isSelf }]);
+    });
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [currentUser, propChatId]);
+
+  // 3. Fetch Chat & Messages
+  useEffect(() => {
+    if (!propChatId) return;
+    const fetchChatData = async () => {
+      try {
+        const token = localStorage.getItem('authToken');
+        // Fetch Messages
+        const msgRes = await fetch(`${BACKEND_URL}/api/chats/${propChatId}/messages`, {
+           headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (msgRes.ok) {
+           const data = await msgRes.json();
+           // Adjust data to match component structure
+           const formatted = (data.messages || []).map(m => ({
+             ...m,
+             fromSelf: m.sender_id === currentUser?.id,
+             reactions: m.reactions || {},
+             status: 'seen' // Mocking status for now
+           }));
+           setMessages(formatted);
+        }
+
+        // Fetch Chat Details (participants, name)
+        // Assuming you have a /api/chats/:id endpoint, if not, we infer from props
+        // For now, we'll mock chat details slightly if API doesn't provide full object
+        setChat({
+           id: propChatId,
+           name: "Chat", // Should come from API
+           type: 'private',
+           participants: [] // Should come from API
+        });
+
+      } catch (err) {
+        console.error("Failed to fetch chat data", err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchChatData();
+  }, [propChatId, currentUser]);
+
   useEffect(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), [messages]);
-  
+
   useEffect(() => {
     let interval;
     if (isRecordingVideo) interval = setInterval(() => setRecordingDuration(p => p + 100), 100);
@@ -435,16 +510,20 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
 
   const hasMediaSupport = () => typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia;
 
-  // --- Handlers ---
+  // --- HANDLERS ---
 
-  const sendMessage = (type, content, extraData = null) => {
+  const sendMessage = async (type, content, extraData = null) => {
+    const token = localStorage.getItem('authToken');
+    if (!token) return;
+
+    // Optimistic Update
     const tempMsg = {
       id: Date.now(),
       fromSelf: true,
       type,
       content: content || "",
       timestamp: new Date().toISOString(),
-      status: "sent", 
+      status: "sent",
       reactions: {},
       ...extraData
     };
@@ -461,8 +540,57 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
     setShowGalleryModal(false);
     setShowGifPicker(false);
     setShowPollCreator(false);
-    
-    setTimeout(() => setMessages(p => p.map(m => m.id === tempMsg.id ? {...m, status: 'seen'} : m)), 2000);
+
+    // Real Backend Send
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/chats/${propChatId}/messages`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          content: content,
+          type: type === 'text' ? 'text' : 'media',
+          media_url: (type !== 'text') ? content : null
+        })
+      });
+      // Optional: Update message status to 'seen' on success
+      // For now Socket handles the real echo
+    } catch (err) {
+      console.error("Send failed", err);
+      // Revert UI state if needed
+    }
+  };
+
+  // --- ELITE SCREENSHOT FEATURE HANDLER ---
+  const handleScreenshotAlert = async () => {
+    const token = localStorage.getItem('authToken');
+    if (!token) return alert("Login required");
+
+    // This triggers the backend endpoint which emits the alert to the other user
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/elite/trigger-alert`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          alertType: 'screenshot',
+          details: `Someone in chat ${propChatId} took a screenshot.`
+        })
+      });
+
+      if (res.ok) {
+        alert("Screenshot alert sent to Elite User.");
+      } else {
+        alert("Failed to send alert.");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Error sending alert.");
+    }
   };
 
   const handleGifSelect = (gif) => {
@@ -471,10 +599,10 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
   };
 
   const handleCreatePoll = (pollData) => sendMessage("poll", "New Poll", { poll: pollData });
-  
+
   const handleVote = (msgId, optionIndex) => {
     setMessages(prev => prev.map(msg => {
-      if (msg.id === msgId && msg.type === 'poll') { 
+      if (msg.id === msgId && msg.type === 'poll') {
         const newPoll = { ...msg.poll };
         if (!newPoll.voters[currentUser.id]) newPoll.totalVotes++;
         newPoll.voters[currentUser.id] = optionIndex;
@@ -485,14 +613,14 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
   };
 
   const handleStartCall = (type) => {
-    setActiveCall({ 
-      type, 
-      channelName: chat?.id || "test", 
-      callingUser: chat?.name || "Test User",
+    setActiveCall({
+      type,
+      channelName: propChatId || "test",
+      callingUser: chat?.name || "User",
       callingAvatar: chat?.avatar
     });
   };
-  
+
   const handleEndCall = () => setActiveCall(null);
   const handleAcceptCall = () => console.log("Call accepted");
 
@@ -533,11 +661,11 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
     closeContextMenu();
   };
 
-  const handleForward = () => { 
+  const handleForward = () => {
     const msg = messages.find(m => m.id === contextMenu.messageId);
     setMessageToForward(msg);
     setShowForwardModal(true);
-    closeContextMenu(); 
+    closeContextMenu();
   };
 
   const handlePin = () => {
@@ -554,13 +682,13 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
   const handlePressStart = (e, msgId) => {
     longPressTimerRef.current = setTimeout(() => {
       const touch = e.touches?.[0];
-      if (touch) openContextMenu(e, msgId); 
+      if (touch) openContextMenu(e, msgId);
     }, 500);
   };
 
   const handlePressEnd = () => clearTimeout(longPressTimerRef.current);
 
-  // --- Media Logic ---
+  // --- MEDIA LOGIC (Same as before, omitted for brevity) ---
   const startCamera = async () => {
     if (!hasMediaSupport()) return;
     try {
@@ -643,12 +771,11 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
     }
   };
 
-  // --- RENDER ---
+  if (isLoading) return <div className="h-screen bg-black text-white flex items-center justify-center">Loading Chat...</div>;
 
-  if (testMode === 'null-chat' && !propChat) {
+  if (!propChatId) {
     return (
       <div className="flex flex-col h-screen h-[100dvh] bg-[#000000] text-white font-sans relative overflow-hidden">
-        <TestModeSelector testMode={testMode} setTestMode={setTestMode} />
         <div className="flex flex-col items-center justify-center h-full text-white/40 gap-4">
           <MessageSquare size={64} className="opacity-20" />
           <h2 className="text-xl font-bold text-white/60">No Chat Selected</h2>
@@ -658,16 +785,15 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
     );
   }
 
-  const chatAvatar = chat?.avatar || MOCK_CHAT.avatar;
-  const chatName = chat?.name || "Unknown Chat";
-  const chatIsOnline = chat?.isOnline ?? false;
+  const chatAvatar = chat?.avatar || `https://ui-avatars.com/api/?name=${chat?.name || 'Chat'}`;
+  const chatName = chat?.name || "Chat";
 
   return (
     <div className="flex flex-col h-screen h-[100dvh] w-full bg-[#000000] text-white font-sans relative overflow-hidden">
-      
-      {!propChat && <TestModeSelector testMode={testMode} setTestMode={setTestMode} />}
-      
-      {/* Header - Glassmorphism */}
+      {/* Elite Alert Banner */}
+      <EliteAlertBanner alert={eliteAlert} onDismiss={() => setEliteAlert(null)} />
+
+      {/* Header */}
       <header className="h-16 shrink-0 bg-[#09090b]/80 backdrop-blur-lg border-b border-white/5 flex items-center justify-between px-4 z-30">
         <div className="flex items-center gap-3 flex-1 min-w-0">
           {onBack && (
@@ -675,20 +801,18 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
               <ChevronLeft size={28} />
             </button>
           )}
-          
-          <div 
+
+          <div
             className="flex items-center gap-3 cursor-pointer flex-1 min-w-0"
             onClick={() => setShowSettingsModal(true)}
           >
             <div className="relative shrink-0">
               <img src={chatAvatar} className="w-10 h-10 rounded-full object-cover border border-white/10" alt={chatName} />
-              {!isGroup && <span className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-[#09090b] ${chatIsOnline ? "bg-green-500" : "bg-gray-500"}`} />}
-              {isGroup && <span className="absolute -bottom-1 -right-1 bg-[#27272a] rounded-full p-0.5 border border-white/10"><Users size={10} className="text-white/60"/></span>}
             </div>
             <div className="flex flex-col min-w-0">
               <h2 className="text-base font-bold leading-tight truncate">{chatName}</h2>
               <p className="text-[11px] text-white/50 truncate">
-                {isGroup ? "Tap for group info" : (chatIsOnline ? "Active now" : "Last seen recently")}
+                {chat?.type === 'group' ? "Group Chat" : "Active now"}
               </p>
             </div>
           </div>
@@ -702,49 +826,36 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
       </header>
 
       {/* Messages Area */}
-      <div 
+      <div
         className="flex-1 overflow-y-auto p-4 pb-24 space-y-4 custom-scroll relative bg-[#000000] bg-[url('https://www.transparenttextures.com/patterns/dark-matter.png')]"
         onClick={closeContextMenu}
       >
-        {messages.length === 0 && (
-          <div className="flex flex-col items-center justify-center h-full text-white/30 text-sm gap-2">
-             <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-purple-600 to-pink-600 flex items-center justify-center mb-2">
-               <Camera size={24} className="text-white"/>
-             </div>
-            <span className="font-medium opacity-60">Snap a photo or start a chat!</span>
-          </div>
-        )}
-        
         {messages.map((msg, idx) => {
           const displayContent = msg.content ?? "(empty message)";
-          const isEmpty = msg.content === null || msg.content === undefined || msg.content === "";
-          
           return (
-            <div 
-              key={msg.id || idx} 
+            <div
+              key={msg.id || idx}
               ref={el => messageRefs.current[msg.id] = el}
               className={`flex w-full ${msg.fromSelf ? "justify-end" : "justify-start"}`}
               onContextMenu={(e) => openContextMenu(e, msg.id)}
               onTouchStart={(e) => handlePressStart(e, msg.id)}
               onTouchEnd={handlePressEnd}
             >
-              <div 
+              <div
                 className={`
                   relative max-w-[85%] sm:max-w-[75%] px-4 py-2.5 shadow-md group animate-slide-up break-words
-                  ${msg.fromSelf 
-                    ? "bg-[#3b82f6] text-white rounded-[2rem] rounded-tr-sm" 
+                  ${msg.fromSelf
+                    ? "bg-[#3b82f6] text-white rounded-[2rem] rounded-tr-sm"
                     : "bg-[#27272a] text-white rounded-[2rem] rounded-tl-sm border border-white/5"
                 }
                 `}
               >
-                {/* Pinned Indicator */}
                 {msg.isPinned && (
                   <div className="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-white text-black text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1 z-10">
                     <Pin size={10}/> Pinned
                   </div>
                 )}
 
-                {/* Reply Context */}
                 {msg.replyTo && (
                   <div className={`text-xs mb-1 pb-1.5 border-b flex items-center gap-2 opacity-80 ${msg.fromSelf ? 'border-white/20' : 'border-white/10'}`}>
                     <Reply size={10} />
@@ -753,31 +864,22 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
                   </div>
                 )}
 
-                {msg.type === "text" && (
-                  <p className={`text-[15px] leading-relaxed break-words ${isEmpty ? 'italic opacity-70' : ''}`}>
-                    {displayContent}
-                  </p>
-                )}
-                
+                {msg.type === "text" && <p className={`text-[15px] leading-relaxed break-words ${!msg.content ? 'italic opacity-70' : ''}`}>{displayContent}</p>}
                 {(msg.type === "image" || msg.type === "gif") && msg.content && (
                   <img src={msg.content} className="rounded-[1.5rem] max-w-full min-w-[150px] mt-1" alt="sent" />
                 )}
-                
                 {msg.type === "video" && msg.content && (
                   <div className="relative rounded-[1.5rem] overflow-hidden mt-1 border border-white/10">
                     <video src={msg.content} controls className="rounded-[1.5rem] max-w-full min-w-[200px]" />
                   </div>
                 )}
-                
                 {msg.type === "voice" && msg.content && (
                   <div className="bg-black/20 rounded-[1.5rem] p-2 flex items-center gap-2 mt-1">
                     <audio src={msg.content} controls className="h-8 w-40" />
                   </div>
                 )}
-
                 {msg.type === "poll" && msg.poll && <PollView poll={msg.poll} onVote={(optIdx) => handleVote(msg.id, optIdx)} fromSelf={msg.fromSelf} />}
 
-                {/* Meta Data */}
                 <div className={`flex items-center justify-end gap-1.5 mt-1 opacity-70 ${msg.fromSelf ? 'text-white/80' : 'text-white/50'}`}>
                   <span className="text-[10px] font-medium">
                     {msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ""}
@@ -790,7 +892,6 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
                   )}
                 </div>
 
-                {/* Reactions Display */}
                 {msg.reactions && Object.keys(msg.reactions).length > 0 && (
                   <div className="absolute -bottom-2 flex gap-1 right-2">
                     {Object.entries(msg.reactions).map(([emoji, count]) => (
@@ -804,11 +905,11 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
             </div>
           );
         })}
-        
+
         {contextMenu.visible && (
           <MessageActionMenu
             message={messages.find(m => m.id === contextMenu.messageId)}
-            isGroup={isGroup}
+            isGroup={chat?.type === 'group'}
             position={{ x: contextMenu.x, y: contextMenu.y }}
             onClose={closeContextMenu}
             onReact={handleReact}
@@ -817,18 +918,17 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
             onForward={handleForward}
             onPin={handlePin}
             onReply={handleReply}
+            onScreenshot={handleScreenshotAlert}
           />
         )}
 
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Input Area - Floating Pill */}
+      {/* Input Area */}
       <div className="absolute bottom-0 left-0 right-0 p-4 pb-6 z-20 shrink-0 bg-gradient-to-t from-[#000000] via-[#000000] to-transparent">
-        
         {showEmoji && <SimpleEmojiPicker onSelect={(e) => setNewMessage(p => p + e)} onClose={() => setShowEmoji(false)} />}
 
-        {/* Reply Preview */}
         {replyingTo && (
           <div className="flex items-center justify-between px-4 py-3 mb-3 bg-[#18181b]/80 backdrop-blur-md rounded-[2rem] border border-white/10">
             <div className="flex items-center gap-2 overflow-hidden">
@@ -843,8 +943,6 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
         )}
 
         <div className="max-w-4xl mx-auto flex items-center gap-2 bg-[#18181b]/80 backdrop-blur-xl rounded-full px-3 py-2 border border-white/10 shadow-2xl shadow-black/50 transition-all">
-          
-          {/* Camera Button - Instagram Style Gradient */}
           <button
             onClick={() => { setShowMediaCamera(true); setMediaTab("camera"); startCamera(); }}
             className="p-2.5 rounded-full text-transparent bg-gradient-to-tr from-yellow-400 via-red-500 to-purple-500 bg-clip-text hover:opacity-80 transition shrink-0 relative"
@@ -853,7 +951,6 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
              <Camera size={24} strokeWidth={2.5} className="relative z-10" fill="currentColor" />
           </button>
 
-          {/* Input */}
           <div className="flex-1 bg-transparent flex items-center min-w-0 py-1">
             <input
               type="text"
@@ -865,15 +962,13 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
             />
           </div>
 
-          {/* Gif / Gallery Buttons */}
           <button onClick={() => setShowGifPicker(true)} className="text-white/40 hover:text-purple-400 p-2 transition hidden sm:block"><Film size={22} /></button>
-          <button 
+          <button
              onClick={() => { setShowMediaCamera(true); setMediaTab("gallery"); }}
              className="text-white/40 hover:text-pink-400 p-2 transition"
           >
             <ImageIcon size={22} />
           </button>
-
           <button onClick={() => setShowEmoji(!showEmoji)} className="text-white/40 hover:text-yellow-400 p-2 transition"><Smile size={22} /></button>
 
           {newMessage.trim() ? (
@@ -892,7 +987,6 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
       </div>
 
       {/* --- MODALS --- */}
-      
       {showGifPicker && (
         <div className="fixed inset-0 z-[60] bg-black/90 backdrop-blur-md animate-fade-in">
           <div className="absolute top-4 right-4 z-10">
@@ -906,10 +1000,10 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
         <div className="fixed inset-0 z-[60] bg-black flex flex-col">
           <div className="h-16 flex items-center justify-between px-4 bg-[#09090b]/90 backdrop-blur-xl z-10 shrink-0">
             <button onClick={() => { setShowMediaCamera(false); stopCamera(); }} className="text-white p-2 hover:bg-white/10 rounded-full transition"><X size={24} /></button>
-            
+
             <div className="flex bg-[#27272a] rounded-full p-1 border border-white/10">
-              {['camera', 'gallery', ...(isGroup ? ['poll'] : [])].map(tab => (
-                <button 
+              {['camera', 'gallery', ...(chat?.type === 'group' ? ['poll'] : [])].map(tab => (
+                <button
                   key={tab}
                   onClick={() => { setMediaTab(tab); if(tab !== 'camera') stopCamera(); }}
                   className={`px-5 py-1.5 rounded-full text-xs font-bold capitalize transition-all ${mediaTab === tab ? "bg-white text-black shadow-md" : "text-white/60 hover:text-white"}`}
@@ -978,12 +1072,13 @@ const ChatModule = ({ chat: propChat, currentUser: propCurrentUser, onBack }) =>
       )}
 
       {showSettingsModal && <ChatSettingsModal chat={chat || {}} currentUser={currentUser} onClose={() => setShowSettingsModal(false)} />}
-      
+
       {showForwardModal && (
-        <ForwardModal 
-          message={messageToForward} 
-          onClose={() => setShowForwardModal(false)} 
-          onForward={(selectedIds) => console.log("Forwarded to", selectedIds)} 
+        <ForwardModal
+          message={messageToForward}
+          onClose={() => setShowForwardModal(false)}
+          contacts={contacts}
+          onForward={(selectedIds) => console.log("Forwarded to", selectedIds)}
         />
       )}
 
