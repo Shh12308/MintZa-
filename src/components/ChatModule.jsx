@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   X, Phone, Video, Send, Mic, Camera, Smile, Image as ImageIcon,
   Info, VideoOff, MicOff, MessageSquare, Film, Check, CheckCheck,
-  UserPlus, LogOut, Ban, Trash2, BarChart2, Plus, CircleDot, Users,
+  UserPlus, LogOut, Square, Ban, Trash2, BarChart2, Plus, CircleDot, Users,
   Search, CornerUpLeft, Share, Pin, MoreHorizontal, Edit2, Reply, MoreVertical, 
   ChevronLeft, CheckCircle2
 } from "lucide-react";
