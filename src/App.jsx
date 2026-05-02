@@ -17,7 +17,7 @@ import { UserProvider } from "./context/UserContext";
 // 3. App Features & State
 import { PreferencesProvider } from "./context/PreferencesContext";
 import { PremiumProvider } from "./context/PremiumContext";
-import { UnifiedVideoProvider } from "./context/UnifiedVideoContext"; // Assuming this file name based on your input
+import { PlayerProvider } from "./context/PlayerContext"; // Assuming this file name based on your input
 import { MusicPlayerProvider } from "./context/MusicPlayerContext";
 import { WatchHistoryProvider } from "./context/WatchHistoryContext";
 import { CallOverlayProvider } from "./context/CallContext"; // Exports CallOverlayProvider
@@ -33,7 +33,7 @@ function App() {
               <UserProvider>
                 <PreferencesProvider>
                   <PremiumProvider>
-                    <UnifiedVideoProvider>
+                    <PlayerProvider>
                       <MusicPlayerProvider>
                         <WatchHistoryProvider>
                           <CallOverlayProvider>
@@ -43,7 +43,7 @@ function App() {
                           </CallOverlayProvider>
                         </WatchHistoryProvider>
                       </MusicPlayerProvider>
-                    </UnifiedVideoProvider>
+                    </PlayerProvider>
                   </PremiumProvider>
                 </PreferencesProvider>
               </UserProvider>
