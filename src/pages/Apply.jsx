@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 
 export default function ApplyPage() {
-  const BACKEND_URL = "https://your-backend-domain.com"; // <-- Replace with your backend endpoint
+  const BACKEND_URL = "https://quick-production-b60d.up.railway.app"; // <-- Replace with your backend endpoint
 
   const [formData, setFormData] = useState({
     position: "",
