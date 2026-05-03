@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { BACKEND } from "../utils/api";
 import { 
   MessageSquare, Search, Pin, MoreVertical, X, 
   Image as ImageIcon, Video, Send, ChevronLeft, 
