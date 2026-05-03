@@ -31,7 +31,7 @@ export default function ShortsPage() {
   const [videos, setVideos] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [isMuted, setIsMuted] = useState(true); // Start muted for autoplay policy compliance
+  const [isMuted, setIsMuted] = useState(true); 
   const [activeModal, setActiveModal] = useState(null); // 'comments', 'share', 'sound'
   const [comments, setComments] = useState([]);
   const [commentText, setCommentText] = useState("");
@@ -49,23 +49,20 @@ export default function ShortsPage() {
   const wheelTimerRef = useRef(null);
   const isMountedRef = useRef(true);
 
-  // --- DATA FETCHING (NO MOCK) ---
+  // --- DATA FETCHING ---
   const fetchVideos = useCallback(async () => {
     try {
       setLoading(true);
-      // Attempt to fetch real videos
       const res = await axios.get(`${API_BASE}/api/videos/recommended`, { 
         headers: getAuthHeaders(),
         timeout: 8000,
       });
       
       if (res.data && (res.data.videos || res.data)) {
-        // Adjust based on your actual API response structure
         setVideos(res.data.videos || res.data);
       }
     } catch (err) {
       console.error("Failed to fetch videos from API:", err);
-      // We do NOT fall back to mocks as requested.
     } finally {
       if (isMountedRef.current) setLoading(false);
     }
@@ -87,17 +84,12 @@ export default function ShortsPage() {
     videoRefs.current.forEach((video, i) => {
       if (video) {
         if (i === index) {
-          // Current video
-          video.currentTime = 0; // Reset or keep position based on preference
+          video.currentTime = 0;
           const playPromise = video.play();
           if (playPromise !== undefined) {
-            playPromise.catch(error => {
-              console.log("Autoplay prevented:", error);
-              // Autoplay was prevented. Handle UI (show play button) if needed.
-            });
+            playPromise.catch(error => console.log("Autoplay prevented:", error));
           }
         } else {
-          // Other videos
           video.pause();
           video.currentTime = 0;
         }
@@ -150,7 +142,6 @@ export default function ShortsPage() {
     if (Math.abs(diff) > 10) setSwipeDirection(diff > 0 ? 'down' : 'up');
     
     let adjustedDiff = diff;
-    // Resistance at ends
     if (currentIndex === 0 && diff > 0) adjustedDiff = diff * 0.3;
     else if (currentIndex === videos.length - 1 && diff < 0) adjustedDiff = diff * 0.3;
     
@@ -222,27 +213,20 @@ export default function ShortsPage() {
     e.preventDefault();
     const now = Date.now();
     if (now - lastTapRef.current < 300) {
-      // Double Tap (Like)
       lastTapRef.current = 0;
       handleLike(null, video);
-      // Could add heart animation here
     } else {
       lastTapRef.current = now;
-      // Single Tap (Toggle Play)
       const v = videoRefs.current[currentIndex];
       if (!v) return;
-      if (v.paused) {
-        v.play();
-      } else {
-        v.pause();
-      }
+      if (v.paused) v.play();
+      else v.pause();
     }
   }, [currentIndex]);
 
   const handleLike = async (e, video) => {
     e?.stopPropagation();
-    // Optimistic UI update
-    const isLiked = video.is_liked; // Assuming API returns is_liked
+    const isLiked = video.is_liked; 
     setVideos(prev => prev.map(v => 
       v.id === video.id 
         ? { ...v, likes: (v.likes || 0) + (isLiked ? -1 : 1), is_liked: !isLiked } 
@@ -251,7 +235,52 @@ export default function ShortsPage() {
 
     try { 
       await axios.post(`${API_BASE}/api/videos/${video.id}/like`, {}, { headers: getAuthHeaders() }); 
-    } catch (err) { /* Revert on error if desired */ }
+    } catch (err) { console.error("Like error:", err); }
+  };
+
+  // --- FETCH COMMENTS ---
+  const fetchComments = async () => {
+    if (!currentVideo) return;
+    try {
+      const res = await axios.get(`${API_BASE}/api/videos/${currentVideo.id}/comments`, {
+        headers: getAuthHeaders(),
+        timeout: 5000,
+      });
+      if (res.data && res.data.comments) {
+        setComments(res.data.comments);
+      } else {
+        setComments([]);
+      }
+    } catch (err) {
+      console.error("Failed to fetch comments:", err);
+      setComments([]); // Ensure empty array on failure
+    }
+  };
+
+  // Fetch comments when modal opens
+  useEffect(() => {
+    if (activeModal === 'comments') {
+      fetchComments();
+    }
+  }, [activeModal]);
+
+  const postComment = async () => {
+    if (!commentText.trim() || !currentVideo) return;
+    const newComment = {
+      id: `cmt_${Date.now()}`,
+      video_id: currentVideo.id,
+      user_id: "current_user",
+      username: "You",
+      avatar: "https://via.placeholder.com/50",
+      text: commentText,
+      likes: 0,
+      created_at: new Date().toISOString()
+    };
+    setComments(prev => [newComment, ...prev]);
+    setCommentText("");
+    try {
+      await axios.post(`${API_BASE}/api/videos/${currentVideo.id}/comments`, { text: commentText }, { headers: getAuthHeaders() });
+    } catch (err) { console.error("Post comment error:", err); }
   };
 
   // --- RENDER HELPERS ---
@@ -283,7 +312,6 @@ export default function ShortsPage() {
 
   return (
     <div className="shorts-container">
-      {/* MAIN VIEWPORT */}
       <div ref={containerRef} className="shorts-viewport" onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}>
         <div className="shorts-track" style={{ 
             transform: `translateY(calc(-${currentIndex * 100}dvh + ${translateY}px))`, 
@@ -297,7 +325,6 @@ export default function ShortsPage() {
                 src={video.video_url}
                 loop
                 playsInline
-                // muted is handled via useEffect to sync with state
                 preload="metadata" 
                 className="shorts-video"
                 onClick={(e) => handleVideoTap(e, video)}
@@ -309,9 +336,7 @@ export default function ShortsPage() {
                 </div>
               )}
 
-              {/* SIDEBAR ACTIONS */}
               <div className="shorts-sidebar">
-                {/* Profile */}
                 <div className="sidebar-action profile-action">
                   <div className="profile-avatar-wrapper">
                     <img
@@ -326,26 +351,22 @@ export default function ShortsPage() {
                   </div>
                 </div>
 
-                {/* Like */}
                 <button className="sidebar-action" onClick={(e) => handleLike(e, video)}>
                   <Heart className={`action-icon ${video.is_liked ? 'liked' : ''}`} fill={video.is_liked ? 'currentColor' : 'none'} />
                   <span className="action-label">{formatCount(video.likes)}</span>
                 </button>
 
-                {/* Comment */}
                 <button className="sidebar-action" onClick={() => setActiveModal('comments')}>
                   <MessageCircle className="action-icon" />
                   <span className="action-label">{formatCount(video.comments_count || 0)}</span>
                 </button>
 
-                {/* Share */}
                 <button className="sidebar-action" onClick={() => setActiveModal('share')}>
                   <Share2 className="action-icon" />
                   <span className="action-label">Share</span>
                 </button>
               </div>
 
-              {/* BOTTOM INFO */}
               <div className="shorts-info">
                 <h3 className="info-username" onClick={() => goToProfile(video.user_id)}>
                   @{video.username || video.handle}
@@ -357,7 +378,6 @@ export default function ShortsPage() {
                 </div>
               </div>
 
-              {/* MUTE TOGGLE */}
               <button className="mute-toggle" onClick={(e) => { e.stopPropagation(); setIsMuted(!isMuted); }}>
                 {isMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
               </button>
@@ -366,7 +386,6 @@ export default function ShortsPage() {
         </div>
       </div>
 
-      {/* BOTTOM NAVIGATION */}
       <nav className="bottom-nav">
         <Link to="/" className="nav-item">
           <Home size={24} />
@@ -377,7 +396,6 @@ export default function ShortsPage() {
           <span>Live</span>
         </Link>
         
-        {/* Floating Upload Button */}
         <div className="nav-item-wrapper-upload">
           <Link to="/upload" className="nav-upload-btn">
             <div className="nav-upload-icon">
@@ -401,11 +419,11 @@ export default function ShortsPage() {
         <div className="modal-overlay modal-slide-up" onClick={() => setActiveModal(null)}>
           <div className="comments-modal" onClick={e => e.stopPropagation()}>
             <div className="comments-header">
-              <span className="comments-title">{formatCount(video.comments_count || 0)} comments</span>
+              {/* FIXED: Used currentVideo instead of video */}
+              <span className="comments-title">{formatCount(currentVideo?.comments_count || 0)} comments</span>
               <button className="close-btn" onClick={() => setActiveModal(null)}><X size={20} /></button>
             </div>
             <div className="comments-list">
-              {/* Since we removed mock comments, we map fetched comments or show empty */}
               {comments.length > 0 ? comments.map(c => (
                 <div key={c.id} className="comment-item">
                   <div className="comment-avatar">{c.username?.[0]}</div>
@@ -430,10 +448,7 @@ export default function ShortsPage() {
               />
               <button 
                 className={`send-btn ${commentText ? 'active' : ''}`} 
-                onClick={() => { 
-                  // Add API post logic here
-                  setCommentText(""); 
-                }}
+                onClick={() => postComment()}
               >
                 <Send size={18} />
               </button>
@@ -485,17 +500,14 @@ const formatCount = (num) => {
 const shortsStyles = `
   .shorts-container { position: fixed; inset: 0; background: #000; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: white; user-select: none; }
   
-  /* Video Area */
   .shorts-viewport { position: absolute; inset: 0; overflow: hidden; z-index: 1; }
   .shorts-track { will-change: transform; height: 100%; }
   .shorts-slide { position: relative; width: 100%; height: 100dvh; background: #111; overflow: hidden; }
   .shorts-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   
-  /* Progress Bar */
   .progress-container { position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: rgba(255,255,255,0.2); z-index: 20; }
   .progress-bar { height: 100%; background: #FE2C55; transition: width 0.1s linear; }
 
-  /* Sidebar Actions */
   .shorts-sidebar { position: absolute; right: 10px; bottom: 100px; display: flex; flex-direction: column; align-items: center; gap: 24px; z-index: 10; }
   .sidebar-action { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; color: white; cursor: pointer; transition: transform 0.1s; }
   .sidebar-action:active { transform: scale(0.9); }
@@ -508,17 +520,14 @@ const shortsStyles = `
   .profile-avatar { width: 48px; height: 48px; border-radius: 50%; border: 2px solid white; object-fit: cover; }
   .follow-badge { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); width: 20px; height: 20px; background: #FE2C55; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 2px solid #000; color: white; }
 
-  /* Bottom Info */
   .shorts-info { position: absolute; bottom: 80px; left: 12px; right: 80px; z-index: 10; text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
   .info-username { font-size: 17px; font-weight: 700; margin-bottom: 6px; cursor: pointer; }
   .info-description { font-size: 15px; line-height: 1.3; margin-bottom: 10px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .info-sound { display: flex; align-items: center; gap: 8px; font-size: 14px; }
   .text-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 200px; }
 
-  /* Controls */
   .mute-toggle { position: absolute; top: 60px; right: 20px; width: 40px; height: 40px; border-radius: 50%; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; color: white; border: none; cursor: pointer; z-index: 20; }
 
-  /* Bottom Nav */
   .bottom-nav { 
     position: absolute; bottom: 0; left: 0; right: 0; 
     height: 60px; 
@@ -537,7 +546,6 @@ const shortsStyles = `
   .nav-upload-btn:active { transform: scale(0.95); }
   .nav-upload-icon { color: white; }
 
-  /* Modals */
   .modal-overlay { position: fixed; inset: 0; z-index: 100; }
   .modal-fade { background: rgba(0,0,0,0.6); animation: fadeIn 0.2s ease; }
   .modal-slide-up { background: transparent; display: flex; align-items: flex-end; justify-content: center; }
