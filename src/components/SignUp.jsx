@@ -24,7 +24,7 @@ const SafeTurnstile = ({ onSuccess, onExpire, onError }) => {
           setError(true);
           onError?.(err);
         }}
-        options={{ theme: "system", appearance: "always" }}
+        options={{ theme: "dark", appearance: "always" }}
       />
     </div>
   );
