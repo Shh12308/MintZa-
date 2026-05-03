@@ -3,6 +3,7 @@ import { Routes, Route } from "react-router-dom";
 // Pages
 import Home from "../pages/MintZaHome";
 import CallBack from "../pages/CallBack";
+import AuthCallBack from "../pages/AuthCallBack";
 import Verification from "../pages/Verification";
 import Library from "../pages/Library";
 import StartStream from "../pages/StartStream";
@@ -63,6 +64,7 @@ function AppRoutes() {
       <Route path="/chat" element={<ChatModule />} />
       <Route path="/createproduct" element={<CreateProduct />} />
       <Route path="/prem" element={<Premium />} />
+      <Route path="/auth/callback" element={<AuthCallBack />} />
       <Route path="/callback" element={<CallBack />} />
       <Route path="/apply" element={<ApplyPage />} />
       <Route path="/viewprofile" element={<ViewProfilePage />} />
