@@ -47,7 +47,8 @@ const apiService = {
       if (!res.ok) throw new Error('API Error');
       return res.json();
     } catch (error) {
-      if (error.name === 'AbortError' || signal?.aborted) {
+      // Fix: Explicitly handle AbortError/DOMException silently
+      if (error.name === 'AbortError' || signal?.aborted || (error instanceof DOMException && error.code === DOMException.ABORT_ERR)) {
         return { data: [] };
       }
       console.error("API Error fetching videos:", error);
@@ -192,16 +193,16 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
             className="icon-btn" 
             onClick={(e) => { e.stopPropagation(); setShowMenu(!showMenu); }} 
             aria-label="Options"
-            type="button" // Ensure type button to prevent form submits
+            type="button"
           >
             <MoreHorizontal size={18} />
           </button>
           {showMenu && (
             <div className="video-dropdown-menu">
-              <button className="video-menu-item" onClick={(e) => handleMenuAction('dont_see', e)}>
+              <button className="video-menu-item" onClick={(e) => handleMenuAction('dont_see', e)} type="button">
                 <EyeOff size={14} /> Don't see
               </button>
-              <button className="video-menu-item danger" onClick={(e) => handleMenuAction('block', e)}>
+              <button className="video-menu-item danger" onClick={(e) => handleMenuAction('block', e)} type="button">
                 <Ban size={14} /> Block
               </button>
             </div>
@@ -290,8 +291,13 @@ const MintZaHome = () => {
     setLoading(true);
 
     // Abort previous request strictly
+    // Fix: Wrap abort in try/catch to prevent DOMExceptions during rapid state changes
     if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
+      try {
+        abortControllerRef.current.abort();
+      } catch (e) {
+        // Ignore abort errors
+      }
     }
     abortControllerRef.current = new AbortController();
 
@@ -323,7 +329,8 @@ const MintZaHome = () => {
         }
       }
     } catch (error) {
-      if (error.name !== 'AbortError' && isMounted.current) {
+      // Fix: Handle AbortError silently
+      if (error.name !== 'AbortError' && error.code !== DOMException.ABORT_ERR && isMounted.current) {
         console.error("Fetch error:", error);
       }
     } finally {
@@ -355,7 +362,11 @@ const MintZaHome = () => {
   useEffect(() => {
     return () => {
       isMounted.current = false;
-      if (abortControllerRef.current) abortControllerRef.current.abort();
+      if (abortControllerRef.current) {
+        try {
+          abortControllerRef.current.abort();
+        } catch(e) {}
+      }
       if (observer.current) observer.current.disconnect();
     };
   }, []);
@@ -406,7 +417,6 @@ const MintZaHome = () => {
   };
 
   // --- NAVIGATION ---
-  // Simplified to avoid DOMExceptions caused by state updates during transitions
   const handleNavigate = useCallback((path, filter = null) => {
     if (location.pathname === path && location.search === '' && !filter) return;
     
@@ -421,7 +431,6 @@ const MintZaHome = () => {
     if (location.pathname !== path) {
       navigate(path);
     } else if (filter) {
-      // If path is same but filter changed, just reset scroll and load data (handled by useEffect)
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     
@@ -469,7 +478,6 @@ const MintZaHome = () => {
       <aside className={`sidebar ${isSidebarCollapsed ? 'collapsed' : ''} ${isMobileSidebarOpen ? 'mobile-open' : ''}`}>
         <div className="sidebar-header" onClick={() => handleNavClick({ path: '/', filter: 'Recommended' })}>
           <div className="logo">
-            {/* Fixed potential color issue: ensure visibility */}
             <div className="logo-icon"><PlayCircle className="text-current" size={20} /></div>
             <span className="logo-text">MintZa</span>
           </div>
@@ -487,18 +495,18 @@ const MintZaHome = () => {
             {mainNav.map((item, idx) => {
               if (item.type === 'divider') return <div key={idx} className="nav-section-title" style={{ marginTop: '12px' }}>Library</div>;
               const isActive = activeFilter === item.filter || (item.name === 'Home' && activeFilter === 'Recommended');
+              // Fix: Changed from div to button for proper interaction
               return (
-                <div 
+                <button 
                   key={item.name} 
                   onClick={() => handleNavClick(item)} 
                   className={`nav-item ${isActive ? 'active' : ''}`} 
                   title={item.name} 
-                  role="button" 
-                  tabIndex={0}
+                  type="button"
                 >
                   <div className="nav-icon"><item.icon size={22} /></div>
                   <span>{item.name}</span>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -662,18 +670,24 @@ const MintZaHome = () => {
             <div 
               className={`mobile-nav-item ${activeFilter === 'Recommended' ? 'active' : ''}`} 
               onClick={() => handleNavigate('/', 'Recommended')}
+              role="button"
+              tabIndex={0}
             >
               <Home size={24} /><span>Home</span>
             </div>
             <div 
               className={`mobile-nav-item ${activeFilter === 'Shorts' ? 'active' : ''}`} 
               onClick={() => handleNavigate('/', 'Shorts')}
+              role="button"
+              tabIndex={0}
             >
               <Flame size={24} /><span>Shorts</span>
             </div>
             <div 
               className="mobile-nav-item mobile-nav-item-upload" 
               onClick={() => navigate('/upload')}
+              role="button"
+              tabIndex={0}
             >
               <div className="upload-btn-floater"><Upload size={24} /></div>
               <span className="upload-label">Upload</span>
@@ -681,6 +695,8 @@ const MintZaHome = () => {
             <div 
               className={`mobile-nav-item ${location.pathname === '/profile' ? 'active' : ''}`} 
               onClick={() => navigate('/profile')}
+              role="button"
+              tabIndex={0}
             >
               <Users size={24} /><span>Profile</span>
             </div>
