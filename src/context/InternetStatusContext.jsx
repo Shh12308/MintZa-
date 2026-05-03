@@ -3,7 +3,7 @@ import { usePlayer } from "./PlayerContext";
 
 export const InternetStatusContext = createContext();
 
-const PING_URL = "https://quick-production-b60d.up.railway.app/health"; 
+const PING_URL = "https://quick-production-b60d.up.railway.app/api/health"; 
 // 👆 change to your backend (VERY IMPORTANT)
 
 export const InternetStatusProvider = ({ children }) => {
