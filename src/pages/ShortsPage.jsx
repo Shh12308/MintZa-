@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import axios from "axios";
 import { 
   Heart, MessageCircle, Share2, Music, X, Send, 
   Smile, UserPlus, Play, Pause, Volume2, VolumeX, 
-  MoreVertical, ChevronLeft, Loader2, Video
+  MoreVertical, ChevronLeft, Loader2, Video,
+  Home, Radio, MessageSquare, Upload, User
 } from "lucide-react";
 
 // --- CONFIGURATION ---
@@ -20,261 +21,26 @@ const getAuthHeaders = () => {
 };
 
 // ============================================
-// --- MOCK DATA ---
-// ============================================
-
-const MOCK_USERS = [
-  { id: "user_001", username: "alex_creates", profile_url: "https://i.pravatar.cc/150?img=1", bio: "Digital artist & creator ✨", followers: 245000, following: 892, likes: 1200000, isFollowing: false },
-  { id: "user_002", username: "dance_queen_sarah", profile_url: "https://i.pravatar.cc/150?img=5", bio: "💃 Professional dancer | NYC", followers: 1800000, following: 234, likes: 45000000, isFollowing: true },
-  { id: "user_003", username: "chef_marco", profile_url: "https://i.pravatar.cc/150?img=11", bio: "Italian chef 🍝 Recipes that slap", followers: 950000, following: 445, likes: 8700000, isFollowing: false },
-  { id: "user_004", username: "comedy_jake", profile_url: "https://i.pravatar.cc/150?img=12", bio: "Making you laugh daily 😂", followers: 3200000, following: 156, likes: 89000000, isFollowing: true },
-  { id: "user_005", username: "nature_luna", profile_url: "https://i.pravatar.cc/150?img=9", bio: "🌿 Exploring the world one trail at a time", followers: 670000, following: 312, likes: 5600000, isFollowing: false },
-  { id: "user_006", username: "tech_maya", profile_url: "https://i.pravatar.cc/150?img=23", bio: "💻 Tech reviews & coding tips", followers: 1100000, following: 178, likes: 15000000, isFollowing: false },
-  { id: "user_007", username: "fitness_king", profile_url: "https://i.pravatar.cc/150?img=53", bio: "💪 Transform your body, transform your life", followers: 2100000, following: 99, likes: 32000000, isFollowing: true },
-  { id: "user_008", username: "artful_emma", profile_url: "https://i.pravatar.cc/150?img=25", bio: "🎨 Oil paintings & sketches", followers: 430000, following: 567, likes: 3200000, isFollowing: false },
-  { id: "user_009", username: "travel_bro_max", profile_url: "https://i.pravatar.cc/150?img=57", bio: "✈️ 45 countries and counting", followers: 890000, following: 234, likes: 7800000, isFollowing: false },
-  { id: "user_010", username: "gaming_lily", profile_url: "https://i.pravatar.cc/150?img=44", bio: "🎮 Pro gamer | Twitch partner", followers: 1500000, following: 123, likes: 22000000, isFollowing: true },
-  { id: "user_011", username: "diy_sam", profile_url: "https://i.pravatar.cc/150?img=59", bio: "🔨 Building stuff so you don't have to", followers: 760000, following: 345, likes: 4300000, isFollowing: false },
-  { id: "user_012", username: "music_ella", profile_url: "https://i.pravatar.cc/150?img=47", bio: "🎵 Singer-songwriter | New EP out now", followers: 2400000, following: 187, likes: 35000000, isFollowing: false },
-];
-
-// Video sources for rotation (free sample videos)
-const VIDEO_SOURCES = [
-  "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-  "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-  "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
-  "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4",
-  "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4",
-  "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-  "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
-  "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
-  "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/SubaruOutbackOnStreetAndDirt.mp4",
-  "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4",
-  "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/VolkswagenGTIReview.mp4",
-  "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WeAreGoingOnBullrun.mp4",
-];
-
-const DESCRIPTIONS = [
-  "Wait for the ending... this took me 3 days to create! 🤯 #art #digital #satisfying",
-  "New choreography just dropped 💃🔥 Who can learn this in a day? #dance #challenge #trending",
-  "The secret to perfect pasta that restaurants don't want you to know 🍝😂 #cooking #italian",
-  "POV: When your mom calls you by your full name 😂💀 #comedy #relatable #funny",
-  "Sunrise at 14,000ft 🌄 No filter needed #nature #hiking #beautiful #sunset",
-  "This AI tool just changed my entire workflow 🤯🤖 Save this! #tech #AI #productivity",
-  "30 day transformation results 💪🔥 Workout linked in bio! #fitness #gym #transformation",
-  "Painting the ocean at midnight 🌊🎨 6 hours in 30 seconds #art #painting #satisfying",
-  "Teaching my grandma TikTok dances 😂 granny got moves! #family #dance #funny",
-  "Types of students during online class 💀 which one are you? #comedy #school #relatable",
-  "Found this hidden waterfall after 4 hours of hiking 🏞️ #waterfall #hiking #adventure",
-  "Making Gordon Ramsay's beef wellington 🥩 The stress is REAL #cooking #masterchef",
-  "Skydiving for the first time!! 🪂 Definitely doing that again 😍 #skydive #adrenaline",
-  "I built a tiny house for under $10k 🏡 Full tour inside! #diy #tinyhouse #build",
-  "New song premiere 🎵🎤 This one is special to me #music #original #singer",
-  "Road trip across Japan 🇯🇵 The food was UNREAL #japan #travel #foodie #ramen",
-  "POV: You're my cat when I bring home new furniture 🐱😂 #cat #cats #funny #pets",
-  "Finally hit 1M followers!! 🎉 Thank you all so much 🥺❤️ #milestone #grateful",
-  "Morning routine of a CEO ⏰ Wake up at 4am #productivity #motivation #ceo",
-  "This guitar solo took me 6 months to learn 🎸 #guitar #music #cover #practice",
-  "Testing viral Amazon products so you don't have to 📦 #amazon #review #shopping",
-  "How I make $10k/month from my phone 📱 #money #sidehustle #entrepreneur",
-  "Building a gaming PC in under 5 minutes ⚡ #gaming #pc #build #tech",
-  "My dog does this EVERY time I leave the house 🐶😭 #dog #dogs #funny #wholesome",
-  "The most satisfying video you'll watch today ✨ #oddlysatisfying #asmr #relaxing",
-  "Learning a new language in 30 days 🗣️ Here's how I did it #language #learning #tips",
-  "Extreme couponing saved me $500 🤑 Here's exactly how #couponing #money #hack",
-  "Behind the scenes of a photoshoot 📸 #bts #photography #model #studio",
-  "Making slime from scratch 🫧 This texture is amazing #slime #asmr #diy #satisfying",
-  "Street food tour in Thailand 🇹🇭 Everything was under $2! #streetfood #thailand #food",
-  "I tried every Starbucks secret menu item ☕ #starbucks #secretmenu #food #review",
-  "Room transformation on a $100 budget 🛋️ Before vs After! #room #transform #budget",
-  "Guess the song from the emoji 🎵 I bet you can't get all of them! #guess #song #emoji",
-  "Teaching my boyfriend how to do makeup 💄 Results are HILARIOUS #makeup #boyfriend #funny",
-  "Skateboarding tricks I learned this week 🛹 #skateboard #skating #tricks #extreme",
-  "Life hack that actually works!! 🤯 I can't believe I didn't know this #lifehack #tips",
-  "Reacting to my old TikToks 😭💀 The cringe is REAL #react #cringe #old #throwback",
-  "Making the perfect steak at home 🥩 Restaurant quality! #steak #cooking #food",
-  "24 hours living in an IKEA store 🛏️ They didn't catch me 😂 #ikea #challenge #24hr",
-  "This magic trick will blow your mind 🎩✨ #magic #trick #illusion #mindblown",
-  "I ate the spiciest ramen in the world 🌶️🔥 I couldn't finish it #spicy #ramen #challenge",
-  "Organizing my entire life in one weekend 📋 #organize #minimal #clean #satisfying",
-  "Dancing through the decades 💃🕺 1920s to 2020s #dance #decades #history #trending",
-];
-
-const SOUNDS = [
-  "Original Sound - {user}",
-  "Espresso - Sabrina Carpenter",
-  "Not Like Us - Kendrick Lamar",
-  "Beautiful Things - Benson Boone",
-  "Lunch - Billie Eilish",
-  "Snooze - SZA",
-  "Paint The Town Red - Doja Cat",
-  "Greedy - Tate McRae",
-  "Carnival - Kanye West",
-  "Oh No - Kreepa",
-  "Aesthetic - Tollan Kim",
-  "Eye of the Tiger - Survivor",
-  "Put Your Records On - Corinne Bailey Rae",
-  "Claire de Lune - Debussy",
-  "Adventure - A Himitsu",
-  "Funny Background - Cocomelon",
-];
-
-// Generate 40 mock videos
-const generateMockVideos = () => {
-  return Array.from({ length: 40 }, (_, i) => {
-    const user = MOCK_USERS[i % MOCK_USERS.length];
-    const sound = SOUNDS[i % SOUNDS.length].replace("{user}", user.username);
-    const likesBase = Math.floor(Math.random() * 500000) + 1000;
-    const hoursAgo = Math.floor(Math.random() * 720) + 1;
-    
-    return {
-      id: `vid_${String(i + 1).padStart(3, '0')}`,
-      video_url: VIDEO_SOURCES[i % VIDEO_SOURCES.length],
-      thumbnail_url: `https://picsum.photos/seed/short${i + 1}/400/700`,
-      user_id: user.id,
-      username: user.username,
-      profile_url: user.profile_url,
-      description: DESCRIPTIONS[i % DESCRIPTIONS.length],
-      likes: likesBase,
-      comments_count: Math.floor(likesBase * 0.02) + 10,
-      shares: Math.floor(likesBase * 0.005) + 5,
-      views: likesBase * (Math.floor(Math.random() * 20) + 5),
-      duration: "0:" + (Math.floor(Math.random() * 55) + 5),
-      userReaction: Math.random() > 0.8 ? "like" : null,
-      sound_name: sound,
-      created_at: new Date(Date.now() - hoursAgo * 3600000).toISOString(),
-    };
-  });
-};
-
-const MOCK_VIDEOS = generateMockVideos();
-
-const MOCK_COMMENTS = {
-  vid_001: [
-    { id: "cmt_001", video_id: "vid_001", user_id: "user_005", username: "nature_luna", profile_url: "https://i.pravatar.cc/150?img=9", content: "This is absolutely incredible!! The detail is insane 🤯", likes: 342, created_at: new Date(Date.now() - 1800000).toISOString(), replies: [
-      { id: "rep_001", comment_id: "cmt_001", user_id: "user_001", username: "alex_creates", profile_url: "https://i.pravatar.cc/150?img=1", content: "Thank you so much! Took forever but worth it 💙", likes: 89, created_at: new Date(Date.now() - 1500000).toISOString() },
-      { id: "rep_002", comment_id: "cmt_001", user_id: "user_006", username: "tech_maya", profile_url: "https://i.pravatar.cc/150?img=23", content: "What software do you use?? Need to know!", likes: 23, created_at: new Date(Date.now() - 1200000).toISOString() },
-    ]},
-    { id: "cmt_002", video_id: "vid_001", user_id: "user_007", username: "fitness_king", profile_url: "https://i.pravatar.cc/150?img=53", content: "The patience you must have 😩 I can't even sit still for 5 minutes", likes: 156, created_at: new Date(Date.now() - 2400000).toISOString(), replies: [] },
-    { id: "cmt_003", video_id: "vid_001", user_id: "user_004", username: "comedy_jake", profile_url: "https://i.pravatar.cc/150?img=12", content: "Bro I tried this and it looks like a toddler drew it 😂", likes: 567, created_at: new Date(Date.now() - 3000000).toISOString(), replies: [
-      { id: "rep_003", comment_id: "cmt_003", user_id: "user_001", username: "alex_creates", profile_url: "https://i.pravatar.cc/150?img=1", content: "lmaooo practice makes perfect! 🤣", likes: 234, created_at: new Date(Date.now() - 2700000).toISOString() },
-    ]},
-    { id: "cmt_004", video_id: "vid_001", user_id: "user_002", username: "dance_queen_sarah", profile_url: "https://i.pravatar.cc/150?img=5", content: "Can you do a tutorial please!! 🙏🙏", likes: 890, created_at: new Date(Date.now() - 3600000).toISOString(), replies: [
-      { id: "rep_004", comment_id: "cmt_004", user_id: "user_001", username: "alex_creates", profile_url: "https://i.pravatar.cc/150?img=1", content: "Working on it! Should be up next week ✨", likes: 445, created_at: new Date(Date.now() - 3300000).toISOString() },
-    ]},
-    { id: "cmt_005", video_id: "vid_001", user_id: "user_008", username: "artful_emma", profile_url: "https://i.pravatar.cc/150?img=25", content: "Fellow artist here 👋 the layering technique at 0:08 is genius!", likes: 234, created_at: new Date(Date.now() - 4800000).toISOString(), replies: [] },
-  ],
-  vid_002: [
-    { id: "cmt_101", video_id: "vid_002", user_id: "user_001", username: "alex_creates", profile_url: "https://i.pravatar.cc/150?img=1", content: "Okay this is FIRE 🔥🔥🔥", likes: 1234, created_at: new Date(Date.now() - 3600000).toISOString(), replies: [
-      { id: "rep_101", comment_id: "cmt_101", user_id: "user_002", username: "dance_queen_sarah", profile_url: "https://i.pravatar.cc/150?img=5", content: "Thank you!! Took me 200 takes 😅", likes: 567, created_at: new Date(Date.now() - 3000000).toISOString() },
-    ]},
-    { id: "cmt_102", video_id: "vid_002", user_id: "user_004", username: "comedy_jake", profile_url: "https://i.pravatar.cc/150?img=12", content: "I tried this and pulled every muscle in my body 💀", likes: 3456, created_at: new Date(Date.now() - 5400000).toISOString(), replies: [
-      { id: "rep_102", comment_id: "cmt_102", user_id: "user_002", username: "dance_queen_sarah", profile_url: "https://i.pravatar.cc/150?img=5", content: "lmaooo please don't hurt yourself 😂😂", likes: 890, created_at: new Date(Date.now() - 4800000).toISOString() },
-    ]},
-    { id: "cmt_103", video_id: "vid_002", user_id: "user_006", username: "tech_maya", profile_url: "https://i.pravatar.cc/150?img=23", content: "The transitions are so smooth! How do you do it?", likes: 567, created_at: new Date(Date.now() - 7200000).toISOString(), replies: [] },
-  ],
-  vid_003: [
-    { id: "cmt_201", video_id: "vid_003", user_id: "user_002", username: "dance_queen_sarah", profile_url: "https://i.pravatar.cc/150?img=5", content: "MAKING THIS TONIGHT 🍝", likes: 2345, created_at: new Date(Date.now() - 7200000).toISOString(), replies: [] },
-    { id: "cmt_202", video_id: "vid_003", user_id: "user_007", username: "fitness_king", profile_url: "https://i.pravatar.cc/150?img=53", content: "Is this macro friendly? 🤔", likes: 567, created_at: new Date(Date.now() - 9000000).toISOString(), replies: [
-      { id: "rep_201", comment_id: "cmt_202", user_id: "user_003", username: "chef_marco", profile_url: "https://i.pravatar.cc/150?img=11", content: "Use whole wheat pasta and less oil! Still tastes amazing 💪", likes: 345, created_at: new Date(Date.now() - 8400000).toISOString() },
-    ]},
-    { id: "cmt_203", video_id: "vid_003", user_id: "user_001", username: "alex_creates", profile_url: "https://i.pravatar.cc/150?img=1", content: "Italian nonna approved? 👀", likes: 890, created_at: new Date(Date.now() - 10800000).toISOString(), replies: [
-      { id: "rep_202", comment_id: "cmt_203", user_id: "user_003", username: "chef_marco", profile_url: "https://i.pravatar.cc/150?img=11", content: "My nonna would disown me for sharing this 😂🤫", likes: 1234, created_at: new Date(Date.now() - 10200000).toISOString() },
-    ]},
-  ],
-  vid_004: [
-    { id: "cmt_301", video_id: "vid_004", user_id: "user_001", username: "alex_creates", profile_url: "https://i.pravatar.cc/150?img=1", content: "THIS IS TOO ACCURATE 💀💀💀", likes: 5678, created_at: new Date(Date.now() - 14400000).toISOString(), replies: [] },
-    { id: "cmt_302", video_id: "vid_004", user_id: "user_005", username: "nature_luna", profile_url: "https://i.pravatar.cc/150?img=9", content: "My name is Jonathan and I felt that 😂", likes: 3456, created_at: new Date(Date.now() - 18000000).toISOString(), replies: [
-      { id: "rep_301", comment_id: "cmt_302", user_id: "user_004", username: "comedy_jake", profile_url: "https://i.pravatar.cc/150?img=12", content: "Jonathan I'm so sorry for the trauma 😂", likes: 2345, created_at: new Date(Date.now() - 17400000).toISOString() },
-    ]},
-  ],
-};
-
-// Generate random comments for videos that don't have specific ones
-const generateRandomComments = (videoId, videoUsername) => {
-  const randomUsers = MOCK_USERS.filter(u => u.username !== videoUsername);
-  const commentTexts = [
-    "This is amazing!! 🔥🔥",
-    "I can't stop watching this 😍",
-    "Need more content like this!",
-    "Just shared this with everyone I know",
-    "You're so talented wow",
-    "How do you do this?? Teach me!",
-    "This made my day 😊",
-    "Absolutely incredible work",
-    "I've watched this 100 times already",
-    "My favorite creator fr fr",
-    "Underrated content!!",
-    "Why isn't this viral yet??",
-    "Okay I'm obsessed now",
-    "First! But also this is genuinely good",
-    "Saving this for later for sure",
-    "The algorithm brought me here and I'm grateful",
-  ];
-  
-  const count = Math.floor(Math.random() * 5) + 2;
-  return Array.from({ length: count }, (_, i) => {
-    const user = randomUsers[Math.floor(Math.random() * randomUsers.length)];
-    const hoursAgo = Math.floor(Math.random() * 48) + 1;
-    return {
-      id: `cmt_${videoId}_${i}`,
-      video_id: videoId,
-      user_id: user.id,
-      username: user.username,
-      profile_url: user.profile_url,
-      content: commentTexts[Math.floor(Math.random() * commentTexts.length)],
-      likes: Math.floor(Math.random() * 500),
-      created_at: new Date(Date.now() - hoursAgo * 3600000).toISOString(),
-      replies: Math.random() > 0.6 ? [{
-        id: `rep_${videoId}_${i}`,
-        comment_id: `cmt_${videoId}_${i}`,
-        user_id: videoId.includes('_0') ? MOCK_USERS.find(u => u.username === videoUsername)?.id || "user_001" : randomUsers[Math.floor(Math.random() * randomUsers.length)].id,
-        username: Math.random() > 0.5 ? videoUsername : randomUsers[Math.floor(Math.random() * randomUsers.length)].username,
-        profile_url: Math.random() > 0.5 ? MOCK_USERS.find(u => u.username === videoUsername)?.profile_url || "https://i.pravatar.cc/150?img=1" : randomUsers[Math.floor(Math.random() * randomUsers.length)].profile_url,
-        content: ["Thank you! 💙", "Appreciate it!", "Thanks for watching!", "Glad you enjoyed! 🙌"][Math.floor(Math.random() * 4)],
-        likes: Math.floor(Math.random() * 100),
-        created_at: new Date(Date.now() - (hoursAgo - 1) * 3600000).toISOString(),
-      }] : [],
-    };
-  });
-};
-
-const MOCK_TRENDING_MUSIC = [
-  { id: "music_001", title: "Espresso", artist: "Sabrina Carpenter", cover_url: "https://picsum.photos/seed/music1/150/266", uses: 2400000 },
-  { id: "music_002", title: "Not Like Us", artist: "Kendrick Lamar", cover_url: "https://picsum.photos/seed/music2/150/266", uses: 1800000 },
-  { id: "music_003", title: "Beautiful Things", artist: "Benson Boone", cover_url: "https://picsum.photos/seed/music3/150/266", uses: 1500000 },
-  { id: "music_004", title: "Lunch", artist: "Billie Eilish", cover_url: "https://picsum.photos/seed/music4/150/266", uses: 1200000 },
-  { id: "music_005", title: "Snooze", artist: "SZA", cover_url: "https://picsum.photos/seed/music5/150/266", uses: 980000 },
-  { id: "music_006", title: "Paint The Town Red", artist: "Doja Cat", cover_url: "https://picsum.photos/seed/music6/150/266", uses: 870000 },
-  { id: "music_007", title: "Greedy", artist: "Tate McRae", cover_url: "https://picsum.photos/seed/music7/150/266", uses: 750000 },
-  { id: "music_008", title: "Carnival", artist: "Kanye West", cover_url: "https://picsum.photos/seed/music8/150/266", uses: 680000 },
-];
-
-// ============================================
 // --- MAIN COMPONENT ---
 // ============================================
 
 export default function ShortsPage() {
   const navigate = useNavigate();
   
+  // --- STATE ---
   const [videos, setVideos] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [isMuted, setIsMuted] = useState(true);
-  const [isPaused, setIsPaused] = useState(false);
-  const [activeModal, setActiveModal] = useState(null);
-  const [selectedVideoId, setSelectedVideoId] = useState(null);
+  const [isMuted, setIsMuted] = useState(true); // Start muted for autoplay policy compliance
+  const [activeModal, setActiveModal] = useState(null); // 'comments', 'share', 'sound'
   const [comments, setComments] = useState([]);
   const [commentText, setCommentText] = useState("");
-  const [replyingTo, setReplyingTo] = useState(null);
-  const [showGifPicker, setShowGifPicker] = useState(false);
-  const [showHeart, setShowHeart] = useState(false);
-  const [heartPosition, setHeartPosition] = useState({ x: 0, y: 0 });
   const [translateY, setTranslateY] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
   const [swipeDirection, setSwipeDirection] = useState(null);
   const [progress, setProgress] = useState(0);
 
+  // --- REFS ---
   const videoRefs = useRef([]);
   const containerRef = useRef(null);
   const touchStartRef = useRef(null);
@@ -283,49 +49,27 @@ export default function ShortsPage() {
   const wheelTimerRef = useRef(null);
   const isMountedRef = useRef(true);
 
-  // --- DATA FETCHING ---
+  // --- DATA FETCHING (NO MOCK) ---
   const fetchVideos = useCallback(async () => {
     try {
       setLoading(true);
+      // Attempt to fetch real videos
       const res = await axios.get(`${API_BASE}/api/videos/recommended`, { 
         headers: getAuthHeaders(),
-        timeout: 5000,
+        timeout: 8000,
       });
-      if (res.data && res.data.videos && res.data.videos.length > 0) {
-        setVideos(res.data.videos);
-      } else {
-        setVideos(MOCK_VIDEOS);
+      
+      if (res.data && (res.data.videos || res.data)) {
+        // Adjust based on your actual API response structure
+        setVideos(res.data.videos || res.data);
       }
     } catch (err) {
-      setVideos(MOCK_VIDEOS);
+      console.error("Failed to fetch videos from API:", err);
+      // We do NOT fall back to mocks as requested.
     } finally {
       if (isMountedRef.current) setLoading(false);
     }
   }, []);
-
-  const fetchComments = async (videoId) => {
-    try {
-      const res = await axios.get(`${API_BASE}/api/videos/${videoId}/comments`, {
-        headers: getAuthHeaders(),
-        params: { limit: 20, sort: 'newest' },
-        timeout: 5000,
-      });
-      if (res.data && res.data.comments && res.data.comments.length > 0) {
-        setComments(res.data.comments);
-        return;
-      }
-    } catch (err) { /* fall through */ }
-    
-    // Use specific mock comments if available, otherwise generate random ones
-    const video = videos.find(v => v.id === videoId);
-    if (MOCK_COMMENTS[videoId]) {
-      setComments(MOCK_COMMENTS[videoId]);
-    } else if (video) {
-      setComments(generateRandomComments(videoId, video.username));
-    } else {
-      setComments([]);
-    }
-  };
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -335,25 +79,30 @@ export default function ShortsPage() {
 
   // --- NAVIGATE TO PROFILE ---
   const goToProfile = useCallback((userId) => {
-    navigate(`/viewprofile/${userId}`);
+    if(userId) navigate(`/viewprofile/${userId}`);
   }, [navigate]);
 
-  // --- VIDEO PLAYBACK ---
+  // --- VIDEO PLAYBACK LOGIC ---
   const playVideoAtIndex = useCallback((index) => {
     videoRefs.current.forEach((video, i) => {
       if (video) {
-        if (i !== index) {
+        if (i === index) {
+          // Current video
+          video.currentTime = 0; // Reset or keep position based on preference
+          const playPromise = video.play();
+          if (playPromise !== undefined) {
+            playPromise.catch(error => {
+              console.log("Autoplay prevented:", error);
+              // Autoplay was prevented. Handle UI (show play button) if needed.
+            });
+          }
+        } else {
+          // Other videos
           video.pause();
           video.currentTime = 0;
         }
       }
     });
-    
-    const targetVideo = videoRefs.current[index];
-    if (targetVideo) {
-      targetVideo.play().catch(() => {});
-      setIsPaused(false);
-    }
   }, []);
 
   useEffect(() => {
@@ -362,12 +111,22 @@ export default function ShortsPage() {
     }
   }, [currentIndex, videos, loading, playVideoAtIndex]);
 
+  // --- MUTE HANDLER ---
+  useEffect(() => {
+    const currentVideo = videoRefs.current[currentIndex];
+    if (currentVideo) {
+      currentVideo.muted = isMuted;
+    }
+  }, [isMuted, currentIndex]);
+
   // --- PROGRESS BAR ---
   useEffect(() => {
     let raf;
     const update = () => {
       const v = videoRefs.current[currentIndex];
-      if (v && v.duration) setProgress((v.currentTime / v.duration) * 100);
+      if (v && v.duration && !v.paused) {
+        setProgress((v.currentTime / v.duration) * 100);
+      }
       raf = requestAnimationFrame(update);
     };
     raf = requestAnimationFrame(update);
@@ -389,9 +148,12 @@ export default function ShortsPage() {
     const diff = touch.clientY - touchStartRef.current.y;
     touchCurrentRef.current = { y: touch.clientY };
     if (Math.abs(diff) > 10) setSwipeDirection(diff > 0 ? 'down' : 'up');
+    
     let adjustedDiff = diff;
+    // Resistance at ends
     if (currentIndex === 0 && diff > 0) adjustedDiff = diff * 0.3;
     else if (currentIndex === videos.length - 1 && diff < 0) adjustedDiff = diff * 0.3;
+    
     setTranslateY(adjustedDiff);
   }, [currentIndex, videos.length, activeModal, isAnimating]);
 
@@ -400,12 +162,15 @@ export default function ShortsPage() {
     const diff = (touchCurrentRef.current?.y || touchStartRef.current.y) - touchStartRef.current.y;
     const timeDiff = Date.now() - touchStartRef.current.time;
     const velocity = Math.abs(diff) / timeDiff;
-    const shouldSwipe = Math.abs(diff) > window.innerHeight * 0.15 || velocity > 0.5;
+    const shouldSwipe = Math.abs(diff) > window.innerHeight * 0.2 || velocity > 0.5;
+    
     if (shouldSwipe) {
       if (diff < 0 && currentIndex < videos.length - 1) animateToSlide(currentIndex + 1);
       else if (diff > 0 && currentIndex > 0) animateToSlide(currentIndex - 1);
       else snapBack();
-    } else snapBack();
+    } else {
+      snapBack();
+    }
     touchStartRef.current = null;
     touchCurrentRef.current = null;
   }, [currentIndex, videos.length, activeModal, isAnimating]);
@@ -420,6 +185,7 @@ export default function ShortsPage() {
         setTranslateY(0);
         setIsAnimating(false);
         setSwipeDirection(null);
+        setProgress(0);
       }
     }, 250);
   }, [currentIndex]);
@@ -430,7 +196,7 @@ export default function ShortsPage() {
     setTimeout(() => { if (isMountedRef.current) { setIsAnimating(false); setSwipeDirection(null); } }, 250);
   }, []);
 
-  // --- MOUSE WHEEL ---
+  // --- MOUSE WHEEL NAVIGATION ---
   const handleWheel = useCallback((e) => {
     if (activeModal || isAnimating) return;
     e.preventDefault();
@@ -451,85 +217,79 @@ export default function ShortsPage() {
     return () => { el.removeEventListener('wheel', handleWheel); if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current); };
   }, [handleWheel]);
 
-  // --- KEYBOARD ---
-  useEffect(() => {
-    const handle = (e) => {
-      if (activeModal) return;
-      if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); if (currentIndex < videos.length - 1) animateToSlide(currentIndex + 1); }
-      else if (e.key === 'ArrowUp' || e.key === 'k') { e.preventDefault(); if (currentIndex > 0) animateToSlide(currentIndex - 1); }
-      else if (e.key === ' ') { e.preventDefault(); togglePlayPause(); }
-      else if (e.key === 'm') setIsMuted(p => !p);
-    };
-    window.addEventListener('keydown', handle);
-    return () => window.removeEventListener('keydown', handle);
-  }, [currentIndex, videos.length, activeModal, animateToSlide]);
-
-  // --- DOUBLE TAP ---
+  // --- TAP TO PAUSE/PLAY ---
   const handleVideoTap = useCallback((e, video) => {
     e.preventDefault();
     const now = Date.now();
     if (now - lastTapRef.current < 300) {
-      const rect = e.currentTarget.getBoundingClientRect();
-      setHeartPosition({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-      setShowHeart(true);
-      handleLike(null, video);
-      setTimeout(() => setShowHeart(false), 800);
+      // Double Tap (Like)
       lastTapRef.current = 0;
+      handleLike(null, video);
+      // Could add heart animation here
     } else {
       lastTapRef.current = now;
-      setTimeout(() => { if (lastTapRef.current !== 0 && Date.now() - lastTapRef.current >= 280) togglePlayPause(); }, 300);
+      // Single Tap (Toggle Play)
+      const v = videoRefs.current[currentIndex];
+      if (!v) return;
+      if (v.paused) {
+        v.play();
+      } else {
+        v.pause();
+      }
     }
-  }, []);
-
-  const togglePlayPause = useCallback(() => {
-    const v = videoRefs.current[currentIndex];
-    if (!v) return;
-    if (v.paused) { v.play(); setIsPaused(false); } else { v.pause(); setIsPaused(true); }
   }, [currentIndex]);
 
   const handleLike = async (e, video) => {
     e?.stopPropagation();
-    const isLiked = video.userReaction === 'like';
-    setVideos(prev => prev.map(v => v.id === video.id ? { ...v, likes: isLiked ? v.likes - 1 : v.likes + 1, userReaction: isLiked ? null : 'like' } : v));
-    try { await axios.post(`${API_BASE}/api/videos/${video.id}/react`, { reaction: isLiked ? 'none' : 'like' }, { headers: getAuthHeaders() }); } catch (err) { /* mock */ }
+    // Optimistic UI update
+    const isLiked = video.is_liked; // Assuming API returns is_liked
+    setVideos(prev => prev.map(v => 
+      v.id === video.id 
+        ? { ...v, likes: (v.likes || 0) + (isLiked ? -1 : 1), is_liked: !isLiked } 
+        : v
+    ));
+
+    try { 
+      await axios.post(`${API_BASE}/api/videos/${video.id}/like`, {}, { headers: getAuthHeaders() }); 
+    } catch (err) { /* Revert on error if desired */ }
   };
 
-  const postComment = async () => {
-    if (!commentText.trim()) return;
-    const newComment = {
-      id: `cmt_${Date.now()}`,
-      video_id: selectedVideoId,
-      user_id: "current_user",
-      username: "You",
-      profile_url: "https://i.pravatar.cc/150?img=68",
-      content: commentText,
-      likes: 0,
-      created_at: new Date().toISOString(),
-      replies: [],
-    };
-    setComments(prev => [newComment, ...prev]);
-    setCommentText("");
-    setReplyingTo(null);
-    setShowGifPicker(false);
-    try { await axios.post(`${API_BASE}/api/videos/${selectedVideoId}/comments`, { content: commentText }, { headers: getAuthHeaders() }); } catch (err) { /* mock */ }
-  };
-
-  const openComments = async (id) => { setSelectedVideoId(id); setActiveModal('comments'); await fetchComments(id); };
-
+  // --- RENDER HELPERS ---
   const currentVideo = videos[currentIndex];
 
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen bg-black text-white">
-        <Loader2 className="animate-spin w-10 h-10 text-pink-500" />
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="animate-spin w-10 h-10 text-pink-500" />
+          <p className="text-gray-400 text-sm">Loading feed...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!loading && videos.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center h-screen bg-black text-white px-8 text-center">
+        <Video size={48} className="text-gray-600 mb-4" />
+        <h2 className="text-xl font-bold mb-2">No Videos Found</h2>
+        <p className="text-gray-400">It looks like there are no videos available right now or the API is down.</p>
+        <button onClick={() => navigate('/upload')} className="mt-6 px-6 py-2 bg-pink-600 rounded-full font-semibold hover:bg-pink-700 transition">
+          Upload First Video
+        </button>
       </div>
     );
   }
 
   return (
     <div className="shorts-container">
+      {/* MAIN VIEWPORT */}
       <div ref={containerRef} className="shorts-viewport" onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}>
-        <div className="shorts-track" style={{ transform: `translateY(calc(-${currentIndex * 100}dvh + ${translateY}px))`, transition: isAnimating ? 'transform 0.25s cubic-bezier(0.25, 0.1, 0.25, 1)' : 'none' }}>
+        <div className="shorts-track" style={{ 
+            transform: `translateY(calc(-${currentIndex * 100}dvh + ${translateY}px))`, 
+            transition: isAnimating ? 'transform 0.25s cubic-bezier(0.25, 0.1, 0.25, 1)' : 'none' 
+          }}>
+          
           {videos.map((video, idx) => (
             <div key={video.id} className="shorts-slide">
               <video
@@ -537,38 +297,27 @@ export default function ShortsPage() {
                 src={video.video_url}
                 loop
                 playsInline
-                muted={isMuted}
-                preload={Math.abs(idx - currentIndex) <= 1 ? "auto" : "metadata"}
+                // muted is handled via useEffect to sync with state
+                preload="metadata" 
                 className="shorts-video"
                 onClick={(e) => handleVideoTap(e, video)}
               />
               
-              {showHeart && idx === currentIndex && (
-                <div className="heart-animation" style={{ left: heartPosition.x, top: heartPosition.y }}>
-                  <Heart size={80} fill="white" className="text-white" />
-                </div>
-              )}
-              
-              {isPaused && idx === currentIndex && (
-                <div className="play-indicator"><Play size={64} fill="white" className="text-white drop-shadow-2xl" /></div>
-              )}
-              
               {idx === currentIndex && (
-                <div className="progress-container"><div className="progress-bar" style={{ width: `${progress}%` }} /></div>
-              )}
-              
-              {swipeDirection && idx === currentIndex && Math.abs(translateY) > 50 && (
-                <div className={`swipe-indicator ${swipeDirection}`}>{swipeDirection === 'up' ? '↓' : '↑'}</div>
+                <div className="progress-container">
+                  <div className="progress-bar" style={{ width: `${progress}%` }} />
+                </div>
               )}
 
               {/* SIDEBAR ACTIONS */}
               <div className="shorts-sidebar">
-                {/* Profile Avatar -> navigates to /viewprofile */}
+                {/* Profile */}
                 <div className="sidebar-action profile-action">
                   <div className="profile-avatar-wrapper">
                     <img
-                      src={video.profile_url}
+                      src={video.avatar || video.profile_url || "https://via.placeholder.com/150"}
                       className="profile-avatar"
+                      alt="User"
                       onClick={(e) => { e.stopPropagation(); goToProfile(video.user_id); }}
                     />
                     <button className="follow-badge" onClick={(e) => { e.stopPropagation(); goToProfile(video.user_id); }}>
@@ -577,152 +326,117 @@ export default function ShortsPage() {
                   </div>
                 </div>
 
+                {/* Like */}
                 <button className="sidebar-action" onClick={(e) => handleLike(e, video)}>
-                  <Heart className={`action-icon ${video.userReaction === 'like' ? 'liked' : ''}`} fill={video.userReaction === 'like' ? 'currentColor' : 'none'} />
+                  <Heart className={`action-icon ${video.is_liked ? 'liked' : ''}`} fill={video.is_liked ? 'currentColor' : 'none'} />
                   <span className="action-label">{formatCount(video.likes)}</span>
                 </button>
 
-                <button className="sidebar-action" onClick={() => openComments(video.id)}>
+                {/* Comment */}
+                <button className="sidebar-action" onClick={() => setActiveModal('comments')}>
                   <MessageCircle className="action-icon" />
-                  <span className="action-label">{formatCount(video.comments_count)}</span>
+                  <span className="action-label">{formatCount(video.comments_count || 0)}</span>
                 </button>
 
-                <button className="sidebar-action">
-                  <Share2 className="action-icon" onClick={() => { setSelectedVideoId(video.id); setActiveModal('share'); }} />
-                  <span className="action-label">{formatCount(video.shares)}</span>
-                </button>
-
-                <button className="sidebar-action sound-action" onClick={() => { setSelectedVideoId(video.id); setActiveModal('sound'); }}>
-                  <div className="sound-disc">
-                    <img src={video.profile_url} className="sound-disc-img" />
-                    <Music size={16} className="sound-disc-icon" />
-                  </div>
+                {/* Share */}
+                <button className="sidebar-action" onClick={() => setActiveModal('share')}>
+                  <Share2 className="action-icon" />
+                  <span className="action-label">Share</span>
                 </button>
               </div>
 
               {/* BOTTOM INFO */}
               <div className="shorts-info">
-                {/* Username -> navigates to /viewprofile */}
                 <h3 className="info-username" onClick={() => goToProfile(video.user_id)}>
-                  @{video.username}
+                  @{video.username || video.handle}
                 </h3>
-                <p className="info-description">{video.description}</p>
-                <div className="info-sound" onClick={() => { setSelectedVideoId(video.id); setActiveModal('sound'); }}>
+                <p className="info-description">{video.caption || video.description}</p>
+                <div className="info-sound">
                   <Music size={14} />
-                  <div className="sound-marquee"><span>{video.sound_name || `Original Sound - ${video.username}`}</span></div>
+                  <span className="text-ellipsis">{video.sound_name || 'Original Sound'}</span>
                 </div>
               </div>
 
-              {/* VIEW PROFILE BUTTON */}
-              <button className="view-profile-btn" onClick={() => goToProfile(video.user_id)}>
-                View Profile
-              </button>
-
-              <button className="mute-toggle" onClick={() => setIsMuted(!isMuted)}>
+              {/* MUTE TOGGLE */}
+              <button className="mute-toggle" onClick={(e) => { e.stopPropagation(); setIsMuted(!isMuted); }}>
                 {isMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
               </button>
-
-              <div className="video-counter">{currentIndex + 1} / {videos.length}</div>
             </div>
           ))}
         </div>
       </div>
+
+      {/* BOTTOM NAVIGATION */}
+      <nav className="bottom-nav">
+        <Link to="/" className="nav-item">
+          <Home size={24} />
+          <span>Home</span>
+        </Link>
+        <Link to="/lives" className="nav-item">
+          <Radio size={24} />
+          <span>Live</span>
+        </Link>
+        
+        {/* Floating Upload Button */}
+        <div className="nav-item-wrapper-upload">
+          <Link to="/upload" className="nav-upload-btn">
+            <div className="nav-upload-icon">
+              <Upload size={24} />
+            </div>
+          </Link>
+        </div>
+
+        <Link to="/messages" className="nav-item">
+          <MessageSquare size={24} />
+          <span>Messages</span>
+        </Link>
+        <Link to="/profile" className="nav-item">
+          <User size={24} />
+          <span>Profile</span>
+        </Link>
+      </nav>
 
       {/* COMMENTS MODAL */}
       {activeModal === 'comments' && (
         <div className="modal-overlay modal-slide-up" onClick={() => setActiveModal(null)}>
           <div className="comments-modal" onClick={e => e.stopPropagation()}>
             <div className="comments-header">
-              <span className="comments-title">{currentVideo?.comments_count || 0} comments</span>
+              <span className="comments-title">{formatCount(video.comments_count || 0)} comments</span>
               <button className="close-btn" onClick={() => setActiveModal(null)}><X size={20} /></button>
             </div>
             <div className="comments-list">
-              {comments.length === 0 && (
-                <div className="empty-comments"><MessageCircle size={40} className="text-gray-600 mb-3" /><p>No comments yet</p><p className="text-sm text-gray-500">Be the first to comment!</p></div>
-              )}
-              {comments.map(comment => (
-                <div key={comment.id} className="comment-item">
-                  <img
-                    src={comment.profile_url || "https://via.placeholder.com/50"}
-                    className="comment-avatar"
-                    onClick={() => goToProfile(comment.user_id)}
-                    style={{ cursor: 'pointer' }}
-                  />
+              {/* Since we removed mock comments, we map fetched comments or show empty */}
+              {comments.length > 0 ? comments.map(c => (
+                <div key={c.id} className="comment-item">
+                  <div className="comment-avatar">{c.username?.[0]}</div>
                   <div className="comment-content">
-                    <span className="comment-username" onClick={() => goToProfile(comment.user_id)} style={{ cursor: 'pointer' }}>
-                      @{comment.username}
-                    </span>
-                    <p className="comment-text">{comment.content}</p>
-                    <div className="comment-actions">
-                      <span className="comment-time">{formatTimeAgo(comment.created_at)}</span>
-                      <button className="comment-like-btn">❤️ {comment.likes || 0}</button>
-                      <button className="comment-reply-btn" onClick={() => setReplyingTo({ id: comment.id, user: comment.username })}>Reply</button>
-                    </div>
-                    {comment.replies && comment.replies.length > 0 && (
-                      <div className="comment-replies">
-                        {comment.replies.map(reply => (
-                          <div key={reply.id} className="reply-item">
-                            <div className="reply-avatar" style={{ backgroundImage: `url(${reply.profile_url})`, backgroundSize: 'cover', cursor: 'pointer' }} onClick={() => goToProfile(reply.user_id)} />
-                            <div>
-                              <span className="reply-username" onClick={() => goToProfile(reply.user_id)} style={{ cursor: 'pointer' }}>@{reply.username}</span>
-                              <p className="reply-text">{reply.content}</p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                    <span className="comment-username">@{c.username}</span>
+                    <p>{c.text}</p>
                   </div>
                 </div>
-              ))}
+              )) : (
+                <div className="flex flex-col items-center justify-center h-40 text-gray-500 text-sm">
+                  <p>No comments yet.</p>
+                  <p>Be the first to share your thoughts!</p>
+                </div>
+              )}
             </div>
             <div className="comment-input-area">
-              {replyingTo && (
-                <div className="reply-indicator">
-                  <span>Replying to @{replyingTo.user}</span>
-                  <button onClick={() => setReplyingTo(null)}><X size={14} /></button>
-                </div>
-              )}
-              <div className="comment-input-wrapper">
-                <button className="emoji-btn" onClick={() => setShowGifPicker(!showGifPicker)}><Smile size={20} /></button>
-                <input value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder={replyingTo ? `Reply to @${replyingTo.user}...` : "Add comment..."} className="comment-input" onKeyDown={(e) => { if (e.key === "Enter") postComment(); }} autoFocus />
-                <button onClick={postComment} className={`send-btn ${commentText.trim() ? 'active' : ''}`} disabled={!commentText.trim()}><Send size={18} /></button>
-              </div>
-              {showGifPicker && (
-                <div className="emoji-picker">
-                  {['😀','😂','😍','🔥','👀','💀','❤️','👍','🎉','😭','🤣','✨','😢','🥺','😤','🤔','🙌','💯','🫶','🤩','😈','🥰','👋','😏'].map((emoji, i) => (
-                    <button key={i} className="emoji-item" onClick={() => { setCommentText(prev => prev + emoji); setShowGifPicker(false); }}>{emoji}</button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* SOUND MODAL */}
-      {activeModal === 'sound' && (
-        <div className="modal-overlay modal-fade" onClick={() => setActiveModal(null)}>
-          <div className="sound-modal" onClick={e => e.stopPropagation()}>
-            <div className="sound-header">
-              <button className="back-btn" onClick={() => setActiveModal(null)}><ChevronLeft size={24} /></button>
-              <div className="sound-title-wrapper">
-                <div className="sound-title-disc"><Music size={16} /></div>
-                <span className="sound-title-text">{currentVideo?.sound_name || `Original Sound - ${currentVideo?.username}`}</span>
-              </div>
-            </div>
-            <div className="sound-content">
-              <h3 className="sound-section-title">Trending</h3>
-              <div className="sound-grid">
-                {MOCK_TRENDING_MUSIC.map(track => (
-                  <div key={track.id} className="sound-grid-item">
-                    <img src={track.cover_url} className="sound-grid-img" />
-                    <div className="sound-grid-info">
-                      <span className="sound-grid-title">{track.title}</span>
-                      <span className="sound-grid-artist">{track.artist} · {formatCount(track.uses)} videos</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <input 
+                value={commentText} 
+                onChange={e => setCommentText(e.target.value)} 
+                placeholder="Add comment..." 
+                className="comment-input" 
+              />
+              <button 
+                className={`send-btn ${commentText ? 'active' : ''}`} 
+                onClick={() => { 
+                  // Add API post logic here
+                  setCommentText(""); 
+                }}
+              >
+                <Send size={18} />
+              </button>
             </div>
           </div>
         </div>
@@ -730,28 +444,26 @@ export default function ShortsPage() {
 
       {/* SHARE MODAL */}
       {activeModal === 'share' && (
-        <div className="modal-overlay modal-slide-up" onClick={() => setActiveModal(null)}>
+        <div className="modal-overlay modal-fade" onClick={() => setActiveModal(null)}>
           <div className="share-modal" onClick={e => e.stopPropagation()}>
             <div className="share-header">
               <h3 className="share-title">Share to</h3>
               <button className="close-btn" onClick={() => setActiveModal(null)}><X size={20} /></button>
             </div>
             <div className="share-grid">
-              {[
-                { name: 'WhatsApp', icon: '💬', color: '#25D366' },
-                { name: 'Instagram', icon: '📸', color: '#E1306C' },
-                { name: 'Facebook', icon: '👤', color: '#1877F2' },
-                { name: 'Twitter', icon: '🐦', color: '#1DA1F2' },
-                { name: 'Telegram', icon: '✈️', color: '#0088cc' },
-                { name: 'Copy Link', icon: '🔗', color: '#444' },
-              ].map((app, i) => (
-                <button key={i} className="share-item" onClick={() => { if (app.name === 'Copy Link') navigator.clipboard?.writeText(window.location.href); setActiveModal(null); }}>
-                  <div className="share-icon" style={{ backgroundColor: app.color }}><span>{app.icon}</span></div>
-                  <span className="share-label">{app.name}</span>
+              {['Copy Link', 'WhatsApp', 'Instagram', 'Facebook', 'Twitter', 'Messenger'].map((app, i) => (
+                <button key={i} className="share-item" onClick={() => {
+                    if (app === 'Copy Link') {
+                        navigator.clipboard.writeText(window.location.href);
+                        alert('Link copied!');
+                    }
+                    setActiveModal(null);
+                  }}>
+                  <div className="share-icon">{app[0]}</div>
+                  <span className="share-label">{app}</span>
                 </button>
               ))}
             </div>
-            <button className="share-cancel" onClick={() => setActiveModal(null)}>Cancel</button>
           </div>
         </div>
       )}
@@ -769,166 +481,84 @@ const formatCount = (num) => {
   return num.toString();
 };
 
-const formatTimeAgo = (dateString) => {
-  if (!dateString) return '';
-  const s = Math.floor((new Date() - new Date(dateString)) / 1000);
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  if (s < 604800) return `${Math.floor(s / 86400)}d ago`;
-  return new Date(dateString).toLocaleDateString();
-};
-
 // --- STYLES ---
 const shortsStyles = `
-  .shorts-container { position: fixed; inset: 0; background: #000; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: white; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .shorts-container { position: fixed; inset: 0; background: #000; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: white; user-select: none; }
+  
+  /* Video Area */
   .shorts-viewport { position: absolute; inset: 0; overflow: hidden; z-index: 1; }
-  .shorts-track { will-change: transform; }
+  .shorts-track { will-change: transform; height: 100%; }
   .shorts-slide { position: relative; width: 100%; height: 100dvh; background: #111; overflow: hidden; }
-  .shorts-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .shorts-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   
-  .heart-animation { position: absolute; transform: translate(-50%, -50%) scale(0); animation: heartBurst 0.8s ease-out forwards; pointer-events: none; z-index: 50; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.5)); }
-  @keyframes heartBurst { 0% { transform: translate(-50%, -50%) scale(0); opacity: 1; } 15% { transform: translate(-50%, -50%) scale(1.3); opacity: 1; } 30% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 80% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1.2); opacity: 0; } }
-  
-  .play-indicator { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 30; }
-  .play-indicator svg { animation: playPulse 0.3s ease-out; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.6)); }
-  @keyframes playPulse { 0% { transform: scale(0.5); opacity: 0; } 50% { transform: scale(1.1); opacity: 1; } 100% { transform: scale(1); opacity: 0.8; } }
-  
-  .progress-container { position: absolute; bottom: 0; left: 0; right: 0; height: 2px; background: rgba(255,255,255,0.2); z-index: 40; }
-  .progress-bar { height: 100%; background: white; transition: width 0.1s linear; }
-  
-  .swipe-indicator { position: absolute; left: 50%; transform: translateX(-50%); font-size: 24px; opacity: 0.3; pointer-events: none; z-index: 30; }
-  .swipe-indicator.up { bottom: 100px; animation: swipeHintUp 0.5s ease-in-out infinite alternate; }
-  .swipe-indicator.down { top: 100px; animation: swipeHintDown 0.5s ease-in-out infinite alternate; }
-  @keyframes swipeHintUp { from { transform: translateX(-50%) translateY(0); } to { transform: translateX(-50%) translateY(-10px); } }
-  @keyframes swipeHintDown { from { transform: translateX(-50%) translateY(0); } to { transform: translateX(-50%) translateY(10px); } }
-  
-  .shorts-sidebar { position: absolute; right: 12px; bottom: 180px; display: flex; flex-direction: column; align-items: center; gap: 20px; z-index: 20; }
-  .sidebar-action { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; color: white; cursor: pointer; transition: transform 0.15s ease; }
+  /* Progress Bar */
+  .progress-container { position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: rgba(255,255,255,0.2); z-index: 20; }
+  .progress-bar { height: 100%; background: #FE2C55; transition: width 0.1s linear; }
+
+  /* Sidebar Actions */
+  .shorts-sidebar { position: absolute; right: 10px; bottom: 100px; display: flex; flex-direction: column; align-items: center; gap: 24px; z-index: 10; }
+  .sidebar-action { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; color: white; cursor: pointer; transition: transform 0.1s; }
   .sidebar-action:active { transform: scale(0.9); }
-  .action-icon { width: 32px; height: 32px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); transition: all 0.2s ease; }
-  .action-icon.liked { color: #FE2C55; animation: likeScale 0.3s ease; }
-  @keyframes likeScale { 0% { transform: scale(1); } 50% { transform: scale(1.3); } 100% { transform: scale(1); } }
-  .action-label { font-size: 11px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
+  .action-icon { width: 34px; height: 34px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); }
+  .action-icon.liked { color: #FE2C55; stroke: #FE2C55; }
+  .action-label { font-size: 12px; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
   
-  .profile-action { margin-bottom: 8px; }
-  .profile-avatar-wrapper { position: relative; }
-  .profile-avatar { width: 48px; height: 48px; border-radius: 50%; border: 2px solid white; object-fit: cover; cursor: pointer; transition: transform 0.2s; }
-  .profile-avatar:hover { transform: scale(1.1); }
-  .follow-badge { position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); width: 20px; height: 20px; border-radius: 50%; background: #FE2C55; display: flex; align-items: center; justify-content: center; color: white; border: 2px solid #000; cursor: pointer; }
-  
-  .sound-action { margin-top: 4px; }
-  .sound-disc { width: 36px; height: 36px; border-radius: 50%; background: #333; overflow: hidden; position: relative; animation: spin 3s linear infinite; border: 8px solid #1a1a1a; }
-  .sound-disc-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .sound-disc-icon { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: white; z-index: 2; }
-  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-  
-  .shorts-info { position: absolute; bottom: 80px; left: 12px; right: 72px; z-index: 20; }
-  .info-username { font-size: 16px; font-weight: 700; margin-bottom: 6px; cursor: pointer; text-shadow: 0 1px 4px rgba(0,0,0,0.8); transition: opacity 0.2s; }
-  .info-username:hover { opacity: 0.8; }
-  .info-description { font-size: 13px; line-height: 1.4; margin-bottom: 10px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
-  .info-sound { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
-  .sound-marquee { overflow: hidden; max-width: 200px; }
-  .sound-marquee span { display: inline-block; white-space: nowrap; animation: marquee 6s linear infinite; }
-  @keyframes marquee { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
-  
-  /* VIEW PROFILE BUTTON */
-  .view-profile-btn {
-    position: absolute;
-    bottom: 28px;
-    left: 12px;
-    padding: 8px 16px;
-    background: rgba(255, 255, 255, 0.15);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 8px;
-    color: white;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    z-index: 20;
-    transition: all 0.2s ease;
-    display: flex;
-    align-items: center;
-    gap: 6px;
+  .profile-action { margin-bottom: 10px; }
+  .profile-avatar-wrapper { position: relative; margin-bottom: 4px; }
+  .profile-avatar { width: 48px; height: 48px; border-radius: 50%; border: 2px solid white; object-fit: cover; }
+  .follow-badge { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); width: 20px; height: 20px; background: #FE2C55; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 2px solid #000; color: white; }
+
+  /* Bottom Info */
+  .shorts-info { position: absolute; bottom: 80px; left: 12px; right: 80px; z-index: 10; text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+  .info-username { font-size: 17px; font-weight: 700; margin-bottom: 6px; cursor: pointer; }
+  .info-description { font-size: 15px; line-height: 1.3; margin-bottom: 10px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .info-sound { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .text-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 200px; }
+
+  /* Controls */
+  .mute-toggle { position: absolute; top: 60px; right: 20px; width: 40px; height: 40px; border-radius: 50%; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; color: white; border: none; cursor: pointer; z-index: 20; }
+
+  /* Bottom Nav */
+  .bottom-nav { 
+    position: absolute; bottom: 0; left: 0; right: 0; 
+    height: 60px; 
+    background: linear-gradient(to top, rgba(0,0,0,0.9), transparent); 
+    display: flex; 
+    justify-content: space-around; 
+    align-items: center; 
+    z-index: 50;
+    padding-bottom: env(safe-area-inset-bottom);
   }
-  .view-profile-btn:hover { background: rgba(255, 255, 255, 0.25); }
-  .view-profile-btn:active { transform: scale(0.95); }
+  .nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; color: rgba(255,255,255,0.6); text-decoration: none; font-size: 10px; gap: 4px; width: 50px; }
+  .nav-item:hover, .nav-item.active { color: white; }
   
-  .mute-toggle { position: absolute; top: 50px; right: 12px; width: 36px; height: 36px; border-radius: 50%; background: rgba(0,0,0,0.4); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; color: white; border: none; cursor: pointer; z-index: 20; }
-  .video-counter { position: absolute; top: 50px; left: 12px; font-size: 12px; background: rgba(0,0,0,0.5); padding: 4px 10px; border-radius: 12px; backdrop-filter: blur(8px); z-index: 20; }
-  
-  /* MODALS */
+  .nav-item-wrapper-upload { position: relative; bottom: 20px; }
+  .nav-upload-btn { width: 50px; height: 50px; background: linear-gradient(45deg, #FE2C55, #ff6b81); border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(254, 44, 85, 0.4); transition: transform 0.2s; text-decoration: none; }
+  .nav-upload-btn:active { transform: scale(0.95); }
+  .nav-upload-icon { color: white; }
+
+  /* Modals */
   .modal-overlay { position: fixed; inset: 0; z-index: 100; }
-  .modal-fade { background: rgba(0,0,0,0.9); animation: fadeIn 0.2s ease; }
-  .modal-slide-up { background: rgba(0,0,0,0.6); display: flex; align-items: flex-end; justify-content: center; animation: fadeIn 0.2s ease; }
+  .modal-fade { background: rgba(0,0,0,0.6); animation: fadeIn 0.2s ease; }
+  .modal-slide-up { background: transparent; display: flex; align-items: flex-end; justify-content: center; }
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-  
-  .comments-modal { width: 100%; max-width: 500px; max-height: 75vh; background: #1f1f1f; border-radius: 16px 16px 0 0; display: flex; flex-direction: column; animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+
+  .comments-modal { width: 100%; max-width: 500px; max-height: 70vh; background: #1a1a1a; border-radius: 16px 16px 0 0; display: flex; flex-direction: column; animation: slideUp 0.3s ease; }
   @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
   .comments-header { padding: 16px; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; }
-  .comments-title { font-weight: 700; font-size: 15px; }
-  .close-btn { background: none; border: none; color: white; cursor: pointer; padding: 4px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
-  .close-btn:hover { background: rgba(255,255,255,0.1); }
-  .comments-list { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
-  .comments-list::-webkit-scrollbar { width: 4px; }
-  .comments-list::-webkit-scrollbar-thumb { background: #444; border-radius: 2px; }
-  .empty-comments { text-align: center; padding: 40px 20px; color: #888; }
-  .comment-item { display: flex; gap: 12px; }
-  .comment-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex-shrink: 0; background: #444; }
-  .comment-content { flex: 1; }
-  .comment-username { font-size: 13px; font-weight: 600; color: #aaa; margin-right: 8px; transition: color 0.2s; }
-  .comment-username:hover { color: white; }
-  .comment-text { font-size: 14px; margin-top: 4px; line-height: 1.4; }
-  .comment-actions { display: flex; gap: 16px; margin-top: 8px; font-size: 12px; color: #888; }
-  .comment-like-btn, .comment-reply-btn { background: none; border: none; color: #888; cursor: pointer; font-size: 12px; padding: 0; }
-  .comment-like-btn:hover, .comment-reply-btn:hover { color: white; }
-  .comment-time { color: #666; }
-  .comment-replies { margin-top: 12px; margin-left: 8px; padding-left: 12px; border-left: 2px solid #333; display: flex; flex-direction: column; gap: 12px; }
-  .reply-item { display: flex; gap: 8px; }
-  .reply-avatar { width: 24px; height: 24px; border-radius: 50%; background: #555; flex-shrink: 0; transition: transform 0.2s; }
-  .reply-avatar:hover { transform: scale(1.15); }
-  .reply-username { font-size: 12px; font-weight: 600; color: #888; margin-right: 6px; cursor: pointer; transition: color 0.2s; }
-  .reply-username:hover { color: white; }
-  .reply-text { font-size: 13px; color: #ddd; }
-  .comment-input-area { border-top: 1px solid #333; position: relative; }
-  .reply-indicator { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; background: #333; font-size: 12px; color: #aaa; }
-  .reply-indicator button { background: none; border: none; color: #888; cursor: pointer; }
-  .comment-input-wrapper { display: flex; align-items: center; gap: 8px; padding: 12px 16px; }
-  .emoji-btn { background: none; border: none; color: #888; cursor: pointer; padding: 4px; flex-shrink: 0; }
+  .comments-list { flex: 1; overflow-y: auto; padding: 16px; }
+  .comment-item { display: flex; gap: 12px; margin-bottom: 16px; }
+  .comment-avatar { width: 32px; height: 32px; border-radius: 50%; background: #333; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; }
+  .comment-username { font-weight: 600; font-size: 13px; color: #aaa; }
+  .comment-content p { font-size: 14px; margin-top: 4px; }
+  .comment-input-area { padding: 12px 16px; border-top: 1px solid #333; display: flex; gap: 8px; background: #1a1a1a; }
   .comment-input { flex: 1; background: #333; border: none; border-radius: 20px; padding: 10px 16px; color: white; font-size: 14px; outline: none; }
-  .comment-input::placeholder { color: #666; }
-  .send-btn { width: 36px; height: 36px; border-radius: 50%; background: #444; border: none; color: #888; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.2s; }
+  .send-btn { width: 36px; height: 36px; border-radius: 50%; background: #444; border: none; color: #888; display: flex; align-items: center; justify-content: center; cursor: pointer; }
   .send-btn.active { background: #FE2C55; color: white; }
-  .emoji-picker { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; padding: 12px 16px; background: #1f1f1f; border-top: 1px solid #333; }
-  .emoji-item { aspect-ratio: 1; font-size: 24px; background: #333; border: none; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-  .emoji-item:active { transform: scale(0.9); }
-  
-  .sound-modal { position: absolute; inset: 0; background: #000; display: flex; flex-direction: column; animation: slideFromRight 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
-  @keyframes slideFromRight { from { transform: translateX(100%); } to { transform: translateX(0); } }
-  .sound-header { padding: 16px; border-bottom: 1px solid #222; display: flex; align-items: center; gap: 16px; }
-  .back-btn { background: none; border: none; color: white; cursor: pointer; padding: 8px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
-  .sound-title-wrapper { display: flex; align-items: center; gap: 12px; }
-  .sound-title-disc { width: 32px; height: 32px; border-radius: 50%; background: #333; border: 6px solid #1a1a1a; display: flex; align-items: center; justify-content: center; animation: spin 3s linear infinite; }
-  .sound-title-text { font-weight: 600; font-size: 15px; }
-  .sound-content { flex: 1; overflow-y: auto; padding: 16px; }
-  .sound-section-title { font-size: 14px; color: #888; margin-bottom: 16px; font-weight: 600; }
-  .sound-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-  .sound-grid-item { position: relative; aspect-ratio: 9/16; border-radius: 8px; overflow: hidden; cursor: pointer; background: #222; }
-  .sound-grid-img { width: 100%; height: 100%; object-fit: cover; opacity: 0.8; }
-  .sound-grid-item:hover .sound-grid-img { opacity: 1; }
-  .sound-grid-info { position: absolute; bottom: 0; left: 0; right: 0; padding: 8px; background: linear-gradient(transparent, rgba(0,0,0,0.8)); }
-  .sound-grid-title { font-size: 12px; font-weight: 600; display: block; }
-  .sound-grid-artist { font-size: 11px; color: #aaa; }
-  
-  .share-modal { width: 100%; max-width: 500px; background: #1f1f1f; border-radius: 16px 16px 0 0; padding: 20px; animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
-  .share-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-  .share-title { font-weight: 700; font-size: 16px; }
-  .share-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+
+  .share-modal { width: 90%; max-width: 400px; background: #222; border-radius: 12px; padding: 20px; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+  .share-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px; }
   .share-item { display: flex; flex-direction: column; align-items: center; gap: 8px; background: none; border: none; color: white; cursor: pointer; }
-  .share-icon { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; }
-  .share-item:active .share-icon { transform: scale(0.9); }
-  .share-label { font-size: 12px; }
-  .share-cancel { width: 100%; padding: 16px; margin-top: 20px; background: none; border: none; border-top: 1px solid #333; color: #888; font-size: 14px; cursor: pointer; }
+  .share-icon { width: 48px; height: 48px; background: #333; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .share-label { font-size: 11px; color: #aaa; }
 `;
