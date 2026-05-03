@@ -42,7 +42,7 @@ const apiService = {
       params.append('page', page);
       params.append('limit', 10);
 
-      const res = await fetch(`${BACKEND}/videos?${params.toString()}`, { signal });
+      const res = await fetch(`${BACKEND}/api/videos?${params.toString()}`, { signal });
 
       if (!res.ok) throw new Error('API Error');
       return res.json();
@@ -60,7 +60,7 @@ const apiService = {
     if (signal?.aborted) return { users: [] };
     
     try {
-      const res = await fetch(`${BACKEND}/search?q=${encodeURIComponent(query)}`, { signal });
+      const res = await fetch(`${BACKEND}/api/search?q=${encodeURIComponent(query)}`, { signal });
       if (!res.ok) throw new Error('Search failed');
       return res.json();
     } catch (e) {
@@ -72,7 +72,7 @@ const apiService = {
 
   getCurrentUser: async () => {
     try {
-      const res = await fetch(`${BACKEND}/users/me`);
+      const res = await fetch(`${BACKEND}/api/users/me`);
       if (!res.ok) throw new Error('Not logged in');
       return res.json();
     } catch (e) {
@@ -83,7 +83,7 @@ const apiService = {
 
   hideVideo: async (videoId) => {
     try {
-      await fetch(`${BACKEND}/videos/${videoId}/hide`, { method: 'POST' });
+      await fetch(`${BACKEND}/api/videos/${videoId}/hide`, { method: 'POST' });
     } catch (e) {
       console.log("UI Action: Video hidden (mock).");
     }
