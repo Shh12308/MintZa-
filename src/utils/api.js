@@ -7,6 +7,21 @@ function authHeaders() {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+export async function getTracks() {
+  const res = await fetch(`${BACKEND}/api/music/tracks`, {
+    headers: {
+      ...authHeaders(),
+    },
+  });
+
+  if (!res.ok) throw new Error("Failed to fetch tracks");
+  return res.json();
+}
+
+export function getStreamUrl(id) {
+  return `${BACKEND}/api/music/stream/${id}`;
+}
+
 export async function getAgoraToken(channelName, uid) {
   const res = await fetch(`${BACKEND}/api/agora/token`, {
     method: "POST",
