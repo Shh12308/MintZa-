@@ -248,13 +248,23 @@ export default function Messages() {
                   </div>
                 )}
                 <div>
-                  {pinnedChats.length > 0 && <div className="px-4 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider">Messages</div>}
-                  {otherChats.map(chat => <ChatItem key={chat.id} chat={chat} />}
-                  {otherChats.length === 0 && pinnedChats.length === 0 && (
-                    <div className="text-center text-gray-500 mt-20 text-sm">
-                      <MessageSquare size={48} className="mx-auto mb-4 opacity-20" />
-                      <p>No messages yet</p>
-                    </div>
+  {pinnedChats.length > 0 && (
+    <div className="px-4 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider">
+      Messages
+    </div>
+  )}
+
+  {otherChats.map(chat => (
+    <ChatItem key={chat.id} chat={chat} />
+  ))}
+
+  {otherChats.length === 0 && pinnedChats.length === 0 && (
+    <div className="text-center text-gray-500 mt-20 text-sm">
+      <MessageSquare size={48} className="mx-auto mb-4 opacity-20" />
+      <p>No messages yet</p>
+    </div>
+  )}
+</div>
                   )}
                 </div>
               </>
