@@ -8,15 +8,14 @@ import {
   ChevronLeft, CheckCircle2, Camera as ScreenshotIcon, AlertTriangle
 } from "lucide-react";
 
-// --- CONFIGURATION ---
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'https://quick-production-b60d.up.railway.app';
-
 // --- EXTERNAL IMPORTS (Assume these exist in your project) ---
 import CallModal from "./CallModal";
 import { MediaPreview } from "./GalleryPicker";
 import GifPicker from "./GifPicker";
 import { callHandler } from "../services/callHandler";
 
+// --- CONFIGURATION ---
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'https://quick-production-b60d.up.railway.app';
 
 // ==========================================
 // SUB-COMPONENTS
