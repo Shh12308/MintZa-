@@ -553,7 +553,6 @@ export default function UploadShorts() {
             </div>
           ))}
          </div> {/* closes flex-1 flex flex-col lg:flex-row */}
-
-    </div> 
-  );
+      </div> 
+      });
 }
