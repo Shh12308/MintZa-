@@ -1,130 +1,166 @@
-import { createContext, useContext, useState, useEffect, useRef } from "react";
+// src/context/MusicPlayerContext.js
+import React, { createContext, useState, useEffect, useRef, useCallback, useContext } from 'react';
+import { BACKEND } from '../utils/api';
 
 const MusicPlayerContext = createContext();
 
-export function MusicPlayerProvider({ children }) {
+export const MusicPlayerProvider = ({ children }) => {
+  // State
   const [tracks, setTracks] = useState([]);
-  const [currentTrackIndex, setCurrentTrackIndex] = useState(0);
+  const [currentTrack, setCurrentTrack] = useState(null);
+  const [currentTrackIndex, setCurrentTrackIndex] = useState(-1);
   const [playing, setPlaying] = useState(false);
-  const [showMini, setShowMini] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [volume, setVolume] = useState(1);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolume] = useState(0.7);
+  
+  // Config
   const [shuffle, setShuffle] = useState(false);
-  const [repeat, setRepeat] = useState("none"); // "none" | "one" | "all"
-  const audioRef = useRef(new Audio());
+  const [repeat, setRepeat] = useState('none'); // 'none' | 'all' | 'one'
+  
+  // UI Lists
+  const [queue, setQueue] = useState([]);
+  const [favorites, setFavorites] = useState([]);
+  
+  // View State
+  const [showFull, setShowFull] = useState(false);
 
-  // Fetch tracks from backend
+  // Audio Ref
+  const audioRef = useRef(null);
+
+  // Fetch Tracks on Mount
   useEffect(() => {
-    const fetchTracks = async () => {
-      const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/music`);
-      const data = await res.json();
-      setTracks(data.tracks || []);
-      if (data.tracks?.length) {
-        audioRef.current.src = data.tracks[0].url;
-      }
+    const loadTracks = async () => {
+      const data = await BACKEND.getTracks();
+      setTracks(data);
     };
-    fetchTracks();
+    loadTracks();
   }, []);
 
-  // Update audio progress
+  // Audio Event Listeners
   useEffect(() => {
-    const interval = setInterval(() => {
-      if (audioRef.current && playing) setProgress(audioRef.current.currentTime);
-    }, 500);
-    return () => clearInterval(interval);
-  }, [playing]);
+    const audio = audioRef.current;
+    if (!audio) return;
 
-  // Auto play next track when current ends
-  useEffect(() => {
+    const updateProgress = () => setProgress(audio.currentTime);
+    const updateDuration = () => setDuration(audio.duration || 0);
+    
     const handleEnded = () => {
-      if (repeat === "one") {
-        audioRef.current.currentTime = 0;
-        audioRef.current.play();
+      if (repeat === 'one') {
+        audio.currentTime = 0;
+        audio.play();
       } else {
         nextTrack();
       }
     };
-    audioRef.current.addEventListener("ended", handleEnded);
-    return () => audioRef.current.removeEventListener("ended", handleEnded);
-  }, [currentTrackIndex, shuffle, repeat, tracks]);
 
-  const currentTrack = tracks[currentTrackIndex];
+    audio.addEventListener('timeupdate', updateProgress);
+    audio.addEventListener('loadedmetadata', updateDuration);
+    audio.addEventListener('ended', handleEnded);
 
-  const togglePlay = () => {
-    if (!currentTrack) return;
-    if (playing) audioRef.current.pause();
-    else audioRef.current.play();
-    setPlaying(!playing);
-    setShowMini(true);
-  };
+    return () => {
+      audio.removeEventListener('timeupdate', updateProgress);
+      audio.removeEventListener('loadedmetadata', updateDuration);
+      audio.removeEventListener('ended', handleEnded);
+    };
+  }, [repeat, currentTrack]); 
 
-  const nextTrack = () => {
-    if (!tracks.length) return;
-    let next;
-    if (shuffle) {
-      next = Math.floor(Math.random() * tracks.length);
+  // Actions
+  const togglePlay = useCallback(() => {
+    if (!audioRef.current || !currentTrack) return;
+    if (playing) {
+      audioRef.current.pause();
     } else {
-      next = currentTrackIndex + 1;
-      if (next >= tracks.length) {
-        if (repeat === "all") next = 0;
-        else return setPlaying(false);
+      audioRef.current.play();
+    }
+    setPlaying(!playing);
+  }, [playing, currentTrack]);
+
+  const handleTrackSelect = useCallback((track, index) => {
+    setCurrentTrack(track);
+    setCurrentTrackIndex(index);
+    setPlaying(true);
+    setProgress(0);
+    
+    if (audioRef.current) {
+      audioRef.current.src = BACKEND.getStreamUrl(track.id);
+      audioRef.current.play().catch(e => console.error("Playback failed", e));
+    }
+  }, []);
+
+  const nextTrack = useCallback(() => {
+    if (!tracks.length) return;
+    let nextIndex;
+    if (shuffle) {
+      nextIndex = Math.floor(Math.random() * tracks.length);
+    } else {
+      nextIndex = currentTrackIndex + 1;
+      if (nextIndex >= tracks.length) {
+        nextIndex = repeat === 'all' ? 0 : tracks.length - 1;
       }
     }
-    setCurrentTrackIndex(next);
-    audioRef.current.src = tracks[next].url;
-    audioRef.current.play();
-    setPlaying(true);
-    setShowMini(true);
-  };
+    handleTrackSelect(tracks[nextIndex], nextIndex);
+  }, [shuffle, currentTrackIndex, tracks, repeat, handleTrackSelect]);
 
-  const prevTrack = () => {
+  const prevTrack = useCallback(() => {
     if (!tracks.length) return;
-    let prev = currentTrackIndex - 1;
-    if (prev < 0) {
-      if (repeat === "all") prev = tracks.length - 1;
-      else prev = 0;
+    let prevIndex = currentTrackIndex - 1;
+    if (prevIndex < 0) {
+      prevIndex = repeat === 'all' ? tracks.length - 1 : 0;
     }
-    setCurrentTrackIndex(prev);
-    audioRef.current.src = tracks[prev].url;
-    audioRef.current.play();
-    setPlaying(true);
-  };
+    handleTrackSelect(tracks[prevIndex], prevIndex);
+  }, [currentTrackIndex, tracks, repeat, handleTrackSelect]);
 
-  const seek = (time) => {
-    audioRef.current.currentTime = time;
-    setProgress(time);
-  };
+  const seek = useCallback((time) => {
+    if (audioRef.current) {
+      audioRef.current.currentTime = time;
+      setProgress(time);
+    }
+  }, []);
 
-  const changeVolume = (vol) => {
-    audioRef.current.volume = vol;
-    setVolume(vol);
+  const changeVolume = useCallback((vol) => {
+    if (audioRef.current) {
+      audioRef.current.volume = vol;
+      setVolume(vol);
+    }
+  }, []);
+  
+  const addToFavorites = useCallback((trackId) => setFavorites(prev => [...prev, trackId]), []);
+  const removeFromFavorites = useCallback((trackId) => setFavorites(prev => prev.filter(id => id !== trackId)), []);
+
+  const value = {
+    tracks,
+    currentTrack,
+    currentTrackIndex,
+    playing,
+    progress,
+    duration,
+    volume,
+    shuffle,
+    repeat,
+    queue,
+    favorites,
+    showFull,
+    setShowFull,
+    togglePlay,
+    handleTrackSelect,
+    nextTrack,
+    prevTrack,
+    seek,
+    changeVolume,
+    setShuffle,
+    setRepeat,
+    addToFavorites,
+    removeFromFavorites,
+    audioRef
   };
 
   return (
-    <MusicPlayerContext.Provider
-      value={{
-        tracks,
-        currentTrack,
-        playing,
-        togglePlay,
-        nextTrack,
-        prevTrack,
-        progress,
-        duration: currentTrack?.duration || 0,
-        seek,
-        volume,
-        changeVolume,
-        shuffle,
-        setShuffle,
-        repeat,
-        setRepeat,
-        showMini,
-        setShowMini,
-      }}
-    >
+    <MusicPlayerContext.Provider value={value}>
+      <audio ref={audioRef} />
       {children}
     </MusicPlayerContext.Provider>
   );
-}
+};
 
 export const useMusicPlayer = () => useContext(MusicPlayerContext);
