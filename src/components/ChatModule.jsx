@@ -16,7 +16,7 @@ import CallModal from "./CallModal";
 import { MediaPreview } from "./GalleryPicker";
 import GifPicker from "./GifPicker";
 import { callHandler } from "../services/callHandler";
-import { getDeviceId } from "../utils/device"; // Device ID for Ban System
+
 
 // ==========================================
 // SUB-COMPONENTS
