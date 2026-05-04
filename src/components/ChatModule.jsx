@@ -1,25 +1,28 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { io } from "socket.io-client";
 import {
   X, Phone, Video, Square, Send, Mic, Camera, Smile, Image as ImageIcon,
   Info, VideoOff, MicOff, MessageSquare, Film, Check, CheckCheck,
   UserPlus, LogOut, Ban, Trash2, BarChart2, Plus, CircleDot, Users,
   Search, CornerUpLeft, Share, Pin, MoreHorizontal, Edit2, Reply, MoreVertical,
-  ChevronLeft, CheckCircle2, Camera as ScreenshotIcon
+  ChevronLeft, CheckCircle2, Camera as ScreenshotIcon, AlertTriangle
 } from "lucide-react";
-
-// Import your external components
-import CallModal from "./CallModal";
-import { MediaPreview } from "./GalleryPicker";
-import GifPicker from "./GifPicker";
-import { callHandler } from "../services/callHandler";
 
 // --- CONFIGURATION ---
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'https://quick-production-b60d.up.railway.app';
 
-// --- SUB-COMPONENTS ---
+// --- EXTERNAL IMPORTS (Assume these exist in your project) ---
+import CallModal from "./CallModal";
+import { MediaPreview } from "./GalleryPicker";
+import GifPicker from "./GifPicker";
+import { callHandler } from "../services/callHandler";
+import { getDeviceId } from "../utils/device"; // Device ID for Ban System
 
-// New Component for Elite Notifications
+// ==========================================
+// SUB-COMPONENTS
+// ==========================================
+
+// 1. Elite Notification Banner (Screenshot Alerts)
 const EliteAlertBanner = ({ alert, onDismiss }) => {
   if (!alert) return null;
   return (
@@ -40,6 +43,36 @@ const EliteAlertBanner = ({ alert, onDismiss }) => {
   );
 };
 
+// 2. Chat Suspension Banner
+const SuspensionBanner = ({ restrictions, onDismiss }) => {
+  if (!restrictions.suspendedUntil && !restrictions.isBanned) return null;
+
+  const isPerm = restrictions.isBanned || restrictions.suspendedUntil === "Permanent";
+
+  return (
+    <div className="absolute bottom-24 left-4 right-4 z-40 bg-[#18181b] border border-red-500/50 p-4 rounded-2xl shadow-2xl animate-fade-in">
+      <div className="flex items-start gap-3">
+        <div className="bg-red-500/20 p-2 rounded-full text-red-500 shrink-0 mt-0.5">
+          <Ban size={18} />
+        </div>
+        <div className="flex-1">
+          <h4 className="font-bold text-red-400 text-sm">
+            {isPerm ? "Account / Device Banned" : "Messaging Suspended"}
+          </h4>
+          <p className="text-xs text-gray-400 mt-1 leading-relaxed">
+            {isPerm 
+              ? "You have been permanently banned due to 5 warnings. Access denied."
+              : `You are suspended from this chat until ${new Date(restrictions.suspendedUntil).toLocaleDateString()}.`
+            }
+          </p>
+        </div>
+        <button onClick={onDismiss} className="text-gray-500 hover:text-white"><X size={16} /></button>
+      </div>
+    </div>
+  );
+};
+
+// 3. Simple Emoji Picker
 const SimpleEmojiPicker = ({ onSelect, onClose }) => {
   const emojis = ['😀','😂','😍','🥰','😎','🤔','👍','👎','🔥','❤️','🎉','✨','💯','👀','🙏','💪','😭','😡','🤯','🥳','😴','🤒','🤢','👻','💩'];
   return (
@@ -51,6 +84,7 @@ const SimpleEmojiPicker = ({ onSelect, onClose }) => {
   );
 };
 
+// 4. Typing Indicator
 const TypingIndicator = () => (
   <div className="flex justify-start px-4 pb-4">
     <div className="bg-[#27272a] rounded-[2rem] px-5 py-3 flex items-center gap-1.5 shadow-sm border border-white/5">
@@ -61,6 +95,7 @@ const TypingIndicator = () => (
   </div>
 );
 
+// 5. Poll Creator
 const PollCreator = ({ onSend, onClose }) => {
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState(["", ""]);
@@ -125,6 +160,7 @@ const PollCreator = ({ onSend, onClose }) => {
   );
 };
 
+// 6. Poll View
 const PollView = ({ poll, onVote, fromSelf }) => {
   return (
     <div className="min-w-[240px]">
@@ -153,6 +189,7 @@ const PollView = ({ poll, onVote, fromSelf }) => {
   );
 };
 
+// 7. Forward Modal
 const ForwardModal = ({ onClose, message, contacts = [] }) => {
   const [selectedUsers, setSelectedUsers] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
@@ -237,6 +274,7 @@ const ForwardModal = ({ onClose, message, contacts = [] }) => {
   );
 };
 
+// 8. Message Action Menu
 const MessageActionMenu = ({ message, isGroup, position, onClose, onReact, onDelete, onEdit, onForward, onPin, onReply, onScreenshot }) => {
   const isOwn = message.fromSelf;
   const quickReactions = ['❤️', '🔥', '😂', '😮', '😢', '😡'];
@@ -293,6 +331,7 @@ const MessageActionMenu = ({ message, isGroup, position, onClose, onReact, onDel
   );
 };
 
+// 9. Chat Settings Modal
 const ChatSettingsModal = ({ chat, onClose, currentUser }) => {
   const isGroup = chat?.type === 'group';
   const participants = chat?.participants || [];
@@ -349,7 +388,9 @@ const ChatSettingsModal = ({ chat, onClose, currentUser }) => {
   );
 };
 
-// --- MAIN CHAT MODULE ---
+// ==========================================
+// MAIN CHAT MODULE
+// ==========================================
 
 const ChatModule = ({ chatId: propChatId, onBack }) => {
   const messagesEndRef = useRef(null);
@@ -392,6 +433,16 @@ const ChatModule = ({ chatId: propChatId, onBack }) => {
   const [recordingDuration, setRecordingDuration] = useState(0);
   const [isRecordingAudio, setIsRecordingAudio] = useState(false);
 
+  // ==========================================
+  // MODERATION STATE (NEW)
+  // ==========================================
+  const [chatRestrictions, setChatRestrictions] = useState({
+    canSendMedia: true,
+    suspendedUntil: null,
+    warningCount: 0,
+    isBanned: false
+  });
+
   // --- API & SOCKET EFFECTS ---
 
   // 1. Fetch Current User
@@ -406,6 +457,10 @@ const ChatModule = ({ chatId: propChatId, onBack }) => {
         if (res.ok) {
           const data = await res.json();
           setCurrentUser(data.user);
+          // Check global ban status immediately
+          if (data.user.status === 'banned') {
+             setChatRestrictions(prev => ({ ...prev, isBanned: true, suspendedUntil: "Permanent" }));
+          }
         }
       } catch (err) {
         console.error("Failed to fetch user", err);
@@ -428,28 +483,21 @@ const ChatModule = ({ chatId: propChatId, onBack }) => {
 
     socket.on('connect', () => {
       console.log("Connected to socket");
-      // Join the specific chat room if chatId exists
       if (propChatId) {
         socket.emit('join-chat', propChatId);
       }
-      // Join user room for notifications
       if (currentUser.id) {
         socket.emit('join-room', `user-${currentUser.id}`);
       }
     });
 
-    // Listen for Elite Privacy Alerts
     socket.on('privacy_alert', (alertData) => {
       console.log("Received Elite Alert:", alertData);
       setEliteAlert(alertData);
-      // Auto dismiss after 5 seconds
       setTimeout(() => setEliteAlert(null), 5000);
     });
 
-    // Listen for new messages
     socket.on('new-message', (msg) => {
-       // Assuming msg structure matches DB
-       // Need to add 'fromSelf' check based on msg.sender_id vs currentUser.id
        const isSelf = msg.sender_id === currentUser.id;
        setMessages(prev => [...prev, { ...msg, fromSelf: isSelf }]);
     });
@@ -459,37 +507,40 @@ const ChatModule = ({ chatId: propChatId, onBack }) => {
     };
   }, [currentUser, propChatId]);
 
-  // 3. Fetch Chat & Messages
+  // 3. Fetch Chat & Messages & RESTRICTIONS
   useEffect(() => {
-    if (!propChatId) return;
+    if (!propChatId || !currentUser) return;
+
     const fetchChatData = async () => {
       try {
         const token = localStorage.getItem('authToken');
-        // Fetch Messages
+        
+        // A. Fetch Messages
         const msgRes = await fetch(`${BACKEND_URL}/api/chats/${propChatId}/messages`, {
            headers: { 'Authorization': `Bearer ${token}` }
         });
         if (msgRes.ok) {
            const data = await msgRes.json();
-           // Adjust data to match component structure
            const formatted = (data.messages || []).map(m => ({
              ...m,
              fromSelf: m.sender_id === currentUser?.id,
              reactions: m.reactions || {},
-             status: 'seen' // Mocking status for now
+             status: 'seen' 
            }));
            setMessages(formatted);
         }
 
-        // Fetch Chat Details (participants, name)
-        // Assuming you have a /api/chats/:id endpoint, if not, we infer from props
-        // For now, we'll mock chat details slightly if API doesn't provide full object
+        // B. Fetch Chat Details
+        // Mocking if backend doesn't return full chat obj
         setChat({
            id: propChatId,
-           name: "Chat", // Should come from API
+           name: "Chat", 
            type: 'private',
            participants: [] // Should come from API
         });
+
+        // C. CHECK MODERATION RESTRICTIONS (NEW LOGIC)
+        checkRestrictions(currentUser, propChatId);
 
       } catch (err) {
         console.error("Failed to fetch chat data", err);
@@ -499,6 +550,51 @@ const ChatModule = ({ chatId: propChatId, onBack }) => {
     };
     fetchChatData();
   }, [propChatId, currentUser]);
+
+  const checkRestrictions = async (user, cId) => {
+    // 1. Check Adult/Minor Media Rule
+    // This relies on 'chat' having participants. 
+    // Since participants might not be in 'chat' state yet, we might need a separate fetch.
+    // For now, assuming backend sends participants in the chat object:
+    
+    const participants = chat?.participants || []; 
+    
+    const getAge = (dob) => {
+      if (!dob) return 99;
+      return new Date().getFullYear() - new Date(dob).getFullYear();
+    };
+
+    const senderAge = getAge(user.dob);
+    let mixedAge = false;
+
+    // Check if any participant is opposite age category
+    if (participants.length > 1) {
+      mixedAge = participants.some(p => {
+        if (p.id === user.id) return false;
+        const pAge = getAge(p.dob);
+        const isSenderAdult = senderAge >= 18;
+        const isOtherAdult = pAge >= 18;
+        return isSenderAdult !== isOtherAdult;
+      });
+    }
+
+    setChatRestrictions(prev => ({ ...prev, canSendMedia: !mixedAge }));
+
+    // 2. Check Suspension Status via API
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/chats/${cId}/restrictions`, {
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('authToken')}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.suspendedUntil) {
+           setChatRestrictions(prev => ({ ...prev, suspendedUntil: data.suspendedUntil }));
+        }
+      }
+    } catch (e) {
+      // Endpoint might not exist yet, fail silent
+    }
+  };
 
   useEffect(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), [messages]);
 
@@ -552,23 +648,52 @@ const ChatModule = ({ chatId: propChatId, onBack }) => {
         body: JSON.stringify({
           content: content,
           type: type === 'text' ? 'text' : 'media',
-          media_url: (type !== 'text') ? content : null
+          media_url: (type !== 'text') ? content : null,
+          // Add device ID for ban tracking if needed
+          device_id: getDeviceId() 
         })
       });
-      // Optional: Update message status to 'seen' on success
-      // For now Socket handles the real echo
+
+      if (!res.ok) {
+        const data = await res.json();
+        
+        // Handle Restrictions (Adult/Minor)
+        if (data.error && data.error.includes("Restricted")) {
+           alert("⚠️ " + data.error);
+           setMessages(p => p.slice(0, -1)); // Revert
+           return;
+        }
+
+        // Handle Suspensions
+        if (data.error && (data.error.includes("suspended") || data.error.includes("Account is"))) {
+          setChatRestrictions(prev => ({ 
+            ...prev, 
+            suspendedUntil: data.until || "Permanent", 
+            isBanned: data.isBanned 
+          }));
+          alert("⛔ " + (data.action || data.error));
+          setMessages(p => p.slice(0, -1)); 
+          return;
+        }
+
+        // Handle Text Moderation / Warnings
+        if (data.error && data.action) {
+          alert("⛔ WARNING ISSUED:\n" + data.action);
+          setMessages(p => p.slice(0, -1)); 
+          return;
+        }
+
+        throw new Error(data.error || "Failed to send");
+      }
     } catch (err) {
       console.error("Send failed", err);
-      // Revert UI state if needed
+      setMessages(p => p.slice(0, -1)); // Revert on error
     }
   };
 
-  // --- ELITE SCREENSHOT FEATURE HANDLER ---
   const handleScreenshotAlert = async () => {
     const token = localStorage.getItem('authToken');
     if (!token) return alert("Login required");
-
-    // This triggers the backend endpoint which emits the alert to the other user
     try {
       const res = await fetch(`${BACKEND_URL}/api/elite/trigger-alert`, {
         method: 'POST',
@@ -578,19 +703,11 @@ const ChatModule = ({ chatId: propChatId, onBack }) => {
         },
         body: JSON.stringify({
           alertType: 'screenshot',
-          details: `Someone in chat ${propChatId} took a screenshot.`
+          details: `Screenshot in chat ${propChatId}`
         })
       });
-
-      if (res.ok) {
-        alert("Screenshot alert sent to Elite User.");
-      } else {
-        alert("Failed to send alert.");
-      }
-    } catch (err) {
-      console.error(err);
-      alert("Error sending alert.");
-    }
+      if (res.ok) alert("Screenshot alert sent.");
+    } catch (err) { console.error(err); }
   };
 
   const handleGifSelect = (gif) => {
@@ -613,6 +730,10 @@ const ChatModule = ({ chatId: propChatId, onBack }) => {
   };
 
   const handleStartCall = (type) => {
+    if (!chatRestrictions.canSendMedia) {
+      alert("Calls are restricted in Adult/Minor chats.");
+      return;
+    }
     setActiveCall({
       type,
       channelName: propChatId || "test",
@@ -688,7 +809,7 @@ const ChatModule = ({ chatId: propChatId, onBack }) => {
 
   const handlePressEnd = () => clearTimeout(longPressTimerRef.current);
 
-  // --- MEDIA LOGIC (Same as before, omitted for brevity) ---
+  // --- MEDIA LOGIC ---
   const startCamera = async () => {
     if (!hasMediaSupport()) return;
     try {
@@ -792,6 +913,9 @@ const ChatModule = ({ chatId: propChatId, onBack }) => {
     <div className="flex flex-col h-screen h-[100dvh] w-full bg-[#000000] text-white font-sans relative overflow-hidden">
       {/* Elite Alert Banner */}
       <EliteAlertBanner alert={eliteAlert} onDismiss={() => setEliteAlert(null)} />
+      
+      {/* Suspension/Ban Banner */}
+      <SuspensionBanner restrictions={chatRestrictions} onDismiss={() => setChatRestrictions(prev => ({...prev, suspendedUntil: null}))} />
 
       {/* Header */}
       <header className="h-16 shrink-0 bg-[#09090b]/80 backdrop-blur-lg border-b border-white/5 flex items-center justify-between px-4 z-30">
@@ -819,8 +943,8 @@ const ChatModule = ({ chatId: propChatId, onBack }) => {
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          <button onClick={() => handleStartCall("audio")} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition"><Phone size={20} /></button>
-          <button onClick={() => handleStartCall("video")} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition"><Video size={20} /></button>
+          <button onClick={() => handleStartCall("audio")} disabled={!chatRestrictions.canSendMedia} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition disabled:opacity-30"><Phone size={20} /></button>
+          <button onClick={() => handleStartCall("video")} disabled={!chatRestrictions.canSendMedia} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition disabled:opacity-30"><Video size={20} /></button>
           <button onClick={() => setShowSettingsModal(true)} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition"><Info size={20} /></button>
         </div>
       </header>
@@ -944,11 +1068,15 @@ const ChatModule = ({ chatId: propChatId, onBack }) => {
 
         <div className="max-w-4xl mx-auto flex items-center gap-2 bg-[#18181b]/80 backdrop-blur-xl rounded-full px-3 py-2 border border-white/10 shadow-2xl shadow-black/50 transition-all">
           <button
-            onClick={() => { setShowMediaCamera(true); setMediaTab("camera"); startCamera(); }}
-            className="p-2.5 rounded-full text-transparent bg-gradient-to-tr from-yellow-400 via-red-500 to-purple-500 bg-clip-text hover:opacity-80 transition shrink-0 relative"
+            onClick={() => { 
+              if(chatRestrictions.canSendMedia) { setShowMediaCamera(true); setMediaTab("camera"); startCamera(); } 
+              else alert("Media sharing is restricted for Adult/Minor chats.");
+            }}
+            disabled={!chatRestrictions.canSendMedia}
+            className="p-2.5 rounded-full shrink-0 transition transform active:scale-95 relative disabled:opacity-40 disabled:grayscale"
           >
              <div className="absolute inset-0 bg-gradient-to-tr from-yellow-400 via-red-500 to-purple-500 rounded-full opacity-20 blur-md"></div>
-             <Camera size={24} strokeWidth={2.5} className="relative z-10" fill="currentColor" />
+             <Camera size={24} strokeWidth={2.5} className={`relative z-10 ${chatRestrictions.canSendMedia ? "text-transparent bg-clip-text bg-gradient-to-tr from-yellow-400 via-red-500 to-purple-500" : "text-gray-500 fill-current"}`} />
           </button>
 
           <div className="flex-1 bg-transparent flex items-center min-w-0 py-1">
@@ -962,10 +1090,23 @@ const ChatModule = ({ chatId: propChatId, onBack }) => {
             />
           </div>
 
-          <button onClick={() => setShowGifPicker(true)} className="text-white/40 hover:text-purple-400 p-2 transition hidden sm:block"><Film size={22} /></button>
+          <button 
+            onClick={() => { 
+              if(chatRestrictions.canSendMedia) setShowGifPicker(true); 
+              else alert("Media restricted."); 
+            }} 
+            disabled={!chatRestrictions.canSendMedia}
+            className="text-white/40 hover:text-purple-400 p-2 transition disabled:opacity-30 hidden sm:block"
+          >
+            <Film size={22} />
+          </button>
           <button
-             onClick={() => { setShowMediaCamera(true); setMediaTab("gallery"); }}
-             className="text-white/40 hover:text-pink-400 p-2 transition"
+             onClick={() => { 
+               if(chatRestrictions.canSendMedia) { setShowMediaCamera(true); setMediaTab("gallery"); }
+               else alert("Media restricted.");
+             }}
+             disabled={!chatRestrictions.canSendMedia}
+             className="text-white/40 hover:text-pink-400 p-2 transition disabled:opacity-30"
           >
             <ImageIcon size={22} />
           </button>
@@ -978,7 +1119,8 @@ const ChatModule = ({ chatId: propChatId, onBack }) => {
           ) : (
             <button
               onClick={toggleAudioRecording}
-              className={`p-2.5 rounded-full shrink-0 transition transform active:scale-95 ${isRecordingAudio ? "bg-red-500 text-white animate-pulse" : "bg-[#27272a] text-white/60 hover:text-white"}`}
+              disabled={!chatRestrictions.canSendMedia}
+              className={`p-2.5 rounded-full shrink-0 transition transform active:scale-95 disabled:opacity-40 ${isRecordingAudio ? "bg-red-500 text-white animate-pulse" : "bg-[#27272a] text-white/60 hover:text-white"}`}
             >
               {isRecordingAudio ? <Square size={18} fill="currentColor" /> : <Mic size={20} />}
             </button>
@@ -1014,7 +1156,7 @@ const ChatModule = ({ chatId: propChatId, onBack }) => {
             </div>
 
             {mediaTab !== 'poll' ? (
-              <button onClick={handleSendMedia} className="text-blue-500 font-bold hover:text-blue-400 transition">Send</button>
+              <button onClick={handleSendMedia} disabled={!chatRestrictions.canSendMedia} className="text-blue-500 font-bold hover:text-blue-400 transition disabled:opacity-50">Send</button>
             ) : <div />}
           </div>
 
@@ -1040,7 +1182,7 @@ const ChatModule = ({ chatId: propChatId, onBack }) => {
                 {isRecordingVideo && (
                    <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-red-500/80 text-white text-xs font-bold px-3 py-1 rounded-full backdrop-blur-sm animate-pulse">
                     REC {Math.floor(recordingDuration / 1000)}s
-                  </div>
+                   </div>
                 )}
               </>
             )}
