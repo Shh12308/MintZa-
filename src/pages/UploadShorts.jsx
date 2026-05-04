@@ -117,6 +117,7 @@ export default function UploadShorts() {
 
   const isBlueTheme = document.documentElement.getAttribute('data-theme') === 'blue';
 
+   const getAuthHeaders = () => {
   const token = localStorage.getItem("mintza_token"); // ✅ FIXED
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
