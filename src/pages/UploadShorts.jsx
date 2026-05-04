@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { createFFmpeg, fetchFile } from "@ffmpeg/ffmpeg";
-import { UploadProgress } from "../components/UploadProgress";
+import UploadProgress from "../components/UploadProgress";
 import {
   Upload,
   Play,
