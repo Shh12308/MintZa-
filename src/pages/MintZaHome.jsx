@@ -32,7 +32,6 @@ const formatTimeAgo = (dateString) => {
 // --- SERVICES / API LAYER ---
 const apiService = {
   getVideos: async (page = 1, category = 'Recommended', query = '', signal) => {
-    // Safety: Check if aborted immediately
     if (signal?.aborted) return { data: [] };
 
     try {
@@ -47,7 +46,6 @@ const apiService = {
       if (!res.ok) throw new Error('API Error');
       return res.json();
     } catch (error) {
-      // Fix: Explicitly handle AbortError/DOMException silently
       if (error.name === 'AbortError' || signal?.aborted || (error instanceof DOMException && error.code === DOMException.ABORT_ERR)) {
         return { data: [] };
       }
@@ -139,7 +137,6 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
     };
     if (showMenu) {
       document.addEventListener("mousedown", handleClickOutside);
-      // Also handle touch for mobile
       document.addEventListener("touchstart", handleClickOutside);
     }
     return () => {
@@ -164,8 +161,16 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
     }
   };
 
+  // Fix 3: Prevent menu clicks from triggering the card navigation
   return (
-    <div className="video-card stagger-item" onClick={() => onClick(video)} onMouseEnter={handleMouseEnter}>
+    <div 
+      className="video-card stagger-item" 
+      onClick={(e) => {
+        if (e.target.closest('.video-menu-container')) return;
+        onClick(video);
+      }} 
+      onMouseEnter={handleMouseEnter}
+    >
       <div className="thumbnail-wrapper">
         <img src={video.thumbnail_url} alt={video.title} loading="lazy" className="thumbnail-img" onError={(e) => { e.target.src = 'https://picsum.photos/seed/error/640/360.jpg'; }} />
         <div className="thumbnail-overlay">
@@ -214,13 +219,18 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
 });
 
 const UserCardItem = ({ user, onClick }) => (
-  <div className="user-card-item" onClick={() => onClick(user.id)} role="button" tabIndex={0}>
+  // Fix 1: Changed div to button for interaction
+  <button 
+    className="user-card-item" 
+    onClick={() => onClick(user.id)} 
+    type="button"
+  >
     <div className="channel-avatar user-card-avatar"><img src={user.avatar} alt={user.username} /></div>
     <div className="video-info">
       <h4 className="video-title user-card-title">{user.username}</h4>
       <p className="video-stats user-card-handle">{user.handle}</p>
     </div>
-  </div>
+  </button>
 );
 
 // --- MAIN COMPONENT ---
@@ -276,10 +286,8 @@ const MintZaHome = () => {
 
   // --- CORE DATA LOADING ---
   const loadVideos = useCallback(async (reset = false) => {
-    // Prevent concurrent loads
     if (isLoadingRef.current) return;
 
-    // Reset logic
     if (reset) {
       pageRef.current = 1;
       setVideos([]);
@@ -290,14 +298,10 @@ const MintZaHome = () => {
     isLoadingRef.current = true;
     setLoading(true);
 
-    // Abort previous request strictly
-    // Fix: Wrap abort in try/catch to prevent DOMExceptions during rapid state changes
     if (abortControllerRef.current) {
       try {
         abortControllerRef.current.abort();
-      } catch (e) {
-        // Ignore abort errors
-      }
+      } catch (e) { /* ignore */ }
     }
     abortControllerRef.current = new AbortController();
 
@@ -315,7 +319,7 @@ const MintZaHome = () => {
         if (isMounted.current) {
           if (videosRes?.data) setVideos(videosRes.data);
           if (usersRes?.users) setUsers(usersRes.users);
-          setHasMore(false); // Search doesn't have infinite scroll in this design
+          setHasMore(false);
         }
       } else {
         const data = await apiService.getVideos(currentPage, activeFilter, '', abortControllerRef.current.signal);
@@ -329,7 +333,6 @@ const MintZaHome = () => {
         }
       }
     } catch (error) {
-      // Fix: Handle AbortError silently
       if (error.name !== 'AbortError' && error.code !== DOMException.ABORT_ERR && isMounted.current) {
         console.error("Fetch error:", error);
       }
@@ -341,7 +344,6 @@ const MintZaHome = () => {
     }
   }, [debouncedSearchTerm, activeFilter]);
 
-  // Effect to trigger data load
   useEffect(() => {
     loadVideos(true);
   }, [debouncedSearchTerm, activeFilter, loadVideos]);
@@ -354,18 +356,15 @@ const MintZaHome = () => {
       if (entries[0].isIntersecting) {
         loadVideos(false);
       }
-    }, { rootMargin: '200px' }); // Load earlier for smoother feel
+    }, { rootMargin: '200px' });
     if (node) observer.current.observe(node);
   }, [loading, hasMore, debouncedSearchTerm, loadVideos]);
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
       isMounted.current = false;
       if (abortControllerRef.current) {
-        try {
-          abortControllerRef.current.abort();
-        } catch(e) {}
+        try { abortControllerRef.current.abort(); } catch(e) {}
       }
       if (observer.current) observer.current.disconnect();
     };
@@ -406,7 +405,12 @@ const MintZaHome = () => {
       setDebouncedSearchTerm(transcript);
     };
     recognition.onend = () => setIsListening(false);
-    recognition.onerror = () => setIsListening(false);
+    
+    // Fix 8: Mic button stuck state bug reset
+    recognition.onerror = () => {
+      setIsListening(false);
+      window.recognitionInstance = null;
+    };
     
     try {
       recognition.start();
@@ -427,7 +431,6 @@ const MintZaHome = () => {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    // Only navigate if path actually changes
     if (location.pathname !== path) {
       navigate(path);
     } else if (filter) {
@@ -437,9 +440,11 @@ const MintZaHome = () => {
     if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
   }, [navigate, location, isMobileSidebarOpen]);
 
-  const handleFilterClick = (cat) => {
+  // Fix 7: Prevent double API calls on fast clicks
+  const handleFilterClick = useCallback((cat) => {
+    if (cat === activeFilter) return;
     handleNavigate('/', cat);
-  };
+  }, [activeFilter, handleNavigate]);
 
   const handleNavClick = (item) => {
     handleNavigate(item.path || '/', item.filter || null);
@@ -482,24 +487,35 @@ const MintZaHome = () => {
             <span className="logo-text">MintZa</span>
           </div>
         </div>
+        
+        {/* Fix 2: Sidebar collapse icon not rotating */}
         <button 
           className="collapse-btn" 
           onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)} 
-          aria-label="Toggle Sidebar"
           type="button"
+          aria-label="Toggle Sidebar"
         >
-          <ChevronLeft size={14} />
+          <ChevronLeft 
+            size={14} 
+            className={`transition-transform ${isSidebarCollapsed ? 'rotate-180' : ''}`} 
+          />
         </button>
+
         <div className="nav-section">
           <div className="nav-list">
             {mainNav.map((item, idx) => {
               if (item.type === 'divider') return <div key={idx} className="nav-section-title" style={{ marginTop: '12px' }}>Library</div>;
               const isActive = activeFilter === item.filter || (item.name === 'Home' && activeFilter === 'Recommended');
-              // Fix: Changed from div to button for proper interaction
               return (
                 <button 
                   key={item.name} 
                   onClick={() => handleNavClick(item)} 
+                  // Fix 6: Keyboard support
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      handleNavClick(item);
+                    }
+                  }}
                   className={`nav-item ${isActive ? 'active' : ''}`} 
                   title={item.name} 
                   type="button"
@@ -538,15 +554,26 @@ const MintZaHome = () => {
                 />
                 {searchTerm && (
                   <button 
-                    type="button" 
-                    onClick={() => { setSearchTerm(''); setDebouncedSearchTerm(''); }} 
+                    type="button"
+                    // Fix 5: Search clear button refocus logic
+                    onClick={() => {
+                      setSearchTerm('');
+                      setDebouncedSearchTerm('');
+                      document.querySelector('.search-input')?.focus();
+                    }} 
                     className="clear-btn" 
                     aria-label="Clear Search"
                   >
                     <X size={18} />
                   </button>
                 )}
-                <button type="submit" className="search-btn" aria-label="Search">
+                {/* Fix 9: Disabled state for loading */}
+                <button 
+                  type="submit" 
+                  className="search-btn" 
+                  aria-label="Search"
+                  disabled={loading}
+                >
                   <Search size={18} />
                 </button>
               </form>
@@ -596,6 +623,8 @@ const MintZaHome = () => {
             <button
               key={cat}
               onClick={() => handleFilterClick(cat)}
+              // Fix 9: Disabled state for filters
+              disabled={loading}
               className={`category-chip ${(activeFilter === cat || (cat === 'All' && activeFilter === 'Recommended')) ? 'active' : ''}`}
               type="button"
             >
@@ -667,39 +696,36 @@ const MintZaHome = () => {
 
         <nav className="mobile-nav">
           <div className="mobile-nav-inner">
-            <div 
+            {/* Fix 1: Mobile nav buttons are now <button> */}
+            <button
+              type="button"
               className={`mobile-nav-item ${activeFilter === 'Recommended' ? 'active' : ''}`} 
               onClick={() => handleNavigate('/', 'Recommended')}
-              role="button"
-              tabIndex={0}
             >
               <Home size={24} /><span>Home</span>
-            </div>
-            <div 
+            </button>
+            <button
+              type="button"
               className={`mobile-nav-item ${activeFilter === 'Shorts' ? 'active' : ''}`} 
               onClick={() => handleNavigate('/', 'Shorts')}
-              role="button"
-              tabIndex={0}
             >
               <Flame size={24} /><span>Shorts</span>
-            </div>
-            <div 
+            </button>
+            <button
+              type="button"
               className="mobile-nav-item mobile-nav-item-upload" 
               onClick={() => navigate('/upload')}
-              role="button"
-              tabIndex={0}
             >
               <div className="upload-btn-floater"><Upload size={24} /></div>
               <span className="upload-label">Upload</span>
-            </div>
-            <div 
+            </button>
+            <button
+              type="button"
               className={`mobile-nav-item ${location.pathname === '/profile' ? 'active' : ''}`} 
               onClick={() => navigate('/profile')}
-              role="button"
-              tabIndex={0}
             >
               <Users size={24} /><span>Profile</span>
-            </div>
+            </button>
           </div>
         </nav>
       </main>
