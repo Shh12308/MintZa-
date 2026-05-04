@@ -2,6 +2,7 @@ import { Routes, Route } from "react-router-dom";
 
 // Pages
 import Home from "../pages/MintZaHome";
+import UploadShorts from "../pages/UploadShorts";
 import CallBack from "../pages/CallBack";
 import AuthCallBack from "../pages/AuthCallBack";
 import Verification from "../pages/Verification";
@@ -51,6 +52,7 @@ function AppRoutes() {
       <Route path="/start" element={<StartStream />} />
       <Route path="/uploadm" element={<MusicUploadPage />} />
       <Route path="/signup" element={<SignUp />} />
+      <Route path="/uploads" element={<UploadShorts />} />
       <Route path="/library" element={<Library />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/kids" element={<KidsBrowse />} />
