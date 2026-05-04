@@ -3,16 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { BACKEND } from "../utils/api";
 import {
-  MessageSquare, Search, Pin, MoreVertical, X,
-  Image as ImageIcon, Video, Send, ChevronLeft,
-  Bell, BellOff, ArrowDownToLine, Home, User,
-  Film, Check, CheckCheck, Camera, Edit3, UserPlus,
-  Users, Clock, Ban, Trash2, ArrowRight, Eye, EyeOff,
-  Loader2, Grid3x3, CheckCircle, Circle, AlertTriangle
+  MessageSquare, Search, Pin, X, Image as ImageIcon,
+  Bell, ChevronLeft, Edit3, UserPlus, Users, Clock,
+  Ban, Trash2, ArrowRight, BellOff, Home, Grid3x3,
+  AlertTriangle, Lock, Loader2
 } from 'lucide-react';
 
-// External / Placeholder Components (Assuming these exist)
-import MessageRequestsPage  from '../components/MessageRequest'; 
+// Assuming these external components exist in your project structure
+import MessageRequestsPage from '../components/MessageRequest'; 
 import ChatModule from '../components/ChatModule'; 
 
 export default function Messages() {
@@ -20,17 +18,27 @@ export default function Messages() {
 
   // --- STATE ---
   const [chats, setChats] = useState([]);
-  // Updated restrictions structure to hold warning count
-  const [restrictions, setRestrictions] = useState({}); // { chatId: { suspendedUntil, warningCount } }
+  const [loading, setLoading] = useState(true);
+  
+  // Restriction State
+  const [restrictions, setRestrictions] = useState({
+    isBanned: false,      // Permanent ban
+    suspendUntil: null,    // Date string for temp suspension
+    warningCount: 0       // Current warning level
+  });
+
   const [view, setView] = useState('list'); // list, create
   const [activeChat, setActiveChat] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  
+  // Countdown Timer String
+  const [timeLeftString, setTimeLeftString] = useState("");
 
   // Context Menu State
   const [contextMenu, setContextMenu] = useState(null);
   const longPressTimer = useRef(null);
 
-  // --- FETCH CHATS & RESTRICTIONS ---
+  // --- FETCH DATA & RESTRICTIONS ---
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -40,100 +48,94 @@ export default function Messages() {
           return;
         }
 
-        // 1. Fetch Restrictions (Timer Logic)
-        const resMod = await axios.get(`${BACKEND}/api/chats/restrictions`, {
+        setLoading(true);
+
+        // 1. Fetch User Restrictions (Ban Status / Suspension Timer)
+        const resRestrictions = await axios.get(`${BACKEND}/api/me/restrictions`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
-        if (resMod.data?.restrictions) {
-          setRestrictions(resMod.data.restrictions);
-        }
-
-        // 2. Fetch Chats (Mocking data here, replace with real API call)
-        // const resChats = await axios.get(`${BACKEND}/api/chats`, { headers: { 'Authorization': `Bearer ${token}` }});
-        // setChats(resChats.data);
         
-        // MOCK DATA FOR DEMONSTRATION (Replace this block with API call above)
-        setChats([
-          { id: "1", name: "Alice Johnson", avatar: "https://i.pravatar.cc/150?u=1", type: 'dm', pinned: true, muted: false, lastMessage: { text: "See you later!", timestamp: Date.now() - 100000 }, isNew: false },
-          { id: "2", name: "Project Team", avatar: "https://i.pravatar.cc/150?u=2", type: 'group', pinned: false, muted: true, lastMessage: null, isNew: true }, 
-          { id: "3", name: "Bob Smith", avatar: "https://i.pravatar.cc/150?u=3", type: 'dm', pinned: false, muted: false, lastMessage: null, isNew: true },
-          { id: "4", name: "Family Group", avatar: "https://i.pravatar.cc/150?u=4", type: 'group', pinned: true, muted: false, lastMessage: { text: "Dinner at 8?", timestamp: Date.now() - 5000000 }, isNew: false },
-        ]);
+        const data = resRestrictions.data;
+        setRestrictions({
+          isBanned: data.isBanned || false,
+          suspendUntil: data.suspendUntil || null,
+          warningCount: data.warningCount || 0
+        });
+
+        // 2. Fetch Real Chats from Backend
+        // Assuming your backend returns an array of chat objects
+        const resChats = await axios.get(`${BACKEND}/api/chats`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        // Map backend data to frontend structure if necessary
+        setChats(resChats.data || []);
+        setLoading(false);
 
       } catch (err) {
         console.error("Error loading data:", err);
+        setLoading(false);
+        // If 401/403 (Banned), let the overlay handle it or force logout
+        if (err.response?.status === 403 || err.response?.status === 401) {
+          navigate('/login');
+        }
       }
     };
 
     fetchData();
 
-    // Refresh restrictions every minute to update timers
+    // Refresh restrictions/timer every minute
     const interval = setInterval(fetchData, 60000);
     return () => clearInterval(interval);
 
   }, [navigate]);
 
-  // --- HELPERS ---
+  // --- TIMER LOGIC ---
+  useEffect(() => {
+    if (restrictions.isBanned || !restrictions.suspendUntil) return;
 
-  // Check if a specific chat is currently suspended
-  const isChatSuspended = (chatId) => {
-    const restriction = restrictions[chatId];
-    if (!restriction) return false;
-    
-    const now = new Date();
-    const suspendedUntil = new Date(restriction.suspendedUntil);
-    return suspendedUntil > now;
-  };
+    const updateTime = () => {
+      const now = new Date();
+      const suspendedUntil = new Date(restrictions.suspendUntil);
+      const diff = suspendedUntil - now;
 
-  // Get time remaining string
-  const getTimeRemaining = (chatId) => {
-    const restriction = restrictions[chatId];
-    if (!restriction) return null;
-
-    const now = new Date();
-    const suspendedUntil = new Date(restriction.suspendedUntil);
-    const diff = suspendedUntil - now;
-
-    if (diff <= 0) return "Suspended";
-
-    const hours = Math.floor(diff / (1000 * 60 * 60));
-    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-    const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-
-    if (hours > 24) {
-      const days = Math.floor(hours / 24);
-      return `${days}d ${hours % 24}h`;
-    }
-
-    return `${hours}h ${minutes}m ${seconds}s`;
-  };
-
-  // --- HANDLERS ---
-
-  const handleChatClick = (chat) => {
-    // CHECK SUSPENSION (Prevent entry into ChatModule)
-    if (isChatSuspended(chat.id)) {
-      const restriction = restrictions[chat.id];
-      const warningCount = restriction.warningCount || 0;
-      
-      let alertMsg = "";
-      
-      if (warningCount >= 5) {
-        alertMsg = "⚠️ ACCOUNT SUSPENDED (10 WEEKS)\n\nYou have reached the maximum number of warnings. Your account is suspended for 10 weeks and under review for a full ban.";
-      } else {
-        alertMsg = "⚠️ CHAT SUSPENDED (2 WEEKS)\n\nYou have violated community guidelines. You are suspended from this chat for 2 weeks.";
+      if (diff <= 0) {
+        setTimeLeftString("Suspended (Refreshing...)");
+        // Trigger a refresh to see if suspension lifted
+        setTimeout(() => window.location.reload(), 2000); 
+        return;
       }
 
-      alert(alertMsg);
-      return; // STOP: Do not setActiveChat
-    }
+      // Calculation logic
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
 
+      if (days > 0) {
+        setTimeLeftString(`${days}d ${hours}h ${minutes}m ${seconds}s`);
+      } else {
+        setTimeLeftString(`${hours}h ${minutes}m ${seconds}s`);
+      }
+    };
+
+    updateTime();
+    const timer = setInterval(updateTime, 1000);
+    return () => clearInterval(timer);
+  }, [restrictions]);
+
+  // --- HANDLERS ---
+  const handleChatClick = (chat) => {
+    // If user is globally suspended (message ban), prevent click
+    if (restrictions.suspendUntil && new Date(restrictions.suspendUntil) > new Date()) {
+      return; 
+    }
     setActiveChat(chat);
   };
 
-  // Context Menu Logic
+  // Context Menu Logic (Same as before)
   const handleLongPressStart = (e, chat) => {
-    if (e.target.closest('button')) return;
+    if (e.target.closest('button') || restrictions.suspendUntil) return; // No menu if suspended
     longPressTimer.current = setTimeout(() => {
       const touch = e.touches ? e.touches[0] : e;
       setContextMenu({ chat, x: touch.clientX, y: touch.clientY });
@@ -148,6 +150,7 @@ export default function Messages() {
   const closeContextMenu = () => setContextMenu(null);
 
   const togglePin = (id) => {
+    // Optimistic update
     const chat = chats.find(c => c.id === id);
     if (chat.pinned) {
       setChats(chats.map(c => c.id === id ? { ...c, pinned: false } : c));
@@ -162,20 +165,6 @@ export default function Messages() {
     closeContextMenu();
   };
 
-  const handleMute = (id, duration) => {
-    let mutedUntil = null;
-    const now = Date.now();
-    if (duration === '5m') mutedUntil = now + (5 * 60 * 1000);
-    else if (duration === '1h') mutedUntil = now + (60 * 60 * 1000);
-    else if (duration === '6h') mutedUntil = now + (6 * 60 * 60 * 1000);
-
-    setChats(chats.map(c => {
-      if (c.id === id) return { ...c, muted: true, mutedUntil: duration === 'forever' ? null : mutedUntil };
-      return c;
-    }));
-    closeContextMenu();
-  };
-
   const deleteChat = (id) => {
     if (window.confirm("Delete this chat?")) {
       setChats(chats.filter(c => c.id !== id));
@@ -184,7 +173,6 @@ export default function Messages() {
   };
 
   // --- RENDER HELPERS ---
-
   const filteredChats = chats.filter(chat =>
     chat.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -192,82 +180,92 @@ export default function Messages() {
   const pinnedChats = filteredChats.filter(c => c.pinned);
   const otherChats = filteredChats.filter(c => !c.pinned);
 
-  // Component for single chat item
-  const ChatItem = ({ chat, onClick, onLongPressStart, onLongPressEnd }) => {
-    const suspended = isChatSuspended(chat.id);
-    const timeLeft = getTimeRemaining(chat.id);
-    const restriction = restrictions[chat.id] || {};
-    const isSevere = restriction.warningCount >= 5;
-
+  const ChatItem = ({ chat }) => {
     return (
       <div
-        onClick={() => onClick(chat)}
-        onTouchStart={(e) => onLongPressStart(e, chat)}
-        onTouchEnd={onLongPressEnd}
-        onMouseDown={(e) => onLongPressStart(e, chat)}
-        onMouseUp={onLongPressEnd}
-        onMouseLeave={onLongPressEnd}
-        className={`
-          flex items-center gap-3 p-3 rounded-2xl transition-colors cursor-pointer select-none relative group
-          ${suspended 
-            ? 'bg-gray-900/50 opacity-60 cursor-not-allowed' 
-            : 'hover:bg-white/5'
-          }
-        `}
+        onClick={() => handleChatClick(chat)}
+        onTouchStart={(e) => handleLongPressStart(e, chat)}
+        onTouchEnd={handleLongPressEnd}
+        onMouseDown={(e) => handleLongPressStart(e, chat)}
+        onMouseUp={handleLongPressEnd}
+        onMouseLeave={handleLongPressEnd}
+        className="flex items-center gap-3 p-3 rounded-2xl transition-colors cursor-pointer select-none hover:bg-white/5"
       >
-        {/* Avatar */}
         <div className="relative flex-shrink-0">
-          <img src={chat.avatar} className="w-16 h-16 rounded-full object-cover" />
-          {/* Muted Icon */}
-          {chat.muted && !suspended && (
-            <div className="absolute -bottom-1 -right-1 bg-gray-800 p-1 rounded-full border border-white/10">
-              <BellOff size={10} className="text-gray-400" />
-            </div>
-          )}
+          <img src={chat.avatar} className="w-16 h-16 rounded-full object-cover bg-gray-800" />
         </div>
-
-        {/* Info */}
         <div className="flex-1 min-w-0 py-1">
           <div className="flex justify-between items-baseline mb-0.5">
-            <h3 className="font-bold text-white truncate text-base">
-              {chat.name}
-            </h3>
+            <h3 className="font-bold text-white truncate text-base">{chat.name}</h3>
             <span className="text-xs text-gray-500 font-medium ml-2">
               {chat.lastMessage 
                 ? new Date(chat.lastMessage.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) 
                 : 'Now'}
             </span>
           </div>
-
-          {/* Message Preview */}
-          <p className={`text-sm truncate ${chat.isNew ? 'text-blue-400 font-semibold' : 'text-gray-400'}`}>
-            {chat.isNew ? "New Chat" : (
-              suspended ? "Suspended" : (chat.lastMessage?.text || "Start a conversation")
-            )}
+          <p className="text-sm truncate text-gray-400">
+            {chat.lastMessage?.text || "Start a conversation"}
           </p>
         </div>
-
-        {/* Suspension Badge (Right Side) */}
-        {suspended && (
-          <div className="flex flex-col items-end gap-1">
-             <div className={`${isSevere ? "bg-red-900/80 border-red-600" : "bg-red-500/20 border-red-500/50"} border text-red-400 text-[10px] font-bold px-2 py-1 rounded-full flex items-center gap-1`}>
-                <AlertTriangle size={10} />
-                {isSevere ? "10 Weeks" : "2 Weeks"}
-             </div>
-             <div className="text-[10px] text-red-500 font-mono">
-               {timeLeft}
-             </div>
-          </div>
-        )}
       </div>
     );
   };
 
   // --- MAIN RENDER ---
-
   return (
     <div className="relative h-screen w-full max-w-md mx-auto bg-[#09090b] text-white overflow-hidden flex flex-col font-sans">
       
+      {/* SUSPENSION OVERLAY (Covers Everything) */}
+      {(restrictions.isBanned || (restrictions.suspendUntil && new Date(restrictions.suspendUntil) > new Date())) && (
+        <div className="absolute inset-0 z-50 bg-[#000000]/95 backdrop-blur-md flex flex-col items-center justify-center text-center p-6 animate-in fade-in duration-300">
+          <div className="w-20 h-20 bg-red-500/10 rounded-full flex items-center justify-center mb-6 border border-red-500/20">
+             {restrictions.isBanned ? <Ban size={40} className="text-red-500" /> : <Lock size={40} className="text-orange-500" />}
+          </div>
+
+          <h2 className="text-3xl font-bold mb-2">
+            {restrictions.isBanned ? "Account Banned" : "Messaging Suspended"}
+          </h2>
+
+          <div className="max-w-xs text-gray-400 text-sm mb-8 space-y-2">
+            {restrictions.isBanned ? (
+              <p>
+                Your account has been permanently banned due to repeated violations. 
+                This decision is final and affects all devices associated with your account.
+              </p>
+            ) : (
+              <div>
+                <p>
+                  You have violated our community guidelines. Messaging privileges are temporarily restricted.
+                </p>
+                <p className="text-gray-500 mt-2 text-xs">
+                  Warning Level: <span className="text-orange-400 font-bold">{restrictions.warningCount}/4</span>
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Countdown Timer */}
+          {!restrictions.isBanned && (
+            <div className="bg-[#1e1e1e] border border-white/10 rounded-2xl p-6 w-full max-w-xs mb-8">
+              <div className="text-xs text-gray-500 uppercase tracking-wider mb-1">Time Remaining</div>
+              <div className="text-4xl font-mono font-bold text-white tracking-tight tabular-nums">
+                {timeLeftString}
+              </div>
+              <div className="h-1 w-full bg-gray-800 rounded-full mt-4 overflow-hidden">
+                <div className="h-full bg-orange-500 animate-pulse w-full"></div>
+              </div>
+            </div>
+          )}
+
+          <button 
+            onClick={() => navigate('/')} 
+            className="px-6 py-3 bg-white text-black font-bold rounded-full hover:bg-gray-200 transition-colors"
+          >
+            Return to Home
+          </button>
+        </div>
+      )}
+
       {/* --- VIEW: MESSAGE LIST --- */}
       {view === 'list' && !activeChat && (
         <>
@@ -302,49 +300,38 @@ export default function Messages() {
                 </div>
                 <span className="font-semibold text-left">Requests</span>
               </div>
-              <div className="bg-blue-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">
-                2
-              </div>
             </button>
           </div>
 
           {/* Chat List */}
           <div className="flex-1 overflow-y-auto px-2 pb-20 custom-scroll">
-            {pinnedChats.length > 0 && (
-              <div className="mb-2">
-                <div className="px-4 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-2">
-                  <Pin size={10} /> Pinned Chats
-                </div>
-                {pinnedChats.map(chat => (
-                  <ChatItem
-                    key={chat.id}
-                    chat={chat}
-                    onClick={handleChatClick}
-                    onLongPressStart={handleLongPressStart}
-                    onLongPressEnd={handleLongPressEnd}
-                  />
-                ))}
+            {loading ? (
+              <div className="flex justify-center pt-20">
+                <Loader2 className="animate-spin text-gray-500" />
               </div>
-            )}
+            ) : (
+              <>
+                {pinnedChats.length > 0 && (
+                  <div className="mb-2">
+                    <div className="px-4 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-2">
+                      <Pin size={10} /> Pinned Chats
+                    </div>
+                    {pinnedChats.map(chat => <ChatItem key={chat.id} chat={chat} />)}
+                  </div>
+                )}
 
-            <div className="mb-2">
-               {pinnedChats.length > 0 && <div className="px-4 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider">Messages</div>}
-               {otherChats.map(chat => (
-                 <ChatItem
-                   key={chat.id}
-                   chat={chat}
-                   onClick={handleChatClick}
-                   onLongPressStart={handleLongPressStart}
-                   onLongPressEnd={handleLongPressEnd}
-                 />
-               ))}
-               {otherChats.length === 0 && pinnedChats.length === 0 && (
-                 <div className="text-center text-gray-500 mt-20 text-sm">
-                   <MessageSquare size={48} className="mx-auto mb-4 opacity-20" />
-                   <p>No messages yet</p>
-                 </div>
-               )}
-            </div>
+                <div>
+                   {pinnedChats.length > 0 && <div className="px-4 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider">Messages</div>}
+                   {otherChats.map(chat => <ChatItem key={chat.id} chat={chat} />)}
+                   {otherChats.length === 0 && pinnedChats.length === 0 && (
+                     <div className="text-center text-gray-500 mt-20 text-sm">
+                       <MessageSquare size={48} className="mx-auto mb-4 opacity-20" />
+                       <p>No messages yet</p>
+                     </div>
+                   )}
+                </div>
+              </>
+            )}
           </div>
         </>
       )}
@@ -352,23 +339,18 @@ export default function Messages() {
       {/* --- VIEW: CREATE CHAT --- */}
       {view === 'create' && (
         <div className="flex-1 flex flex-col h-full bg-[#09090b] animate-slide-up">
-          <div className="px-4 pt-12 pb-4 border-b border-white/5 flex items-center gap-3 bg-[#09090b]">
+           <div className="px-4 pt-12 pb-4 border-b border-white/5 flex items-center gap-3 bg-[#09090b]">
             <button onClick={() => { setView('list'); }} className="p-1"><ChevronLeft size={24} /></button>
             <h1 className="text-xl font-bold">New Message</h1>
-            <div className="ml-auto">
-              <span className="text-xs text-gray-500">Select a user to message</span>
-            </div>
           </div>
           <div className="flex-1 flex items-center justify-center p-6 text-gray-400">
-             {/* Placeholder for user selection UI */}
              <UserPlus size={48} className="mb-4 opacity-20" />
-             <p>User selection not implemented in this demo.</p>
+             <p>User selection UI</p>
           </div>
         </div>
       )}
 
       {/* --- CHAT MODULE CONNECTION --- */}
-      {/* Only render ChatModule if NOT suspended */}
       {activeChat && (
         <ChatModule
           chatId={activeChat.id}
@@ -388,41 +370,12 @@ export default function Messages() {
           >
             <div className="py-2">
                <div className="px-4 py-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Options</div>
-
-               {/* Pin */}
-               <button
-                onClick={() => togglePin(contextMenu.chat.id)}
-                disabled={!contextMenu.chat.pinned && chats.filter(c => c.pinned).length >= 3}
-                className={`w-full flex items-center justify-between px-4 py-3 text-sm hover:bg-white/5 transition-colors ${
-                  !contextMenu.chat.pinned && chats.filter(c => c.pinned).length >= 3 ? 'opacity-50 cursor-not-allowed' : 'text-white'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <Pin size={18} className={contextMenu.chat.pinned ? "text-blue-500" : "text-gray-400"} />
-                  <span>{contextMenu.chat.pinned ? "Unpin Chat" : "Pin Chat"}</span>
-                </div>
-                {!contextMenu.chat.pinned && chats.filter(c => c.pinned).length >= 3 && <span className="text-[10px] text-gray-500">Max 3</span>}
-              </button>
-
-              {/* Mute / Unmute */}
-              <button
-                onClick={() => handleMute(contextMenu.chat.id, '1h')}
-                className="w-full flex items-center justify-between px-4 py-3 text-sm text-white hover:bg-white/5 transition-colors"
-              >
-                <div className="flex items-center gap-3">
-                  {contextMenu.chat.muted ? <BellOff size={18} className="text-blue-500" /> : <Bell size={18} className="text-gray-400" />}
-                  <span>{contextMenu.chat.muted ? "Unmute" : "Mute 1h"}</span>
-                </div>
-                <ArrowRight size={16} className="text-gray-600" />
-              </button>
-
+               <button onClick={() => togglePin(contextMenu.chat.id)} className="w-full flex items-center gap-3 px-4 py-3 text-sm text-white hover:bg-white/5 transition-colors">
+                 <Pin size={18} className={contextMenu.chat.pinned ? "text-blue-500" : "text-gray-400"} />
+                 <span>{contextMenu.chat.pinned ? "Unpin Chat" : "Pin Chat"}</span>
+               </button>
                <div className="h-px bg-white/10 my-1 mx-2"></div>
-
-               {/* Delete */}
-               <button
-                 onClick={() => deleteChat(contextMenu.chat.id)}
-                 className="w-full flex items-center gap-3 px-4 py-3 text-sm text-red-400 hover:bg-red-500/10 transition-colors"
-               >
+               <button onClick={() => deleteChat(contextMenu.chat.id)} className="w-full flex items-center gap-3 px-4 py-3 text-sm text-red-400 hover:bg-red-500/10 transition-colors">
                  <Trash2 size={18} />
                  Delete Chat
                </button>
@@ -443,14 +396,8 @@ export default function Messages() {
   );
 }
 
-// --- Sub-Component: Nav Button ---
 const NavButton = ({ icon: Icon, label, active, onClick }) => (
-  <button
-    onClick={onClick}
-    className={`flex flex-col items-center justify-center w-14 h-full gap-1 transition-all duration-200 ${
-      active ? 'text-white' : 'text-gray-500 hover:text-gray-300'
-    }`}
-  >
+  <button onClick={onClick} className={`flex flex-col items-center justify-center w-14 h-full gap-1 transition-all duration-200 ${active ? 'text-white' : 'text-gray-500 hover:text-gray-300'}`}>
     <Icon size={24} strokeWidth={active ? 2.5 : 2} className={active ? "drop-shadow-[0_0_8px_rgba(255,255,255,0.5)]" : ""} />
     <span className="text-[10px] font-medium">{label}</span>
   </button>
