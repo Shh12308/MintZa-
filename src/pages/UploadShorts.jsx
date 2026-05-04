@@ -44,8 +44,6 @@ import {
   ChevronLeft,
   ChevronRight
 } from "lucide-react";
-import { Upload, Play, Pause, SkipBack, SkipForward, Scissors, Music, Type, Palette, Download, Save, Settings, X, Plus, Trash2, Film, Layers, Clock, Eye, EyeOff, RefreshCw, Filter, Wand2, Video, Mic, Image, FileText, Sun, Moon, Sparkles, Check, AlertCircle, Info, Camera, CameraOff, Timer, RotateCcw, ChevronLeft, ChevronRight } from "lucide-react";
-
 import { BACKEND } from "../utils/api";
 
 /* ================= FFmpeg Setup ================= */
