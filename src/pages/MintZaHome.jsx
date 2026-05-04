@@ -49,8 +49,10 @@ const apiService = {
       if (error.name === 'AbortError' || signal?.aborted || (error instanceof DOMException && error.code === DOMException.ABORT_ERR)) {
         return { data: [] };
       }
-      console.error("API Error fetching videos:", error);
-      return { data: [] };
+      console.error("API Error fetching videos:", {
+  message: error.message,
+  stack: error.stack
+});
     }
   },
 
