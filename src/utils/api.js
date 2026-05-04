@@ -1,5 +1,5 @@
 // Backend URL (used by API and Socket)
-export const BACKEND = import.meta.env.VITE_BACKEND_URL || "https://quick-production-b60d.up.railway.app";
+export const BACKEND = import.meta.env.VITE_BACKEND_URL || "https://api.mintza.xyz";
 
 // Helper to attach auth headers if a token exists
 function authHeaders() {
