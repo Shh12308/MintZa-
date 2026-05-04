@@ -11,9 +11,20 @@ import { BACKEND } from "../utils/api";
 
 // Mock Edit Profile Component
 const EditProfile = ({ isOpen, onClose, profile, onSave }) => {
+  // FIX 1: Hooks must be declared at the top level, unconditionally.
+  const [bio, setBio] = useState("");
+  const [location, setLocation] = useState("");
+
+  // FIX 2: Sync the form state with the profile prop whenever the modal opens
+  useEffect(() => {
+    if (isOpen && profile) {
+      setBio(profile.bio || "");
+      setLocation(profile.location || "");
+    }
+  }, [isOpen, profile]);
+
+  // FIX 3: The conditional return is now safe because it happens AFTER the hooks.
   if (!isOpen) return null;
-  const [bio, setBio] = useState(profile.bio || "");
-  const [location, setLocation] = useState(profile.location || "");
   
   const handleSave = () => {
     onSave({ bio, location });
