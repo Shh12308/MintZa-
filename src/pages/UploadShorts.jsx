@@ -552,6 +552,8 @@ export default function UploadShorts() {
               <p className="text-sm">{notification.message}</p>
             </div>
           ))}
-     
+         </div> {/* closes flex-1 flex flex-col lg:flex-row */}
+
+    </div> 
   );
 }
