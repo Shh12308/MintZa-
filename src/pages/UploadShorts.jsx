@@ -9,13 +9,11 @@ import {
   Trash2, Film, Layers, Clock, Eye, EyeOff, RefreshCw, Filter,
   Wand2, Video, Mic, Image, FileText, Sun, Moon, Sparkles,
   Check, AlertCircle, Info, Camera, CameraOff, Timer, RotateCcw,
-  ChevronLeft, ChevronRight
+  ChevronLeft, ChevronRight, Volume2, VolumeX, Sliders
 } from "lucide-react";
 import { BACKEND } from "../utils/api";
 
 /* ================= FFmpeg Setup ================= */
-// FIXED: Explicitly defined core paths to prevent 'MODULE_NOT_FOUND' errors 
-// often caused by CDN resolution failures or strict browser CORS policies.
 const ffmpeg = createFFmpeg({
   log: true,
   corePath: 'https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js',
@@ -29,7 +27,7 @@ async function loadFFmpeg() {
       await ffmpeg.load();
     } catch (error) {
       console.error("Failed to load FFmpeg core:", error);
-      throw new Error("Could not load video processing engine. Please check your internet connection.");
+      throw new Error("Could not load video processing engine.");
     }
   }
 }
@@ -53,7 +51,6 @@ export default function UploadShorts() {
   const mediaRecorderRef = useRef();
   const streamRef = useRef();
   const recordingTimerRef = useRef();
-  const fileInputRef = useRef();
 
   // --- State ---
   const [file, setFile] = useState(null);
@@ -61,8 +58,6 @@ export default function UploadShorts() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [volume, setVolume] = useState(1);
-  const [isMuted, setIsMuted] = useState(false);
 
   // Metadata
   const [title, setTitle] = useState("");
@@ -71,9 +66,12 @@ export default function UploadShorts() {
 
   // Editing / Trimming States
   const [trimStart, setTrimStart] = useState(0);
-  const [trimEnd, setTrimEnd] = useState(10);
+  const [trimEnd, setTrimEnd] = useState(0); // Default to 0, set on load
   const [activePreset, setActivePreset] = useState("Normal");
   const [filters, setFilters] = useState({ blur: 0, sharpen: 0, vintage: 0, blackwhite: 0, warm: 0, cold: 0, contrast: 1, saturation: 1, brightness: 1 });
+  
+  // Sound States
+  const [audioVolume, setAudioVolume] = useState(1.0);
   
   // Recording States
   const [cameraStream, setCameraStream] = useState(null);
@@ -92,6 +90,7 @@ export default function UploadShorts() {
     bitrate: 5000
   });
 
+  const [activeTab, setActiveTab] = useState("edit"); // 'edit', 'trim', 'sound'
   const [uploading, setUploading] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -137,9 +136,7 @@ export default function UploadShorts() {
   };
 
   const stopCamera = () => {
-    // FIXED: Added defensive check to prevent 'ot.getTracks is not a function' error
     if (streamRef.current) {
-      // Ensure the object is actually a MediaStream before calling getTracks
       if (typeof streamRef.current.getTracks === 'function') {
         streamRef.current.getTracks().forEach(track => track.stop());
       }
@@ -160,15 +157,7 @@ export default function UploadShorts() {
   const startRecording = async () => {
     if (!streamRef.current) return;
     const chunks = [];
-    
-    // Prefer H.264 if available for better compatibility, else VP9
-    let mimeType = 'video/webm;codecs=vp9';
-    if (MediaRecorder.isTypeSupported('video/webm;codecs=h264')) {
-        mimeType = 'video/webm;codecs=h264';
-    }
-
-    const mediaRecorder = new MediaRecorder(streamRef.current, { mimeType });
-    
+    const mediaRecorder = new MediaRecorder(streamRef.current, { mimeType: 'video/webm;codecs=vp9' });
     mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
     mediaRecorder.onstop = () => {
       const blob = new Blob(chunks, { type: "video/webm" });
@@ -177,10 +166,12 @@ export default function UploadShorts() {
       setPreviewUrl(url);
       setCameraStream(null); 
       setRecordingDuration(0);
-      // safely get duration
       if(videoRef.current) {
           videoRef.current.onloadedmetadata = () => {
-              setTrimEnd(videoRef.current.duration);
+              const d = videoRef.current.duration;
+              setDuration(d);
+              setTrimStart(0);
+              setTrimEnd(d);
           };
       }
     };
@@ -258,8 +249,10 @@ export default function UploadShorts() {
 
   const handleVideoLoadedMetadata = () => {
     if (videoRef.current) {
-      setDuration(videoRef.current.duration);
-      setTrimEnd(videoRef.current.duration);
+      const d = videoRef.current.duration;
+      setDuration(d);
+      setTrimStart(0);
+      setTrimEnd(d);
     }
   };
 
@@ -293,31 +286,39 @@ export default function UploadShorts() {
     setUploading(true);
 
     try {
-      // 1. Client Side FFmpeg Processing
       addNotification("Loading video processing engine...", "info");
       await loadFFmpeg();
       
       ffmpeg.FS("writeFile", "input.mp4", await fetchFile(file));
 
       const command = ["-i", "input.mp4"];
-      const filterStr = generateFFmpegFilterString(filters);
       
-      // FIXED: Handle Resolution Scaling inside the same -vf flag to prevent conflicts
+      // 1. Trimming Logic
+      // Using -ss before -i is faster but less accurate, after -i is accurate.
+      // Given we are re-encoding anyway for filters, we put it after -i for frame accuracy.
+      if (trimEnd - trimStart > 0) {
+         command.push("-ss", trimStart.toString());
+         command.push("-t", (trimEnd - trimStart).toString());
+      }
+
+      // 2. Filters (Visual + Audio)
+      const filterStr = generateFFmpegFilterString(filters, audioVolume);
+      
+      // 3. Resolution Scaling
       let scaleFilter = "";
       if (exportSettings.resolution === "1080p") scaleFilter = "scale=1920:1080";
       else if (exportSettings.resolution === "720p") scaleFilter = "scale=1280:720";
       else if (exportSettings.resolution === "4K") scaleFilter = "scale=3840:2160";
 
-      // Merge filter string and scale filter with a comma
       if (filterStr || scaleFilter) {
         const combinedFilters = [filterStr, scaleFilter].filter(Boolean).join(",");
         command.push("-vf", combinedFilters);
       }
       
       command.push("-b:v", `${exportSettings.bitrate}k`, "-r", exportSettings.fps.toString());
-      // Use preset based on quality selection to speed up encoding
-      const preset = exportSettings.quality === "high" ? "slow" : exportSettings.quality === "medium" ? "medium" : "veryfast";
-      command.push("-preset", preset);
+      
+      // Faststart for web playback
+      command.push("-movflags", "+faststart");
       
       const outputName = `output.${exportSettings.format}`;
       command.push(outputName);
@@ -327,7 +328,6 @@ export default function UploadShorts() {
       const data = ffmpeg.FS("readFile", outputName);
       const finalBlob = new Blob([data.buffer], { type: `video/${exportSettings.format}` });
 
-      // 2. Upload to Backend
       const formData = new FormData();
       formData.append("video", finalBlob, `studio-export-${Date.now()}.${exportSettings.format}`);
       formData.append("title", title.trim());
@@ -349,7 +349,6 @@ export default function UploadShorts() {
       
     } catch (error) {
       console.error("Error exporting video:", error);
-      // Improved error reporting
       const msg = error.message || "Unknown error";
       addNotification("Failed to export video: " + msg, "error");
     } finally {
@@ -357,8 +356,9 @@ export default function UploadShorts() {
     }
   };
 
-  const generateFFmpegFilterString = (currentFilters) => {
+  const generateFFmpegFilterString = (currentFilters, volume) => {
     const parts = [];
+    // Visual Filters
     if (currentFilters.brightness !== 1) parts.push(`brightness=${currentFilters.brightness}`);
     if (currentFilters.contrast !== 1) parts.push(`contrast=${currentFilters.contrast}`);
     if (currentFilters.saturation !== 1) parts.push(`saturation=${currentFilters.saturation}`);
@@ -367,6 +367,10 @@ export default function UploadShorts() {
     if (currentFilters.blackwhite > 0) parts.push(`format=gray`); 
     if (currentFilters.warm > 0) parts.push(`colorbalance=rs=${currentFilters.warm}:gs=0:bs=0`);
     if (currentFilters.cold > 0) parts.push(`colorbalance=rs=0:gs=0:bs=${currentFilters.cold}`);
+
+    // Audio Volume (appended to video filter chain)
+    if (volume !== 1) parts.push(`volume=${volume}`);
+
     return parts.length > 0 ? parts.join(',') : null;
   };
 
@@ -393,10 +397,8 @@ export default function UploadShorts() {
 
   return (
     <div className="min-h-screen bg-black text-white flex flex-col" style={{ fontFamily: 'Inter, sans-serif' }}>
-      
       {uploading && <UploadProgress onClose={() => setUploading(false)} />}
 
-      {/* Header */}
       <header className="h-16 border-b border-zinc-800 flex items-center justify-between px-4 z-10 relative bg-zinc-900">
         <div className="flex items-center gap-3">
             <h1 className="text-xl font-bold flex items-center gap-2">
@@ -502,51 +504,156 @@ export default function UploadShorts() {
         </div>
 
         {/* Right Sidebar */}
-        <div className="w-full lg:w-80 bg-zinc-900 border-l border-zinc-800 overflow-y-auto">
-          <div className="p-4 space-y-6">
-            <div className="flex bg-zinc-800 rounded-lg p-1 mb-6">
-                <button className={`flex-1 py-2 text-sm font-medium rounded-md bg-zinc-700 text-white`}>Edit</button>
-                <button className={`flex-1 py-2 text-sm font-medium rounded-md text-zinc-400 hover:text-zinc-300`}>Trim</button>
-                <button className={`flex-1 py-2 text-sm font-medium rounded-md text-zinc-400 hover:text-zinc-300`}>Sound</button>
+        <div className="w-full lg:w-80 bg-zinc-900 border-l border-zinc-800 overflow-y-auto flex flex-col">
+          <div className="p-4 space-y-6 flex-1">
+            
+            {/* Tab Navigation */}
+            <div className="flex bg-zinc-800 rounded-lg p-1 mb-6 shadow-inner">
+                {['edit', 'trim', 'sound'].map((tab) => (
+                    <button
+                        key={tab}
+                        onClick={() => setActiveTab(tab)}
+                        className={`flex-1 py-2 text-sm font-medium rounded-md transition-all capitalize flex items-center justify-center gap-2 ${
+                            activeTab === tab 
+                            ? 'bg-zinc-700 text-white shadow-sm' 
+                            : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50'
+                        }`}
+                    >
+                        {tab === 'edit' && <Type className="w-3 h-3" />}
+                        {tab === 'trim' && <Scissors className="w-3 h-3" />}
+                        {tab === 'sound' && <Music className="w-3 h-3" />}
+                        {tab}
+                    </button>
+                ))}
             </div>
-            <div className="space-y-4">
-              <h3 className="text-lg font-semibold mb-2">Details</h3>
-              <div className="space-y-3">
-                <div>
-                    <label className="block text-sm font-medium text-zinc-400 mb-1">Title <span className="text-red-500">*</span></label>
-                    <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Add a title..." className="w-full bg-zinc-800 rounded px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500" maxLength={100} />
+
+            {/* Tab Content */}
+            <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
+              {activeTab === 'edit' && (
+                <div className="space-y-4">
+                    <h3 className="text-lg font-semibold">Details</h3>
+                    <div className="space-y-3">
+                        <div>
+                            <label className="block text-sm font-medium text-zinc-400 mb-1">Title <span className="text-red-500">*</span></label>
+                            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Add a title..." className="w-full bg-zinc-800 rounded px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500" maxLength={100} />
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-zinc-400 mb-1">Description</label>
+                            <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Describe your short..." rows={4} className="w-full bg-zinc-800 rounded px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none" maxLength={500} />
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-zinc-400 mb-1">Category</label>
+                            <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full bg-zinc-800 rounded px-3 py-2 text-sm focus:outline-none appearance-none">
+                            {["general", "gaming", "music", "education", "entertainment"].map(c => (
+                                <option key={c} value={c} className="bg-zinc-800">{c.charAt(0).toUpperCase() + c.slice(1)}</option>
+                            ))}
+                            </select>
+                        </div>
+                    </div>
                 </div>
-                <div>
-                    <label className="block text-sm font-medium text-zinc-400 mb-1">Description</label>
-                    <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Describe your short..." rows={4} className="w-full bg-zinc-800 rounded px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none" maxLength={500} />
+              )}
+
+              {activeTab === 'trim' && (
+                <div className="space-y-4">
+                    <h3 className="text-lg font-semibold flex items-center gap-2"><Scissors className="w-4 h-4" /> Trim Video</h3>
+                    {!file && <p className="text-zinc-500 text-sm text-center py-4">Upload or record a video to trim.</p>}
+                    {file && (
+                        <>
+                            <div className="flex justify-between text-sm text-zinc-400">
+                                <span>Start: {formatTime(trimStart)}</span>
+                                <span>End: {formatTime(trimEnd)}</span>
+                            </div>
+                            <div className="space-y-6 pt-2">
+                                <div>
+                                    <label className="block text-xs font-medium text-zinc-500 mb-1">Start Time</label>
+                                    <input 
+                                        type="range" 
+                                        min="0" 
+                                        max={duration} 
+                                        step="0.1" 
+                                        value={trimStart} 
+                                        onChange={(e) => {
+                                            const val = parseFloat(e.target.value);
+                                            setTrimStart(val);
+                                            if (trimEnd < val) setTrimEnd(val + 1);
+                                            seekVideo(val);
+                                        }}
+                                        className="w-full h-2 bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-blue-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium text-zinc-500 mb-1">End Time</label>
+                                    <input 
+                                        type="range" 
+                                        min="0" 
+                                        max={duration} 
+                                        step="0.1" 
+                                        value={trimEnd} 
+                                        onChange={(e) => {
+                                            const val = parseFloat(e.target.value);
+                                            setTrimEnd(val);
+                                            if (trimStart > val) setTrimStart(val - 1 > 0 ? val - 1 : 0);
+                                        }}
+                                        className="w-full h-2 bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-blue-500"
+                                    />
+                                </div>
+                            </div>
+                            <button onClick={() => { setTrimStart(0); setTrimEnd(duration); }} className="w-full py-2 text-xs bg-zinc-800 hover:bg-zinc-700 rounded text-zinc-300 transition">Reset Trim</button>
+                        </>
+                    )}
                 </div>
+              )}
+
+              {activeTab === 'sound' && (
+                <div className="space-y-4">
+                    <h3 className="text-lg font-semibold flex items-center gap-2"><Music className="w-4 h-4" /> Audio Settings</h3>
+                    <div className="space-y-4 pt-2">
+                        <div>
+                            <div className="flex justify-between items-center mb-2">
+                                <label className="text-sm font-medium text-zinc-400">Volume</label>
+                                <span className="text-xs text-zinc-500">{Math.round(audioVolume * 100)}%</span>
+                            </div>
+                            <div className="flex items-center gap-3">
+                                {audioVolume === 0 ? <VolumeX className="w-4 h-4 text-zinc-500" /> : <Volume2 className="w-4 h-4 text-zinc-500" />}
+                                <input 
+                                    type="range" 
+                                    min="0" 
+                                    max="2" 
+                                    step="0.1" 
+                                    value={audioVolume} 
+                                    onChange={(e) => setAudioVolume(parseFloat(e.target.value))}
+                                    className="flex-1 h-2 bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-blue-500"
+                                />
+                            </div>
+                        </div>
+                        <div className="p-3 bg-zinc-800/50 rounded border border-zinc-800">
+                            <p className="text-xs text-zinc-400">
+                                Adjust the master volume of the exported video. This will permanently change the audio level in the final file.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+              )}
+            </div>
+
+            {/* Export Settings (Always Visible) */}
+            <div className="pt-6 border-t border-zinc-800">
+              <h3 className="text-sm font-semibold text-zinc-500 uppercase tracking-wider mb-4">Export Options</h3>
+              <div className="grid grid-cols-2 gap-4 mb-4">
                 <div>
-                    <label className="block text-sm font-medium text-zinc-400 mb-1">Category</label>
-                    <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full bg-zinc-800 rounded px-3 py-2 text-sm focus:outline-none appearance-none">
-                      {["general", "gaming", "music", "education", "entertainment"].map(c => (
-                        <option key={c} value={c} className="bg-zinc-800">{c.charAt(0).toUpperCase() + c.slice(1)}</option>
-                      ))}
+                    <label className="block text-xs font-medium text-zinc-400 mb-1">Resolution</label>
+                    <select value={exportSettings.resolution} onChange={(e) => setExportSettings({...exportSettings, resolution: e.target.value})} className="w-full bg-zinc-800 rounded px-2 py-1.5 text-sm focus:outline-none appearance-none">
+                        <option value="720p">720p</option>
+                        <option value="1080p">1080p</option>
+                        <option value="4K">4K</option>
                     </select>
                 </div>
-              </div>
-            </div>
-            <div>
-              <h3 className="text-lg font-semibold mb-4">Export</h3>
-              <div className="space-y-4">
                 <div>
-                    <label className="block text-sm font-medium text-zinc-400 mb-2">Resolution</label>
-                    <select value={exportSettings.resolution} onChange={(e) => setExportSettings({...exportSettings, resolution: e.target.value})} className="w-full bg-zinc-800 rounded px-3 py-2 text-sm focus:outline-none appearance-none">
-                        <option value="720p">720p (Standard)</option>
-                        <option value="1080p">1080p (HD)</option>
-                        <option value="4K">4K (UHD)</option>
-                    </select>
-                </div>
-                <div>
-                    <label className="block text-sm font-medium text-zinc-400 mb-2">Quality</label>
-                    <select value={exportSettings.quality} onChange={(e) => setExportSettings({...exportSettings, quality: e.target.value})} className="w-full bg-zinc-800 rounded px-3 py-2 text-sm focus:outline-none appearance-none">
-                        <option value="low">Low (Fast)</option>
-                        <option value="medium">Medium</option>
-                        <option value="high">High (Best)</option>
+                    <label className="block text-xs font-medium text-zinc-400 mb-1">Quality</label>
+                    <select value={exportSettings.quality} onChange={(e) => setExportSettings({...exportSettings, quality: e.target.value})} className="w-full bg-zinc-800 rounded px-2 py-1.5 text-sm focus:outline-none appearance-none">
+                        <option value="low">Low</option>
+                        <option value="medium">Med</option>
+                        <option value="high">High</option>
                     </select>
                 </div>
               </div>
@@ -557,6 +664,8 @@ export default function UploadShorts() {
             </div>
           </div>
         </div>
+
+        {/* Notifications */}
         <div className="fixed bottom-4 right-4 space-y-2 z-50 pointer-events-none">
           {notifications.map(notification => (
             <div key={notification.id} className={`p-3 rounded-lg shadow-lg flex items-start gap-2 max-w-sm pointer-events-auto ${notification.type === 'error' ? 'bg-red-900' : notification.type === 'success' ? 'bg-green-900' : 'bg-blue-900'}`}>
@@ -566,7 +675,7 @@ export default function UploadShorts() {
               <p className="text-sm">{notification.message}</p>
             </div>
           ))}
-                 </div> {/* notifications */}
+        </div>
       </div>
     </div>
   );
