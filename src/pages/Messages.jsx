@@ -12,8 +12,8 @@ import {
 } from 'lucide-react';
 
 // External / Placeholder Components (Assuming these exist)
-import { MessageRequestsPage } from './messagerequest'; // Assuming you have this file
-import ChatModule from './ChatModule'; // Assuming ChatModule is in a separate file
+import { MessageRequestsPage } from '../components/MessageRequestPage'; // Assuming you have this file
+import ChatModule from '../components/ChatModule'; // Assuming ChatModule is in a separate file
 
 export default function Messages() {
   const navigate = useNavigate();
