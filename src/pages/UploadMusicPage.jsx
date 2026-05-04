@@ -5,8 +5,7 @@ import UploadProgress from "../components/UploadProgress";
 import {
   Upload, X, ArrowLeft, Music, Image as ImageIcon, Loader2, CheckCircle, AlertCircle, User
 } from "lucide-react";
-
-const API_BASE = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
+import { BACKEND } from "../utils/api";
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem("token");
@@ -41,7 +40,7 @@ export default function MusicUploadPage() {
   useEffect(() => {
     const fetchUser = async () => {
       try {
-        const response = await axios.get(`${API_BASE}/api/users/me`, { // Updated to /api/users/me usually
+        const response = await axios.get(`${BACKEND}/api/users/me`, { // Updated to /api/users/me usually
           headers: getAuthHeaders()
         });
         setUser(response.data.user || response.data); // Handle both response structures
@@ -111,7 +110,7 @@ export default function MusicUploadPage() {
     try {
       // This triggers the backend pipeline: Hive -> Deep -> Sight -> S3
       // The UploadProgress component will listen for socket events
-      await axios.post(`${API_BASE}/api/music/upload`, formData, {
+      await axios.post(`${BACKEND}/api/music/upload`, formData, {
         headers: {
           ...getAuthHeaders(),
           "Content-Type": "multipart/form-data",
