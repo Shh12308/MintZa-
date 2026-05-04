@@ -2,9 +2,12 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { 
   Radio, Users, Video, MoreHorizontal, Home, MessageSquare, Bell, 
-  Search, Menu, X, ChevronLeft, Settings, History, User // FIXED: Added User to imports
+  Search, Menu, X, ChevronLeft, Settings, History, User 
 } from 'lucide-react';
 import { BACKEND } from '../utils/api';
+
+// ✅ NEW: Import custom socket hook
+import { useSocketEvent } from "../hooks/useSocket";
 
 // --- SKELETON LOADER COMPONENT ---
 const StreamCardSkeleton = () => (
@@ -42,14 +45,14 @@ const StreamCard = ({ stream }) => {
         </div>
         <div className="absolute bottom-2 left-2 bg-black/70 backdrop-blur-sm text-white text-xs font-medium px-1.5 py-0.5 rounded flex items-center gap-1">
           <Users size={12} />
-          {stream.viewers}
+          {stream.viewers || 0}
         </div>
       </div>
 
       <div className="flex gap-3 mt-3 px-1">
         <div className="w-10 h-10 rounded-full overflow-hidden flex-shrink-0 bg-[#18181b] border border-[#26262c]">
           <img 
-            src={stream.avatar || "https://api.dicebear.com/7.x/avataaars/svg?seed=Felix"} 
+            src={stream.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${stream.creator_name}`} 
             alt={stream.creator_name} 
             className="w-full h-full object-cover"
           />
@@ -87,15 +90,19 @@ export default function Livestreams() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   
-  const allowedRoles = ["creator", "musician", "admin"];
+  // ✅ UPDATED: Standardized roles to match StreamerLive.js
+  const allowedRoles = ["content_creator", "musician", "admin"];
 
   // --- DATA FETCHING ---
   const fetchUserRole = async () => {
     try {
-      const res = await fetch(`${BACKEND}/users/me`);
+      const token = localStorage.getItem("token");
+      const res = await fetch(`${BACKEND}/api/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
       if (res.ok) {
         const data = await res.json();
-        const role = data.data?.role || data.role;
+        const role = data?.user?.role || data?.role;
         setUserRole(role);
       } else {
         setUserRole(null);
@@ -113,8 +120,7 @@ export default function Livestreams() {
       setStreams(data.streams || []);
       setError(null);
     } catch (err) {
-      // Silently ignore Tab Switch Aborts (iOS Safari)
-      if (err instanceof DOMException) return; 
+      if (err instanceof DOMException) return; // Silently ignore Tab Switch Aborts
       setError(err.message);
     } finally {
       setLoading(false);
@@ -124,9 +130,35 @@ export default function Livestreams() {
   useEffect(() => {
     fetchUserRole();
     loadStreams();
-    const interval = setInterval(loadStreams, 30000);
-    return () => clearInterval(interval);
+    // We use sockets now, so no need for polling interval here
   }, []);
+
+  // ✅ NEW: Socket Integration for Real-time Updates
+  
+  // 1. Listen for Viewer Count updates
+  useSocketEvent("viewer-count-update", ({ streamId, count }) => {
+    setStreams(prev => prev.map(s => {
+      if (s.id === streamId || s.stream_id === streamId) {
+        return { ...s, viewers: count };
+      }
+      return s;
+    }));
+  });
+
+  // 2. Listen for new streams starting
+  useSocketEvent("stream-started", (newStream) => {
+    setStreams(prev => {
+      // Avoid duplicates
+      if (prev.some(s => s.id === newStream.id)) return prev;
+      return [newStream, ...prev];
+    });
+  });
+
+  // 3. Listen for streams ending
+  useSocketEvent("stream-ended", ({ streamId }) => {
+    setStreams(prev => prev.filter(s => s.id !== streamId && s.stream_id !== streamId));
+  });
+
 
   const canGoLive = userRole && allowedRoles.includes(userRole);
   const canCollapseSidebar = () => window.innerWidth > 768;
