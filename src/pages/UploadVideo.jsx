@@ -5,7 +5,8 @@ import UploadProgress  from "../components/UploadProgress";
 import { Upload, X, ArrowLeft, Image as ImageIcon, Loader2, CheckCircle, AlertCircle } from "lucide-react";
 import { BACKEND } from "../utils/api";
 
-const token = localStorage.getItem("mintza_token"); // ✅ FIXED
+ const getAuthHeaders = () => {
+  const token = localStorage.getItem("mintza_token"); // ✅ FIXED
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
