@@ -552,6 +552,6 @@ export default function UploadShorts() {
               <p className="text-sm">{notification.message}</p>
             </div>
           ))}
-        </div>
+     
   );
 }
