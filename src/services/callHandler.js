@@ -1,36 +1,30 @@
+// ==========================================
+// callHandler.js — Native call UI handler
+// ==========================================
+
 import { Capacitor } from '@capacitor/core';
 
-let PushNotifications = null;
-let initialized = false;
-
-const isNative = () => Capacitor.isNativePlatform();
-
-const loadPush = async () => {
-  if (!isNative()) return false;
-
-  const module = await import('@capacitor/push-notifications');
-  PushNotifications = module.PushNotifications;
-
-  return true;
-};
+const isNative = Capacitor.isNativePlatform();
 
 const showNativeCallUI = (data) => {
   console.log("Incoming call:", data);
+  // Fallback alert for demo
   alert(`Incoming call from ${data?.caller || "Unknown"}`);
 };
 
 export const callHandler = async () => {
-  if (initialized) return; // prevent duplicate listeners
-  initialized = true;
+  if (!isNative) return;
 
-  const ok = await loadPush();
-  if (!ok) return;
+  try {
+    const { PushNotifications } = await import('@capacitor/push-notifications');
 
-  PushNotifications.addListener('pushNotificationReceived', (notification) => {
-    const data = notification?.data;
-
-    if (data?.type === 'incoming_call') {
-      showNativeCallUI(data);
-    }
-  });
+    PushNotifications.addListener('pushNotificationReceived', (notification) => {
+      const data = notification?.data;
+      if (data?.type === 'incoming_call') {
+        showNativeCallUI(data);
+      }
+    });
+  } catch (err) {
+    console.warn("Call handler not available:", err);
+  }
 };
