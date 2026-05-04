@@ -104,11 +104,30 @@ export default function ProfilePage() {
 
   // Fetch profile data
   useEffect(() => {
-    async function loadProfile() {
-      try {
-        const res = await fetch(`${BACKEND}/api/users/${username}`);
-        if (!res.ok) throw new Error("Failed to fetch profile");
+  const loadUser = async () => {
+    const token = localStorage.getItem("mintza_token");
+    if (!token) return;
+
+    try {
+      const res = await fetch(`${BACKEND}/api/user/me`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (res.ok) {
         const data = await res.json();
+        setCurrentUser(data.user);
+      } else {
+        localStorage.removeItem("mintza_token");
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  loadUser();
+}, []);
 
         setProfile(data.user);
         setStories(data.stories || []);
