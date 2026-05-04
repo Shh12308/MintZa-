@@ -49,13 +49,14 @@ export default function ProfilePage() {
   const navigate = useNavigate();
   const userContext = useContext(UserContext) || {};
 
-  const {
-    currentUser,
-    accounts,
-    switchAccount,
-    addAccount,
-    logout
-  } = userContext;
+const {
+  currentUser,
+  setCurrentUser, // ✅ ADD THIS
+  accounts,
+  switchAccount,
+  addAccount,
+  logout
+} = userContext;
 
   // Profile states
   const [profile, setProfile] = useState(null);
@@ -104,82 +105,67 @@ export default function ProfilePage() {
 
   // Fetch profile data
   useEffect(() => {
-  const loadUser = async () => {
-    const token = localStorage.getItem("mintza_token");
-    if (!token) return;
-
+  async function loadProfile() {
     try {
-      const res = await fetch(`${BACKEND}/api/user/me`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+      const res = await fetch(`${BACKEND}/api/users/${username}`);
+      const data = await res.json();
 
-      if (res.ok) {
-        const data = await res.json();
-        setCurrentUser(data.user);
-      } else {
-        localStorage.removeItem("mintza_token");
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
+      setProfile(data.user);
+      setStories(data.stories || []);
+      setHighlights(data.highlights || []);
+      setFollowers(data.followers || []);
+      setFollowing(data.following || []);
+      setIsFollowing(data.isFollowing || false);
 
-  loadUser();
-}, []);
+      // Account settings
+      setEmail(data.user.email || "");
+      setPhone(data.user.phone || "");
+      setTwoFactorEnabled(data.user.twoFactorEnabled || false);
+      setAccountPrivate(data.user.private || false);
 
-        setProfile(data.user);
-        setStories(data.stories || []);
-        setHighlights(data.highlights || []);
-        setFollowers(data.followers || []);
-        setFollowing(data.following || []);
-        setIsFollowing(data.isFollowing || false);
-        
-        // Set account settings
-        setEmail(data.user.email || "");
-        setPhone(data.user.phone || "");
-        setTwoFactorEnabled(data.user.twoFactorEnabled || false);
-        setAccountPrivate(data.user.private || false);
-      } catch (error) {
-        console.error("Error loading profile:", error);
-      }
+    } catch (error) {
+      console.error("Error loading profile:", error);
     }
-    
-    if (username) {
-      loadProfile();
-    }
-  }, [username]);
+  }
+
+  if (username) {
+    loadProfile();
+  }
+}, [username]);
+
+  useEffect(() => {
+  if (!showStoryViewer) return;
+
+  const timer = setTimeout(() => {
+    nextStory();
+  }, 5000);
+
+  return () => clearTimeout(timer);
+}, [currentStoryIndex, showStoryViewer]);
 
   // Fetch user content
   useEffect(() => {
     if (!profile) return;
     
     async function loadContent() {
-      try {
-        const [videosRes, shortsRes, musicRes, repostsRes, likesRes] = await Promise.all([
-          fetch(`${BACKEND}/api/users/${username}/videos`),
-          fetch(`${BACKEND}/api/users/${username}/shorts`),
-          fetch(`${BACKEND}/api/users/${username}/music`),
-          fetch(`${BACKEND}/api/users/${username}/reposts`),
-          fetch(`${BACKEND}/api/users/${username}/likes`)
-        ]);
-        
-        const videosData = await videosRes.json();
-        const shortsData = await shortsRes.json();
-        const musicData = await musicRes.json();
-        const repostsData = await repostsRes.json();
-        const likesData = await likesRes.json();
-        
-        setVideos(videosData || []);
-        setShorts(shortsData || []);
-        setMusic(musicData || []);
-        setReposts(repostsData || []);
-        setLikes(likesData || []);
-      } catch (error) {
-        console.error("Error loading content:", error);
-      }
+  try {
+    const res = await fetch(`${BACKEND}/api/users/${username}/content`);
+    
+    if (!res.ok) {
+      throw new Error("Failed to fetch content");
     }
+
+    const data = await res.json();
+
+    setVideos(data.videos || []);
+    setShorts(data.shorts || []);
+    setMusic(data.music || []);
+    setReposts(data.reposts || []);
+    setLikes(data.likes || []);
+  } catch (error) {
+    console.error("Error loading content:", error);
+  }
+}
     
     loadContent();
   }, [profile, username]);
@@ -207,7 +193,14 @@ export default function ProfilePage() {
 
     try {
       const method = isFollowing ? "DELETE" : "POST";
-      const res = await fetch(`${BACKEND}/api/users/${username}/follow`, { method });
+      const token = localStorage.getItem("mintza_token");
+
+await fetch(`${BACKEND}/api/users/${username}/follow`, {
+  method,
+  headers: {
+    Authorization: `Bearer ${token}`
+  }
+});
       
       if (res.ok) {
         setIsFollowing(!isFollowing);
