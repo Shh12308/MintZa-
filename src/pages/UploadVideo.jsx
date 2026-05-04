@@ -1,16 +1,13 @@
-// src/pages/VideoUploadPage.jsx
 import React, { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import UploadProgress from "../components/UploadProgress";
-import {
-  Upload, X, ArrowLeft, Image as ImageIcon, Loader2, CheckCircle, AlertCircle
-} from "lucide-react";
+import { UploadProgress } from "../components/UploadProgress";
+import { Upload, X, ArrowLeft, Image as ImageIcon, Loader2, CheckCircle, AlertCircle } from "lucide-react";
 
-import { BACKEND } from "../utils/api";
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
 
 const getAuthHeaders = () => {
-  const token = localStorage.getItem("mintza_token"); // ✅ FIXED
+  const token = localStorage.getItem("token");
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
@@ -28,25 +25,19 @@ export default function VideoUploadPage() {
   const [category, setCategory] = useState("general");
 
   const [uploading, setUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [uploadStatus, setUploadStatus] = useState("Uploading...");
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
 
   const handleFileSelect = (e) => {
     const f = e.target.files[0];
     if (f && f.type.startsWith('video/')) {
-      // Check file size (2GB limit)
       if (f.size > 2 * 1024 * 1024 * 1024) {
         setError("Max file size is 2GB.");
         return;
       }
-      
       setFile(f);
       setPreviewUrl(URL.createObjectURL(f));
       setError(null);
-      
-      // Auto-fill title if empty
       if (!title) setTitle(f.name.replace(/\.[^/.]+$/, ""));
     }
   };
@@ -68,40 +59,25 @@ export default function VideoUploadPage() {
 
     setUploading(true);
     setError(null);
-    setUploadProgress(0);
-    setUploadStatus("Preparing upload...");
 
     const formData = new FormData();
-    formData.append("video", file); // Matches backend upload.single("video")
+    formData.append("video", file); 
     formData.append("title", title.trim());
     formData.append("description", description.trim());
-    
-    // Append tags as array (matches backend expectation of tags[] or tags)
     tags.forEach(tag => formData.append("tags", tag));
-    
     formData.append("category", category);
-    formData.append("isShort", "false"); // Standard video upload
+    formData.append("isShort", "false");
     formData.append("isPublic", "true");
     formData.append("ageRestriction", "none");
 
     try {
-      // Use the backend endpoint that handles Multer -> S3 upload
-      await axios.post(`${BACKEND}/api/videos`, formData, {
+      await axios.post(`${BACKEND_URL}/api/videos`, formData, {
         headers: {
           ...getAuthHeaders(),
           "Content-Type": "multipart/form-data",
         },
-        onUploadProgress: (progressEvent) => {
-          if (progressEvent.total) {
-            const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-            setUploadProgress(percent);
-            setUploadStatus(`Uploading video... ${percent}%`);
-          }
-        },
       });
 
-      setUploadProgress(100);
-      setUploadStatus("Upload complete! Processing started...");
       setSuccess(true);
       
     } catch (err) {
@@ -119,18 +95,13 @@ export default function VideoUploadPage() {
         Your video has been successfully uploaded. It is now being processed. 
         It will appear on the home feed once processing is complete.
       </p>
-      <button 
-        onClick={() => navigate("/")} 
-        className="bg-blue-600 hover:bg-blue-700 px-8 py-3 rounded-full font-semibold"
-      >
-        Go to Home Feed
-      </button>
+      <button onClick={() => navigate("/")} className="bg-blue-600 hover:bg-blue-700 px-8 py-3 rounded-full font-semibold">Go to Home Feed</button>
     </div>
   );
 
   return (
     <div className="min-h-screen bg-[#0f0f0f] text-white">
-      {uploading && <UploadProgress progress={uploadProgress} status={uploadStatus} />}
+      {uploading && <UploadProgress onClose={() => setUploading(false)} />}
       
       <header className="sticky top-0 bg-[#0f0f0f]/95 backdrop-blur-md border-b border-white/5 z-40 px-4 py-3 flex items-center gap-4">
         <button onClick={() => navigate(-1)} className="text-zinc-400 hover:text-white">
@@ -150,19 +121,11 @@ export default function VideoUploadPage() {
                 <Upload className="w-12 h-12 mb-2" />
                 <span className="text-sm">Select Video File</span>
                 <span className="text-xs text-zinc-600 mt-1">(MP4, WebM, MOV up to 2GB)</span>
-                <input 
-                  ref={fileInputRef} 
-                  type="file" 
-                  accept="video/*" 
-                  onChange={handleFileSelect} 
-                  className="hidden" 
-                  disabled={uploading} 
-                />
+                <input ref={fileInputRef} type="file" accept="video/*" onChange={handleFileSelect} className="hidden" disabled={uploading} />
               </label>
             )}
           </div>
           
-          {/* Thumbnail generation info */}
           <div className="text-xs text-zinc-500 p-3 bg-zinc-900/50 rounded-lg border border-zinc-800 flex gap-2">
             <ImageIcon className="w-4 h-4 shrink-0 mt-0.5" />
             <span>Thumbnails are generated automatically after upload. You can edit them later in Studio.</span>
@@ -236,12 +199,7 @@ export default function VideoUploadPage() {
               {tags.map(t => (
                 <span key={t} className="bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded text-xs flex items-center gap-1">
                   #{t} 
-                  <button 
-                    onClick={() => setTags(tags.filter(x => x !== t))} 
-                    className="text-zinc-500 hover:text-red-400"
-                  >
-                    &times;
-                  </button>
+                  <button onClick={() => setTags(tags.filter(x => x !== t))} className="text-zinc-500 hover:text-red-400">&times;</button>
                 </span>
               ))}
             </div>
@@ -253,7 +211,7 @@ export default function VideoUploadPage() {
             className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-zinc-800 disabled:text-zinc-600 py-3 rounded-lg font-semibold flex items-center justify-center gap-2 transition-colors"
           >
             {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Upload className="w-5 h-5" />}
-            {uploading ? "Uploading..." : "Upload Video"}
+            {uploading ? "Processing..." : "Upload Video"}
           </button>
         </div>
       </div>
