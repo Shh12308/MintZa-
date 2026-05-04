@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 
 // External / Placeholder Components (Assuming these exist)
-import { MessageRequests } from './MessageRequests'; // Assuming you have this file
+import { MessageRequests } from './messagerequest'; // Assuming you have this file
 import ChatModule from './ChatModule'; // Assuming ChatModule is in a separate file
 
 export default function Messages() {
