@@ -1,38 +1,46 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 
-export const MediaPreview = ({ file }) => {
-  const [url, setUrl] = useState(null);
+/**
+ * MediaPreview — accepts a `media` object: { url, type }
+ * Used by ChatModule's gallery tab
+ */
+export const MediaPreview = ({ media }) => {
+  const [objectUrl, setObjectUrl] = useState(null);
 
   useEffect(() => {
-    if (!file) return;
+    if (!media?.url) return;
 
-    const objectUrl = URL.createObjectURL(file);
-    setUrl(objectUrl);
+    // If it's already a blob URL or data URL, use directly
+    if (media.url.startsWith('blob:') || media.url.startsWith('data:')) {
+      setObjectUrl(media.url);
+      return () => {};
+    }
 
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [file]);
+    // If it's a File object (from input)
+    if (media.url instanceof File || media.url instanceof Blob) {
+      const url = URL.createObjectURL(media.url);
+      setObjectUrl(url);
+      return () => URL.revokeObjectURL(url);
+    }
 
-  if (!file || !url) return null;
+    // Regular URL string
+    setObjectUrl(media.url);
+    return () => {};
+  }, [media]);
 
-  if (file.type.startsWith("image")) {
-    return (
-      <img
-        src={url}
-        className="max-w-full max-h-full rounded-xl object-cover"
-      />
-    );
+  if (!media || !objectUrl) return null;
+
+  switch (media.type) {
+    case "image":
+    case "gif":
+      return <img src={objectUrl} className="rounded-xl max-w-xs max-h-64 object-cover" alt="" />;
+    case "video":
+      return <video src={objectUrl} controls playsInline className="rounded-xl max-w-xs max-h-64 object-cover" />;
+    case "audio":
+      return <audio src={objectUrl} controls className="w-full" />;
+    default:
+      return null;
   }
-
-  if (file.type.startsWith("video")) {
-    return (
-      <video
-        src={url}
-        controls
-        playsInline
-        className="max-w-full max-h-full rounded-xl object-cover"
-      />
-    );
-  }
-
-  return null;
 };
+
+export default MediaPreview;
