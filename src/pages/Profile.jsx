@@ -184,37 +184,36 @@ const {
   const isOwner = currentUser?.id === profile.id;
 
   // Functions
-  const handleFollow = async () => {
-    if (!currentUser) {
-      // Redirect to login if not logged in
-      navigate('/login');
-      return;
-    }
-
-    try {
-      const method = isFollowing ? "DELETE" : "POST";
-      const token = localStorage.getItem("mintza_token");
-
-await fetch(`${BACKEND}/api/users/${username}/follow`, {
-  method,
-  headers: {
-    Authorization: `Bearer ${token}`
+const handleFollow = async () => {
+  if (!currentUser) {
+    navigate('/login');
+    return;
   }
-});
-      
-      if (res.ok) {
-        setIsFollowing(!isFollowing);
-        
-        if (isFollowing) {
-          setFollowers(prev => prev.filter(f => f.id !== currentUser.id));
-        } else {
-          setFollowers(prev => [...prev, currentUser]);
-        }
+
+  try {
+    const method = isFollowing ? "DELETE" : "POST";
+    const token = localStorage.getItem("mintza_token");
+
+    const res = await fetch(`${BACKEND}/api/users/${username}/follow`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`
       }
-    } catch (error) {
-      console.error("Error following/unfollowing:", error);
+    });
+
+    if (res.ok) {
+      setIsFollowing(!isFollowing);
+
+      if (isFollowing) {
+        setFollowers(prev => prev.filter(f => f.id !== currentUser.id));
+      } else {
+        setFollowers(prev => [...prev, currentUser]);
+      }
     }
-  };
+  } catch (error) {
+    console.error("Error following/unfollowing:", error);
+  }
+};
 
   // Update Profile Text Data
   const updateProfile = async (data) => {
