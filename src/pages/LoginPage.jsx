@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Turnstile } from "@marsidev/react-turnstile";
 
 const API_BASE = "https://quick-production-b60d.up.railway.app";
-const STORAGE_KEY = "savedAccounts_v2";
+const STORAGE_KEY = "MintZaSaveUser";
 
 /* =======================
    SAFE ENCRYPT / DECRYPT
@@ -266,7 +266,7 @@ export default function LoginPage() {
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px' }}>
               <Turnstile
                 ref={turnstileRef}
-                siteKey="0x4AAAAAAC8mcwppYVkNORuA"
+                siteKey="0x4AAAAAACxvfQw84rEK9JtR"
                 onSuccess={(token) => setCaptchaToken(token)}
                 onExpire={() => setCaptchaToken(null)}
                 onError={() => {
