@@ -1,7 +1,7 @@
 import React, { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { UploadProgress } from "../components/UploadProgress";
+import UploadProgress  from "../components/UploadProgress";
 import { Upload, X, ArrowLeft, Image as ImageIcon, Loader2, CheckCircle, AlertCircle } from "lucide-react";
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
