@@ -102,7 +102,7 @@ const fileToBase64 = (file) =>
   });
 
 const SignUp = () => {
-  const API_BASE = "https://quick-production-b60d.up.railway.app";
+  const API_BASE = "https://api.mintza.xyz";
 
   // New state for OAuth
   const [isOAuth, setIsOAuth] = useState(false);
