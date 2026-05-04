@@ -12,14 +12,15 @@ import {
 } from 'lucide-react';
 
 // External / Placeholder Components (Assuming these exist)
-import MessageRequestsPage  from '../components/MessageRequest'; // Assuming you have this file
-import ChatModule from '../components/ChatModule'; // Assuming ChatModule is in a separate file
+import MessageRequestsPage  from '../components/MessageRequest'; 
+import ChatModule from '../components/ChatModule'; 
 
 export default function Messages() {
   const navigate = useNavigate();
 
   // --- STATE ---
   const [chats, setChats] = useState([]);
+  // Updated restrictions structure to hold warning count
   const [restrictions, setRestrictions] = useState({}); // { chatId: { suspendedUntil, warningCount } }
   const [view, setView] = useState('list'); // list, create
   const [activeChat, setActiveChat] = useState(null);
@@ -79,8 +80,6 @@ export default function Messages() {
     const restriction = restrictions[chatId];
     if (!restriction) return false;
     
-    // Backend only returns active suspensions (WHERE suspended_until > NOW()), 
-    // but good to double check date client side
     const now = new Date();
     const suspendedUntil = new Date(restriction.suspendedUntil);
     return suspendedUntil > now;
@@ -114,8 +113,18 @@ export default function Messages() {
   const handleChatClick = (chat) => {
     // CHECK SUSPENSION (Prevent entry into ChatModule)
     if (isChatSuspended(chat.id)) {
-      const timeLeft = getTimeRemaining(chat.id);
-      alert(`⚠️ You are suspended from this chat.\nTime Remaining: ${timeLeft}\nReason: Community Guideline Violation`);
+      const restriction = restrictions[chat.id];
+      const warningCount = restriction.warningCount || 0;
+      
+      let alertMsg = "";
+      
+      if (warningCount >= 5) {
+        alertMsg = "⚠️ ACCOUNT SUSPENDED (10 WEEKS)\n\nYou have reached the maximum number of warnings. Your account is suspended for 10 weeks and under review for a full ban.";
+      } else {
+        alertMsg = "⚠️ CHAT SUSPENDED (2 WEEKS)\n\nYou have violated community guidelines. You are suspended from this chat for 2 weeks.";
+      }
+
+      alert(alertMsg);
       return; // STOP: Do not setActiveChat
     }
 
@@ -187,6 +196,8 @@ export default function Messages() {
   const ChatItem = ({ chat, onClick, onLongPressStart, onLongPressEnd }) => {
     const suspended = isChatSuspended(chat.id);
     const timeLeft = getTimeRemaining(chat.id);
+    const restriction = restrictions[chat.id] || {};
+    const isSevere = restriction.warningCount >= 5;
 
     return (
       <div
@@ -239,9 +250,9 @@ export default function Messages() {
         {/* Suspension Badge (Right Side) */}
         {suspended && (
           <div className="flex flex-col items-end gap-1">
-             <div className="bg-red-500/20 border border-red-500/50 text-red-400 text-[10px] font-bold px-2 py-1 rounded-full flex items-center gap-1">
+             <div className={`${isSevere ? "bg-red-900/80 border-red-600" : "bg-red-500/20 border-red-500/50"} border text-red-400 text-[10px] font-bold px-2 py-1 rounded-full flex items-center gap-1`}>
                 <AlertTriangle size={10} />
-                Suspended
+                {isSevere ? "10 Weeks" : "2 Weeks"}
              </div>
              <div className="text-[10px] text-red-500 font-mono">
                {timeLeft}
