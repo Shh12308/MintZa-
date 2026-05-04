@@ -40,7 +40,7 @@ import {
 // IMPORT THE NEW COMPONENT
 import EditProfile from "../components/EditProfile"; 
 
-const API = import.meta.env.VITE_BACKEND_URL || "";
+import { BACKEND } from "../utils/api";
 
 const STORY_REACTIONS = ["❤️", "😂", "😮", "🔥", "👏"];
 
@@ -106,7 +106,7 @@ export default function ProfilePage() {
   useEffect(() => {
     async function loadProfile() {
       try {
-        const res = await fetch(`${API}/api/users/${username}`);
+        const res = await fetch(`${BACKEND}/api/users/${username}`);
         if (!res.ok) throw new Error("Failed to fetch profile");
         const data = await res.json();
 
@@ -139,11 +139,11 @@ export default function ProfilePage() {
     async function loadContent() {
       try {
         const [videosRes, shortsRes, musicRes, repostsRes, likesRes] = await Promise.all([
-          fetch(`${API}/api/users/${username}/videos`),
-          fetch(`${API}/api/users/${username}/shorts`),
-          fetch(`${API}/api/users/${username}/music`),
-          fetch(`${API}/api/users/${username}/reposts`),
-          fetch(`${API}/api/users/${username}/likes`)
+          fetch(`${BACKEND}/api/users/${username}/videos`),
+          fetch(`${BACKEND}/api/users/${username}/shorts`),
+          fetch(`${BACKEND}/api/users/${username}/music`),
+          fetch(`${BACKEND}/api/users/${username}/reposts`),
+          fetch(`${BACKEND}/api/users/${username}/likes`)
         ]);
         
         const videosData = await videosRes.json();
@@ -188,7 +188,7 @@ export default function ProfilePage() {
 
     try {
       const method = isFollowing ? "DELETE" : "POST";
-      const res = await fetch(`${API}/api/users/${username}/follow`, { method });
+      const res = await fetch(`${BACKEND}/api/users/${username}/follow`, { method });
       
       if (res.ok) {
         setIsFollowing(!isFollowing);
@@ -207,7 +207,7 @@ export default function ProfilePage() {
   // Update Profile Text Data
   const updateProfile = async (data) => {
     try {
-      const res = await fetch(`${API}/api/users/${username}`, {
+      const res = await fetch(`${BACKEND}/api/users/${username}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data)
@@ -230,7 +230,7 @@ export default function ProfilePage() {
       const formData = new FormData();
       formData.append("profilePicture", file);
       
-      const res = await fetch(`${API}/api/users/${username}/profile-picture`, {
+      const res = await fetch(`${BACKEND}/api/users/${username}/profile-picture`, {
         method: "POST",
         body: formData
       });
@@ -254,7 +254,7 @@ export default function ProfilePage() {
       const formData = new FormData();
       formData.append("coverPhoto", file);
       
-      const res = await fetch(`${API}/api/users/${username}/cover-photo`, {
+      const res = await fetch(`${BACKEND}/api/users/${username}/cover-photo`, {
         method: "POST",
         body: formData
       });
@@ -272,7 +272,7 @@ export default function ProfilePage() {
 
   const updateAccountSettings = async () => {
     try {
-      const res = await fetch(`${API}/api/users/${username}/account`, {
+      const res = await fetch(`${BACKEND}/api/users/${username}/account`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -307,7 +307,7 @@ export default function ProfilePage() {
       const story = stories[currentStoryIndex];
       if (!story) return;
 
-      await fetch(`${API}/api/stories/${story.id}/react`, {
+      await fetch(`${BACKEND}/api/stories/${story.id}/react`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ emoji }),
@@ -384,7 +384,7 @@ export default function ProfilePage() {
 
   const togglePin = async (repostId) => {
     try {
-      await fetch(`${API}/api/reposts/${repostId}/pin`, { method: "POST" });
+      await fetch(`${BACKEND}/api/reposts/${repostId}/pin`, { method: "POST" });
       setReposts(prev =>
         prev.map(r => r.id === repostId ? { ...r, pinned: !r.pinned } : r)
       );
@@ -395,7 +395,7 @@ export default function ProfilePage() {
 
   const removeRepost = async (repostId) => {
     try {
-      await fetch(`${API}/api/reposts/${repostId}`, { method: "DELETE" });
+      await fetch(`${BACKEND}/api/reposts/${repostId}`, { method: "DELETE" });
       setReposts(prev => prev.filter(r => r.id !== repostId));
     } catch (error) {
       console.error("Error removing repost:", error);
