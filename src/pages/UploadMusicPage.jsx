@@ -7,8 +7,7 @@ import {
 } from "lucide-react";
 import { BACKEND } from "../utils/api";
 
-const getAuthHeaders = () => {
-  const token = localStorage.getItem("token");
+const token = localStorage.getItem("mintza_token"); // ✅ FIXED
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
