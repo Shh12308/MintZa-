@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Turnstile } from "@marsidev/react-turnstile";
 
-const API_BASE = "https://quick-production-b60d.up.railway.app";
+const API_BASE = "https://api.mintza.xyz";
 const STORAGE_KEY = "MintZaSaveUser";
 
 /* =======================
