@@ -46,7 +46,7 @@ import {
 } from "lucide-react";
 import { Upload, Play, Pause, SkipBack, SkipForward, Scissors, Music, Type, Palette, Download, Save, Settings, X, Plus, Trash2, Film, Layers, Clock, Eye, EyeOff, RefreshCw, Filter, Wand2, Video, Mic, Image, FileText, Sun, Moon, Sparkles, Check, AlertCircle, Info, Camera, CameraOff, Timer, RotateCcw, ChevronLeft, ChevronRight } from "lucide-react";
 
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
+import { BACKEND } from "../utils/api";
 
 /* ================= FFmpeg Setup ================= */
 const ffmpeg = createFFmpeg({ log: true });
@@ -66,7 +66,7 @@ const FILTER_PRESETS = [
   { name: "Dramatic", css: "contrast(1.5) saturate(1.2)", ffmpeg: { contrast: 1.5, saturation: 1.2 } }
 ];
 
-export default function ProUploadStudioPage() {
+export default function UploadShorts() {
   const navigate = useNavigate();
   
   // --- Refs ---
@@ -327,7 +327,7 @@ export default function ProUploadStudioPage() {
       formData.append("isPublic", "true");
       formData.append("ageRestriction", "none");
 
-      await axios.post(`${BACKEND_URL}/api/videos`, formData, {
+      await axios.post(`${BACKEND}/api/videos`, formData, {
         headers: {
           ...getAuthHeaders(),
           "Content-Type": "multipart/form-data"
