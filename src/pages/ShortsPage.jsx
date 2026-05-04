@@ -397,7 +397,7 @@ export default function ShortsPage() {
         </Link>
         
         <div className="nav-item-wrapper-upload">
-          <Link to="/upload" className="nav-upload-btn">
+          <Link to="/uploads" className="nav-upload-btn">
             <div className="nav-upload-icon">
               <Upload size={24} />
             </div>
