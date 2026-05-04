@@ -153,7 +153,7 @@ const SignUp = () => {
   }, []);
 
   const handleCredentialsSubmit = useCallback(
-    (e) => {
+    async (e) => {
       e.preventDefault();
       setStatus("");
 
@@ -162,7 +162,7 @@ const SignUp = () => {
       const year = parseInt(form.year);
 
       if (!day || !month || !year) return setStatus("Enter your birthday.");
-
+      
       const birthDate = new Date(year, month - 1, day);
       const today = new Date();
 
@@ -174,21 +174,63 @@ const SignUp = () => {
       if (!emailValid) return setStatus("Invalid email.");
       if (passwordStrength < 3) return setStatus("Password is too weak.");
 
-      // Allow proceeding even without captcha if turnstile errored (blocked by extension)
       if (!captchaToken && !turnstileError) {
         return setStatus(
           "Please complete the security check or disable blockers."
         );
       }
 
-      const isKid = age <= 12;
-      setAgeGroup(isKid ? "kid" : "adult");
-      setRayId(Math.random().toString(36).substring(2, 15));
-      setStep("checking");
+      // ✅ LOGIC: Age-Based Branching
+      
+      // 1. If 12 years or below -> Create Account Immediately -> Redirect to /kids
+      if (age <= 12) {
+        setIsLoading(true);
+        setStatus("Creating safe Kids Account...");
 
-      setTimeout(() => setStep("username"), 2500);
+        try {
+          // Generate a random username for the kid account
+          const generatedUsername = `user_${Math.floor(Math.random() * 1000000)}`;
+
+          const res = await fetch(`${API_BASE}/api/auth/register`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              username: generatedUsername,
+              email: form.email,
+              password: form.password,
+              dob: `${form.year}-${form.month.toString().padStart(2, "0")}-${form.day.toString().padStart(2, "0")}`,
+              captchaToken: captchaToken || "bypassed",
+              profile_url: null,
+              is_kids: true,
+            }),
+          });
+
+          const data = await res.json();
+
+          if (!res.ok) throw new Error(data.error || "Signup failed");
+
+          if (data.token) {
+            localStorage.setItem("mintza_token", data.token);
+            localStorage.setItem("mintza_user", JSON.stringify(data.user));
+          }
+
+          setStatus("✅ Account created!");
+          setTimeout(() => (window.location.href = "/kids"), 1000);
+        } catch (err) {
+          if (err instanceof DOMException) return;
+          setStatus("❌ " + err.message);
+          setIsLoading(false);
+        }
+      } 
+      // 2. If 13 or above -> Continue to Username/Profile Flow
+      else {
+        setAgeGroup("adult");
+        setRayId(Math.random().toString(36).substring(2, 15));
+        setStep("checking");
+        setTimeout(() => setStep("username"), 2500);
+      }
     },
-    [form, emailValid, passwordStrength, captchaToken, turnstileError]
+    [form, emailValid, passwordStrength, captchaToken, turnstileError, API_BASE]
   );
 
   const selectSuggestion = useCallback((name) => {
@@ -215,7 +257,8 @@ const SignUp = () => {
           profilePicBase64 = await fileToBase64(form.profilePic);
         }
 
-        const isKid = ageGroup === "kid";
+        // Adults only reach here
+        const isKid = false; 
 
         const res = await fetch(`${API_BASE}/api/auth/register`, {
           method: "POST",
@@ -242,17 +285,15 @@ const SignUp = () => {
 
         setStatus("✅ Account created!");
 
-        const group = data.user?.age_group || ageGroup;
-        const redirectUrl = group === "kid" ? "/kids" : "/callback";
-
-        setTimeout(() => (window.location.href = redirectUrl), 1000);
+        // Adults redirect to callback/dashboard
+        setTimeout(() => (window.location.href = "/callback"), 1000);
       } catch (err) {
         if (err instanceof DOMException) return;
         setStatus("❌ " + err.message);
         setIsLoading(false);
       }
     },
-    [form, captchaToken, ageGroup, API_BASE]
+    [form, captchaToken, API_BASE]
   );
 
   const oauthLogin = useCallback(
@@ -574,10 +615,10 @@ const SignUp = () => {
 
               <button
                 type="submit"
-                disabled={!captchaToken && !turnstileError}
+                disabled={isLoading || (!captchaToken && !turnstileError)}
                 className={`${btnPrimary} disabled:opacity-50 disabled:cursor-not-allowed`}
               >
-                Next
+                {isLoading ? "Processing..." : "Next"}
               </button>
             </form>
           </div>
@@ -668,7 +709,6 @@ const SignUp = () => {
               </div>
             )}
 
-            {/* FIXED: Button lights up with glow + shimmer when username is available */}
             <button
               type="button"
               onClick={handleUsernameNext}
@@ -703,31 +743,12 @@ const SignUp = () => {
           <div className="animate-slide-up">
             {renderBack("username")}
 
-            {ageGroup === "kid" && (
-              <div className="mb-6 p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg flex items-center gap-3">
-                <Icons.KidShield />
-                <div>
-                  <h3 className="text-sm font-bold text-blue-400">
-                    Kids Account
-                  </h3>
-                  <p className="text-xs text-gray-400">
-                    Your account will have enhanced privacy protections for users
-                    under 13.
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {ageGroup !== "kid" && (
-              <>
-                <h3 className="text-xl font-bold mb-1 text-center">
-                  Profile Photo
-                </h3>
-                <p className="text-gray-400 text-center text-xs mb-6">
-                  Optional but recommended.
-                </p>
-              </>
-            )}
+            <h3 className="text-xl font-bold mb-1 text-center">
+              Profile Photo
+            </h3>
+            <p className="text-gray-400 text-center text-xs mb-6">
+              Optional but recommended.
+            </p>
 
             {status && (
               <div
@@ -792,8 +813,6 @@ const SignUp = () => {
               >
                 {isLoading ? (
                   <span className="animate-spin h-4 w-4 border-2 border-black border-t-transparent rounded-full"></span>
-                ) : ageGroup === "kid" ? (
-                  "Create Kids Account"
                 ) : (
                   "Complete Sign Up"
                 )}
