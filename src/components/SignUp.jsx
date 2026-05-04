@@ -104,6 +104,10 @@ const fileToBase64 = (file) =>
 const SignUp = () => {
   const API_BASE = "https://quick-production-b60d.up.railway.app";
 
+  // New state for OAuth
+  const [isOAuth, setIsOAuth] = useState(false);
+  const [oauthToken, setOauthToken] = useState(null);
+
   const [step, setStep] = useState("options");
   const [status, setStatus] = useState("");
   const [rayId, setRayId] = useState("");
@@ -147,6 +151,35 @@ const SignUp = () => {
   const btnSecondary =
     "w-full h-11 bg-[#262626] text-white text-sm font-semibold rounded-lg border border-white/10 hover:bg-[#333] transition-colors";
 
+  // Check for OAuth params on mount
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("token");
+    const source = params.get("source");
+
+    if (token && source === "oauth") {
+      setIsOAuth(true);
+      setOauthToken(token);
+      
+      // Clean URL
+      window.history.replaceState({}, document.title, "/signup");
+
+      // Fetch email
+      fetch(`${API_BASE}/api/user/access`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.email) {
+            setForm((prev) => ({ ...prev, email: data.email }));
+          }
+        })
+        .catch((err) => console.error("Failed to fetch user details", err));
+
+      setStep("credentials");
+    }
+  }, [API_BASE]);
+
   const handleChange = useCallback((e) => {
     const { name, value, files } = e.target;
     setForm((prev) => ({ ...prev, [name]: files ? files[0] : value }));
@@ -171,47 +204,67 @@ const SignUp = () => {
       if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
 
       if (isNaN(age) || age < 1) return setStatus("Invalid date.");
-      if (!emailValid) return setStatus("Invalid email.");
-      if (passwordStrength < 3) return setStatus("Password is too weak.");
 
-      if (!captchaToken && !turnstileError) {
-        return setStatus(
-          "Please complete the security check or disable blockers."
-        );
+      // 🔥 Skip validation for OAuth users
+      if (!isOAuth) {
+        if (!emailValid) return setStatus("Invalid email.");
+        if (passwordStrength < 3) return setStatus("Password is too weak.");
+        if (!captchaToken && !turnstileError) {
+          return setStatus("Please complete the security check or disable blockers.");
+        }
       }
 
-      // ✅ LOGIC: Age-Based Branching
-      
       // 1. If 12 years or below -> Create Account Immediately -> Redirect to /kids
       if (age <= 12) {
         setIsLoading(true);
         setStatus("Creating safe Kids Account...");
 
         try {
-          // Generate a random username for the kid account
           const generatedUsername = `user_${Math.floor(Math.random() * 1000000)}`;
 
-          const res = await fetch(`${API_BASE}/api/auth/register`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              username: generatedUsername,
-              email: form.email,
-              password: form.password,
-              dob: `${form.year}-${form.month.toString().padStart(2, "0")}-${form.day.toString().padStart(2, "0")}`,
-              captchaToken: captchaToken || "bypassed",
-              profile_url: null,
-              is_kids: true,
-            }),
-          });
+          let res, data;
 
-          const data = await res.json();
-
-          if (!res.ok) throw new Error(data.error || "Signup failed");
-
-          if (data.token) {
-            localStorage.setItem("mintza_token", data.token);
-            localStorage.setItem("mintza_user", JSON.stringify(data.user));
+          if (isOAuth) {
+            // 🔥 OAuth Kid: Update existing profile
+            res = await fetch(`${API_BASE}/api/user/profile`, {
+              method: "PUT",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${oauthToken}`,
+              },
+              body: JSON.stringify({
+                username: generatedUsername,
+                dob: `${form.year}-${form.month.toString().padStart(2, "0")}-${form.day.toString().padStart(2, "0")}`,
+                profile_url: null,
+                is_kids: true,
+              }),
+            });
+            data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Profile update failed");
+            // Keep existing token
+            
+          } else {
+            // 🔥 Manual Kid: Register new
+            res = await fetch(`${API_BASE}/api/auth/register`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                username: generatedUsername,
+                email: form.email,
+                password: form.password,
+                dob: `${form.year}-${form.month.toString().padStart(2, "0")}-${form.day.toString().padStart(2, "0")}`,
+                captchaToken: captchaToken || "bypassed",
+                profile_url: null,
+                is_kids: true,
+              }),
+            });
+            data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Signup failed");
+            
+            if (data.token) {
+              localStorage.setItem("mintza_token", data.token);
+              localStorage.setItem("mintza_user", JSON.stringify(data.user));
+            }
           }
 
           setStatus("✅ Account created!");
@@ -230,7 +283,7 @@ const SignUp = () => {
         setTimeout(() => setStep("username"), 2500);
       }
     },
-    [form, emailValid, passwordStrength, captchaToken, turnstileError, API_BASE]
+    [form, emailValid, passwordStrength, captchaToken, turnstileError, API_BASE, isOAuth, oauthToken]
   );
 
   const selectSuggestion = useCallback((name) => {
@@ -257,34 +310,51 @@ const SignUp = () => {
           profilePicBase64 = await fileToBase64(form.profilePic);
         }
 
-        // Adults only reach here
-        const isKid = false; 
+        let res, data;
 
-        const res = await fetch(`${API_BASE}/api/auth/register`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            username: form.username,
-            email: form.email,
-            password: form.password,
-            dob: `${form.year}-${form.month.toString().padStart(2, "0")}-${form.day.toString().padStart(2, "0")}`,
-            captchaToken: captchaToken || "bypassed",
-            profile_url: profilePicBase64,
-            is_kids: isKid,
-          }),
-        });
+        if (isOAuth) {
+          // 🔥 OAuth Adult: Update existing profile
+          res = await fetch(`${API_BASE}/api/user/profile`, {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${oauthToken}`,
+            },
+            body: JSON.stringify({
+              username: form.username,
+              dob: `${form.year}-${form.month.toString().padStart(2, "0")}-${form.day.toString().padStart(2, "0")}`,
+              profile_url: profilePicBase64,
+              is_kids: false,
+            }),
+          });
+          data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Profile update failed");
 
-        const data = await res.json();
+        } else {
+          // 🔥 Manual Adult: Register new
+          res = await fetch(`${API_BASE}/api/auth/register`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              username: form.username,
+              email: form.email,
+              password: form.password,
+              dob: `${form.year}-${form.month.toString().padStart(2, "0")}-${form.day.toString().padStart(2, "0")}`,
+              captchaToken: captchaToken || "bypassed",
+              profile_url: profilePicBase64,
+              is_kids: false,
+            }),
+          });
+          data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Signup failed");
 
-        if (!res.ok) throw new Error(data.error || "Signup failed");
-
-        if (data.token) {
-          localStorage.setItem("mintza_token", data.token);
-          localStorage.setItem("mintza_user", JSON.stringify(data.user));
+          if (data.token) {
+            localStorage.setItem("mintza_token", data.token);
+            localStorage.setItem("mintza_user", JSON.stringify(data.user));
+          }
         }
 
         setStatus("✅ Account created!");
-
         // Adults redirect to callback/dashboard
         setTimeout(() => (window.location.href = "/callback"), 1000);
       } catch (err) {
@@ -293,7 +363,7 @@ const SignUp = () => {
         setIsLoading(false);
       }
     },
-    [form, captchaToken, API_BASE]
+    [form, captchaToken, API_BASE, isOAuth, oauthToken]
   );
 
   const oauthLogin = useCallback(
@@ -348,10 +418,18 @@ const SignUp = () => {
       try {
         const params = new URLSearchParams({
           username: form.username,
-          email: form.email,
         }).toString();
+        
+        if (!isOAuth) params.append("email", form.email);
+
+        const headers = {};
+        if (isOAuth && oauthToken) {
+            headers["Authorization"] = `Bearer ${oauthToken}`;
+        }
+
         const res = await fetch(`${API_BASE}/api/check-username?${params}`, {
-          signal: controller.signal,
+            signal: controller.signal,
+            headers
         });
         const data = await res.json();
 
@@ -382,19 +460,22 @@ const SignUp = () => {
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [form.username, form.email, step, usernameStatus, API_BASE]);
+  }, [form.username, form.email, step, usernameStatus, API_BASE, isOAuth, oauthToken]);
 
-  const renderBack = (targetStep) => (
-    <button
-      onClick={() => {
-        setStep(targetStep);
-        setStatus("");
-      }}
-      className="text-xs text-gray-500 mb-6 hover:text-white transition-colors flex items-center gap-1"
-    >
-      ← Back
-    </button>
-  );
+  const renderBack = (targetStep) => {
+    if (isOAuth && step === "credentials") return null;
+    return (
+      <button
+        onClick={() => {
+          setStep(targetStep);
+          setStatus("");
+        }}
+        className="text-xs text-gray-500 mb-6 hover:text-white transition-colors flex items-center gap-1"
+      >
+        ← Back
+      </button>
+    );
+  };
 
   const isUsernameReady = usernameStatus === "available";
 
@@ -478,7 +559,18 @@ const SignUp = () => {
         {step === "credentials" && (
           <div className="animate-slide-up">
             {renderBack("options")}
-            <h2 className="text-xl font-bold mb-6">Create Account</h2>
+            
+            {isOAuth ? (
+               <>
+                <h2 className="text-xl font-bold mb-2">Complete Profile</h2>
+                <div className="mb-6 flex items-center gap-2 text-sm text-gray-400">
+                    <span className="w-2 h-2 rounded-full bg-green-500"></span>
+                    Signed in as <span className="text-white font-medium">{form.email}</span>
+                </div>
+               </>
+            ) : (
+                <h2 className="text-xl font-bold mb-6">Create Account</h2>
+            )}
 
             {status && (
               <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-xs text-red-400">
@@ -487,44 +579,49 @@ const SignUp = () => {
             )}
 
             <form onSubmit={handleCredentialsSubmit} className="space-y-4">
-              <input
-                name="email"
-                type="email"
-                placeholder="Email"
-                value={form.email}
-                onChange={handleChange}
-                className={baseInputClass}
-                autoComplete="email"
-              />
+              {/* 🔥 Hide email/password if OAuth */}
+              {!isOAuth && (
+                  <>
+                    <input
+                    name="email"
+                    type="email"
+                    placeholder="Email"
+                    value={form.email}
+                    onChange={handleChange}
+                    className={baseInputClass}
+                    autoComplete="email"
+                    />
 
-              <div className="relative">
-                <input
-                  name="password"
-                  type="password"
-                  placeholder="Password"
-                  value={form.password}
-                  onChange={handleChange}
-                  className={baseInputClass}
-                  autoComplete="new-password"
-                />
-                {form.password && (
-                  <div className="absolute -bottom-3 left-0 w-full flex gap-1">
-                    {[1, 2, 3, 4].map((i) => (
-                      <div
-                        key={i}
-                        className={`h-0.5 flex-1 rounded-full transition-colors ${
-                          passwordStrength >= i
-                            ? passwordStrength > 3
-                              ? "bg-green-500"
-                              : "bg-[#facc15]"
-                            : "bg-white/10"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-              <div className="h-2"></div>
+                    <div className="relative">
+                    <input
+                        name="password"
+                        type="password"
+                        placeholder="Password"
+                        value={form.password}
+                        onChange={handleChange}
+                        className={baseInputClass}
+                        autoComplete="new-password"
+                    />
+                    {form.password && (
+                        <div className="absolute -bottom-3 left-0 w-full flex gap-1">
+                        {[1, 2, 3, 4].map((i) => (
+                            <div
+                            key={i}
+                            className={`h-0.5 flex-1 rounded-full transition-colors ${
+                                passwordStrength >= i
+                                ? passwordStrength > 3
+                                    ? "bg-green-500"
+                                    : "bg-[#facc15]"
+                                : "bg-white/10"
+                            }`}
+                            />
+                        ))}
+                        </div>
+                    )}
+                    </div>
+                    <div className="h-2"></div>
+                  </>
+              )}
 
               <div>
                 <label className="block text-xs text-gray-400 mb-2 ml-1 font-medium">
@@ -600,25 +697,30 @@ const SignUp = () => {
                 </div>
               </div>
 
-              <div className="pt-6 flex justify-center">
-                <SafeTurnstile
-                  onSuccess={setCaptchaToken}
-                  onExpire={() => setCaptchaToken(null)}
-                  onError={() => setTurnstileError(true)}
-                />
-              </div>
-              {turnstileError && (
-                <p className="text-center text-xs text-gray-600">
-                  Security check unavailable — continuing anyway
-                </p>
+              {/* Only show Captcha for Manual Signup */}
+              {!isOAuth && (
+                <>
+                    <div className="pt-6 flex justify-center">
+                        <SafeTurnstile
+                        onSuccess={setCaptchaToken}
+                        onExpire={() => setCaptchaToken(null)}
+                        onError={() => setTurnstileError(true)}
+                        />
+                    </div>
+                    {turnstileError && (
+                        <p className="text-center text-xs text-gray-600">
+                        Security check unavailable — continuing anyway
+                        </p>
+                    )}
+                </>
               )}
 
               <button
                 type="submit"
-                disabled={isLoading || (!captchaToken && !turnstileError)}
+                disabled={isLoading || (!isOAuth && !captchaToken && !turnstileError)}
                 className={`${btnPrimary} disabled:opacity-50 disabled:cursor-not-allowed`}
               >
-                {isLoading ? "Processing..." : "Next"}
+                {isLoading ? "Processing..." : (isOAuth ? "Continue" : "Next")}
               </button>
             </form>
           </div>
@@ -680,7 +782,7 @@ const SignUp = () => {
               </div>
             </div>
 
-            {emailStatus === "taken" && !isCheckingAvailability && (
+            {!isOAuth && emailStatus === "taken" && !isCheckingAvailability && (
               <div className="mb-3 p-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs">
                 This email is already registered.
               </div>
@@ -742,7 +844,7 @@ const SignUp = () => {
         {step === "profile" && (
           <div className="animate-slide-up">
             {renderBack("username")}
-
+            
             <h3 className="text-xl font-bold mb-1 text-center">
               Profile Photo
             </h3>
@@ -813,6 +915,8 @@ const SignUp = () => {
               >
                 {isLoading ? (
                   <span className="animate-spin h-4 w-4 border-2 border-black border-t-transparent rounded-full"></span>
+                ) : isOAuth ? (
+                    "Complete Setup"
                 ) : (
                   "Complete Sign Up"
                 )}
