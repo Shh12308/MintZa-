@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import { Crown } from "lucide-react";
-
-const API_BASE =
-  process.env.REACT_APP_API_BASE || "https://your-backend-url.com";
+import { BACKEND } from "../utils/api";
 
 // 🎁 TikTok LIVE-style Gifts ONLY
 const giftsData = [
@@ -69,7 +67,7 @@ export default function ShopPage() {
     try {
       const token = getToken();
 
-      const res = await fetch(`${API_BASE}/wallet/balance`, {
+      const res = await fetch(`${BACKEND}/wallet/balance`, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
@@ -88,7 +86,7 @@ export default function ShopPage() {
     try {
       const token = getToken();
 
-      const res = await fetch(`${API_BASE}/send-gift`, {
+      const res = await fetch(`${BACKEND}/send-gift`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
