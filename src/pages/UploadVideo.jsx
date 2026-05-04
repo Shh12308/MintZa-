@@ -3,11 +3,9 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import UploadProgress  from "../components/UploadProgress";
 import { Upload, X, ArrowLeft, Image as ImageIcon, Loader2, CheckCircle, AlertCircle } from "lucide-react";
+import { BACKEND } from "../utils/api";
 
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
-
-const getAuthHeaders = () => {
-  const token = localStorage.getItem("token");
+const token = localStorage.getItem("mintza_token"); // ✅ FIXED
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
@@ -71,7 +69,7 @@ export default function VideoUploadPage() {
     formData.append("ageRestriction", "none");
 
     try {
-      await axios.post(`${BACKEND_URL}/api/videos`, formData, {
+      await axios.post(`${BACKEND}/api/videos`, formData, {
         headers: {
           ...getAuthHeaders(),
           "Content-Type": "multipart/form-data",
