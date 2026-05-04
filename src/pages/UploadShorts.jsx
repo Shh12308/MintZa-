@@ -4,53 +4,34 @@ import axios from "axios";
 import { createFFmpeg, fetchFile } from "@ffmpeg/ffmpeg";
 import UploadProgress from "../components/UploadProgress";
 import {
-  Upload,
-  Play,
-  Pause,
-  SkipBack,
-  SkipForward,
-  Scissors,
-  Music,
-  Type,
-  Palette,
-  Download,
-  Save,
-  Settings,
-  X,
-  Plus,
-  Trash2,
-  Film,
-  Layers,
-  Clock,
-  Eye,
-  EyeOff,
-  RefreshCw,
-  Filter,
-  Wand2,
-  Video,
-  Mic,
-  Image,
-  FileText,
-  Sun,
-  Moon,
-  Sparkles,
-  Check,
-  AlertCircle,
-  Info,
-  Camera,
-  CameraOff,
-  Timer,
-  RotateCcw,
-  ChevronLeft,
-  ChevronRight
+  Upload, Play, Pause, SkipBack, SkipForward, Scissors,
+  Music, Type, Palette, Download, Save, Settings, X, Plus,
+  Trash2, Film, Layers, Clock, Eye, EyeOff, RefreshCw, Filter,
+  Wand2, Video, Mic, Image, FileText, Sun, Moon, Sparkles,
+  Check, AlertCircle, Info, Camera, CameraOff, Timer, RotateCcw,
+  ChevronLeft, ChevronRight
 } from "lucide-react";
 import { BACKEND } from "../utils/api";
 
 /* ================= FFmpeg Setup ================= */
-const ffmpeg = createFFmpeg({ log: true });
+// FIXED: Explicitly defined core paths to prevent 'MODULE_NOT_FOUND' errors 
+// often caused by CDN resolution failures or strict browser CORS policies.
+const ffmpeg = createFFmpeg({
+  log: true,
+  corePath: 'https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js',
+  wasmPath: 'https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.wasm',
+  workerPath: 'https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.worker.js',
+});
 
 async function loadFFmpeg() {
-  if (!ffmpeg.isLoaded()) await ffmpeg.load();
+  if (!ffmpeg.isLoaded()) {
+    try {
+      await ffmpeg.load();
+    } catch (error) {
+      console.error("Failed to load FFmpeg core:", error);
+      throw new Error("Could not load video processing engine. Please check your internet connection.");
+    }
+  }
 }
 
 /* ================= FILTER PRESETS ================= */
@@ -111,16 +92,16 @@ export default function UploadShorts() {
     bitrate: 5000
   });
 
-  const [uploading, setUploading] = useState(false); // Controlled by UploadProgress now
+  const [uploading, setUploading] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [isSuccess, setIsSuccess] = useState(false);
 
   const isBlueTheme = document.documentElement.getAttribute('data-theme') === 'blue';
 
    const getAuthHeaders = () => {
-  const token = localStorage.getItem("mintza_token"); // ✅ FIXED
-  return token ? { Authorization: `Bearer ${token}` } : {};
-};
+    const token = localStorage.getItem("mintza_token");
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  };
 
   const addNotification = useCallback((message, type = "info") => {
     const id = Date.now();
@@ -156,8 +137,12 @@ export default function UploadShorts() {
   };
 
   const stopCamera = () => {
+    // FIXED: Added defensive check to prevent 'ot.getTracks is not a function' error
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
+      // Ensure the object is actually a MediaStream before calling getTracks
+      if (typeof streamRef.current.getTracks === 'function') {
+        streamRef.current.getTracks().forEach(track => track.stop());
+      }
       setCameraStream(null);
       if (videoRef.current) videoRef.current.srcObject = null;
     }
@@ -175,7 +160,15 @@ export default function UploadShorts() {
   const startRecording = async () => {
     if (!streamRef.current) return;
     const chunks = [];
-    const mediaRecorder = new MediaRecorder(streamRef.current, { mimeType: 'video/webm;codecs=vp9' });
+    
+    // Prefer H.264 if available for better compatibility, else VP9
+    let mimeType = 'video/webm;codecs=vp9';
+    if (MediaRecorder.isTypeSupported('video/webm;codecs=h264')) {
+        mimeType = 'video/webm;codecs=h264';
+    }
+
+    const mediaRecorder = new MediaRecorder(streamRef.current, { mimeType });
+    
     mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
     mediaRecorder.onstop = () => {
       const blob = new Blob(chunks, { type: "video/webm" });
@@ -184,7 +177,12 @@ export default function UploadShorts() {
       setPreviewUrl(url);
       setCameraStream(null); 
       setRecordingDuration(0);
-      if(videoRef.current) setTrimEnd(videoRef.current.duration || recordingDuration);
+      // safely get duration
+      if(videoRef.current) {
+          videoRef.current.onloadedmetadata = () => {
+              setTrimEnd(videoRef.current.duration);
+          };
+      }
     };
     mediaRecorderRef.current = mediaRecorder;
     mediaRecorder.start();
@@ -287,41 +285,55 @@ export default function UploadShorts() {
     startCamera();
   };
 
-  // ================= UPDATED EXPORT LOGIC (Connects to Backend) =================
+  // ================= UPDATED EXPORT LOGIC =================
   const exportVideo = async () => {
     if (!file) return addNotification("No video to export", "error");
     if (!title.trim()) return addNotification("Please enter a title before exporting", "error");
 
-    setUploading(true); // Show UploadProgress
+    setUploading(true);
 
     try {
       // 1. Client Side FFmpeg Processing
-      addNotification("Applying FFmpeg processing...", "info");
+      addNotification("Loading video processing engine...", "info");
       await loadFFmpeg();
+      
       ffmpeg.FS("writeFile", "input.mp4", await fetchFile(file));
 
       const command = ["-i", "input.mp4"];
       const filterStr = generateFFmpegFilterString(filters);
-      if (filterStr) command.push("-vf", filterStr);
       
-      if (exportSettings.resolution === "1080p") command.push("-vf", "scale=1920:1080");
-      else if (exportSettings.resolution === "720p") command.push("-vf", "scale=1280:720");
+      // FIXED: Handle Resolution Scaling inside the same -vf flag to prevent conflicts
+      let scaleFilter = "";
+      if (exportSettings.resolution === "1080p") scaleFilter = "scale=1920:1080";
+      else if (exportSettings.resolution === "720p") scaleFilter = "scale=1280:720";
+      else if (exportSettings.resolution === "4K") scaleFilter = "scale=3840:2160";
+
+      // Merge filter string and scale filter with a comma
+      if (filterStr || scaleFilter) {
+        const combinedFilters = [filterStr, scaleFilter].filter(Boolean).join(",");
+        command.push("-vf", combinedFilters);
+      }
       
       command.push("-b:v", `${exportSettings.bitrate}k`, "-r", exportSettings.fps.toString());
+      // Use preset based on quality selection to speed up encoding
+      const preset = exportSettings.quality === "high" ? "slow" : exportSettings.quality === "medium" ? "medium" : "veryfast";
+      command.push("-preset", preset);
+      
       const outputName = `output.${exportSettings.format}`;
       command.push(outputName);
 
       await ffmpeg.run(...command);
+      
       const data = ffmpeg.FS("readFile", outputName);
       const finalBlob = new Blob([data.buffer], { type: `video/${exportSettings.format}` });
 
-      // 2. Upload to Backend (Triggers 4-Step Pipeline)
+      // 2. Upload to Backend
       const formData = new FormData();
       formData.append("video", finalBlob, `studio-export-${Date.now()}.${exportSettings.format}`);
       formData.append("title", title.trim());
       formData.append("description", description.trim());
       formData.append("category", category);
-      formData.append("isShort", "true"); // Upload as Short
+      formData.append("isShort", "true");
       formData.append("isPublic", "true");
       formData.append("ageRestriction", "none");
 
@@ -337,9 +349,11 @@ export default function UploadShorts() {
       
     } catch (error) {
       console.error("Error exporting video:", error);
-      addNotification("Failed to export video: " + (error.response?.data?.error || error.message), "error");
+      // Improved error reporting
+      const msg = error.message || "Unknown error";
+      addNotification("Failed to export video: " + msg, "error");
     } finally {
-      setUploading(false); // Hide UploadProgress
+      setUploading(false);
     }
   };
 
@@ -348,7 +362,6 @@ export default function UploadShorts() {
     if (currentFilters.brightness !== 1) parts.push(`brightness=${currentFilters.brightness}`);
     if (currentFilters.contrast !== 1) parts.push(`contrast=${currentFilters.contrast}`);
     if (currentFilters.saturation !== 1) parts.push(`saturation=${currentFilters.saturation}`);
-    if (currentFilters.hue !== 0) parts.push(`hue=${currentFilters.hue}`);
     if (currentFilters.blur > 0) parts.push(`gblur=sigma=${currentFilters.blur}`);
     if (currentFilters.vintage > 0) parts.push(`colorchannelmixer=.393:.769:.189:.349:.686:.168:.272:.534:.131`);
     if (currentFilters.blackwhite > 0) parts.push(`format=gray`); 
@@ -358,6 +371,7 @@ export default function UploadShorts() {
   };
 
   const formatTime = (seconds) => {
+    if (!seconds) return "00:00";
     const mins = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
