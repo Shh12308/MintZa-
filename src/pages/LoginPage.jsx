@@ -266,7 +266,7 @@ export default function LoginPage() {
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px' }}>
               <Turnstile
                 ref={turnstileRef}
-                siteKey="0x4AAAAAACxvfQw84rEK9JtR"
+                siteKey="0x4AAAAAAC8mcwppYVkNORuA"
                 onSuccess={(token) => setCaptchaToken(token)}
                 onExpire={() => setCaptchaToken(null)}
                 onError={() => {
