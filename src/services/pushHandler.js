@@ -1,7 +1,3 @@
-// ==========================================
-// pushHandler.js — Platform-aware push notifications
-// ==========================================
-
 import { Capacitor } from '@capacitor/core';
 
 const isNative = Capacitor.isNativePlatform();
@@ -17,7 +13,6 @@ const handleIncomingCall = (data) => {
   const { channel, caller } = data;
   console.log("Incoming call:", data);
 
-  // Try CallKit on iOS (load dynamically)
   if (isNative && Capacitor.platform === 'ios') {
     try {
       const CallKit = require('capacitor-callkit');
@@ -32,7 +27,6 @@ const handleIncomingCall = (data) => {
     }
   }
 
-  // Navigate in-app
   navigateToCall?.({ channel, caller });
 };
 
