@@ -7,11 +7,11 @@ function authHeaders() {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+// ==================== MUSIC ====================
+
 export async function getTracks() {
   const res = await fetch(`${BACKEND}/api/music/tracks`, {
-    headers: {
-      ...authHeaders(),
-    },
+    headers: authHeaders(),
   });
 
   if (!res.ok) throw new Error("Failed to fetch tracks");
@@ -21,6 +21,8 @@ export async function getTracks() {
 export function getStreamUrl(id) {
   return `${BACKEND}/api/music/stream/${id}`;
 }
+
+// ==================== AGORA ====================
 
 export async function getAgoraToken(channelName, uid) {
   const res = await fetch(`${BACKEND}/api/agora/token`, {
@@ -32,26 +34,26 @@ export async function getAgoraToken(channelName, uid) {
     body: JSON.stringify({ channelName, uid }),
   });
 
+  if (!res.ok) throw new Error("Failed to fetch Agora token");
   return res.json();
 }
 
-// Upload media with optional progress callback
+// ==================== MEDIA ====================
+
 export async function uploadMedia(formData, onProgress) {
-  const url = `${BACKEND}/api/media/upload`;
   return fetchWithProgress(
-    url,
+    `${BACKEND}/api/media/upload`,
     {
       method: "POST",
-      headers: {
-        ...authHeaders(), // don't add Content-Type for FormData
-      },
+      headers: authHeaders(), // Don't set Content-Type for FormData
       body: formData,
     },
     onProgress
   );
 }
 
-// Send a message
+// ==================== MESSAGES ====================
+
 export async function sendMessage(body) {
   const res = await fetch(`${BACKEND}/api/messages/send`, {
     method: "POST",
@@ -61,24 +63,31 @@ export async function sendMessage(body) {
     },
     body: JSON.stringify(body),
   });
+
+  if (!res.ok) throw new Error("Failed to send message");
   return res.json();
 }
 
-// Fetch GIFs from Tenor
-export async function fetchTenorGifs(q, limit = 20, key) {
-  const apiKey = key || import.meta.env.VITE_TENOR_KEY;
+// ==================== TENOR GIFS ====================
+
+export async function fetchTenorGifs(searchTerm, limit = 20) {
+  const apiKey = import.meta.env.VITE_TENOR_KEY;
   if (!apiKey) return { results: [] };
 
-  const res = await fetch(
-    `https://g.tenor.com/v1/search?q=${encodeURIComponent(q)}&key=${apiKey}&limit=${limit}`
-  );
+  const url = searchTerm
+    ? `https://tenor.googleapis.com/v2/search?q=${encodeURIComponent(searchTerm)}&key=${apiKey}&limit=${limit}`
+    : `https://tenor.googleapis.com/v2/featured?key=${apiKey}&limit=${limit}`;
+
+  const res = await fetch(url);
   return res.json();
 }
 
-// Internal helper for uploads with progress
+// ==================== INTERNAL HELPERS ====================
+
 async function fetchWithProgress(url, opts = {}, onProgress) {
   if (!onProgress) {
     const res = await fetch(url, opts);
+    if (!res.ok) throw new Error(`Request failed: ${res.status}`);
     return res.json();
   }
 
@@ -87,20 +96,20 @@ async function fetchWithProgress(url, opts = {}, onProgress) {
     xhr.open(opts.method || "GET", url);
 
     const headers = opts.headers || {};
-    Object.keys(headers).forEach((k) => xhr.setRequestHeader(k, headers[k]));
+    Object.entries(headers).forEach(([key, value]) => {
+      xhr.setRequestHeader(key, value);
+    });
 
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) {
-        const pct = Math.round((e.loaded / e.total) * 100);
-        onProgress(pct, e.loaded, e.total);
+        onProgress(Math.round((e.loaded / e.total) * 100), e.loaded, e.total);
       }
     };
 
     xhr.onload = () => {
       try {
-        const json = JSON.parse(xhr.responseText || "{}");
-        resolve(json);
-      } catch (err) {
+        resolve(JSON.parse(xhr.responseText || "{}"));
+      } catch {
         resolve({
           ok: xhr.status >= 200 && xhr.status < 300,
           status: xhr.status,
