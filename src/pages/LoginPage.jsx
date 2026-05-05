@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Turnstile } from "@marsidev/react-turnstile";
 
 const API_BASE = "https://api.mintza.xyz";
 const STORAGE_KEY = "MintZaSaveUser";
@@ -116,10 +115,6 @@ export default function LoginPage() {
   const handleLogin = async (e) => {
     e.preventDefault();
 
-    if (!captchaToken) {
-      setStatus("⚠️ Please verify you are human");
-      return;
-    }
 
     const identifier = e.target.identifier.value.trim();
     const password = e.target.password.value;
@@ -261,20 +256,6 @@ export default function LoginPage() {
               <a href="/forgot-password" style={{ color: '#facc15', fontSize: '13px', textDecoration: 'none' }}>
                 Forgot password?
               </a>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px' }}>
-              <Turnstile
-                ref={turnstileRef}
-                siteKey="0x4AAAAAAC8mcwppYVkNORuA"
-                onSuccess={(token) => setCaptchaToken(token)}
-                onExpire={() => setCaptchaToken(null)}
-                onError={() => {
-                  setCaptchaToken(null);
-                  setStatus("⚠️ Security check error. Refresh the page.");
-                }}
-                options={{ theme: "dark" }}
-              />
             </div>
 
             <button 
