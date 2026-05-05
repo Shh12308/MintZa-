@@ -1,11 +1,12 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { io } from "socket.io-client";
 import {
   X, Phone, Video, Square, Send, Mic, Camera, Smile, Image as ImageIcon,
   Info, VideoOff, MicOff, MessageSquare, Film, Check, CheckCheck,
   UserPlus, LogOut, Ban, Trash2, BarChart2, Plus, CircleDot, Users,
   Search, CornerUpLeft, Share, Pin, Edit2, Reply, MoreVertical,
-  ChevronLeft, CheckCircle2, Camera as ScreenshotIcon, AlertTriangle
+  ChevronLeft, CheckCircle2, Camera as ScreenshotIcon, AlertTriangle,
+  Play, Pause
 } from "lucide-react";
 
 import CallModal from "./CallModal";
@@ -14,7 +15,7 @@ import GifPicker from "./GifPicker";
 import { BACKEND } from "../utils/api";
 
 // ==========================================
-// SUB-COMPONENTS (unchanged — keep as-is)
+// SUB-COMPONENTS
 // ==========================================
 
 const EliteAlertBanner = ({ alert, onDismiss }) => {
@@ -74,6 +75,149 @@ const TypingIndicator = () => (
     </div>
   </div>
 );
+
+// ==========================================
+// NEW: VoiceMessagePlayer Component
+// ==========================================
+const VoiceMessagePlayer = ({ src, fromSelf }) => {
+  const audioRef = useRef(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [waveform, setWaveform] = useState([]);
+  const [isLoadingWave, setIsLoadingWave] = useState(true);
+
+  // Generate waveform from audio data
+  useEffect(() => {
+    let cancelled = false;
+    const generateWaveform = async () => {
+      try {
+        const response = await fetch(src);
+        const arrayBuffer = await response.arrayBuffer();
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+        if (cancelled) return;
+        const channelData = audioBuffer.getChannelData(0);
+        const numBars = 38;
+        const blockSize = Math.floor(channelData.length / numBars);
+        const bars = [];
+        for (let i = 0; i < numBars; i++) {
+          let sum = 0;
+          for (let j = 0; j < blockSize; j++) {
+            sum += Math.abs(channelData[i * blockSize + j]);
+          }
+          bars.push(sum / blockSize);
+        }
+        const max = Math.max(...bars);
+        setWaveform(bars.map(b => Math.max(0.12, b / max)));
+      } catch (e) {
+        // CORS or decode error → simulated waveform
+        if (!cancelled) {
+          setWaveform(Array.from({ length: 38 }, () => Math.random() * 0.65 + 0.2));
+        }
+      } finally {
+        if (!cancelled) setIsLoadingWave(false);
+      }
+    };
+    if (src) generateWaveform();
+    return () => { cancelled = true; };
+  }, [src]);
+
+  const togglePlay = useCallback(() => {
+    if (!audioRef.current) return;
+    if (isPlaying) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+    } else {
+      audioRef.current.play().catch(() => {});
+      setIsPlaying(true);
+    }
+  }, [isPlaying]);
+
+  const handleTimeUpdate = useCallback(() => {
+    if (audioRef.current) setCurrentTime(audioRef.current.currentTime);
+  }, []);
+
+  const handleLoadedMetadata = useCallback(() => {
+    if (audioRef.current && audioRef.current.duration && isFinite(audioRef.current.duration)) {
+      setDuration(audioRef.current.duration);
+    }
+  }, []);
+
+  const handleEnded = useCallback(() => {
+    setIsPlaying(false);
+    setCurrentTime(0);
+  }, []);
+
+  const handleWaveformClick = useCallback((index) => {
+    if (audioRef.current && duration > 0) {
+      const seekTime = (index / waveform.length) * duration;
+      audioRef.current.currentTime = seekTime;
+      setCurrentTime(seekTime);
+      if (!isPlaying) {
+        audioRef.current.play().catch(() => {});
+        setIsPlaying(true);
+      }
+    }
+  }, [duration, waveform.length, isPlaying]);
+
+  const formatTime = (seconds) => {
+    if (!seconds || !isFinite(seconds)) return "0:00";
+    const m = Math.floor(seconds / 60);
+    const s = Math.floor(seconds % 60);
+    return `${m}:${s.toString().padStart(2, '0')}`;
+  };
+
+  const progress = duration > 0 ? currentTime / duration : 0;
+  const playedBars = Math.floor(progress * waveform.length);
+
+  return (
+    <div className="flex items-center gap-3 min-w-[200px] max-w-[280px]">
+      <audio
+        ref={audioRef}
+        src={src}
+        onTimeUpdate={handleTimeUpdate}
+        onLoadedMetadata={handleLoadedMetadata}
+        onEnded={handleEnded}
+        preload="metadata"
+      />
+      <button
+        onClick={togglePlay}
+        className="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center shrink-0 transition active:scale-90"
+      >
+        {isPlaying ? <Pause size={16} className="text-white" fill="white" /> : <Play size={16} className="text-white ml-0.5" fill="white" />}
+      </button>
+      <div className="flex items-center gap-[2px] flex-1 h-9 cursor-pointer" onClick={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const ratio = x / rect.width;
+        const barIndex = Math.floor(ratio * waveform.length);
+        handleWaveformClick(barIndex);
+      }}>
+        {isLoadingWave ? (
+          Array.from({ length: 38 }).map((_, i) => (
+            <div key={i} className="w-[3px] rounded-full bg-white/20 animate-pulse" style={{ height: '35%' }} />
+          ))
+        ) : (
+          waveform.map((height, i) => (
+            <div
+              key={i}
+              className={`w-[3px] rounded-full transition-colors duration-150 ${
+                i < playedBars
+                  ? (fromSelf ? 'bg-white' : 'bg-blue-400')
+                  : (fromSelf ? 'bg-white/40' : 'bg-white/25')
+              }`}
+              style={{ height: `${Math.max(12, height * 100)}%` }}
+            />
+          ))
+        )}
+      </div>
+      <span className="text-[11px] text-white/60 shrink-0 min-w-[32px] text-right tabular-nums">
+        {isPlaying ? formatTime(currentTime) : formatTime(duration)}
+      </span>
+    </div>
+  );
+};
 
 const PollCreator = ({ onSend, onClose }) => {
   const [question, setQuestion] = useState("");
@@ -225,22 +369,29 @@ const ChatSettingsModal = ({ chat, onClose }) => {
 // MAIN CHAT MODULE
 // ==========================================
 
+const MAX_RECORDING_MS = 5 * 60 * 1000; // 5 minutes max
+
 const ChatModule = ({ 
   chatId: propChatId, 
-  chatName: propChatName,     // FIXED: accept from Messages.jsx
-  chatAvatar: propChatAvatar, // FIXED: accept from Messages.jsx
-  chatType: propChatType,     // FIXED: accept from Messages.jsx
-  onBack                     // FIXED: was onClose, now matches Messages.jsx
+  chatName: propChatName,
+  chatAvatar: propChatAvatar,
+  chatType: propChatType,
+  onBack
 }) => {
   const messagesEndRef = useRef(null);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const mediaRecorderRef = useRef(null);
   const audioRecorderRef = useRef(null);
+  const audioChunksRef = useRef([]);          // NEW: store chunks separately
+  const audioStreamRef = useRef(null);         // NEW: keep stream ref for cleanup
   const camTimerRef = useRef(null);
   const longPressTimerRef = useRef(null);
   const messageRefs = useRef({});
   const socketRef = useRef(null);
+  const audioRecordingStartRef = useRef(null);  // NEW
+  const audioRecordingIntervalRef = useRef(null); // NEW
+  const autoStopTimeoutRef = useRef(null);       // NEW
 
   const [contextMenu, setContextMenu] = useState({ visible: false, messageId: null, x: 0, y: 0 });
   const [replyingTo, setReplyingTo] = useState(null);
@@ -267,6 +418,7 @@ const ChatModule = ({
   const [isRecordingVideo, setIsRecordingVideo] = useState(false);
   const [recordingDuration, setRecordingDuration] = useState(0);
   const [isRecordingAudio, setIsRecordingAudio] = useState(false);
+  const [audioRecordingDuration, setAudioRecordingDuration] = useState(0); // NEW
 
   const [chatRestrictions, setChatRestrictions] = useState({
     canSendMedia: true,
@@ -276,7 +428,6 @@ const ChatModule = ({
   });
   const [isAgeRestricted, setIsAgeRestricted] = useState(false);
 
-  // Chat object built from props (FIXED: no longer depends on fetch)
   const chat = {
     id: propChatId,
     name: propChatName || "Chat",
@@ -291,7 +442,6 @@ const ChatModule = ({
       const token = localStorage.getItem('authToken');
       if (!token) return;
       try {
-        // FIXED: Use correct endpoint
         const res = await fetch(`${BACKEND}/api/users/me`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
@@ -301,7 +451,6 @@ const ChatModule = ({
           if (data.user?.status === 'banned') {
             setChatRestrictions(prev => ({ ...prev, isBanned: true, suspendedUntil: "Permanent" }));
           }
-          // Age check
           if (data.user?.dob) {
             const age = getAge(data.user.dob);
             if (age < 18) setIsAgeRestricted(true);
@@ -312,7 +461,6 @@ const ChatModule = ({
     fetchUser();
   }, []);
 
-  // Helper
   const getAge = (dob) => {
     if (!dob) return 99;
     const birthDate = new Date(dob);
@@ -324,36 +472,28 @@ const ChatModule = ({
   useEffect(() => {
     const token = localStorage.getItem('authToken');
     if (!token || !currentUser) return;
-
     const socket = io(BACKEND, { auth: { token }, transports: ['websocket'] });
     socketRef.current = socket;
-
     socket.on('connect', () => {
       if (propChatId) socket.emit('join-chat', propChatId);
       if (currentUser.id) socket.emit('join-room', `user-${currentUser.id}`);
     });
-
     socket.on('privacy_alert', (alertData) => {
       setEliteAlert(alertData);
       setTimeout(() => setEliteAlert(null), 5000);
     });
-
     socket.on('new-message', (msg) => {
       setMessages(prev => [...prev, { ...msg, fromSelf: msg.sender_id === currentUser.id }]);
     });
-
     return () => { socket.disconnect(); };
   }, [currentUser, propChatId]);
 
-  // 3. Fetch Messages & Restrictions (FIXED: removed `chat` from deps to prevent infinite loop)
+  // 3. Fetch Messages & Restrictions
   useEffect(() => {
     if (!propChatId || !currentUser) return;
-
     const fetchChatData = async () => {
       try {
         const token = localStorage.getItem('authToken');
-
-        // Messages
         const msgRes = await fetch(`${BACKEND}/api/chats/${propChatId}/messages`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
@@ -367,8 +507,6 @@ const ChatModule = ({
           }));
           setMessages(formatted);
         }
-
-        // Restrictions
         try {
           const res = await fetch(`${BACKEND}/api/chats/${propChatId}/restrictions`, {
             headers: { 'Authorization': `Bearer ${token}` }
@@ -379,8 +517,7 @@ const ChatModule = ({
               setChatRestrictions(prev => ({ ...prev, suspendedUntil: data.suspendedUntil, warningCount: data.warningCount || 0 }));
             }
           }
-        } catch (e) { /* endpoint might not exist yet */ }
-
+        } catch (e) { }
       } catch (err) {
         console.error("Failed to fetch chat data", err);
       } finally {
@@ -388,7 +525,7 @@ const ChatModule = ({
       }
     };
     fetchChatData();
-  }, [propChatId, currentUser]); // FIXED: removed `chat` from deps
+  }, [propChatId, currentUser]);
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
@@ -398,18 +535,33 @@ const ChatModule = ({
     return () => clearInterval(interval);
   }, [isRecordingVideo]);
 
+  // NEW: Cleanup audio recording on unmount
+  useEffect(() => {
+    return () => {
+      if (audioRecordingIntervalRef.current) clearInterval(audioRecordingIntervalRef.current);
+      if (autoStopTimeoutRef.current) clearTimeout(autoStopTimeoutRef.current);
+      if (audioStreamRef.current) audioStreamRef.current.getTracks().forEach(t => t.stop());
+    };
+  }, []);
+
   const hasMediaSupport = () => typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia;
 
-  // --- SEND MESSAGE ---
+  // NEW: Format milliseconds to M:SS
+  const formatRecordingDuration = (ms) => {
+    const totalSeconds = Math.floor(ms / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  };
+
+  // --- SEND TEXT/MEDIA MESSAGE (existing, unchanged) ---
   const sendMessage = async (type, content, extraData = null) => {
     const token = localStorage.getItem('authToken');
     if (!token) return;
-
     if (isAgeRestricted && type !== 'text') {
       alert("Media sharing is disabled in Minor-Safe mode.");
       return;
     }
-
     const tempMsg = {
       id: Date.now(),
       fromSelf: true,
@@ -420,7 +572,6 @@ const ChatModule = ({
       ...extraData
     };
     if (replyingTo) { tempMsg.replyTo = replyingTo; setReplyingTo(null); }
-
     setMessages(p => [...p, tempMsg]);
     setCapturedImage(null);
     setNewMessage("");
@@ -428,7 +579,6 @@ const ChatModule = ({
     setShowGalleryModal(false);
     setShowGifPicker(false);
     setShowPollCreator(false);
-
     try {
       const res = await fetch(`${BACKEND}/api/chats/${propChatId}/messages`, {
         method: 'POST',
@@ -439,7 +589,6 @@ const ChatModule = ({
           media_url: (type !== 'text') ? content : null,
         })
       });
-
       if (!res.ok) {
         const data = await res.json();
         if (data.error?.includes("Restricted") || data.error?.includes("suspended") || data.error?.includes("Account")) {
@@ -463,6 +612,200 @@ const ChatModule = ({
     } catch (err) {
       console.error("Send failed", err);
       setMessages(p => p.slice(0, -1));
+    }
+  };
+
+  // ==========================================
+  // NEW: VOICE MESSAGE RECORDING & SENDING
+  // ==========================================
+  const startAudioRecording = async () => {
+    if (!hasMediaSupport()) return;
+    if (isAgeRestricted) {
+      alert("Voice messages are disabled in Minor-Safe mode.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioStreamRef.current = stream;
+
+      const recorder = new MediaRecorder(stream, {
+        mimeType: MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : MediaRecorder.isTypeSupported('audio/webm')
+            ? 'audio/webm'
+            : 'audio/ogg'
+      });
+      audioRecorderRef.current = recorder;
+      audioChunksRef.current = [];
+
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) audioChunksRef.current.push(e.data);
+      };
+
+      recorder.onstop = () => {
+        // Cleanup interval & timeout
+        if (audioRecordingIntervalRef.current) {
+          clearInterval(audioRecordingIntervalRef.current);
+          audioRecordingIntervalRef.current = null;
+        }
+        if (autoStopTimeoutRef.current) {
+          clearTimeout(autoStopTimeoutRef.current);
+          autoStopTimeoutRef.current = null;
+        }
+
+        const actualMime = recorder.mimeType || 'audio/webm';
+        const blob = new Blob(audioChunksRef.current, { type: actualMime });
+        
+        // Stop mic stream
+        if (audioStreamRef.current) {
+          audioStreamRef.current.getTracks().forEach(t => t.stop());
+          audioStreamRef.current = null;
+        }
+
+        setIsRecordingAudio(false);
+        setAudioRecordingDuration(0);
+        audioRecordingStartRef.current = null;
+
+        // Don't send very short recordings (< 0.5s)
+        if (blob.size < 1000) return;
+
+        // Send the voice message
+        sendVoiceMessage(blob, actualMime);
+      };
+
+      recorder.start(100); // collect data every 100ms
+      setIsRecordingAudio(true);
+      audioRecordingStartRef.current = Date.now();
+
+      // Start duration counter
+      audioRecordingIntervalRef.current = setInterval(() => {
+        if (audioRecordingStartRef.current) {
+          const elapsed = Date.now() - audioRecordingStartRef.current;
+          setAudioRecordingDuration(elapsed);
+          // Auto-stop at max duration
+          if (elapsed >= MAX_RECORDING_MS) {
+            stopAudioRecording();
+          }
+        }
+      }, 100);
+
+      // Safety auto-stop
+      autoStopTimeoutRef.current = setTimeout(() => {
+        stopAudioRecording();
+      }, MAX_RECORDING_MS + 500);
+
+    } catch (err) {
+      console.error("Mic error", err);
+      alert("Could not access microphone. Please allow microphone permissions.");
+    }
+  };
+
+  const stopAudioRecording = () => {
+    if (audioRecorderRef.current && audioRecorderRef.current.state !== 'inactive') {
+      audioRecorderRef.current.stop();
+    }
+  };
+
+  const cancelAudioRecording = () => {
+    // Stop the recorder without sending
+    if (audioRecorderRef.current) {
+      // Remove the onstop handler so it doesn't send
+      audioRecorderRef.current.onstop = null;
+      if (audioRecorderRef.current.state !== 'inactive') {
+        audioRecorderRef.current.stop();
+      }
+      audioRecorderRef.current = null;
+    }
+    audioChunksRef.current = [];
+
+    // Cleanup
+    if (audioRecordingIntervalRef.current) {
+      clearInterval(audioRecordingIntervalRef.current);
+      audioRecordingIntervalRef.current = null;
+    }
+    if (autoStopTimeoutRef.current) {
+      clearTimeout(autoStopTimeoutRef.current);
+      autoStopTimeoutRef.current = null;
+    }
+    if (audioStreamRef.current) {
+      audioStreamRef.current.getTracks().forEach(t => t.stop());
+      audioStreamRef.current = null;
+    }
+
+    setIsRecordingAudio(false);
+    setAudioRecordingDuration(0);
+    audioRecordingStartRef.current = null;
+  };
+
+  const sendVoiceMessage = async (blob, mimeType) => {
+    const token = localStorage.getItem('authToken');
+    if (!token) return;
+
+    // Determine file extension
+    let ext = 'webm';
+    if (mimeType.includes('ogg')) ext = 'ogg';
+    else if (mimeType.includes('mp4') || mimeType.includes('mpeg')) ext = 'mp4';
+
+    const localUrl = URL.createObjectURL(blob);
+
+    // Optimistic local message
+    const tempMsg = {
+      id: Date.now(),
+      fromSelf: true,
+      type: 'voice',
+      content: localUrl,
+      media_url: localUrl,
+      timestamp: new Date().toISOString(),
+      status: "sent",
+      reactions: {},
+    };
+    if (replyingTo) { tempMsg.replyTo = replyingTo; setReplyingTo(null); }
+    setMessages(p => [...p, tempMsg]);
+
+    try {
+      const formData = new FormData();
+      formData.append('voice', blob, `voice-${Date.now()}.${ext}`);
+      formData.append('type', 'voice');
+      formData.append('content', '');
+
+      const res = await fetch(`${BACKEND}/api/chats/${propChatId}/messages`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (data.error?.includes("Restricted") || data.error?.includes("suspended") || data.error?.includes("Account")) {
+          setChatRestrictions(prev => ({
+            ...prev,
+            suspendedUntil: data.until || "Permanent",
+            warningCount: data.warningCount || 0,
+            isBanned: data.isBanned
+          }));
+          alert("⛔ " + (data.action || data.error));
+          setMessages(p => p.slice(0, -1));
+          URL.revokeObjectURL(localUrl);
+          return;
+        }
+        throw new Error(data.error || "Failed to send voice message");
+      }
+
+      const result = await res.json();
+      // Replace temp message with server message (which has the S3 URL)
+      if (result.message?.media_url) {
+        setMessages(prev => prev.map(m =>
+          m.id === tempMsg.id
+            ? { ...m, content: result.message.media_url, media_url: result.message.media_url, id: result.message.id }
+            : m
+        ));
+        URL.revokeObjectURL(localUrl);
+      }
+    } catch (err) {
+      console.error("Voice send failed", err);
+      setMessages(p => p.slice(0, -1));
+      URL.revokeObjectURL(localUrl);
     }
   };
 
@@ -559,23 +902,6 @@ const ChatModule = ({
   const handleFilePick = (e) => { const file = e.target.files?.[0]; if (file) setCapturedImage(URL.createObjectURL(file)); };
   const handleSendMedia = () => sendMessage(isRecordingVideo ? "video" : "image", capturedImage);
 
-  const toggleAudioRecording = async () => {
-    if (!hasMediaSupport()) return;
-    if (isRecordingAudio) { audioRecorderRef.current?.stop(); }
-    else {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const recorder = new MediaRecorder(stream);
-        audioRecorderRef.current = recorder;
-        const chunks = [];
-        recorder.ondataavailable = (e) => chunks.push(e.data);
-        recorder.onstop = () => { const blob = new Blob(chunks, { type: "audio/webm" }); sendMessage("voice", URL.createObjectURL(blob)); stream.getTracks().forEach(t => t.stop()); setIsRecordingAudio(false); };
-        recorder.start();
-        setIsRecordingAudio(true);
-      } catch (err) { console.error("Mic error", err); }
-    }
-  };
-
   if (isLoading) return <div className="h-screen bg-black text-white flex items-center justify-center">Loading...</div>;
 
   if (!propChatId) {
@@ -635,7 +961,10 @@ const ChatModule = ({
               {msg.type === "text" && <p className="text-[15px] leading-relaxed break-words">{msg.content || "(empty)"}</p>}
               {(msg.type === "image" || msg.type === "gif") && msg.content && <img src={msg.content} className="rounded-[1.5rem] max-w-full min-w-[150px] mt-1" alt="" />}
               {msg.type === "video" && msg.content && <video src={msg.content} controls className="rounded-[1.5rem] max-w-full min-w-[200px] mt-1" />}
-              {msg.type === "voice" && msg.content && <div className="bg-black/20 rounded-[1.5rem] p-2 flex items-center gap-2 mt-1"><audio src={msg.content} controls className="h-8 w-40" /></div>}
+              {/* UPDATED: Voice message uses VoiceMessagePlayer */}
+              {(msg.type === "voice" || msg.type === "audio") && (msg.content || msg.media_url) && (
+                <VoiceMessagePlayer src={msg.content || msg.media_url} fromSelf={msg.fromSelf} />
+              )}
               {msg.type === "poll" && msg.poll && <PollView poll={msg.poll} onVote={(optIdx) => handleVote(msg.id, optIdx)} fromSelf={msg.fromSelf} />}
               <div className={`flex items-center justify-end gap-1.5 mt-1 opacity-70 ${msg.fromSelf ? 'text-white/80' : 'text-white/50'}`}>
                 <span className="text-[10px] font-medium">{msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ""}</span>
@@ -656,10 +985,12 @@ const ChatModule = ({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Input */}
+      {/* ============================================================ */}
+      {/* UPDATED: Input Bar — with recording state UI                 */}
+      {/* ============================================================ */}
       <div className="absolute bottom-0 left-0 right-0 p-4 pb-6 z-20 shrink-0 bg-gradient-to-t from-[#000000] via-[#000000] to-transparent">
-        {showEmoji && <SimpleEmojiPicker onSelect={(e) => setNewMessage(p => p + e)} onClose={() => setShowEmoji(false)} />}
-        {replyingTo && (
+        {showEmoji && !isRecordingAudio && <SimpleEmojiPicker onSelect={(e) => setNewMessage(p => p + e)} onClose={() => setShowEmoji(false)} />}
+        {replyingTo && !isRecordingAudio && (
           <div className="flex items-center justify-between px-4 py-3 mb-3 bg-[#18181b]/80 backdrop-blur-md rounded-[2rem] border border-white/10">
             <div className="flex items-center gap-2 overflow-hidden">
               <div className="w-1 h-8 bg-gradient-to-b from-purple-500 to-pink-500 rounded-full"></div>
@@ -671,20 +1002,77 @@ const ChatModule = ({
             <button onClick={() => setReplyingTo(null)} className="text-white/40 hover:text-white"><X size={16}/></button>
           </div>
         )}
-        <div className="max-w-4xl mx-auto flex items-center gap-2 bg-[#18181b]/80 backdrop-blur-xl rounded-full px-3 py-2 border border-white/10 shadow-2xl">
-          <button onClick={() => { if(!isAgeRestricted) { setShowMediaCamera(true); setMediaTab("camera"); startCamera(); } else alert("Camera restricted in Minor-Safe mode."); }} disabled={isAgeRestricted} className="p-2.5 rounded-full shrink-0 transition disabled:opacity-40"><Camera size={24} strokeWidth={2.5} className={!isAgeRestricted ? "text-purple-400" : "text-gray-500"} /></button>
-          <div className="flex-1 flex items-center min-w-0 py-1">
-            <input type="text" value={newMessage} onChange={(e) => setNewMessage(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendMessage("text", newMessage)} placeholder="Message..." className="bg-transparent w-full text-white text-base focus:outline-none placeholder-white/30 h-8" />
+
+        {/* NEW: Recording UI replaces the normal input when recording */}
+        {isRecordingAudio ? (
+          <div className="max-w-4xl mx-auto flex items-center gap-3 bg-[#18181b]/80 backdrop-blur-xl rounded-full px-4 py-3 border border-red-500/30 shadow-2xl shadow-red-500/10">
+            {/* Pulsing red dot + timer */}
+            <div className="flex items-center gap-2 flex-1 min-w-0">
+              <div className="relative shrink-0">
+                <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse" />
+                <div className="absolute inset-0 w-3 h-3 bg-red-500 rounded-full animate-ping opacity-40" />
+              </div>
+              <span className="text-red-400 font-mono font-bold text-lg tabular-nums">
+                {formatRecordingDuration(audioRecordingDuration)}
+              </span>
+              <div className="flex gap-[2px] items-center h-6 ml-2">
+                {Array.from({ length: 12 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="w-[2px] bg-red-400/60 rounded-full animate-pulse"
+                    style={{
+                      height: `${20 + Math.random() * 80}%`,
+                      animationDelay: `${i * 0.1}s`,
+                      animationDuration: `${0.5 + Math.random() * 0.5}s`
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Cancel button */}
+            <button
+              onClick={cancelAudioRecording}
+              className="p-2.5 rounded-full bg-white/10 hover:bg-red-500/20 text-white/70 hover:text-red-400 transition shrink-0"
+              title="Cancel recording"
+            >
+              <Trash2 size={20} />
+            </button>
+
+            {/* Stop & Send button */}
+            <button
+              onClick={stopAudioRecording}
+              className="bg-gradient-to-r from-red-500 to-pink-500 p-3 rounded-full shrink-0 transition shadow-lg shadow-red-500/30 hover:shadow-red-500/50 active:scale-90"
+              title="Send voice message"
+            >
+              <Send size={18} className="transform -rotate-45 translate-x-0.5 text-white fill-current" />
+            </button>
           </div>
-          <button onClick={() => { if(!isAgeRestricted) setShowGifPicker(true); else alert("GIFs restricted."); }} disabled={isAgeRestricted} className="text-white/40 hover:text-purple-400 p-2 transition disabled:opacity-30 hidden sm:block"><Film size={22} /></button>
-          <button onClick={() => { if(!isAgeRestricted) { setShowMediaCamera(true); setMediaTab("gallery"); } else alert("Gallery restricted."); }} disabled={isAgeRestricted} className="text-white/40 hover:text-pink-400 p-2 transition disabled:opacity-30"><ImageIcon size={22} /></button>
-          <button onClick={() => setShowEmoji(!showEmoji)} className="text-white/40 hover:text-yellow-400 p-2 transition"><Smile size={22} /></button>
-          {newMessage.trim() ? (
-            <button onClick={() => sendMessage("text", newMessage)} className="bg-blue-500 p-2.5 rounded-full shrink-0 transition shadow-lg shadow-blue-500/30"><Send size={18} className="transform -rotate-45 translate-x-0.5 text-white fill-current" /></button>
-          ) : (
-            <button onClick={toggleAudioRecording} disabled={isAgeRestricted} className={`p-2.5 rounded-full shrink-0 transition disabled:opacity-40 ${isRecordingAudio ? "bg-red-500 text-white animate-pulse" : "bg-[#27272a] text-white/60 hover:text-white"}`}>{isRecordingAudio ? <Square size={18} fill="currentColor" /> : <Mic size={20} />}</button>
-          )}
-        </div>
+        ) : (
+          /* Normal input bar */
+          <div className="max-w-4xl mx-auto flex items-center gap-2 bg-[#18181b]/80 backdrop-blur-xl rounded-full px-3 py-2 border border-white/10 shadow-2xl">
+            <button onClick={() => { if(!isAgeRestricted) { setShowMediaCamera(true); setMediaTab("camera"); startCamera(); } else alert("Camera restricted in Minor-Safe mode."); }} disabled={isAgeRestricted} className="p-2.5 rounded-full shrink-0 transition disabled:opacity-40"><Camera size={24} strokeWidth={2.5} className={!isAgeRestricted ? "text-purple-400" : "text-gray-500"} /></button>
+            <div className="flex-1 flex items-center min-w-0 py-1">
+              <input type="text" value={newMessage} onChange={(e) => setNewMessage(e.target.value)} onKeyDown={(e) => e.key === "Enter" && newMessage.trim() && sendMessage("text", newMessage)} placeholder="Message..." className="bg-transparent w-full text-white text-base focus:outline-none placeholder-white/30 h-8" />
+            </div>
+            <button onClick={() => { if(!isAgeRestricted) setShowGifPicker(true); else alert("GIFs restricted."); }} disabled={isAgeRestricted} className="text-white/40 hover:text-purple-400 p-2 transition disabled:opacity-30 hidden sm:block"><Film size={22} /></button>
+            <button onClick={() => { if(!isAgeRestricted) { setShowMediaCamera(true); setMediaTab("gallery"); } else alert("Gallery restricted."); }} disabled={isAgeRestricted} className="text-white/40 hover:text-pink-400 p-2 transition disabled:opacity-30"><ImageIcon size={22} /></button>
+            <button onClick={() => setShowEmoji(!showEmoji)} className="text-white/40 hover:text-yellow-400 p-2 transition"><Smile size={22} /></button>
+            {newMessage.trim() ? (
+              <button onClick={() => sendMessage("text", newMessage)} className="bg-blue-500 p-2.5 rounded-full shrink-0 transition shadow-lg shadow-blue-500/30"><Send size={18} className="transform -rotate-45 translate-x-0.5 text-white fill-current" /></button>
+            ) : (
+              /* UPDATED: Mic button now starts recording (hold not required) */
+              <button
+                onClick={startAudioRecording}
+                disabled={isAgeRestricted}
+                className={`p-2.5 rounded-full shrink-0 transition disabled:opacity-40 bg-[#27272a] text-white/60 hover:text-white hover:bg-[#3f3f46] active:scale-90`}
+                title="Voice message"
+              >
+                <Mic size={20} />
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Modals */}
