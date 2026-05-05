@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 
 /**
  * MediaPreview — accepts a `media` object: { url, type }
- * Used by ChatModule's gallery tab
  */
 export const MediaPreview = ({ media }) => {
   const [objectUrl, setObjectUrl] = useState(null);
@@ -10,20 +9,17 @@ export const MediaPreview = ({ media }) => {
   useEffect(() => {
     if (!media?.url) return;
 
-    // If it's already a blob URL or data URL, use directly
     if (media.url.startsWith('blob:') || media.url.startsWith('data:')) {
       setObjectUrl(media.url);
       return () => {};
     }
 
-    // If it's a File object (from input)
     if (media.url instanceof File || media.url instanceof Blob) {
       const url = URL.createObjectURL(media.url);
       setObjectUrl(url);
       return () => URL.revokeObjectURL(url);
     }
 
-    // Regular URL string
     setObjectUrl(media.url);
     return () => {};
   }, [media]);
