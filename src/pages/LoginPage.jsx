@@ -27,30 +27,32 @@ export default function LoginPage() {
   const [status, setStatus] = useState("");
   const [vpnWarning, setVpnWarning] = useState(false);
   const [activeTab, setActiveTab] = useState("email");
-
   const [savedAccounts, setSavedAccounts] = useState([]);
-  const [captchaToken, setCaptchaToken] = useState(null);
-  
-  const turnstileRef = useRef(null);
+
   const holdTimer = useRef(null);
 
   /* =======================
-     DEVICE ID (FIXED)
+     DEVICE ID
   ======================= */
   const getDeviceId = () => {
     let id = localStorage.getItem("device_id");
     if (!id) {
       try {
-        // Safely check if randomUUID exists (fails in some older browsers/webviews)
-        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        if (typeof crypto !== "undefined" && crypto.randomUUID) {
           id = "dev-" + crypto.randomUUID();
         } else {
-          // Fallback for unsupported browsers
-          id = "dev-" + Date.now() + "-" + Math.random().toString(36).substring(2, 15);
+          id =
+            "dev-" +
+            Date.now() +
+            "-" +
+            Math.random().toString(36).substring(2, 15);
         }
-      } catch (err) {
-        // Ultimate fallback if crypto context throws an error
-        id = "dev-" + Date.now() + "-" + Math.random().toString(36).substring(2, 15);
+      } catch {
+        id =
+          "dev-" +
+          Date.now() +
+          "-" +
+          Math.random().toString(36).substring(2, 15);
       }
       localStorage.setItem("device_id", id);
     }
@@ -60,7 +62,8 @@ export default function LoginPage() {
   /* =======================
      STORAGE
   ======================= */
-  const getSavedAccounts = () => decrypt(localStorage.getItem(STORAGE_KEY) || "");
+  const getSavedAccounts = () =>
+    decrypt(localStorage.getItem(STORAGE_KEY) || "");
 
   const saveAccount = (user) => {
     const accounts = getSavedAccounts();
@@ -110,11 +113,10 @@ export default function LoginPage() {
   }, []);
 
   /* =======================
-     LOGIN (FIXED ERROR LOGGING)
+     LOGIN
   ======================= */
   const handleLogin = async (e) => {
     e.preventDefault();
-
 
     const identifier = e.target.identifier.value.trim();
     const password = e.target.password.value;
@@ -130,44 +132,48 @@ export default function LoginPage() {
       const res = await fetch(`${API_BASE}/api/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-  email: identifier, // FIX
-  password,
-}),
+        body: JSON.stringify({
+          email: identifier,
+          password,
+        }),
       });
 
       const data = await res.json();
 
       if (!res.ok) {
-        if (data.code === "ACCOUNT_BANNED") return setStatus("🚫 " + data.error);
-        if (data.code === "ACCOUNT_SUSPENDED") return setStatus("⏸️ " + data.error);
-        if (data.code === "ACCOUNT_LOCKED") return setStatus("🔒 " + data.error);
-        if (data.code === "OAUTH_ACCOUNT") return setStatus("🔗 " + data.error);
-        
+        if (data.code === "ACCOUNT_BANNED")
+          return setStatus("🚫 " + data.error);
+        if (data.code === "ACCOUNT_SUSPENDED")
+          return setStatus("⏸️ " + data.error);
+        if (data.code === "ACCOUNT_LOCKED")
+          return setStatus("🔒 " + data.error);
+        if (data.code === "OAUTH_ACCOUNT")
+          return setStatus("🔗 " + data.error);
+
         setStatus("❌ " + (data.error || "Login failed"));
-        turnstileRef.current?.reset();
-        setCaptchaToken(null);
         return;
       }
 
-      // Success!
+      // SUCCESS
       saveAccount(data.user);
       localStorage.setItem("mintza_token", data.token);
       localStorage.setItem("activeAccount", JSON.stringify(data.user));
 
       if (data.user.is_kid) {
-        setStatus("👶 Redirecting to Kids section...");
+        setStatus("👶 Redirecting...");
         setTimeout(() => (window.location.href = "/kids"), 800);
       } else {
         setStatus("✅ Welcome back!");
         setTimeout(() => (window.location.href = "/"), 500);
       }
     } catch (err) {
-      // IMPROVED ERROR LOGGING: Shows the actual error message instead of just "{}"
-      console.error("Login error details:", err.message || err);
-      setStatus("❌ Error: " + (err.message === "Failed to fetch" ? "Network error. Check connection." : "Something went wrong."));
-      turnstileRef.current?.reset();
-      setCaptchaToken(null);
+      console.error("Login error:", err);
+      setStatus(
+        "❌ " +
+          (err.message === "Failed to fetch"
+            ? "Network error"
+            : "Something went wrong")
+      );
     }
   };
 
@@ -179,7 +185,7 @@ export default function LoginPage() {
   };
 
   /* =======================
-     LONG PRESS DELETE
+     HOLD DELETE
   ======================= */
   const startHold = (id) => {
     holdTimer.current = setTimeout(() => removeAccount(id), 700);
@@ -188,14 +194,14 @@ export default function LoginPage() {
   const cancelHold = () => clearTimeout(holdTimer.current);
 
   /* =======================
-     RENDER UI
+     UI
   ======================= */
   return (
     <div style={page}>
       <div style={box}>
         <h1 style={logoStyle}>MintZa</h1>
 
-        {/* Saved Accounts */}
+        {/* SAVED ACCOUNTS */}
         {savedAccounts.map((acc) => (
           <div
             key={acc.id}
@@ -209,12 +215,10 @@ export default function LoginPage() {
           >
             <img
               src={acc.profile || "https://placehold.co/40"}
-              alt=""
               style={profileStyle}
+              alt=""
             />
-            <strong>
-              {acc.username || acc.email} {acc.is_kid && "👶"}
-            </strong>
+            <strong>{acc.username || acc.email}</strong>
           </div>
         ))}
 
@@ -234,13 +238,12 @@ export default function LoginPage() {
           </button>
         </div>
 
-        {/* TAB CONTENT: EMAIL */}
+        {/* EMAIL LOGIN */}
         {activeTab === "email" && (
-          <form onSubmit={handleLogin} style={tabContent}>
+          <form onSubmit={handleLogin}>
             <input
               name="identifier"
               placeholder="Email or Username"
-              autoComplete="username"
               required
               style={input}
             />
@@ -252,44 +255,23 @@ export default function LoginPage() {
               style={input}
             />
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '15px' }}>
-              <a href="/forgot-password" style={{ color: '#facc15', fontSize: '13px', textDecoration: 'none' }}>
-                Forgot password?
-              </a>
-            </div>
-
-            <button 
-              type="submit" 
-              style={{
-                ...submitBtn,
-                opacity: captchaToken ? 1 : 0.5,
-                cursor: captchaToken ? 'pointer' : 'not-allowed'
-              }}
-              disabled={!captchaToken}
-            >
+            <button type="submit" style={submitBtn}>
               Log In
             </button>
-            
-            <p style={{ marginTop: '15px', fontSize: '13px', color: '#9ca3af' }}>
-              Don't have an account?{' '}
-              <a href="/signup" style={{ color: '#facc15', textDecoration: 'none' }}>
-                Sign up
-              </a>
-            </p>
           </form>
         )}
 
-        {/* TAB CONTENT: SOCIAL */}
+        {/* SOCIAL */}
         {activeTab === "social" && (
-          <div style={tabContent}>
+          <div>
             <button style={oauthBtn} onClick={() => oauth("google")}>
-              Continue with Google
+              Google
             </button>
             <button style={oauthBtn} onClick={() => oauth("github")}>
-              Continue with GitHub
+              GitHub
             </button>
             <button style={oauthBtn} onClick={() => oauth("discord")}>
-              Continue with Discord
+              Discord
             </button>
           </div>
         )}
@@ -305,10 +287,10 @@ export default function LoginPage() {
 ======================= */
 const page = {
   minHeight: "100vh",
-  background: "linear-gradient(135deg,#0d0f14,#1f2230)",
   display: "flex",
   justifyContent: "center",
   alignItems: "center",
+  background: "linear-gradient(135deg,#0d0f14,#1f2230)",
   color: "#fff",
   fontFamily: "sans-serif",
 };
@@ -317,112 +299,75 @@ const box = {
   background: "#111827",
   padding: 40,
   borderRadius: 24,
-  maxWidth: 400,
-  width: "100%",
+  width: 400,
   textAlign: "center",
-  boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.5)",
 };
 
 const logoStyle = {
-  fontSize: "2.5rem",
-  fontWeight: "800",
-  marginBottom: "20px",
-  background: "linear-gradient(to right, #facc15, #fbbf24)",
-  WebkitBackgroundClip: "text",
-  WebkitTextFillColor: "transparent",
+  fontSize: 40,
+  fontWeight: "bold",
+  marginBottom: 20,
+  color: "#facc15",
 };
 
 const accountRow = {
   display: "flex",
-  alignItems: "center",
-  gap: 12,
-  padding: 12,
+  gap: 10,
+  padding: 10,
   background: "#1f2937",
-  borderRadius: 12,
   marginBottom: 8,
+  borderRadius: 10,
   cursor: "pointer",
-  border: "1px solid #374151",
-  transition: "transform 0.1s",
 };
 
 const profileStyle = {
   width: 40,
   height: 40,
   borderRadius: "50%",
-  objectFit: "cover",
-  border: "2px solid #374151",
 };
 
 const tabContainer = {
   display: "flex",
-  borderBottom: "2px solid #374151",
-  marginBottom: "20px",
+  margin: "20px 0",
 };
 
 const tabBtn = {
   flex: 1,
-  padding: "12px",
-  background: "transparent",
+  padding: 10,
+  background: "#374151",
+  color: "#aaa",
   border: "none",
-  color: "#9ca3af",
-  cursor: "pointer",
-  fontSize: "16px",
-  fontWeight: "600",
-  borderBottom: "2px solid transparent",
-  transition: "all 0.2s ease",
-  marginBottom: "-2px",
 };
 
 const tabBtnActive = {
   ...tabBtn,
   color: "#facc15",
-  borderBottom: "2px solid #facc15",
-};
-
-const tabContent = {
-  animation: "fadeIn 0.3s ease-in-out",
-};
-
-const oauthBtn = {
-  width: "100%",
-  padding: 12,
-  marginBottom: 10,
-  background: "#374151",
-  color: "white",
-  border: "none",
-  borderRadius: 12,
-  fontWeight: "600",
-  cursor: "pointer",
-  transition: "background 0.2s",
 };
 
 const input = {
   width: "100%",
-  padding: 14,
-  marginBottom: 12,
-  borderRadius: 12,
-  background: "#1f2937",
-  border: "1px solid #374151",
-  color: "#fff",
-  outline: "none",
-  boxSizing: "border-box",
+  padding: 12,
+  marginBottom: 10,
+  borderRadius: 10,
 };
 
 const submitBtn = {
   width: "100%",
-  padding: 14,
+  padding: 12,
   background: "#facc15",
-  color: "#000",
-  fontWeight: 800,
   border: "none",
-  borderRadius: 12,
+  fontWeight: "bold",
   cursor: "pointer",
-  fontSize: "16px",
+};
+
+const oauthBtn = {
+  width: "100%",
+  padding: 10,
+  marginBottom: 10,
 };
 
 const statusStyle = {
-  minHeight: "20px",
-  fontSize: "14px",
-  marginTop: "15px",
-  color: "#9ca3af",
+  marginTop: 10,
+  fontSize: 13,
+  color: "#aaa",
 };
