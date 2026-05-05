@@ -1,14 +1,9 @@
-// ==========================================
-// callHandler.js — Native call UI handler
-// ==========================================
-
 import { Capacitor } from '@capacitor/core';
 
 const isNative = Capacitor.isNativePlatform();
 
 const showNativeCallUI = (data) => {
   console.log("Incoming call:", data);
-  // Fallback alert for demo
   alert(`Incoming call from ${data?.caller || "Unknown"}`);
 };
 
