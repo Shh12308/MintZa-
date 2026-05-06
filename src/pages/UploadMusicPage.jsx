@@ -5,10 +5,11 @@ import UploadProgress from "../components/UploadProgress";
 import {
   Upload, X, ArrowLeft, Music, Image as ImageIcon, Loader2, CheckCircle, AlertCircle, User
 } from "lucide-react";
-import { BACKEND } from "../utils/api";
 
- const getAuthHeaders = () => {
-  const token = localStorage.getItem("mintza_token"); // ✅ FIXED
+const API_BASE = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
+
+const getAuthHeaders = () => {
+  const token = localStorage.getItem("token");
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
@@ -17,38 +18,33 @@ export default function MusicUploadPage() {
   const audioInputRef = useRef();
   const coverInputRef = useRef();
 
-  const [user, setUser] = useState(null); // Stores fetched user data
+  // --- STATE (Ensure defined at top) ---
+  const [user, setUser] = useState(null);
   const [loadingUser, setLoadingUser] = useState(true);
-
   const [audioFile, setAudioFile] = useState(null);
   const [coverFile, setCoverFile] = useState(null);
   const [coverPreview, setCoverPreview] = useState(null);
-
   const [title, setTitle] = useState("");
   const [album, setAlbum] = useState("");
   const [genre, setGenre] = useState("");
   const [tags, setTags] = useState([]);
   const [tagInput, setTagInput] = useState("");
   const [explicit, setExplicit] = useState(false);
-
-  // 'uploading' state toggles the UploadProgress component
   const [uploading, setUploading] = useState(false); 
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
 
-  // --- AUTOMATIC USER FETCHING ---
+  // --- EFFECTS ---
   useEffect(() => {
     const fetchUser = async () => {
       try {
-        const response = await axios.get(`${BACKEND}/api/users/me`, { // Updated to /api/users/me usually
+        const response = await axios.get(`${API_BASE}/api/users/me`, {
           headers: getAuthHeaders()
         });
-        setUser(response.data.user || response.data); // Handle both response structures
+        setUser(response.data.user || response.data); 
       } catch (err) {
         console.error("Failed to fetch user profile:", err);
-        // Fallback to local storage if API fails
-        const localUser = JSON.parse(localStorage.getItem("user") || "{}");
-        setUser(localUser);
+        setError("Could not verify your account. Please login again.");
       } finally {
         setLoadingUser(false);
       }
@@ -56,6 +52,7 @@ export default function MusicUploadPage() {
     fetchUser();
   }, []);
 
+  // --- HANDLERS ---
   const handleAudioSelect = (e) => {
     const f = e.target.files[0];
     if (f && f.type.startsWith('audio/')) {
@@ -79,8 +76,9 @@ export default function MusicUploadPage() {
   const addTag = (e) => {
     if (e.key === "Enter" && tagInput.trim() && tags.length < 15) {
       e.preventDefault();
-      if (!tags.includes(tagInput.trim().toLowerCase())) {
-        setTags([...tags, tagInput.trim().toLowerCase()]);
+      const newTag = tagInput.trim().toLowerCase();
+      if (!tags.includes(newTag)) {
+        setTags([...tags, newTag]);
       }
       setTagInput("");
     }
@@ -93,7 +91,7 @@ export default function MusicUploadPage() {
       return setError("Audio file and Title are required.");
     }
 
-    setUploading(true); // Show UploadProgress component
+    setUploading(true);
     setError(null);
 
     const formData = new FormData();
@@ -101,22 +99,18 @@ export default function MusicUploadPage() {
     if (coverFile) formData.append("cover", coverFile);
     
     formData.append("title", title.trim());
-    formData.append("artist", artistName.trim()); // AUTOMATIC ARTIST
+    formData.append("artist", artistName.trim()); 
     formData.append("album", album.trim());
     formData.append("genre", genre);
     formData.append("explicit", explicit ? "true" : "false");
     formData.append("tags", JSON.stringify(tags)); 
 
     try {
-      // This triggers the backend pipeline: Hive -> Deep -> Sight -> S3
-      // The UploadProgress component will listen for socket events
-      await axios.post(`${BACKEND}/api/music/upload`, formData, {
+      await axios.post(`${API_BASE}/api/music/upload`, formData, {
         headers: {
           ...getAuthHeaders(),
           "Content-Type": "multipart/form-data",
         },
-        // We keep Axios onUploadProgress just as a fallback or for general upload feel,
-        // but the 4-color bars will be driven by Socket events from Backend
       });
 
       setSuccess(true);
@@ -124,16 +118,19 @@ export default function MusicUploadPage() {
     } catch (err) {
       console.error("Upload error:", err.response || err);
       setError(err.response?.data?.error || err.message || "Upload failed.");
-      setUploading(false); // Close modal on error
+      setUploading(false);
     }
   };
 
+  // --- RENDER ---
   if (success) return (
     <div className="min-h-screen bg-[#0f0f0f] text-white flex flex-col items-center justify-center p-6">
       <CheckCircle className="w-20 h-20 text-green-500 mb-6" />
       <h2 className="text-2xl font-bold mb-2">Track Uploaded!</h2>
       <p className="text-zinc-400 mb-8">Your music has been added to your profile.</p>
-      <button onClick={() => navigate("/")} className="bg-blue-600 hover:bg-blue-700 px-8 py-3 rounded-full font-semibold">Go to Home Feed</button>
+      <button onClick={() => navigate("/")} className="bg-blue-600 hover:bg-blue-700 px-8 py-3 rounded-full font-semibold">
+        Go to Home Feed
+      </button>
     </div>
   );
 
@@ -147,7 +144,6 @@ export default function MusicUploadPage() {
 
   return (
     <div className="min-h-screen bg-[#0f0f0f] text-white">
-      {/* Socket-based Progress Component (4 Bars) */}
       {uploading && <UploadProgress onClose={() => setUploading(false)} />}
       
       <header className="sticky top-0 bg-[#0f0f0f]/95 backdrop-blur-md border-b border-white/5 z-40 px-4 py-3 flex items-center gap-4">
@@ -199,7 +195,6 @@ export default function MusicUploadPage() {
               <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Song Title" className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500" disabled={uploading} />
             </div>
             
-            {/* AUTOMATIC ARTIST FIELD */}
             <div>
               <label className="block text-sm font-medium text-zinc-400 mb-1 flex items-center gap-1">
                 Artist <span className="text-xs bg-blue-900/50 text-blue-300 px-1.5 py-0.5 rounded border border-blue-800">Automatic</span>
