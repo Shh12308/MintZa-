@@ -68,6 +68,91 @@ export async function sendMessage(body) {
   return res.json();
 }
 
+// ==================== PRODUCTS & ORDERS ====================
+// (Added for Browse, Sell, Cart, and Seller Dashboard)
+
+/**
+ * Fetch products with optional filters (search, type)
+ */
+export async function getProducts(params = {}) {
+  const queryString = new URLSearchParams(params).toString();
+  const url = `${BACKEND}/api/products${queryString ? `?${queryString}` : ""}`;
+
+  const res = await fetch(url, {
+    headers: authHeaders(),
+  });
+
+  if (!res.ok) throw new Error("Failed to fetch products");
+  return res.json();
+}
+
+/**
+ * Create a new product (Sell Page)
+ * @param {FormData} formData - Form data including files
+ * @param {Function} onProgress - Progress callback
+ */
+export async function createProduct(formData, onProgress) {
+  return fetchWithProgress(
+    `${BACKEND}/api/products`,
+    {
+      method: "POST",
+      headers: authHeaders(), // Note: fetchWithProgress handles FormData content-type automatically via XHR
+      body: formData,
+    },
+    onProgress
+  );
+}
+
+/**
+ * Checkout cart (Create Order)
+ * @param {Array} cartItems - Array of { productId, quantity }
+ */
+export async function checkout(cartItems) {
+  const res = await fetch(`${BACKEND}/api/orders/checkout`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(),
+    },
+    body: JSON.stringify({ items: cartItems }),
+  });
+
+  if (!res.ok) throw new Error("Checkout failed");
+  return res.json();
+}
+
+/**
+ * Fetch orders for the logged-in seller
+ * @param {string} status - Filter by 'all', 'pending', 'shipped', 'completed'
+ */
+export async function getSellerOrders(status = "all") {
+  const res = await fetch(`${BACKEND}/api/seller/orders?status=${status}`, {
+    headers: authHeaders(),
+  });
+
+  if (!res.ok) throw new Error("Failed to fetch seller orders");
+  return res.json();
+}
+
+/**
+ * Update order status (Mark as Shipped or Completed)
+ * @param {number} id - Order ID
+ * @param {object} data - { status: string, tracking_number?: string }
+ */
+export async function updateOrderStatus(id, data) {
+  const res = await fetch(`${BACKEND}/api/seller/orders/${id}`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(),
+    },
+    body: JSON.stringify(data),
+  });
+
+  if (!res.ok) throw new Error("Failed to update order status");
+  return res.json();
+}
+
 // ==================== TENOR GIFS ====================
 
 export async function fetchTenorGifs(searchTerm, limit = 20) {
@@ -97,7 +182,11 @@ async function fetchWithProgress(url, opts = {}, onProgress) {
 
     const headers = opts.headers || {};
     Object.entries(headers).forEach(([key, value]) => {
-      xhr.setRequestHeader(key, value);
+      // XHR automatically handles Content-Type for FormData, 
+      // so we only set explicit headers if not a FormData body
+      if (!(opts.body instanceof FormData) || key.toLowerCase() !== 'content-type') {
+         xhr.setRequestHeader(key, value);
+      }
     });
 
     xhr.upload.onprogress = (e) => {
