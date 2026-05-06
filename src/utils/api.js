@@ -1,7 +1,7 @@
 // Backend URL (used by API and Socket)
 export const BACKEND = import.meta.env.VITE_BACKEND_URL || "https://api.mintza.xyz";
 
-const getAuthHeaders = () => {
+function authHeaders() {
   const token = localStorage.getItem("mintza_token"); // ✅ FIXED
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
