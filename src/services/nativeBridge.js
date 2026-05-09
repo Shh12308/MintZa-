@@ -6,9 +6,14 @@ let CallKit = null;
 if (Capacitor.isNativePlatform()) {
   try {
     PushNotifications = require('@capacitor/push-notifications').PushNotifications;
+  } catch (e) {
+    console.warn('PushNotifications not available');
+  }
+
+  try {
     CallKit = require('capacitor-callkit');
   } catch (e) {
-    console.log('Native plugins not available');
+    console.warn('CallKit not available');
   }
 }
 
