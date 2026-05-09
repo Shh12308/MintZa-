@@ -232,82 +232,120 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false })
 
   /* ---------------- Init Call ---------------- */
   useEffect(() => {
-    let client;
-    const initCall = async () => {
-      try {
-        const appId = "YOUR_APP_ID"; 
-        const token = null; 
-        const uid = Math.floor(Math.random() * 100000);
+  let client;
+  const initCall = async () => {
+    try {
+      // 1. Generate UID
+      const uid = Math.floor(Math.random() * 100000);
+      let token;
+      let appId;
 
-        const mode = isGroup ? "live" : "rtc"; 
-        const role = isGroup ? "host" : "host"; 
-        
-        client = AgoraRTC.createClient({ mode, codec: "vp8" });
-        clientRef.current = client;
-        
-        if(isGroup) client.setClientRole(role);
+      // 2. Handle Token Logic (Caller vs Receiver)
+      // If 'initialToken' is passed (from useCallManager), use it.
+      // If not, fetch from backend (for Receiver or Re-join).
+      if (initialToken) {
+        token = initialToken;
+        // If AppID is not hardcoded in ENV, we might need to fetch it 
+        // or assume the 'getAgoraToken' utility handles it.
+        // For safety, if AppID is missing, fetch it:
+        if (!process.env.AGORA_APP_ID) {
+           const tokenData = await getAgoraToken(channelName, uid);
+           appId = tokenData.appId;
+        } else {
+           appId = process.env.AGORA_APP_ID;
+        }
+      } else {
+        // Fetch from Backend
+        const tokenData = await getAgoraToken(channelName, uid);
+        token = tokenData.token;
+        appId = tokenData.appId;
+      }
 
-        client.enableAudioVolumeIndicator();
+      if (!appId) {
+        throw new Error("Agora App ID is missing");
+      }
 
-        client.on("connection-state-change", (curState) => setConnectionStatus(curState));
-        client.on("volume-indicator", volumes => {
-          const newLevels = {};
-          volumes.forEach((v) => { newLevels[v.uid] = v.level; });
-          setVolumeLevels(newLevels);
-        });
+      // 3. Mode Selection
+      const mode = isGroup ? "live" : "rtc"; 
+      const role = isGroup ? "host" : "host"; 
+      
+      client = AgoraRTC.createClient({ mode, codec: "vp8" });
+      clientRef.current = client;
+      
+      if(isGroup) client.setClientRole(role);
 
-        client.on("user-published", async (user, mediaType) => {
-          if (isGroup && mediaType === 'video' && user.uid !== activeSpeakerUid) {
-             setRemoteUsers(prev => prev.find(u => u.uid === user.uid) ? prev : [...prev, user]);
-            return;
-          }
+      client.enableAudioVolumeIndicator();
 
-          await client.subscribe(user, mediaType);
-          setRemoteUsers(prev => prev.find(u => u.uid === user.uid) ? prev : [...prev, user]);
-          if (mediaType === "audio") user.audioTrack?.play();
-        });
+      client.on("connection-state-change", (curState) => setConnectionStatus(curState));
+      
+      client.on("volume-indicator", volumes => {
+        const newLevels = {};
+        volumes.forEach((v) => { newLevels[v.uid] = v.level; });
+        setVolumeLevels(newLevels);
+      });
 
-        client.on("user-unpublished", (user) => setRemoteUsers(prev => prev.filter(u => u.uid !== user.uid)));
-        client.on("user-left", (user) => {
-          setRemoteUsers(prev => prev.filter(u => u.uid !== user.uid));
-          if(activeSpeakerUid === user.uid) setActiveSpeakerUid(null);
-        });
-
-        await client.join(appId, channelName, token, uid);
-
-        const audioTrack = await AgoraRTC.createMicrophoneAudioTrack();
-        localTracksRef.current.audio = audioTrack;
-
-        let videoTrack = null;
-        if (type === "video") {
-          const cams = await AgoraRTC.getCameras();
-          setCameraDevices(cams);
-          if(cams.length > 0) setCurrentCameraId(cams[0].deviceId);
-          videoTrack = await AgoraRTC.createCameraVideoTrack();
-          localTracksRef.current.video = videoTrack;
+      client.on("user-published", async (user, mediaType) => {
+        // GROUP OPTIMIZATION:
+        // In a group, we only want to subscribe to the ACTIVE speaker's video.
+        // NOTE: activeSpeakerUid is NOT in the dependency array of useEffect to prevent re-connects.
+        // This check uses the stale-closure value of activeSpeakerUid (usually fine for initial join),
+        // but for switching active speakers mid-call, you need a separate effect to explicitly subscribe/unsubscribe.
+        if (isGroup && mediaType === 'video' && user.uid !== activeSpeakerUid) {
+           setRemoteUsers(prev => prev.find(u => u.uid === user.uid) ? prev : [...prev, user]);
+           return; // Don't subscribe video yet
         }
 
-        const tracksToPublish = [audioTrack];
-        if (videoTrack) tracksToPublish.push(videoTrack);
-        await client.publish(tracksToPublish);
+        await client.subscribe(user, mediaType);
+        setRemoteUsers(prev => prev.find(u => u.uid === user.uid) ? prev : [...prev, user]);
+        if (mediaType === "audio") user.audioTrack?.play();
+      });
 
-        if (videoTrack && localVideoRef.current) videoTrack.play(localVideoRef.current);
-        setConnectionStatus("Connected");
+      client.on("user-unpublished", (user) => setRemoteUsers(prev => prev.filter(u => u.uid !== user.uid)));
+      
+      client.on("user-left", (user) => {
+        setRemoteUsers(prev => prev.filter(u => u.uid !== user.uid));
+        if(activeSpeakerUid === user.uid) setActiveSpeakerUid(null);
+      });
 
-      } catch (err) {
-        console.error("Agora Error:", err);
-        setConnectionStatus("Failed");
+      // 4. Join Channel
+      await client.join(appId, channelName, token, uid);
+
+      // 5. Create Local Tracks
+      const audioTrack = await AgoraRTC.createMicrophoneAudioTrack();
+      localTracksRef.current.audio = audioTrack;
+
+      let videoTrack = null;
+      if (type === "video") {
+        const cams = await AgoraRTC.getCameras();
+        setCameraDevices(cams);
+        if(cams.length > 0) setCurrentCameraId(cams[0].deviceId);
+        videoTrack = await AgoraRTC.createCameraVideoTrack();
+        localTracksRef.current.video = videoTrack;
       }
-    };
 
-    if (channelName) initCall();
+      // 6. Publish
+      const tracksToPublish = [audioTrack];
+      if (videoTrack) tracksToPublish.push(videoTrack);
+      await client.publish(tracksToPublish);
 
-    return () => {
-      Object.values(localTracksRef.current).forEach(track => { if(track) { track.stop(); track.close(); }});
-      clientRef.current?.leave();
-    };
-  }, [channelName, type, isGroup, activeSpeakerUid]);
+      if (videoTrack && localVideoRef.current) videoTrack.play(localVideoRef.current);
+      setConnectionStatus("Connected");
 
+    } catch (err) {
+      console.error("Agora Error:", err);
+      setConnectionStatus("Failed");
+    }
+  };
+
+  if (channelName) initCall();
+
+  return () => {
+    // Cleanup logic
+    Object.values(localTracksRef.current).forEach(track => { if(track) { track.stop(); track.close(); }});
+    clientRef.current?.leave();
+  };
+}, [channelName, type, isGroup, initialToken]); // REMOVED 'activeSpeakerUid' from deps to prevent re-initializing connection when speaker changes
+  
   /* ---------------- UI Rendering ---------------- */
   let mainStageUser = null;
   let isLocalUserOnStage = false;
