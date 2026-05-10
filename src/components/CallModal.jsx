@@ -18,13 +18,10 @@ const useIsNativeApp = () => {
       if (window.ReactNativeWebView) return true;
 
       // 2. iOS WKWebView / Android WebView Detection
-      // Check for common injected objects or specific User Agent strings
       const ua = navigator.userAgent;
       
-      // Example: If your native app appends a custom identifier to the UA
       if (ua.includes("MyNativeApp/1.0")) return true; 
 
-      // Example: iOS Message Handlers
       if (window.webkit?.messageHandlers?.NativeBridge) return true;
 
       return false;
@@ -46,14 +43,9 @@ const formatTime = (sec) => {
 /* ---------------- Component: Download App Upsell ---------------- */
 const DownloadAppView = ({ channelName, callingUser, isGroup, onClose }) => {
   const handleDeepLink = () => {
-    // Construct a deep link to open the specific call in the native app
-    // e.g., myapp://call?channel=123&user=John&group=true
     const deepLink = `myapp://call?channel=${channelName}&user=${callingUser}&group=${isGroup}`;
-    
-    // Attempt to open
     window.location.href = deepLink;
     
-    // Optional: Fallback to App Store after a timeout if deep link fails
     setTimeout(() => {
       // window.location.href = "https://apps.apple.com/..." 
     }, 2000);
@@ -62,7 +54,6 @@ const DownloadAppView = ({ channelName, callingUser, isGroup, onClose }) => {
   return (
     <div className="fixed inset-0 bg-black/95 z-[60] flex items-center justify-center p-6 text-center">
       <div className="bg-gray-900 border border-gray-800 rounded-3xl p-8 max-w-sm w-full shadow-2xl relative overflow-hidden">
-        {/* Background Glow */}
         <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-32 h-32 bg-blue-500/20 blur-3xl rounded-full" />
 
         <div className="relative z-10">
@@ -137,7 +128,7 @@ const MainStage = ({ user, isLocal }) => {
 const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, initialToken}) => {
   const isNative = useIsNativeApp();
 
-  // ✅ MOVE ALL HOOKS HERE
+  // ✅ ALL HOOKS MUST BE DECLARED BEFORE ANY CONDITIONAL RETURNS
   const [isMuted, setIsMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
@@ -156,18 +147,6 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, i
   const clientRef = useRef(null);
   const localTracksRef = useRef({ audio: null, video: null, screen: null });
   const localVideoRef = useRef();
-
-  // ✅ AFTER hooks, you can conditionally render
-  if (!isNative) {
-    return (
-      <DownloadAppView
-        channelName={channelName}
-        callingUser={callingUser}
-        isGroup={isGroup}
-        onClose={onClose}
-      />
-    );
-  }
 
   /* ---------------- Timer ---------------- */
   useEffect(() => {
@@ -192,6 +171,92 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, i
     }, 500);
     return () => clearInterval(interval);
   }, [volumeLevels, activeSpeakerUid]);
+
+  /* ---------------- Init Call ---------------- */
+  useEffect(() => {
+    // Guard clause: Do not initialize Agora if not in native app environment
+    if (!isNative) return;
+    
+    if (!channelName) return;
+
+    let client;
+    let mounted = true;
+
+    const initCall = async () => {
+      try {
+        const uid = Math.floor(Math.random() * 100000);
+        let token;
+        let appId;
+
+        if (initialToken) {
+          token = initialToken;
+          const tokenData = await getAgoraToken(channelName, uid);
+          appId = process.env.AGORA_APP_ID || tokenData.appId;
+        } else {
+          const tokenData = await getAgoraToken(channelName, uid);
+          token = tokenData.token;
+          appId = tokenData.appId;
+        }
+
+        if (!mounted) return; 
+
+        if (!appId) throw new Error("Agora App ID missing");
+
+        client = AgoraRTC.createClient({
+          mode: isGroup ? "live" : "rtc",
+          codec: "vp8",
+        });
+
+        clientRef.current = client;
+
+        await client.join(appId, channelName, token, uid);
+
+        const audioTrack = await AgoraRTC.createMicrophoneAudioTrack();
+        localTracksRef.current.audio = audioTrack;
+
+        let videoTrack = null;
+
+        if (type === "video") {
+          videoTrack = await AgoraRTC.createCameraVideoTrack();
+          localTracksRef.current.video = videoTrack;
+        }
+
+        await client.publish([audioTrack, videoTrack].filter(Boolean));
+
+        if (videoTrack && localVideoRef.current) {
+          videoTrack.play(localVideoRef.current);
+        }
+
+        setConnectionStatus("Connected");
+      } catch (err) {
+        console.error(err);
+        setConnectionStatus("Failed");
+      }
+    };
+
+    initCall();
+
+    return () => {
+      mounted = false;
+      Object.values(localTracksRef.current).forEach((track) => {
+        track?.stop();
+        track?.close();
+      });
+      clientRef.current?.leave();
+    };
+  }, [channelName, type, isGroup, initialToken, isNative]);
+  
+  // ✅ AFTER ALL HOOKS, you can conditionally render
+  if (!isNative) {
+    return (
+      <DownloadAppView
+        channelName={channelName}
+        callingUser={callingUser}
+        isGroup={isGroup}
+        onClose={onClose}
+      />
+    );
+  }
 
   /* ---------------- Controls ---------------- */
   const toggleMute = () => {
@@ -237,80 +302,6 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, i
     setReactions((prev) => [...prev, { id, emoji }]);
   };
 
-  /* ---------------- Init Call ---------------- */
-  useEffect(() => {
-  if (!channelName) return;
-
-  let client;
-  let mounted = true;
-
-  const initCall = async () => {
-    try {
-      const uid = Math.floor(Math.random() * 100000);
-      let token;
-      let appId;
-
-      if (initialToken) {
-        token = initialToken;
-
-        const tokenData = await getAgoraToken(channelName, uid);
-        appId = process.env.AGORA_APP_ID || tokenData.appId;
-      } else {
-        const tokenData = await getAgoraToken(channelName, uid);
-        token = tokenData.token;
-        appId = tokenData.appId;
-      }
-
-      if (!mounted) return; // ✅ prevents race conditions
-
-      if (!appId) throw new Error("Agora App ID missing");
-
-      client = AgoraRTC.createClient({
-        mode: isGroup ? "live" : "rtc",
-        codec: "vp8",
-      });
-
-      clientRef.current = client;
-
-      await client.join(appId, channelName, token, uid);
-
-      const audioTrack = await AgoraRTC.createMicrophoneAudioTrack();
-      localTracksRef.current.audio = audioTrack;
-
-      let videoTrack = null;
-
-      if (type === "video") {
-        videoTrack = await AgoraRTC.createCameraVideoTrack();
-        localTracksRef.current.video = videoTrack;
-      }
-
-      await client.publish([audioTrack, videoTrack].filter(Boolean));
-
-      if (videoTrack && localVideoRef.current) {
-        videoTrack.play(localVideoRef.current);
-      }
-
-      setConnectionStatus("Connected");
-    } catch (err) {
-      console.error(err);
-      setConnectionStatus("Failed");
-    }
-  };
-
-  initCall();
-
-  return () => {
-    mounted = false;
-
-    Object.values(localTracksRef.current).forEach((track) => {
-      track?.stop();
-      track?.close();
-    });
-
-    clientRef.current?.leave();
-  };
-}, [channelName, type, isGroup, initialToken]);
-  
   /* ---------------- UI Rendering ---------------- */
   let mainStageUser = null;
   let isLocalUserOnStage = false;
