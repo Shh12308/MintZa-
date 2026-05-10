@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { agoraClient } from "../utils/agoraClient";
-import { getAgoraToken } from "../utils/agoraToken";
+
 import AgoraRTC from "agora-rtc-sdk-ng";
 import {
   Mic, MicOff, Video, VideoOff, PhoneOff,
