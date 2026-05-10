@@ -22,13 +22,9 @@ import { WatchHistoryProvider } from "./context/WatchHistoryContext";
 import { CallOverlayProvider } from "./context/CallContext";
 import { InternetStatusProvider } from "./context/InternetStatusContext";
 
-// NOTE: If you want to re-add UnifiedVideoProvider, place it here,
-// but wrap it in a React.Suspense or check if it loads successfully
-// before rendering children.
-
 function App() {
   return (
-    // Removed <BrowserRouter> from here because it is in index.js
+    // BrowserRouter removed from here (it is in index.js)
     <ThemeProvider>
       <NotificationProvider>
         <SocketProvider>
@@ -49,10 +45,11 @@ function App() {
                   </PlayerProvider>
                 </PremiumProvider>
               </PreferencesProvider>
-            </AuthProvider>
-          </SocketProvider>
-        </NotificationProvider>
-      </ThemeProvider>
+            </UserProvider>
+          </AuthProvider>
+        </SocketProvider>
+      </NotificationProvider>
+    </ThemeProvider>
   );
 }
 
