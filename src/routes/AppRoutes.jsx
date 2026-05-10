@@ -13,7 +13,6 @@ import ForgotPassword from "../components/ForgotPassword";
 import WatchStream from "../pages/WatchStream";
 import Orders from "../pages/Orders";
 import KidsBrowse from "../pages/Kids";
-import ChatModule from "../components/ChatModule";
 import VideoUploadPage from "../pages/UploadVideo";
 import CreatorDashboard from "../pages/CreatorDashboard";
 import MusicUploadPage from "../pages/UploadMusicPage";
@@ -63,7 +62,7 @@ function AppRoutes() {
       <Route path="/coin" element={<ShopPage />} />
       <Route path="/notifications" element={<Notifications />} />
       <Route path="/uploadv" element={<VideoUploadPage />} />
-      <Route path="/chat" element={<ChatModule />} />
+      
       <Route path="/createproduct" element={<CreateProduct />} />
       <Route path="/prem" element={<Premium />} />
       <Route path="/auth/callback" element={<AuthCallBack />} />
