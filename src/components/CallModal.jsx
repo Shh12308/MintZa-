@@ -132,15 +132,10 @@ const MainStage = ({ user, isLocal }) => {
 };
 
 /* ---------------- Main Call Modal ---------------- */
-const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false }) => {
+const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, initialToken}) => {
   const isNative = useIsNativeApp();
 
-  // 1. PWA / WEB Fallback
-  if (!isNative) {
-    return <DownloadAppView channelName={channelName} callingUser={callingUser} isGroup={isGroup} onClose={onClose} />;
-  }
-
-  // 2. NATIVE APP LOGIC (The heavy lifting)
+  // ✅ MOVE ALL HOOKS HERE
   const [isMuted, setIsMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
@@ -148,12 +143,10 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false })
   const [connectionStatus, setConnectionStatus] = useState("Connecting...");
   const [remoteUsers, setRemoteUsers] = useState([]);
   const [seconds, setSeconds] = useState(0);
-  
-  // Group Specific State
+
   const [activeSpeakerUid, setActiveSpeakerUid] = useState(null);
   const [volumeLevels, setVolumeLevels] = useState({});
-  
-  // Misc
+
   const [cameraDevices, setCameraDevices] = useState([]);
   const [currentCameraId, setCurrentCameraId] = useState("");
   const [reactions, setReactions] = useState([]);
@@ -161,6 +154,18 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false })
   const clientRef = useRef(null);
   const localTracksRef = useRef({ audio: null, video: null, screen: null });
   const localVideoRef = useRef();
+
+  // ✅ AFTER hooks, you can conditionally render
+  if (!isNative) {
+    return (
+      <DownloadAppView
+        channelName={channelName}
+        callingUser={callingUser}
+        isGroup={isGroup}
+        onClose={onClose}
+      />
+    );
+  }
 
   /* ---------------- Timer ---------------- */
   useEffect(() => {
