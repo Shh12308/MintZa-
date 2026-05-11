@@ -49,16 +49,13 @@ const apiService = {
       if (error.name === 'AbortError' || signal?.aborted || (error instanceof DOMException && error.code === DOMException.ABORT_ERR)) {
         return { data: [] };
       }
-      console.error("API Error fetching videos:", {
-  message: error.message,
-  stack: error.stack
-});
+      console.error("API Error fetching videos:", error);
+      return { data: [] }; // Fail gracefully
     }
   },
 
   searchUsers: async (query, signal) => {
     if (signal?.aborted) return { users: [] };
-    
     try {
       const res = await fetch(`${BACKEND}/api/search?q=${encodeURIComponent(query)}`, { signal });
       if (!res.ok) throw new Error('Search failed');
@@ -98,7 +95,6 @@ const apiService = {
   },
 
   prefetchVideo: (videoId) => {
-    // Only prefetch if not on mobile data logic could go here
     // console.log(`[Prefetch] Loading data for /watch/${videoId}`);
   }
 };
@@ -163,7 +159,6 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
     }
   };
 
-  // Fix 3: Prevent menu clicks from triggering the card navigation
   return (
     <div 
       className="video-card stagger-item" 
@@ -185,12 +180,22 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
         )}
       </div>
       <div className="video-meta">
-        <div className="channel-avatar" onClick={(e) => { e.stopPropagation(); onUserClick(video.userId); }}>
+        {/* Avatar as Button for Accessibility & Clickability */}
+        <button 
+          className="channel-avatar" 
+          onClick={(e) => { e.stopPropagation(); onUserClick(video.userId); }}
+          aria-label={`Go to ${video.username}'s profile`}
+          type="button"
+        >
           <img src={video.avatar} alt={video.username} />
-        </div>
+        </button>
         <div className="video-info">
           <h3 className="video-title">{video.title}</h3>
-          <div className="channel-name" onClick={(e) => { e.stopPropagation(); onUserClick(video.userId); }}>
+          <div 
+            className="channel-name" 
+            onClick={(e) => { e.stopPropagation(); onUserClick(video.userId); }}
+            style={{ cursor: 'pointer' }}
+          >
             <span>{video.username}</span>
           </div>
           <div className="video-stats">{video.views} views • {timeAgo}</div>
@@ -221,7 +226,6 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
 });
 
 const UserCardItem = ({ user, onClick }) => (
-  // Fix 1: Changed div to button for interaction
   <button 
     className="user-card-item" 
     onClick={() => onClick(user.id)} 
@@ -258,6 +262,7 @@ const MintZaHome = () => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   // Refs
+  const searchInputRef = useRef(null); // Added Ref for focus logic
   const abortControllerRef = useRef(null);
   const observer = useRef();
   const isMounted = useRef(true);
@@ -366,7 +371,7 @@ const MintZaHome = () => {
     return () => {
       isMounted.current = false;
       if (abortControllerRef.current) {
-        try { abortControllerRef.current.abort(); } catch(e) {}
+        try { abortControllerRef.current.abort(); } catch(e){}
       }
       if (observer.current) observer.current.disconnect();
     };
@@ -407,8 +412,6 @@ const MintZaHome = () => {
       setDebouncedSearchTerm(transcript);
     };
     recognition.onend = () => setIsListening(false);
-    
-    // Fix 8: Mic button stuck state bug reset
     recognition.onerror = () => {
       setIsListening(false);
       window.recognitionInstance = null;
@@ -422,7 +425,6 @@ const MintZaHome = () => {
     }
   };
 
-  // --- NAVIGATION ---
   const handleNavigate = useCallback((path, filter = null) => {
     if (location.pathname === path && location.search === '' && !filter) return;
     
@@ -442,7 +444,6 @@ const MintZaHome = () => {
     if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
   }, [navigate, location, isMobileSidebarOpen]);
 
-  // Fix 7: Prevent double API calls on fast clicks
   const handleFilterClick = useCallback((cat) => {
     if (cat === activeFilter) return;
     handleNavigate('/', cat);
@@ -477,9 +478,11 @@ const MintZaHome = () => {
 
   return (
     <div className="app-container">
+      {/* Ensure z-index is high enough */}
       <div 
         className={`sidebar-overlay ${isMobileSidebarOpen ? 'visible' : ''}`} 
         onClick={() => setIsMobileSidebarOpen(false)}
+        style={{ zIndex: 1000 }} 
       ></div>
 
       <aside className={`sidebar ${isSidebarCollapsed ? 'collapsed' : ''} ${isMobileSidebarOpen ? 'mobile-open' : ''}`}>
@@ -490,7 +493,6 @@ const MintZaHome = () => {
           </div>
         </div>
         
-        {/* Fix 2: Sidebar collapse icon not rotating */}
         <button 
           className="collapse-btn" 
           onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)} 
@@ -512,7 +514,6 @@ const MintZaHome = () => {
                 <button 
                   key={item.name} 
                   onClick={() => handleNavClick(item)} 
-                  // Fix 6: Keyboard support
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       handleNavClick(item);
@@ -548,6 +549,7 @@ const MintZaHome = () => {
                   <Search size={18} className="text-[var(--text-muted)]" />
                 </div>
                 <input
+                  ref={searchInputRef} // Added Ref
                   type="text"
                   placeholder="Search"
                   value={searchTerm}
@@ -557,11 +559,10 @@ const MintZaHome = () => {
                 {searchTerm && (
                   <button 
                     type="button"
-                    // Fix 5: Search clear button refocus logic
                     onClick={() => {
                       setSearchTerm('');
                       setDebouncedSearchTerm('');
-                      document.querySelector('.search-input')?.focus();
+                      searchInputRef.current?.focus(); // Focus via Ref
                     }} 
                     className="clear-btn" 
                     aria-label="Clear Search"
@@ -569,12 +570,10 @@ const MintZaHome = () => {
                     <X size={18} />
                   </button>
                 )}
-                {/* Fix 9: Disabled state for loading */}
                 <button 
                   type="submit" 
                   className="search-btn" 
                   aria-label="Search"
-                  disabled={loading}
                 >
                   <Search size={18} />
                 </button>
@@ -625,8 +624,7 @@ const MintZaHome = () => {
             <button
               key={cat}
               onClick={() => handleFilterClick(cat)}
-              // Fix 9: Disabled state for filters
-              disabled={loading}
+              // Removed disabled={loading} so users can always switch filters
               className={`category-chip ${(activeFilter === cat || (cat === 'All' && activeFilter === 'Recommended')) ? 'active' : ''}`}
               type="button"
             >
@@ -698,7 +696,6 @@ const MintZaHome = () => {
 
         <nav className="mobile-nav">
           <div className="mobile-nav-inner">
-            {/* Fix 1: Mobile nav buttons are now <button> */}
             <button
               type="button"
               className={`mobile-nav-item ${activeFilter === 'Recommended' ? 'active' : ''}`} 
