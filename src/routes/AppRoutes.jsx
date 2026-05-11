@@ -11,7 +11,7 @@ function AppRoutes() {
   return (
     <Routes>
       {/* Just a simple test route */}
-      <Route path="/" element={<Home} />
+      <Route path="/" element={<Home />} />
     </Routes>
   );
 }
