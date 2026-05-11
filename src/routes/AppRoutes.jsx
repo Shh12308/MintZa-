@@ -1,7 +1,7 @@
 import { Routes, Route } from "react-router-dom";
 
 // Temporarily remove ALL page import
-import Home from "../pages/MintZaHome";
+import MintZaHome from "../pages/MintZaHome";
 // ... etc ...
 
 // Remove Guard import
