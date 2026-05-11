@@ -2,6 +2,7 @@ import { Routes, Route } from "react-router-dom";
 
 // Temporarily remove ALL page import
 import MintZaHome from "../pages/MintZaHome";
+import NotFound from "../pages/NotFound";
 // ... etc ...
 
 // Remove Guard import
@@ -12,7 +13,9 @@ function AppRoutes() {
     <Routes>
       {/* Just a simple test route */}
       <Route path="/" element={<MintZaHome />} />
+  <Route path="*" element={<NotFound />} />
     </Routes>
+  
   );
 }
 
