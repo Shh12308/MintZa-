@@ -24,32 +24,36 @@ import { InternetStatusProvider } from "./context/InternetStatusContext";
 
 function App() {
   return (
-    // BrowserRouter removed from here (it is in index.js)
-    <ThemeProvider>
-      <NotificationProvider>
-        <SocketProvider>
-          <AuthProvider>
-            <UserProvider>
-              <PreferencesProvider>
-                <PremiumProvider>
-                  <PlayerProvider>
-                    <MusicPlayerProvider>
-                      <WatchHistoryProvider>
-                        <CallOverlayProvider>
-                          <InternetStatusProvider>
-                            <AppRoutes />
-                          </InternetStatusProvider>
-                        </CallOverlayProvider>
-                      </WatchHistoryProvider>
-                    </MusicPlayerProvider>
-                  </PlayerProvider>
-                </PremiumProvider>
-              </PreferencesProvider>
-            </UserProvider>
-          </AuthProvider>
-        </SocketProvider>
-      </NotificationProvider>
-    </ThemeProvider>
+    <BrowserRouter>
+      <ThemeProvider>
+        <NotificationProvider>
+          <SocketProvider>
+            <AuthProvider>
+              <UserProvider>
+                <PreferencesProvider>
+                  <PremiumProvider>
+                    
+                    {/* ❌ TEMPORARILY COMMENT OUT THESE TWO */}
+                    {/* <PlayerProvider> */}
+                      <MusicPlayerProvider>
+                        {/* <WatchHistoryProvider> */}
+                          <CallOverlayProvider>
+                            <InternetStatusProvider>
+                              <AppRoutes />
+                            </InternetStatusProvider>
+                          </CallOverlayProvider>
+                        {/* </WatchHistoryProvider> */}
+                      </MusicPlayerProvider>
+                    {/* </PlayerProvider> */}
+                    
+                  </PremiumProvider>
+                </PreferencesProvider>
+              </UserProvider>
+            </AuthProvider>
+          </SocketProvider>
+        </NotificationProvider>
+      </ThemeProvider>
+    </BrowserRouter>
   );
 }
 
