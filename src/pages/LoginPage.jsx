@@ -1,120 +1,20 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState } from "react";
 
 const API_BASE = "https://api.mintza.xyz";
-const STORAGE_KEY = "MintZaSaveUser";
-
-/* =======================
-   SAFE ENCRYPT / DECRYPT
-======================= */
-const encrypt = (data) => {
-  try {
-    return btoa(unescape(encodeURIComponent(JSON.stringify(data))));
-  } catch {
-    return "";
-  }
-};
-
-const decrypt = (data) => {
-  try {
-    const parsed = JSON.parse(decodeURIComponent(escape(atob(data))));
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-};
 
 export default function LoginPage() {
   const [status, setStatus] = useState("");
-  const [vpnWarning, setVpnWarning] = useState(false);
   const [activeTab, setActiveTab] = useState("email");
-  const [savedAccounts, setSavedAccounts] = useState([]);
 
-  const holdTimer = useRef(null);
+  const inputClass =
+    "w-full h-12 bg-[#262626] text-sm text-white px-4 rounded-lg outline-none border border-transparent focus:border-[#facc15] transition-all placeholder-gray-500";
 
-  /* =======================
-     DEVICE ID
-  ======================= */
-  const getDeviceId = () => {
-    let id = localStorage.getItem("device_id");
-    if (!id) {
-      try {
-        if (typeof crypto !== "undefined" && crypto.randomUUID) {
-          id = "dev-" + crypto.randomUUID();
-        } else {
-          id =
-            "dev-" +
-            Date.now() +
-            "-" +
-            Math.random().toString(36).substring(2, 15);
-        }
-      } catch {
-        id =
-          "dev-" +
-          Date.now() +
-          "-" +
-          Math.random().toString(36).substring(2, 15);
-      }
-      localStorage.setItem("device_id", id);
-    }
-    return id;
-  };
+  const btnPrimary =
+    "w-full h-11 bg-[#facc15] text-black text-sm font-semibold rounded-lg hover:bg-yellow-400 transition-all active:scale-[0.98]";
 
-  /* =======================
-     STORAGE
-  ======================= */
-  const getSavedAccounts = () =>
-    decrypt(localStorage.getItem(STORAGE_KEY) || "");
+  const btnSecondary =
+    "w-full h-11 bg-[#262626] text-white text-sm font-semibold rounded-lg border border-white/10 hover:bg-[#333] transition-colors";
 
-  const saveAccount = (user) => {
-    const accounts = getSavedAccounts();
-    if (!accounts.find((a) => a.id === user.id)) {
-      accounts.push({
-        id: user.id,
-        username: user.username,
-        email: user.email,
-        profile: user.profile,
-        device_id: getDeviceId(),
-      });
-      localStorage.setItem(STORAGE_KEY, encrypt(accounts));
-    }
-  };
-
-  const removeAccount = (id) => {
-    const updated = getSavedAccounts().filter((a) => a.id !== id);
-    localStorage.setItem(STORAGE_KEY, encrypt(updated));
-    setSavedAccounts(updated);
-  };
-
-  const quickLogin = (account) => {
-    localStorage.setItem("activeAccount", JSON.stringify(account));
-    window.location.href = "/";
-  };
-
-  /* =======================
-     INIT
-  ======================= */
-  useEffect(() => {
-    setSavedAccounts(getSavedAccounts());
-  }, []);
-
-  /* =======================
-     VPN CHECK
-  ======================= */
-  useEffect(() => {
-    fetch(`${API_BASE}/auth/check-vpn`, { method: "POST" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d?.vpn) {
-          setVpnWarning(true);
-          setStatus("⚠️ VPN detected. Login monitored.");
-        }
-      })
-      .catch(() => {});
-  }, []);
-
-  /* =======================
-     LOGIN
-  ======================= */
   const handleLogin = async (e) => {
     e.preventDefault();
 
@@ -122,16 +22,17 @@ export default function LoginPage() {
     const password = e.target.password.value;
 
     if (!identifier || !password) {
-      setStatus("⚠️ Please fill in all fields");
-      return;
+      return setStatus("⚠️ Fill all fields");
     }
 
-    setStatus("🔐 Verifying credentials...");
+    setStatus("🔐 Verifying...");
 
     try {
       const res = await fetch(`${API_BASE}/api/auth/login`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
           email: identifier,
           password,
@@ -141,233 +42,117 @@ export default function LoginPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        if (data.code === "ACCOUNT_BANNED")
-          return setStatus("🚫 " + data.error);
-        if (data.code === "ACCOUNT_SUSPENDED")
-          return setStatus("⏸️ " + data.error);
-        if (data.code === "ACCOUNT_LOCKED")
-          return setStatus("🔒 " + data.error);
-        if (data.code === "OAUTH_ACCOUNT")
-          return setStatus("🔗 " + data.error);
-
-        setStatus("❌ " + (data.error || "Login failed"));
-        return;
+        return setStatus("❌ " + (data.error || "Login failed"));
       }
 
-      // SUCCESS
-      saveAccount(data.user);
       localStorage.setItem("mintza_token", data.token);
       localStorage.setItem("activeAccount", JSON.stringify(data.user));
 
-      if (data.user.is_kid) {
-        setStatus("👶 Redirecting...");
-        setTimeout(() => (window.location.href = "/kids"), 800);
-      } else {
-        setStatus("✅ Welcome back!");
-        setTimeout(() => (window.location.href = "/"), 500);
-      }
+      setStatus("✅ Welcome back!");
+
+      setTimeout(() => {
+        window.location.href = data.user?.is_kid ? "/kids" : "/";
+      }, 500);
     } catch (err) {
-      console.error("Login error:", err);
-      setStatus(
-        "❌ " +
-          (err.message === "Failed to fetch"
-            ? "Network error"
-            : "Something went wrong")
-      );
+      setStatus("❌ Network error");
     }
   };
 
-  /* =======================
-     OAUTH
-  ======================= */
-  const oauth = (p) => {
-    window.location.href = `${API_BASE}/api/auth/${p}?device_id=${getDeviceId()}`;
+  const oauth = (provider) => {
+    window.location.href = `${API_BASE}/api/auth/${provider}`;
   };
 
-  /* =======================
-     HOLD DELETE
-  ======================= */
-  const startHold = (id) => {
-    holdTimer.current = setTimeout(() => removeAccount(id), 700);
-  };
-
-  const cancelHold = () => clearTimeout(holdTimer.current);
-
-  /* =======================
-     UI
-  ======================= */
   return (
-    <div style={page}>
-      <div style={box}>
-        <h1 style={logoStyle}>MintZa</h1>
+    <div className="min-h-screen flex items-center justify-center bg-black text-white">
+      
+      {/* Glow background */}
+      <div className="fixed inset-0 z-[-1] opacity-20">
+        <div className="absolute top-[-20%] left-[-10%] w-[600px] h-[600px] bg-[#facc15] rounded-full blur-[120px]" />
+        <div className="absolute bottom-[-20%] right-[-10%] w-[600px] h-[600px] bg-blue-600 rounded-full blur-[120px]" />
+      </div>
 
-        {/* SAVED ACCOUNTS */}
-        {savedAccounts.map((acc) => (
-          <div
-            key={acc.id}
-            style={accountRow}
-            onClick={() => quickLogin(acc)}
-            onMouseDown={() => startHold(acc.id)}
-            onMouseUp={cancelHold}
-            onMouseLeave={cancelHold}
-            onTouchStart={() => startHold(acc.id)}
-            onTouchEnd={cancelHold}
-          >
-            <img
-              src={acc.profile || "https://placehold.co/40"}
-              style={profileStyle}
-              alt=""
-            />
-            <strong>{acc.username || acc.email}</strong>
-          </div>
-        ))}
+      <div className="w-full max-w-[400px] bg-[#121212] border border-white/10 rounded-2xl p-8 shadow-2xl">
+        
+        <h1 className="text-2xl font-bold mb-2 text-center">
+          Welcome Back
+        </h1>
+        <p className="text-gray-400 text-sm text-center mb-6">
+          Log in to MintZa
+        </p>
 
-        {/* TABS */}
-        <div style={tabContainer}>
+        {/* Tabs */}
+        <div className="flex mb-6">
           <button
-            style={activeTab === "email" ? tabBtnActive : tabBtn}
             onClick={() => setActiveTab("email")}
+            className={`flex-1 py-2 text-sm ${
+              activeTab === "email" ? "text-[#facc15]" : "text-gray-500"
+            }`}
           >
             Email
           </button>
           <button
-            style={activeTab === "social" ? tabBtnActive : tabBtn}
             onClick={() => setActiveTab("social")}
+            className={`flex-1 py-2 text-sm ${
+              activeTab === "social" ? "text-[#facc15]" : "text-gray-500"
+            }`}
           >
             Social
           </button>
         </div>
 
-        {/* EMAIL LOGIN */}
+        {/* Email login */}
         {activeTab === "email" && (
-          <form onSubmit={handleLogin}>
+          <form onSubmit={handleLogin} className="space-y-4">
             <input
               name="identifier"
               placeholder="Email or Username"
+              className={inputClass}
               required
-              style={input}
             />
             <input
               type="password"
               name="password"
               placeholder="Password"
+              className={inputClass}
               required
-              style={input}
             />
 
-            <button type="submit" style={submitBtn}>
+            <button type="submit" className={btnPrimary}>
               Log In
             </button>
           </form>
         )}
 
-        {/* SOCIAL */}
+        {/* Social login */}
         {activeTab === "social" && (
-          <div>
-            <button style={oauthBtn} onClick={() => oauth("google")}>
-              Google
+          <div className="space-y-3">
+            <button
+              onClick={() => oauth("google")}
+              className={btnSecondary}
+            >
+              Continue with Google
             </button>
-            <button style={oauthBtn} onClick={() => oauth("github")}>
-              GitHub
+            <button
+              onClick={() => oauth("github")}
+              className={btnSecondary}
+            >
+              Continue with GitHub
             </button>
-            <button style={oauthBtn} onClick={() => oauth("discord")}>
-              Discord
+            <button
+              onClick={() => oauth("discord")}
+              className={btnSecondary}
+            >
+              Continue with Discord
             </button>
           </div>
         )}
 
-        <p style={statusStyle}>{status}</p>
+        {status && (
+          <p className="text-xs text-center mt-4 text-gray-400">
+            {status}
+          </p>
+        )}
       </div>
     </div>
   );
 }
-
-/* =======================
-   STYLES
-======================= */
-const page = {
-  minHeight: "100vh",
-  display: "flex",
-  justifyContent: "center",
-  alignItems: "center",
-  background: "linear-gradient(135deg,#0d0f14,#1f2230)",
-  color: "#fff",
-  fontFamily: "sans-serif",
-};
-
-const box = {
-  background: "#111827",
-  padding: 40,
-  borderRadius: 24,
-  width: 400,
-  textAlign: "center",
-};
-
-const logoStyle = {
-  fontSize: 40,
-  fontWeight: "bold",
-  marginBottom: 20,
-  color: "#facc15",
-};
-
-const accountRow = {
-  display: "flex",
-  gap: 10,
-  padding: 10,
-  background: "#1f2937",
-  marginBottom: 8,
-  borderRadius: 10,
-  cursor: "pointer",
-};
-
-const profileStyle = {
-  width: 40,
-  height: 40,
-  borderRadius: "50%",
-};
-
-const tabContainer = {
-  display: "flex",
-  margin: "20px 0",
-};
-
-const tabBtn = {
-  flex: 1,
-  padding: 10,
-  background: "#374151",
-  color: "#aaa",
-  border: "none",
-};
-
-const tabBtnActive = {
-  ...tabBtn,
-  color: "#facc15",
-};
-
-const input = {
-  width: "100%",
-  padding: 12,
-  marginBottom: 10,
-  borderRadius: 10,
-};
-
-const submitBtn = {
-  width: "100%",
-  padding: 12,
-  background: "#facc15",
-  border: "none",
-  fontWeight: "bold",
-  cursor: "pointer",
-};
-
-const oauthBtn = {
-  width: "100%",
-  padding: 10,
-  marginBottom: 10,
-};
-
-const statusStyle = {
-  marginTop: 10,
-  fontSize: 13,
-  color: "#aaa",
-};
