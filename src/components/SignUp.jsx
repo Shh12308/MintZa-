@@ -387,80 +387,85 @@ const SignUp = () => {
   }, [form.email]);
 
   useEffect(() => {
-    if (step !== "username") {
-      setIsCheckingAvailability(false);
-      return;
-    }
+  if (step !== "username") {
+    setIsCheckingAvailability(false);
+    return;
+  }
 
-    if (!form.username) {
-      setIsCheckingAvailability(false);
-      return;
-    }
+  if (!form.username) {
+    setIsCheckingAvailability(false);
+    return;
+  }
 
-    if (!form.email) {
-      setIsCheckingAvailability(false);
-      return;
-    }
+  if (!form.email) {
+    setIsCheckingAvailability(false);
+    return;
+  }
 
-    if (usernameStatus !== "idle") {
-      setIsCheckingAvailability(false);
-      return;
-    }
+  if (usernameStatus !== "idle") {
+    setIsCheckingAvailability(false);
+    return;
+  }
 
-    setEmailStatus("idle");
-    setSuggestions([]);
-    setIsCheckingAvailability(true);
+  setEmailStatus("idle");
+  setSuggestions([]);
+  setIsCheckingAvailability(true);
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
 
-    const doCheck = async () => {
-      try {
-        const params = new URLSearchParams({
-          username: form.username,
-        }).toString();
-        
-        if (!isOAuth) params.append("email", form.email);
+  const doCheck = async () => {
+    try {
+      // ✅ FIX: build URLSearchParams correctly (NO .toString() early, NO append on string)
+      const params = new URLSearchParams({
+        username: form.username,
+        ...(isOAuth ? {} : { email: form.email }),
+      });
 
-        const headers = {};
-        if (isOAuth && oauthToken) {
-            headers["Authorization"] = `Bearer ${oauthToken}`;
-        }
-
-        const res = await fetch(`${API_BASE}/api/check-username?${params}`, {
-            signal: controller.signal,
-            headers
-        });
-        const data = await res.json();
-
-        setUsernameStatus(data.usernameAvailable ? "available" : "taken");
-        setEmailStatus(data.emailAvailable ? "available" : "taken");
-        setSuggestions(
-          data.usernameAvailable
-            ? []
-            : [
-                form.username + Math.floor(Math.random() * 100),
-                form.username + "_official",
-              ]
-        );
-      } catch (err) {
-        if (err.name === "AbortError") return;
-        if (err instanceof DOMException) return;
-        console.warn("Network error checking username:", err.message);
-      } finally {
-        setIsCheckingAvailability(false);
-        clearTimeout(timeoutId);
+      const headers = {};
+      if (isOAuth && oauthToken) {
+        headers["Authorization"] = `Bearer ${oauthToken}`;
       }
-    };
 
-    const debounceTimer = setTimeout(doCheck, 800);
+      const res = await fetch(
+        `${API_BASE}/api/check-username?${params.toString()}`,
+        {
+          signal: controller.signal,
+          headers,
+        }
+      );
 
-    return () => {
-      clearTimeout(debounceTimer);
+      const data = await res.json();
+
+      setUsernameStatus(data.usernameAvailable ? "available" : "taken");
+      setEmailStatus(data.emailAvailable ? "available" : "taken");
+
+      setSuggestions(
+        data.usernameAvailable
+          ? []
+          : [
+              form.username + Math.floor(Math.random() * 100),
+              form.username + "_official",
+            ]
+      );
+    } catch (err) {
+      if (err.name === "AbortError") return;
+      if (err instanceof DOMException) return;
+      console.warn("Network error checking username:", err.message);
+    } finally {
+      setIsCheckingAvailability(false);
       clearTimeout(timeoutId);
-      controller.abort();
-    };
-  }, [form.username, form.email, step, usernameStatus, API_BASE, isOAuth, oauthToken]);
+    }
+  };
+
+  const debounceTimer = setTimeout(doCheck, 800);
+
+  return () => {
+    clearTimeout(debounceTimer);
+    clearTimeout(timeoutId);
+    controller.abort();
+  };
+}, [form.username, form.email, step, usernameStatus, API_BASE, isOAuth, oauthToken]);
 
   const renderBack = (targetStep) => {
     if (isOAuth && step === "credentials") return null;
