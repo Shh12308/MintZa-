@@ -419,10 +419,10 @@ const MintZaHome = () => {
       setDebouncedSearchTerm(transcript);
     };
     recognition.onend = () => setIsListening(false);
-    recognition.onerror = () => {
-      setIsListening(false);
-      window.recognitionInstance = null;
-    };
+    recognition.onend = () => {
+  setIsListening(false);
+  window.recognitionInstance = null;
+};
     
     try {
       recognition.start();
@@ -451,14 +451,31 @@ const MintZaHome = () => {
     if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
   }, [navigate, location, isMobileSidebarOpen]);
 
-  const handleFilterClick = useCallback((cat) => {
-    if (cat === activeFilter) return;
-    handleNavigate('/', cat);
-  }, [activeFilter, handleNavigate]);
+const handleFilterClick = useCallback((cat) => {
+  if (cat === activeFilter) return;
 
-  const handleNavClick = (item) => {
-    handleNavigate(item.path || '/', item.filter || null);
-  };
+  setActiveFilter(cat);
+  setSearchTerm("");
+  setDebouncedSearchTerm("");
+  pageRef.current = 1;
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}, [activeFilter]);
+
+  const handleNavClick = useCallback((item) => {
+  if (item.filter) {
+    setActiveFilter(item.filter);
+    setSearchTerm("");
+    setDebouncedSearchTerm("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  if (item.path) {
+    navigate(item.path);
+  }
+
+  if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
+}, [navigate, isMobileSidebarOpen]);
 
   const handleVideoClick = useCallback((video) => {
     navigate(`/watch/${video.id}`);
