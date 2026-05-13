@@ -20,12 +20,12 @@ export const UnifiedVideoProvider = ({ children }) => {
   );
 };
 
-// 👇 THIS is what your component should use
-export const usePlayer = () => {
+// ✅ RENAMED (VERY IMPORTANT)
+export const useUnifiedVideo = () => {
   const context = useContext(UnifiedVideoContext);
 
   if (!context) {
-    throw new Error("usePlayer must be used inside UnifiedVideoProvider");
+    throw new Error("useUnifiedVideo must be used inside UnifiedVideoProvider");
   }
 
   return context;
