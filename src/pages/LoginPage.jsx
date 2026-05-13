@@ -20,7 +20,7 @@ export default function LoginPage() {
   useEffect(() => {
     if (window.turnstile) {
       window.turnstile.render("#turnstile", {
-        sitekey: "YOUR_TURNSTILE_SITE_KEY",
+        sitekey: "0x4AAAAAAC8mcwppYVkNORuA",
         callback: function (token) {
           setCaptchaToken(token);
         },
