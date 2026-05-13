@@ -13,7 +13,7 @@ const API_BASE = process.env.REACT_APP_API_URL || "https://quick-production-b60d
 
 // --- AUTH HELPER ---
 const getAuthHeaders = () => {
-  const token = localStorage.getItem("token");
+  const token = localStorage.getItem("mintza_token");
   return {
     "Content-Type": "application/json",
     ...(token && { Authorization: `Bearer ${token}` }),
