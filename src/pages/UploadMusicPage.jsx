@@ -9,7 +9,7 @@ import {
 const API_BASE = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
 
 const getAuthHeaders = () => {
-  const token = localStorage.getItem("token");
+  const token = localStorage.getItem("mintza_token");
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
