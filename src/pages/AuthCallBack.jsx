@@ -16,7 +16,7 @@ export default function AuthCallBack() {
       localStorage.setItem("mintza_token", token);
 
       try {
-        // ✅ Check user status
+        // ✅ Get user (should auto-create if new)
         const res = await fetch(`${BACKEND}/api/user/access`, {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -30,19 +30,13 @@ export default function AuthCallBack() {
 
         const data = await res.json();
 
-        // 🆕 NEW USER → go to signup flow
-        if (!data.username) {
-          window.location.href = "/signup";
-          return;
-        }
-
         // 👶 Kid account
         if (data.is_kid) {
           window.location.href = "/kids";
           return;
         }
 
-        // ✅ Normal user
+        // ✅ Normal user (new OR existing)
         window.location.href = "/";
 
       } catch (err) {
