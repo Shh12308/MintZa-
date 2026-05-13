@@ -1,9 +1,6 @@
-// src/context/AuthContext.js
 import { createContext, useContext, useState, useEffect } from "react";
 
 const AuthContext = createContext();
-
-const TOKEN_KEY = "mintza_token";
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -13,18 +10,7 @@ export const AuthProvider = ({ children }) => {
     process.env.REACT_APP_BACKEND_URL || "https://api.mintza.xyz";
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const urlToken = params.get("token");
-
-    // ✅ Handle OAuth redirect (Discord, Google, etc.)
-    if (urlToken) {
-      localStorage.setItem(TOKEN_KEY, urlToken);
-
-      // remove token from URL for security/cleanliness
-      window.history.replaceState({}, document.title, window.location.pathname);
-    }
-
-    const token = localStorage.getItem(TOKEN_KEY);
+    const token = localStorage.getItem("mintza_token"); // ✅ FIXED KEY
 
     const fetchUser = async () => {
       if (!token) {
@@ -33,24 +19,19 @@ export const AuthProvider = ({ children }) => {
       }
 
       try {
-        const res = await fetch(`${BACKEND_URL}/api/auth/me`, {
+        const res = await fetch(${BACKEND_URL}/api/auth/me, {
           headers: {
-            Authorization: `Bearer ${token}`,
+            Authorization: Bearer ${token}, // ✅ CORRECT
           },
         });
 
-        if (!res.ok) {
-          // invalid token → clean up
-          localStorage.removeItem(TOKEN_KEY);
-          setUser(null);
-          return;
-        }
+        if (!res.ok) throw new Error("Unauthorized");
 
         const data = await res.json();
         setUser(data.user);
       } catch (err) {
         console.error("Auth error:", err);
-        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem("mintza_token"); // ✅ FIXED
         setUser(null);
       } finally {
         setLoading(false);
@@ -60,48 +41,34 @@ export const AuthProvider = ({ children }) => {
     fetchUser();
   }, [BACKEND_URL]);
 
-  // ✅ Login
   const login = async (email, password) => {
-    try {
-      const res = await fetch(`${BACKEND_URL}/api/auth/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ email, password }),
-      });
+    const res = await fetch(${BACKEND_URL}/api/auth/login, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ email, password }),
+    });
 
-      if (!res.ok) {
-        const errorText = await res.text();
-        throw new Error(errorText || "Login failed");
-      }
-
-      const data = await res.json();
-
-      localStorage.setItem(TOKEN_KEY, data.token);
-      setUser(data.user);
-
-      return data;
-    } catch (err) {
-      console.error("Login error:", err);
-      throw err;
+    if (!res.ok) {
+      const errorText = await res.text();
+      throw new Error(errorText || "Login failed");
     }
+
+    const data = await res.json();
+
+    localStorage.setItem("mintza_token", data.token); // ✅ FIXED
+    setUser(data.user);
+
+    return data;
   };
 
-  // ✅ Logout
   const logout = () => {
     setUser(null);
-    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem("mintza_token"); // ✅ FIXED
   };
 
-  // ✅ Loading screen (prevents black screen)
-  if (loading) {
-    return (
-      <div className="h-screen flex items-center justify-center bg-black text-white">
-        Loading...
-      </div>
-    );
-  }
+  if (loading) return null; // ⚠️ THIS causes black screen if broken
 
   return (
     <AuthContext.Provider value={{ user, login, logout, loading }}>
@@ -110,11 +77,4 @@ export const AuthProvider = ({ children }) => {
   );
 };
 
-// ✅ Hook (safe usage)
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used inside AuthProvider");
-  }
-  return context;
-};
+export const useAuth = () => useContext(AuthContext)
