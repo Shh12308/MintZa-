@@ -9,39 +9,44 @@
     <title>MintZa</title>
     <meta name="description" content="MintZa – Video, Shorts, Streaming & Creators Platform" />
     <meta name="theme-color" content="#000000" />
-<script>
-  (function() {
-    // Suppress DOMException / insertSync errors
-    const origError = console.error;
-    const origWarn = console.warn;
-    const origLog = console.log;
-    const errorPatterns = ['DOMException', 'insertSync', 'Load failed', 'AbortError'];
-    const agoraPatterns = ['Agora-SDK [DEBUG]', 'Agora-SDK [INFO]'];
-    
-    const check = (a, patterns) => {
-      if (typeof a === 'string') return patterns.some(p => a.includes(p));
-      if (a && typeof a === 'object') {
-        const s = `${a.message||''} ${a.name||''}`;
-        return patterns.some(p => s.includes(p));
-      }
-      return false;
-    };
-    
-    console.error = function() {
-      if (![].some.call(arguments, (a) => check(a, errorPatterns))) 
-        origError.apply(console, arguments);
-    };
-    console.warn = function() {
-      if (![].some.call(arguments, (a) => check(a, errorPatterns))) 
-        origWarn.apply(console, arguments);
-    };
-    console.log = function() {
-      if (![].some.call(arguments, (a) => check(a, agoraPatterns))) 
-        origLog.apply(console, arguments);
-    };
-  })();
-</script>
+
+    <!-- Suppress noisy logs -->
+    <script>
+      (function() {
+        const origError = console.error;
+        const origWarn = console.warn;
+        const origLog = console.log;
+        const errorPatterns = ['DOMException', 'insertSync', 'Load failed', 'AbortError'];
+        const agoraPatterns = ['Agora-SDK [DEBUG]', 'Agora-SDK [INFO]'];
+
+        const check = (a, patterns) => {
+          if (typeof a === 'string') return patterns.some(p => a.includes(p));
+          if (a && typeof a === 'object') {
+            const s = `${a.message||''} ${a.name||''}`;
+            return patterns.some(p => s.includes(p));
+          }
+          return false;
+        };
+
+        console.error = function() {
+          if (![].some.call(arguments, (a) => check(a, errorPatterns)))
+            origError.apply(console, arguments);
+        };
+
+        console.warn = function() {
+          if (![].some.call(arguments, (a) => check(a, errorPatterns)))
+            origWarn.apply(console, arguments);
+        };
+
+        console.log = function() {
+          if (![].some.call(arguments, (a) => check(a, agoraPatterns)))
+            origLog.apply(console, arguments);
+        };
+      })();
+    </script>
+
     <base href="/" />
+
     <!-- App icons -->
     <link rel="icon" type="image/png" sizes="32x32" href="%PUBLIC_URL%/icons/icon-32.png" />
     <link rel="icon" type="image/png" sizes="128x128" href="%PUBLIC_URL%/icons/icon-128.png" />
@@ -49,7 +54,7 @@
     <link rel="icon" type="image/png" sizes="512x512" href="%PUBLIC_URL%/icons/icon-512.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/icons/icon-180.png" />
 
-    <!-- Manifest for PWA -->
+    <!-- PWA Manifest -->
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
 
     <!-- Fonts -->
@@ -57,7 +62,10 @@
     <link rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" />
 
-    <!-- Full screen PWA settings -->
+    <!-- Cloudflare Turnstile (FIXED) -->
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+
+    <!-- PWA settings -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -69,19 +77,21 @@
   <body class="bg-black text-white font-inter">
     <noscript>You need JavaScript enabled to use MintZa.</noscript>
     <div id="root"></div>
+
+    <!-- Service Worker -->
     <script>
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker
-        .register("/sw.js")
-        .then((registration) => {
-          console.log("Service Worker registered:", registration.scope);
-        })
-        .catch((error) => {
-          console.log("Service Worker registration failed:", error);
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker
+            .register("/sw.js")
+            .then((registration) => {
+              console.log("Service Worker registered:", registration.scope);
+            })
+            .catch((error) => {
+              console.log("Service Worker registration failed:", error);
+            });
         });
-    });
-  }
-</script>
+      }
+    </script>
   </body>
 </html>
