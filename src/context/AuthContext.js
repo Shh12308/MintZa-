@@ -3,17 +3,28 @@ import { createContext, useContext, useState, useEffect } from "react";
 
 const AuthContext = createContext();
 
+const TOKEN_KEY = "mintza_token";
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // ✅ FIX: Use CRA env (NOT import.meta.env)
   const BACKEND_URL =
     process.env.REACT_APP_BACKEND_URL || "https://api.mintza.xyz";
 
-  // ✅ Load user on app start
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const params = new URLSearchParams(window.location.search);
+    const urlToken = params.get("token");
+
+    // ✅ Handle OAuth redirect (Discord, Google, etc.)
+    if (urlToken) {
+      localStorage.setItem(TOKEN_KEY, urlToken);
+
+      // remove token from URL for security/cleanliness
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    const token = localStorage.getItem(TOKEN_KEY);
 
     const fetchUser = async () => {
       if (!token) {
@@ -28,13 +39,18 @@ export const AuthProvider = ({ children }) => {
           },
         });
 
-        if (!res.ok) throw new Error("Unauthorized");
+        if (!res.ok) {
+          // invalid token → clean up
+          localStorage.removeItem(TOKEN_KEY);
+          setUser(null);
+          return;
+        }
 
         const data = await res.json();
         setUser(data.user);
       } catch (err) {
         console.error("Auth error:", err);
-        localStorage.removeItem("token");
+        localStorage.removeItem(TOKEN_KEY);
         setUser(null);
       } finally {
         setLoading(false);
@@ -62,7 +78,7 @@ export const AuthProvider = ({ children }) => {
 
       const data = await res.json();
 
-      localStorage.setItem("token", data.token);
+      localStorage.setItem(TOKEN_KEY, data.token);
       setUser(data.user);
 
       return data;
@@ -75,11 +91,17 @@ export const AuthProvider = ({ children }) => {
   // ✅ Logout
   const logout = () => {
     setUser(null);
-    localStorage.removeItem("token");
+    localStorage.removeItem(TOKEN_KEY);
   };
 
-  // ✅ Optional: guard render until auth loads
-  if (loading) return null;
+  // ✅ Loading screen (prevents black screen)
+  if (loading) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-black text-white">
+        Loading...
+      </div>
+    );
+  }
 
   return (
     <AuthContext.Provider value={{ user, login, logout, loading }}>
@@ -88,7 +110,11 @@ export const AuthProvider = ({ children }) => {
   );
 };
 
-// ✅ Hook
+// ✅ Hook (safe usage)
 export const useAuth = () => {
-  return useContext(AuthContext);
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error("useAuth must be used inside AuthProvider");
+  }
+  return context;
 };
