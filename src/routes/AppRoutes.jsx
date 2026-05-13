@@ -28,7 +28,7 @@ import SettingsAndPrivacy from "../pages/SettingsAndPrivacy";
 import ShopPage from "../pages/BuyCoin";
 import ShortsPage from "../pages/ShortsPage";
 import AdminDashboard from "../pages/AdminDashboard";
-import Profile from "../pages/Profile";
+import ProfilePage from "../pages/Profile";
 import BrowsePage from "../pages/BrowsePage";
 import Messages from "../pages/Messages";
 import Livestreams from "../pages/Livestreams";
@@ -78,7 +78,7 @@ function AppRoutes() {
         path="/profile"
         element={
           <AuthRoute>
-            <Profile />
+            <ProfilePage />
           </AuthRoute>
         }
       />
