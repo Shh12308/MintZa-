@@ -1,6 +1,6 @@
 // Watch.jsx
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useUnifiedVideo } from "../context/PlayerContext";
+import { useUnifiedVideo } from "../context/UnifiedVideoContext";
 import ShakaVideo from "../components/ShakaVideo";
 import { useNavigate, useParams } from "react-router-dom";
 import { HomeIcon, ArrowLeftIcon, ExclamationTriangleIcon, PlayIcon } from '@heroicons/react/24/solid';
