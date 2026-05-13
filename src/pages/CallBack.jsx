@@ -10,7 +10,7 @@ export default function Callback() {
       try {
         const token = localStorage.getItem("token");
 
-        const res = await fetch(`${BACKEND}/api/user/access`, {
+        let res = await fetch(`${BACKEND}/api/user/access`, {
           method: "GET",
           credentials: "include",
           headers: token
@@ -18,14 +18,39 @@ export default function Callback() {
             : undefined,
         });
 
+        // ✅ IF USER DOESN’T EXIST → CREATE THEM
         if (res.status === 401) {
-          navigate("/login", { replace: true });
-          return;
+          console.log("User not found, creating account...");
+
+          const createRes = await fetch(`${BACKEND}/api/auth/create`, {
+            method: "POST",
+            credentials: "include",
+            headers: {
+              "Content-Type": "application/json",
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+          });
+
+          if (!createRes.ok) {
+            throw new Error("Account creation failed");
+          }
+
+          // retry access after creating account
+          res = await fetch(`${BACKEND}/api/user/access`, {
+            method: "GET",
+            credentials: "include",
+            headers: token
+              ? { Authorization: `Bearer ${token}` }
+              : undefined,
+          });
         }
 
         const data = await res.json();
 
-        // ✅ ONLY CHECK THIS
+        // ✅ STORE USER (optional but recommended)
+        localStorage.setItem("activeAccount", JSON.stringify(data));
+
+        // ✅ ROUTE
         if (data.is_kid) {
           navigate("/kids", { replace: true });
         } else {
@@ -43,7 +68,7 @@ export default function Callback() {
 
   return (
     <div style={container}>
-      <h3>Loading your account…</h3>
+      <h3>Setting up your account…</h3>
     </div>
   );
 }
@@ -54,4 +79,4 @@ const container = {
   placeItems: "center",
   background: "#0d0f14",
   color: "#facc15",
-}; 
+};
