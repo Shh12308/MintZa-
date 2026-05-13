@@ -1,58 +1,29 @@
 // Backend URL (used by API and Socket)
-export const BACKEND = process.env.REACT_APP_BACKEND_URL || "https://api.mintza.xyz";
+export const BACKEND = process.env.REACT_APP_BACKEND_URL  || "http://localhost:5000";
 
+// Helper to attach auth headers if a token exists
 function authHeaders() {
-  const token = localStorage.getItem("mintza_token"); // ✅ FIXED
+  const token = localStorage.getItem("token");
   return token ? { Authorization: `Bearer ${token}` } : {};
-};
-
-// ==================== MUSIC ====================
-
-export async function getTracks() {
-  const res = await fetch(`${BACKEND}/api/music/tracks`, {
-    headers: authHeaders(),
-  });
-
-  if (!res.ok) throw new Error("Failed to fetch tracks");
-  return res.json();
 }
 
-export function getStreamUrl(id) {
-  return `${BACKEND}/api/music/stream/${id}`;
-}
-
-// ==================== AGORA ====================
-
-export async function getAgoraToken(channelName, uid) {
-  const res = await fetch(`${BACKEND}/api/agora/token`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...authHeaders(),
-    },
-    body: JSON.stringify({ channelName, uid }),
-  });
-
-  if (!res.ok) throw new Error("Failed to fetch Agora token");
-  return res.json();
-}
-
-// ==================== MEDIA ====================
-
+// Upload media with optional progress callback
 export async function uploadMedia(formData, onProgress) {
+  const url = `${BACKEND}/api/media/upload`;
   return fetchWithProgress(
-    `${BACKEND}/api/media/upload`,
+    url,
     {
       method: "POST",
-      headers: authHeaders(), // Don't set Content-Type for FormData
+      headers: {
+        ...authHeaders(),
+      },
       body: formData,
     },
     onProgress
   );
 }
 
-// ==================== MESSAGES ====================
-
+// Send a message
 export async function sendMessage(body) {
   const res = await fetch(`${BACKEND}/api/messages/send`, {
     method: "POST",
@@ -62,116 +33,43 @@ export async function sendMessage(body) {
     },
     body: JSON.stringify(body),
   });
-
-  if (!res.ok) throw new Error("Failed to send message");
   return res.json();
 }
 
-// ==================== PRODUCTS & ORDERS ====================
-// (Added for Browse, Sell, Cart, and Seller Dashboard)
-
-/**
- * Fetch products with optional filters (search, type)
- */
-export async function getProducts(params = {}) {
-  const queryString = new URLSearchParams(params).toString();
-  const url = `${BACKEND}/api/products${queryString ? `?${queryString}` : ""}`;
-
-  const res = await fetch(url, {
-    headers: authHeaders(),
-  });
-
-  if (!res.ok) throw new Error("Failed to fetch products");
-  return res.json();
-}
-
-/**
- * Create a new product (Sell Page)
- * @param {FormData} formData - Form data including files
- * @param {Function} onProgress - Progress callback
- */
-export async function createProduct(formData, onProgress) {
-  return fetchWithProgress(
-    `${BACKEND}/api/products`,
-    {
-      method: "POST",
-      headers: authHeaders(), // Note: fetchWithProgress handles FormData content-type automatically via XHR
-      body: formData,
-    },
-    onProgress
-  );
-}
-
-/**
- * Checkout cart (Create Order)
- * @param {Array} cartItems - Array of { productId, quantity }
- */
-export async function checkout(cartItems) {
-  const res = await fetch(`${BACKEND}/api/orders/checkout`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...authHeaders(),
-    },
-    body: JSON.stringify({ items: cartItems }),
-  });
-
-  if (!res.ok) throw new Error("Checkout failed");
-  return res.json();
-}
-
-/**
- * Fetch orders for the logged-in seller
- * @param {string} status - Filter by 'all', 'pending', 'shipped', 'completed'
- */
-export async function getSellerOrders(status = "all") {
-  const res = await fetch(`${BACKEND}/api/seller/orders?status=${status}`, {
-    headers: authHeaders(),
-  });
-
-  if (!res.ok) throw new Error("Failed to fetch seller orders");
-  return res.json();
-}
-
-/**
- * Update order status (Mark as Shipped or Completed)
- * @param {number} id - Order ID
- * @param {object} data - { status: string, tracking_number?: string }
- */
-export async function updateOrderStatus(id, data) {
-  const res = await fetch(`${BACKEND}/api/seller/orders/${id}`, {
-    method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...authHeaders(),
-    },
-    body: JSON.stringify(data),
-  });
-
-  if (!res.ok) throw new Error("Failed to update order status");
-  return res.json();
-}
-
-// ==================== TENOR GIFS ====================
-
-export async function fetchTenorGifs(searchTerm, limit = 20) {
-  const apiKey = import.meta.env.VITE_TENOR_KEY;
+// Fetch GIFs from Tenor
+export async function fetchTenorGifs(q, limit = 20, key) {
+  const apiKey = key || import.meta.env.VITE_TENOR_KEY;
   if (!apiKey) return { results: [] };
 
-  const url = searchTerm
-    ? `https://tenor.googleapis.com/v2/search?q=${encodeURIComponent(searchTerm)}&key=${apiKey}&limit=${limit}`
-    : `https://tenor.googleapis.com/v2/featured?key=${apiKey}&limit=${limit}`;
-
-  const res = await fetch(url);
+  const res = await fetch(
+    `https://g.tenor.com/v1/search?q=${encodeURIComponent(q)}&key=${apiKey}&limit=${limit}`
+  );
   return res.json();
 }
 
-// ==================== INTERNAL HELPERS ====================
+// Search media
+export async function searchMedia(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  const res = await fetch(`${BACKEND}/api/search?${query}`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(),
+    },
+  });
 
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Search request failed");
+  }
+
+  return res.json();
+}
+
+// Internal helper for uploads with progress
 async function fetchWithProgress(url, opts = {}, onProgress) {
   if (!onProgress) {
     const res = await fetch(url, opts);
-    if (!res.ok) throw new Error(`Request failed: ${res.status}`);
     return res.json();
   }
 
@@ -180,24 +78,20 @@ async function fetchWithProgress(url, opts = {}, onProgress) {
     xhr.open(opts.method || "GET", url);
 
     const headers = opts.headers || {};
-    Object.entries(headers).forEach(([key, value]) => {
-      // XHR automatically handles Content-Type for FormData, 
-      // so we only set explicit headers if not a FormData body
-      if (!(opts.body instanceof FormData) || key.toLowerCase() !== 'content-type') {
-         xhr.setRequestHeader(key, value);
-      }
-    });
+    Object.keys(headers).forEach((k) => xhr.setRequestHeader(k, headers[k]));
 
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) {
-        onProgress(Math.round((e.loaded / e.total) * 100), e.loaded, e.total);
+        const pct = Math.round((e.loaded / e.total) * 100);
+        onProgress(pct, e.loaded, e.total);
       }
     };
 
     xhr.onload = () => {
       try {
-        resolve(JSON.parse(xhr.responseText || "{}"));
-      } catch {
+        const json = JSON.parse(xhr.responseText || "{}");
+        resolve(json);
+      } catch (err) {
         resolve({
           ok: xhr.status >= 200 && xhr.status < 300,
           status: xhr.status,
@@ -210,3 +104,13 @@ async function fetchWithProgress(url, opts = {}, onProgress) {
     xhr.send(opts.body);
   });
 }
+
+// ============================================================
+// API OBJECT - Backward compatibility for files that import `api`
+// ============================================================
+export const api = {
+  search: searchMedia,
+  upload: uploadMedia,
+  sendMessage,
+  fetchGifs: fetchTenorGifs,
+};
