@@ -2,6 +2,7 @@ import { Routes, Route } from "react-router-dom";
 
 // Pages
 import Home from "../pages/MintZaHome";
+import NotFound from "../pages/NotFound";
 import UploadShorts from "../pages/UploadShorts";
 import CallBack from "../pages/CallBack";
 import AuthCallBack from "../pages/AuthCallBack";
@@ -101,7 +102,7 @@ function AppRoutes() {
       <Route path="/messagerequest" element={<MessageRequest />} />
 
       {/* fallback */}
-      <Route path="*" element={<Home />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }
