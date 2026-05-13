@@ -16,27 +16,28 @@ const formatTime = (seconds) => {
 };
 
 export default function Music() {
+  // Safely destructure with fallback object and default values to prevent crash
   const {
-    tracks,
-    currentTrack,
-    playing,
-    progress,
-    duration,
-    seek,
-    volume,
-    changeVolume,
-    shuffle,
-    setShuffle,
-    repeat,
-    setRepeat,
-    selectTrack,
-    nextTrack,
-    prevTrack,
-    togglePlay,
-    showFull,
-    setShowFull,
-    showMini,
-  } = useMusicPlayer();
+    tracks = [],
+    currentTrack = null,
+    playing = false,
+    progress = 0,
+    duration = 0,
+    seek = () => {},
+    volume = 1,
+    changeVolume = () => {},
+    shuffle = false,
+    setShuffle = () => {},
+    repeat = 'none',
+    setRepeat = () => {},
+    selectTrack = () => {},
+    nextTrack = () => {},
+    prevTrack = () => {},
+    togglePlay = () => {},
+    showFull = false,
+    setShowFull = () => {},
+    showMini = false,
+  } = useMusicPlayer() || {};
 
   // UI State
   const [viewMode, setViewMode] = useState('grid');
