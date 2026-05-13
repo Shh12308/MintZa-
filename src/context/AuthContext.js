@@ -9,7 +9,7 @@ export const AuthProvider = ({ children }) => {
 
   // ✅ FIX: Use CRA env (NOT import.meta.env)
   const BACKEND_URL =
-    process.env.REACT_APP_BACKEND_URL || "http://localhost:5000";
+    process.env.REACT_APP_BACKEND_URL || "https://api.mintza.xyz";
 
   // ✅ Load user on app start
   useEffect(() => {
