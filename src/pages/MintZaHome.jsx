@@ -68,15 +68,22 @@ const apiService = {
   },
 
   getCurrentUser: async () => {
-    try {
-      const res = await fetch(`${BACKEND}/api/users/me`);
-      if (!res.ok) throw new Error('Not logged in');
-      return res.json();
-    } catch (e) {
-      console.error("Auth Error:", e);
-      return null;
+  try {
+    const res = await fetch(`${BACKEND}/api/users/me`, {
+      credentials: 'include'
+    });
+
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(`Auth failed: ${res.status} ${text}`);
     }
-  },
+
+    return await res.json();
+  } catch (e) {
+    console.error("Auth Error:", e);
+    return null;
+  }
+},
 
   hideVideo: async (videoId) => {
     try {
