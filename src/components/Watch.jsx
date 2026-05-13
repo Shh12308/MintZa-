@@ -92,7 +92,7 @@ const mapComment = (c) => ({
 });
 
 const getAuthHeaders = () => {
-  const token = localStorage.getItem("token");
+  const token = localStorage.getItem("mintza_token");
   return {
     "Content-Type": "application/json",
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -105,7 +105,7 @@ const getAuthHeaders = () => {
 export default function Watch() {
   const navigate = useNavigate();
   const { id: routeId } = useParams();
-  const { currentVideo, setCurrentVideo, isMiniPlayer, setIsMiniPlayer } = usePlayer();
+  const { currentVideo, setCurrentVideo, isMiniPlayer, setIsMiniPlayer } = useUnifiedVideo();
   // Added safety check for user context
   const { user } = useAuth() || {}; 
 
