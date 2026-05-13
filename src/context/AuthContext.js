@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect } from "react";
 
-const AuthContext = createContext();
+const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -25,7 +25,9 @@ export const AuthProvider = ({ children }) => {
           },
         });
 
-        if (!res.ok) throw new Error("Unauthorized");
+        if (!res.ok) {
+          throw new Error("Unauthorized");
+        }
 
         const data = await res.json();
         setUser(data.user);
@@ -67,10 +69,6 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
     localStorage.removeItem("mintza_token");
   };
-
-  if (loading) {
-    return <div style={{ color: "white" }}>Loading...</div>;
-  }
 
   return (
     <AuthContext.Provider value={{ user, login, logout, loading }}>
