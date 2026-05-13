@@ -10,7 +10,7 @@ export const AuthProvider = ({ children }) => {
     process.env.REACT_APP_BACKEND_URL || "https://api.mintza.xyz";
 
   useEffect(() => {
-    const token = localStorage.getItem("mintza_token"); // ✅ FIXED KEY
+    const token = localStorage.getItem("mintza_token");
 
     const fetchUser = async () => {
       if (!token) {
@@ -19,9 +19,9 @@ export const AuthProvider = ({ children }) => {
       }
 
       try {
-        const res = await fetch(${BACKEND_URL}/api/auth/me, {
+        const res = await fetch(`${BACKEND_URL}/api/auth/me`, {
           headers: {
-            Authorization: Bearer ${token}, // ✅ CORRECT
+            Authorization: `Bearer ${token}`,
           },
         });
 
@@ -31,7 +31,7 @@ export const AuthProvider = ({ children }) => {
         setUser(data.user);
       } catch (err) {
         console.error("Auth error:", err);
-        localStorage.removeItem("mintza_token"); // ✅ FIXED
+        localStorage.removeItem("mintza_token");
         setUser(null);
       } finally {
         setLoading(false);
@@ -42,7 +42,7 @@ export const AuthProvider = ({ children }) => {
   }, [BACKEND_URL]);
 
   const login = async (email, password) => {
-    const res = await fetch(${BACKEND_URL}/api/auth/login, {
+    const res = await fetch(`${BACKEND_URL}/api/auth/login`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -57,7 +57,7 @@ export const AuthProvider = ({ children }) => {
 
     const data = await res.json();
 
-    localStorage.setItem("mintza_token", data.token); // ✅ FIXED
+    localStorage.setItem("mintza_token", data.token);
     setUser(data.user);
 
     return data;
@@ -65,10 +65,12 @@ export const AuthProvider = ({ children }) => {
 
   const logout = () => {
     setUser(null);
-    localStorage.removeItem("mintza_token"); // ✅ FIXED
+    localStorage.removeItem("mintza_token");
   };
 
-  if (loading) return null; // ⚠️ THIS causes black screen if broken
+  if (loading) {
+    return <div style={{ color: "white" }}>Loading...</div>;
+  }
 
   return (
     <AuthContext.Provider value={{ user, login, logout, loading }}>
@@ -77,4 +79,4 @@ export const AuthProvider = ({ children }) => {
   );
 };
 
-export const useAuth = () => useContext(AuthContext)
+export const useAuth = () => useContext(AuthContext);
