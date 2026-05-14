@@ -1,12 +1,12 @@
-import React, { Suspense } from "react"; // Added Suspense
+import React, { Suspense } from "react";
 import { BrowserRouter } from "react-router-dom";
-// import AppRoutes from "./routes/AppRoutes"; // REMOVE THIS IMPORT
+// import AppRoutes from "./routes/AppRoutes"; // REMOVED: Using Lazy import below
 import "./styles/global.css";
 
 // --- Context Imports ---
-// (Keep all your existing context imports here)
 import { ThemeProvider } from "./context/ThemeContext";
 import { NotificationProvider } from "./context/NotificationContext";
+// KEEP IMPORTS FOR REFERENCE, BUT WE WILL COMMENT THEM OUT IN THE JSX
 import { SocketProvider } from "./context/SocketContext";
 import { AuthProvider } from "./context/AuthContext";
 import { UserProvider } from "./context/UserContext";
@@ -19,7 +19,7 @@ import { CallOverlayProvider } from "./context/CallContext";
 import { InternetStatusProvider } from "./context/InternetStatusContext";
 
 // --- FIX: Lazy Load Routes ---
-// This delays the loading of routes, preventing the 'ee' initialization crash.
+// This splits the routes into a separate chunk, breaking the immediate circular dependency.
 const AppRoutes = React.lazy(() => import("./routes/AppRoutes"));
 
 // Loading fallback component
@@ -30,9 +30,12 @@ const LoadingFallback = () => (
     alignItems: 'center', 
     height: '100vh',
     color: '#fff',
-    background: '#000' 
+    background: '#000',
+    flexDirection: 'column',
+    fontFamily: 'sans-serif'
   }}>
-    Loading...
+    <h2>Loading MintZa...</h2>
+    <p>If this persists, check console for errors.</p>
   </div>
 );
 
@@ -41,6 +44,15 @@ function App() {
     <BrowserRouter>
       <ThemeProvider>
         <NotificationProvider>
+          
+          {/* 
+             DEBUGGING STEP:
+             We have commented out the inner providers to isolate the crash.
+             If the app loads like this, the bug is inside one of the commented-out contexts.
+          */}
+          
+          {/* START COMMENTED BLOCK */}
+          {/*
           <SocketProvider>
             <AuthProvider>
               <UserProvider>
@@ -51,10 +63,16 @@ function App() {
                         <WatchHistoryProvider>
                           <CallOverlayProvider>
                             <InternetStatusProvider>
-                              {/* FIX: Wrap Routes in Suspense */}
+          */}
+          {/* END COMMENTED BLOCK */}
+
+                              {/* Routes are outside the commented block for testing */}
                               <Suspense fallback={<LoadingFallback />}>
                                 <AppRoutes />
                               </Suspense>
+
+          {/* START COMMENTED BLOCK (Closing Tags) */}
+          {/*
                             </InternetStatusProvider>
                           </CallOverlayProvider>
                         </WatchHistoryProvider>
@@ -65,6 +83,9 @@ function App() {
               </UserProvider>
             </AuthProvider>
           </SocketProvider>
+          */}
+          {/* END COMMENTED BLOCK */}
+
         </NotificationProvider>
       </ThemeProvider>
     </BrowserRouter>
