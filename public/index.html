@@ -47,31 +47,72 @@
 
     <base href="/" />
 
-    <!-- App icons -->
+    <!-- ==================== FAVICONS & ICONS ==================== -->
+    
+    <!-- Standard Browsers -->
     <link rel="icon" type="image/png" sizes="32x32" href="%PUBLIC_URL%/icons/icon-32.png" />
-    <link rel="icon" type="image/png" sizes="128x128" href="%PUBLIC_URL%/icons/icon-128.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="%PUBLIC_URL%/icons/icon-16.png" /> <!-- Added 16x16 -->
+    <link rel="shortcut icon" href="%PUBLIC_URL%/favicon.ico" /> <!-- Standard fallback -->
+    
+    <!-- Android & Modern Browsers -->
     <link rel="icon" type="image/png" sizes="192x192" href="%PUBLIC_URL%/icons/icon-192.png" />
     <link rel="icon" type="image/png" sizes="512x512" href="%PUBLIC_URL%/icons/icon-512.png" />
+    
+    <!-- iOS Safari -->
     <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/icons/icon-180.png" />
+    <link rel="apple-touch-icon" sizes="152x152" href="%PUBLIC_URL%/icons/icon-152.png" /> <!-- iPad -->
+    <link rel="apple-touch-icon" sizes="120x120" href="%PUBLIC_URL%/icons/icon-120.png" /> <!-- iPhone -->
+    
+    <!-- macOS Safari Pinned Tab -->
+    <link rel="mask-icon" href="%PUBLIC_URL%/icons/safari-pinned-tab.svg" color="#000000" />
 
-    <!-- PWA Manifest -->
+    <!-- Microsoft Tiles -->
+    <meta name="msapplication-TileColor" content="#000000" />
+    <meta name="msapplication-TileImage" content="%PUBLIC_URL%/icons/icon-144.png" />
+    <meta name="msapplication-config" content="%PUBLIC_URL%/browserconfig.xml" />
+
+    <!-- ==================== PWA & MANIFEST ==================== -->
+    
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
-
-    <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" />
-
-    <!-- Cloudflare Turnstile (FIXED) -->
-    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-
-    <!-- PWA settings -->
+    
+    <!-- iOS PWA Settings -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="MintZa" /> <!-- Title under icon on iOS -->
     <meta name="apple-touch-fullscreen" content="yes" />
+    
+    <!-- Mobile Browser Settings -->
     <meta name="user-scalable" content="no" />
     <meta name="playsinline" content="true" />
+
+    <!-- ==================== iOS SPLASH SCREENS ==================== -->
+    <!-- NOTE: You need to generate these images and place them in public/splash/ -->
+    
+    <!-- iPhone 14 Pro Max / 15 Pro Max -->
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/splash/iphone-15-pro-max.png" media="screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)" />
+    
+    <!-- iPhone 14 Pro / 15 Pro -->
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/splash/iphone-15-pro.png" media="screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)" />
+    
+    <!-- iPhone 14 / 15 (Standard) -->
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/splash/iphone-14.png" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)" />
+    
+    <!-- iPhone 13 Mini / 12 Mini -->
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/splash/iphone-13-mini.png" media="screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" />
+
+    <!-- iPad Pro 12.9 (Gen 6) -->
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/splash/ipad-pro-12.png" media="screen and (device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2)" />
+
+    <!-- ==================== FONTS & EXTERNAL SCRIPTS ==================== -->
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+
+    <!-- Cloudflare Turnstile -->
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+
   </head>
 
   <body class="bg-black text-white font-inter">
@@ -85,10 +126,10 @@
           navigator.serviceWorker
             .register("/sw.js")
             .then((registration) => {
-              console.log("Service Worker registered:", registration.scope);
+              // console.log("Service Worker registered:", registration.scope);
             })
             .catch((error) => {
-              console.log("Service Worker registration failed:", error);
+              // console.log("Service Worker registration failed:", error);
             });
         });
       }
