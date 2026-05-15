@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect } from "react";
 import { BrowserRouter } from "react-router-dom";
 import "./styles/global.css";
+import "./routes/Approutes";
 
 // --- Context Imports ---
 import { ThemeProvider } from "./context/ThemeContext";
@@ -18,7 +19,7 @@ import { CallOverlayProvider } from "./context/CallContext";
 import { InternetStatusProvider } from "./context/InternetStatusContext";
 
 // --- Lazy Load Routes ---
-const AppRoutes = React.lazy(() => import("./routes/AppRoutes"));
+
 
 function App() {
   // 🔥 Remove splash screen when React is ready
