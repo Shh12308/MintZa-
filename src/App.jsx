@@ -4,7 +4,6 @@ import "./styles/global.css";
 
 // --- Context Imports ---
 import { ThemeProvider } from "./context/ThemeContext";
-import { UnifiedVideoProvider } from "./context/UnifiedVideoContext";
 import { NotificationProvider } from "./context/NotificationContext";
 import { SocketProvider } from "./context/SocketContext";
 import { AuthProvider } from "./context/AuthContext";
@@ -18,6 +17,7 @@ import { CallOverlayProvider } from "./context/CallContext";
 import { InternetStatusProvider } from "./context/InternetStatusContext";
 
 // --- Lazy Load Routes ---
+// Keeps the split to avoid the circular dependency crash
 const AppRoutes = React.lazy(() => import("./routes/AppRoutes"));
 
 function App() {
@@ -35,13 +35,20 @@ function App() {
                         <WatchHistoryProvider>
                           <CallOverlayProvider>
                             <InternetStatusProvider>
-                              <UnifiedVideoProvider>
+                              {/* 
+                                fallback={null} ensures no UI is rendered by React 
+                                while loading, relying on the HTML splash screen 
+                                or just a blank transition. 
+                              */}
+                              <UnifiedVideoProvider> {/* ✅ ADD THIS */}
 
-                                <Suspense fallback={null}>
-                                  <AppRoutes />
-                                </Suspense>
+        <Suspense fallback={<LoadingFallback />}>
 
-                              </UnifiedVideoProvider>
+          <AppRoutes />
+
+        </Suspense>
+
+      </UnifiedVideoProvider>
                             </InternetStatusProvider>
                           </CallOverlayProvider>
                         </WatchHistoryProvider>
