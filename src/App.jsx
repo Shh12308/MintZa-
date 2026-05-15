@@ -1,4 +1,4 @@
-import React, { Suspense } from "react";
+import React, { Suspense, useEffect } from "react";
 import { BrowserRouter } from "react-router-dom";
 import "./styles/global.css";
 
@@ -18,10 +18,22 @@ import { CallOverlayProvider } from "./context/CallContext";
 import { InternetStatusProvider } from "./context/InternetStatusContext";
 
 // --- Lazy Load Routes ---
-// Keeps the split to avoid the circular dependency crash
 const AppRoutes = React.lazy(() => import("./routes/AppRoutes"));
 
 function App() {
+  // 🔥 Remove splash screen when React is ready
+  useEffect(() => {
+    const splash = document.getElementById("splash-screen");
+    if (splash) {
+      splash.classList.add("hidden");
+
+      // Remove after fade-out
+      setTimeout(() => {
+        if (splash) splash.remove();
+      }, 300);
+    }
+  }, []);
+
   return (
     <BrowserRouter>
       <ThemeProvider>
@@ -36,20 +48,14 @@ function App() {
                         <WatchHistoryProvider>
                           <CallOverlayProvider>
                             <InternetStatusProvider>
-                              {/* 
-                                fallback={null} ensures no UI is rendered by React 
-                                while loading, relying on the HTML splash screen 
-                                or just a blank transition. 
-                              */}
-                              <UnifiedVideoProvider> {/* ✅ ADD THIS */}
+                              <UnifiedVideoProvider>
 
-        <Suspense fallback={<LoadingFallback />}>
+                                {/* No fallback UI → splash screen handles loading */}
+                                <Suspense fallback={null}>
+                                  <AppRoutes />
+                                </Suspense>
 
-          <AppRoutes />
-
-        </Suspense>
-
-      </UnifiedVideoProvider>
+                              </UnifiedVideoProvider>
                             </InternetStatusProvider>
                           </CallOverlayProvider>
                         </WatchHistoryProvider>
