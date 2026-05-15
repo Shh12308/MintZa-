@@ -33,7 +33,6 @@ const formatTimeAgo = (dateString) => {
 const apiService = {
   getVideos: async (page = 1, category = 'Recommended', query = '', signal) => {
     if (signal?.aborted) return { data: [] };
-
     try {
       const params = new URLSearchParams();
       if (query) params.append('q', query);
@@ -42,15 +41,12 @@ const apiService = {
       params.append('limit', 10);
 
       const res = await fetch(`${BACKEND}/api/videos?${params.toString()}`, { signal });
-
       if (!res.ok) throw new Error('API Error');
       return res.json();
     } catch (error) {
-      if (error.name === 'AbortError' || signal?.aborted || (error instanceof DOMException && error.code === DOMException.ABORT_ERR)) {
-        return { data: [] };
-      }
+      if (error.name === 'AbortError' || signal?.aborted) return { data: [] };
       console.error("API Error fetching videos:", error);
-      return { data: [] }; // Fail gracefully
+      return { data: [] };
     }
   },
 
@@ -61,33 +57,32 @@ const apiService = {
       if (!res.ok) throw new Error('Search failed');
       return res.json();
     } catch (e) {
-      if (e.name === 'AbortError' || signal?.aborted) return { users: [] };
+      if (e.name === 'AbortError') return { users: [] };
       console.error("Search Error:", e);
       return { users: [] };
     }
   },
 
   getCurrentUser: async () => {
-  try {
-    const res = await fetch(`${BACKEND}/api/users/me`, {
-      credentials: 'include'
-    });
-
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(`Auth failed: ${res.status} ${text}`);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch(`${BACKEND}/api/users/me`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (!res.ok) return null;
+      return res.json();
+    } catch (e) {
+      return null;
     }
-
-    return await res.json();
-  } catch (e) {
-    console.error("Auth Error:", e);
-    return null;
-  }
-},
+  },
 
   hideVideo: async (videoId) => {
     try {
-      await fetch(`${BACKEND}/api/videos/${videoId}/hide`, { method: 'POST' });
+      const token = localStorage.getItem('token');
+      await fetch(`${BACKEND}/api/videos/${videoId}/hide`, { 
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
     } catch (e) {
       console.log("UI Action: Video hidden (mock).");
     }
@@ -95,14 +90,14 @@ const apiService = {
 
   blockUser: async (userId) => {
     try {
-      await fetch(`${BACKEND}/users/${userId}/block`, { method: 'POST' });
+      const token = localStorage.getItem('token');
+      await fetch(`${BACKEND}/users/${userId}/block`, { 
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
     } catch (e) {
       console.log("UI Action: User blocked (mock).");
     }
-  },
-
-  prefetchVideo: (videoId) => {
-    // console.log(`[Prefetch] Loading data for /watch/${videoId}`);
   }
 };
 
@@ -150,10 +145,11 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
     };
   }, [showMenu]);
 
-  const handleMouseEnter = () => apiService.prefetchVideo(video.id);
-
   const handleMenuAction = async (action, e) => {
-    if(e) e.stopPropagation();
+    if(e) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
     setShowMenu(false);
     if (action === 'dont_see' || action === 'block') {
       onRemoveVideo(video.id);
@@ -161,19 +157,13 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
         if (action === 'dont_see') await apiService.hideVideo(video.id);
         else if (action === 'block') await apiService.blockUser(video.userId);
       } catch (error) { console.error("Action failed:", error); }
-    } else if (action === 'download') {
-       window.open(video.thumbnail_url, '_blank');
     }
   };
 
   return (
     <div 
       className="video-card stagger-item" 
-      onClick={(e) => {
-        if (e.target.closest('.video-menu-container')) return;
-        onClick(video);
-      }} 
-      onMouseEnter={handleMouseEnter}
+      onClick={() => onClick(video)} 
     >
       <div className="thumbnail-wrapper">
         <img src={video.thumbnail_url} alt={video.title} loading="lazy" className="thumbnail-img" onError={(e) => { e.target.src = 'https://picsum.photos/seed/error/640/360.jpg'; }} />
@@ -187,11 +177,9 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
         )}
       </div>
       <div className="video-meta">
-        {/* Avatar as Button for Accessibility & Clickability */}
         <button 
           className="channel-avatar" 
           onClick={(e) => { e.stopPropagation(); onUserClick(video.userId); }}
-          aria-label={`Go to ${video.username}'s profile`}
           type="button"
         >
           <img src={video.avatar} alt={video.username} />
@@ -201,17 +189,15 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
           <div 
             className="channel-name" 
             onClick={(e) => { e.stopPropagation(); onUserClick(video.userId); }}
-            style={{ cursor: 'pointer' }}
           >
             <span>{video.username}</span>
           </div>
           <div className="video-stats">{video.views} views • {timeAgo}</div>
         </div>
-        <div className="video-menu-container" ref={menuRef} style={{ position: 'relative', alignSelf: 'flex-start', zIndex: 10 }}>
+        <div className="video-menu-container" ref={menuRef}>
           <button 
             className="icon-btn" 
             onClick={(e) => { e.stopPropagation(); setShowMenu(!showMenu); }} 
-            aria-label="Options"
             type="button"
           >
             <MoreHorizontal size={18} />
@@ -269,7 +255,7 @@ const MintZaHome = () => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   // Refs
-  const searchInputRef = useRef(null); // Added Ref for focus logic
+  const searchInputRef = useRef(null);
   const abortControllerRef = useRef(null);
   const observer = useRef();
   const isMounted = useRef(true);
@@ -282,7 +268,8 @@ const MintZaHome = () => {
     const initAuth = async () => {
       const userData = await apiService.getCurrentUser();
       if (isMounted.current) {
-        if (userData?.data) setCurrentUser(userData.data);
+        if (userData?.user) setCurrentUser(userData.user); // Support both {data: {}} and {user: {}}
+        else if (userData?.data) setCurrentUser(userData.data);
         else setCurrentUser(null);
       }
     };
@@ -313,9 +300,7 @@ const MintZaHome = () => {
     setLoading(true);
 
     if (abortControllerRef.current) {
-      try {
-        abortControllerRef.current.abort();
-      } catch (e) { /* ignore */ }
+      abortControllerRef.current.abort();
     }
     abortControllerRef.current = new AbortController();
 
@@ -347,7 +332,7 @@ const MintZaHome = () => {
         }
       }
     } catch (error) {
-      if (error.name !== 'AbortError' && error.code !== DOMException.ABORT_ERR && isMounted.current) {
+      if (error.name !== 'AbortError') {
         console.error("Fetch error:", error);
       }
     } finally {
@@ -376,15 +361,28 @@ const MintZaHome = () => {
 
   useEffect(() => {
     return () => {
-      isMounted.current = false;
-      if (abortControllerRef.current) {
-        try { abortControllerRef.current.abort(); } catch(e){}
-      }
       if (observer.current) observer.current.disconnect();
     };
   }, []);
 
   // --- HANDLERS ---
+  
+  // Unified Navigation Handler
+  const handleNavigate = useCallback((path, filter = null) => {
+    if (filter) {
+      setActiveFilter(filter);
+      setSearchTerm('');
+      setDebouncedSearchTerm('');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    if (path) {
+      navigate(path);
+    }
+    
+    if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
+  }, [navigate, isMobileSidebarOpen]);
+
   const handleRemoveVideo = useCallback((videoId) => {
     setVideos(prev => prev.filter(v => v.id !== videoId));
   }, []);
@@ -396,13 +394,10 @@ const MintZaHome = () => {
 
   const toggleVoiceSearch = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) { alert("Voice search not supported in this browser."); return; }
+    if (!SpeechRecognition) { alert("Voice search not supported."); return; }
     
     if (isListening) {
-      if (window.recognitionInstance) {
-        try { window.recognitionInstance.stop(); } catch(e){}
-      }
-      setIsListening(false);
+      if (window.recognitionInstance) window.recognitionInstance.stop();
       return;
     }
 
@@ -419,63 +414,10 @@ const MintZaHome = () => {
       setDebouncedSearchTerm(transcript);
     };
     recognition.onend = () => setIsListening(false);
-    recognition.onend = () => {
-  setIsListening(false);
-  window.recognitionInstance = null;
-};
     
-    try {
-      recognition.start();
-    } catch (e) {
-      console.error(e);
-      setIsListening(false);
-    }
+    try { recognition.start(); } 
+    catch (e) { console.error(e); setIsListening(false); }
   };
-
-  const handleNavigate = useCallback((path, filter = null) => {
-    if (location.pathname === path && location.search === '' && !filter) return;
-    
-    if (filter) {
-      setActiveFilter(filter);
-      setSearchTerm('');
-      setDebouncedSearchTerm('');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    if (location.pathname !== path) {
-      navigate(path);
-    } else if (filter) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-    
-    if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
-  }, [navigate, location, isMobileSidebarOpen]);
-
-const handleFilterClick = useCallback((cat) => {
-  if (cat === activeFilter) return;
-
-  setActiveFilter(cat);
-  setSearchTerm("");
-  setDebouncedSearchTerm("");
-  pageRef.current = 1;
-
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}, [activeFilter]);
-
-  const handleNavClick = useCallback((item) => {
-  if (item.filter) {
-    setActiveFilter(item.filter);
-    setSearchTerm("");
-    setDebouncedSearchTerm("");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  if (item.path) {
-    navigate(item.path);
-  }
-
-  if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
-}, [navigate, isMobileSidebarOpen]);
 
   const handleVideoClick = useCallback((video) => {
     navigate(`/watch/${video.id}`);
@@ -502,15 +444,18 @@ const handleFilterClick = useCallback((cat) => {
 
   return (
     <div className="app-container">
-      {/* Ensure z-index is high enough */}
+      {/* Overlay with explicit pointer-events control */}
       <div 
         className={`sidebar-overlay ${isMobileSidebarOpen ? 'visible' : ''}`} 
         onClick={() => setIsMobileSidebarOpen(false)}
-        style={{ zIndex: 1000 }} 
+        style={{ 
+          zIndex: 1000,
+          pointerEvents: isMobileSidebarOpen ? 'auto' : 'none'
+        }} 
       ></div>
 
       <aside className={`sidebar ${isSidebarCollapsed ? 'collapsed' : ''} ${isMobileSidebarOpen ? 'mobile-open' : ''}`}>
-        <div className="sidebar-header" onClick={() => handleNavClick({ path: '/', filter: 'Recommended' })}>
+        <div className="sidebar-header" onClick={() => handleNavigate('/', 'Recommended')} style={{cursor: 'pointer'}}>
           <div className="logo">
             <div className="logo-icon"><PlayCircle className="text-current" size={20} /></div>
             <span className="logo-text">MintZa</span>
@@ -521,12 +466,8 @@ const handleFilterClick = useCallback((cat) => {
           className="collapse-btn" 
           onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)} 
           type="button"
-          aria-label="Toggle Sidebar"
         >
-          <ChevronLeft 
-            size={14} 
-            className={`transition-transform ${isSidebarCollapsed ? 'rotate-180' : ''}`} 
-          />
+          <ChevronLeft size={14} className={`transition-transform ${isSidebarCollapsed ? 'rotate-180' : ''}`} />
         </button>
 
         <div className="nav-section">
@@ -537,14 +478,8 @@ const handleFilterClick = useCallback((cat) => {
               return (
                 <button 
                   key={item.name} 
-                  onClick={() => handleNavClick(item)} 
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      handleNavClick(item);
-                    }
-                  }}
+                  onClick={() => handleNavigate(item.path, item.filter)} 
                   className={`nav-item ${isActive ? 'active' : ''}`} 
-                  title={item.name} 
                   type="button"
                 >
                   <div className="nav-icon"><item.icon size={22} /></div>
@@ -559,12 +494,7 @@ const handleFilterClick = useCallback((cat) => {
       <main className="main-wrapper">
         <header className="top-bar">
           <div className="header-left">
-            <button 
-              className="menu-toggle" 
-              onClick={() => setIsMobileSidebarOpen(true)} 
-              aria-label="Menu"
-              type="button"
-            >
+            <button className="menu-toggle" onClick={() => setIsMobileSidebarOpen(true)} type="button">
               <Menu size={24} />
             </button>
             <div className="search-container">
@@ -573,7 +503,7 @@ const handleFilterClick = useCallback((cat) => {
                   <Search size={18} className="text-[var(--text-muted)]" />
                 </div>
                 <input
-                  ref={searchInputRef} // Added Ref
+                  ref={searchInputRef}
                   type="text"
                   placeholder="Search"
                   value={searchTerm}
@@ -586,57 +516,33 @@ const handleFilterClick = useCallback((cat) => {
                     onClick={() => {
                       setSearchTerm('');
                       setDebouncedSearchTerm('');
-                      searchInputRef.current?.focus(); // Focus via Ref
                     }} 
                     className="clear-btn" 
-                    aria-label="Clear Search"
                   >
                     <X size={18} />
                   </button>
                 )}
-                <button 
-                  type="submit" 
-                  className="search-btn" 
-                  aria-label="Search"
-                >
-                  <Search size={18} />
-                </button>
+                <button type="submit" className="search-btn"><Search size={18} /></button>
               </form>
               <button 
                 type="button" 
                 onClick={toggleVoiceSearch} 
                 className={`mic-btn ${isListening ? 'listening' : ''}`} 
-                aria-label="Voice Search"
               >
                 <Mic size={20} />
               </button>
             </div>
           </div>
           <div className="header-right">
-            <button 
-              className="icon-btn" 
-              aria-label="Notifications" 
-              onClick={() => navigate('/notifications')}
-              type="button"
-            >
+            <button className="icon-btn" onClick={() => navigate('/notifications')} type="button">
               <Bell size={20} /><span className="notification-count">3</span>
             </button>
             {currentUser ? (
-              <button 
-                onClick={() => navigate('/profile')} 
-                className="user-avatar" 
-                title="My Profile" 
-                aria-label="My Profile"
-                type="button"
-              >
-                <img src={currentUser.avatar} alt="Profile" />
+              <button onClick={() => navigate('/profile')} className="user-avatar" type="button">
+                <img src={currentUser.profile_url || currentUser.avatar} alt="Profile" />
               </button>
             ) : (
-              <button 
-                onClick={() => navigate('/login')} 
-                className="icon-btn"
-                type="button"
-              >
+              <button onClick={() => navigate('/login')} className="icon-btn" type="button">
                 <User size={20} />
               </button>
             )}
@@ -647,8 +553,12 @@ const handleFilterClick = useCallback((cat) => {
           {categoryTabs.map((cat) => (
             <button
               key={cat}
-              onClick={() => handleFilterClick(cat)}
-              // Removed disabled={loading} so users can always switch filters
+              onClick={() => {
+                setActiveFilter(cat);
+                setSearchTerm("");
+                setDebouncedSearchTerm("");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
               className={`category-chip ${(activeFilter === cat || (cat === 'All' && activeFilter === 'Recommended')) ? 'active' : ''}`}
               type="button"
             >
@@ -670,7 +580,7 @@ const handleFilterClick = useCallback((cat) => {
           )}
 
           {!debouncedSearchTerm && !loading && activeFilter === 'Recommended' && videos.length > 0 && (
-            <div className="promoted-banner" onClick={() => navigate('/premium')}>
+            <div className="promoted-banner" onClick={() => navigate('/premium')} style={{cursor: 'pointer'}}>
               <div className="promoted-banner-bg"></div>
               <div className="promoted-banner-content">
                 <div className="promoted-badge"><Star size={10} fill="white" /> Sponsored</div>
@@ -730,7 +640,7 @@ const handleFilterClick = useCallback((cat) => {
             <button
               type="button"
               className={`mobile-nav-item ${activeFilter === 'Shorts' ? 'active' : ''}`} 
-              onClick={() => handleNavigate('/', 'Shorts')}
+              onClick={() => handleNavigate('/shorts', 'Shorts')}
             >
               <Flame size={24} /><span>Shorts</span>
             </button>
@@ -747,7 +657,7 @@ const handleFilterClick = useCallback((cat) => {
               className={`mobile-nav-item ${location.pathname === '/profile' ? 'active' : ''}`} 
               onClick={() => navigate('/profile')}
             >
-              <Users size={24} /><span>Profile</span>
+              <User size={24} /><span>Profile</span>
             </button>
           </div>
         </nav>
