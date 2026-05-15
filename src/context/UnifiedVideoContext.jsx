@@ -1,16 +1,52 @@
-import { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useState, useCallback } from "react";
 
-export const UnifiedVideoContext = createContext(null);
+// Create context
+const UnifiedVideoContext = createContext();
 
+// Custom hook for easy access
+export const useUnifiedVideo = () => {
+  const context = useContext(UnifiedVideoContext);
+  if (!context) {
+    throw new Error("useUnifiedVideo must be used within UnifiedVideoProvider");
+  }
+  return context;
+};
+
+// Provider component
 export const UnifiedVideoProvider = ({ children }) => {
   const [currentVideo, setCurrentVideo] = useState(null);
-  const [isMiniPlayer, setIsMiniPlayer] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [volume, setVolume] = useState(1);
+  const [isMuted, setIsMuted] = useState(false);
+
+  const playVideo = useCallback((video) => {
+    setCurrentVideo(video);
+    setIsPlaying(true);
+  }, []);
+
+  const pauseVideo = useCallback(() => {
+    setIsPlaying(false);
+  }, []);
+
+  const stopVideo = useCallback(() => {
+    setCurrentVideo(null);
+    setIsPlaying(false);
+  }, []);
+
+  const toggleMute = useCallback(() => {
+    setIsMuted((prev) => !prev);
+  }, []);
 
   const value = {
     currentVideo,
-    setCurrentVideo,
-    isMiniPlayer,
-    setIsMiniPlayer,
+    isPlaying,
+    volume,
+    isMuted,
+    setVolume,
+    playVideo,
+    pauseVideo,
+    stopVideo,
+    toggleMute,
   };
 
   return (
@@ -18,15 +54,4 @@ export const UnifiedVideoProvider = ({ children }) => {
       {children}
     </UnifiedVideoContext.Provider>
   );
-};
-
-// ✅ RENAMED (VERY IMPORTANT)
-export const useUnifiedVideo = () => {
-  const context = useContext(UnifiedVideoContext);
-
-  if (!context) {
-    throw new Error("useUnifiedVideo must be used inside UnifiedVideoProvider");
-  }
-
-  return context;
 };
