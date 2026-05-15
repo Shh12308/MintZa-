@@ -78,59 +78,92 @@ export const InternetStatusProvider = ({ children }) => {
 
       {/* ❌ OFFLINE FULLSCREEN UI */}
       {!online && (
-        <div style={{
-          position: "fixed",
-          inset: 0,
-          background: "#0f172a",
-          color: "white",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          zIndex: 9999,
-          textAlign: "center",
-          padding: 20
-        }}>
-          <h2 style={{ fontSize: 28, marginBottom: 10 }}>📡 No Internet</h2>
+  <div
+    style={{
+      position: "fixed",
+      inset: 0,
+      background: "linear-gradient(135deg, #020617, #0f172a)",
+      color: "white",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      zIndex: 999999,
+      padding: 20,
+    }}
+  >
+    <div
+      style={{
+        maxWidth: 400,
+        width: "100%",
+        textAlign: "center",
+        background: "rgba(255,255,255,0.05)",
+        backdropFilter: "blur(10px)",
+        borderRadius: 16,
+        padding: "30px 20px",
+        boxShadow: "0 10px 40px rgba(0,0,0,0.6)",
+      }}
+    >
+      {/* Icon */}
+      <div style={{ fontSize: 50, marginBottom: 10 }}>📡</div>
 
-          <p style={{ opacity: 0.7, marginBottom: 20 }}>
-            Check your connection and try again
-          </p>
+      {/* Title */}
+      <h2 style={{ fontSize: 26, marginBottom: 10 }}>
+        You're Offline
+      </h2>
 
-          <button
-            onClick={checkSpeed}
-            disabled={checking}
+      {/* Description */}
+      <p style={{ opacity: 0.7, marginBottom: 25 }}>
+        Please check your internet connection and try again.
+      </p>
+
+      {/* Retry Button */}
+      <button
+        onClick={checkSpeed}
+        disabled={checking}
+        style={{
+          width: "100%",
+          padding: "14px",
+          background: checking ? "#64748b" : "#38bdf8",
+          border: "none",
+          borderRadius: 10,
+          color: "#020617",
+          fontWeight: "bold",
+          fontSize: 16,
+          cursor: checking ? "not-allowed" : "pointer",
+          transition: "0.2s",
+        }}
+      >
+        {checking ? "Checking connection..." : "Retry Connection"}
+      </button>
+
+      {/* Spinner */}
+      {checking && (
+        <div style={{ marginTop: 20 }}>
+          <div
             style={{
-              padding: "12px 20px",
-              background: "#38bdf8",
-              border: "none",
-              borderRadius: 8,
-              color: "#000",
-              fontWeight: "bold",
-              cursor: "pointer"
+              width: 30,
+              height: 30,
+              border: "3px solid rgba(255,255,255,0.2)",
+              borderTop: "3px solid white",
+              borderRadius: "50%",
+              margin: "0 auto",
+              animation: "spin 1s linear infinite",
             }}
-          >
-            {checking ? "Checking..." : "Retry"}
-          </button>
+          />
         </div>
       )}
+    </div>
 
-      {/* ⚠️ SLOW NETWORK */}
-      {online && slow && (
-        <div style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          background: "#facc15",
-          color: "#000",
-          padding: "10px",
-          textAlign: "center",
-          zIndex: 9999
-        }}>
-          ⚠️ Slow network detected
-        </div>
-      )}
+    {/* Spinner animation */}
+    <style>
+      {`
+        @keyframes spin {
+          to { transform: rotate(360deg); }
+        }
+      `}
+    </style>
+  </div>
+)}
     </InternetStatusContext.Provider>
   );
 };
