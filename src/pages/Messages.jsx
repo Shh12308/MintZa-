@@ -9,7 +9,6 @@ import {
   AlertTriangle, Lock, Loader2
 } from 'lucide-react';
 
-import MessageRequestsPage from '../components/MessageRequest'; 
 import ChatModule from '../components/ChatModule'; 
 
 export default function Messages() {
@@ -35,7 +34,8 @@ export default function Messages() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const token = localStorage.getItem('authToken');
+        // Use 'token' consistently to match the rest of your app
+        const token = localStorage.getItem('token');
         if (!token) { navigate('/login'); return; }
         setLoading(true);
 
@@ -50,19 +50,19 @@ export default function Messages() {
           warningCount: data.warningCount || 0
         });
 
-        // 2. Chats (now returns array directly)
+        // 2. Chats
         const resChats = await axios.get(`${BACKEND}/api/chats`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         setChats(Array.isArray(resChats.data) ? resChats.data : resChats.data.chats || []);
-        setLoading(false);
-
+        
       } catch (err) {
         console.error("Error loading data:", err);
-        setLoading(false);
         if (err.response?.status === 403 || err.response?.status === 401) {
           navigate('/login');
         }
+      } finally {
+        setLoading(false);
       }
     };
     fetchData();
@@ -149,7 +149,7 @@ export default function Messages() {
       className="flex items-center gap-3 p-3 rounded-2xl transition-colors cursor-pointer select-none hover:bg-white/5"
     >
       <div className="relative flex-shrink-0">
-        <img src={chat.avatar || `https://ui-avatars.com/api/?name=${chat.name}`} className="w-16 h-16 rounded-full object-cover bg-gray-800" alt="" />
+        <img src={chat.avatar || `https://ui-avatars.com/api/?name=${chat.name}`} className="w-14 h-14 rounded-full object-cover bg-gray-800" alt="" />
       </div>
       <div className="flex-1 min-w-0 py-1">
         <div className="flex justify-between items-baseline mb-0.5">
@@ -234,6 +234,7 @@ export default function Messages() {
             </button>
           </div>
 
+          {/* FIXED SYNTAX BELOW */}
           <div className="flex-1 overflow-y-auto px-2 pb-20 custom-scroll">
             {loading ? (
               <div className="flex justify-center pt-20"><Loader2 className="animate-spin text-gray-500" /></div>
@@ -247,28 +248,30 @@ export default function Messages() {
                     {pinnedChats.map(chat => <ChatItem key={chat.id} chat={chat} />)}
                   </div>
                 )}
+                
                 <div>
-  {pinnedChats.length > 0 && (
-    <div className="px-4 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider">
-      Messages
-    </div>
-  )}
-
-  {otherChats.map(chat => (
-    <ChatItem key={chat.id} chat={chat} />
-  ))}
-
-  {otherChats.length === 0 && pinnedChats.length === 0 && (
-    <div className="text-center text-gray-500 mt-20 text-sm">
-      <MessageSquare size={48} className="mx-auto mb-4 opacity-20" />
-      <p>No messages yet</p>
-    </div>
-  )}
-</div>
+                  {pinnedChats.length > 0 && otherChats.length > 0 && (
+                    <div className="px-4 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Messages
+                    </div>
                   )}
-                </> 
+
+                  {otherChats.map(chat => (
+                    <ChatItem key={chat.id} chat={chat} />
+                  ))}
+
+                  {otherChats.length === 0 && pinnedChats.length === 0 && (
+                    <div className="text-center text-gray-500 mt-20 text-sm">
+                      <MessageSquare size={48} className="mx-auto mb-4 opacity-20" />
+                      <p>No messages yet</p>
+                    </div>
+                  )}
+                </div>
+              </>
             )}
           </div>
+          {/* FIXED SYNTAX ABOVE */}
+
         </>
       )}
 
@@ -286,17 +289,17 @@ export default function Messages() {
         </div>
       )}
 
-      {/* ==========================================
-          FIX: Pass correct props to ChatModule
-          ========================================== */}
+      {/* ACTIVE CHAT MODULE */}
       {activeChat && (
-        <ChatModule
-          chatId={activeChat.id}
-          chatName={activeChat.name || "Chat"}
-          chatAvatar={activeChat.avatar || `https://ui-avatars.com/api/?name=${activeChat.name || 'Chat'}`}
-          chatType={activeChat.type || 'private'}
-          onBack={() => setActiveChat(null)}
-        />
+        <div className="absolute inset-0 z-20 bg-[#09090b]">
+          <ChatModule
+            chatId={activeChat.id}
+            chatName={activeChat.name || "Chat"}
+            chatAvatar={activeChat.avatar || `https://ui-avatars.com/api/?name=${activeChat.name || 'Chat'}`}
+            chatType={activeChat.type || 'private'}
+            onBack={() => setActiveChat(null)}
+          />
+        </div>
       )}
 
       {/* CONTEXT MENU */}
@@ -325,9 +328,9 @@ export default function Messages() {
       {/* BOTTOM NAV */}
       <div className="absolute bottom-0 left-0 right-0 h-16 bg-[#09090b]/90 backdrop-blur-lg border-t border-white/5 flex justify-around items-center px-2 z-30">
         <NavButton icon={Home} label="Home" active={false} onClick={() => navigate('/')} />
-        <NavButton icon={Search} label="Search" active={false} onClick={() => {}} />
+        <NavButton icon={Search} label="Search" active={false} onClick={() => navigate('/explore')} />
         <NavButton icon={MessageSquare} label="Chats" active={view === 'list' && !activeChat} onClick={() => { setView('list'); setActiveChat(null); }} />
-        <NavButton icon={Grid3x3} label="Reels" active={false} onClick={() => {}} />
+        <NavButton icon={Grid3x3} label="Reels" active={false} onClick={() => navigate('/reels')} />
         <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 border-2 border-[#09090b] -mt-6 cursor-pointer" onClick={() => navigate('/profile')}></div>
       </div>
     </div>
