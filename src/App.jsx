@@ -9,6 +9,8 @@ import { NotificationProvider } from "./context/NotificationContext";
 // KEEP IMPORTS FOR REFERENCE, BUT WE WILL COMMENT THEM OUT IN THE JSX
 import { SocketProvider } from "./context/SocketContext";
 import { AuthProvider } from "./context/AuthContext";
+import { UnifiedVideoProvider } from "./context/UnifiedVideoContext";
+
 import { UserProvider } from "./context/UserContext";
 import { PreferencesProvider } from "./context/PreferencesContext";
 import { PremiumProvider } from "./context/PremiumContext";
@@ -66,10 +68,15 @@ function App() {
           */}
           {/* END COMMENTED BLOCK */}
 
-                              {/* Routes are outside the commented block for testing */}
-                              <Suspense fallback={<LoadingFallback />}>
-                                <AppRoutes />
-                              </Suspense>
+                              <UnifiedVideoProvider> {/* ✅ ADD THIS */}
+
+        <Suspense fallback={<LoadingFallback />}>
+
+          <AppRoutes />
+
+        </Suspense>
+
+      </UnifiedVideoProvider>
 
           {/* START COMMENTED BLOCK (Closing Tags) */}
           {/*
