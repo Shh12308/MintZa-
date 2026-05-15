@@ -4,6 +4,7 @@ import "./styles/global.css";
 
 // --- Context Imports ---
 import { ThemeProvider } from "./context/ThemeContext";
+import { UnifiedVideoProvider } from "./context/UnifiedVideoProvider";
 import { NotificationProvider } from "./context/NotificationContext";
 import { SocketProvider } from "./context/SocketContext";
 import { AuthProvider } from "./context/AuthContext";
