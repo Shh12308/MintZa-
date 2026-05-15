@@ -232,7 +232,14 @@ const SettingsAndPrivacy = () => {
   const fetchSettings = async () => {
     const res = await api.get('/api/settings');
     if (res?.data) {
-      setUserSettings(prev => ({ ...prev, ...res.data }));
+      const { settings, subscription } = res.data;
+      setUserSettings(prev => ({
+        ...prev,
+        ...settings,
+        subscription: subscription || prev.subscription,
+        preferences: settings.preferences || prev.preferences,
+        privacy: settings.privacy || prev.privacy
+      }));
       setApiReady(true);
     } else {
       setApiReady(false);
@@ -723,34 +730,13 @@ const SettingsAndPrivacy = () => {
         </div>
       </GlassCard>
 
-      <Btn variant="premium" onClick={() => window.location.href = '/prem'} icon={<Zap size={18} />}>
+      <Btn variant="premium" onClick={() => window.location.href = '/subscription'} icon={<Zap size={18} />}>
         {userSettings.subscription.plan === 'Free' ? 'Upgrade to Premium' : 'Manage Subscription'}
       </Btn>
 
-      <div className="plans-grid">
-        {[
-          { plan: 'Free', price: '$0', f: ['Standard quality', 'Basic profile', 'Ads included'], popular: false },
-          { plan: 'Pro', price: '$9.99/mo', f: ['HD uploads', 'No ads', 'Advanced analytics', 'Priority support'], popular: true },
-          { plan: 'Business', price: '$29.99/mo', f: ['4K uploads', 'No ads', 'API access', 'Dedicated support', 'Custom branding'], popular: false },
-        ].map((p, i) => (
-          <div key={i} className={`plan-card ${p.popular ? 'plan-card-popular' : ''}`}>
-            <div className="plan-header">
-              <span className="plan-name">{p.plan}</span>
-              <div className="plan-price-row">
-                {p.popular && <span className="plan-popular-badge">Popular</span>}
-                <span className="plan-price">{p.price}</span>
-              </div>
-            </div>
-            <div className="plan-features">
-              {p.f.map((f, j) => (
-                <div key={j} className="plan-feature">
-                  <Check size={12} className="plan-feature-check" />
-                  <span>{f}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
+      <div className="info-banner">
+        <div className="info-banner-icon"><Info size={14} /></div>
+        <p className="info-banner-text">Manage your plan, view invoices, and claim exclusive perks on the subscription page.</p>
       </div>
     </div>
   );
@@ -1296,7 +1282,7 @@ const SettingsAndPrivacy = () => {
                 <Row icon={<Palette size={20} />} label="Theme" subLabel={themes.find(t => t.id === currentTheme)?.name || 'Midnight'} onClick={() => setShowThemeModal(true)} />
                 <Divider />
                 <Row icon={<Lock size={20} />} label="Password" subLabel="Keep your account secure" onClick={() => navigateTo('account', 'password')} />
-                {userSettings.subscription.plan === 'Free' && (<><Divider /><Row icon={<Zap size={20} />} label="Upgrade to Premium" subLabel="Unlock all features" onClick={() => window.location.href = '/prem'} /></>)}
+                {userSettings.subscription.plan === 'Free' && (<><Divider /><Row icon={<Zap size={20} />} label="Upgrade to Premium" subLabel="Unlock all features" onClick={() => window.location.href = '/subscription'} /></>)}
               </GlassCard>
             </>
           )}
