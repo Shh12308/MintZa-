@@ -1,7 +1,7 @@
 import React, { Suspense, useEffect } from "react";
 import { BrowserRouter } from "react-router-dom";
 import "./styles/global.css";
-import "./routes/Approutes";
+import "./routes/AppRoutes";
 
 // --- Context Imports ---
 import { ThemeProvider } from "./context/ThemeContext";
