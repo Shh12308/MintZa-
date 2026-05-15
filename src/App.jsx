@@ -43,7 +43,7 @@ function App() {
                               */}
                               <UnifiedVideoProvider> {/* ✅ ADD THIS */}
 
-        <Suspense fallback={<LoadingFallback />}>
+        <Suspense>
 
           <AppRoutes />
 
