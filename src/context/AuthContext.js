@@ -25,14 +25,11 @@ export const AuthProvider = ({ children }) => {
           },
         });
 
-        if (!res.ok) {
-          throw new Error("Unauthorized");
-        }
+        if (!res.ok) throw new Error("Unauthorized");
 
         const data = await res.json();
         setUser(data.user);
       } catch (err) {
-        console.error("Auth error:", err);
         localStorage.removeItem("mintza_token");
         setUser(null);
       } finally {
@@ -46,19 +43,13 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     const res = await fetch(`${BACKEND_URL}/api/auth/login`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
     });
 
-    if (!res.ok) {
-      const errorText = await res.text();
-      throw new Error(errorText || "Login failed");
-    }
+    if (!res.ok) throw new Error(await res.text());
 
     const data = await res.json();
-
     localStorage.setItem("mintza_token", data.token);
     setUser(data.user);
 
