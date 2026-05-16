@@ -5,9 +5,9 @@ import {
   useEffect,
   useCallback,
 } from "react";
-import { useNotifications } from "./NotificationContext";
 
-/* ---------------- Context ---------------- */
+import { useNotifications } from "./NotificationContext"; // ✅ now valid
+
 const CallOverlayContext = createContext(null);
 
 /* ---------------- Provider ---------------- */
