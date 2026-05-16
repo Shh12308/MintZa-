@@ -5,7 +5,6 @@ import AppRoutes from "./routes/AppRoutes";
 
 // --- Context Imports ---
 import { ThemeProvider } from "./context/ThemeContext";
-import { UnifiedVideoProvider } from "./context/UnifiedVideoContext";
 import { NotificationProvider } from "./context/NotificationContext";
 import { SocketProvider } from "./context/SocketContext";
 import { AuthProvider } from "./context/AuthContext";
@@ -17,9 +16,6 @@ import { MusicPlayerProvider } from "./context/MusicPlayerContext";
 import { WatchHistoryProvider } from "./context/WatchHistoryContext";
 import { CallOverlayProvider } from "./context/CallContext";
 import { InternetStatusProvider } from "./context/InternetStatusContext";
-
-// --- Lazy Load Routes ---
-
 
 function App() {
   // 🔥 Remove splash screen when React is ready
@@ -49,14 +45,12 @@ function App() {
                         <WatchHistoryProvider>
                           <CallOverlayProvider>
                             <InternetStatusProvider>
-                              <UnifiedVideoProvider>
 
-                                {/* No fallback UI → splash screen handles loading */}
-                                <Suspense fallback={null}>
-                                  <AppRoutes />
-                                </Suspense>
+                              {/* No fallback UI → splash screen handles loading */}
+                              <Suspense fallback={null}>
+                                <AppRoutes />
+                              </Suspense>
 
-                              </UnifiedVideoProvider>
                             </InternetStatusProvider>
                           </CallOverlayProvider>
                         </WatchHistoryProvider>
