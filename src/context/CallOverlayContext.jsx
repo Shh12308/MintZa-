@@ -4,13 +4,13 @@ import {
   useState,
   useEffect,
   useCallback,
+  useRef,
 } from "react";
 
-import { useNotifications } from "./NotificationContext"; // ✅ now valid
+import { useNotifications } from "./NotificationContext";
 
 const CallOverlayContext = createContext(null);
 
-/* ---------------- Provider ---------------- */
 export const CallOverlayProvider = ({ children }) => {
   const [callData, setCallData] = useState(null);
   const [callHistory, setCallHistory] = useState([]);
@@ -30,6 +30,13 @@ export const CallOverlayProvider = ({ children }) => {
   });
 
   const { addNotification } = useNotifications();
+
+  // ✅ SAFE notification reference (prevents circular init crash)
+  const notifyRef = useRef(null);
+
+  useEffect(() => {
+    notifyRef.current = addNotification;
+  }, [addNotification]);
 
   /* ---------------- Load Local Data ---------------- */
   useEffect(() => {
@@ -55,32 +62,35 @@ export const CallOverlayProvider = ({ children }) => {
 
   /* ---------------- Call Actions ---------------- */
 
-  const startCall = useCallback((chatId, type = "video") => {
-    const newCall = {
-      id: Date.now().toString(),
-      chatId,
-      type,
-      startTime: new Date(),
-      muted: false,
-      minimized: false,
-      position: { x: 20, y: 20 },
-      participants: ["me", chatId],
-      status: "connecting",
-    };
+  const startCall = useCallback(
+    (chatId, type = "video") => {
+      const newCall = {
+        id: Date.now().toString(),
+        chatId,
+        type,
+        startTime: new Date(),
+        muted: false,
+        minimized: false,
+        position: { x: 20, y: 20 },
+        participants: ["me", chatId],
+        status: "connecting",
+      };
 
-    setCallData(newCall);
-    setActiveCall(newCall);
+      setCallData(newCall);
+      setActiveCall(newCall);
 
-    if (callSettings.showCallNotifications) {
-      addNotification({
-        type: "info",
-        title: `Calling ${chatId}`,
-        message: `Starting ${type} call`,
-      });
-    }
+      if (callSettings.showCallNotifications) {
+        notifyRef.current?.({
+          type: "info",
+          title: `Calling ${chatId}`,
+          message: `Starting ${type} call`,
+        });
+      }
 
-    return newCall.id;
-  }, [callSettings.showCallNotifications, addNotification]);
+      return newCall.id;
+    },
+    [callSettings.showCallNotifications]
+  );
 
   const endCall = useCallback(() => {
     if (!activeCall) return;
@@ -102,35 +112,40 @@ export const CallOverlayProvider = ({ children }) => {
     setActiveCall(null);
 
     if (callSettings.showCallNotifications) {
-      addNotification({
+      notifyRef.current?.({
         type: "info",
         title: "Call ended",
-        message: `Duration: ${formatDuration(duration)}`,
+        message: `${Math.floor(duration / 60)}:${String(
+          duration % 60
+        ).padStart(2, "0")}`,
       });
     }
-  }, [activeCall, callSettings.showCallNotifications, addNotification]);
+  }, [activeCall, callSettings.showCallNotifications]);
 
-  const receiveIncomingCall = useCallback((callerId, callerName, type = "video") => {
-    const call = {
-      id: Date.now().toString(),
-      callerId,
-      callerName,
-      type,
-      startTime: new Date(),
-    };
+  const receiveIncomingCall = useCallback(
+    (callerId, callerName, type = "video") => {
+      const call = {
+        id: Date.now().toString(),
+        callerId,
+        callerName,
+        type,
+        startTime: new Date(),
+      };
 
-    setIncomingCall(call);
+      setIncomingCall(call);
 
-    if (callSettings.showCallNotifications) {
-      addNotification({
-        type: "call",
-        title: `Incoming ${type} call`,
-        message: `${callerName} is calling`,
-      });
-    }
+      if (callSettings.showCallNotifications) {
+        notifyRef.current?.({
+          type: "call",
+          title: `Incoming ${type} call`,
+          message: `${callerName} is calling`,
+        });
+      }
 
-    return call.id;
-  }, [callSettings.showCallNotifications, addNotification]);
+      return call.id;
+    },
+    [callSettings.showCallNotifications]
+  );
 
   const acceptIncomingCall = useCallback(() => {
     if (!incomingCall) return;
@@ -147,13 +162,13 @@ export const CallOverlayProvider = ({ children }) => {
     setIncomingCall(null);
 
     if (callSettings.showCallNotifications) {
-      addNotification({
+      notifyRef.current?.({
         type: "success",
         title: "Call connected",
         message: `Connected with ${incomingCall.callerName}`,
       });
     }
-  }, [incomingCall, callSettings.showCallNotifications, addNotification]);
+  }, [incomingCall, callSettings.showCallNotifications]);
 
   const declineIncomingCall = useCallback(() => {
     if (!incomingCall) return;
@@ -168,12 +183,12 @@ export const CallOverlayProvider = ({ children }) => {
     setIncomingCall(null);
 
     if (callSettings.showCallNotifications) {
-      addNotification({
+      notifyRef.current?.({
         type: "info",
         title: "Call declined",
       });
     }
-  }, [incomingCall, callSettings.showCallNotifications, addNotification]);
+  }, [incomingCall, callSettings.showCallNotifications]);
 
   /* ---------------- UI Controls ---------------- */
 
@@ -184,9 +199,7 @@ export const CallOverlayProvider = ({ children }) => {
   };
 
   const moveCall = (position) => {
-    setCallData((prev) =>
-      prev ? { ...prev, position } : null
-    );
+    setCallData((prev) => (prev ? { ...prev, position } : null));
   };
 
   const updateCallSettings = (settings) => {
@@ -205,19 +218,10 @@ export const CallOverlayProvider = ({ children }) => {
 
   const toggleHost = () => setIsHost((p) => !p);
 
-  /* ---------------- Utils ---------------- */
-
-  const formatDuration = (seconds) => {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m}:${s < 10 ? "0" : ""}${s}`;
-  };
-
   const clearCallHistory = () => setCallHistory([]);
+
   const deleteCallFromHistory = (id) =>
     setCallHistory((prev) => prev.filter((c) => c.id !== id));
-
-  /* ---------------- Provider ---------------- */
 
   return (
     <CallOverlayContext.Provider
@@ -253,7 +257,6 @@ export const CallOverlayProvider = ({ children }) => {
   );
 };
 
-/* ---------------- Hook ---------------- */
 export const useCallOverlay = () => {
   const context = useContext(CallOverlayContext);
   if (!context) {
