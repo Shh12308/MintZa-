@@ -11,39 +11,30 @@ export function SocketProvider({ children }) {
   const [connected, setConnected] = useState(false);
 
   useEffect(() => {
-    // 1. Initialize Socket
-    const token = localStorage.getItem("mintza_token");
-    // Note: We remove the '/api' from BACKEND for the WebSocket connection if necessary
-    const serverUrl = BACKEND.replace("/api", ""); 
-    
-    socketRef.current = io(serverUrl, {
-      auth: { token },
-      transports: ["websocket"],
-    });
+  const token = localStorage.getItem("mintza_token");
+  if (!token) return; // ✅ STOP early init
 
-    // 2. Handle Connection
-    const handleConnect = () => {
-      setConnected(true);
-      console.log("Socket Connected");
-      
-      // ✅ SAFE: Emit admin_register here, only when connected
-      // You might want to check if the user is an admin first via AuthContext
-      socketRef.current.emit("admin_register");
-    };
+  const serverUrl = BACKEND.replace("/api", "");
 
-    const handleDisconnect = () => {
-      setConnected(false);
-      console.log("Socket Disconnected");
-    };
+  socketRef.current = io(serverUrl, {
+    auth: { token },
+    transports: ["websocket"],
+  });
 
-    socketRef.current.on("connect", handleConnect);
-    socketRef.current.on("disconnect", handleDisconnect);
+  const handleConnect = () => {
+    setConnected(true);
+    console.log("Socket Connected");
 
-    // 3. Cleanup
-    return () => {
-      socketRef.current?.disconnect();
-    };
-  }, []);
+    // ❌ REMOVE THIS FOR NOW
+    // socketRef.current.emit("admin_register");
+  };
+
+  socketRef.current.on("connect", handleConnect);
+
+  return () => {
+    socketRef.current?.disconnect();
+  };
+}, []);
 
   return (
     <SocketContext.Provider value={{ socket: socketRef.current, connected }}>
