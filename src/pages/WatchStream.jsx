@@ -74,7 +74,9 @@ const WatchStream = () => {
         clientRef.current = client;
 
         // Note: In production, fetch a token from your backend here
-        await client.join(APP_ID, id, null, null); 
+        const { token, uid } = await getAgoraToken(id);
+
+await client.join(APP_ID, id, token, uid);
 
         client.on('user-published', async (user, mediaType) => {
           await client.subscribe(user, mediaType);
