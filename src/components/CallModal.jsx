@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { getAgoraToken, agoraClient } from "../utils/agoraClient";
+import { getAgoraToken, createAgoraClient } from "../utils/agoraClient";
 
 import AgoraRTC from "agora-rtc-sdk-ng";
 import {
@@ -190,10 +190,10 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, i
 
         if (initialToken) {
           token = initialToken;
-          const tokenData = await getAgoraToken(channelName, uid);
+          const { token, appId, uid } = await getAgoraToken(channelName);
           appId = process.env.AGORA_APP_ID || tokenData.appId;
         } else {
-          const tokenData = await getAgoraToken(channelName, uid);
+          const { token, appId, uid } = await getAgoraToken(channelName);
           token = tokenData.token;
           appId = tokenData.appId;
         }
@@ -202,10 +202,7 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, i
 
         if (!appId) throw new Error("Agora App ID missing");
 
-        client = AgoraRTC.createClient({
-          mode: isGroup ? "live" : "rtc",
-          codec: "vp8",
-        });
+        client = createAgoraClient(isGroup);
 
         clientRef.current = client;
 
