@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { getAgoraToken, agoraClient } from "../utils/agoraToken";
+import { getAgoraToken, agoraClient } from "../utils/agoraClient";
 
 import AgoraRTC from "agora-rtc-sdk-ng";
 import {
