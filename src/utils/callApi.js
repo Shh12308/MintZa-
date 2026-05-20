@@ -27,21 +27,5 @@ export const endCall = async (callId) => {
     },
     body: JSON.stringify({ callId })
   });
-  return response.json();
-};
+ 
 
-// 3. Get Agora Token (For the Receiver or Re-joining)
-// The backend endpoint is /api/agora/token
-export const getAgoraToken = async (channelName, uid) => {
-  const response = await fetch(`${BACKEND_URL}/api/agora/token`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getAuthHeader()
-    },
-    body: JSON.stringify({ channelName, uid })
-  });
-
-  if (!response.ok) throw new Error("Failed to get token");
-  return response.json(); // Returns: { token, appId }
-};
