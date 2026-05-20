@@ -202,7 +202,10 @@ if (initialToken) {
 
         if (!appId) throw new Error("Agora App ID missing");
 
-        client = createAgoraClient(isGroup);
+        client = AgoraRTC.createClient({
+  mode: "rtc",
+  codec: "vp8",
+});
 
         clientRef.current = client;
 
