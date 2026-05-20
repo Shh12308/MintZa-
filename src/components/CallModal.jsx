@@ -186,17 +186,17 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, i
       try {
         const uid = Math.floor(Math.random() * 100000);
         let token;
-        let appId;
+let appId;
 
-        if (initialToken) {
-          token = initialToken;
-          const { token, appId, uid } = await getAgoraToken(channelName);
-          appId = process.env.AGORA_APP_ID || tokenData.appId;
-        } else {
-          const { token, appId, uid } = await getAgoraToken(channelName);
-          token = tokenData.token;
-          appId = tokenData.appId;
-        }
+if (initialToken) {
+  token = initialToken;
+  appId = process.env.REACT_APP_AGORA_APP_ID;
+} else {
+  const tokenData = await getAgoraToken(channelName, uid);
+
+  token = tokenData.token;
+  appId = tokenData.appId;
+}
 
         if (!mounted) return; 
 
