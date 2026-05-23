@@ -18,15 +18,11 @@ import { CallOverlayProvider } from "./context/CallContext";
 import { InternetStatusProvider } from "./context/InternetStatusContext";
 
 function App() {
-  // 🔥 Remove splash screen when React is ready
   useEffect(() => {
     const splash = document.getElementById("splash-screen");
     if (splash) {
       splash.classList.add("hidden");
-
-      setTimeout(() => {
-        splash?.remove();
-      }, 300);
+      setTimeout(() => splash?.remove(), 300);
     }
   }, []);
 
@@ -34,36 +30,34 @@ function App() {
     <BrowserRouter>
       <ThemeProvider>
         <NotificationProvider>
-          {(notificationCtx) => {
-            const { addNotification } = notificationCtx;
+          <SocketProvider>
+            <AuthProvider>
+              <UserProvider>
+                <PreferencesProvider>
+                  <PremiumProvider>
+                    <PlayerProvider>
+                      <MusicPlayerProvider>
+                        <WatchHistoryProvider>
 
-            return (
-              <SocketProvider>
-                <AuthProvider>
-                  <UserProvider>
-                    <PreferencesProvider>
-                      <PremiumProvider>
-                        <PlayerProvider>
-                          <MusicPlayerProvider>
-                            <WatchHistoryProvider>
-                              {/* 🔥 FIX: inject notification instead of importing it inside CallContext */}
-                              <CallOverlayProvider addNotification={addNotification}>
-                                <InternetStatusProvider>
-                                  <Suspense fallback={null}>
-                                    <AppRoutes />
-                                  </Suspense>
-                                </InternetStatusProvider>
-                              </CallOverlayProvider>
-                            </WatchHistoryProvider>
-                          </MusicPlayerProvider>
-                        </PlayerProvider>
-                      </PremiumProvider>
-                    </PreferencesProvider>
-                  </UserProvider>
-                </AuthProvider>
-              </SocketProvider>
-            );
-          }}
+                          {/* ✅ FIX: NO props, NO render function */}
+                          <CallOverlayProvider>
+
+                            <InternetStatusProvider>
+                              <Suspense fallback={null}>
+                                <AppRoutes />
+                              </Suspense>
+                            </InternetStatusProvider>
+
+                          </CallOverlayProvider>
+
+                        </WatchHistoryProvider>
+                      </MusicPlayerProvider>
+                    </PlayerProvider>
+                  </PremiumProvider>
+                </PreferencesProvider>
+              </UserProvider>
+            </AuthProvider>
+          </SocketProvider>
         </NotificationProvider>
       </ThemeProvider>
     </BrowserRouter>
