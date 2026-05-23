@@ -3,7 +3,7 @@ import { BrowserRouter } from "react-router-dom";
 import "./styles/global.css";
 import AppRoutes from "./routes/AppRoutes";
 
-// --- Context Imports ---
+// --- Context Imports (UNCHANGED - your current system) ---
 import { ThemeProvider } from "./context/ThemeContext";
 import { NotificationProvider } from "./context/NotificationContext";
 import { SocketProvider } from "./context/SocketContext";
@@ -18,11 +18,16 @@ import { CallOverlayProvider } from "./context/CallContext";
 import { InternetStatusProvider } from "./context/InternetStatusContext";
 
 function App() {
+  // splash screen cleanup
   useEffect(() => {
     const splash = document.getElementById("splash-screen");
+
     if (splash) {
       splash.classList.add("hidden");
-      setTimeout(() => splash?.remove(), 300);
+
+      setTimeout(() => {
+        splash.remove();
+      }, 300);
     }
   }, []);
 
@@ -38,18 +43,13 @@ function App() {
                     <PlayerProvider>
                       <MusicPlayerProvider>
                         <WatchHistoryProvider>
-
-                          {/* ✅ FIX: NO props, NO render function */}
                           <CallOverlayProvider>
-
                             <InternetStatusProvider>
                               <Suspense fallback={null}>
                                 <AppRoutes />
                               </Suspense>
                             </InternetStatusProvider>
-
                           </CallOverlayProvider>
-
                         </WatchHistoryProvider>
                       </MusicPlayerProvider>
                     </PlayerProvider>
