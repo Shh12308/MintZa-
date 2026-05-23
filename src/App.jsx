@@ -24,9 +24,8 @@ function App() {
     if (splash) {
       splash.classList.add("hidden");
 
-      // Remove after fade-out
       setTimeout(() => {
-        if (splash) splash.remove();
+        splash?.remove();
       }, 300);
     }
   }, []);
@@ -35,32 +34,36 @@ function App() {
     <BrowserRouter>
       <ThemeProvider>
         <NotificationProvider>
-          <SocketProvider>
-            <AuthProvider>
-              <UserProvider>
-                <PreferencesProvider>
-                  <PremiumProvider>
-                    <PlayerProvider>
-                      <MusicPlayerProvider>
-                        <WatchHistoryProvider>
-                          <CallOverlayProvider>
-                            <InternetStatusProvider>
+          {(notificationCtx) => {
+            const { addNotification } = notificationCtx;
 
-                              {/* No fallback UI → splash screen handles loading */}
-                              <Suspense fallback={null}>
-                                <AppRoutes />
-                              </Suspense>
-
-                            </InternetStatusProvider>
-                          </CallOverlayProvider>
-                        </WatchHistoryProvider>
-                      </MusicPlayerProvider>
-                    </PlayerProvider>
-                  </PremiumProvider>
-                </PreferencesProvider>
-              </UserProvider>
-            </AuthProvider>
-          </SocketProvider>
+            return (
+              <SocketProvider>
+                <AuthProvider>
+                  <UserProvider>
+                    <PreferencesProvider>
+                      <PremiumProvider>
+                        <PlayerProvider>
+                          <MusicPlayerProvider>
+                            <WatchHistoryProvider>
+                              {/* 🔥 FIX: inject notification instead of importing it inside CallContext */}
+                              <CallOverlayProvider addNotification={addNotification}>
+                                <InternetStatusProvider>
+                                  <Suspense fallback={null}>
+                                    <AppRoutes />
+                                  </Suspense>
+                                </InternetStatusProvider>
+                              </CallOverlayProvider>
+                            </WatchHistoryProvider>
+                          </MusicPlayerProvider>
+                        </PlayerProvider>
+                      </PremiumProvider>
+                    </PreferencesProvider>
+                  </UserProvider>
+                </AuthProvider>
+              </SocketProvider>
+            );
+          }}
         </NotificationProvider>
       </ThemeProvider>
     </BrowserRouter>
