@@ -7,11 +7,9 @@ import {
   useRef,
 } from "react";
 
-import { useNotifications } from "./NotificationContext";
-
 const CallOverlayContext = createContext(null);
 
-export const CallOverlayProvider = ({ children }) => {
+export const CallOverlayProvider = ({ children, addNotification }) => {
   const [callData, setCallData] = useState(null);
   const [callHistory, setCallHistory] = useState([]);
   const [activeCall, setActiveCall] = useState(null);
@@ -29,38 +27,18 @@ export const CallOverlayProvider = ({ children }) => {
     showCallNotifications: true,
   });
 
-  const { addNotification } = useNotifications();
-
-  // ✅ SAFE notification reference (prevents circular init crash)
+  // IMPORTANT: decouple notifications safely
   const notifyRef = useRef(null);
 
   useEffect(() => {
     notifyRef.current = addNotification;
   }, [addNotification]);
 
-  /* ---------------- Load Local Data ---------------- */
-  useEffect(() => {
-    try {
-      const savedSettings = localStorage.getItem("callSettings");
-      const savedHistory = localStorage.getItem("callHistory");
+  const notify = (payload) => {
+    notifyRef.current?.(payload);
+  };
 
-      if (savedSettings) setCallSettings(JSON.parse(savedSettings));
-      if (savedHistory) setCallHistory(JSON.parse(savedHistory));
-    } catch (err) {
-      console.error("Error loading call data:", err);
-    }
-  }, []);
-
-  /* ---------------- Persist ---------------- */
-  useEffect(() => {
-    localStorage.setItem("callSettings", JSON.stringify(callSettings));
-  }, [callSettings]);
-
-  useEffect(() => {
-    localStorage.setItem("callHistory", JSON.stringify(callHistory));
-  }, [callHistory]);
-
-  /* ---------------- Call Actions ---------------- */
+  /* ---------------- CALL ACTIONS ---------------- */
 
   const startCall = useCallback(
     (chatId, type = "video") => {
@@ -80,7 +58,7 @@ export const CallOverlayProvider = ({ children }) => {
       setActiveCall(newCall);
 
       if (callSettings.showCallNotifications) {
-        notifyRef.current?.({
+        notify({
           type: "info",
           title: `Calling ${chatId}`,
           message: `Starting ${type} call`,
@@ -112,7 +90,7 @@ export const CallOverlayProvider = ({ children }) => {
     setActiveCall(null);
 
     if (callSettings.showCallNotifications) {
-      notifyRef.current?.({
+      notify({
         type: "info",
         title: "Call ended",
         message: `${Math.floor(duration / 60)}:${String(
@@ -135,7 +113,7 @@ export const CallOverlayProvider = ({ children }) => {
       setIncomingCall(call);
 
       if (callSettings.showCallNotifications) {
-        notifyRef.current?.({
+        notify({
           type: "call",
           title: `Incoming ${type} call`,
           message: `${callerName} is calling`,
@@ -162,7 +140,7 @@ export const CallOverlayProvider = ({ children }) => {
     setIncomingCall(null);
 
     if (callSettings.showCallNotifications) {
-      notifyRef.current?.({
+      notify({
         type: "success",
         title: "Call connected",
         message: `Connected with ${incomingCall.callerName}`,
@@ -183,14 +161,14 @@ export const CallOverlayProvider = ({ children }) => {
     setIncomingCall(null);
 
     if (callSettings.showCallNotifications) {
-      notifyRef.current?.({
+      notify({
         type: "info",
         title: "Call declined",
       });
     }
   }, [incomingCall, callSettings.showCallNotifications]);
 
-  /* ---------------- UI Controls ---------------- */
+  /* ---------------- UI ---------------- */
 
   const toggleMinimize = () => {
     setCallData((prev) =>
@@ -205,8 +183,6 @@ export const CallOverlayProvider = ({ children }) => {
   const updateCallSettings = (settings) => {
     setCallSettings((prev) => ({ ...prev, ...settings }));
   };
-
-  /* ---------------- Participants ---------------- */
 
   const addParticipant = (id, name) => {
     setParticipants((prev) => [...prev, { id, name }]);
