@@ -1,43 +1,44 @@
 import { Routes, Route } from "react-router-dom";
+import { lazy } from "react";
 
-// Pages
-import Home from "../pages/MintZaHome";
-import NotFound from "../pages/NotFound";
-import UploadShorts from "../pages/UploadShorts";
-import CallBack from "../pages/CallBack";
-import AuthCallBack from "../pages/AuthCallBack";
-import Verification from "../pages/Verification";
-import Library from "../pages/Library";
-import StartStream from "../pages/StartStream";
-import Notifications from "../pages/NotificationsPage";
-import ForgotPassword from "../components/ForgotPassword";
-import WatchStream from "../pages/WatchStream";
-import Orders from "../pages/Orders";
-import KidsBrowse from "../pages/Kids";
-import ChatModule from "../components/ChatModule";
-import VideoUploadPage from "../pages/UploadVideo";
-import CreatorDashboard from "../pages/CreatorDashboard";
-import MusicUploadPage from "../pages/UploadMusicPage";
-import CreateProduct from "../pages/CreateProduct";
-import ApplyPage from "../pages/Apply";
-import Premium from "../pages/Premium";
-import ViewProfilePage from "../components/ViewProfilePage";
-import LoginPage from "../pages/LoginPage";
-import SignUp from "../components/SignUp";
-import Music from "../pages/Music";
-import SettingsAndPrivacy from "../pages/SettingsAndPrivacy";
-import ShopPage from "../pages/BuyCoin";
-import ShortsPage from "../pages/ShortsPage";
-import AdminDashboard from "../pages/AdminDashboard";
-import ProfilePage from "../pages/Profile";
-import BrowsePage from "../pages/BrowsePage";
-import Messages from "../pages/Messages";
-import Livestreams from "../pages/Livestreams";
+// Lazy-loaded Pages
+const Home = lazy(() => import("../pages/MintZaHome"));
+const NotFound = lazy(() => import("../pages/NotFound"));
+const UploadShorts = lazy(() => import("../pages/UploadShorts"));
+const CallBack = lazy(() => import("../pages/CallBack"));
+const AuthCallBack = lazy(() => import("../pages/AuthCallBack"));
+const Verification = lazy(() => import("../pages/Verification"));
+const Library = lazy(() => import("../pages/Library"));
+const StartStream = lazy(() => import("../pages/StartStream"));
+const Notifications = lazy(() => import("../pages/NotificationsPage"));
+const ForgotPassword = lazy(() => import("../components/ForgotPassword"));
+const WatchStream = lazy(() => import("../pages/WatchStream"));
+const Orders = lazy(() => import("../pages/Orders"));
+const KidsBrowse = lazy(() => import("../pages/Kids"));
+const ChatModule = lazy(() => import("../components/ChatModule"));
+const VideoUploadPage = lazy(() => import("../pages/UploadVideo"));
+const CreatorDashboard = lazy(() => import("../pages/CreatorDashboard"));
+const MusicUploadPage = lazy(() => import("../pages/UploadMusicPage"));
+const CreateProduct = lazy(() => import("../pages/CreateProduct"));
+const ApplyPage = lazy(() => import("../pages/Apply"));
+const Premium = lazy(() => import("../pages/Premium"));
+const ViewProfilePage = lazy(() => import("../components/ViewProfilePage"));
+const LoginPage = lazy(() => import("../pages/LoginPage"));
+const SignUp = lazy(() => import("../components/SignUp"));
+const Music = lazy(() => import("../pages/Music"));
+const SettingsAndPrivacy = lazy(() => import("../pages/SettingsAndPrivacy"));
+const ShopPage = lazy(() => import("../pages/BuyCoin"));
+const ShortsPage = lazy(() => import("../pages/ShortsPage"));
+const AdminDashboard = lazy(() => import("../pages/AdminDashboard"));
+const ProfilePage = lazy(() => import("../pages/Profile"));
+const BrowsePage = lazy(() => import("../pages/BrowsePage"));
+const Messages = lazy(() => import("../pages/Messages"));
+const Livestreams = lazy(() => import("../pages/Livestreams"));
 
-// Components
-import Watch from "../components/Watch";
-import MessageRequest from "../components/MessageRequest";
-import "../styles/global.css";
+// Lazy-loaded Components
+const Watch = lazy(() => import("../components/Watch"));
+const MessageRequest = lazy(() => import("../components/MessageRequest"));
+
 // Guards
 import AuthRoute from "../guards/AuthRoute";
 
@@ -47,7 +48,7 @@ function AppRoutes() {
       {/* Public */}
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<LoginPage />} />
-      <Route payh="/verify" element={<Verification />} />
+      <Route path="/verify" element={<Verification />} />
       <Route path="/watchs" element={<WatchStream />} />
       <Route path="/orders" element={<Orders />} />
       <Route path="/start" element={<StartStream />} />
@@ -72,7 +73,6 @@ function AppRoutes() {
       <Route path="/apply" element={<ApplyPage />} />
       <Route path="/viewprofile" element={<ViewProfilePage />} />
       <Route path="/settings" element={<SettingsAndPrivacy />} />
-      
 
       {/* Protected */}
       <Route
@@ -97,7 +97,7 @@ function AppRoutes() {
       <Route path="/music" element={<Music />} />
       <Route path="/shop" element={<BrowsePage />} />
 
-      {/* Components routes (optional) */}
+      {/* Components routes */}
       <Route path="/watch" element={<Watch />} />
       <Route path="/messagerequest" element={<MessageRequest />} />
 
