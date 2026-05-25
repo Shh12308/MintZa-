@@ -14,7 +14,7 @@ import CryptoJS from 'crypto-js'; // E2E Encryption
 import CallModal from "./CallModal";
 import { MediaPreview } from "./GalleryPicker";
 import GifPicker from "./GifPicker";
-import { BACKEND } from "../utils/api";
+import { BACKEND } from "../config";
 
 // ==========================================
 // 1. E2E ENCRYPTION UTILITIES
