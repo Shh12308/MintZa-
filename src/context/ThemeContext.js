@@ -1,31 +1,26 @@
 import { createContext, useState, useEffect, useContext } from "react";
 
-// 👉 import your themes here
-import  "../styles/global.css"; // adjust path
-
 export const ThemeContext = createContext();
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState("dark");
 
-const applyTheme = (themeId) => {
-  const root = document.documentElement;
+  const applyTheme = (themeId) => {
+    const root = document.documentElement;
 
-  if (themeId === "system") {
-    root.removeAttribute("data-theme");
-    return;
-  }
+    if (themeId === "system") {
+      root.removeAttribute("data-theme");
+      return;
+    }
 
-  root.setAttribute("data-theme", themeId);
-};
+    root.setAttribute("data-theme", themeId);
+  };
 
-  // Load saved theme
   useEffect(() => {
     const savedTheme = localStorage.getItem("theme") || "dark";
     setTheme(savedTheme);
   }, []);
 
-  // Apply theme whenever it changes
   useEffect(() => {
     applyTheme(theme);
     localStorage.setItem("theme", theme);
@@ -42,7 +37,6 @@ const applyTheme = (themeId) => {
   );
 }
 
-// Hook
 export const useTheme = () => {
   const context = useContext(ThemeContext);
   if (!context) {
