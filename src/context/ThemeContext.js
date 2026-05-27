@@ -1,7 +1,7 @@
 import { createContext, useState, useEffect, useContext } from "react";
 
 // 👉 import your themes here
-import { themes } from "../styles/global.css"; // adjust path
+import  "../styles/global.css"; // adjust path
 
 export const ThemeContext = createContext();
 
