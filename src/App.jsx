@@ -42,11 +42,11 @@ function App() {
                               */}
                               
 
-        <Suspense fallback={<LoadingFallback />}>
+        
 
           <AppRoutes />
 
-        </Suspense>
+      
 
       
                             </InternetStatusProvider>
