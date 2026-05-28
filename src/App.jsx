@@ -1,9 +1,8 @@
-import React, { Suspense, useEffect } from "react";
+import React, { Suspense } from "react";
 import { BrowserRouter } from "react-router-dom";
 import "./styles/global.css";
-import AppRoutes from "./routes/AppRoutes";
 
-// --- Context Imports (UNCHANGED - your current system) ---
+// --- Context Imports ---
 import { ThemeProvider } from "./context/ThemeContext";
 import { NotificationProvider } from "./context/NotificationContext";
 import { SocketProvider } from "./context/SocketContext";
@@ -17,20 +16,11 @@ import { WatchHistoryProvider } from "./context/WatchHistoryContext";
 import { CallOverlayProvider } from "./context/CallContext";
 import { InternetStatusProvider } from "./context/InternetStatusContext";
 
+// --- Lazy Load Routes ---
+// Keeps the split to avoid the circular dependency crash
+const AppRoutes = React.lazy(() => import("./routes/AppRoutes"));
+
 function App() {
-  // splash screen cleanup
-  useEffect(() => {
-    const splash = document.getElementById("splash-screen");
-
-    if (splash) {
-      splash.classList.add("hidden");
-
-      setTimeout(() => {
-        splash.remove();
-      }, 300);
-    }
-  }, []);
-
   return (
     <BrowserRouter>
       <ThemeProvider>
@@ -45,9 +35,20 @@ function App() {
                         <WatchHistoryProvider>
                           <CallOverlayProvider>
                             <InternetStatusProvider>
-                              <Suspense fallback={null}>
-                                <AppRoutes />
-                              </Suspense>
+                              {/* 
+                                fallback={null} ensures no UI is rendered by React 
+                                while loading, relying on the HTML splash screen 
+                                or just a blank transition. 
+                              */}
+                              
+
+        <Suspense fallback={<LoadingFallback />}>
+
+          <AppRoutes />
+
+        </Suspense>
+
+      
                             </InternetStatusProvider>
                           </CallOverlayProvider>
                         </WatchHistoryProvider>
