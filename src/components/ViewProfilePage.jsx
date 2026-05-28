@@ -4,16 +4,8 @@ import { UserContext } from "../context/UserContext";
 import {
   Play,
   Eye,
-  EyeOff,
   Repeat,
-  X,
   User,
-  BarChart3,
-  TrendingUp,
-  Award,
-  LogOut,
-  Search,
-  Bell,
   Verified,
   MapPin,
   Link as LinkIcon,
@@ -26,15 +18,10 @@ import {
   Heart,
   ChevronLeft,
   ChevronRight,
-  Save,
-  Phone,
-  Shield,
-  Edit,
-  Settings,
-  Lock,
-  Unlock,
-  Camera,
-  Mail
+  Share,
+  Search,
+  Bell,
+  X
 } from "lucide-react";
 
 const STORY_REACTIONS = ["❤️", "😂", "😮", "🔥", "👏"];
@@ -43,9 +30,7 @@ const STORY_DURATION = 5000; // 5 seconds per story
 export default function ViewProfilePage() {
   const { username } = useParams();
   const navigate = useNavigate();
-
-
-  const { currentUser, logout } = useContext(UserContext);
+  const { currentUser } = useContext(UserContext);
 
   const [profile, setProfile] = useState(null);
   const [activeTab, setActiveTab] = useState("videos");
@@ -63,70 +48,39 @@ export default function ViewProfilePage() {
   const storyTimer = useRef(null);
 
   const [copied, setCopied] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [showEditProfile, setShowEditProfile] = useState(false);
-  const [showAccountSettings, setShowAccountSettings] = useState(false);
-  
-  // Edit profile states
-  const [editName, setEditName] = useState("");
-  const [editBio, setEditBio] = useState("");
-  const [editLocation, setEditLocation] = useState("");
-  const [editWebsite, setEditWebsite] = useState("");
-  const [uploadingProfilePic, setUploadingProfilePic] = useState(false);
-  const [uploadingCoverPhoto, setUploadingCoverPhoto] = useState(false);
-  
-  // Account settings states
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [password, setPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
-  const [accountPrivate, setAccountPrivate] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showNewPassword, setShowNewPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  
-  // Refs
-  const profilePicRef = useRef(null);
-  const coverPhotoRef = useRef(null);
 
   const isBanned = profile?.banned;
-const isBlocked = profile?.blockedByViewer || profile?.viewerBlockedUser;
+  const isBlocked = profile?.blockedByViewer || profile?.viewerBlockedUser;
   const isOwner = currentUser?.id === profile?.id;
+  // Note: In a real app, permissions to view private accounts depend on following status.
+  // Keeping existing logic, but typically viewers can't see private content unless following.
   const canViewPrivate = isOwner || currentUser?.role === "creator" || currentUser?.role === "musician";
 
   useEffect(() => {
     const fetchProfile = async () => {
-      const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/users/${username}`);
-      const data = await res.json();
-      setProfile(data.user);
-      setStories(data.stories || []);
-      setHighlights(data.highlights || []);
-      
-      // Set edit form values
-      setEditName(data.user.displayName);
-      setEditBio(data.user.bio || "");
-      setEditLocation(data.user.location || "");
-      setEditWebsite(data.user.website || "");
-      
-      // Set account settings
-      setEmail(data.user.email || "");
-      setPhone(data.user.phone || "");
-      setTwoFactorEnabled(data.user.twoFactorEnabled || false);
-      setAccountPrivate(data.user.private || false);
+      try {
+        const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/users/${username}`);
+        const data = await res.json();
+        
+        if (!res.ok) {
+          // Handle 404 or errors gracefully
+          console.error("Failed to fetch profile");
+          return;
+        }
 
-      const isBlocked =
-  profile?.blockedByViewer || profile?.viewerBlockedUser;
+        setProfile(data.user);
+        setStories(data.stories || []);
+        setHighlights(data.highlights || []);
 
-const isBanned = profile?.banned;
-      
-      if (canViewPrivate) {
-        setVideos(data.videos || []);
-        setShorts(data.shorts || []);
-        setMusic(data.music || []);
-        setReposts(data.reposts || []);
-        setLikes(data.likes || []);
+        if (canViewPrivate) {
+          setVideos(data.videos || []);
+          setShorts(data.shorts || []);
+          setMusic(data.music || []);
+          setReposts(data.reposts || []);
+          setLikes(data.likes || []);
+        }
+      } catch (error) {
+        console.error("Error fetching profile:", error);
       }
     };
     fetchProfile();
@@ -139,7 +93,7 @@ const isBanned = profile?.banned;
       }, STORY_DURATION);
     }
     return () => clearTimeout(storyTimer.current);
-  }, [activeStoryIndex]);
+  }, [activeStoryIndex, stories]);
 
   const nextStory = () => {
     if (activeStoryIndex === stories.length - 1) {
@@ -180,102 +134,14 @@ const isBanned = profile?.banned;
     setProfile({ ...profile, isFollowing: false });
   };
 
-  const updateProfile = async () => {
-    try {
-      const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/users/${username}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          displayName: editName,
-          bio: editBio,
-          location: editLocation,
-          website: editWebsite
-        })
-      });
-      
-      if (res.ok) {
-        const updatedProfile = await res.json();
-        setProfile(updatedProfile);
-        setShowEditProfile(false);
-      }
-    } catch (error) {
-      console.error("Error updating profile:", error);
-    }
-  };
-
-  const uploadProfilePic = async (file) => {
-    setUploadingProfilePic(true);
-    try {
-      const formData = new FormData();
-      formData.append("profilePicture", file);
-      
-      const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/users/${username}/profile-picture`, {
-        method: "POST",
-        body: formData
-      });
-      
-      if (res.ok) {
-        const updatedProfile = await res.json();
-        setProfile(updatedProfile);
-      }
-    } catch (error) {
-      console.error("Error uploading profile picture:", error);
-    } finally {
-      setUploadingProfilePic(false);
-    }
-  };
-
-  const uploadCoverPhoto = async (file) => {
-    setUploadingCoverPhoto(true);
-    try {
-      const formData = new FormData();
-      formData.append("coverPhoto", file);
-      
-      const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/users/${username}/cover-photo`, {
-        method: "POST",
-        body: formData
-      });
-      
-      if (res.ok) {
-        const updatedProfile = await res.json();
-        setProfile(updatedProfile);
-      }
-    } catch (error) {
-      console.error("Error uploading cover photo:", error);
-    } finally {
-      setUploadingCoverPhoto(false);
-    }
-  };
-
-  const updateAccountSettings = async () => {
-    try {
-      const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/users/${username}/account`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email,
-          phone,
-          password,
-          newPassword,
-          private: accountPrivate,
-          twoFactorEnabled
-        })
-      });
-      
-      if (res.ok) {
-        setShowAccountSettings(false);
-      }
-    } catch (error) {
-      console.error("Error updating account settings:", error);
-    }
-  };
-
   const openStories = (index = 0) => {
     setActiveStoryIndex(index);
     setShowStoryViewer(true);
   };
 
   const reactToStory = async (emoji) => {
+    if (!currentUser) return; // Must be logged in to react
+    
     try {
       const story = stories[activeStoryIndex];
       await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/stories/${story.id}/react`, {
@@ -284,7 +150,7 @@ const isBanned = profile?.banned;
         body: JSON.stringify({ emoji }),
       });
       
-      // Update stories to reflect the reaction
+      // Optimistic UI update
       const updatedStories = [...stories];
       const storyIndex = updatedStories.findIndex(s => s.id === story.id);
       
@@ -317,39 +183,25 @@ const isBanned = profile?.banned;
   };
 
   if (isBanned) {
-  return (
-    <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center text-center px-4">
-      <Shield className="w-16 h-16 text-red-500 mb-4" />
-      
-      <h1 className="text-2xl font-bold">Account Banned</h1>
-      
-      <p className="text-gray-400 mt-2 max-w-md">
-        This account has been banned for violating our guidelines.
-      </p>
-
-      {/* Optional: show profile pic but NO username */}
-      <div className="mt-6">
-        <img
-          src={profile.profilePicture || "/default-avatar.png"}
-          alt="Profile"
-          className="w-20 h-20 rounded-full mx-auto opacity-50"
-        />
+    return (
+      <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center text-center px-4">
+        <h1 className="text-2xl font-bold mb-2">User Not Found</h1>
+        <p className="text-gray-400">This user is not available due to a community guidelines violation.</p>
       </div>
-    </div>
-  );
-}
+    );
+  }
 
   if (isBlocked) {
-  return (
-    <div className="flex flex-col items-center justify-center h-screen bg-black text-white">
-      <User className="w-16 h-16 mb-4 text-gray-500" />
-      <h1 className="text-2xl font-bold">Account not found</h1>
-      <p className="text-gray-400 mt-2">
-        This account is not available.
-      </p>
-    </div>
-  );
-}
+    return (
+      <div className="flex flex-col items-center justify-center h-screen bg-black text-white">
+        <User className="w-16 h-16 mb-4 text-gray-500" />
+        <h1 className="text-2xl font-bold">User not found</h1>
+        <p className="text-gray-400 mt-2">
+          You can't view this profile due to privacy restrictions.
+        </p>
+      </div>
+    );
+  }
 
   if (!profile) return (
     <div className="flex justify-center items-center h-screen bg-black">
@@ -366,30 +218,14 @@ const isBanned = profile?.banned;
     return new Date(b.createdAt) - new Date(a.createdAt);
   });
 
-  const togglePin = async (id) => {
-    await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/reposts/${id}/pin`, { method: "POST" });
-    setReposts(p => p.map(r => (r.id === id ? { ...r, pinned: !r.pinned } : r)));
-  };
-
-  const removeRepost = async (id) => {
-    await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/reposts/${id}`, { method: "DELETE" });
-    setReposts(p => p.filter(r => r.id !== id));
-  };
-
   const getContentForTab = () => {
     switch (activeTab) {
-      case "videos":
-        return videos;
-      case "shorts":
-        return shorts;
-      case "music":
-        return music;
-      case "reposts":
-        return sortedReposts;
-      case "likes":
-        return likes;
-      default:
-        return [];
+      case "videos": return videos;
+      case "shorts": return shorts;
+      case "music": return music;
+      case "reposts": return sortedReposts;
+      case "likes": return likes;
+      default: return [];
     }
   };
 
@@ -398,20 +234,20 @@ const isBanned = profile?.banned;
     const originalVideo = isRepost ? item.originalVideo : item;
     
     return (
-      <div key={item.id} className="relative group">
+      <div key={item.id} className="relative group break-inside-avoid mb-4">
         <div 
-          className="aspect-video bg-gray-800 rounded-lg overflow-hidden cursor-pointer"
+          className="bg-gray-800 rounded-lg overflow-hidden cursor-pointer relative"
           onClick={() => navigate(originalVideo.type === "short" ? `/shorts/${originalVideo.id}` : `/watch/${originalVideo.id}`)}
         >
           <img 
             src={originalVideo.thumbnail} 
             alt={originalVideo.title}
-            className="w-full h-full object-cover"
+            className="w-full h-auto object-cover"
           />
           
           {/* Overlay with play button */}
           <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-40 transition-all flex items-center justify-center">
-            <Play className="w-12 h-12 text-white opacity-0 group-hover:opacity-100 transition-all" />
+            <Play className="w-12 h-12 text-white opacity-0 group-hover:opacity-100 transition-all drop-shadow-lg" />
           </div>
           
           {/* Duration badge */}
@@ -436,207 +272,76 @@ const isBanned = profile?.banned;
         
         {/* Pin badge */}
         {isRepost && item.pinned && (
-          <div className="absolute top-2 right-2 bg-yellow-500 text-black text-xs px-2 py-1 rounded">
+          <div className="absolute top-2 right-2 bg-yellow-500 text-black text-xs px-2 py-1 rounded font-bold">
             📌 Pinned
           </div>
         )}
         
         {/* Title */}
-        <div className="mt-2">
+        <div className="mt-2 px-1">
           <h3 className="text-sm font-medium truncate">{originalVideo.title}</h3>
           <p className="text-xs text-gray-400">
             {originalVideo.views > 1000 ? `${(originalVideo.views / 1000).toFixed(1)}K` : originalVideo.views} views • 
             {new Date(originalVideo.createdAt).toLocaleDateString()}
           </p>
         </div>
-        
-        {/* Owner controls */}
-        {isOwner && isRepost && (
-          <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-60 transition-all flex items-center justify-center opacity-0 group-hover:opacity-100">
-            <div className="flex gap-2">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  togglePin(item.id);
-                }}
-                className="bg-white text-black px-3 py-1 rounded text-sm"
-              >
-                {item.pinned ? "Unpin" : "Pin"}
-              </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  removeRepost(item.id);
-                }}
-                className="bg-red-600 text-white px-3 py-1 rounded text-sm"
-              >
-                Remove
-              </button>
-            </div>
-          </div>
-        )}
       </div>
     );
   };
 
   return (
-    <div className="min-h-screen bg-black text-white">
-      {/* Sidebar */}
-      <div className={`fixed top-0 right-0 h-full w-80 bg-gray-900 z-40 transform transition-transform duration-300 ${sidebarOpen ? "translate-x-0" : "translate-x-full"}`}>
-        <div className="p-6 border-b border-gray-800 flex justify-between items-center">
-          <h2 className="text-xl font-bold">Settings</h2>
-          <button onClick={() => setSidebarOpen(false)}>
-            <X className="w-6 h-6" />
-          </button>
-        </div>
-        
-        <div className="p-6">
-          {/* Profile Settings */}
-          <div className="mb-6">
-            <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <User className="w-5 h-5" />
-              Profile Settings
-            </h3>
-            <button
-              onClick={() => setShowEditProfile(true)}
-              className="w-full bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded flex items-center justify-center gap-2"
-            >
-              <Edit className="w-4 h-4" />
-              Edit Profile
-            </button>
-          </div>
-          
-          {/* Account Settings */}
-          <div className="mb-6">
-            <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <Settings className="w-5 h-5" />
-              Account Settings
-            </h3>
-            <button
-              onClick={() => setShowAccountSettings(true)}
-              className="w-full bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded flex items-center justify-center gap-2"
-            >
-              <Lock className="w-4 h-4" />
-              Account & Security
-            </button>
-          </div>
-          
-          {/* Creator Dashboard */}
-          {isOwner && (
-            <div className="mb-6">
-              <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                <BarChart3 className="w-5 h-5" />
-                Creator Tools
-              </h3>
-              {profile.isContentCreator || profile.isMusician ? (
-                <Link
-                  to="/dashboard"
-                  className="w-full bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded flex items-center justify-center gap-2 block text-center"
-                >
-                  <TrendingUp className="w-4 h-4" />
-                  Creator Dashboard
-                </Link>
-              ) : (
-                <Link
-                  to="/verify"
-                  className="w-full bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded flex items-center justify-center gap-2 block text-center"
-                >
-                  <Award className="w-4 h-4" />
-                  Get Verified
-                </Link>
-              )}
-            </div>
-          )}
-          
-          {/* Logout */}
-          <div>
-            <button
-              onClick={logout}
-              className="w-full bg-red-600 hover:bg-red-700 px-4 py-2 rounded flex items-center justify-center gap-2"
-            >
-              <LogOut className="w-4 h-4" />
-              Logout
-            </button>
-          </div>
-        </div>
-      </div>
-      
-      {/* Sidebar Overlay */}
-      {sidebarOpen && (
-        <div 
-          className="fixed inset-0 bg-black bg-opacity-50 z-30"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
-      
-      {/* Header */}
-      <header className="sticky top-0 z-20 bg-gray-900 bg-opacity-90 backdrop-blur-md border-b border-gray-800">
+    <div className="min-h-screen bg-black text-white pb-20">
+      {/* Sticky Header */}
+      <header className="sticky top-0 z-20 bg-black/80 backdrop-blur-md border-b border-gray-800">
         <div className="container mx-auto px-4 py-3 flex justify-between items-center">
           <div className="flex items-center gap-4">
-            <Link to="/" className="text-blue-400 font-bold text-xl">MintZa</Link>
+            <button onClick={() => navigate(-1)} className="p-2 hover:bg-gray-800 rounded-full md:hidden">
+              <ChevronLeft className="w-6 h-6" />
+            </button>
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-lg">{profile.displayName}</span>
+              {profile.verified && <Verified className="w-5 h-5 text-blue-400" />}
+            </div>
+            {profile.followersCount && (
+                <span className="text-sm text-gray-400 hidden sm:block">
+                    {profile.followersCount} followers
+                </span>
+            )}
           </div>
           
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
             <button className="p-2 hover:bg-gray-800 rounded-full">
               <Search className="w-5 h-5" />
             </button>
             <button className="p-2 hover:bg-gray-800 rounded-full">
               <Bell className="w-5 h-5" />
             </button>
-            {isOwner && (
-              <button 
-                onClick={() => setSidebarOpen(true)}
-                className="p-2 hover:bg-gray-800 rounded-full"
-              >
-                <Settings className="w-5 h-5" />
-              </button>
-            )}
-            <div className="w-8 h-8 rounded-full bg-gray-700 overflow-hidden">
-              <img 
-                src={currentUser?.profilePicture || "/default-avatar.png"} 
-                alt={currentUser?.displayName}
-                className="w-full h-full object-cover"
-              />
-            </div>
+            <button className="p-2 hover:bg-gray-800 rounded-full">
+              <MoreVertical className="w-5 h-5" />
+            </button>
           </div>
         </div>
       </header>
       
       {/* Cover Photo */}
-      <div className="relative h-48 md:h-64 bg-gray-800">
+      <div className="h-48 md:h-64 bg-gray-800 w-full">
         <img
           src={profile.coverPhoto || "/default-cover.jpg"}
           alt="Cover"
           className="w-full h-full object-cover"
         />
-        
-        {isOwner && (
-          <button
-            onClick={() => coverPhotoRef.current?.click()}
-            className="absolute bottom-4 right-4 bg-black bg-opacity-50 hover:bg-opacity-70 text-white p-2 rounded-full"
-          >
-            <Camera className="w-5 h-5" />
-          </button>
-        )}
-        
-        <input
-          ref={coverPhotoRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => e.target.files[0] && uploadCoverPhoto(e.target.files[0])}
-        />
       </div>
       
-      {/* Profile Info */}
+      {/* Profile Info Container */}
       <div className="container mx-auto px-4 py-6">
         <div className="flex flex-col md:flex-row gap-6">
           {/* Profile Picture and Basic Info */}
-          <div className="flex flex-col items-center md:items-start">
+          <div className="flex flex-col items-center md:items-start flex-shrink-0">
             <div className="relative -mt-16 mb-4">
+              {/* Story Ring Wrapper */}
               <div
                 onClick={() => stories.length > 0 && openStories()}
-                className={`w-32 h-32 rounded-full p-1 cursor-pointer ${
+                className={`w-32 h-32 rounded-full p-1 cursor-pointer relative ${
                   stories.length > 0 ? "bg-gradient-to-tr from-pink-500 via-purple-500 to-yellow-500" : ""
                 }`}
               >
@@ -646,48 +351,31 @@ const isBanned = profile?.banned;
                   className="w-full h-full rounded-full border-4 border-black object-cover"
                 />
               </div>
-              
-              {isOwner && (
-                <button
-                  onClick={() => profilePicRef.current?.click()}
-                  className="absolute bottom-0 right-0 bg-blue-600 hover:bg-blue-700 text-white p-2 rounded-full"
-                >
-                  <Camera className="w-4 h-4" />
-                </button>
-              )}
-              
-              <input
-                ref={profilePicRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => e.target.files[0] && uploadProfilePic(e.target.files[0])}
-              />
             </div>
             
-            <div className="text-center md:text-left">
-              <div className="flex items-center gap-2 justify-center md:justify-start">
-                <h1 className="text-2xl font-bold">{profile.displayName}</h1>
-                {profile.verified && <Verified className="w-5 h-5 text-blue-400" />}
-                {profile.isContentCreator && (
-                  <span className="bg-purple-600 text-xs px-2 py-1 rounded-full">Creator</span>
-                )}
-                {profile.isMusician && (
-                  <span className="bg-green-600 text-xs px-2 py-1 rounded-full">Musician</span>
-                )}
-              </div>
+            <div className="text-center md:text-left w-full">
+              <h1 className="text-2xl font-bold flex flex-col sm:flex-row items-center gap-2 justify-center md:justify-start">
+                {profile.displayName}
+                <div className="flex gap-1">
+                  {profile.verified && <Verified className="w-5 h-5 text-blue-400" />}
+                  {profile.isContentCreator && (
+                    <span className="bg-purple-600 text-xs px-2 py-0.5 rounded-full font-bold">Creator</span>
+                  )}
+                  {profile.isMusician && (
+                    <span className="bg-green-600 text-xs px-2 py-0.5 rounded-full font-bold">Musician</span>
+                  )}
+                </div>
+              </h1>
               
-              {!isBanned && (
-  <p className="text-gray-400">@{profile.username}</p>
-)}
+              <p className="text-gray-400 text-sm mb-2">@{profile.username}</p>
               
               {profile.bio && (
-                <p className="mt-2 max-w-md">{profile.bio}</p>
+                <p className="text-sm text-gray-200 max-w-lg whitespace-pre-wrap mb-3">{profile.bio}</p>
               )}
               
-              <div className="flex items-center gap-4 mt-2 text-sm text-gray-400 justify-center md:justify-start">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-400 justify-center md:justify-start mb-4">
                 {profile.location && (
-                  <span className="flex items-center gap-1">
+                  <span className="flex items-center gap-1 hover:text-white transition">
                     <MapPin className="w-4 h-4" />
                     {profile.location}
                   </span>
@@ -697,64 +385,63 @@ const isBanned = profile?.banned;
                     href={profile.website.startsWith('http') ? profile.website : `https://${profile.website}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-1 text-blue-400 hover:underline"
+                    className="flex items-center gap-1 text-blue-400 hover:underline transition"
                   >
                     <LinkIcon className="w-4 h-4" />
                     {profile.website.replace(/^https?:\/\//, '')}
                   </a>
                 )}
               </div>
-              
-              <div className="flex items-center gap-4 mt-4 text-sm justify-center md:justify-start">
-                <button
-  onClick={() => navigate(`/${profile.username}/followers`)}
-  className="flex items-center gap-1 hover:underline"
->
-  <span className="font-semibold">{profile.followersCount}</span>
-  <span className="text-gray-400">Followers</span>
-</button>
+
+              {/* Follower Counts */}
+              <div className="flex gap-6 mb-6 justify-center md:justify-start">
+                 <button className="flex items-center gap-1 hover:text-white text-gray-400 transition text-sm">
+                  <span className="text-white font-bold text-lg">{profile.followingCount || 0}</span>
+                  <span>Following</span>
+                </button>
+                <button 
+                    onClick={() => navigate(`/${profile.username}/followers`)}
+                    className="flex items-center gap-1 hover:text-white text-gray-400 transition text-sm"
+                >
+                  <span className="text-white font-bold text-lg">{profile.followersCount || 0}</span>
+                  <span>Followers</span>
+                </button>
               </div>
               
-              <div className="flex gap-2 mt-4 justify-center md:justify-start">
+              {/* Action Buttons */}
+              <div className="flex gap-2 justify-center md:justify-start w-full max-w-md">
                 {isOwner ? (
-                  <>
-                    <button
-                      onClick={() => setShowEditProfile(true)}
-                      className="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded flex items-center gap-2"
-                    >
-                      <Edit className="w-4 h-4" />
-                      Edit Profile
-                    </button>
-                    <button
-                      onClick={copyProfileLink}
-                      className="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded flex items-center gap-2"
-                    >
-                      <Copy className="w-4 h-4" />
-                      Share
-                    </button>
-                  </>
+                  <button
+                    onClick={() => navigate("/settings/edit-profile")}
+                    className="flex-1 bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded-lg font-semibold transition text-sm border border-gray-700"
+                  >
+                    Edit Profile
+                  </button>
                 ) : (
                   <>
                     {profile.isFollowing ? (
                       <button
                         onClick={handleUnfollow}
-                        className="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded flex items-center gap-2"
+                        className="flex-1 bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded-lg font-semibold transition text-sm border border-gray-700"
                       >
-                        <UserMinus className="w-4 h-4" />
                         Following
                       </button>
                     ) : (
                       <button
                         onClick={handleFollow}
-                        className="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded flex items-center gap-2"
+                        className="flex-1 bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg font-semibold transition text-sm"
                       >
-                        <UserPlus className="w-4 h-4" />
                         Follow
                       </button>
                     )}
-                    <button className="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded flex items-center gap-2">
-                      <MessageSquare className="w-4 h-4" />
-                      Message
+                    <button className="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded-lg transition text-sm border border-gray-700" title="Message">
+                      <MessageSquare className="w-5 h-5" />
+                    </button>
+                    <button 
+                        onClick={copyProfileLink}
+                        className="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded-lg transition text-sm border border-gray-700" title="Share Profile"
+                    >
+                        <Share className="w-5 h-5" />
                     </button>
                   </>
                 )}
@@ -762,47 +449,54 @@ const isBanned = profile?.banned;
             </div>
           </div>
           
-          {/* Stats */}
-          <div className="flex-1 grid grid-cols-3 gap-4 mt-6 md:mt-0">
-            <div className="bg-gray-800 rounded-lg p-4 text-center">
-              <div className="text-2xl font-bold">{videos.length}</div>
-              <div className="text-gray-400 text-sm">Videos</div>
-            </div>
-            <div className="bg-gray-800 rounded-lg p-4 text-center">
-              <div className="text-2xl font-bold">{shorts.length}</div>
-              <div className="text-gray-400 text-sm">Shorts</div>
-            </div>
-            <div className="bg-gray-800 rounded-lg p-4 text-center">
-              <div className="text-2xl font-bold">{music.length}</div>
-              <div className="text-gray-400 text-sm">Music</div>
+          {/* Stats Grid (Vertical layout for mobile cleaner) */}
+          <div className="flex-1 w-full">
+            <div className="grid grid-cols-3 gap-3 mb-6">
+              <div className="bg-gray-900 border border-gray-800 rounded-xl p-3 text-center hover:border-gray-700 transition">
+                <div className="text-xl font-bold text-white">{videos.length}</div>
+                <div className="text-gray-400 text-xs uppercase tracking-wider font-bold">Videos</div>
+              </div>
+              <div className="bg-gray-900 border border-gray-800 rounded-xl p-3 text-center hover:border-gray-700 transition">
+                <div className="text-xl font-bold text-white">{shorts.length}</div>
+                <div className="text-gray-400 text-xs uppercase tracking-wider font-bold">Shorts</div>
+              </div>
+              <div className="bg-gray-900 border border-gray-800 rounded-xl p-3 text-center hover:border-gray-700 transition">
+                <div className="text-xl font-bold text-white">{music.length}</div>
+                <div className="text-gray-400 text-xs uppercase tracking-wider font-bold">Music</div>
+              </div>
             </div>
           </div>
         </div>
         
-        {/* Stories */}
+        {/* Stories Tray */}
         {stories.length > 0 && (
-          <div className="mt-8">
-            <h2 className="text-xl font-bold mb-4">Stories</h2>
-            <div className="flex gap-4 overflow-x-auto pb-2">
+          <div className="mt-8 border-t border-gray-800 pt-6">
+            <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
+                <span>Stories</span>
+                <span className="bg-gray-800 text-xs px-2 py-0.5 rounded-full text-gray-400">{stories.length}</span>
+            </h2>
+            <div className="flex gap-6 overflow-x-auto pb-4 no-scrollbar">
               {stories.map((story, index) => (
                 <div
                   key={story.id}
                   onClick={() => openStories(index)}
-                  className="flex-shrink-0 cursor-pointer"
+                  className="flex flex-col items-center gap-2 cursor-pointer flex-shrink-0 group"
                 >
-                  <div className={`w-20 h-20 rounded-full p-0.5 ${
+                  <div className={`w-20 h-20 rounded-full p-[2px] transition-transform transform group-hover:scale-105 ${
                     index === activeStoryIndex 
                       ? "bg-gradient-to-tr from-pink-500 via-purple-500 to-yellow-500" 
                       : "bg-gray-700"
                   }`}>
-                    <img
-                      src={story.thumbnail || story.media}
-                      alt="Story"
-                      className="w-full h-full rounded-full border-2 border-black object-cover"
-                    />
+                    <div className="w-full h-full rounded-full border-2 border-black overflow-hidden">
+                        <img
+                        src={story.thumbnail || story.media}
+                        alt="Story"
+                        className="w-full h-full object-cover"
+                        />
+                    </div>
                   </div>
-                  <p className="text-xs text-center mt-1 truncate w-20">
-                    {new Date(story.createdAt).toLocaleDateString()}
+                  <p className="text-xs text-center text-gray-300 w-20 truncate">
+                    {new Date(story.createdAt).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}
                   </p>
                 </div>
               ))}
@@ -812,23 +506,25 @@ const isBanned = profile?.banned;
         
         {/* Highlights */}
         {highlights.length > 0 && (
-          <div className="mt-8">
-            <h2 className="text-xl font-bold mb-4">Highlights</h2>
-            <div className="flex gap-4 overflow-x-auto pb-2">
+          <div className="mt-8 border-t border-gray-800 pt-6">
+            <h2 className="text-lg font-bold mb-4">Highlights</h2>
+            <div className="flex gap-6 overflow-x-auto pb-4 no-scrollbar">
               {highlights.map((highlight) => (
                 <div
                   key={highlight.id}
-                  onClick={() => openStories(0)}
-                  className="flex-shrink-0 cursor-pointer"
+                  onClick={() => openStories(0)} // Assuming highlight opens a specific story set
+                  className="flex flex-col items-center gap-2 cursor-pointer flex-shrink-0 group"
                 >
-                  <div className="w-20 h-20 rounded-full p-0.5 bg-gradient-to-tr from-pink-500 via-purple-500 to-yellow-500">
-                    <img
-                      src={highlight.cover}
-                      alt={highlight.title}
-                      className="w-full h-full rounded-full border-2 border-black object-cover"
-                    />
+                  <div className="w-20 h-20 rounded-full p-[2px] bg-gradient-to-tr from-pink-500 via-purple-500 to-yellow-500 transition-transform transform group-hover:scale-105">
+                    <div className="w-full h-full rounded-full border-2 border-black overflow-hidden">
+                        <img
+                        src={highlight.cover}
+                        alt={highlight.title}
+                        className="w-full h-full object-cover"
+                        />
+                    </div>
                   </div>
-                  <p className="text-xs text-center mt-1 truncate w-20">
+                  <p className="text-xs text-center text-gray-300 w-20 truncate">
                     {highlight.title}
                   </p>
                 </div>
@@ -838,26 +534,26 @@ const isBanned = profile?.banned;
         )}
         
         {/* Tabs */}
-        <div className="mt-8 border-b border-gray-800">
-          <div className="flex gap-8 overflow-x-auto">
+        <div className="mt-8 border-b border-gray-800 sticky top-16 bg-black z-10">
+          <div className="flex gap-8 overflow-x-auto no-scrollbar">
             {[
               { id: "videos", label: "Videos", icon: Grid },
               { id: "shorts", label: "Shorts", icon: Play },
               { id: "music", label: "Music", icon: Music },
-              { id: "reposts", label: "Reposts", icon: Repeat },
-              { id: "likes", label: "Likes", icon: Heart }
+              { id: "reposts", label: "Reposted", icon: Repeat },
+              { id: "likes", label: "Liked", icon: Heart }
             ].map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 pb-3 border-b-2 transition-colors ${
+                className={`flex items-center gap-2 pb-4 px-1 border-b-2 transition-colors whitespace-nowrap ${
                   activeTab === tab.id 
                     ? "border-white text-white" 
-                    : "border-transparent text-gray-400 hover:text-white"
+                    : "border-transparent text-gray-500 hover:text-gray-300"
                 }`}
               >
-                <tab.icon className="w-4 h-4" />
-                {tab.label}
+                <tab.icon className="w-5 h-5" />
+                <span className="font-semibold">{tab.label}</span>
               </button>
             ))}
           </div>
@@ -867,35 +563,33 @@ const isBanned = profile?.banned;
         <div className="mt-6">
           {canViewPrivate ? (
             getContentForTab().length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              <div className="columns-2 sm:columns-3 lg:columns-4 xl:columns-5 gap-4 space-y-4">
                 {getContentForTab().map((item, index) => renderContentItem(item, index))}
               </div>
             ) : (
-              <div className="text-center py-12 text-gray-400">
-                <div className="flex justify-center mb-4">
-                  {activeTab === "videos" && <Grid className="w-12 h-12" />}
-                  {activeTab === "shorts" && <Play className="w-12 h-12" />}
-                  {activeTab === "music" && <Music className="w-12 h-12" />}
-                  {activeTab === "reposts" && <Repeat className="w-12 h-12" />}
-                  {activeTab === "likes" && <Heart className="w-12 h-12" />}
+              <div className="text-center py-20 text-gray-500 flex flex-col items-center">
+                <div className="bg-gray-900 p-4 rounded-full mb-4">
+                    {activeTab === "videos" && <Grid className="w-8 h-8 text-gray-600" />}
+                    {activeTab === "shorts" && <Play className="w-8 h-8 text-gray-600" />}
+                    {activeTab === "music" && <Music className="w-8 h-8 text-gray-600" />}
+                    {activeTab === "reposts" && <Repeat className="w-8 h-8 text-gray-600" />}
+                    {activeTab === "likes" && <Heart className="w-8 h-8 text-gray-600" />}
                 </div>
-                <p className="text-lg">No {activeTab} yet</p>
-                {isOwner && (
-                  <p className="mt-2">
-                    {activeTab === "videos" && "Upload your first video to get started"}
-                    {activeTab === "shorts" && "Create your first short to get started"}
-                    {activeTab === "music" && "Upload your first music to get started"}
-                    {activeTab === "reposts" && "Repost content you like"}
-                    {activeTab === "likes" && "Like content to see it here"}
-                  </p>
+                <p className="text-lg font-medium text-gray-300">No {activeTab} yet</p>
+                {isOwner ? (
+                    <p className="mt-2 text-sm">Upload content to see it here</p>
+                ) : (
+                    <p className="mt-2 text-sm">Be the first to like their content!</p>
                 )}
               </div>
             )
           ) : (
-            <div className="text-center py-12 text-gray-400">
-              <Lock className="w-12 h-12 mx-auto mb-4" />
-              <p className="text-lg">This account's content is private</p>
-              <p className="mt-2">Only content creators and musicians can view</p>
+            <div className="text-center py-20 text-gray-400 flex flex-col items-center">
+              <div className="bg-gray-900 p-4 rounded-full mb-4">
+                 <Lock className="w-8 h-8 text-gray-600" />
+              </div>
+              <p className="text-lg font-medium">This account is private</p>
+              <p className="mt-2 text-sm">Follow this account to see their videos and music.</p>
             </div>
           )}
         </div>
@@ -905,60 +599,55 @@ const isBanned = profile?.banned;
       {showStoryViewer && stories[activeStoryIndex] && (
         <div className="fixed inset-0 bg-black z-50 flex flex-col">
           {/* Progress Bar */}
-          <div className="flex gap-1 p-4">
+          <div className="flex gap-1 p-4 absolute top-0 left-0 right-0 z-20">
             {stories.map((_, index) => (
               <div
                 key={index}
-                className={`h-1 flex-1 rounded-full ${
-                  index < activeStoryIndex 
-                    ? "bg-white" 
-                    : index === activeStoryIndex 
-                      ? "bg-white animate-pulse" 
-                      : "bg-gray-600"
+                className={`h-1 flex-1 rounded-full overflow-hidden bg-gray-700 ${
+                  index === activeStoryIndex ? "bg-white" : ""
                 }`}
-              />
+              >
+                {index === activeStoryIndex && (
+                    <div className="h-full bg-white animate-[width_5s_linear_forwards]" style={{width: '100%'}}></div>
+                )}
+              </div>
             ))}
           </div>
           
           {/* Story Content */}
-          <div className="flex-1 relative">
+          <div className="flex-1 relative flex items-center justify-center bg-black">
             <img
               src={stories[activeStoryIndex].mediaUrl || stories[activeStoryIndex].media}
               alt="Story"
-              className="w-full h-full object-contain"
+              className="max-h-full max-w-full object-contain"
             />
             
-            {/* User Info */}
-            <div className="absolute top-4 left-4 flex items-center gap-2">
+            {/* User Info Overlay */}
+            <div className="absolute top-12 left-4 flex items-center gap-3 z-20">
               <img
                 src={profile.profilePicture}
                 alt={profile.displayName}
                 className="w-10 h-10 rounded-full border-2 border-white object-cover"
               />
               <div>
-                <p className="font-semibold">{profile.displayName}</p>
-                <p className="text-xs text-gray-300">
-                  {new Date(stories[activeStoryIndex].createdAt).toLocaleString()}
+                <p className="font-semibold text-sm text-shadow">{profile.displayName}</p>
+                <p className="text-xs text-gray-200 text-shadow">
+                  {new Date(stories[activeStoryIndex].createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
                 </p>
               </div>
             </div>
             
-            {/* Navigation */}
+            {/* Navigation Areas */}
             <button
               onClick={prevStory}
-              className="absolute left-4 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-50 hover:bg-opacity-70 text-white p-2 rounded-full"
+              className="absolute left-0 top-0 bottom-0 w-1/3 z-10"
               disabled={activeStoryIndex === 0}
-            >
-              <ChevronLeft className="w-6 h-6" />
-            </button>
-            
+            />
             <button
               onClick={nextStory}
-              className="absolute right-4 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-50 hover:bg-opacity-70 text-white p-2 rounded-full"
+              className="absolute right-0 top-0 bottom-0 w-1/3 z-10"
               disabled={activeStoryIndex === stories.length - 1}
-            >
-              <ChevronRight className="w-6 h-6" />
-            </button>
+            />
             
             {/* Close Button */}
             <button
@@ -966,19 +655,19 @@ const isBanned = profile?.banned;
                 setShowStoryViewer(false);
                 setActiveStoryIndex(null);
               }}
-              className="absolute top-4 right-4 bg-black bg-opacity-50 hover:bg-opacity-70 text-white p-2 rounded-full"
+              className="absolute top-4 right-4 z-20 p-2 bg-black/20 rounded-full hover:bg-black/50 transition"
             >
-              <X className="w-6 h-6" />
+              <X className="w-6 h-6 text-white" />
             </button>
           </div>
           
-          {/* Reactions */}
-          <div className="p-4 flex justify-around text-2xl">
+          {/* Reactions Bar */}
+          <div className="p-6 pb-8 flex justify-around items-center bg-gradient-to-t from-black/80 to-transparent z-20">
             {STORY_REACTIONS.map((emoji) => (
               <button
                 key={emoji}
                 onClick={() => reactToStory(emoji)}
-                className="transform transition-transform hover:scale-125"
+                className="text-3xl transform transition-transform hover:scale-125 active:scale-95 drop-shadow-lg"
               >
                 {emoji}
               </button>
@@ -987,229 +676,11 @@ const isBanned = profile?.banned;
         </div>
       )}
       
-      {/* Edit Profile Modal */}
-      {showEditProfile && (
-        <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-900 rounded-lg w-full max-w-md p-6">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">Edit Profile</h2>
-              <button onClick={() => setShowEditProfile(false)}>
-                <X className="w-6 h-6" />
-              </button>
-            </div>
-            
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">Name</label>
-                <input
-                  type="text"
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500"
-                />
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium mb-1">Bio</label>
-                <textarea
-                  value={editBio}
-                  onChange={(e) => setEditBio(e.target.value)}
-                  rows={3}
-                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500 resize-none"
-                />
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium mb-1">Location</label>
-                <input
-                  type="text"
-                  value={editLocation}
-                  onChange={(e) => setEditLocation(e.target.value)}
-                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500"
-                />
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium mb-1">Website</label>
-                <input
-                  type="text"
-                  value={editWebsite}
-                  onChange={(e) => setEditWebsite(e.target.value)}
-                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500"
-                />
-              </div>
-            </div>
-            
-            <div className="flex gap-3 mt-6">
-              <button
-                onClick={() => setShowEditProfile(false)}
-                className="flex-1 bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={updateProfile}
-                className="flex-1 bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded flex items-center justify-center gap-2"
-              >
-                <Save className="w-4 h-4" />
-                Save
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      
-      {/* Account Settings Modal */}
-      {showAccountSettings && (
-        <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-900 rounded-lg w-full max-w-md max-h-[90vh] overflow-y-auto p-6">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">Account Settings</h2>
-              <button onClick={() => setShowAccountSettings(false)}>
-                <X className="w-6 h-6" />
-              </button>
-            </div>
-            
-            <div className="space-y-6">
-              {/* Email */}
-              <div>
-                <label className="block text-sm font-medium mb-1 flex items-center gap-2">
-                  <Mail className="w-4 h-4" />
-                  Email
-                </label>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500"
-                />
-              </div>
-              
-              {/* Phone */}
-              <div>
-                <label className="block text-sm font-medium mb-1 flex items-center gap-2">
-                  <Phone className="w-4 h-4" />
-                  Phone
-                </label>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500"
-                />
-              </div>
-              
-              {/* Password */}
-              <div>
-                <label className="block text-sm font-medium mb-1 flex items-center gap-2">
-                  <Lock className="w-4 h-4" />
-                  Change Password
-                </label>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Current password"
-                  className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500 mb-2"
-                />
-                <div className="relative">
-                  <input
-                    type={showNewPassword ? "text" : "password"}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="New password"
-                    className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500 mb-2 pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowNewPassword(!showNewPassword)}
-                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400"
-                  >
-                    {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-                <div className="relative">
-                  <input
-                    type={showConfirmPassword ? "text" : "password"}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Confirm new password"
-                    className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 focus:outline-none focus:border-blue-500 pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400"
-                  >
-                    {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-              
-              {/* 2FA */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Shield className="w-4 h-4" />
-                  <span className="text-sm font-medium">Two-Factor Authentication</span>
-                </div>
-                <button
-                  onClick={() => setTwoFactorEnabled(!twoFactorEnabled)}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                    twoFactorEnabled ? "bg-blue-600" : "bg-gray-700"
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                      twoFactorEnabled ? "translate-x-6" : "translate-x-1"
-                    }`}
-                  />
-                </button>
-              </div>
-              
-              {/* Private Account */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  {accountPrivate ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
-                  <span className="text-sm font-medium">Private Account</span>
-                </div>
-                <button
-                  onClick={() => setAccountPrivate(!accountPrivate)}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                    accountPrivate ? "bg-blue-600" : "bg-gray-700"
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                      accountPrivate ? "translate-x-6" : "translate-x-1"
-                    }`}
-                  />
-                </button>
-              </div>
-            </div>
-            
-            <div className="flex gap-3 mt-6">
-              <button
-                onClick={() => setShowAccountSettings(false)}
-                className="flex-1 bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={updateAccountSettings}
-                className="flex-1 bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded flex items-center justify-center gap-2"
-              >
-                <Save className="w-4 h-4" />
-                Save
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      
-      {/* COPY TOAST */}
+      {/* Toast Notification */}
       {copied && (
-        <div className="fixed bottom-16 left-1/2 -translate-x-1/2 bg-gray-800 px-4 py-2 rounded text-sm">
-          Profile link copied
+        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 bg-white text-black px-6 py-3 rounded-full shadow-2xl flex items-center gap-2 z-50 animate-bounce">
+          <Copy className="w-4 h-4" />
+          <span className="font-medium">Link copied to clipboard</span>
         </div>
       )}
     </div>
