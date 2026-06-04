@@ -36,7 +36,7 @@ const Messages = lazy(() => import("../pages/Messages"));
 const Livestreams = lazy(() => import("../pages/Livestreams"));
 
 // Lazy-loaded Components
-const Watch = lazy(() => import("../components/Watch"));
+
 const MessageRequest = lazy(() => import("../components/MessageRequest"));
 
 // Guards
