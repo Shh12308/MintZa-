@@ -98,7 +98,7 @@ function AppRoutes() {
       <Route path="/shop" element={<BrowsePage />} />
 
       {/* Components routes */}
-      <Route path="/watch" element={<Watch />} />
+      
       <Route path="/messagerequest" element={<MessageRequest />} />
 
       {/* fallback */}
