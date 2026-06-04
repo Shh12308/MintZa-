@@ -2,55 +2,18 @@ import React, { Suspense } from "react";
 import { BrowserRouter } from "react-router-dom";
 import "./styles/global.css";
 
-// Contexts
-import { ThemeProvider } from "./context/ThemeContext";
-import { NotificationProvider } from "./context/NotificationContext";
-import { SocketProvider } from "./context/SocketContext";
-import { AuthProvider } from "./context/AuthContext";
-import { UserProvider } from "./context/UserContext";
-import { PreferencesProvider } from "./context/PreferencesContext";
-import { PremiumProvider } from "./context/PremiumContext";
-import { PlayerProvider } from "./context/PlayerContext";
-import { MusicPlayerProvider } from "./context/MusicPlayerContext";
-import { WatchHistoryProvider } from "./context/WatchHistoryContext";
-import { CallOverlayProvider } from "./context/CallContext";
-import { InternetStatusProvider } from "./context/InternetStatusContext";
+import Providers from "./Providers";
 
-// Lazy Routes
 const AppRoutes = React.lazy(() => import("./routes/AppRoutes"));
 
 function App() {
   return (
     <BrowserRouter>
-      <ThemeProvider>
-        <NotificationProvider>
-          <SocketProvider>
-            <AuthProvider>
-              <UserProvider>
-                <PreferencesProvider>
-                  <PremiumProvider>
-                    <PlayerProvider>
-                      <MusicPlayerProvider>
-                        <WatchHistoryProvider>
-                          <CallOverlayProvider>
-                            <InternetStatusProvider>
-
-                              <Suspense fallback={<div>Loading...</div>}>
-                                <AppRoutes />
-                              </Suspense>
-
-                            </InternetStatusProvider>
-                          </CallOverlayProvider>
-                        </WatchHistoryProvider>
-                      </MusicPlayerProvider>
-                    </PlayerProvider>
-                  </PremiumProvider>
-                </PreferencesProvider>
-              </UserProvider>
-            </AuthProvider>
-          </SocketProvider>
-        </NotificationProvider>
-      </ThemeProvider>
+      <Providers>
+        <Suspense fallback={<div>Loading...</div>}>
+          <AppRoutes />
+        </Suspense>
+      </Providers>
     </BrowserRouter>
   );
 }
