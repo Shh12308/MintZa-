@@ -36,16 +36,11 @@ const Messages = lazy(() => import("../pages/Messages"));
 const Livestreams = lazy(() => import("../pages/Livestreams"));
 
 // Lazy-loaded Components
-
 const MessageRequest = lazy(() => import("../components/MessageRequest"));
-
-// Guards
-import AuthRoute from "../guards/AuthRoute";
 
 function AppRoutes() {
   return (
     <Routes>
-      {/* Public */}
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/verify" element={<Verification />} />
@@ -74,34 +69,15 @@ function AppRoutes() {
       <Route path="/viewprofile" element={<ViewProfilePage />} />
       <Route path="/settings" element={<SettingsAndPrivacy />} />
 
-      {/* Protected */}
-      <Route
-        path="/profile"
-        element={
-          <AuthRoute>
-            <ProfilePage />
-          </AuthRoute>
-        }
-      />
+      {/* No AuthRoute */}
+      <Route path="/profile" element={<ProfilePage />} />
+      <Route path="/messages" element={<Messages />} />
 
-      <Route
-        path="/messages"
-        element={
-          <AuthRoute>
-            <Messages />
-          </AuthRoute>
-        }
-      />
-
-      {/* Content */}
       <Route path="/music" element={<Music />} />
       <Route path="/shop" element={<BrowsePage />} />
 
-      {/* Components routes */}
-      
       <Route path="/messagerequest" element={<MessageRequest />} />
 
-      {/* fallback */}
       <Route path="*" element={<NotFound />} />
     </Routes>
   );
