@@ -1,6 +1,6 @@
 import { ThemeProvider } from "./context/ThemeContext";
 import { NotificationProvider } from "./context/NotificationContext";
-import { SocketProvider } from "./context/SocketContext";
+
 import { AuthProvider } from "./context/AuthContext";
 import { UserProvider } from "./context/UserContext";
 import { PreferencesProvider } from "./context/PreferencesContext";
@@ -15,7 +15,7 @@ export default function Providers({ children }) {
   return (
     <ThemeProvider>
       <NotificationProvider>
-        <SocketProvider>
+        
           <AuthProvider>
             <UserProvider>
               <PreferencesProvider>
@@ -35,7 +35,7 @@ export default function Providers({ children }) {
               </PreferencesProvider>
             </UserProvider>
           </AuthProvider>
-        </SocketProvider>
+        
       </NotificationProvider>
     </ThemeProvider>
   );
