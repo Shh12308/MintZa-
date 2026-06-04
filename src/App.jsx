@@ -1,5 +1,7 @@
 function App() {
-  return <div>App Works</div>;
+  return (
+    <BrowserRouter>
+      <div>App Works</div>
+    </BrowserRouter>
+  );
 }
-
-export default App;
