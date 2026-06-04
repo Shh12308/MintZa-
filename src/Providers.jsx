@@ -5,7 +5,7 @@ import { AuthProvider } from "./context/AuthContext";
 import { UserProvider } from "./context/UserContext";
 import { PreferencesProvider } from "./context/PreferencesContext";
 import { PremiumProvider } from "./context/PremiumContext";
-import { PlayerProvider } from "./context/PlayerContext";
+import { UnifiedVideoProvider } from "./context/UnifiedVideoContext";
 import { MusicPlayerProvider } from "./context/MusicPlayerContext";
 import { WatchHistoryProvider } from "./context/WatchHistoryContext";
 import { CallOverlayProvider } from "./context/CallContext";
@@ -20,7 +20,7 @@ export default function Providers({ children }) {
             <UserProvider>
               <PreferencesProvider>
                 <PremiumProvider>
-                  <PlayerProvider>
+                  <UnifiedVideoProvider>
                     <MusicPlayerProvider>
                       <WatchHistoryProvider>
                         <CallOverlayProvider>
@@ -30,7 +30,7 @@ export default function Providers({ children }) {
                         </CallOverlayProvider>
                       </WatchHistoryProvider>
                     </MusicPlayerProvider>
-                  </PlayerProvider>
+                  </UnifiedVideoProvider>
                 </PremiumProvider>
               </PreferencesProvider>
             </UserProvider>
