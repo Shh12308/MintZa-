@@ -4,8 +4,9 @@ import axios from "axios";
 
 /*
   AdminDashboard.jsx
-  - full-page layout with sidebar tabs
+  - Full-page layout with sidebar tabs
   - Integrated: AdminWarningPanel, CallRecordings, CallRecordingCard
+  - NEW: Content Management, Livestreams, Payouts, Notifications
   - Uses Tailwind classes for layout & styling
 */
 
@@ -94,7 +95,6 @@ function AdminWarningPanel({ onWarningSent }) {
     if (!userId || !reason) return alert("Fill user and reason");
     setLoading(true);
     try {
-      // Using axios with API_BASE for consistency
       await axios.post(`${API_BASE}/admin/warn`, { userId, reason, warningType }, {
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
       });
@@ -134,6 +134,7 @@ function AdminWarningPanel({ onWarningSent }) {
             <option value="livestream">Livestream</option>
             <option value="post">Post</option>
             <option value="comment">Comment</option>
+            <option value="video">Video</option>
           </select>
         </div>
       </div>
@@ -152,7 +153,7 @@ function AdminWarningPanel({ onWarningSent }) {
         onClick={sendWarning} 
         disabled={loading}
       >
-        {loading ? "Sending Warning..." : "Send Warning"}
+        {loading ? "Sending..." : "Send Warning"}
       </button>
     </div>
   );
@@ -176,7 +177,6 @@ function CallRecordingCard({ call }) {
            <img src={call.recording_thumbnail_url} alt="Thumbnail" className="w-full h-full object-cover opacity-80" />
            <div className="absolute inset-0 flex items-center justify-center">
               <div className="w-10 h-10 bg-white/20 backdrop-blur rounded-full flex items-center justify-center">
-                 {/* Play icon placeholder */}
                  <svg className="w-4 h-4 text-white fill-current ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
               </div>
            </div>
@@ -233,13 +233,15 @@ export default function AdminDashboard() {
   const [security, setSecurity] = useState({});
   const [files, setFiles] = useState([]);
   const [monitor, setMonitor] = useState({ online: [], typing: [] });
-  const [recordings, setRecordings] = useState([]); // New State for Recordings
+  const [recordings, setRecordings] = useState([]);
   
+  // NEW: Additional Data States
+  const [content, setContent] = useState([]); // For Videos, Music, Posts
+  const [livestreams, setLivestreams] = useState([]); // Active streams
+  const [payouts, setPayouts] = useState([]); // Financials
+
   const [loading, setLoading] = useState(false);
   const monitorSourceRef = useRef(null);
-
-  // Warning state (if needed externally, though Panel manages its own)
-  const [warningPanelOpen, setWarningPanelOpen] = useState(false);
   
   // Live feeds
   const [liveMessages, setLiveMessages] = useState([]);
@@ -273,7 +275,10 @@ export default function AdminDashboard() {
         if (tab === "settings") await loadSettings();
         if (tab === "security") await loadSecurity();
         if (tab === "files") await loadFiles();
-        if (tab === "recordings") await loadRecordings(); // Added Recordings Load
+        if (tab === "recordings") await loadRecordings();
+        if (tab === "content") await loadContent(); // NEW
+        if (tab === "livestreams") await loadLivestreams(); // NEW
+        if (tab === "payouts") await loadPayouts(); // NEW
         if (tab === "monitor") startMonitor();
       } catch (e) {
         console.error("Load tab data error", e);
@@ -295,7 +300,6 @@ export default function AdminDashboard() {
   async function loadRecordings() {
     setLoading(true);
     try {
-      // Using standardized API path
       const data = await apiGet("/api/admin/call-recordings");
       setRecordings(data.calls || []);
     } catch (e) { 
@@ -304,7 +308,6 @@ export default function AdminDashboard() {
     }
     setLoading(false);
   }
-  // ... (Keep other loaders as provided in original code) ...
   async function loadMessages() {
     setLoading(true);
     try { setMessages(await apiGet("/api/admin/messages?limit=100")); } 
@@ -348,6 +351,22 @@ export default function AdminDashboard() {
   async function loadFiles() {
     setLoading(true);
     try { setFiles(await apiGet("/api/admin/files")); } 
+    catch (e) { console.error(e); } finally { setLoading(false); }
+  }
+  // NEW Loaders
+  async function loadContent() {
+    setLoading(true);
+    try { setContent(await apiGet("/api/admin/content")); } 
+    catch (e) { console.error(e); } finally { setLoading(false); }
+  }
+  async function loadLivestreams() {
+    setLoading(true);
+    try { setLivestreams(await apiGet("/api/admin/livestreams")); } 
+    catch (e) { console.error(e); } finally { setLoading(false); }
+  }
+  async function loadPayouts() {
+    setLoading(true);
+    try { setPayouts(await apiGet("/api/admin/payouts")); } 
     catch (e) { console.error(e); } finally { setLoading(false); }
   }
 
@@ -429,35 +448,52 @@ export default function AdminDashboard() {
       alert("Deleted");
     } catch (e) { alert("Delete failed"); console.error(e); }
   }
-  async function removeCreatorLabel(userId, type) {
-    if (!window.confirm(`Remove ${type} label from this user?`)) return;
+  
+  // NEW ACTIONS
+  async function verifyUser(userId) {
     try {
-      await apiPost(`/api/admin/content-creators/${userId}/remove-label`, { type });
-      setContentCreators(prev => prev.map(c => c.id === userId ? { ...c, type: c.type === type ? "user" : c.type } : c));
-      alert(`${type} label removed`);
-    } catch (e) { alert("Failed to remove label"); console.error(e); }
+      await apiPost(`/api/admin/users/${userId}/verify`, {});
+      setUsers(prev => prev.map(u => u.id === userId ? { ...u, verified: true } : u));
+      alert("User Verified");
+    } catch (e) { alert("Failed"); console.error(e); }
   }
-  async function banCreator(userId, reason) {
-    if (!window.confirm("Ban this content creator?")) return;
+  async function shadowBanUser(userId) {
+    if (!window.confirm("Shadowban this user? Their content will be hidden from others.")) return;
     try {
-      await apiPost(`/api/admin/users/${userId}/ban`, { reason });
-      setContentCreators(prev => prev.filter(c => c.id !== userId));
-      alert("Content creator banned");
-    } catch (e) { alert("Ban failed"); console.error(e); }
+      await apiPost(`/api/admin/users/${userId}/shadowban`, {});
+      setUsers(prev => prev.map(u => u.id === userId ? { ...u, shadowbanned: true } : u));
+      alert("User Shadowbanned");
+    } catch (e) { alert("Failed"); console.error(e); }
   }
-  async function inviteAdmin(email, role = "moderator") {
+  async function deleteContent(contentId) {
+    if (!window.confirm("Delete this content?")) return;
     try {
-      await apiPost("/api/admin/admins/invite", { email, role });
-      alert("Invite sent");
-      loadAdmins();
-    } catch (e) { alert("Invite failed"); console.error(e); }
+      await apiDelete(`/api/admin/content/${contentId}`);
+      setContent(prev => prev.filter(c => c.id !== contentId));
+      alert("Content deleted");
+    } catch (e) { alert("Failed"); console.error(e); }
   }
-  async function revokeAdmin(adminId) {
-    if (!window.confirm("Revoke admin?")) return;
+  async function featureContent(contentId) {
     try {
-      await apiDelete(`/api/admin/admins/${adminId}`);
-      loadAdmins();
-    } catch (e) { alert("Revoke failed"); console.error(e); }
+      await apiPost(`/api/admin/content/${contentId}/feature`, {});
+      setContent(prev => prev.map(c => c.id === contentId ? { ...c, featured: true } : c));
+      alert("Content Featured");
+    } catch (e) { alert("Failed"); console.error(e); }
+  }
+  async function killStream(streamId) {
+    if (!window.confirm("Force stop this livestream?")) return;
+    try {
+      await apiPost(`/api/admin/livestreams/${streamId}/kill`, {});
+      setLivestreams(prev => prev.filter(s => s.id !== streamId));
+      alert("Stream Terminated");
+    } catch (e) { alert("Failed"); console.error(e); }
+  }
+  async function approvePayout(payoutId) {
+    try {
+      await apiPost(`/api/admin/payouts/${payoutId}/approve`, {});
+      setPayouts(prev => prev.map(p => p.id === payoutId ? { ...p, status: "completed" } : p));
+      alert("Payout Approved");
+    } catch (e) { alert("Failed"); console.error(e); }
   }
 
   // --- Monitor ---
@@ -483,7 +519,15 @@ export default function AdminDashboard() {
   }
 
   if (admin === null) {
-    
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-900 text-white">
+        <div className="text-center">
+          <div className="text-xl mb-4">Checking Admin Privileges...</div>
+          <div className="animate-spin w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full mx-auto"></div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex bg-gray-100">
@@ -497,12 +541,15 @@ export default function AdminDashboard() {
         <nav className="space-y-1 flex-1">
           {[
             ["users", "Users"],
+            ["content", "Content Media"], // NEW
+            ["livestreams", "Livestreams"], // NEW
             ["messages", "Messages"],
             ["reports", "Reports & Moderation"],
             ["analytics", "Analytics"],
             ["bans", "Bans & Analytics"],
-            ["recordings", "Call Recordings"], // NEW TAB
+            ["recordings", "Call Recordings"],
             ["creators", "Content Creators"],
+            ["payouts", "Payouts & Finance"], // NEW
             ["admins", "Admin & Roles"],
             ["settings", "System Settings"],
             ["security", "Security"],
@@ -529,23 +576,21 @@ export default function AdminDashboard() {
         <header className="flex items-center justify-between mb-6">
           <h1 className="text-2xl font-semibold text-gray-800">
             {tab === "users" && "Users"}
+            {tab === "content" && "Content Media Management"}
+            {tab === "livestreams" && "Livestreams"}
             {tab === "messages" && "Messages"}
             {tab === "reports" && "Reports & Moderation"}
             {tab === "analytics" && "Analytics"}
             {tab === "bans" && "Bans & Analytics"}
             {tab === "recordings" && "Call Recordings"}
             {tab === "creators" && "Content Creators"}
+            {tab === "payouts" && "Payouts & Finance"}
             {tab === "admins" && "Admin & Roles"}
             {tab === "settings" && "System Settings"}
             {tab === "security" && "Security"}
             {tab === "files" && "Files & Media"}
             {tab === "monitor" && "Real-Time Monitor"}
           </h1>
-
-          <div className="flex items-center gap-3">
-            <Pill color="bg-green-500">Admin</Pill>
-            <div className="text-sm text-gray-500">Live</div>
-          </div>
         </header>
 
         <section className="bg-white rounded p-4 shadow min-h-[400px]">
@@ -557,48 +602,48 @@ export default function AdminDashboard() {
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="text-lg font-semibold">User management</h2>
-                  <p className="text-sm text-gray-500">Search, ban, edit or remove users.</p>
+                  <p className="text-sm text-gray-500">Search, verify, ban, or manage user status.</p>
                 </div>
                 <button onClick={loadUsers} className="px-3 py-2 rounded bg-blue-600 text-white hover:bg-blue-700">Refresh</button>
               </div>
-              <div className="mb-2">
-                <input className="w-full p-2 border rounded" placeholder="Search by username or email..." onChange={(e)=>{
-                  const q = e.target.value.toLowerCase();
-                  if(!q) loadUsers();
-                  else setUsers(prev => prev.filter(u => (u.username||"").toLowerCase().includes(q) || (u.email||"").toLowerCase().includes(q)));
-                }} />
-              </div>
               <div className="overflow-auto max-h-[60vh]">
                 <table className="w-full text-sm">
-                  <thead className="text-left text-gray-600 bg-gray-50">
-                    <tr><th className="p-2">User</th><th className="p-2">Status</th><th className="p-2">Joined</th><th className="p-2">Actions</th></tr>
+                  <thead className="text-left text-gray-600 bg-gray-50 sticky top-0">
+                    <tr>
+                      <th className="p-2">User</th>
+                      <th className="p-2">Status</th>
+                      <th className="p-2">Role</th>
+                      <th className="p-2">Actions</th>
+                    </tr>
                   </thead>
                   <tbody>
                     {users.map(u => (
                       <tr key={u.id} className="border-t hover:bg-gray-50">
                         <td className="p-2">
-                          <div className="font-medium">{u.username}</div>
+                          <div className="font-medium flex items-center gap-1">
+                            {u.username}
+                            {u.verified && <span className="text-blue-500">✔</span>}
+                          </div>
                           <div className="text-xs text-gray-500">{u.email}</div>
                         </td>
                         <td className="p-2">
-                          {u.banned ? <Pill color="bg-red-500">Banned</Pill> : <Pill color="bg-green-500">Active</Pill>}
+                          {u.banned ? <Pill color="bg-red-500">Banned</Pill> : 
+                           u.shadowbanned ? <Pill color="bg-gray-800">Shadowban</Pill> : 
+                           <Pill color="bg-green-500">Active</Pill>}
                         </td>
-                        <td className="p-2">{new Date(u.createdAt || u.joinedAt || Date.now()).toLocaleDateString()}</td>
+                        <td className="p-2">{u.role || "User"}</td>
                         <td className="p-2">
-                          <div className="flex flex-col gap-1">
-                            {!u.banned && (
+                          <div className="flex flex-wrap gap-1">
+                            {!u.verified && <button onClick={() => verifyUser(u.id)} className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs">Verify</button>}
+                            {u.banned ? (
+                              <button onClick={() => unbanUser(u.id)} className="px-2 py-1 bg-green-500 text-white rounded text-xs">Unban</button>
+                            ) : (
                               <>
-                                <button onClick={() => suspendUser(u.id)} className="px-2 py-1 bg-orange-500 text-white rounded text-xs">Suspend 6mo</button>
-                                <button onClick={() => deviceBan(u.id)} className="px-2 py-1 bg-red-600 text-white rounded text-xs">Device Ban</button>
+                                <button onClick={() => banUser(u.id, "Violation")} className="px-2 py-1 bg-red-500 text-white rounded text-xs">Ban</button>
+                                <button onClick={() => shadowBanUser(u.id)} className="px-2 py-1 bg-gray-800 text-white rounded text-xs">Shadow</button>
                               </>
                             )}
-                            {u.banned && u.banType === "suspended" && (
-                              <button onClick={() => unsuspendUser(u.id)} className="px-2 py-1 bg-green-500 rounded text-xs">Unsuspend</button>
-                            )}
-                            {u.banned && u.banType !== "device" && (
-                              <button onClick={() => deviceBan(u.id)} className="px-2 py-1 bg-red-600 text-white rounded text-xs">Device Ban</button>
-                            )}
-                            <button onClick={() => deleteUser(u.id)} className="px-2 py-1 bg-gray-200 rounded text-xs">Delete</button>
+                            <button onClick={() => deleteUser(u.id)} className="px-2 py-1 bg-red-200 text-red-800 rounded text-xs">Delete</button>
                           </div>
                         </td>
                       </tr>
@@ -610,28 +655,97 @@ export default function AdminDashboard() {
             </>
           )}
 
+          {/* NEW: CONTENT TAB */}
+          {tab === "content" && (
+            <>
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-lg font-semibold">Manage Media Content (Videos, Music, Posts)</h2>
+                <button onClick={loadContent} className="px-3 py-2 rounded bg-blue-600 text-white">Refresh</button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {content.map(item => (
+                  <div key={item.id} className="border rounded-lg overflow-hidden bg-gray-50">
+                    {item.type === 'video' && <div className="w-full h-32 bg-gray-300 flex items-center justify-center text-gray-600">Video Thumbnail</div>}
+                    {item.type === 'music' && <div className="w-full h-32 bg-gradient-to-br from-purple-400 to-blue-500 flex items-center justify-center text-white font-bold">♪ Audio Track</div>}
+                    {item.type === 'post' && <div className="w-full h-32 bg-white p-2 text-xs text-gray-500 truncate">{item.caption}</div>}
+                    
+                    <div className="p-3">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <span className={`text-xs px-2 py-0.5 rounded ${item.type === 'video' ? 'bg-red-100 text-red-800' : item.type === 'music' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}`}>{item.type}</span>
+                          <h3 className="font-bold mt-1">{item.title || 'Untitled'}</h3>
+                          <p className="text-xs text-gray-500">by {item.author_name}</p>
+                        </div>
+                        <span className="text-xs text-gray-400">{item.views} views</span>
+                      </div>
+                      
+                      <div className="mt-3 flex gap-2">
+                        <button onClick={() => featureContent(item.id)} className="flex-1 py-1 bg-yellow-400 rounded text-xs font-medium">Feature</button>
+                        <button onClick={() => deleteContent(item.id)} className="flex-1 py-1 bg-red-500 text-white rounded text-xs">Delete</button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                {content.length === 0 && <div className="col-span-3 text-center p-8 text-gray-500">No content found</div>}
+              </div>
+            </>
+          )}
+
+          {/* NEW: LIVESTREAMS TAB */}
+          {tab === "livestreams" && (
+            <>
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-lg font-semibold">Active Livestreams</h2>
+                <button onClick={loadLivestreams} className="px-3 py-2 rounded bg-blue-600 text-white">Refresh</button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {livestreams.map(stream => (
+                  <div key={stream.id} className="border rounded-lg overflow-hidden relative bg-black">
+                    <div className="absolute top-2 left-2 flex items-center gap-2">
+                      <span className="bg-red-600 text-white text-xs px-2 py-1 rounded-full flex items-center gap-1">
+                        <span className="w-2 h-2 bg-white rounded-full animate-pulse"></span> LIVE
+                      </span>
+                      <span className="bg-black/50 text-white text-xs px-2 py-1 rounded-full">{stream.viewers} watching</span>
+                    </div>
+                    <div className="w-full h-48 bg-gray-900 flex items-center justify-center">
+                      {/* Placeholder for video stream snapshot */}
+                      <span className="text-gray-500 text-xs">Stream Preview</span>
+                    </div>
+                    <div className="p-3 bg-white flex justify-between items-center">
+                      <div>
+                        <h3 className="font-bold">{stream.title}</h3>
+                        <p className="text-xs text-gray-500">{stream.author_name}</p>
+                      </div>
+                      <button onClick={() => killStream(stream.id)} className="px-3 py-1 bg-red-600 text-white text-xs rounded">Kill Stream</button>
+                    </div>
+                  </div>
+                ))}
+                {livestreams.length === 0 && <div className="col-span-3 text-center p-8 text-gray-500">No active livestreams</div>}
+              </div>
+            </>
+          )}
+
           {/* MESSAGES TAB */}
           {tab === "messages" && (
-            <>
+             <>
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="text-lg font-semibold">Messages</h2>
-                  <p className="text-sm text-gray-500">Search and moderate messages.</p>
+                  <p className="text-sm text-gray-500">Intercept and moderate direct messages.</p>
                 </div>
                 <button onClick={loadMessages} className="px-3 py-2 rounded bg-blue-600 text-white">Refresh</button>
               </div>
               <div className="overflow-auto max-h-[60vh]">
                 {messages.map(m => (
-                  <div key={m.id} className="border p-3 rounded mb-2">
+                  <div key={m.id} className="border p-3 rounded mb-2 hover:bg-gray-50">
                     <div className="flex justify-between items-start">
                       <div>
-                        <div className="font-semibold">{m.sender_name} <span className="text-xs text-gray-500">({m.sender_id})</span></div>
-                        <div className="text-gray-700" dangerouslySetInnerHTML={{__html: m.content}} />
-                        <div className="text-xs text-gray-400">{new Date(m.timestamp || m.createdAt).toLocaleString()}</div>
+                        <div className="font-semibold">{m.sender_name} <span className="text-xs text-gray-500">→ {m.recipient_name}</span></div>
+                        <div className="text-gray-700 mt-1" dangerouslySetInnerHTML={{__html: m.content}} />
+                        <div className="text-xs text-gray-400 mt-1">{new Date(m.timestamp || m.createdAt).toLocaleString()}</div>
                       </div>
-                      <div className="flex flex-col gap-2">
-                        <button onClick={() => deleteMessage(m.id)} className="px-2 py-1 bg-red-500 text-white rounded">Delete</button>
-                        <button onClick={() => { navigator.clipboard?.writeText((m.content||"").replace(/<[^>]+>/g, "")); alert('Copied'); }} className="px-2 py-1 bg-gray-200 rounded">Copy</button>
+                      <div className="flex gap-2">
+                        <button onClick={() => deleteMessage(m.id)} className="px-2 py-1 bg-red-500 text-white rounded text-xs">Delete</button>
                       </div>
                     </div>
                   </div>
@@ -646,29 +760,27 @@ export default function AdminDashboard() {
             <>
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h2 className="text-lg font-semibold">Reports & Moderation</h2>
-                  <p className="text-sm text-gray-500">Review flagged items and take action.</p>
+                  <h2 className="text-lg font-semibold">Reports & Moderation Queue</h2>
                 </div>
                 <button onClick={loadReports} className="px-3 py-2 rounded bg-blue-600 text-white">Refresh</button>
               </div>
               <div className="overflow-auto max-h-[60vh]">
                 {reports.map(r => (
-                  <div key={r.id} className="border p-3 rounded mb-2">
+                  <div key={r.id} className="border p-3 rounded mb-2 bg-red-50 border-red-100">
                     <div className="flex justify-between">
                       <div>
-                        <div className="text-sm font-semibold">Report by {r.reporter_name} on {r.target_type}</div>
-                        <div className="text-xs text-gray-600">{r.reason}</div>
-                        <div className="mt-2 text-gray-700" dangerouslySetInnerHTML={{__html: r.target_content}} />
+                        <div className="text-sm font-semibold">Report by {r.reporter_name}</div>
+                        <div className="text-xs text-red-600 font-medium">{r.reason}</div>
+                        <div className="mt-2 text-gray-700 bg-white p-2 rounded border text-sm" dangerouslySetInnerHTML={{__html: r.target_content}} />
                       </div>
                       <div className="flex flex-col gap-2">
-                        <button onClick={() => resolveReport(r.id, "remove")} className="px-2 py-1 bg-red-500 text-white rounded">Remove</button>
-                        <button onClick={() => resolveReport(r.id, "dismiss")} className="px-2 py-1 bg-gray-200 rounded">Dismiss</button>
-                        <button onClick={() => { alert(JSON.stringify(r, null, 2)); }} className="px-2 py-1 bg-yellow-400 rounded">Details</button>
+                        <button onClick={() => resolveReport(r.id, "remove")} className="px-2 py-1 bg-red-600 text-white rounded text-xs">Remove Content</button>
+                        <button onClick={() => resolveReport(r.id, "dismiss")} className="px-2 py-1 bg-gray-200 rounded text-xs">Dismiss</button>
                       </div>
                     </div>
                   </div>
                 ))}
-                {reports.length === 0 && <div className="p-4 text-center text-gray-500">No reports</div>}
+                {reports.length === 0 && <div className="p-4 text-center text-gray-500">No pending reports</div>}
               </div>
             </>
           )}
@@ -678,90 +790,70 @@ export default function AdminDashboard() {
             <>
               <div className="mb-4">
                 <h2 className="text-lg font-semibold">Platform Analytics</h2>
-                <p className="text-sm text-gray-500">Quick overview of platform metrics.</p>
               </div>
-              <div className="grid grid-cols-3 gap-4">
-                <div className="p-4 border rounded">
-                  <div className="text-sm text-gray-500">Total users</div>
+              <div className="grid grid-cols-4 gap-4 mb-6">
+                <div className="p-4 border rounded-lg bg-blue-50">
+                  <div className="text-sm text-blue-600">Total Users</div>
                   <div className="text-2xl font-bold">{analytics?.totalUsers ?? "—"}</div>
                 </div>
-                <div className="p-4 border rounded">
-                  <div className="text-sm text-gray-500">Active today</div>
-                  <div className="text-2xl font-bold">{analytics?.activeToday ?? "—"}</div>
+                <div className="p-4 border rounded-lg bg-green-50">
+                  <div className="text-sm text-green-600">Active Now</div>
+                  <div className="text-2xl font-bold">{analytics?.activeNow ?? "—"}</div>
                 </div>
-                <div className="p-4 border rounded">
-                  <div className="text-sm text-gray-500">Messages / day</div>
-                  <div className="text-2xl font-bold">{analytics?.messagesPerDay ?? "—"}</div>
+                <div className="p-4 border rounded-lg bg-purple-50">
+                  <div className="text-sm text-purple-600">Watch Time (hrs)</div>
+                  <div className="text-2xl font-bold">{analytics?.watchTime ?? "—"}</div>
+                </div>
+                <div className="p-4 border rounded-lg bg-yellow-50">
+                  <div className="text-sm text-yellow-600">Revenue</div>
+                  <div className="text-2xl font-bold">${analytics?.revenue ?? "0.00"}</div>
                 </div>
               </div>
-              <div className="mt-6">
-                <h3 className="text-md font-semibold mb-2">Detailed metrics</h3>
-                <pre className="p-3 bg-gray-50 rounded text-sm text-gray-700">{JSON.stringify(analytics, null, 2)}</pre>
+              {/* Placeholder for charts */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="border p-4 rounded-lg min-h-[200px] bg-gray-50 flex items-center justify-center text-gray-400">
+                  User Retention Graph (Placeholder)
+                </div>
+                <div className="border p-4 rounded-lg min-h-[200px] bg-gray-50 flex items-center justify-center text-gray-400">
+                  Demographics Pie Chart (Placeholder)
+                </div>
               </div>
             </>
           )}
 
           {/* BANS TAB */}
           {tab === "bans" && (
-            <>
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h2 className="text-lg font-semibold">Bans & Analytics</h2>
-                  <p className="text-sm text-gray-500">View ban statistics and issue warnings.</p>
-                </div>
-                <button onClick={loadBanAnalytics} className="px-3 py-2 rounded bg-blue-600 text-white">Refresh</button>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Statistics Section */}
-                <div className="border rounded p-4">
-                  <h3 className="text-md font-semibold mb-2">Total Bans: {banAnalytics.total}</h3>
-                  <div className="mt-4 space-y-3">
-                    {Object.entries(banAnalytics.reasons || {}).map(([reason, count]) => {
-                      const percentage = banAnalytics.total > 0 ? (count / banAnalytics.total) * 100 : 0;
-                      return (
-                        <div key={reason} className="flex items-center">
-                          <div className="w-32 text-sm truncate" title={reason}>{reason}</div>
-                          <div className="flex-1 bg-gray-200 rounded-full h-4 relative overflow-hidden">
-                            <div className="bg-red-500 h-4 rounded-full" style={{ width: `${percentage}%` }}></div>
-                          </div>
-                          <div className="ml-2 text-sm text-gray-600 w-12 text-right">{count}</div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Warning Panel Section */}
-                <div>
-                   <AdminWarningPanel onWarningSent={() => {/* Optional: Refresh analytics logic here */}} />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="border rounded p-4">
+                <h3 className="text-md font-semibold mb-2">Total Bans: {banAnalytics.total}</h3>
+                <div className="space-y-2">
+                  {Object.entries(banAnalytics.reasons || {}).map(([reason, count]) => (
+                    <div key={reason} className="flex justify-between text-sm">
+                      <span>{reason}</span>
+                      <span className="font-bold">{count}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
-            </>
+              <AdminWarningPanel onWarningSent={loadBanAnalytics} />
+            </div>
           )}
 
-          {/* CALL RECORDINGS TAB */}
+          {/* RECORDINGS TAB */}
           {tab === "recordings" && (
              <>
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="text-lg font-semibold">Call Recordings</h2>
-                  <p className="text-sm text-gray-500">View and manage stored call recordings.</p>
                 </div>
                 <button onClick={loadRecordings} className="px-3 py-2 rounded bg-blue-600 text-white hover:bg-blue-700">Refresh</button>
               </div>
-
-              {recordings.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                   {recordings.map((call) => (
                     <CallRecordingCard key={call.id} call={call} />
                   ))}
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center h-64 text-gray-400">
-                  <p>No recordings found.</p>
-                </div>
-              )}
+              </div>
+              {recordings.length === 0 && <div className="p-4 text-center text-gray-500">No recordings found.</div>}
              </>
           )}
 
@@ -771,14 +863,14 @@ export default function AdminDashboard() {
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="text-lg font-semibold">Content Creators & Musicians</h2>
-                  <p className="text-sm text-gray-500">Manage content creators and view earnings.</p>
+                  <p className="text-sm text-gray-500">Manage partner status and earnings.</p>
                 </div>
                 <button onClick={loadContentCreators} className="px-3 py-2 rounded bg-blue-600 text-white">Refresh</button>
               </div>
               <div className="overflow-auto max-h-[60vh]">
                 <table className="w-full text-sm">
-                  <thead className="text-left text-gray-600">
-                    <tr><th className="p-2">Creator</th><th className="p-2">Type</th><th className="p-2">Earnings (Month)</th><th className="p-2">Total Earnings</th><th className="p-2">Actions</th></tr>
+                  <thead className="text-left text-gray-600 bg-gray-50">
+                    <tr><th className="p-2">Creator</th><th className="p-2">Type</th><th className="p-2">Earnings</th><th className="p-2">Actions</th></tr>
                   </thead>
                   <tbody>
                     {contentCreators.map(c => (
@@ -790,17 +882,58 @@ export default function AdminDashboard() {
                         <td className="p-2">
                           <Pill color={c.type === "musician" ? "bg-purple-500" : "bg-blue-500"}>{c.type}</Pill>
                         </td>
-                        <td className="p-2">${c.monthlyEarnings?.toFixed(2) || "0.00"}</td>
-                        <td className="p-2">${c.totalEarnings?.toFixed(2) || "0.00"}</td>
+                        <td className="p-2">${c.totalEarnings?.toFixed(2)}</td>
                         <td className="p-2">
-                          <div className="flex flex-col gap-1">
-                            <button onClick={() => removeCreatorLabel(c.id, c.type)} className="px-2 py-1 bg-orange-500 text-white rounded">Remove {c.type} Label</button>
-                            <button onClick={() => banCreator(c.id, "Violation of content creator policy")} className="px-2 py-1 bg-red-500 text-white rounded">Ban Account</button>
+                          <div className="flex gap-1">
+                             <button className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs">Partner</button>
+                             <button onClick={() => banUser(c.id, "Fraud")} className="px-2 py-1 bg-red-100 text-red-700 rounded text-xs">Ban</button>
                           </div>
                         </td>
                       </tr>
                     ))}
-                    {contentCreators.length === 0 && <tr><td colSpan="5" className="p-4 text-center text-gray-500">No content creators found</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+
+          {/* NEW: PAYOUTS TAB */}
+          {tab === "payouts" && (
+            <>
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-lg font-semibold">Pending Payouts</h2>
+                <button onClick={loadPayouts} className="px-3 py-2 rounded bg-blue-600 text-white">Refresh</button>
+              </div>
+              <div className="overflow-auto max-h-[60vh]">
+                <table className="w-full text-sm bg-white">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="p-2 text-left">Creator</th>
+                      <th className="p-2 text-left">Amount</th>
+                      <th className="p-2 text-left">Method</th>
+                      <th className="p-2 text-left">Status</th>
+                      <th className="p-2 text-left">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {payouts.map(p => (
+                      <tr key={p.id} className="border-t hover:bg-gray-50">
+                        <td className="p-2 font-medium">{p.creator_name}</td>
+                        <td className="p-2 text-green-600 font-bold">${p.amount.toFixed(2)}</td>
+                        <td className="p-2 text-xs">{p.method} ({p.account_details})</td>
+                        <td className="p-2">
+                          <span className={`px-2 py-1 text-xs rounded-full ${p.status === 'completed' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>
+                            {p.status}
+                          </span>
+                        </td>
+                        <td className="p-2">
+                          {p.status === 'pending' && (
+                            <button onClick={() => approvePayout(p.id)} className="px-3 py-1 bg-green-600 text-white rounded text-xs">Approve</button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                    {payouts.length === 0 && <tr><td colSpan="5" className="text-center p-4 text-gray-500">No payouts pending</td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -811,11 +944,7 @@ export default function AdminDashboard() {
           {tab === "admins" && (
             <>
               <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h2 className="text-lg font-semibold">Admin & Roles</h2>
-                  <p className="text-sm text-gray-500">Invite or revoke admin access.</p>
-                </div>
-                <button onClick={loadAdmins} className="px-3 py-2 rounded bg-blue-600 text-white">Refresh</button>
+                <h2 className="text-lg font-semibold">Admin & Roles</h2>
               </div>
               <div className="mb-4 p-3 border rounded bg-gray-50">
                 <div className="flex gap-2">
@@ -823,20 +952,18 @@ export default function AdminDashboard() {
                   <select id="adminInviteRole" className="p-2 border rounded">
                     <option value="moderator">Moderator</option>
                     <option value="admin">Admin</option>
-                    <option value="owner">Owner</option>
                   </select>
                   <button onClick={() => {
                     const email = document.getElementById('adminInviteEmail').value;
                     const role = document.getElementById('adminInviteRole').value;
                     if(!email) return alert("Enter email");
                     inviteAdmin(email, role);
-                    document.getElementById('adminInviteEmail').value = "";
                   }} className="px-3 py-2 bg-blue-600 text-white rounded">Invite</button>
                 </div>
               </div>
-              <div className="overflow-auto max-h-[50vh]">
+              <div className="overflow-auto">
                 <table className="w-full text-sm">
-                  <thead className="text-left text-gray-600">
+                  <thead className="text-left text-gray-600 bg-gray-50">
                     <tr><th className="p-2">Email</th><th className="p-2">Role</th><th className="p-2">Actions</th></tr>
                   </thead>
                   <tbody>
@@ -845,7 +972,7 @@ export default function AdminDashboard() {
                         <td className="p-2">{a.email}</td>
                         <td className="p-2">{a.role}</td>
                         <td className="p-2">
-                          <button onClick={()=>revokeAdmin(a.id)} className="px-2 py-1 bg-red-500 text-white rounded">Revoke</button>
+                          <button onClick={()=>revokeAdmin(a.id)} className="px-2 py-1 bg-red-500 text-white rounded text-xs">Revoke</button>
                         </td>
                       </tr>
                     ))}
@@ -860,30 +987,26 @@ export default function AdminDashboard() {
             <>
               <div className="mb-4">
                 <h2 className="text-lg font-semibold">System Settings</h2>
-                <p className="text-sm text-gray-500">Toggle features and platform-level settings.</p>
               </div>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div><strong>Global chat</strong><div className="text-sm text-gray-500">Turn on/off chat for entire platform</div></div>
-                  <div>
-                    <button onClick={()=>toggleGlobalChat(!settings.globalChatEnabled)} className="px-3 py-2 rounded bg-yellow-400">Toggle</button>
-                  </div>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between p-4 border rounded">
+                  <div><strong>Global Maintenance Mode</strong><div className="text-sm text-gray-500">Disable access for all non-admins</div></div>
+                  <button onClick={()=>toggleGlobalChat(!settings.maintenance)} className={`px-4 py-2 rounded font-medium ${settings.maintenance ? 'bg-red-500 text-white' : 'bg-gray-200'}`}>
+                    {settings.maintenance ? "Maintenance ON" : "System Active"}
+                  </button>
                 </div>
-                <div className="flex items-center justify-between">
-                  <div><strong>Allow signups</strong><div className="text-sm text-gray-500">Disable new signups temporarily</div></div>
-                  <div><button onClick={async ()=>{ await apiPost("/api/admin/settings/signups/toggle",{}); loadSettings(); }} className="px-3 py-2 rounded bg-blue-600 text-white">Toggle</button></div>
-                </div>
-                <div>
-                  <h3 className="font-semibold">Announcements</h3>
-                  <div className="flex gap-2 mt-2">
-                    <input id="announceText" placeholder="Announcement text" className="flex-1 p-2 border rounded" />
+                
+                <div className="border rounded p-4">
+                  <h3 className="font-semibold mb-2">Platform Notification</h3>
+                  <div className="flex gap-2">
+                    <input id="announceText" placeholder="Enter global notification..." className="flex-1 p-2 border rounded" />
                     <button onClick={async ()=>{
                       const t = document.getElementById('announceText').value;
-                      if (!t.trim()) return alert("Enter announcement");
+                      if (!t.trim()) return;
                       await apiPost("/api/admin/announce", { text: t });
-                      alert("Announcement sent");
+                      alert("Notification sent!");
                       document.getElementById('announceText').value = "";
-                    }} className="px-3 py-2 bg-yellow-400 rounded">Send</button>
+                    }} className="px-4 py-2 bg-yellow-500 rounded font-medium">Send</button>
                   </div>
                 </div>
               </div>
@@ -894,22 +1017,21 @@ export default function AdminDashboard() {
           {tab === "security" && (
             <>
               <div className="mb-4">
-                <h2 className="text-lg font-semibold">Security</h2>
-                <p className="text-sm text-gray-500">IP/Country blocks, rate limits and logs.</p>
+                <h2 className="text-lg font-semibold">Security Controls</h2>
               </div>
-              <div className="border p-3 rounded">
-                <div className="mb-2">Blocked IPs: <span className="text-sm text-gray-600">{(security.blockedIPs||[]).join(", ") || "none"}</span></div>
-                <div className="flex gap-2">
-                  <input id="blockIpInput" placeholder="1.2.3.4" className="p-2 border rounded" />
+              <div className="border p-4 rounded">
+                <h3 className="font-semibold mb-2">IP Blocking</h3>
+                <div className="flex gap-2 mb-2">
+                  <input id="blockIpInput" placeholder="Enter IP address" className="flex-1 p-2 border rounded" />
                   <button onClick={async ()=>{
                     const ip = document.getElementById('blockIpInput').value;
-                    if(!ip) return alert("Enter IP");
+                    if(!ip) return;
                     await apiPost("/api/admin/security/block-ip", { ip });
-                    alert("Blocked");
-                    document.getElementById('blockIpInput').value = "";
+                    alert("IP Blocked");
                     loadSecurity();
-                  }} className="px-3 py-2 bg-red-500 text-white rounded">Block IP</button>
+                  }} className="px-3 py-2 bg-red-600 text-white rounded">Block IP</button>
                 </div>
+                <div className="text-sm text-gray-600">Current Blocks: {security.blockedIPs?.join(", ") || "None"}</div>
               </div>
             </>
           )}
@@ -918,25 +1040,21 @@ export default function AdminDashboard() {
           {tab === "files" && (
             <>
               <div className="mb-4 flex justify-between">
-                <div>
-                  <h2 className="text-lg font-semibold">Files & Media</h2>
-                  <p className="text-sm text-gray-500">Browse uploaded media and remove if needed.</p>
-                </div>
+                <h2 className="text-lg font-semibold">Files & Media Library</h2>
                 <button onClick={loadFiles} className="px-3 py-2 rounded bg-blue-600 text-white">Refresh</button>
               </div>
-              <div className="grid grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {files.map(f => (
-                  <div key={f.id} className="border rounded overflow-hidden">
-                    <div className="p-2">
-                      {f.type && f.type.startsWith("image") ? <img src={f.url} alt="" className="w-full h-40 object-cover" /> : <video src={f.url} controls className="w-full h-40 object-cover"/>}
+                  <div key={f.id} className="border rounded overflow-hidden bg-gray-50">
+                    <div className="w-full h-32 bg-gray-200 flex items-center justify-center">
+                       {f.type?.startsWith("image") ? <img src={f.url} className="w-full h-full object-cover" alt="preview"/> : <span className="text-4xl text-gray-400">📄</span>}
                     </div>
-                    <div className="p-2 flex justify-between bg-gray-50">
-                      <div className="text-xs text-gray-600 truncate max-w-[120px]">{f.uploader_name}</div>
-                      <div><button onClick={()=>removeFile(f.id)} className="text-red-500 text-sm hover:text-red-700">Delete</button></div>
+                    <div className="p-2 flex justify-between items-center">
+                       <span className="text-xs truncate w-24">{f.filename}</span>
+                       <button onClick={()=>removeFile(f.id)} className="text-red-500 text-xs font-bold">DEL</button>
                     </div>
                   </div>
                 ))}
-                {files.length === 0 && <div className="p-4 text-gray-500 col-span-4">No files</div>}
               </div>
             </>
           )}
@@ -946,68 +1064,38 @@ export default function AdminDashboard() {
             <>
               <div className="mb-4">
                 <h2 className="text-lg font-semibold">Real-Time Monitor</h2>
-                <p className="text-sm text-gray-500">Watch live online users and typing events.</p>
                 <div className="mt-2">
                   <button onClick={startMonitor} className="px-3 py-2 mr-2 bg-green-500 text-white rounded">Start</button>
                   <button onClick={stopMonitor} className="px-3 py-2 bg-red-500 text-white rounded">Stop</button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 mb-6">
-                <div className="border p-3 rounded">
-                  <h3 className="font-semibold mb-2">Online users</h3>
-                  <ul className="text-sm max-h-48 overflow-y-auto">
-                    {monitor.online.map(u => <li key={u.id} className="py-1">{u.username} <span className="text-xs text-gray-400">({u.ip})</span></li>)}
-                    {monitor.online.length === 0 && <li className="text-gray-500">No users online</li>}
-                  </ul>
-                </div>
-                <div className="border p-3 rounded">
-                  <h3 className="font-semibold mb-2">Typing events</h3>
-                  <ul className="text-sm max-h-48 overflow-y-auto">
-                    {monitor.typing.map(t => <li key={t.id} className="py-1">{t.username} typing in {t.chatId}</li>)}
-                    {monitor.typing.length === 0 && <li className="text-gray-500">No typing activity</li>}
-                  </ul>
-                </div>
-              </div>
-
               <div className="grid grid-cols-3 gap-4">
                  <div className="border p-3 rounded max-h-96 overflow-y-auto">
-                  <h3 className="font-semibold mb-2">Live Message Feed</h3>
+                  <h3 className="font-semibold mb-2 sticky top-0 bg-white">Live Message Feed</h3>
                   {liveMessages.map((m, i) => (
                     <div key={i} className="p-2 bg-gray-100 my-1 rounded text-sm">
-                      <div><strong>Chat:</strong> {m.chatId}</div>
-                      <div><strong>From:</strong> {m.sender}</div>
+                      <div className="font-bold">{m.sender}</div>
                       <div>{m.content}</div>
-                      <div className="text-xs text-gray-400">{new Date(m.timestamp).toLocaleString()}</div>
                     </div>
                   ))}
-                  {liveMessages.length === 0 && <div className="text-gray-500 text-sm">No recent messages</div>}
                 </div>
 
                 <div className="border p-3 rounded max-h-96 overflow-y-auto">
-                  <h3 className="font-semibold mb-2">Live Media Feed</h3>
-                  {liveMedia.map((m, i) => (
+                  <h3 className="font-semibold mb-2 sticky top-0 bg-white">Live Media Feed</h3>
+                   {liveMedia.map((m, i) => (
                     <div key={i} className="p-2 bg-gray-100 my-1 rounded text-sm">
-                      <div><strong>Chat:</strong> {m.chatId}</div>
-                      <div><strong>Uploader:</strong> {m.uploader}</div>
-                      <a href={`${BACKEND_URL}${m.mediaUrl}`} target="_blank" rel="noreferrer" className="text-blue-500">Open</a>
-                      <div className="text-xs text-gray-400">{new Date(m.timestamp).toLocaleString()}</div>
+                      <div className="font-bold">{m.uploader}</div>
+                      <a href={m.mediaUrl} className="text-blue-500 text-xs" target="_blank" rel="noreferrer">View Media</a>
                     </div>
                   ))}
-                  {liveMedia.length === 0 && <div className="text-gray-500 text-sm">No recent media</div>}
                 </div>
-
+                
                 <div className="border p-3 rounded max-h-96 overflow-y-auto">
-                  <h3 className="font-semibold mb-2">Live Recordings Feed</h3>
-                  {liveRecordings.map((r, i) => (
-                    <div key={i} className="p-2 bg-gray-100 my-1 rounded text-sm">
-                      <div><strong>Chat:</strong> {r.chatId}</div>
-                      <div><strong>Uploader:</strong> {r.uploader}</div>
-                      <a href={`${BACKEND_URL}${r.url}`} target="_blank" rel="noreferrer" className="text-blue-500">Download Recording</a>
-                      <div className="text-xs text-gray-400">{new Date(r.timestamp).toLocaleString()}</div>
-                    </div>
-                  ))}
-                  {liveRecordings.length === 0 && <div className="text-gray-500 text-sm">No recent recordings</div>}
+                  <h3 className="font-semibold mb-2 sticky top-0 bg-white">Online Users ({monitor.online.length})</h3>
+                  <ul className="text-sm">
+                    {monitor.online.map(u => <li key={u.id} className="py-1 border-b border-dashed">{u.username}</li>)}
+                  </ul>
                 </div>
               </div>
             </>
