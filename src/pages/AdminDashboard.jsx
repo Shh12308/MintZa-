@@ -483,16 +483,7 @@ export default function AdminDashboard() {
   }
 
   if (admin === null) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-900 text-white">
-        <div className="p-8 bg-gray-800 rounded-lg text-center max-w-lg">
-          <h2 className="text-2xl font-bold mb-2">Access denied</h2>
-          <p className="text-gray-300 mb-4">You must be signed in with a MintZa staff account to view this page.</p>
-          <a href="/login" className="px-4 py-2 rounded bg-yellow-400 text-black font-semibold">Go to Login</a>
-        </div>
-      </div>
-    );
-  }
+    
 
   return (
     <div className="min-h-screen flex bg-gray-100">
