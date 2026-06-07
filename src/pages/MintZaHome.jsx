@@ -647,7 +647,7 @@ const MintZaHome = () => {
             <button
               type="button"
               className="mobile-nav-item mobile-nav-item-upload" 
-              onClick={() => navigate('/upload')}
+              onClick={() => navigate('/uploadv')}
             >
               <div className="upload-btn-floater"><Upload size={24} /></div>
               <span className="upload-label">Upload</span>
