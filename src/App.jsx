@@ -4,7 +4,7 @@ import "./styles/global.css";
 
 import Providers from "./Providers";
 import { ThemeProvider } from "./context/ThemeContext";
-import { PreferenceProvider } from "./context/PreferenceContext";
+import { PreferencesProvider } from "./context/PreferencesContext";
 
 const AppRoutes = React.lazy(() => import("./routes/AppRoutes"));
 
