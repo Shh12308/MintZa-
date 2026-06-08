@@ -4,14 +4,14 @@ import "./styles/global.css";
 
 import Providers from "./Providers";
 import { PreferencesProvider } from "./context/PreferencesContext";
-import { ThemeProvider } from "./context/ThemeContext";
+
 
 const AppRoutes = React.lazy(() => import("./routes/AppRoutes"));
 
 function App() {
   return (
     <BrowserRouter>
-      <ThemeProvider>
+    
         <PreferencesProvider>
           <Providers>
             <Suspense fallback={<div>Loading...</div>}>
@@ -19,7 +19,7 @@ function App() {
             </Suspense>
           </Providers>
         </PreferencesProvider>
-      </ThemeProvider>
+
     </BrowserRouter>
   );
 }
