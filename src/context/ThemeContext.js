@@ -16,12 +16,14 @@ export function ThemeProvider({ children }) {
     root.setAttribute("data-theme", themeId);
   };
 
+  // Initialize theme on mount
   useEffect(() => {
     const savedTheme = localStorage.getItem("mintza-theme") || "dark";
     setTheme(savedTheme);
     applyTheme(savedTheme);
   }, []);
 
+  // Update theme and local storage when state changes
   useEffect(() => {
     applyTheme(theme);
     localStorage.setItem("mintza-theme", theme);
