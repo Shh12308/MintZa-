@@ -5,7 +5,7 @@ import {
   Search, Menu, Mic, Video, MoreHorizontal, ShieldCheck,
   History, Heart, Clock, Flame, Music, Gamepad2, Flag, HelpCircle,
   ChevronLeft, Sparkles, ChevronDown, Grid3x3,
-  Trophy, Settings, Upload, Star, Users, X,
+  Trophy, Settings, Upload, Star, Users, X, UserPlus,
   Download, EyeOff, Ban, LogOut
 } from 'lucide-react';
 import { BACKEND } from '../utils/api';
@@ -27,6 +27,16 @@ const formatTimeAgo = (dateString) => {
   interval = seconds / 60;
   if (interval > 1) return Math.floor(interval) + " minute" + (Math.floor(interval) > 1 ? "s" : "") + " ago";
   return "Just now";
+};
+
+const getNotifIcon = (type) => {
+  switch(type) {
+    case 'like': return <Heart size={16} className="text-[var(--danger-color)]" fill="currentColor" />;
+    case 'comment': return <MessageCircle size={16} className="text-[var(--accent-color)]" />;
+    case 'follow': return <UserPlus size={16} className="text-[var(--accent-color)]" />;
+    case 'mention': return <AtSign size={16} className="text-[var(--warning-color)]" />;
+    default: return <Bell size={16} className="text-[var(--text-muted)]" />;
+  }
 };
 
 // --- SERVICES / API LAYER ---
@@ -232,6 +242,67 @@ const UserCardItem = ({ user, onClick }) => (
   </button>
 );
 
+// --- NOTIFICATION DROPDOWN ---
+const NotificationDropdown = ({ notifications, onNavigate }) => {
+  if (notifications.length === 0) {
+    return (
+      <div className="glass-card p-8 text-center absolute right-0 top-12 w-80 z-50">
+        <Bell size={32} className="text-[var(--text-dim)] mx-auto mb-2" />
+        <p className="text-[var(--text-muted)]">No new notifications</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="glass-card p-0 absolute right-0 top-12 w-80 max-h-[500px] overflow-hidden z-50 flex flex-col shadow-2xl border-[var(--border-color)]">
+      <div className="px-4 py-3 border-b border-[var(--border-color)] flex justify-between items-center bg-[var(--bg-tertiary)]">
+        <span className="font-semibold text-sm">Notifications</span>
+        <button 
+          onClick={() => onNavigate('/notifications')} 
+          className="text-xs text-[var(--accent-color)] hover:text-[var(--accent-light)]"
+        >
+          Mark all read
+        </button>
+      </div>
+      <div className="overflow-y-auto flex-1">
+        {notifications.map((notif, index) => (
+          <div 
+            key={notif.id} 
+            className="settings-row border-0 border-b border-[var(--border-color)] hover:bg-[var(--bg-hover)] px-4 py-3"
+            onClick={() => onNavigate(notif.link || `/watch/${notif.videoId}`)}
+          >
+            <div className="settings-row-left gap-3">
+              <div className="w-10 h-10 rounded-full bg-[var(--bg-tertiary)] flex items-center justify-center shrink-0 overflow-hidden">
+                {notif.avatar ? (
+                  <img src={notif.avatar} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  getNotifIcon(notif.type)
+                )}
+              </div>
+              <div className="settings-row-text">
+                <span className="text-xs text-[var(--text-secondary)] font-medium mb-0.5">
+                  <span className="font-bold text-[var(--text-primary)]">{notif.user}</span> {notif.text}
+                </span>
+                <span className="settings-row-sublabel text-[10px]">
+                  {formatTimeAgo(notif.time)}
+                </span>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="p-2 border-t border-[var(--border-color)] bg-[var(--bg-secondary)]">
+        <button 
+          onClick={() => onNavigate('/notifications')} 
+          className="w-full py-2 text-xs font-medium text-[var(--accent-color)] hover:bg-[var(--bg-hover)] rounded-lg transition-colors"
+        >
+          View All Notifications
+        </button>
+      </div>
+    </div>
+  );
+};
+
 // --- MAIN COMPONENT ---
 const MintZaHome = () => {
   const navigate = useNavigate();
@@ -243,6 +314,11 @@ const MintZaHome = () => {
   const [currentUser, setCurrentUser] = useState(null);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
+
+  // Notification State
+  const [notifications, setNotifications] = useState([]);
+  const [showNotifMenu, setShowNotifMenu] = useState(false);
+  const notifRef = useRef(null);
 
   // Content State
   const [activeFilter, setActiveFilter] = useState("Recommended");
@@ -268,7 +344,7 @@ const MintZaHome = () => {
     const initAuth = async () => {
       const userData = await apiService.getCurrentUser();
       if (isMounted.current) {
-        if (userData?.user) setCurrentUser(userData.user); // Support both {data: {}} and {user: {}}
+        if (userData?.user) setCurrentUser(userData.user); 
         else if (userData?.data) setCurrentUser(userData.data);
         else setCurrentUser(null);
       }
@@ -276,6 +352,35 @@ const MintZaHome = () => {
     initAuth();
     return () => { isMounted.current = false; };
   }, []);
+
+  // --- NOTIFICATIONS LOGIC ---
+  useEffect(() => {
+    // Mocking notification fetch
+    const mockNotifications = [
+      { id: 1, type: 'like', text: 'liked your video "React Tutorial"', user: 'DevMaster', avatar: 'https://picsum.photos/seed/user1/50/50', time: new Date(Date.now() - 120000), videoId: '123' },
+      { id: 2, type: 'follow', text: 'started following you', user: 'NewFan', avatar: 'https://picsum.photos/seed/user2/50/50', time: new Date(Date.now() - 3600000), videoId: null },
+      { id: 3, type: 'comment', text: 'commented: "Great content! Keep it up."', user: 'Commenter99', avatar: 'https://picsum.photos/seed/user3/50/50', time: new Date(Date.now() - 86400000), videoId: '123' },
+      { id: 4, type: 'mention', text: 'mentioned you in a comment', user: 'MentionBot', avatar: 'https://picsum.photos/seed/user4/50/50', time: new Date(Date.now() - 10000000), videoId: '456' },
+    ];
+    setNotifications(mockNotifications);
+  }, []);
+
+  // Close Notification Menu on Outside Click
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (notifRef.current && !notifRef.current.contains(event.target)) {
+        setShowNotifMenu(false);
+      }
+    };
+    if (showNotifMenu) {
+      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("touchstart", handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+    };
+  }, [showNotifMenu]);
 
   // --- DEBOUNCE ---
   useEffect(() => {
@@ -367,7 +472,6 @@ const MintZaHome = () => {
 
   // --- HANDLERS ---
   
-  // Unified Navigation Handler
   const handleNavigate = useCallback((path, filter = null) => {
     if (filter) {
       setActiveFilter(filter);
@@ -375,13 +479,12 @@ const MintZaHome = () => {
       setDebouncedSearchTerm('');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-
     if (path) {
       navigate(path);
     }
-    
     if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
-  }, [navigate, isMobileSidebarOpen]);
+    if (showNotifMenu) setShowNotifMenu(false);
+  }, [navigate, isMobileSidebarOpen, showNotifMenu]);
 
   const handleRemoveVideo = useCallback((videoId) => {
     setVideos(prev => prev.filter(v => v.id !== videoId));
@@ -442,9 +545,11 @@ const MintZaHome = () => {
     'All', 'Recommended', 'Gaming', 'Music', 'Live', 'News', 'Sports', 'Podcasts', 'Education', 'Tech', 'Shopping'
   ], []);
 
+  const unreadCount = notifications.length; // Logic to calculate unread based on flags could go here
+
   return (
     <div className="app-container">
-      {/* Overlay with explicit pointer-events control */}
+      {/* Overlay */}
       <div 
         className={`sidebar-overlay ${isMobileSidebarOpen ? 'visible' : ''}`} 
         onClick={() => setIsMobileSidebarOpen(false)}
@@ -534,15 +639,42 @@ const MintZaHome = () => {
             </div>
           </div>
           <div className="header-right">
-            <button className="icon-btn" onClick={() => navigate('/notifications')} type="button">
-              <Bell size={20} /><span className="notification-count">3</span>
-            </button>
+            {/* Notification Bell with Dropdown */}
+            <div className="relative" ref={notifRef}>
+              <button 
+                className="icon-btn relative" 
+                onClick={() => setShowNotifMenu(!showNotifMenu)} 
+                type="button"
+              >
+                <Bell size={20} />
+                {unreadCount > 0 && (
+                  <span className="notification-dot">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </button>
+              {showNotifMenu && (
+                <NotificationDropdown 
+                  notifications={notifications} 
+                  onNavigate={handleNavigate} 
+                />
+              )}
+            </div>
+
             {currentUser ? (
-              <button onClick={() => navigate('/profile')} className="user-avatar" type="button">
+              <button 
+                onClick={() => handleNavigate('/profile')} 
+                className="user-avatar" 
+                type="button"
+              >
                 <img src={currentUser.profile_url || currentUser.avatar} alt="Profile" />
               </button>
             ) : (
-              <button onClick={() => navigate('/login')} className="icon-btn" type="button">
+              <button 
+                onClick={() => handleNavigate('/login')} 
+                className="icon-btn" 
+                type="button"
+              >
                 <User size={20} />
               </button>
             )}
