@@ -3,8 +3,8 @@ import { BrowserRouter } from "react-router-dom";
 import "./styles/global.css";
 
 import Providers from "./Providers";
-import { ThemeProvider } from "./context/ThemeContext";
 import { PreferencesProvider } from "./context/PreferencesContext";
+import { ThemeProvider } from "./context/ThemeContext";
 
 const AppRoutes = React.lazy(() => import("./routes/AppRoutes"));
 
@@ -12,13 +12,13 @@ function App() {
   return (
     <BrowserRouter>
       <ThemeProvider>
-        <PreferenceProvider>
+        <PreferencesProvider>
           <Providers>
             <Suspense fallback={<div>Loading...</div>}>
               <AppRoutes />
             </Suspense>
           </Providers>
-        </PreferenceProvider>
+        </PreferencesProvider>
       </ThemeProvider>
     </BrowserRouter>
   );
