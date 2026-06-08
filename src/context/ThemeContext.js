@@ -17,13 +17,14 @@ export function ThemeProvider({ children }) {
   };
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem("theme") || "dark";
+    const savedTheme = localStorage.getItem("mintza-theme") || "dark";
     setTheme(savedTheme);
+    applyTheme(savedTheme);
   }, []);
 
   useEffect(() => {
     applyTheme(theme);
-    localStorage.setItem("theme", theme);
+    localStorage.setItem("mintza-theme", theme);
   }, [theme]);
 
   const changeTheme = (newTheme) => {
@@ -31,7 +32,12 @@ export function ThemeProvider({ children }) {
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, changeTheme }}>
+    <ThemeContext.Provider
+      value={{
+        theme,
+        changeTheme,
+      }}
+    >
       {children}
     </ThemeContext.Provider>
   );
@@ -39,8 +45,10 @@ export function ThemeProvider({ children }) {
 
 export const useTheme = () => {
   const context = useContext(ThemeContext);
+
   if (!context) {
     throw new Error("useTheme must be used within a ThemeProvider");
   }
+
   return context;
 };
