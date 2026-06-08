@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { useTheme } from './ThemeContext'; // Import the hook
 import {
   User, Shield, Sun, Moon, Monitor, Palette, Check, X, ChevronRight,
   Lock, Bell, Download, Ban, History, Eye, Trash, EyeOff,
@@ -15,7 +14,6 @@ import {
 
 import { BACKEND } from '../utils/api';
 
-// ... (Your API helper code remains exactly the same) ...
 const api = (() => {
   const getToken = () => localStorage.getItem('token') || '';
   const getBase = () => {
@@ -62,13 +60,11 @@ const api = (() => {
 })();
 
 const SettingsAndPrivacy = () => {
-  // CONNECTED: Using theme from context instead of local state
-  const { theme: currentTheme, changeTheme } = useTheme();
-
   const [activeTab, setActiveTab] = useState(null);
   const [activeSubTab, setActiveSubTab] = useState(null);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [currentTheme, setCurrentTheme] = useState('dark');
   const [showThemeModal, setShowThemeModal] = useState(false);
   const [toast, setToast] = useState(null);
   const [apiReady, setApiReady] = useState(true);
@@ -113,42 +109,42 @@ const SettingsAndPrivacy = () => {
   const [newHiddenWord, setNewHiddenWord] = useState('');
 
   const themes = [
-    {
-      id: "system",
-      name: "System",
-      icon: <Monitor size={20} />,
-    },
-    {
-      id: "dark",
-      name: "Midnight",
-      icon: <Moon size={20} />,
-      preview: { bg: "#0a0a0f", accent: "#10b981", text: "#ffffff" },
-    },
-    {
-      id: "ocean",
-      name: "Ocean Blue",
-      icon: <Palette size={20} />,
-      preview: { bg: "#0a1628", accent: "#3b82f6", text: "#e2e8f0" },
-    },
-    {
-      id: "purple",
-      name: "Galaxy",
-      icon: <Sparkles size={20} />,
-      preview: { bg: "#0f0520", accent: "#a855f7", text: "#f3e8ff" },
-    },
-    {
-      id: "sunset",
-      name: "Sunset",
-      icon: <Sun size={20} />,
-      preview: { bg: "#1a0a0a", accent: "#f97316", text: "#fef3c7" },
-    },
-    {
-      id: "light",
-      name: "Daylight",
-      icon: <Sun size={20} />,
-      preview: { bg: "#f8fafc", accent: "#0ea5e9", text: "#0f172a" },
-    },
-  ];
+  {
+    id: "system",
+    name: "System",
+    icon: <Monitor size={20} />,
+  },
+  {
+    id: "dark",
+    name: "Midnight",
+    icon: <Moon size={20} />,
+    preview: { bg: "#0a0a0f", accent: "#10b981", text: "#ffffff" },
+  },
+  {
+    id: "ocean",
+    name: "Ocean Blue",
+    icon: <Palette size={20} />,
+    preview: { bg: "#0a1628", accent: "#3b82f6", text: "#e2e8f0" },
+  },
+  {
+    id: "purple",
+    name: "Galaxy",
+    icon: <Sparkles size={20} />,
+    preview: { bg: "#0f0520", accent: "#a855f7", text: "#f3e8ff" },
+  },
+  {
+    id: "sunset",
+    name: "Sunset",
+    icon: <Sun size={20} />,
+    preview: { bg: "#1a0a0a", accent: "#f97316", text: "#fef3c7" },
+  },
+  {
+    id: "light",
+    name: "Daylight",
+    icon: <Sun size={20} />,
+    preview: { bg: "#f8fafc", accent: "#0ea5e9", text: "#0f172a" },
+  },
+];
 
   const mainTabs = [
     { id: 'account', label: 'Account', icon: <User size={22} />, gradient: 'from-blue-500 to-cyan-400' },
@@ -174,8 +170,8 @@ const SettingsAndPrivacy = () => {
   };
 
   useEffect(() => {
-    // REMOVED: Manual theme initialization (now handled by ThemeProvider)
-    
+    const savedTheme = localStorage.getItem('mintza-theme') || 'dark';
+    applyTheme(savedTheme);
     if (!api.isReady()) {
       setApiReady(false);
       setLoading(false);
@@ -190,7 +186,21 @@ const SettingsAndPrivacy = () => {
     if (activeSubTab === 'hidden') fetchHiddenWords();
   }, [activeSubTab]);
 
-  // REMOVED: Local applyTheme function
+  const applyTheme = (themeId) => {
+    setCurrentTheme(themeId);
+    localStorage.setItem('mintza-theme', themeId);
+    const root = document.documentElement;
+    root.removeAttribute('data-theme');
+    if (themeId !== 'system') {
+      root.setAttribute('data-theme', themeId);
+    } else {
+      if (window.matchMedia?.('(prefers-color-scheme: light)').matches) {
+        root.setAttribute('data-theme', 'light');
+      } else {
+        root.setAttribute('data-theme', 'dark');
+      }
+    }
+  };
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type, id: Date.now() });
@@ -356,7 +366,7 @@ const SettingsAndPrivacy = () => {
 
   const handleLogout = async () => {
     await api.post('/api/auth/logout', {});
-    // Note: Theme removal is handled by ThemeProvider if desired, or kept persistently
+    localStorage.removeItem('mintza-theme');
     localStorage.removeItem('token');
     window.location.href = '/login';
   };
@@ -513,7 +523,7 @@ const SettingsAndPrivacy = () => {
         <Icon size={36} />
       </div>
       <p className="empty-state-title">{title}</p>
-      {subtitle && <p className="empty-state-subtitle">{subtitle}</p>
+      {subtitle && <p className="empty-state-subtitle">{subtitle}</p>}
     </div>
   );
 
@@ -529,7 +539,7 @@ const SettingsAndPrivacy = () => {
         </div>
         <div className="modal-body">
           {themes.map(theme => (
-            <button key={theme.id} onClick={() => { changeTheme(theme.id); setShowThemeModal(false); }}
+            <button key={theme.id} onClick={() => { applyTheme(theme.id); setShowThemeModal(false); }}
               className={`theme-option ${currentTheme === theme.id ? 'theme-option-active' : ''}`}
             >
               {theme.preview ? (
@@ -1323,39 +1333,6 @@ const SettingsAndPrivacy = () => {
   --premium-from: #f59e0b;
   --premium-to: #f97316;
   --premium-glow: rgba(245, 158, 11, 0.2);
-}
-
-/* System Preference Support */
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg-primary: #f8fafc;
-    --bg-secondary: #ffffff;
-    --bg-tertiary: #f1f5f9;
-    --bg-hover: #e2e8f0;
-    --bg-element: #ffffff;
-    --bg-glass: rgba(255, 255, 255, 0.85);
-    --text-primary: #0f172a;
-    --text-secondary: #475569;
-    --text-muted: #94a3b8;
-    --text-dim: #cbd5e1;
-    --accent: #0ea5e9;
-    --accent-hover: #0284c7;
-    --accent-light: #38bdf8;
-    --accent-glow: rgba(14, 165, 233, 0.15);
-    --accent-gradient: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
-    --danger: #dc2626;
-    --danger-bg: rgba(220, 38, 38, 0.06);
-    --danger-border: rgba(220, 38, 38, 0.15);
-    --warning: #d97706;
-    --warning-bg: rgba(217, 119, 6, 0.06);
-    --warning-border: rgba(217, 119, 6, 0.12);
-    --border: rgba(0, 0, 0, 0.08);
-    --border-hover: rgba(0, 0, 0, 0.12);
-    --border-focus: rgba(14, 165, 233, 0.4);
-    --premium-from: #d97706;
-    --premium-to: #ea580c;
-    --premium-glow: rgba(217, 119, 6, 0.15);
-  }
 }
 
 [data-theme="ocean"] {
