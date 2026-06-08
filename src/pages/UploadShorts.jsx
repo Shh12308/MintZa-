@@ -10,7 +10,8 @@ import {
   Trash2, Film, Layers, Clock, Eye, EyeOff, RefreshCw, Filter,
   Wand2, Video, Mic, Image, FileText, Sun, Moon, Sparkles,
   Check, AlertCircle, Info, Camera, CameraOff, Timer, RotateCcw,
-  ChevronLeft, ChevronRight, Volume2, VolumeX, Sliders
+  ChevronLeft, ChevronRight, Volume2, VolumeX, Sliders, 
+  FileVideo, Aperture, ChevronUp, Grid
 } from "lucide-react";
 import { BACKEND } from "../utils/api";
 
@@ -33,7 +34,8 @@ const FILTER_PRESETS = [
   { name: "Cool", css: "hue-rotate(20deg) saturate(80%) brightness(1.1)", ffmpeg: { cold: 0.5 } },
   { name: "Vintage", css: "sepia(50%) contrast(0.9)", ffmpeg: { vintage: 1 } },
   { name: "Dreamy", css: "brightness(1.2) contrast(0.9) blur(0.5px)", ffmpeg: { blur: 0.5 } },
-  { name: "Dramatic", css: "contrast(1.5) saturate(1.2)", ffmpeg: { contrast: 1.5, saturation: 1.2 } }
+  { name: "Dramatic", css: "contrast(1.5) saturate(1.2)", ffmpeg: { contrast: 1.5, saturation: 1.2 } },
+  { name: "Cyber", css: "hue-rotate(180deg) contrast(1.2) saturate(1.5)", ffmpeg: {} }
 ];
 
 export default function UploadShorts() {
@@ -59,7 +61,7 @@ export default function UploadShorts() {
 
   // Editing / Trimming States
   const [trimStart, setTrimStart] = useState(0);
-  const [trimEnd, setTrimEnd] = useState(0); // Default to 0, set on load
+  const [trimEnd, setTrimEnd] = useState(0);
   const [activePreset, setActivePreset] = useState("Normal");
   const [filters, setFilters] = useState({ blur: 0, sharpen: 0, vintage: 0, blackwhite: 0, warm: 0, cold: 0, contrast: 1, saturation: 1, brightness: 1 });
   
@@ -83,14 +85,14 @@ export default function UploadShorts() {
     bitrate: 5000
   });
 
-  const [activeTab, setActiveTab] = useState("edit"); // 'edit', 'trim', 'sound'
+  const [activeTab, setActiveTab] = useState("edit"); 
   const [uploading, setUploading] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [isSuccess, setIsSuccess] = useState(false);
 
   const isBlueTheme = document.documentElement.getAttribute('data-theme') === 'blue';
 
-   const getAuthHeaders = () => {
+  const getAuthHeaders = () => {
     const token = localStorage.getItem("mintza_token");
     return token ? { Authorization: `Bearer ${token}` } : {};
   };
@@ -219,7 +221,7 @@ export default function UploadShorts() {
     const newFilters = { blur: 0, sharpen: 0, vintage: 0, blackwhite: 0, warm: 0, cold: 0, contrast: 1, saturation: 1, brightness: 1 };
     if (preset && preset.ffmpeg) Object.assign(newFilters, preset.ffmpeg);
     setFilters(newFilters);
-    addNotification(`Applied filter: ${presetName}`, "success");
+    // Don't show notification for smooth UI
   };
 
   const getFilterStyle = () => {
@@ -238,6 +240,7 @@ export default function UploadShorts() {
     setPreviewUrl(URL.createObjectURL(f));
     addNotification("Video loaded into studio", "success");
     setIsSuccess(false);
+    setActiveTab("edit"); // Reset to edit tab
   };
 
   const handleVideoLoadedMetadata = () => {
@@ -287,8 +290,6 @@ export default function UploadShorts() {
       const command = ["-i", "input.mp4"];
       
       // 1. Trimming Logic
-      // Using -ss before -i is faster but less accurate, after -i is accurate.
-      // Given we are re-encoding anyway for filters, we put it after -i for frame accuracy.
       if (trimEnd - trimStart > 0) {
          command.push("-ss", trimStart.toString());
          command.push("-t", (trimEnd - trimStart).toString());
@@ -309,8 +310,6 @@ export default function UploadShorts() {
       }
       
       command.push("-b:v", `${exportSettings.bitrate}k`, "-r", exportSettings.fps.toString());
-      
-      // Faststart for web playback
       command.push("-movflags", "+faststart");
       
       const outputName = `output.${exportSettings.format}`;
@@ -351,7 +350,6 @@ export default function UploadShorts() {
 
   const generateFFmpegFilterString = (currentFilters, volume) => {
     const parts = [];
-    // Visual Filters
     if (currentFilters.brightness !== 1) parts.push(`brightness=${currentFilters.brightness}`);
     if (currentFilters.contrast !== 1) parts.push(`contrast=${currentFilters.contrast}`);
     if (currentFilters.saturation !== 1) parts.push(`saturation=${currentFilters.saturation}`);
@@ -360,10 +358,7 @@ export default function UploadShorts() {
     if (currentFilters.blackwhite > 0) parts.push(`format=gray`); 
     if (currentFilters.warm > 0) parts.push(`colorbalance=rs=${currentFilters.warm}:gs=0:bs=0`);
     if (currentFilters.cold > 0) parts.push(`colorbalance=rs=0:gs=0:bs=${currentFilters.cold}`);
-
-    // Audio Volume (appended to video filter chain)
     if (volume !== 1) parts.push(`volume=${volume}`);
-
     return parts.length > 0 ? parts.join(',') : null;
   };
 
@@ -377,298 +372,312 @@ export default function UploadShorts() {
   if (isSuccess) {
     return (
       <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center p-6">
-        <Check className="w-24 h-24 text-green-500 mb-6" />
-        <h2 className="text-3xl font-bold mb-2">Export Complete!</h2>
-        <p className="text-zinc-400 mb-8 text-center max-w-md">Your video has been published to home feed.</p>
-        <div className="flex gap-4">
-          <button onClick={() => navigate("/")} className="bg-blue-600 hover:bg-blue-700 px-8 py-3 rounded-lg font-semibold transition-colors">Go to Home Feed</button>
-          <button onClick={() => window.location.reload()} className="bg-zinc-800 hover:bg-zinc-700 px-8 py-3 rounded-lg font-semibold transition-colors">Create Another</button>
+        <div className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center mb-6 shadow-[0_0_20px_rgba(34,197,94,0.6)]">
+            <Check className="w-10 h-10 text-black" />
+        </div>
+        <h2 className="text-2xl font-bold mb-2">Posted!</h2>
+        <p className="text-zinc-400 mb-8 text-center">Your short is live on the feed.</p>
+        <div className="flex flex-col gap-3 w-full max-w-xs">
+            <button onClick={() => navigate("/")} className="bg-white text-black font-bold py-3 rounded-lg hover:bg-zinc-200 transition">Back to Home</button>
+            <button onClick={() => window.location.reload()} className="bg-zinc-800 font-bold py-3 rounded-lg hover:bg-zinc-700 transition text-zinc-300">Create New Short</button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-black text-white flex flex-col" style={{ fontFamily: 'Inter, sans-serif' }}>
+    <div className="fixed inset-0 bg-black text-white flex flex-col items-center justify-center font-sans overflow-hidden">
       {uploading && <UploadProgress onClose={() => setUploading(false)} />}
 
-      <header className="h-16 border-b border-zinc-800 flex items-center justify-between px-4 z-10 relative bg-zinc-900">
-        <div className="flex items-center gap-3">
-            <h1 className="text-xl font-bold flex items-center gap-2">
-                <Film className="w-6 h-6 text-red-500" />
-                Shorts Studio
-            </h1>
-        </div>
-        <div className="flex items-center gap-3">
-            <div className="hidden lg:flex bg-zinc-800 rounded-lg px-3 py-1 text-sm text-zinc-400">mintza.xyz</div>
-            <button onClick={() => navigate("/settings")} className="p-2 bg-zinc-800 rounded-full hover:bg-zinc-700 transition-colors">
-                <Settings className="w-5 h-5 text-zinc-400" />
+      {/* Hidden File Input */}
+      <input type="file" id="video-upload" className="hidden" accept="video/*" onChange={handleVideoUpload} />
+
+      {/* Main Container - "The Phone" */}
+      <div className="relative w-full h-full md:w-[400px] md:h-[850px] bg-zinc-950 md:rounded-[3rem] md:border-[8px] md:border-zinc-900 shadow-2xl overflow-hidden flex flex-col">
+        
+        {/* Top Bar */}
+        <div className="absolute top-0 left-0 right-0 z-20 flex justify-between items-center p-4 pt-8 bg-gradient-to-b from-black/80 to-transparent">
+            <button onClick={() => navigate(-1)} className="p-2 bg-black/30 backdrop-blur-sm rounded-full hover:bg-black/50 transition">
+                <X className="w-5 h-5 text-white" />
             </button>
+            <div className="flex gap-4">
+                 <label htmlFor="video-upload" className="p-2 bg-black/30 backdrop-blur-sm rounded-full hover:bg-black/50 transition cursor-pointer">
+                    <Upload className="w-5 h-5 text-white" />
+                </label>
+                <button onClick={() => navigate("/settings")} className="p-2 bg-black/30 backdrop-blur-sm rounded-full hover:bg-black/50 transition">
+                    <Music className="w-5 h-5 text-white" /> {/* Placeholder for More */}
+                </button>
+            </div>
         </div>
-      </header>
 
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
-        {/* Main Stage */}
-        <div className="flex-1 flex flex-col bg-zinc-950 relative">
-          <div className="flex-1 flex items-center justify-center p-4 relative overflow-hidden">
-            {/* Countdown Overlay */}
-            {countdownVal > 0 && (
-              <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-                <span className="text-9xl font-bold animate-pulse">{countdownVal}</span>
+        {/* Video Area (Full Height) */}
+        <div className="flex-1 relative bg-black flex items-center justify-center overflow-hidden">
+          
+          {/* Recording Timer */}
+          {isRecording && (
+              <div className="absolute top-20 left-4 bg-red-600/90 px-2 py-0.5 rounded text-[10px] font-bold tracking-wider z-20 flex items-center gap-1">
+                 <div className="w-1.5 h-1.5 bg-white rounded-full animate-pulse" />
+                 REC {formatTime(recordingDuration)}
               </div>
-            )}
+          )}
 
-            {/* Recording Timer Overlay */}
-            {isRecording && (
-              <div className="absolute top-4 left-4 bg-red-600/90 px-3 py-1 rounded-md flex items-center gap-2">
-                 <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-                 <span className="text-sm font-mono font-bold tracking-widest">{formatTime(recordingDuration)}</span>
-                 <button onClick={stopRecording} className="bg-red-600 hover:bg-red-700 px-2 py-0.5 rounded text-xs font-bold ml-2">FINISH</button>
-              </div>
-            )}
-
+          {/* Video Player / Camera Feed */}
+          <div className="absolute inset-0 w-full h-full bg-black">
             {previewUrl ? (
-              <div className="relative w-full max-w-3xl h-full max-h-[75vh] bg-black rounded-xl overflow-hidden shadow-2xl ring-1 ring-zinc-800">
-                <video
-                    ref={videoRef}
-                    src={previewUrl}
-                    className="w-full h-full object-contain"
-                    style={{ filter: getFilterStyle() }}
-                    onLoadedMetadata={handleVideoLoadedMetadata}
-                    onTimeUpdate={handleVideoTimeUpdate}
-                />
-                <div className="absolute inset-0 flex flex-col justify-between p-4 bg-gradient-to-b from-black/60 via-transparent to-black/60 opacity-0 hover:opacity-100 transition-opacity">
-                  <div className="flex justify-end">
-                    <button onClick={handleRetake} className="bg-zinc-800/80 hover:bg-zinc-800 px-3 py-1 rounded-full text-xs flex items-center gap-1 backdrop-blur-md border border border-zinc-700">
-                      <RotateCcw className="w-3 h-3" /> Retake
-                    </button>
-                  </div>
-                  <div className="flex justify-center items-center gap-4">
-                    <button onClick={() => seekVideo(currentTime - 5)} className="p-2 bg-black/40 hover:bg-black/60 rounded-full transition-colors"><SkipBack className="w-5 h-5" /></button>
-                    <button onClick={togglePlayPause} className="bg-white text-black rounded-full p-3 hover:scale-105 transition-transform">
-                      {isPlaying ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6 ml-0.5" />}
-                    </button>
-                    <button onClick={() => seekVideo(currentTime + 5)} className="p-2 bg-black/40 hover:bg-black/60 rounded-full transition-colors"><SkipForward className="w-5 h-5" /></button>
-                  </div>
-                  <div className="text-center font-mono text-sm">{formatTime(currentTime)} / {formatTime(duration || 0)}</div>
-                </div>
-              </div>
+              <video
+                  ref={videoRef}
+                  src={previewUrl}
+                  className="w-full h-full object-cover"
+                  style={{ filter: getFilterStyle() }}
+                  onLoadedMetadata={handleVideoLoadedMetadata}
+                  onTimeUpdate={handleVideoTimeUpdate}
+                  loop
+              />
             ) : (
-              <div className="relative w-full max-w-3xl h-[600px] bg-black rounded-xl overflow-hidden shadow-2xl ring-1 ring-zinc-800 flex flex-col items-center justify-center">
-                {cameraStream ? (
-                     <video ref={videoRef} autoPlay muted playsInline className="w-full h-full object-cover transform scale-x-[-1]" style={{ filter: getFilterStyle() }} />
-                ) : (
-                  <div className="flex flex-col items-center gap-4 animate-pulse">
-                    <CameraOff className="w-12 h-12 text-zinc-600" />
-                    <p className="text-zinc-500">Initializing Camera...</p>
+              cameraStream ? (
+                  <video ref={videoRef} autoPlay muted playsInline className="w-full h-full object-cover transform scale-x-[-1]" style={{ filter: getFilterStyle() }} />
+              ) : (
+                  <div className="flex flex-col items-center justify-center h-full bg-zinc-900 text-zinc-500">
+                      <CameraOff className="w-10 h-10 mb-2" />
+                      <span className="text-xs">Camera Loading...</span>
                   </div>
-                )}
-                <div className="absolute bottom-8 w-full px-6 flex items-center justify-between z-10">
-                  <button onClick={switchCamera} className="p-3 bg-black/40 rounded-full hover:bg-black/60 transition backdrop-blur-md text-white">
-                    <RotateCcw className="w-6 h-6" />
-                  </button>
-                  <div className="relative group">
-                    <div className={`absolute inset-0 bg-red-500 rounded-full blur-lg opacity-0 ${isRecording ? 'opacity-50 animate-pulse' : ''}`}></div>
-                    <button onPointerDown={handleRecordButtonPress} onPointerUp={handleRecordButtonRelease} onPointerLeave={handleRecordButtonRelease}
-                        className={`relative w-20 h-20 rounded-full border-4 flex items-center justify-center transition-all duration-200 active:scale-95 touch-none ${isRecording ? 'bg-red-600 border-red-400' : 'bg-red-500 border-white'}`}>
-                      <div className={`w-6 h-6 bg-white rounded-full transition-all ${isRecording ? 'w-4 h-4 rounded-sm' : 'rounded-full'}`}></div>
-                    </button>
-                  </div>
-                  <button onClick={() => setUseCountdown(!useCountdown)} className={`p-3 rounded-full hover:bg-black/60 transition backdrop-blur-md flex flex-col items-center ${useCountdown ? 'bg-white text-black' : 'bg-black/40 text-white'}`}>
-                    <Timer className="w-6 h-6" />
-                    <span className="text-[10px] font-bold">{useCountdown ? "3s" : "OFF"}</span>
-                  </button>
-                </div>
-                {!isRecording && (
-                  <div className="absolute bottom-24 w-full overflow-x-auto flex gap-4 px-6 pb-2 no-scrollbar">
-                    {FILTER_PRESETS.map((preset) => (
-                      <button key={preset.name} onClick={() => applyPreset(preset.name)} className={`flex flex-col items-center gap-1 min-w-[70px] ${activePreset === preset.name ? 'opacity-100' : 'opacity-70'}`}>
-                        <div className={`w-14 h-14 rounded-full border-2 overflow-hidden bg-zinc-800 transition-all ${activePreset === preset.name ? 'border-blue-500 scale-110' : 'border-transparent'}`} style={{ background: 'gray', filter: preset.css }}>
-                           <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-zinc-700 to-zinc-900"><Sparkles className="w-4 h-4 text-white/50" /></div>
-                        </div>
-                        <span className={`text-[10px] ${activePreset === preset.name ? (isBlueTheme ? 'text-blue-400' : 'text-green-400') : 'text-zinc-400'} font-bold`}>{preset.name}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              )
             )}
           </div>
+
+          {/* Center Overlay: Countdown */}
+          {countdownVal > 0 && (
+            <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-sm">
+              <span className="text-8xl font-black text-white drop-shadow-lg animate-bounce">{countdownVal}</span>
+            </div>
+          )}
+
+          {/* Center Overlay: Play Controls (Only when paused video) */}
+          {previewUrl && !isPlaying && (
+             <div className="absolute inset-0 flex items-center justify-center z-10">
+                 <button onClick={togglePlayPause} className="bg-white/20 backdrop-blur-md p-4 rounded-full hover:bg-white/30 transition border border-white/10">
+                    <Play className="w-8 h-8 text-white fill-current ml-1" />
+                 </button>
+             </div>
+          )}
+
+          {/* Right Side: Floating Retake/Check Buttons (Edit Mode) */}
+          {previewUrl && (
+              <div className="absolute right-4 bottom-[25%] flex flex-col gap-4 z-20">
+                  <button onClick={handleRetake} className="bg-black/40 backdrop-blur-md p-2.5 rounded-full border border-white/10 hover:bg-black/60 transition">
+                      <RotateCcw className="w-5 h-5 text-white" />
+                  </button>
+              </div>
+          )}
+
+          {/* Recording Mode UI (Bottom Center) */}
+          {!previewUrl && (
+             <div className="absolute bottom-[25%] w-full flex justify-center items-center gap-8 z-20">
+                <button onClick={switchCamera} className="p-3 bg-black/40 backdrop-blur-md rounded-full border border-white/10 hover:bg-black/60 transition">
+                    <RotateCcw className="w-6 h-6 text-white" />
+                </button>
+                
+                <div className="relative">
+                    <div className={`absolute -inset-4 bg-red-500 rounded-full blur-xl opacity-0 ${isRecording ? 'opacity-40 animate-pulse' : ''} transition-opacity`}></div>
+                    <button 
+                        onPointerDown={handleRecordButtonPress} 
+                        onPointerUp={handleRecordButtonRelease} 
+                        onPointerLeave={handleRecordButtonRelease}
+                        className={`relative w-20 h-20 rounded-full border-4 flex items-center justify-center transition-all duration-200 active:scale-95 touch-none ${isRecording ? 'bg-red-600 border-white scale-90' : 'bg-red-500 border-white'}`}
+                    >
+                        <div className={`bg-white transition-all duration-200 ${isRecording ? 'w-6 h-6 rounded-sm' : 'w-7 h-7 rounded-full'}`}></div>
+                    </button>
+                </div>
+
+                <button onClick={() => setUseCountdown(!useCountdown)} className={`p-3 bg-black/40 backdrop-blur-md rounded-full border border-white/10 hover:bg-black/60 transition flex flex-col items-center justify-center ${useCountdown ? 'bg-white/20' : ''}`}>
+                    <Timer className="w-5 h-5 text-white mb-0.5" />
+                    {useCountdown && <span className="text-[8px] font-bold">3s</span>}
+                </button>
+             </div>
+          )}
+
+          {/* Filter Carousel (Edit Mode / Camera Mode) */}
+          <div className="absolute bottom-[15%] w-full z-20">
+             <div className="flex overflow-x-auto px-6 gap-4 pb-4 no-scrollbar snap-x">
+                {FILTER_PRESETS.map((preset) => (
+                  <button 
+                    key={preset.name} 
+                    onClick={() => applyPreset(preset.name)} 
+                    className={`flex flex-col items-center gap-1.5 min-w-[60px] snap-center cursor-pointer group`}
+                  >
+                    <div 
+                        className={`w-14 h-14 rounded-full border-2 overflow-hidden bg-zinc-800 transition-all relative ${activePreset === preset.name ? 'border-pink-500 scale-110 shadow-[0_0_15px_rgba(236,72,153,0.5)]' : 'border-transparent opacity-70 group-hover:opacity-100'}`} 
+                        style={{ background: 'linear-gradient(135deg, #333, #111)', filter: preset.css }}
+                    >
+                       <div className="w-full h-full flex items-center justify-center">
+                          {activePreset === preset.name ? <Check className="w-4 h-4 text-white drop-shadow-md" /> : <Sparkles className="w-4 h-4 text-white/50" />}
+                       </div>
+                    </div>
+                    <span className={`text-[10px] font-medium whitespace-nowrap ${activePreset === preset.name ? 'text-white' : 'text-zinc-400'}`}>{preset.name}</span>
+                  </button>
+                ))}
+             </div>
+          </div>
+
         </div>
 
-        {/* Right Sidebar */}
-        <div className="w-full lg:w-80 bg-zinc-900 border-l border-zinc-800 overflow-y-auto flex flex-col">
-          <div className="p-4 space-y-6 flex-1">
-            
-            {/* Tab Navigation */}
-            <div className="flex bg-zinc-800 rounded-lg p-1 mb-6 shadow-inner">
-                {['edit', 'trim', 'sound'].map((tab) => (
-                    <button
-                        key={tab}
-                        onClick={() => setActiveTab(tab)}
-                        className={`flex-1 py-2 text-sm font-medium rounded-md transition-all capitalize flex items-center justify-center gap-2 ${
-                            activeTab === tab 
-                            ? 'bg-zinc-700 text-white shadow-sm' 
-                            : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50'
-                        }`}
-                    >
-                        {tab === 'edit' && <Type className="w-3 h-3" />}
-                        {tab === 'trim' && <Scissors className="w-3 h-3" />}
-                        {tab === 'sound' && <Music className="w-3 h-3" />}
-                        {tab}
-                    </button>
-                ))}
-            </div>
-
-            {/* Tab Content */}
-            <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
-              {activeTab === 'edit' && (
-                <div className="space-y-4">
-                    <h3 className="text-lg font-semibold">Details</h3>
-                    <div className="space-y-3">
-                        <div>
-                            <label className="block text-sm font-medium text-zinc-400 mb-1">Title <span className="text-red-500">*</span></label>
-                            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Add a title..." className="w-full bg-zinc-800 rounded px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500" maxLength={100} />
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-zinc-400 mb-1">Description</label>
-                            <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Describe your short..." rows={4} className="w-full bg-zinc-800 rounded px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none" maxLength={500} />
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-zinc-400 mb-1">Category</label>
-                            <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full bg-zinc-800 rounded px-3 py-2 text-sm focus:outline-none appearance-none">
-                            {["general", "gaming", "music", "education", "entertainment"].map(c => (
-                                <option key={c} value={c} className="bg-zinc-800">{c.charAt(0).toUpperCase() + c.slice(1)}</option>
-                            ))}
-                            </select>
-                        </div>
+        {/* Bottom Sheet / Controls */}
+        {previewUrl && (
+            <div className="h-[35%] bg-zinc-900/95 backdrop-blur-xl border-t border-white/5 flex flex-col animate-in slide-in-from-bottom-10 duration-300">
+                
+                {/* Timeline Strip */}
+                <div className="h-8 bg-black/50 w-full flex items-center px-4 gap-2 border-b border-white/5">
+                    <button onClick={() => seekVideo(currentTime - 5)} className="text-zinc-400 hover:text-white"><SkipBack className="w-4 h-4" /></button>
+                    <div className="flex-1 h-1 bg-zinc-700 rounded-full overflow-hidden relative group cursor-pointer" onClick={(e) => {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const pos = (e.clientX - rect.left) / rect.width;
+                        seekVideo(pos * duration);
+                    }}>
+                        <div className="absolute top-0 left-0 h-full bg-pink-500" style={{ width: `${(currentTime / duration) * 100}%` }}></div>
                     </div>
+                    <button onClick={() => seekVideo(currentTime + 5)} className="text-zinc-400 hover:text-white"><SkipForward className="w-4 h-4" /></button>
+                    <span className="text-[10px] font-mono text-zinc-400 w-20 text-right">{formatTime(currentTime)}</span>
                 </div>
-              )}
 
-              {activeTab === 'trim' && (
-                <div className="space-y-4">
-                    <h3 className="text-lg font-semibold flex items-center gap-2"><Scissors className="w-4 h-4" /> Trim Video</h3>
-                    {!file && <p className="text-zinc-500 text-sm text-center py-4">Upload or record a video to trim.</p>}
-                    {file && (
-                        <>
-                            <div className="flex justify-between text-sm text-zinc-400">
+                {/* Tabs Navigation */}
+                <div className="flex justify-around items-center py-2 border-b border-white/5 bg-zinc-900">
+                    {[
+                        { id: 'edit', label: 'Details', icon: Type },
+                        { id: 'trim', label: 'Adjust', icon: Scissors },
+                        { id: 'sound', label: 'Audio', icon: Music }
+                    ].map((tab) => (
+                        <button
+                            key={tab.id}
+                            onClick={() => setActiveTab(tab.id)}
+                            className={`flex flex-col items-center justify-center w-full h-12 space-y-1 transition-colors ${activeTab === tab.id ? 'text-pink-500' : 'text-zinc-500'}`}
+                        >
+                            <tab.icon className={`w-5 h-5 ${activeTab === tab.id ? 'stroke-[2.5px]' : 'stroke-[2px]'}`} />
+                            <span className="text-[9px] font-medium tracking-wide uppercase">{tab.label}</span>
+                            {activeTab === tab.id && <div className="w-1 h-1 bg-pink-500 rounded-full" />}
+                        </button>
+                    ))}
+                </div>
+
+                {/* Tab Content */}
+                <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                    {activeTab === 'edit' && (
+                        <div className="space-y-3 animate-in fade-in duration-200">
+                            <input 
+                                type="text" 
+                                value={title} 
+                                onChange={(e) => setTitle(e.target.value)} 
+                                placeholder="Title for your short..." 
+                                className="w-full bg-transparent text-white placeholder-zinc-600 text-lg font-semibold focus:outline-none border-b border-zinc-700 pb-2 focus:border-pink-500 transition-colors" 
+                                maxLength={100} 
+                            />
+                            <textarea 
+                                value={description} 
+                                onChange={(e) => setDescription(e.target.value)} 
+                                placeholder="Add a description #hashtags" 
+                                rows={2} 
+                                className="w-full bg-zinc-800/50 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-pink-500 resize-none placeholder-zinc-500 text-zinc-200" 
+                                maxLength={500} 
+                            />
+                            <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
+                                {["general", "gaming", "music", "comedy", "education"].map(c => (
+                                    <button 
+                                        key={c} 
+                                        onClick={() => setCategory(c)}
+                                        className={`px-3 py-1 rounded-full text-xs border whitespace-nowrap transition ${category === c ? 'bg-pink-500/20 border-pink-500 text-pink-300' : 'bg-transparent border-zinc-700 text-zinc-400'}`}
+                                    >
+                                        {c.charAt(0).toUpperCase() + c.slice(1)}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {activeTab === 'trim' && (
+                        <div className="space-y-4 animate-in fade-in duration-200">
+                            <div className="flex justify-between items-center text-xs text-zinc-400 px-1">
                                 <span>Start: {formatTime(trimStart)}</span>
                                 <span>End: {formatTime(trimEnd)}</span>
                             </div>
-                            <div className="space-y-6 pt-2">
-                                <div>
-                                    <label className="block text-xs font-medium text-zinc-500 mb-1">Start Time</label>
+                            <div className="space-y-6">
+                                <div className="space-y-2">
+                                    <div className="w-full h-1 bg-zinc-800 rounded-full relative">
+                                        <div className="absolute top-0 bottom-0 bg-gradient-to-r from-pink-500 to-purple-500 opacity-50" style={{ left: `${(trimStart/duration)*100}%`, right: `${100 - (trimEnd/duration)*100}%` }}></div>
+                                    </div>
                                     <input 
-                                        type="range" 
-                                        min="0" 
-                                        max={duration} 
-                                        step="0.1" 
-                                        value={trimStart} 
-                                        onChange={(e) => {
-                                            const val = parseFloat(e.target.value);
-                                            setTrimStart(val);
-                                            if (trimEnd < val) setTrimEnd(val + 1);
-                                            seekVideo(val);
-                                        }}
-                                        className="w-full h-2 bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-blue-500"
+                                        type="range" min="0" max={duration} step="0.1" value={trimStart} 
+                                        onChange={(e) => { setTrimStart(parseFloat(e.target.value)); seekVideo(parseFloat(e.target.value)); }}
+                                        className="w-full h-1 appearance-none bg-transparent cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-lg"
                                     />
                                 </div>
-                                <div>
-                                    <label className="block text-xs font-medium text-zinc-500 mb-1">End Time</label>
+                                <div className="space-y-2">
                                     <input 
-                                        type="range" 
-                                        min="0" 
-                                        max={duration} 
-                                        step="0.1" 
-                                        value={trimEnd} 
-                                        onChange={(e) => {
-                                            const val = parseFloat(e.target.value);
-                                            setTrimEnd(val);
-                                            if (trimStart > val) setTrimStart(val - 1 > 0 ? val - 1 : 0);
-                                        }}
-                                        className="w-full h-2 bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-blue-500"
+                                        type="range" min="0" max={duration} step="0.1" value={trimEnd} 
+                                        onChange={(e) => { setTrimEnd(parseFloat(e.target.value)); seekVideo(parseFloat(e.target.value)); }}
+                                        className="w-full h-1 appearance-none bg-transparent cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-lg"
                                     />
                                 </div>
                             </div>
-                            <button onClick={() => { setTrimStart(0); setTrimEnd(duration); }} className="w-full py-2 text-xs bg-zinc-800 hover:bg-zinc-700 rounded text-zinc-300 transition">Reset Trim</button>
-                        </>
+                            <button onClick={() => { setTrimStart(0); setTrimEnd(duration); }} className="w-full py-2 text-xs bg-zinc-800 hover:bg-zinc-700 rounded text-zinc-400 transition font-medium">Reset Trim</button>
+                        </div>
                     )}
-                </div>
-              )}
 
-              {activeTab === 'sound' && (
-                <div className="space-y-4">
-                    <h3 className="text-lg font-semibold flex items-center gap-2"><Music className="w-4 h-4" /> Audio Settings</h3>
-                    <div className="space-y-4 pt-2">
-                        <div>
-                            <div className="flex justify-between items-center mb-2">
-                                <label className="text-sm font-medium text-zinc-400">Volume</label>
-                                <span className="text-xs text-zinc-500">{Math.round(audioVolume * 100)}%</span>
+                    {activeTab === 'sound' && (
+                        <div className="space-y-4 animate-in fade-in duration-200">
+                            <div className="bg-zinc-800/50 p-3 rounded-xl border border-white/5 flex items-center gap-3">
+                                <div className="w-8 h-8 rounded-full bg-pink-500/20 flex items-center justify-center text-pink-500">
+                                    <Music className="w-4 h-4" />
+                                </div>
+                                <div className="flex-1">
+                                    <div className="text-xs font-bold text-white">Original Sound</div>
+                                    <div className="text-[10px] text-zinc-400">Recorded with Mintza</div>
+                                </div>
+                                <Volume2 className="w-4 h-4 text-zinc-500" />
                             </div>
-                            <div className="flex items-center gap-3">
-                                {audioVolume === 0 ? <VolumeX className="w-4 h-4 text-zinc-500" /> : <Volume2 className="w-4 h-4 text-zinc-500" />}
+                            <div className="space-y-2">
+                                <div className="flex justify-between text-xs text-zinc-400 font-medium">
+                                    <span>Volume</span>
+                                    <span>{Math.round(audioVolume * 100)}%</span>
+                                </div>
                                 <input 
-                                    type="range" 
-                                    min="0" 
-                                    max="2" 
-                                    step="0.1" 
-                                    value={audioVolume} 
+                                    type="range" min="0" max="2" step="0.1" value={audioVolume} 
                                     onChange={(e) => setAudioVolume(parseFloat(e.target.value))}
-                                    className="flex-1 h-2 bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-blue-500"
+                                    className="w-full h-1.5 bg-zinc-800 rounded-full appearance-none cursor-pointer accent-pink-500"
                                 />
                             </div>
                         </div>
-                        <div className="p-3 bg-zinc-800/50 rounded border border-zinc-800">
-                            <p className="text-xs text-zinc-400">
-                                Adjust the master volume of the exported video. This will permanently change the audio level in the final file.
-                            </p>
-                        </div>
-                    </div>
+                    )}
                 </div>
-              )}
-            </div>
 
-            {/* Export Settings (Always Visible) */}
-            <div className="pt-6 border-t border-zinc-800">
-              <h3 className="text-sm font-semibold text-zinc-500 uppercase tracking-wider mb-4">Export Options</h3>
-              <div className="grid grid-cols-2 gap-4 mb-4">
-                <div>
-                    <label className="block text-xs font-medium text-zinc-400 mb-1">Resolution</label>
-                    <select value={exportSettings.resolution} onChange={(e) => setExportSettings({...exportSettings, resolution: e.target.value})} className="w-full bg-zinc-800 rounded px-2 py-1.5 text-sm focus:outline-none appearance-none">
+                {/* Post Button Area */}
+                <div className="p-3 border-t border-white/5 bg-zinc-900 flex items-center gap-3">
+                    <select value={exportSettings.resolution} onChange={(e) => setExportSettings({...exportSettings, resolution: e.target.value})} className="bg-black/30 text-xs text-zinc-300 rounded px-2 py-1.5 focus:outline-none border border-white/5">
                         <option value="720p">720p</option>
                         <option value="1080p">1080p</option>
                         <option value="4K">4K</option>
                     </select>
+                    <button 
+                        onClick={exportVideo} 
+                        disabled={uploading || !file || !title.trim()} 
+                        className="flex-1 bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 disabled:from-zinc-700 disabled:to-zinc-800 disabled:cursor-not-allowed py-2.5 rounded-xl font-bold text-sm shadow-lg shadow-pink-900/20 transition-all flex items-center justify-center gap-2"
+                    >
+                        {uploading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                        Post Short
+                    </button>
                 </div>
-                <div>
-                    <label className="block text-xs font-medium text-zinc-400 mb-1">Quality</label>
-                    <select value={exportSettings.quality} onChange={(e) => setExportSettings({...exportSettings, quality: e.target.value})} className="w-full bg-zinc-800 rounded px-2 py-1.5 text-sm focus:outline-none appearance-none">
-                        <option value="low">Low</option>
-                        <option value="medium">Med</option>
-                        <option value="high">High</option>
-                    </select>
-                </div>
-              </div>
-                <button onClick={exportVideo} disabled={uploading || !file || !title.trim()} className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:from-zinc-700 disabled:to-zinc-800 disabled:cursor-not-allowed px-4 py-3 rounded-lg flex items-center justify-center gap-2 font-semibold transition-all shadow-lg" style={{ boxShadow: isBlueTheme ? '0 4px 20px rgba(59, 130, 246, 0.3)' : '0 4px 20px rgba(16, 185, 129, 0.3)' }}>
-                  {uploading ? <RefreshCw className="w-5 h-5 animate-spin" /> : <Upload className="w-5 h-5" />}
-                  Publish Video
-                </button>
             </div>
-          </div>
-        </div>
+        )}
+      </div>
 
-        {/* Notifications */}
-        <div className="fixed bottom-4 right-4 space-y-2 z-50 pointer-events-none">
+      {/* Notifications Toast */}
+      <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none">
           {notifications.map(notification => (
-            <div key={notification.id} className={`p-3 rounded-lg shadow-lg flex items-start gap-2 max-w-sm pointer-events-auto ${notification.type === 'error' ? 'bg-red-900' : notification.type === 'success' ? 'bg-green-900' : 'bg-blue-900'}`}>
+            <div key={notification.id} className={`p-3 rounded-xl shadow-2xl flex items-start gap-3 pointer-events-auto backdrop-blur-md border border-white/10 ${notification.type === 'error' ? 'bg-red-900/80' : notification.type === 'success' ? 'bg-green-900/80' : 'bg-blue-900/80'}`}>
               {notification.type === 'error' && <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5 text-red-400" />}
               {notification.type === 'success' && <Check className="w-5 h-5 flex-shrink-0 mt-0.5 text-green-400" />}
               {notification.type === 'info' && <Info className="w-5 h-5 flex-shrink-0 mt-0.5 text-blue-400" />}
-              <p className="text-sm">{notification.message}</p>
+              <p className="text-sm font-medium text-white">{notification.message}</p>
             </div>
           ))}
-        </div>
       </div>
     </div>
   );
