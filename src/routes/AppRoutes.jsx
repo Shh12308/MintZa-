@@ -23,8 +23,7 @@ const CreateProduct = lazy(() => import("../pages/CreateProduct"));
 const ApplyPage = lazy(() => import("../pages/Apply"));
 const Premium = lazy(() => import("../pages/Premium"));
 const ViewProfilePage = lazy(() => import("../components/ViewProfilePage"));
-const LoginPage = lazy(() => import("../pages/LoginPage"));
-const SignUp = lazy(() => import("../components/SignUp"));
+const AuthPage = lazy(() => import("../pages/AuthPage"));
 const Music = lazy(() => import("../pages/Music"));
 const SettingsAndPrivacy = lazy(() => import("../pages/SettingsAndPrivacy"));
 const ShopPage = lazy(() => import("../pages/BuyCoin"));
@@ -42,13 +41,13 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
-      <Route path="/login" element={<LoginPage />} />
+      
       <Route path="/verify" element={<Verification />} />
       <Route path="/watchs" element={<WatchStream />} />
       <Route path="/orders" element={<Orders />} />
       <Route path="/start" element={<StartStream />} />
       <Route path="/uploadm" element={<MusicUploadPage />} />
-      <Route path="/signup" element={<SignUp />} />
+      <Route path="/auth" element={<AuthPage />} />
       <Route path="/uploads" element={<UploadShorts />} />
       <Route path="/library" element={<Library />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
