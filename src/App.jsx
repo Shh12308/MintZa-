@@ -9,11 +9,11 @@ const AppRoutes = React.lazy(() => import("./routes/AppRoutes"));
 function App() {
   return (
     <BrowserRouter>
-      
+      <Providers>
         <Suspense fallback={<div>Loading...</div>}>
           <AppRoutes />
         </Suspense>
-      
+      </Providers>
     </BrowserRouter>
   );
 }
