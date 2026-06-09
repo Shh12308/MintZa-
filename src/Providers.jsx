@@ -3,7 +3,7 @@ import { NotificationProvider } from "./context/NotificationContext";
 
 import { AuthProvider } from "./context/AuthContext";
 import { UserProvider } from "./context/UserContext";
-import { PreferencesProvider } from "./context/PreferencesContext";
+
 import { PremiumProvider } from "./context/PremiumContext";
 
 import { MusicPlayerProvider } from "./context/MusicPlayerContext";
@@ -18,7 +18,7 @@ export default function Providers({ children }) {
       <NotificationProvider>
         <AuthProvider>
           <UserProvider>
-            <PreferencesProvider>
+            
               <PremiumProvider>
                 <MusicPlayerProvider>
                   <WatchHistoryProvider>
@@ -32,7 +32,7 @@ export default function Providers({ children }) {
                   </WatchHistoryProvider>
                 </MusicPlayerProvider>
               </PremiumProvider>
-            </PreferencesProvider>
+            
           </UserProvider>
         </AuthProvider>
       </NotificationProvider>
