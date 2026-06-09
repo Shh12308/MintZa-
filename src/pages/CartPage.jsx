@@ -26,23 +26,35 @@ const CartPage = () => {
   const total = cart.reduce((sum, item) => sum + (parseFloat(item.price) * item.quantity), 0);
 
   const handleCheckout = async () => {
-    try {
-      // Prepare payload for backend
-      const orderItems = cart.map(item => ({ productId: item.id, quantity: item.quantity }));
-      
-      await checkout(orderItems);
-      
-      // Clear Cart
-      setCart([]);
-      localStorage.removeItem('cart');
-      
-      alert('Order Placed Successfully!');
-      navigate('/'); 
-    } catch (err) {
-      console.error(err);
-      alert('Checkout failed. Please try again.');
+  try {
+    const response = await fetch(
+      `${process.env.REACT_APP_BACKEND_URL}/payments/create-checkout-session`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization:
+            "Bearer " + localStorage.getItem("token"),
+        },
+        body: JSON.stringify({
+          items: cart.map(item => ({
+            productId: item.id,
+            quantity: item.quantity,
+          })),
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (data.url) {
+      window.location.href = data.url;
     }
-  };
+  } catch (err) {
+    console.error(err);
+    alert("Checkout failed");
+  }
+};
 
   if (cart.length === 0) {
     return (
