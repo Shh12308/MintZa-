@@ -8,7 +8,7 @@ import { PremiumProvider } from "./context/PremiumContext";
 
 import { MusicPlayerProvider } from "./context/MusicPlayerContext";
 import { WatchHistoryProvider } from "./context/WatchHistoryContext";
-import { useUnifiedVideo } from "./context/UnifiedVideoContext";
+import { UnifiedVideoProvider } from "./context/UnifiedVideoContext";
 import { CallOverlayProvider } from "./context/CallContext";
 import { InternetStatusProvider } from "./context/InternetStatusContext";
 
@@ -22,13 +22,13 @@ export default function Providers({ children }) {
               <PremiumProvider>
                 <MusicPlayerProvider>
                   <WatchHistoryProvider>
-                    <useUnifiedVideo>
+                    <UnifiedVideoProvider>
                       <CallOverlayProvider>
                         <InternetStatusProvider>
                           {children}
                         </InternetStatusProvider>
                       </CallOverlayProvider>
-                    </useUnifiedVideo>
+                    </UnifiedVideoProvider>
                   </WatchHistoryProvider>
                 </MusicPlayerProvider>
               </PremiumProvider>
