@@ -15,7 +15,7 @@ const ForgotPassword = lazy(() => import("../components/ForgotPassword"));
 const WatchStream = lazy(() => import("../pages/WatchStream"));
 const Orders = lazy(() => import("../pages/Orders"));
 const KidsBrowse = lazy(() => import("../pages/Kids"));
-const ChatModule = lazy(() => import("../components/ChatModule"));
+const Watch = lazy(() => import("../components/Watch"));
 const VideoUploadPage = lazy(() => import("../pages/UploadVideo"));
 const CreatorDashboard = lazy(() => import("../pages/CreatorDashboard"));
 const MusicUploadPage = lazy(() => import("../pages/UploadMusicPage"));
@@ -59,7 +59,7 @@ function AppRoutes() {
       <Route path="/coin" element={<ShopPage />} />
       <Route path="/notifications" element={<Notifications />} />
       <Route path="/uploadv" element={<VideoUploadPage />} />
-      <Route path="/chat" element={<ChatModule />} />
+      <Route path="/watch" element={<Watch />} />
       <Route path="/createproduct" element={<CreateProduct />} />
       <Route path="/prem" element={<Premium />} />
       <Route path="/auth/callback" element={<AuthCallBack />} />
