@@ -2,7 +2,7 @@ import { ThemeProvider } from "./context/ThemeContext";
 import { NotificationProvider } from "./context/NotificationContext";
 
 import { AuthProvider } from "./context/AuthContext";
-import { UserProvider } from "./context/UserContext";
+
 
 import { PremiumProvider } from "./context/PremiumContext";
 
@@ -17,7 +17,7 @@ export default function Providers({ children }) {
     <ThemeProvider>
       <NotificationProvider>
         <AuthProvider>
-          <UserProvider>
+  
             
               <PremiumProvider>
                 <MusicPlayerProvider>
@@ -33,7 +33,7 @@ export default function Providers({ children }) {
                 </MusicPlayerProvider>
               </PremiumProvider>
             
-          </UserProvider>
+          
         </AuthProvider>
       </NotificationProvider>
     </ThemeProvider>
