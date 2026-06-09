@@ -1,23 +1,32 @@
-import React, { createContext, useContext, useState, useCallback } from "react";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+} from "react";
 
-// Create context
 const UnifiedVideoContext = createContext();
 
-// Custom hook for easy access
 export const useUnifiedVideo = () => {
   const context = useContext(UnifiedVideoContext);
+
   if (!context) {
-    throw new Error("useUnifiedVideo must be used within UnifiedVideoProvider");
+    throw new Error(
+      "useUnifiedVideo must be used within UnifiedVideoProvider"
+    );
   }
+
   return context;
 };
 
-// Provider component
 export const UnifiedVideoProvider = ({ children }) => {
   const [currentVideo, setCurrentVideo] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
+
   const [volume, setVolume] = useState(1);
   const [isMuted, setIsMuted] = useState(false);
+
+  const [isMiniPlayer, setIsMiniPlayer] = useState(false);
 
   const playVideo = useCallback((video) => {
     setCurrentVideo(video);
@@ -31,6 +40,7 @@ export const UnifiedVideoProvider = ({ children }) => {
   const stopVideo = useCallback(() => {
     setCurrentVideo(null);
     setIsPlaying(false);
+    setIsMiniPlayer(false);
   }, []);
 
   const toggleMute = useCallback(() => {
@@ -38,15 +48,29 @@ export const UnifiedVideoProvider = ({ children }) => {
   }, []);
 
   const value = {
+    // Video State
     currentVideo,
+    setCurrentVideo,
+
+    // Playback State
     isPlaying,
+    setIsPlaying,
+
+    // Audio State
     volume,
-    isMuted,
     setVolume,
+    isMuted,
+    setIsMuted,
+    toggleMute,
+
+    // Mini Player
+    isMiniPlayer,
+    setIsMiniPlayer,
+
+    // Actions
     playVideo,
     pauseVideo,
     stopVideo,
-    toggleMute,
   };
 
   return (
@@ -55,3 +79,5 @@ export const UnifiedVideoProvider = ({ children }) => {
     </UnifiedVideoContext.Provider>
   );
 };
+
+export default UnifiedVideoContext;
