@@ -14,19 +14,12 @@ const useIsNativeApp = () => {
 
   useEffect(() => {
     const checkNative = () => {
-      // 1. React Native Detection (Common standard)
       if (window.ReactNativeWebView) return true;
-
-      // 2. iOS WKWebView / Android WebView Detection
       const ua = navigator.userAgent;
-      
-      if (ua.includes("MyNativeApp/1.0")) return true; 
-
+      if (ua.includes("MyNativeApp/1.0")) return true;
       if (window.webkit?.messageHandlers?.NativeBridge) return true;
-
       return false;
     };
-
     setIsNative(checkNative());
   }, []);
 
@@ -43,11 +36,11 @@ const formatTime = (sec) => {
 /* ---------------- Component: Download App Upsell ---------------- */
 const DownloadAppView = ({ channelName, callingUser, isGroup, onClose }) => {
   const handleDeepLink = () => {
-    const deepLink = `myapp://call?channel=${channelName}&user=${callingUser}&group=${isGroup}`;
+    // Fix #9: Encode URI components to handle special characters safely
+    const deepLink = `myapp://call?channel=${encodeURIComponent(channelName)}&user=${encodeURIComponent(callingUser)}&group=${isGroup}`;
     window.location.href = deepLink;
     
     setTimeout(() => {
-      // Fallback to app store if deep link fails
       // window.location.href = "https://apps.apple.com/..." 
     }, 2000);
   };
@@ -129,11 +122,12 @@ const MainStage = ({ user, isLocal }) => {
 const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, initialToken}) => {
   const isNative = useIsNativeApp();
 
-  // ✅ ALL HOOKS MUST BE DECLARED BEFORE ANY CONDITIONAL RETURNS
+  // Fix #4: Store local UID explicitly to avoid inconsistencies with client.uid
+  const localUidRef = useRef(null);
+
   const [isMuted, setIsMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
-  const [isSpeakerOn, setIsSpeakerOn] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState("Connecting...");
   const [remoteUsers, setRemoteUsers] = useState([]);
   const [seconds, setSeconds] = useState(0);
@@ -141,8 +135,6 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, i
   const [activeSpeakerUid, setActiveSpeakerUid] = useState(null);
   const [volumeLevels, setVolumeLevels] = useState({});
 
-  const [cameraDevices, setCameraDevices] = useState([]);
-  const [currentCameraId, setCurrentCameraId] = useState("");
   const [reactions, setReactions] = useState([]);
 
   const clientRef = useRef(null);
@@ -150,34 +142,19 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, i
   const localVideoRef = useRef();
 
   /* ---------------- Timer ---------------- */
+  // Fix #5: Only start timer when actually connected
   useEffect(() => {
+    if (connectionStatus !== "Connected") return;
     const interval = setInterval(() => setSeconds(s => s + 1), 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [connectionStatus]);
 
   /* ---------------- Logic: Active Speaker Detection ---------------- */
-  useEffect(() => {
-    const interval = setInterval(() => {
-      let maxVol = 0;
-      let loudestUid = null;
-      Object.entries(volumeLevels).forEach(([uid, level]) => {
-        if (level > maxVol && level > 5) {
-          maxVol = level;
-          loudestUid = parseInt(uid);
-        }
-      });
-      if (loudestUid && loudestUid !== activeSpeakerUid) {
-        setActiveSpeakerUid(loudestUid);
-      }
-    }, 500);
-    return () => clearInterval(interval);
-  }, [volumeLevels, activeSpeakerUid]);
+  // Fix #3: Removed polling interval. Loudest speaker calculation now happens directly in the volume event.
 
   /* ---------------- Init Call ---------------- */
   useEffect(() => {
-    // Guard clause: Do not initialize Agora if not in native app environment
     if (!isNative) return;
-    
     if (!channelName) return;
 
     let client;
@@ -186,6 +163,9 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, i
     const initCall = async () => {
       try {
         const uid = Math.floor(Math.random() * 100000);
+        // Fix #4: Explicitly store the UID
+        localUidRef.current = uid;
+
         let token;
         let appId;
 
@@ -199,7 +179,6 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, i
         }
 
         if (!mounted) return; 
-
         if (!appId) throw new Error("Agora App ID missing");
 
         client = AgoraRTC.createClient({
@@ -209,45 +188,71 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, i
 
         clientRef.current = client;
 
-        // --- ADDED: Enable Volume Indicator ---
+        // --- Enable Volume Indicator ---
         client.enableAudioVolumeIndicator();
 
-        // --- ADDED: Handle Remote Users ---
+        // --- Handle Remote Users Joining/Publishing ---
         client.on("user-published", async (user, mediaType) => {
           if (!mounted) return;
           await client.subscribe(user, mediaType);
           
           setRemoteUsers((prev) => {
-            // Check if user already exists to avoid duplicates
             if (prev.find((u) => u.uid === user.uid)) return prev;
             return [...prev, user];
           });
 
           if (mediaType === "video" && isGroup && activeSpeakerUid === null) {
-            // If this is the first user, set them as active speaker initially
             setActiveSpeakerUid(user.uid);
           }
         });
 
-        client.on("user-unpublished", (user, mediaType) => {
+        // --- Fix #2: Handle Remote Users Unpublishing (Video Off) ---
+        client.on("user-unpublished", async (user, mediaType) => {
+          if (!mounted) return;
+          
+          // If they just turned video off, mark them as such, don't remove them
+          if (mediaType === "video") {
+            setRemoteUsers((prev) =>
+              prev.map((u) =>
+                u.uid === user.uid
+                  ? { ...u, hasVideoOff: true }
+                  : u
+              )
+            );
+          }
+        });
+
+        // --- Fix #2: Handle Remote Users Leaving (Remove from list) ---
+        client.on("user-left", (user) => {
           if (!mounted) return;
           setRemoteUsers((prev) => prev.filter((u) => u.uid !== user.uid));
         });
 
-        // --- ADDED: Handle Volume Indicators ---
+        // --- Fix #3: Handle Volume Indicator & Calculate Loudest Speaker Directly ---
         client.on("volume-indicator", (volumes) => {
           if (!mounted) return;
+          
           const newLevels = {};
-          volumes.forEach((volume) => {
-            newLevels[volume.uid] = volume.level;
+          let maxVol = 0;
+          let loudestUid = null;
+
+          volumes.forEach((v) => {
+            newLevels[v.uid] = v.level;
+            // Determine loudest speaker here to avoid polling
+            if (v.level > maxVol && v.level > 5) {
+              maxVol = v.level;
+              loudestUid = v.uid;
+            }
           });
+
           setVolumeLevels(newLevels);
+          if (loudestUid && loudestUid !== activeSpeakerUid) {
+            setActiveSpeakerUid(loudestUid);
+          }
         });
 
-        // Join Channel
         await client.join(appId, channelName, token, uid);
 
-        // Create Local Tracks
         const audioTrack = await AgoraRTC.createMicrophoneAudioTrack();
         localTracksRef.current.audio = audioTrack;
 
@@ -275,17 +280,20 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, i
 
     return () => {
       mounted = false;
-      // Stop and close tracks
+      
+      // Fix #8: Remove all listeners before leaving
+      if (clientRef.current) {
+        clientRef.current.removeAllListeners();
+      }
+
       Object.values(localTracksRef.current).forEach((track) => {
         track?.stop();
         track?.close();
       });
-      // Leave channel
       clientRef.current?.leave();
     };
   }, [channelName, type, isGroup, initialToken, isNative]);
   
-  // ✅ AFTER ALL HOOKS, you can conditionally render
   if (!isNative) {
     return (
       <DownloadAppView
@@ -313,6 +321,7 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, i
   
   const toggleScreenShare = async () => {
     if (isSharing) {
+      // Stop Sharing logic
       if (localTracksRef.current.screen) {
         localTracksRef.current.screen.close();
         await clientRef.current.unpublish(localTracksRef.current.screen);
@@ -324,21 +333,42 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, i
       }
       setIsSharing(false);
     } else {
+      // Start Sharing logic
       try {
         const screenTrack = await AgoraRTC.createScreenVideoTrack();
         localTracksRef.current.screen = screenTrack;
         if (localTracksRef.current.video) await clientRef.current.unpublish(localTracksRef.current.video);
         await clientRef.current.publish(screenTrack);
         screenTrack.play(localVideoRef.current);
-        screenTrack.on("track-ended", () => toggleScreenShare());
+        
+        // Fix #6: Handle track-ended event inline to avoid stale state issues with toggleScreenShare
+        screenTrack.on("track-ended", async () => {
+          setIsSharing(false);
+          if (clientRef.current && localTracksRef.current.screen) {
+            await clientRef.current.unpublish(localTracksRef.current.screen);
+            localTracksRef.current.screen.close();
+            localTracksRef.current.screen = null;
+          }
+          // Restore camera if needed
+          if (localTracksRef.current.video && !isCameraOff) {
+            await clientRef.current.publish(localTracksRef.current.video);
+            if (localVideoRef.current) localTracksRef.current.video.play(localVideoRef.current);
+          }
+        });
+        
         setIsSharing(true);
       } catch (err) { console.error("Screen share failed", err); }
     }
   };
 
+  // Fix #1: Reactions cleanup
   const addReaction = (emoji) => {
     const id = Date.now();
     setReactions((prev) => [...prev, { id, emoji }]);
+    
+    setTimeout(() => {
+      setReactions((prev) => prev.filter((r) => r.id !== id));
+    }, 3000);
   };
 
   /* ---------------- UI Rendering ---------------- */
@@ -346,15 +376,8 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, i
   let isLocalUserOnStage = false;
 
   if (isGroup) {
-    // In Agora, the local user's volume in the volume-indicator event 
-    // is usually represented by their assigned numeric UID.
-    // We might need to fetch the local uid if we stored it, or approximate detection.
-    // For now, let's assume if we are speaking loudly, we take stage.
-    // A more robust way is to map the local UID to the volume check.
-    
-    // Simplified logic for demo:
-    const localUid = clientRef.current?.uid; // Get actual local UID from client
-    const localVolume = volumeLevels[localUid] || 0;
+    // Fix #4: Use the stored ref instead of client.current.uid
+    const localVolume = volumeLevels[localUidRef.current] || 0;
 
     if (localVolume > 10 && !isMuted) {
       isLocalUserOnStage = true;
@@ -387,7 +410,7 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, i
           </h2>
           <p className="text-xs text-white/80 drop-shadow-md">
             {connectionStatus === "Connected" ? formatTime(seconds) : connectionStatus} 
-            {isGroup && ` • ${remoteUsers.length + 1}`} {/* +1 for local user */}
+            {isGroup && ` • ${remoteUsers.length + 1}`}
           </p>
         </div>
         
@@ -434,12 +457,10 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, i
                     <h3 className="text-white font-semibold text-sm">Participants ({remoteUsers.length + 1})</h3>
                 </div>
                 <div className="flex-1 overflow-y-auto p-2 space-y-1">
-                    {/* Local User in Sidebar */}
                     <div className={`flex items-center gap-3 p-2 rounded-lg cursor-pointer ${isLocalUserOnStage ? 'bg-white/10' : 'hover:bg-white/5'}`}>
                         <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm">You</div>
                         <div className="text-white text-sm">You</div>
                     </div>
-                    {/* Remote Users in Sidebar */}
                     {remoteUsers.map((user) => (
                         <div key={user.uid} className={`flex items-center gap-3 p-2 rounded-lg cursor-pointer ${mainStageUser?.uid === user.uid ? 'bg-white/10' : 'hover:bg-white/5'}`}>
                             <div className="w-10 h-10 rounded-full bg-gray-700 flex items-center justify-center text-white font-bold text-sm">{String(user.uid).slice(-2)}</div>
