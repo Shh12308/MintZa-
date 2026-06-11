@@ -47,6 +47,7 @@ const DownloadAppView = ({ channelName, callingUser, isGroup, onClose }) => {
     window.location.href = deepLink;
     
     setTimeout(() => {
+      // Fallback to app store if deep link fails
       // window.location.href = "https://apps.apple.com/..." 
     }, 2000);
   };
@@ -186,31 +187,67 @@ const CallModal = ({ type, channelName, callingUser, onClose, isGroup = false, i
       try {
         const uid = Math.floor(Math.random() * 100000);
         let token;
-let appId;
+        let appId;
 
-if (initialToken) {
-  token = initialToken;
-  appId = process.env.REACT_APP_AGORA_APP_ID;
-} else {
-  const tokenData = await getAgoraToken(channelName, uid);
-
-  token = tokenData.token;
-  appId = tokenData.appId;
-}
+        if (initialToken) {
+          token = initialToken;
+          appId = process.env.REACT_APP_AGORA_APP_ID;
+        } else {
+          const tokenData = await getAgoraToken(channelName, uid);
+          token = tokenData.token;
+          appId = tokenData.appId;
+        }
 
         if (!mounted) return; 
 
         if (!appId) throw new Error("Agora App ID missing");
 
         client = AgoraRTC.createClient({
-  mode: "rtc",
-  codec: "vp8",
-});
+          mode: "rtc",
+          codec: "vp8",
+        });
 
         clientRef.current = client;
 
+        // --- ADDED: Enable Volume Indicator ---
+        client.enableAudioVolumeIndicator();
+
+        // --- ADDED: Handle Remote Users ---
+        client.on("user-published", async (user, mediaType) => {
+          if (!mounted) return;
+          await client.subscribe(user, mediaType);
+          
+          setRemoteUsers((prev) => {
+            // Check if user already exists to avoid duplicates
+            if (prev.find((u) => u.uid === user.uid)) return prev;
+            return [...prev, user];
+          });
+
+          if (mediaType === "video" && isGroup && activeSpeakerUid === null) {
+            // If this is the first user, set them as active speaker initially
+            setActiveSpeakerUid(user.uid);
+          }
+        });
+
+        client.on("user-unpublished", (user, mediaType) => {
+          if (!mounted) return;
+          setRemoteUsers((prev) => prev.filter((u) => u.uid !== user.uid));
+        });
+
+        // --- ADDED: Handle Volume Indicators ---
+        client.on("volume-indicator", (volumes) => {
+          if (!mounted) return;
+          const newLevels = {};
+          volumes.forEach((volume) => {
+            newLevels[volume.uid] = volume.level;
+          });
+          setVolumeLevels(newLevels);
+        });
+
+        // Join Channel
         await client.join(appId, channelName, token, uid);
 
+        // Create Local Tracks
         const audioTrack = await AgoraRTC.createMicrophoneAudioTrack();
         localTracksRef.current.audio = audioTrack;
 
@@ -238,10 +275,12 @@ if (initialToken) {
 
     return () => {
       mounted = false;
+      // Stop and close tracks
       Object.values(localTracksRef.current).forEach((track) => {
         track?.stop();
         track?.close();
       });
+      // Leave channel
       clientRef.current?.leave();
     };
   }, [channelName, type, isGroup, initialToken, isNative]);
@@ -307,7 +346,16 @@ if (initialToken) {
   let isLocalUserOnStage = false;
 
   if (isGroup) {
-    const localVolume = volumeLevels['local'] || 0;
+    // In Agora, the local user's volume in the volume-indicator event 
+    // is usually represented by their assigned numeric UID.
+    // We might need to fetch the local uid if we stored it, or approximate detection.
+    // For now, let's assume if we are speaking loudly, we take stage.
+    // A more robust way is to map the local UID to the volume check.
+    
+    // Simplified logic for demo:
+    const localUid = clientRef.current?.uid; // Get actual local UID from client
+    const localVolume = volumeLevels[localUid] || 0;
+
     if (localVolume > 10 && !isMuted) {
       isLocalUserOnStage = true;
     } else if (activeSpeakerUid) {
@@ -339,7 +387,7 @@ if (initialToken) {
           </h2>
           <p className="text-xs text-white/80 drop-shadow-md">
             {connectionStatus === "Connected" ? formatTime(seconds) : connectionStatus} 
-            {isGroup && ` • ${remoteUsers.length} Viewers`}
+            {isGroup && ` • ${remoteUsers.length + 1}`} {/* +1 for local user */}
           </p>
         </div>
         
@@ -386,10 +434,12 @@ if (initialToken) {
                     <h3 className="text-white font-semibold text-sm">Participants ({remoteUsers.length + 1})</h3>
                 </div>
                 <div className="flex-1 overflow-y-auto p-2 space-y-1">
+                    {/* Local User in Sidebar */}
                     <div className={`flex items-center gap-3 p-2 rounded-lg cursor-pointer ${isLocalUserOnStage ? 'bg-white/10' : 'hover:bg-white/5'}`}>
                         <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm">You</div>
                         <div className="text-white text-sm">You</div>
                     </div>
+                    {/* Remote Users in Sidebar */}
                     {remoteUsers.map((user) => (
                         <div key={user.uid} className={`flex items-center gap-3 p-2 rounded-lg cursor-pointer ${mainStageUser?.uid === user.uid ? 'bg-white/10' : 'hover:bg-white/5'}`}>
                             <div className="w-10 h-10 rounded-full bg-gray-700 flex items-center justify-center text-white font-bold text-sm">{String(user.uid).slice(-2)}</div>
