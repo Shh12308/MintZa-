@@ -6,7 +6,7 @@ import {
   UserPlus, LogOut, Ban, Trash2, BarChart2, Plus, CircleDot, Users,
   Search, CornerUpLeft, Share, Pin, Edit2, Reply, MoreVertical,
   ChevronLeft, CheckCircle2, Camera as ScreenshotIcon, AlertTriangle,
-  Play, Pause, Loader, Lock, WifiOff, Gif, Paperclip
+  Play, Pause, Loader, Lock, WifiOff, Paperclip
 } from "lucide-react";
 import { VariableSizeList as List } from "react-window";
 import DOMPurify from 'dompurify';
