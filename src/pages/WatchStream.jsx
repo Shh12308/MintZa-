@@ -1,45 +1,62 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import AgoraRTC from 'agora-rtc-sdk-ng';
-import { Gift, Coins, X } from 'lucide-react'; // Added icons
-import { BACKEND } from "../utils/api"; // Assuming you use this path
+import React, { useEffect, useRef, useState } from "react";
+import { useParams, Link } from "react-router-dom";
+import AgoraRTC from "agora-rtc-sdk-ng";
+import { Gift, Coins, X, Send } from "lucide-react";
+import { BACKEND } from "../utils/api";
+import { useSocketEvent } from "../hooks/useSocket"; // Ensure this hook exists
 
 const APP_ID = process.env.REACT_APP_AGORA_APP_ID;
 
-// 🎁 Gift Data (Matches the economy)
 const GIFTS_DATA = [
-  { id: 1, name: "Rose", price: 10, icon: "🌹" },
-  { id: 2, name: "Heart", price: 25, icon: "❤️" },
-  { id: 3, name: "Rocket", price: 50, icon: "🚀" },
-  { id: 4, name: "Diamond", price: 100, icon: "💎" },
-  { id: 5, name: "Universe", price: 500, icon: "🪐" },
+  { id: 1, name: "Rose", price: 10, icon: "🌹", sound: "/sounds/rose.mp3" },
+  { id: 2, name: "Heart", price: 25, icon: "❤️", sound: "/sounds/heart.mp3" },
+  { id: 3, name: "Rocket", price: 50, icon: "🚀", sound: "/sounds/rocket.mp3" },
+  { id: 4, name: "Diamond", price: 100, icon: "💎", sound: "/sounds/diamond.mp3" },
+  { id: 5, name: "Universe", price: 500, icon: "🪐", sound: "/sounds/universe.mp3" },
 ];
+
+// Helper to fetch Agora Token
+const getAgoraToken = async (channelName) => {
+  try {
+    const token = localStorage.getItem("token");
+    if (!token) return null;
+    const res = await fetch(`${BACKEND}/api/agora/token?channel=${channelName}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (err) {
+    return null;
+  }
+};
 
 const WatchStream = () => {
   const { id } = useParams();
   const videoRef = useRef(null);
-  const clientRef = useRef(null);
-
+  
   const [isLive, setIsLive] = useState(false);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [streamData, setStreamData] = useState(null);
+  const [client, setClient] = useState(null);
   
-  // 💰 Economy State
+  // Economy State
   const [balance, setBalance] = useState(0);
   const [isGiftMenuOpen, setIsGiftMenuOpen] = useState(false);
+  const [viewers, setViewers] = useState(0);
+  
+  const token = localStorage.getItem("token");
 
-  // 🔥 Fetch video / stream info
+  // 1. Fetch Stream Data
   useEffect(() => {
     const fetchStream = async () => {
       try {
-        const token = localStorage.getItem("token");
-        const res = await fetch(`${BACKEND}/api/livestreams/${id}`, {
-            headers: { Authorization: `Bearer ${token}` }
-        });
-        const data = await res.json();
-        setStreamData(data);
-        setIsLive(data?.is_live);
+        const res = await fetch(`${BACKEND}/api/livestreams/${id}`);
+        if (res.ok) {
+          const data = await res.json();
+          setStreamData(data);
+          setIsLive(data?.is_live);
+        }
       } catch (err) {
         console.error("Stream load error:", err);
       }
@@ -47,16 +64,17 @@ const WatchStream = () => {
     fetchStream();
   }, [id]);
 
-  // 💰 Fetch User Balance (Coins)
+  // 2. Fetch Balance
   useEffect(() => {
     const fetchBalance = async () => {
       try {
-        const token = localStorage.getItem("token");
         const res = await fetch(`${BACKEND}/wallet/balance`, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        const data = await res.json();
-        setBalance(data.balance ?? 0);
+        if (res.ok) {
+          const data = await res.json();
+          setBalance(data.balance ?? 0);
+        }
       } catch (err) {
         console.error("Balance fetch error:", err);
       }
@@ -64,29 +82,72 @@ const WatchStream = () => {
     fetchBalance();
   }, []);
 
-  // 🎥 INIT AGORA (for live only)
+  // 3. Socket Events for Real-time Updates
+  useSocketEvent("viewer-count", ({ count }) => {
+    setViewers(count);
+  });
+
+  useSocketEvent("chat-message", (msg) => {
+    // Don't duplicate local messages if desired, or append all
+    setMessages(prev => [...prev.slice(-49), msg]);
+  });
+
+  useSocketEvent("gift-received", (data) => {
+    // Play animation for remote gifts
+    const gift = GIFTS_DATA.find(g => g.id === data.giftId);
+    if (gift) {
+       playGiftSound(gift.sound); // Helper function to play sound
+       // Add temporary gift message to chat
+       setMessages(prev => [...prev, {
+         id: Date.now(),
+         text: `${data.username} sent a ${gift.name}!`,
+         user: "System",
+         isSystem: true
+       }]);
+    }
+  });
+
+  // 4. Initialize Agora
   useEffect(() => {
-    if (!isLive) return;
+    if (!isLive || !id) return;
+
+    let clientInstance;
 
     const initAgora = async () => {
       try {
         const client = AgoraRTC.createClient({ mode: 'live', codec: 'vp8' });
-        clientRef.current = client;
+        clientInstance = client;
+        setClient(client);
 
-        // Note: In production, fetch a token from your backend here
-        const { token, uid } = await getAgoraToken(id);
+        const tokenData = await getAgoraToken(id);
+        if (!tokenData || !tokenData.token) {
+          console.error("Failed to get Agora token");
+          return;
+        }
 
-await client.join(APP_ID, id, token, uid);
+        const uid = tokenData.uid || Math.floor(Math.random() * 100000);
+        
+        await client.join(APP_ID, id, tokenData.token, uid);
 
         client.on('user-published', async (user, mediaType) => {
           await client.subscribe(user, mediaType);
           if (mediaType === 'video') {
-            user.videoTrack.play(videoRef.current);
+             // Playing video track into div
+             user.videoTrack.play(videoRef.current);
           }
           if (mediaType === 'audio') {
-            user.audioTrack.play();
+             // Audio is usually auto-played by Agora, but ensure it's unmuted
+             user.audioTrack.play(); 
           }
         });
+
+        client.on('user-unpublished', (user) => {
+          // Handle streamer ending stream
+          if (user.uid.toString() === uid.toString()) {
+             // Optional logic if you want to detect when the specific user leaves
+          }
+        });
+
       } catch (err) {
         console.error("Agora error:", err);
       }
@@ -95,26 +156,29 @@ await client.join(APP_ID, id, token, uid);
     initAgora();
 
     return () => {
-      if (clientRef.current) {
-        clientRef.current.leave();
+      if (clientInstance) {
+        clientInstance.leave();
       }
     };
   }, [isLive, id]);
 
-  // 💬 Chat Handler
   const sendMessage = () => {
     if (!input.trim()) return;
-    // Add socket emit logic here if you have real-time chat
-    setMessages(prev => [...prev, { id: Date.now(), text: input, user: "Me" }]);
+    // Emit via Socket for real-time
+    // Note: Ensure your socket is imported or accessible globally
+    const socket = window.socket; // Or however you access your socket instance
+    if(socket) {
+        socket.emit("stream-chat-message", {
+            streamId: id,
+            text: input.trim(),
+            token: token
+        });
+    }
     setInput('');
   };
 
-  // 🎁 Send Gift Handler
   const handleSendGift = async (gift) => {
     try {
-        const token = localStorage.getItem("token");
-        
-        // 1. API Call to deduct coins and send gift
         const res = await fetch(`${BACKEND}/send-gift`, {
             method: "POST",
             headers: {
@@ -122,7 +186,7 @@ await client.join(APP_ID, id, token, uid);
                 Authorization: `Bearer ${token}`,
             },
             body: JSON.stringify({
-                streamId: id, // Target Stream
+                streamId: id,
                 giftId: gift.id,
                 amount: gift.price
             }),
@@ -131,17 +195,13 @@ await client.join(APP_ID, id, token, uid);
         const data = await res.json();
 
         if (data.success) {
-            // 2. Update Local Balance immediately for responsiveness
             setBalance(prev => prev - gift.price);
-            
-            // 3. Add system message to chat
             setMessages(prev => [...prev, { 
                 id: Date.now(), 
                 text: `You sent a ${gift.name}!`, 
-                user: "System", 
+                user: "You", 
                 isSystem: true 
             }]);
-            
             setIsGiftMenuOpen(false);
         } else {
             alert(data.message || "Failed to send gift");
@@ -152,12 +212,17 @@ await client.join(APP_ID, id, token, uid);
     }
   };
 
+  // Helper for playing sounds (simple implementation)
+  const playGiftSound = (soundPath) => {
+     const audio = new Audio(soundPath);
+     audio.play().catch(e => console.log("Audio play failed (user interaction required)"));
+  }
+
   if (!streamData) return <div className="p-6 text-white">Loading...</div>;
 
   return (
     <div className="watch-container bg-black min-h-screen text-white flex flex-col lg:flex-row">
-      
-      {/* 🎥 VIDEO SECTION */}
+      {/* Video Section */}
       <div className="video-section flex-1 relative">
         {isLive ? (
           <div ref={videoRef} className="video-player live-player w-full h-full bg-gray-900"></div>
@@ -166,39 +231,36 @@ await client.join(APP_ID, id, token, uid);
         )}
         
         {isLive && (
-            <div className="absolute top-4 left-4 bg-red-600 px-3 py-1 rounded-full text-xs font-bold animate-pulse">
-                🔴 LIVE
+            <div className="absolute top-4 left-4 bg-red-600 px-3 py-1 rounded-full text-xs font-bold animate-pulse flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-white rounded-full animate-pulse"></span>
+                LIVE • {viewers} Viewers
             </div>
         )}
       </div>
 
-      {/* 📄 SIDEBAR (Chat & Gifts) */}
+      {/* Sidebar */}
       <div className="sidebar w-full lg:w-96 bg-gray-900 border-l border-gray-800 flex flex-col h-[500px] lg:h-screen">
-        
-        {/* Stream Info */}
-        <div className="p-4 border-b border-gray-800">
-            <h2 className="font-bold truncate">{streamData.title}</h2>
-            <div className="flex justify-between items-center mt-2">
-                <p className="text-xs text-gray-400">{streamData.views || 0} viewers</p>
-                {/* 💰 Balance Display */}
-                <div className="flex items-center gap-1 bg-gray-800 px-2 py-1 rounded-full">
-                    <Coins className="w-3 h-3 text-yellow-400" />
-                    <span className="text-xs font-bold text-yellow-400">{balance}</span>
-                </div>
+        <div className="p-4 border-b border-gray-800 flex justify-between items-center">
+            <div>
+                <h2 className="font-bold truncate">{streamData.title}</h2>
+                <p className="text-xs text-gray-400">by {streamData.creator_name || 'Streamer'}</p>
+            </div>
+            {/* Balance */}
+            <div className="flex items-center gap-1 bg-gray-800 px-2 py-1 rounded-full border border-gray-700">
+                <Coins className="w-3 h-3 text-yellow-400" />
+                <span className="text-xs font-bold text-yellow-400">{balance}</span>
             </div>
         </div>
 
-        {/* Chat Messages */}
         <div className="chat-messages flex-1 overflow-y-auto p-4 space-y-3">
             {messages.map((msg) => (
-            <div key={msg.id} className={`text-sm ${msg.isSystem ? 'text-pink-400 italic' : 'text-white'}`}>
-                {!msg.isSystem && <span className="font-bold text-blue-400 mr-2">{msg.user}:</span>}
+            <div key={msg.id} className={`text-sm break-words ${msg.isSystem ? 'text-pink-400 italic text-center my-2' : 'text-white'}`}>
+                {!msg.isSystem && <span className="font-bold text-blue-400 mr-2">{msg.user === 'You' ? 'You' : msg.user}:</span>}
                 {msg.text}
             </div>
             ))}
         </div>
 
-        {/* Chat & Gift Controls */}
         <div className="p-4 bg-gray-800 border-t border-gray-700">
             <div className="flex gap-2">
                 <input
@@ -206,39 +268,30 @@ await client.join(APP_ID, id, token, uid);
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && sendMessage()}
                     placeholder="Say something..."
-                    className="flex-1 bg-gray-900 rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-blue-500"
+                    className="flex-1 bg-gray-900 rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-blue-500 border border-gray-700"
                 />
-                <button 
-                    onClick={sendMessage}
-                    className="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg text-sm font-medium"
-                >
-                    Send
+                <button onClick={sendMessage} className="bg-blue-600 hover:bg-blue-700 p-2 rounded-lg">
+                    <Send size={18} />
                 </button>
-                {/* 🎁 Gift Trigger Button */}
-                <button 
-                    onClick={() => setIsGiftMenuOpen(true)}
-                    className="bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600 px-3 py-2 rounded-lg flex items-center justify-center"
-                    title="Send Gift"
-                >
-                    <Gift className="w-5 h-5 text-white" />
+                <button onClick={() => setIsGiftMenuOpen(true)} className="bg-gradient-to-r from-pink-500 to-purple-500 p-2 rounded-lg">
+                    <Gift size={18} />
                 </button>
             </div>
         </div>
       </div>
 
-      {/* 🎁 GIFT MODAL OVERLAY */}
+      {/* Gift Modal */}
       {isGiftMenuOpen && (
         <div className="fixed inset-0 bg-black/80 z-50 flex items-end sm:items-center justify-center">
             <div className="bg-gray-900 w-full sm:w-[500px] rounded-t-2xl sm:rounded-2xl p-6 border border-gray-700">
                 <div className="flex justify-between items-center mb-4">
                     <h3 className="text-xl font-bold flex items-center gap-2">
-                        <Coins className="text-yellow-400" /> Send a Gift
+                        <Coins className="text-yellow-400" /> Send Gift
                     </h3>
                     <button onClick={() => setIsGiftMenuOpen(false)} className="text-gray-400 hover:text-white">
                         <X />
                     </button>
                 </div>
-                
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 max-h-[50vh] overflow-y-auto">
                     {GIFTS_DATA.map((gift) => (
                         <button
@@ -253,14 +306,13 @@ await client.join(APP_ID, id, token, uid);
                         >
                             <span className="text-3xl mb-2">{gift.icon}</span>
                             <span className="text-xs font-bold text-white">{gift.name}</span>
-                            <span className="text-[10px] text-yellow-400 font-mono mt-1">{gift.price} Coins</span>
+                            <span className="text-[10px] text-yellow-400 font-mono mt-1">{gift.price}</span>
                         </button>
                     ))}
                 </div>
-                
                 {balance < 10 && (
                     <div className="mt-4 text-center text-sm text-gray-400">
-                        Not enough coins? <a href="/shop" className="text-pink-500 hover:underline">Buy more here</a>
+                        Not enough coins? <Link to="/shop" className="text-pink-500 hover:underline">Buy more</Link>
                     </div>
                 )}
             </div>
