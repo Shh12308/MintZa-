@@ -544,19 +544,22 @@ const ChatModule = ({
     });
     
     socket.on('new-message', async (msg) => {
-      setMessages(prev => {
-        if (prev.some(m => m.id === msg.id)) return prev;
-        // Decrypt text content securely
-        const content = msg.type === 'text' ? await encryptionService.decrypt(msg.content, chat.id) : msg.content;
-        
-        const newMsg = {
-           ...msg,
-           content,
-           fromSelf: msg.sender_id === currentUser.id
-        };
-        return [...prev, newMsg].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-      });
-    });
+  const content =
+    msg.type === 'text'
+      ? await encryptionService.decrypt(msg.content, chat.id)
+      : msg.content;
+
+  const newMsg = {
+    ...msg,
+    content,
+    fromSelf: msg.sender_id === currentUser.id
+  };
+
+  setMessages(prev => {
+    if (prev.some(m => m.id === msg.id)) return prev;
+    return [...prev, newMsg];
+  });
+});
     
     return () => { 
       socket.disconnect(); 
