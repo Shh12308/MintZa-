@@ -1,7 +1,12 @@
+import React, { useState, useRef } from "react";
 import { useMusicPlayer } from "../context/MusicPlayerContext";
-import { useEffect, useRef, useState } from "react";
+import { 
+  Minimize, Play, Pause, SkipBack, SkipForward, 
+  Shuffle, Repeat, Repeat1, Heart, MoreHorizontal,
+  Volume2, VolumeX, Volume1 
+} from "lucide-react";
 
-export default function NowPlayingPage({ onClose }) {
+export default function NowPlaying() {
   const {
     currentTrack,
     playing,
@@ -15,136 +20,149 @@ export default function NowPlayingPage({ onClose }) {
     setShuffle,
     repeat,
     setRepeat,
+    volume,
+    changeVolume,
+    favorites,
+    addToFavorites,
+    removeFromFavorites,
+    setShowFull // We use context to close this modal
   } = useMusicPlayer();
 
   const [touchStartY, setTouchStartY] = useState(null);
   const [touchEndY, setTouchEndY] = useState(null);
 
-  const pageRef = useRef();
-
   if (!currentTrack) return null;
 
-  // Swipe gestures to close or navigate tracks
   const handleTouchStart = (e) => setTouchStartY(e.touches[0].clientY);
   const handleTouchMove = (e) => setTouchEndY(e.touches[0].clientY);
+  
   const handleTouchEnd = () => {
     if (touchStartY === null || touchEndY === null) return;
-
     const diff = touchStartY - touchEndY;
-    if (diff > 50) nextTrack(); // swipe up → next track
-    else if (diff < -50) prevTrack(); // swipe down → previous track
-
+    if (diff > 50) nextTrack(); // swipe up → next
+    else if (diff < -50) prevTrack(); // swipe down → prev
     setTouchStartY(null);
     setTouchEndY(null);
   };
 
+  const formatTime = (seconds) => {
+    if (!seconds || isNaN(seconds)) return "0:00";
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
   return (
     <div
-      ref={pageRef}
       className="fixed inset-0 bg-black flex flex-col items-center justify-between text-white z-50"
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
     >
-      {/* Blurred background */}
+      {/* Blurred Background */}
       <div
-        className="absolute inset-0 bg-cover bg-center filter blur-xl opacity-40"
-        style={{ backgroundImage: `url(${currentTrack.cover})` }}
-      ></div>
+        className="absolute inset-0 bg-cover bg-center blur-3xl opacity-40"
+        style={{ backgroundImage: `url(${currentTrack.cover || currentTrack.thumbnail})` }}
+      />
 
-      {/* Close button */}
+      {/* Close Button */}
       <button
-        className="absolute top-6 left-4 p-2 bg-gray-700 rounded-full hover:bg-gray-600"
-        onClick={onClose}
+        className="absolute top-6 left-4 z-10 p-2 bg-gray-800/80 backdrop-blur rounded-full hover:bg-gray-700 transition"
+        onClick={() => setShowFull(false)}
       >
-        ✕
+        <Minimize size={24} />
       </button>
 
-      {/* Album art */}
-      <div className="flex-1 flex items-center justify-center w-full p-6">
-        <img
-          src={currentTrack.cover}
-          alt={currentTrack.title}
-          className="w-80 h-80 object-cover rounded-xl shadow-2xl"
-        />
-      </div>
+      <div className="z-10 w-full h-full flex flex-col p-6 max-w-lg mx-auto">
+        <div className="h-12"></div>
 
-      {/* Track info */}
-      <div className="text-center mb-4">
-        <div className="text-xl font-bold">{currentTrack.title}</div>
-        <div className="text-gray-300">{currentTrack.artist}</div>
-      </div>
+        {/* Album Art */}
+        <div className="flex-1 flex items-center justify-center w-full">
+          <img
+            src={currentTrack.cover || currentTrack.thumbnail}
+            alt={currentTrack.title}
+            className="w-full aspect-square object-cover rounded-2xl shadow-2xl bg-gray-800"
+          />
+        </div>
 
-      {/* Controls */}
-      <div className="w-full px-6 pb-8 flex flex-col items-center gap-4">
-        {/* Progress */}
-        <input
-          type="range"
-          value={progress}
-          max={duration}
-          onChange={(e) => seek(e.target.value)}
-          className="w-full h-1 bg-gray-700 rounded"
-        />
+        {/* Track Info */}
+        <div className="text-center mt-6 mb-4">
+          <h2 className="text-2xl font-bold mb-1 truncate">{currentTrack.title}</h2>
+          <p className="text-lg text-gray-300">{currentTrack.artist}</p>
+        </div>
 
-        {/* Buttons */}
-        <div className="flex items-center justify-center gap-6">
-          {/* Shuffle */}
-          <button
-            onClick={() => setShuffle(!shuffle)}
-            className={`p-3 rounded-full ${shuffle ? "bg-blue-500" : "hover:bg-gray-800"}`}
+        {/* Progress Bar */}
+        <div className="w-full mb-6 px-2">
+          <input
+            type="range"
+            value={progress}
+            max={duration || 100}
+            onChange={(e) => seek(Number(e.target.value))}
+            className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-white"
+          />
+          <div className="flex justify-between text-xs text-gray-400 mt-2 font-mono">
+             <span>{formatTime(progress)}</span>
+             <span>{formatTime(duration)}</span>
+          </div>
+        </div>
+
+        {/* Controls */}
+        <div className="w-full flex items-center justify-between px-4 mb-8">
+          <button 
+            onClick={() => setShuffle(!shuffle)} 
+            className={`p-3 rounded-full transition ${shuffle ? "text-blue-500" : "text-gray-400 hover:text-white"}`}
           >
-            <svg width="24" height="24" fill="white" viewBox="0 0 24 24">
-              <path d="M4 4h2l6 8-6 8H4l6-8-6-8zM16 4h4v4l-4-4zM16 16l4 4v-4h-4z" />
-            </svg>
+            <Shuffle size={24} fill={shuffle ? "currentColor" : "none"} />
+          </button>
+          <button onClick={prevTrack} className="p-3 text-gray-300 hover:text-white">
+            <SkipBack size={28} fill="currentColor" />
+          </button>
+          <button 
+            onClick={togglePlay} 
+            className="p-5 rounded-full bg-white text-black hover:scale-105 transition shadow-lg shadow-white/20"
+          >
+            {playing ? <Pause size={32} fill="currentColor" /> : <Play size={32} className="ml-1" fill="currentColor" />}
+          </button>
+          <button onClick={nextTrack} className="p-3 text-gray-300 hover:text-white">
+            <SkipForward size={28} fill="currentColor" />
+          </button>
+          <button
+            onClick={() => setRepeat(repeat === "none" ? "all" : repeat === "all" ? "one" : "none")}
+            className={`p-3 rounded-full transition ${repeat !== "none" ? "text-blue-500" : "text-gray-400 hover:text-white"}`}
+          >
+            {repeat === "one" ? <Repeat1 size={24} fill="currentColor" /> : <Repeat size={24} fill={repeat === "all" ? "currentColor" : "none"} />}
+          </button>
+        </div>
+
+        {/* Bottom Actions */}
+        <div className="w-full flex items-center justify-between px-4">
+          <button
+            onClick={() => {
+              if (favorites.includes(currentTrack.id)) removeFromFavorites(currentTrack.id);
+              else addToFavorites(currentTrack.id);
+            }}
+            className={`transition ${favorites.includes(currentTrack.id) ? "text-red-500" : "text-gray-400"}`}
+          >
+            <Heart size={24} fill={favorites.includes(currentTrack.id) ? "currentColor" : "none"} />
           </button>
 
-          {/* Previous */}
-          <button
-            onClick={prevTrack}
-            className="p-3 rounded-full hover:bg-gray-800"
-          >
-            <svg width="28" height="28" fill="white" viewBox="0 0 24 24">
-              <path d="M11 18V6l-8.5 6L11 18zm1-12h2v12h-2V6z" />
-            </svg>
-          </button>
+          <div className="flex items-center gap-2 w-1/3">
+            <button onClick={() => changeVolume(0)} className="text-gray-400">
+              {volume === 0 ? <VolumeX size={20} /> : volume < 0.5 ? <Volume1 size={20} /> : <Volume2 size={20} />}
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={volume}
+              onChange={(e) => changeVolume(Number(e.target.value))}
+              className="flex-1 h-1 bg-gray-600 rounded-full appearance-none cursor-pointer"
+            />
+          </div>
 
-          {/* Play/Pause */}
-          <button
-            onClick={togglePlay}
-            className="p-4 rounded-full bg-gray-800 hover:bg-gray-700"
-          >
-            {playing ? (
-              <svg width="32" height="32" fill="white" viewBox="0 0 24 24">
-                <rect x="6" y="4" width="4" height="16" rx="1" />
-                <rect x="14" y="4" width="4" height="16" rx="1" />
-              </svg>
-            ) : (
-              <svg width="32" height="32" fill="white" viewBox="0 0 24 24">
-                <path d="M6 4l14 8-14 8z" />
-              </svg>
-            )}
-          </button>
-
-          {/* Next */}
-          <button
-            onClick={nextTrack}
-            className="p-3 rounded-full hover:bg-gray-800"
-          >
-            <svg width="28" height="28" fill="white" viewBox="0 0 24 24">
-              <path d="M4 4l10 8-10 8V4zm12 0h2v16h-2V4z" />
-            </svg>
-          </button>
-
-          {/* Repeat */}
-          <button
-            onClick={() =>
-              setRepeat(repeat === "none" ? "all" : repeat === "all" ? "one" : "none")
-            }
-            className={`p-3 rounded-full ${repeat !== "none" ? "bg-blue-500" : "hover:bg-gray-800"}`}
-          >
-            <svg width="24" height="24" fill="white" viewBox="0 0 24 24">
-              <path d="M7 7h10v2l4-3-4-3v2H7v2zm10 10H7v-2l-4 3 4 3v-2h10v-2z" />
-            </svg>
+          <button className="text-gray-400">
+            <MoreHorizontal size={24} />
           </button>
         </div>
       </div>
