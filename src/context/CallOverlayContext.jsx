@@ -2,14 +2,12 @@ import {
   createContext,
   useContext,
   useState,
-  useEffect,
   useCallback,
-  useRef,
 } from "react";
 
 const CallOverlayContext = createContext(null);
 
-export const CallOverlayProvider = ({ children, addNotification }) => {
+export const CallOverlayProvider = ({ children }) => {
   const [callData, setCallData] = useState(null);
   const [callHistory, setCallHistory] = useState([]);
   const [activeCall, setActiveCall] = useState(null);
@@ -26,17 +24,6 @@ export const CallOverlayProvider = ({ children, addNotification }) => {
     autoAnswerCalls: false,
     showCallNotifications: true,
   });
-
-  // IMPORTANT: decouple notifications safely
-  const notifyRef = useRef(null);
-
-  useEffect(() => {
-    notifyRef.current = addNotification;
-  }, [addNotification]);
-
-  const notify = (payload) => {
-    notifyRef.current?.(payload);
-  };
 
   /* ---------------- CALL ACTIONS ---------------- */
 
@@ -56,18 +43,9 @@ export const CallOverlayProvider = ({ children, addNotification }) => {
 
       setCallData(newCall);
       setActiveCall(newCall);
-
-      if (callSettings.showCallNotifications) {
-        notify({
-          type: "info",
-          title: `Calling ${chatId}`,
-          message: `Starting ${type} call`,
-        });
-      }
-
       return newCall.id;
     },
-    [callSettings.showCallNotifications]
+    []
   );
 
   const endCall = useCallback(() => {
@@ -88,17 +66,7 @@ export const CallOverlayProvider = ({ children, addNotification }) => {
     setCallHistory((prev) => [updatedCall, ...prev].slice(0, 50));
     setCallData(null);
     setActiveCall(null);
-
-    if (callSettings.showCallNotifications) {
-      notify({
-        type: "info",
-        title: "Call ended",
-        message: `${Math.floor(duration / 60)}:${String(
-          duration % 60
-        ).padStart(2, "0")}`,
-      });
-    }
-  }, [activeCall, callSettings.showCallNotifications]);
+  }, [activeCall]);
 
   const receiveIncomingCall = useCallback(
     (callerId, callerName, type = "video") => {
@@ -109,64 +77,35 @@ export const CallOverlayProvider = ({ children, addNotification }) => {
         type,
         startTime: new Date(),
       };
-
       setIncomingCall(call);
-
-      if (callSettings.showCallNotifications) {
-        notify({
-          type: "call",
-          title: `Incoming ${type} call`,
-          message: `${callerName} is calling`,
-        });
-      }
-
       return call.id;
     },
-    [callSettings.showCallNotifications]
+    []
   );
 
   const acceptIncomingCall = useCallback(() => {
     if (!incomingCall) return;
-
     const newCall = {
       ...incomingCall,
       chatId: incomingCall.callerId,
       status: "connected",
       participants: ["me", incomingCall.callerId],
     };
-
     setCallData(newCall);
     setActiveCall(newCall);
     setIncomingCall(null);
-
-    if (callSettings.showCallNotifications) {
-      notify({
-        type: "success",
-        title: "Call connected",
-        message: `Connected with ${incomingCall.callerName}`,
-      });
-    }
-  }, [incomingCall, callSettings.showCallNotifications]);
+  }, [incomingCall]);
 
   const declineIncomingCall = useCallback(() => {
     if (!incomingCall) return;
-
     const declined = {
       ...incomingCall,
       endTime: new Date(),
       status: "declined",
     };
-
     setCallHistory((prev) => [declined, ...prev]);
     setIncomingCall(null);
-
-    if (callSettings.showCallNotifications) {
-      notify({
-        type: "info",
-        title: "Call declined",
-      });
-    }
-  }, [incomingCall, callSettings.showCallNotifications]);
+  }, [incomingCall]);
 
   /* ---------------- UI ---------------- */
 
@@ -193,9 +132,7 @@ export const CallOverlayProvider = ({ children, addNotification }) => {
   };
 
   const toggleHost = () => setIsHost((p) => !p);
-
   const clearCallHistory = () => setCallHistory([]);
-
   const deleteCallFromHistory = (id) =>
     setCallHistory((prev) => prev.filter((c) => c.id !== id));
 
@@ -209,21 +146,17 @@ export const CallOverlayProvider = ({ children, addNotification }) => {
         callSettings,
         participants,
         isHost,
-
         startCall,
         endCall,
         receiveIncomingCall,
         acceptIncomingCall,
         declineIncomingCall,
-
         toggleMinimize,
         moveCall,
         updateCallSettings,
-
         addParticipant,
         removeParticipant,
         toggleHost,
-
         clearCallHistory,
         deleteCallFromHistory,
       }}
