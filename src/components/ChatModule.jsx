@@ -15,7 +15,7 @@ import CallModal from "./CallModal";
 import { MediaPreview } from "./GalleryPicker";
 import GifPicker from "./GifPicker";
 import { BACKEND } from "../config";
-import api from "../utils/api";
+import { BACKEND } from "../utils/api";
 
 // ==========================================
 // 1. PRODUCTION ENCRYPTION (AES-GCM)
