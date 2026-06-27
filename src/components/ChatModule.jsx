@@ -26,7 +26,7 @@ class CryptoService {
   }
 
   async getKey(chatId) {
-    if (!window.crypto?.subtle) return null; // Capacitor fallback
+    if (!window.crypto?.subtle) return null;
     if (!this.sessionKeys.has(chatId)) {
       const key = await window.crypto.subtle.generateKey(
         { name: "AES-GCM", length: 256 },
@@ -81,12 +81,14 @@ const audioCtx = {
 };
 
 // ==========================================
-// 3. CAPACITOR HELPERS
+// 3. CAPACITOR HELPERS (HIDDEN FROM WEBPACK)
 // ==========================================
 const isCapacitorNative = () => !!(window.Capacitor?.isNativePlatform?.());
+const CAP_FS = "@capacitor/filesystem";
+const CAP_MEDIA = "@capacitor-community/media";
 
 async function nativeFileToBlob(filePath, mimeType) {
-  const { Filesystem } = await import("@capacitor/filesystem");
+  const { Filesystem } = await import(CAP_FS);
   const result = await Filesystem.readFile({ path: filePath });
   const raw = atob(result.data);
   const arr = new Uint8Array(raw.length);
@@ -407,18 +409,143 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     return () => ro.disconnect();
   }, []);
 
-  const handleScroll = useCallback(({ scrollOffset, scrollDirection }) => {
-    if (scrollDirection === 'backward' && scrollOffset < 50 && hasMore) loadMore();
-  }, [hasMore]);
-
   const getQueue = () => { try { return JSON.parse(localStorage.getItem(`queue_${chat.id}`) || "[]"); } catch { return []; } };
 
+  // 1. Send to Server
+  const sendToServer = useCallback(async (msg, isRetry = false) => {
+    let mediaUrl = msg.media_url;
+    let finalContent = typeof msg.content === "string" ? msg.content : "";
+    const isBlobLike = msg.content instanceof Blob || (typeof msg.content === "string" && (msg.content.startsWith("blob:") || msg.content.startsWith("file://")));
+
+    if (isBlobLike) {
+      try {
+        let file;
+        if (typeof msg.content === "string" && msg.content.startsWith("file://")) {
+          const mime = msg.type === "voice" ? "audio/aac" : msg.type === "video" ? "video/mp4" : "image/jpeg";
+          file = await nativeFileToBlob(msg.content, mime);
+        } else { file = msg.content instanceof Blob ? msg.content : await fetch(msg.content).then(r => r.blob()); }
+        const ext = msg.type === "voice" ? "webm" : msg.type === "video" ? "mp4" : "jpg";
+        const uploadRes = await api.upload("/api/upload", file, `${msg.type}-${Date.now()}.${ext}`);
+        mediaUrl = uploadRes.url;
+        finalContent = uploadRes.url;
+      } catch (err) {
+        console.error("Upload failed", err);
+        setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, failed: true } : m));
+        return;
+      }
+    }
+
+    if (!isConnected && !isRetry) {
+      const q = getQueue(); q.push(msg); localStorage.setItem(`queue_${chat.id}`, JSON.stringify(q));
+      setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, isQueued: true } : m));
+      return;
+    }
+
+    try {
+      const payload = { content: msg.type === "text" ? await encryptionService.encrypt(String(finalContent), chat.id) : finalContent, type: msg.type, media_url: mediaUrl };
+      await api.post(`/api/chats/${propChatId}/messages`, payload);
+      setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, status: "sent", isQueued: false, failed: false, ...(isBlobLike ? { content: mediaUrl || String(finalContent) } : {}) } : m));
+    } catch (err) {
+      console.error("Send failed", err);
+      setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, failed: true, isQueued: false } : m));
+    }
+  }, [chat.id, propChatId, isConnected]);
+
+  // 2. Process Queue
   const processQueue = useCallback(async () => {
     const queue = getQueue();
     if (!queue.length || !isConnected) return;
     localStorage.removeItem(`queue_${chat.id}`);
     for (const msg of queue) { try { await sendToServer(msg, true); } catch (e) { console.error("Queue retry failed", e); } }
-  }, [chat.id, isConnected]);
+  }, [chat.id, isConnected, sendToServer]);
+
+  // 3. Load More
+  const loadMore = useCallback(async () => {
+    if (!hasMore) return;
+    const list = listRef.current;
+    const prevH = list?._outerRef?.scrollHeight || 0;
+    const prevOff = list?.state?.scrollOffset || 0;
+    const older = Array.from({ length: 10 }).map((_, i) => ({ id: `old-${Date.now()}-${i}`, content: "Old message loaded from history...", timestamp: new Date(Date.now() - 10000000).toISOString(), fromSelf: false, type: "text", status: "seen", reactions: {} }));
+    setMessages(prev => [...older, ...prev]); setHasMore(false);
+    requestAnimationFrame(() => { if (list?._outerRef) { list.scrollTo(prevOff + (list._outerRef.scrollHeight - prevH)); } });
+  }, [hasMore, propChatId]);
+
+  // 4. Handle Scroll
+  const handleScroll = useCallback(({ scrollOffset, scrollDirection }) => {
+    if (scrollDirection === 'backward' && scrollOffset < 50 && hasMore) loadMore();
+  }, [hasMore, loadMore]);
+
+  // 5. Stop Audio Rec
+  const stopAudioRec = useCallback(async () => {
+    if (isCapacitorNative()) {
+      try {
+        const { MediaRecorder } = await import(CAP_MEDIA);
+        const result = await MediaRecorder.stopRecording();
+        if (audioIntervalRef.current) clearInterval(audioIntervalRef.current);
+        setRecordingAud(false); setAudDur(0); audioStartRef.current = 0;
+        if (result?.path) {
+          const temp = { id: Date.now(), fromSelf: true, type: "voice", content: result.path, timestamp: new Date().toISOString(), status: "sent", reactions: {} };
+          setMessages(p => [...p, temp].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)));
+          sendToServer(temp);
+        }
+      } catch {} return;
+    }
+    if (audioRecorderRef.current && audioRecorderRef.current.state !== "inactive") audioRecorderRef.current.stop();
+  }, [chat.id, isConnected, sendToServer]);
+
+  const cancelAudioRec = useCallback(() => {
+    if (audioRecorderRef.current) { audioRecorderRef.current.onstop = null; if (audioRecorderRef.current.state !== "inactive") audioRecorderRef.current.stop(); audioRecorderRef.current = null; }
+    audioChunksRef.current = [];
+    if (audioIntervalRef.current) clearInterval(audioIntervalRef.current);
+    if (audioStreamRef.current) { audioStreamRef.current.getTracks().forEach(t => t.stop()); audioStreamRef.current = null; }
+    setRecordingAud(false); setAudDur(0);
+  }, []);
+
+  // 6. Start Audio Rec
+  const startAudioRec = useCallback(async () => {
+    if (isMinor) { alert("Voice messages are disabled."); return; }
+    if (isCapacitorNative()) {
+      try {
+        const { MediaRecorder } = await import(CAP_MEDIA);
+        await MediaRecorder.startRecording({ audio: true, video: false });
+        setRecordingAud(true); audioStartRef.current = Date.now();
+        audioIntervalRef.current = setInterval(() => { const el = Date.now() - audioStartRef.current; setAudDur(el); if (el >= MAX_RECORDING_MS) stopAudioRec(); }, 100);
+      } catch (err) { console.error("Native rec fail", err); alert("Could not access microphone."); }
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioStreamRef.current = stream;
+      const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
+      const rec = new MediaRecorder(stream, { mimeType: mime });
+      audioRecorderRef.current = rec; audioChunksRef.current = [];
+      rec.ondataavailable = (e) => { if (e.data.size > 0) audioChunksRef.current.push(e.data); };
+      rec.onstop = () => {
+        if (audioIntervalRef.current) clearInterval(audioIntervalRef.current);
+        const blob = new Blob(audioChunksRef.current, { type: mime });
+        if (audioStreamRef.current) { audioStreamRef.current.getTracks().forEach(t => t.stop()); audioStreamRef.current = null; }
+        setRecordingAud(false); setAudDur(0); audioStartRef.current = 0;
+        if (blob.size < 1000) return;
+        const url = URL.createObjectURL(blob);
+        const temp = { id: Date.now(), fromSelf: true, type: "voice", content: url, timestamp: new Date().toISOString(), status: "sent", reactions: {} };
+        setMessages(p => [...p, temp].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)));
+        sendToServer(temp);
+      };
+      rec.start(100); setRecordingAud(true); audioStartRef.current = Date.now();
+      audioIntervalRef.current = setInterval(() => { const el = Date.now() - audioStartRef.current; setAudDur(el); if (el >= MAX_RECORDING_MS) stopAudioRec(); }, 100);
+    } catch (err) { console.error("Mic error", err); alert("Could not access microphone."); }
+  }, [isMinor, chat.id, isConnected, sendToServer, stopAudioRec]);
+
+  // 7. Send Message
+  const sendMessage = useCallback((type, content, extra) => {
+    if (isMinor && type !== "text") { alert("Media sharing is disabled in Minor-Safe mode."); return; }
+    const temp = { id: Date.now(), fromSelf: true, type, content, timestamp: new Date().toISOString(), status: "sent", reactions: {}, ...extra };
+    if (replyingTo) { temp.replyTo = replyingTo; setReplyingTo(null); }
+    setMessages(p => [...p, temp].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)));
+    setCapturedImg(null); setNewMsg(""); setShowCam(false); setShowGallery(false); setShowGif(false); setShowPoll(false);
+    sendToServer(temp);
+  }, [isMinor, replyingTo, chat.id, isConnected, sendToServer]);
 
   // ---- Fetch User ----
   useEffect(() => {
@@ -472,127 +599,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
       setIsLoading(false);
     })();
   }, [propChatId, currentUser, chat.id]);
-
-  // ---- Server Send (Connected to api.js) ----
-  const sendToServer = useCallback(async (msg, isRetry = false) => {
-    let mediaUrl = msg.media_url;
-    let finalContent = typeof msg.content === "string" ? msg.content : "";
-    const isBlobLike = msg.content instanceof Blob || (typeof msg.content === "string" && (msg.content.startsWith("blob:") || msg.content.startsWith("file://")));
-
-    if (isBlobLike) {
-      try {
-        let file;
-        if (typeof msg.content === "string" && msg.content.startsWith("file://")) {
-          const mime = msg.type === "voice" ? "audio/aac" : msg.type === "video" ? "video/mp4" : "image/jpeg";
-          file = await nativeFileToBlob(msg.content, mime);
-        } else { file = msg.content instanceof Blob ? msg.content : await fetch(msg.content).then(r => r.blob()); }
-        const ext = msg.type === "voice" ? "webm" : msg.type === "video" ? "mp4" : "jpg";
-        const uploadRes = await api.upload("/api/upload", file, `${msg.type}-${Date.now()}.${ext}`);
-        mediaUrl = uploadRes.url;
-        finalContent = uploadRes.url;
-      } catch (err) {
-        console.error("Upload failed", err);
-        setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, failed: true } : m));
-        return;
-      }
-    }
-
-    if (!isConnected && !isRetry) {
-      const q = getQueue(); q.push(msg); localStorage.setItem(`queue_${chat.id}`, JSON.stringify(q));
-      setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, isQueued: true } : m));
-      return;
-    }
-
-    try {
-      const payload = { content: msg.type === "text" ? await encryptionService.encrypt(String(finalContent), chat.id) : finalContent, type: msg.type, media_url: mediaUrl };
-      await api.post(`/api/chats/${propChatId}/messages`, payload);
-      setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, status: "sent", isQueued: false, failed: false, ...(isBlobLike ? { content: mediaUrl || String(finalContent) } : {}) } : m));
-    } catch (err) {
-      console.error("Send failed", err);
-      setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, failed: true, isQueued: false } : m));
-    }
-  }, [chat.id, propChatId, isConnected]);
-
-  const sendMessage = useCallback((type, content, extra) => {
-    if (isMinor && type !== "text") { alert("Media sharing is disabled in Minor-Safe mode."); return; }
-    const temp = { id: Date.now(), fromSelf: true, type, content, timestamp: new Date().toISOString(), status: "sent", reactions: {}, ...extra };
-    if (replyingTo) { temp.replyTo = replyingTo; setReplyingTo(null); }
-    setMessages(p => [...p, temp].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)));
-    setCapturedImg(null); setNewMsg(""); setShowCam(false); setShowGallery(false); setShowGif(false); setShowPoll(false);
-    sendToServer(temp);
-  }, [isMinor, replyingTo, chat.id, isConnected, sendToServer]);
-
-  const loadMore = useCallback(async () => {
-    if (!hasMore) return;
-    const list = listRef.current;
-    const prevH = list?._outerRef?.scrollHeight || 0;
-    const prevOff = list?.state?.scrollOffset || 0;
-    // Replace with real paginated fetch: const data = await api.get(`/api/chats/${propChatId}/messages?before=${lastId}`);
-    const older = Array.from({ length: 10 }).map((_, i) => ({ id: `old-${Date.now()}-${i}`, content: "Old message loaded from history...", timestamp: new Date(Date.now() - 10000000).toISOString(), fromSelf: false, type: "text", status: "seen", reactions: {} }));
-    setMessages(prev => [...older, ...prev]); setHasMore(false);
-    requestAnimationFrame(() => { if (list?._outerRef) { list.scrollTo(prevOff + (list._outerRef.scrollHeight - prevH)); } });
-  }, [hasMore, propChatId]);
-
-  // ---- Voice Recording ----
-  const startAudioRec = useCallback(async () => {
-    if (isMinor) { alert("Voice messages are disabled."); return; }
-    if (isCapacitorNative()) {
-      try {
-        const { MediaRecorder } = await import("@capacitor-community/media");
-        await MediaRecorder.startRecording({ audio: true, video: false });
-        setRecordingAud(true); audioStartRef.current = Date.now();
-        audioIntervalRef.current = setInterval(() => { const el = Date.now() - audioStartRef.current; setAudDur(el); if (el >= MAX_RECORDING_MS) stopAudioRec(); }, 100);
-      } catch (err) { console.error("Native rec fail", err); alert("Could not access microphone."); }
-      return;
-    }
-    if (!navigator.mediaDevices?.getUserMedia) return;
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      audioStreamRef.current = stream;
-      const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
-      const rec = new MediaRecorder(stream, { mimeType: mime });
-      audioRecorderRef.current = rec; audioChunksRef.current = [];
-      rec.ondataavailable = (e) => { if (e.data.size > 0) audioChunksRef.current.push(e.data); };
-      rec.onstop = () => {
-        if (audioIntervalRef.current) clearInterval(audioIntervalRef.current);
-        const blob = new Blob(audioChunksRef.current, { type: mime });
-        if (audioStreamRef.current) { audioStreamRef.current.getTracks().forEach(t => t.stop()); audioStreamRef.current = null; }
-        setRecordingAud(false); setAudDur(0); audioStartRef.current = 0;
-        if (blob.size < 1000) return;
-        const url = URL.createObjectURL(blob);
-        const temp = { id: Date.now(), fromSelf: true, type: "voice", content: url, timestamp: new Date().toISOString(), status: "sent", reactions: {} };
-        setMessages(p => [...p, temp].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)));
-        sendToServer(temp);
-      };
-      rec.start(100); setRecordingAud(true); audioStartRef.current = Date.now();
-      audioIntervalRef.current = setInterval(() => { const el = Date.now() - audioStartRef.current; setAudDur(el); if (el >= MAX_RECORDING_MS) stopAudioRec(); }, 100);
-    } catch (err) { console.error("Mic error", err); alert("Could not access microphone."); }
-  }, [isMinor, chat.id, isConnected, sendToServer]);
-
-  const stopAudioRec = useCallback(async () => {
-    if (isCapacitorNative()) {
-      try {
-        const { MediaRecorder } = await import("@capacitor-community/media");
-        const result = await MediaRecorder.stopRecording();
-        if (audioIntervalRef.current) clearInterval(audioIntervalRef.current);
-        setRecordingAud(false); setAudDur(0); audioStartRef.current = 0;
-        if (result?.path) {
-          const temp = { id: Date.now(), fromSelf: true, type: "voice", content: result.path, timestamp: new Date().toISOString(), status: "sent", reactions: {} };
-          setMessages(p => [...p, temp].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)));
-          sendToServer(temp);
-        }
-      } catch {} return;
-    }
-    if (audioRecorderRef.current && audioRecorderRef.current.state !== "inactive") audioRecorderRef.current.stop();
-  }, [chat.id, isConnected, sendToServer]);
-
-  const cancelAudioRec = useCallback(() => {
-    if (audioRecorderRef.current) { audioRecorderRef.current.onstop = null; if (audioRecorderRef.current.state !== "inactive") audioRecorderRef.current.stop(); audioRecorderRef.current = null; }
-    audioChunksRef.current = [];
-    if (audioIntervalRef.current) clearInterval(audioIntervalRef.current);
-    if (audioStreamRef.current) { audioStreamRef.current.getTracks().forEach(t => t.stop()); audioStreamRef.current = null; }
-    setRecordingAud(false); setAudDur(0);
-  }, []);
 
   const fmtDur = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
   const handleGifSelect = (gif) => sendMessage("gif", gif?.media?.[0]?.tinygif?.url || gif?.url);
