@@ -14,8 +14,8 @@ import DOMPurify from "dompurify";
 import CallModal from "./CallModal";
 import { MediaPreview } from "./GalleryPicker";
 import GifPicker from "./GifPicker";
-import { BACKEND } from "../config"; // <-- CORRECT IMPORT FOR BACKEND
-      // <-- CORRECT IMPORT FOR API
+import { BACKEND } from "../config";
+import api from "../utils/api"; // FIXED: Restored missing import
 
 // ==========================================
 // 1. PRODUCTION ENCRYPTION (AES-GCM)
@@ -104,14 +104,61 @@ const MessageActionMenu = ({ message, isGroup, position, onClose, onReact, onDel
 const ChatSettingsModal = ({ chat, onClose }) => (<div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in"><div className="bg-[#18181b] w-full max-w-md text-white overflow-hidden shadow-2xl border border-white/10 animate-slide-up rounded-[2.5rem]"><div className="relative h-40 bg-gradient-to-b from-[#27272a] to-[#18181b] flex flex-col items-center justify-center pt-6"><div className="w-24 h-24 rounded-full p-1 bg-gradient-to-tr from-yellow-400 via-red-500 to-purple-500"><img src={chat.avatar || `https://ui-avatars.com/api/?name=${chat.name || 'Chat'}`} className="w-full h-full rounded-full border-4 border-[#18181b] object-cover" alt="" /></div></div><div className="pt-4 pb-6 text-center border-b border-white/5"><h2 className="text-2xl font-bold">{chat.name || "Chat"}</h2><p className="text-xs text-white/50 mt-1">{chat.type === 'group' ? `${chat.participants.length} members` : 'Active now'}</p></div><div className="p-6"><button onClick={onClose} className="w-full py-3 bg-[#27272a] rounded-2xl text-white/50 text-sm font-medium hover:bg-[#3f3f46] transition">Close</button></div></div></div>);
 
 // ==========================================
-// 5. MAIN CHAT MODULE
+// 5. EXTERNAL MESSAGE ROW (Immune to Terser)
+// ==========================================
+const MessageRow = ({ index, style, data }) => {
+  const rowRef = useRef(null);
+  const msg = data.messages[index];
+  if (!msg) return null;
+
+  useEffect(() => {
+    if (!rowRef.current) return;
+    const ro = new ResizeObserver(entries => {
+      for (const entry of entries) data.setRowH(index, entry.contentRect.height);
+    });
+    ro.observe(rowRef.current);
+    return () => ro.disconnect();
+  }, [msg.content, msg.type, index, data.setRowH]);
+
+  const contentStr = typeof msg.content === "string" ? msg.content : "";
+
+  return (
+    <div ref={rowRef} style={style} className={`flex w-full px-3 ${msg.fromSelf ? "justify-end" : "justify-start"}`}>
+      <div
+        className={`relative max-w-[85%] px-4 py-2.5 shadow-md break-words ${msg.fromSelf ? "bg-[#3b82f6] text-white rounded-[2rem] rounded-tr-sm" : "bg-[#27272a] text-white rounded-[2rem] rounded-tl-sm border border-white/5"}`}
+        onContextMenu={(e) => data.openCtx(e, msg.id)}
+      >
+        {msg.isPinned && <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-white text-black text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1 z-10"><Pin size={10}/> Pinned</div>}
+        {msg.replyTo && <div className={`text-xs mb-1 pb-1.5 border-b flex items-center gap-2 opacity-80 ${msg.fromSelf ? 'border-white/20' : 'border-white/10'}`}><Reply size={10} /><span className="font-bold truncate max-w-[150px]">{msg.replyTo.fromSelf ? 'You' : data.chatName}</span><span className="truncate italic opacity-70 max-w-[150px]">{typeof msg.replyTo.content === "string" ? msg.replyTo.content : "Media"}</span></div>}
+        {msg.type === "text" && <div className="text-[15px] leading-relaxed break-words" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(contentStr || "(empty)", { ALLOWED_TAGS: ['b', 'i', 'em', 'strong', 'a', 'br', 'p'], ALLOWED_ATTR: ['href'] }) }} />}
+        {(msg.type === "image" || msg.type === "gif") && contentStr && <img src={contentStr} className="rounded-[1.5rem] max-w-full min-w-[150px] mt-1" alt="" />}
+        {msg.type === "video" && contentStr && <video src={contentStr} controls className="rounded-[1.5rem] max-w-full min-w-[200px] mt-1" />}
+        {(msg.type === "voice" || msg.type === "audio") && (contentStr || msg.media_url) && <VoiceMessagePlayer src={contentStr || msg.media_url || ""} fromSelf={msg.fromSelf} />}
+        {msg.type === "poll" && msg.poll && <PollView poll={msg.poll} onVote={(oi) => data.handleVote(msg.id, oi)} fromSelf={msg.fromSelf} />}
+        <div className={`flex items-center justify-end gap-1.5 mt-1 opacity-70 ${msg.fromSelf ? 'text-white/80' : 'text-white/50'}`}>
+          <span className="text-[10px] font-medium">{msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ""}</span>
+          {msg.edited && <span className="text-[10px] italic">Edited</span>}
+          {msg.isQueued && <Loader size={10} className="animate-spin text-yellow-300" />}
+          {msg.failed && <AlertTriangle size={10} className="text-red-400" />}
+          {msg.fromSelf && <span className="text-[10px] flex items-center">{msg.status === 'seen' ? <CheckCheck size={14} /> : <Check size={14} /></span>}
+        </div>
+        {msg.reactions && Object.keys(msg.reactions).length > 0 && (
+          <div className="absolute -bottom-2 flex gap-1 right-2">
+            {Object.entries(msg.reactions).map(([emoji, count]) => <span key={emoji} className="bg-black border border-white/10 rounded-full text-[10px] px-1.5 py-0.5 shadow-sm">{emoji} {count}</span>)}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ==========================================
+// 6. MAIN CHAT MODULE
 // ==========================================
 const MAX_RECORDING_MS = 5 * 60 * 1000;
 
 const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: propChatAvatar, chatType: propChatType, onBack }) => {
   const listRef = useRef(null); const containerRef = useRef(null); const videoRef = useRef(null); const streamRef = useRef(null); const mediaRecorderRef = useRef(null); const audioRecorderRef = useRef(null); const audioChunksRef = useRef([]); const audioStreamRef = useRef(null); const camTimerRef = useRef(null); const longPressRef = useRef(null); const socketRef = useRef(null); const audioStartRef = useRef(0); const audioIntervalRef = useRef(null); const rowHeights = useRef({});
-  
-  // TDZ BULLETPROOF TRICK
   const sendToServerRef = useRef(null);
 
   const [ctxMenu, setCtxMenu] = useState({ visible: false, msgId: "", x: 0, y: 0 }); const [replyingTo, setReplyingTo] = useState(null); const [msgToForward, setMsgToForward] = useState(null); const [activeCall, setActiveCall] = useState(null);
@@ -130,7 +177,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
 
   const getQueue = () => { try { return JSON.parse(localStorage.getItem(`queue_${chat.id}`) || "[]"); } catch { return []; } };
 
-  // ---- PLAIN FUNCTION (Zero TDZ risk) ----
   const sendToServer = async (msg, isRetry = false) => {
     let mediaUrl = msg.media_url; let finalContent = typeof msg.content === "string" ? msg.content : "";
     const isBlobLike = msg.content instanceof Blob || (typeof msg.content === "string" && (msg.content.startsWith("blob:") || msg.content.startsWith("file://")));
@@ -153,8 +199,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
   sendToServerRef.current = sendToServer;
 
   const processQueue = useCallback(async () => { const queue = getQueue(); if (!queue.length) return; localStorage.removeItem(`queue_${chat.id}`); for (const msg of queue) { try { await sendToServerRef.current(msg, true); } catch (e) { console.error("Queue retry failed", e); } } }, [chat.id]);
-
-  const loadMore = async () => { if (!hasMore) return; const list = listRef.current; const prevH = list?._outerRef?.scrollHeight || 0; const prevOff = list?.state?.scrollOffset || 0; const older = Array.from({ length: 10 }).map((_, i) => ({ id: `old-${Date.now()}-${i}`, content: "Old message loaded from history...", timestamp: new Date(Date.now() - 10000000).toISOString(), fromSelf: false, type: "text", status: "seen", reactions: {} })); setMessages(prev => [...older, ...prev]); setHasMore(false); requestAnimationFrame(() => { if (list?._outerRef) list.scrollTo(prevOff + (list._outerRef.scrollHeight - prevH)); }); };
+  const loadMore = async () => { if (!hasMore) return; const list = listRef.current; const prevH = list?._outerRef?.scrollHeight || 0; const prevOff = list?.state?.scrollOffset || 0; const older = Array.from({ length: 10 }).map((_, i) => ({ id: `old-${Date.now()}-${i}`, content: "Old message...", timestamp: new Date(Date.now() - 10000000).toISOString(), fromSelf: false, type: "text", status: "seen", reactions: {} })); setMessages(prev => [...older, ...prev]); setHasMore(false); requestAnimationFrame(() => { if (list?._outerRef) list.scrollTo(prevOff + (list._outerRef.scrollHeight - prevH)); }); };
   const handleScroll = ({ scrollOffset, scrollDirection }) => { if (scrollDirection === 'backward' && scrollOffset < 50 && hasMore) loadMore(); };
 
   const stopAudioRec = async () => {
@@ -170,9 +215,8 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     try { const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); audioStreamRef.current = stream; const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm"; const rec = new MediaRecorder(stream, { mimeType: mime }); audioRecorderRef.current = rec; audioChunksRef.current = []; rec.ondataavailable = (e) => { if (e.data.size > 0) audioChunksRef.current.push(e.data); }; rec.onstop = () => { if (audioIntervalRef.current) clearInterval(audioIntervalRef.current); const blob = new Blob(audioChunksRef.current, { type: mime }); if (audioStreamRef.current) { audioStreamRef.current.getTracks().forEach(t => t.stop()); audioStreamRef.current = null; } setRecordingAud(false); setAudDur(0); if (blob.size < 1000) return; const url = URL.createObjectURL(blob); const temp = { id: Date.now(), fromSelf: true, type: "voice", content: url, timestamp: new Date().toISOString(), status: "sent", reactions: {} }; setMessages(p => [...p, temp].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))); sendToServerRef.current(temp); }; rec.start(100); setRecordingAud(true); audioStartRef.current = Date.now(); audioIntervalRef.current = setInterval(() => { const el = Date.now() - audioStartRef.current; setAudDur(el); if (el >= MAX_RECORDING_MS) stopAudioRec(); }, 100); } catch (err) { alert("Could not access microphone."); }
   };
 
-  const sendMessage = (type, content, extra) => { if (isMinor && type !== "text") { alert("Media sharing is disabled in Minor-Safe mode."); return; } const temp = { id: Date.now(), fromSelf: true, type, content, timestamp: new Date().toISOString(), status: "sent", reactions: {}, ...extra }; if (replyingTo) { temp.replyTo = replyingTo; setReplyingTo(null); } setMessages(p => [...p, temp].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))); setCapturedImg(null); setNewMsg(""); setShowCam(false); setShowGallery(false); setShowGif(false); setShowPoll(false); sendToServerRef.current(temp); };
+  const sendMessage = (type, content, extra) => { if (isMinor && type !== "text") { alert("Media sharing is disabled."); return; } const temp = { id: Date.now(), fromSelf: true, type, content, timestamp: new Date().toISOString(), status: "sent", reactions: {}, ...extra }; if (replyingTo) { temp.replyTo = replyingTo; setReplyingTo(null); } setMessages(p => [...p, temp].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))); setCapturedImg(null); setNewMsg(""); setShowCam(false); setShowGallery(false); setShowGif(false); setShowPoll(false); sendToServerRef.current(temp); };
 
-  // ---- Effects ----
   useEffect(() => { (async () => { try { const data = await api.get("/api/users/me"); setCurrentUser(data.user); if (data.user?.status === "banned") setRestrictions(p => ({ ...p, isBanned: true, suspendedUntil: "Permanent" })); if (data.user?.dob) { if (new Date().getFullYear() - new Date(data.user.dob).getFullYear() < 18) setIsMinor(true); } } catch (e) { console.error("Failed to fetch user", e); } })(); }, []);
   
   useEffect(() => {
@@ -206,13 +250,17 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
   const camPressStart = () => { startCam(); return setTimeout(() => { setRecordingVid(true); setRecDur(0); if (streamRef.current) { mediaRecorderRef.current = new MediaRecorder(streamRef.current); const chunks = []; mediaRecorderRef.current.ondataavailable = (e) => chunks.push(e.data); mediaRecorderRef.current.onstop = () => { sendMessage("video", URL.createObjectURL(new Blob(chunks, { type: "video/mp4" }))); setRecordingVid(false); stopCam(); setShowCam(false); }; mediaRecorderRef.current.start(); } }, 300); };
   const camPressEnd = (timer) => { clearTimeout(timer); if (recordingVid) mediaRecorderRef.current?.stop(); else takePhoto(); };
 
-  const MessageRow = useCallback(({ index, style, data }) => {
-    const rowRef = useRef(null); const msg = data[index]; if (!msg) return null;
-    useEffect(() => { if (!rowRef.current) return; const ro = new ResizeObserver(entries => { for (const entry of entries) setRowH(index, entry.contentRect.height); }); ro.observe(rowRef.current); return () => ro.disconnect(); }, [msg.content, msg.type, index, setRowH]);
-    const contentStr = typeof msg.content === "string" ? msg.content : "";
-    const onVote = (optIdx) => { if (!currentUser) return; setMessages(prev => prev.map(m => { if (m.id === msg.id && m.poll) { const np = { ...m.poll }; if (!np.voters[currentUser.id]) np.totalVotes++; np.voters[currentUser.id] = optIdx; return { ...m, poll: np }; } return m; })); };
-    return (<div ref={rowRef} style={style} className={`flex w-full px-3 ${msg.fromSelf ? "justify-end" : "justify-start"}`}><div className={`relative max-w-[85%] px-4 py-2.5 shadow-md break-words ${msg.fromSelf ? "bg-[#3b82f6] text-white rounded-[2rem] rounded-tr-sm" : "bg-[#27272a] text-white rounded-[2rem] rounded-tl-sm border border-white/5"}`} onContextMenu={(e) => openCtx(e, msg.id)}>{msg.isPinned && <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-white text-black text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1 z-10"><Pin size={10}/> Pinned</div>}{msg.replyTo && <div className={`text-xs mb-1 pb-1.5 border-b flex items-center gap-2 opacity-80 ${msg.fromSelf ? 'border-white/20' : 'border-white/10'}`}><Reply size={10} /><span className="font-bold truncate max-w-[150px]">{msg.replyTo.fromSelf ? 'You' : chat.name}</span><span className="truncate italic opacity-70 max-w-[150px]">{typeof msg.replyTo.content === "string" ? msg.replyTo.content : "Media"}</span></div>}{msg.type === "text" && <div className="text-[15px] leading-relaxed break-words" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(contentStr || "(empty)", { ALLOWED_TAGS: ['b', 'i', 'em', 'strong', 'a', 'br', 'p'], ALLOWED_ATTR: ['href'] }) }} />}{(msg.type === "image" || msg.type === "gif") && contentStr && <img src={contentStr} className="rounded-[1.5rem] max-w-full min-w-[150px] mt-1" alt="" />}{msg.type === "video" && contentStr && <video src={contentStr} controls className="rounded-[1.5rem] max-w-full min-w-[200px] mt-1" />}{(msg.type === "voice" || msg.type === "audio") && (contentStr || msg.media_url) && <VoiceMessagePlayer src={contentStr || msg.media_url || ""} fromSelf={msg.fromSelf} />}{msg.type === "poll" && msg.poll && <PollView poll={msg.poll} onVote={onVote} fromSelf={msg.fromSelf} />}<div className={`flex items-center justify-end gap-1.5 mt-1 opacity-70 ${msg.fromSelf ? 'text-white/80' : 'text-white/50'}`}><span className="text-[10px] font-medium">{msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ""}</span>{msg.edited && <span className="text-[10px] italic">Edited</span>}{msg.isQueued && <Loader size={10} className="animate-spin text-yellow-300" />}{msg.failed && <AlertTriangle size={10} className="text-red-400" />}{msg.fromSelf && <span className="text-[10px] flex items-center">{msg.status === 'seen' ? <CheckCheck size={14} /> : <Check size={14} />}</span>}</div>{msg.reactions && Object.keys(msg.reactions).length > 0 && (<div className="absolute -bottom-2 flex gap-1 right-2">{Object.entries(msg.reactions).map(([emoji, count]) => <span key={emoji} className="bg-black border border-white/10 rounded-full text-[10px] px-1.5 py-0.5 shadow-sm">{emoji} {count}</span>)}</div>)}</div></div>);
-  }, [chat.name, setRowH, currentUser]);
+  const handleVote = (msgId, optIdx) => { if (!currentUser) return; setMessages(prev => prev.map(m => { if (m.id === msgId && m.poll) { const np = { ...m.poll }; if (!np.voters[currentUser.id]) np.totalVotes++; np.voters[currentUser.id] = optIdx; return { ...m, poll: np }; } return m; })); };
+
+  // Pass stable data object to List to avoid TDZ
+  const listData = useMemo(() => ({
+    messages,
+    chatName: chat.name,
+    setRowH,
+    currentUser,
+    openCtx,
+    handleVote,
+  }), [messages, chat.name, setRowH, currentUser, openCtx, handleVote]);
 
   if (isLoading) return <div className="h-[100dvh] bg-black text-white flex items-center justify-center"><Loader size={32} className="animate-spin text-white/40" /></div>;
 
@@ -224,7 +272,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
       <SuspensionBanner restrictions={restrictions} onDismiss={() => setRestrictions(p => ({ ...p, suspendedUntil: null }))} />
       {isMinor && <div className="absolute top-20 left-4 right-4 z-30 bg-blue-600/90 backdrop-blur-md text-white p-3 rounded-2xl shadow-xl flex items-center gap-3 animate-slide-down"><Info size={18} className="shrink-0" /><p className="text-xs font-bold">Minor-Safe Mode: Text only. Calls, GIFs, and Media are disabled.</p></div>}
       <header className="h-16 shrink-0 bg-[#09090b]/80 backdrop-blur-lg border-b border-white/5 flex items-center justify-between px-4 z-30"><div className="flex items-center gap-3 flex-1 min-w-0">{onBack && <button onClick={onBack} className="p-2 -ml-2 text-white/60 hover:text-white transition shrink-0"><ChevronLeft size={28} /></button>}<div className="flex items-center gap-3 cursor-pointer flex-1 min-w-0" onClick={() => setShowSettings(true)}><img src={chat.avatar} className="w-10 h-10 rounded-full object-cover border border-white/10" alt="" /><div className="flex flex-col min-w-0"><h2 className="text-base font-bold leading-tight truncate">{chat.name}</h2><p className="text-[11px] text-white/50 truncate">{chat.type === 'group' ? "Group Chat" : "Active now"}</p></div></div></div><div className="flex items-center gap-1 shrink-0"><button onClick={() => handleStartCall("audio")} disabled={isMinor} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition disabled:opacity-30"><Phone size={20} /></button><button onClick={() => handleStartCall("video")} disabled={isMinor} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition disabled:opacity-30"><Video size={20} /></button><button onClick={() => setShowSettings(true)} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition"><Info size={20} /></button></div></header>
-      <div className="flex-1 relative" ref={containerRef} onClick={closeCtx}><List ref={listRef} height={listHeight} itemCount={messages.length} itemSize={getRowSize} width="100%" itemData={messages} onScroll={handleScroll} className="custom-scroll">{MessageRow}</List></div>
+      <div className="flex-1 relative" ref={containerRef} onClick={closeCtx}><List ref={listRef} height={listHeight} itemCount={messages.length} itemSize={getRowSize} width="100%" itemData={listData} onScroll={handleScroll} className="custom-scroll">{MessageRow}</List></div>
       {ctxMenu.visible && <MessageActionMenu message={messages.find(m => m.id === ctxMenu.msgId)} isGroup={chat.type === 'group'} position={{ x: ctxMenu.x, y: ctxMenu.y }} onClose={closeCtx} onReact={handleReact} onDelete={handleDelete} onEdit={handleEdit} onForward={handleForward} onPin={handlePin} onReply={handleReply} onScreenshot={() => alert("Screenshot Alert Triggered")} />}
       <div className="absolute bottom-0 left-0 right-0 p-4 pb-6 z-20 shrink-0 bg-gradient-to-t from-black via-black to-transparent">
         {showEmoji && !recordingAud && <SimpleEmojiPicker onSelect={(e) => setNewMsg(p => p + e)} onClose={() => setShowEmoji(false)} />}
