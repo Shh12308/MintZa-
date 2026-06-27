@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect } from "react";
+import api from "../utils/api"; // Connected to your central API
 
 const AuthContext = createContext(null);
 
@@ -6,11 +7,8 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const BACKEND_URL =
-    process.env.REACT_APP_BACKEND_URL || "https://api.mintza.xyz";
-
   useEffect(() => {
-    const token = localStorage.getItem("mintza_token");
+    const token = localStorage.getItem("authToken"); // FIXED: Was "mintza_token"
 
     const fetchUser = async () => {
       if (!token) {
@@ -19,18 +17,10 @@ export const AuthProvider = ({ children }) => {
       }
 
       try {
-        const res = await fetch(`${BACKEND_URL}/api/auth/me`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        if (!res.ok) throw new Error("Unauthorized");
-
-        const data = await res.json();
+        const data = await api.get("/api/auth/me"); // FIXED: Using api.js
         setUser(data.user);
       } catch (err) {
-        localStorage.removeItem("mintza_token");
+        localStorage.removeItem("authToken"); // FIXED: Was "mintza_token"
         setUser(null);
       } finally {
         setLoading(false);
@@ -38,9 +28,13 @@ export const AuthProvider = ({ children }) => {
     };
 
     fetchUser();
-  }, [BACKEND_URL]);
+  }, []);
 
   const login = async (email, password) => {
+    // Login usually needs raw fetch because we don't have the token yet
+    const BACKEND_URL =
+      process.env.REACT_APP_BACKEND_URL || "https://api.mintza.xyz";
+      
     const res = await fetch(`${BACKEND_URL}/api/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -50,7 +44,7 @@ export const AuthProvider = ({ children }) => {
     if (!res.ok) throw new Error(await res.text());
 
     const data = await res.json();
-    localStorage.setItem("mintza_token", data.token);
+    localStorage.setItem("authToken", data.token); // FIXED: Was "mintza_token"
     setUser(data.user);
 
     return data;
@@ -58,7 +52,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = () => {
     setUser(null);
-    localStorage.removeItem("mintza_token");
+    localStorage.removeItem("authToken"); // FIXED: Was "mintza_token"
   };
 
   return (
