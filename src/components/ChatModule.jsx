@@ -14,7 +14,6 @@ import DOMPurify from "dompurify";
 import CallModal from "./CallModal";
 import { MediaPreview } from "./GalleryPicker";
 import GifPicker from "./GifPicker";
-import { BACKEND } from "../config";
 import { BACKEND } from "../utils/api";
 
 // ==========================================
