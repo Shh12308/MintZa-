@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useMusicPlayer } from '../context/MusicPlayerContext';
-import NowPlaying from './NowPlaying'; // Import the component above
+import NowPlaying from '../components/NowPlaying'; // Import the component above
 import { 
   Search, Filter, ArrowUpDown, List, Grid, 
   Maximize, Play, Pause, SkipBack, SkipForward, 
