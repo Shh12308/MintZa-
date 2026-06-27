@@ -9,16 +9,16 @@ import {
   Play, Pause, Loader, Lock, WifiOff, Paperclip
 } from "lucide-react";
 import { VariableSizeList as List } from "react-window";
-import DOMPurify from 'dompurify';
+import DOMPurify from "dompurify";
 
-// Import your components
 import CallModal from "./CallModal";
 import { MediaPreview } from "./GalleryPicker";
 import GifPicker from "./GifPicker";
 import { BACKEND } from "../config";
+import api from "../utils/api";
 
 // ==========================================
-// 1. PRODUCTION SECURITY UTILITIES (AES-GCM)
+// 1. PRODUCTION ENCRYPTION (AES-GCM)
 // ==========================================
 class CryptoService {
   constructor() {
@@ -26,6 +26,7 @@ class CryptoService {
   }
 
   async getKey(chatId) {
+    if (!window.crypto?.subtle) return null; // Capacitor fallback
     if (!this.sessionKeys.has(chatId)) {
       const key = await window.crypto.subtle.generateKey(
         { name: "AES-GCM", length: 256 },
@@ -39,12 +40,12 @@ class CryptoService {
 
   async encrypt(content, chatId) {
     if (!content) return content;
+    const key = await this.getKey(chatId);
+    if (!key) return content;
     try {
-      const key = await this.getKey(chatId);
       const iv = window.crypto.getRandomValues(new Uint8Array(12));
       const encoded = new TextEncoder().encode(content);
       const ciphertext = await window.crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoded);
-      
       const payload = { iv: Array.from(iv), data: Array.from(new Uint8Array(ciphertext)) };
       return btoa(JSON.stringify(payload));
     } catch (e) { console.error("Encryption failed", e); return content; }
@@ -52,14 +53,13 @@ class CryptoService {
 
   async decrypt(encryptedContent, chatId) {
     if (!encryptedContent) return encryptedContent;
-    if (encryptedContent.startsWith('http') || encryptedContent.startsWith('blob:')) return encryptedContent;
-
+    if (encryptedContent.startsWith("http") || encryptedContent.startsWith("blob:") || encryptedContent.startsWith("file:")) return encryptedContent;
+    const key = await this.getKey(chatId);
+    if (!key) return encryptedContent;
     try {
-      const key = await this.getKey(chatId);
       const payload = JSON.parse(atob(encryptedContent));
       const iv = new Uint8Array(payload.iv);
       const data = new Uint8Array(payload.data);
-
       const decrypted = await window.crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
       return new TextDecoder().decode(decrypted);
     } catch (e) { return encryptedContent; }
@@ -71,21 +71,31 @@ const encryptionService = new CryptoService();
 // ==========================================
 // 2. SINGLETON AUDIO CONTEXT
 // ==========================================
-const audioContextSingleton = {
-  ctx: null,
-  get: () => {
-    if (!audioContextSingleton.ctx) {
-      audioContextSingleton.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    }
-    if (audioContextSingleton.ctx.state === 'suspended') {
-      audioContextSingleton.ctx.resume();
-    }
-    return audioContextSingleton.ctx;
-  }
+const audioCtx = {
+  _ctx: null,
+  get() {
+    if (!this._ctx) this._ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (this._ctx.state === "suspended") this._ctx.resume();
+    return this._ctx;
+  },
 };
 
 // ==========================================
-// SUB-COMPONENTS (Preserved from your file)
+// 3. CAPACITOR HELPERS
+// ==========================================
+const isCapacitorNative = () => !!(window.Capacitor?.isNativePlatform?.());
+
+async function nativeFileToBlob(filePath, mimeType) {
+  const { Filesystem } = await import("@capacitor/filesystem");
+  const result = await Filesystem.readFile({ path: filePath });
+  const raw = atob(result.data);
+  const arr = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+  return new Blob([arr], { type: mimeType });
+}
+
+// ==========================================
+// 4. SUB-COMPONENTS
 // ==========================================
 
 const EliteAlertBanner = ({ alert, onDismiss }) => {
@@ -107,17 +117,15 @@ const EliteAlertBanner = ({ alert, onDismiss }) => {
 const SuspensionBanner = ({ restrictions, onDismiss }) => {
   if (!restrictions.suspendedUntil && !restrictions.isBanned) return null;
   const isPerm = restrictions.isBanned || restrictions.suspendedUntil === "Permanent";
-  const isMaxPunishment = restrictions.warningCount >= 5;
-  const durationText = isPerm ? "Permanent" : (isMaxPunishment ? "10 Weeks" : "2 Weeks");
+  const isMax = restrictions.warningCount >= 5;
+  const dur = isPerm ? "Permanent" : isMax ? "10 Weeks" : "2 Weeks";
   return (
     <div className="absolute bottom-24 left-4 right-4 z-40 bg-[#18181b] border border-red-500/50 p-4 rounded-2xl shadow-2xl animate-fade-in">
       <div className="flex items-start gap-3">
         <div className="bg-red-500/20 p-2 rounded-full text-red-500 shrink-0 mt-0.5"><Ban size={18} /></div>
         <div className="flex-1">
           <h4 className="font-bold text-red-400 text-sm">{isPerm ? "Account Banned" : "Messaging Suspended"}</h4>
-          <p className="text-xs text-gray-400 mt-1 leading-relaxed">
-            {isPerm ? "You have been permanently banned." : `Suspended for ${durationText}. (${restrictions.warningCount}/5 Warnings)`}
-          </p>
+          <p className="text-xs text-gray-400 mt-1 leading-relaxed">{isPerm ? "You have been permanently banned." : `Suspended for ${dur}. (${restrictions.warningCount}/5 Warnings)`}</p>
         </div>
         <button onClick={onDismiss} className="text-gray-500 hover:text-white"><X size={16} /></button>
       </div>
@@ -138,130 +146,95 @@ const SimpleEmojiPicker = ({ onSelect, onClose }) => {
 
 const VoiceMessagePlayer = ({ src, fromSelf }) => {
   const audioRef = useRef(null);
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [waveform, setWaveform] = useState([]);
-  const [isLoadingWave, setIsLoadingWave] = useState(true);
+  const [cur, setCur] = useState(0);
+  const [wave, setWave] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let cancelled = false;
-    const generateWaveform = async () => {
+    let dead = false;
+    (async () => {
       try {
-        const response = await fetch(src);
-        const arrayBuffer = await response.arrayBuffer();
-        const audioContext = audioContextSingleton.get();
-        const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
-        if (cancelled) return;
-        
-        const channelData = audioBuffer.getChannelData(0);
-        const numBars = 38;
-        const blockSize = Math.floor(channelData.length / numBars);
-        const bars = [];
-        for (let i = 0; i < numBars; i++) {
-          let sum = 0;
-          for (let j = 0; j < blockSize; j++) sum += Math.abs(channelData[i * blockSize + j]);
-          bars.push(sum / blockSize);
+        const res = await fetch(src);
+        const buf = await res.arrayBuffer();
+        const ctx = audioCtx.get();
+        const decoded = await ctx.decodeAudioData(buf);
+        if (dead) return;
+        const ch = decoded.getChannelData(0);
+        const bars = 38;
+        const block = Math.floor(ch.length / bars);
+        const out = [];
+        for (let i = 0; i < bars; i++) {
+          let s = 0;
+          for (let j = 0; j < block; j++) s += Math.abs(ch[i * block + j]);
+          out.push(s / block);
         }
-        const max = Math.max(...bars);
-        setWaveform(bars.map(b => Math.max(0.12, b / max)));
-      } catch (e) {
-        if (!cancelled) setWaveform(Array.from({ length: 38 }, () => Math.random() * 0.65 + 0.2));
-      } finally {
-        if (!cancelled) setIsLoadingWave(false);
-      }
-    };
-    if (src) generateWaveform();
-    return () => { cancelled = true; };
+        const mx = Math.max(...out);
+        setWave(out.map(b => Math.max(0.12, b / mx)));
+      } catch {
+        if (!dead) setWave(Array.from({ length: 38 }, () => Math.random() * 0.65 + 0.2));
+      } finally { if (!dead) setLoading(false); }
+    })();
+    return () => { dead = true; };
   }, [src]);
 
-  const togglePlay = useCallback(() => {
+  const toggle = useCallback(() => {
     if (!audioRef.current) return;
-    if (isPlaying) { audioRef.current.pause(); setIsPlaying(false); }
-    else { audioRef.current.play().catch(() => {}); setIsPlaying(true); }
-  }, [isPlaying]);
+    if (playing) { audioRef.current.pause(); setPlaying(false); }
+    else { audioRef.current.play().catch(() => {}); setPlaying(true); }
+  }, [playing]);
 
-  const handleTimeUpdate = useCallback(() => {
-    if (audioRef.current) setCurrentTime(audioRef.current.currentTime);
-  }, []);
-
-  const handleEnded = useCallback(() => { setIsPlaying(false); setCurrentTime(0); }, []);
-
-  const formatTime = (seconds) => {
-    if (!seconds || !isFinite(seconds)) return "0:00";
-    const m = Math.floor(seconds / 60);
-    const s = Math.floor(seconds % 60);
-    return `${m}:${s.toString().padStart(2, '0')}`;
-  };
-
-  const progress = duration > 0 ? currentTime / duration : 0;
-  const playedBars = Math.floor(progress * waveform.length);
+  const fmt = (s) => { if (!s || !isFinite(s)) return "0:00"; return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`; };
+  const pct = duration > 0 ? cur / duration : 0;
+  const playedBars = Math.floor(pct * wave.length);
 
   return (
     <div className="flex items-center gap-3 min-w-[200px] max-w-[280px]">
-      <audio ref={audioRef} src={src} onTimeUpdate={handleTimeUpdate} onLoadedMetadata={() => setDuration(audioRef.current.duration)} onEnded={handleEnded} preload="metadata" />
-      <button onClick={togglePlay} className="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center shrink-0 transition active:scale-90">
-        {isPlaying ? <Pause size={16} className="text-white" fill="white" /> : <Play size={16} className="text-white ml-0.5" fill="white" />}
+      <audio ref={audioRef} src={src} onTimeUpdate={() => setCur(audioRef.current?.currentTime ?? 0)} onLoadedMetadata={() => setDuration(audioRef.current?.duration ?? 0)} onEnded={() => { setPlaying(false); setCur(0); }} preload="metadata" />
+      <button onClick={toggle} className="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center shrink-0 transition active:scale-90">
+        {playing ? <Pause size={16} className="text-white" fill="white" /> : <Play size={16} className="text-white ml-0.5" fill="white" />}
       </button>
       <div className="flex items-center gap-[2px] flex-1 h-9 cursor-pointer" onClick={(e) => {
-        if(!audioRef.current || !duration) return;
-        const rect = e.currentTarget.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const ratio = x / rect.width;
-        audioRef.current.currentTime = ratio * duration;
-        if(!isPlaying) { audioRef.current.play(); setIsPlaying(true); }
+        const el = audioRef.current; if (!el || !duration) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        el.currentTime = ((e.clientX - r.left) / r.width) * duration;
+        if (!playing) { el.play(); setPlaying(true); }
       }}>
-        {isLoadingWave ? (
-          Array.from({ length: 38 }).map((_, i) => <div key={i} className="w-[3px] rounded-full bg-white/20 animate-pulse" style={{ height: '35%' }} />)
-        ) : (
-          waveform.map((height, i) => (
-            <div
-              key={i}
-              className={`w-[3px] rounded-full transition-colors duration-150 ${i < playedBars ? (fromSelf ? 'bg-white' : 'bg-blue-400') : (fromSelf ? 'bg-white/40' : 'bg-white/25')}`}
-              style={{ height: `${Math.max(12, height * 100)}%` }}
-            />
-          ))
-        )}
+        {loading ? Array.from({ length: 38 }).map((_, i) => <div key={i} className="w-[3px] rounded-full bg-white/20 animate-pulse" style={{ height: "35%" }} />)
+          : wave.map((h, i) => <div key={i} className={`w-[3px] rounded-full transition-colors duration-150 ${i < playedBars ? (fromSelf ? 'bg-white' : 'bg-blue-400') : (fromSelf ? 'bg-white/40' : 'bg-white/25')}`} style={{ height: `${Math.max(12, h * 100)}%` }} />)}
       </div>
-      <span className="text-[11px] text-white/60 shrink-0 min-w-[32px] text-right tabular-nums">{isPlaying ? formatTime(currentTime) : formatTime(duration)}</span>
+      <span className="text-[11px] text-white/60 shrink-0 min-w-[32px] text-right tabular-nums">{playing ? fmt(cur) : fmt(duration)}</span>
     </div>
   );
 };
 
 const PollCreator = ({ onSend, onClose }) => {
-  const [question, setQuestion] = useState("");
-  const [options, setOptions] = useState(["", ""]);
-  const [duration, setDuration] = useState("24h");
+  const [q, setQ] = useState("");
+  const [opts, setOpts] = useState(["", ""]);
+  const [dur, setDur] = useState("24h");
   const durations = [{ label: "5m", value: "5m" }, { label: "1h", value: "1h" }, { label: "24h", value: "24h" }];
-  const handleOptionChange = (val, idx) => { const o = [...options]; o[idx] = val; setOptions(o); };
-  const addOption = () => options.length < 10 && setOptions([...options, ""]);
-  const handleSend = () => {
-    if (!question.trim() || options.filter(o => o.trim()).length < 2) return;
-    onSend({ question, options: options.filter(o => o.trim()), duration, voters: {}, totalVotes: 0 });
-    onClose();
-  };
+  const send = () => { const valid = opts.filter(o => o.trim()); if (!q.trim() || valid.length < 2) return; onSend({ question: q, options: valid, duration: dur, voters: {}, totalVotes: 0 }); onClose(); };
   return (
     <div className="p-6 bg-[#18181b]/90 backdrop-blur-xl border border-white/10 rounded-[2.5rem] max-w-md w-full mx-auto text-white shadow-2xl animate-scale-in">
       <h3 className="text-xl font-bold mb-6 flex items-center gap-2 text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-600"><BarChart2 size={20} /> Create Poll</h3>
-      <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ask a question..." className="w-full bg-[#09090b] rounded-[1.5rem] p-4 mb-4 border border-white/10 focus:border-purple-500 outline-none text-white placeholder-white/20" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask a question..." className="w-full bg-[#09090b] rounded-[1.5rem] p-4 mb-4 border border-white/10 focus:border-purple-500 outline-none text-white placeholder-white/20" />
       <div className="space-y-3 mb-6">
-        {options.map((opt, i) => (
+        {opts.map((opt, i) => (
           <div key={i} className="flex items-center gap-2">
             <CircleDot size={14} className="text-white/40" />
-            <input value={opt} onChange={(e) => handleOptionChange(e.target.value, i)} placeholder={`Option ${i + 1}`} maxLength={150} className="flex-1 bg-[#09090b] rounded-[1rem] p-3 text-sm border border-white/10 focus:border-purple-500 outline-none text-white" />
-            {options.length > 2 && <button onClick={() => setOptions(options.filter((_, idx) => idx !== i))} className="text-red-400 p-2 hover:bg-red-500/10 rounded-full transition"><X size={14} /></button>}
+            <input value={opt} onChange={(e) => { const o = [...opts]; o[i] = e.target.value; setOpts(o); }} placeholder={`Option ${i + 1}`} maxLength={150} className="flex-1 bg-[#09090b] rounded-[1rem] p-3 text-sm border border-white/10 focus:border-purple-500 outline-none text-white" />
+            {opts.length > 2 && <button onClick={() => setOpts(opts.filter((_, idx) => idx !== i))} className="text-red-400 p-2 hover:bg-red-500/10 rounded-full transition"><X size={14} /></button>}
           </div>
         ))}
       </div>
-      <button onClick={addOption} className="text-purple-400 text-sm flex items-center gap-2 mb-6 hover:text-purple-300"><Plus size={16} /> Add Option</button>
+      <button onClick={() => opts.length < 10 && setOpts([...opts, ""])} className="text-purple-400 text-sm flex items-center gap-2 mb-6 hover:text-purple-300"><Plus size={16} /> Add Option</button>
       <div className="flex gap-2 mb-8 flex-wrap">
-        {durations.map(d => (
-          <button key={d.value} onClick={() => setDuration(d.value)} className={`px-5 py-2 rounded-full text-xs font-bold border transition-all ${duration === d.value ? 'bg-gradient-to-r from-purple-600 to-pink-600 border-transparent text-white' : 'border-white/10 text-white/50 hover:border-white/30'}`}>{d.label}</button>
-        ))}
+        {durations.map(d => <button key={d.value} onClick={() => setDur(d.value)} className={`px-5 py-2 rounded-full text-xs font-bold border transition-all ${dur === d.value ? 'bg-gradient-to-r from-purple-600 to-pink-600 border-transparent text-white' : 'border-white/10 text-white/50 hover:border-white/30'}`}>{d.label}</button>)}
       </div>
       <div className="flex gap-3">
         <button onClick={onClose} className="flex-1 py-3.5 bg-[#27272a] rounded-[1.5rem] hover:bg-[#3f3f46] font-semibold text-white/70">Cancel</button>
-        <button onClick={handleSend} className="flex-1 py-3.5 bg-gradient-to-r from-purple-600 to-pink-600 rounded-[1.5rem] text-white font-bold shadow-lg shadow-purple-500/20">Send Poll</button>
+        <button onClick={send} className="flex-1 py-3.5 bg-gradient-to-r from-purple-600 to-pink-600 rounded-[1.5rem] text-white font-bold shadow-lg shadow-purple-500/20">Send Poll</button>
       </div>
     </div>
   );
@@ -272,25 +245,25 @@ const PollView = ({ poll, onVote, fromSelf }) => (
     <p className="font-bold text-sm mb-3">{poll.question}</p>
     <div className="space-y-2">
       {poll.options.map((opt, i) => {
-        const voteCount = Object.values(poll.voters).filter(v => v === i).length;
-        const percentage = poll.totalVotes > 0 ? Math.round((voteCount / poll.totalVotes) * 100) : 0;
+        const votes = Object.values(poll.voters).filter(v => v === i).length;
+        const pct = poll.totalVotes > 0 ? Math.round((votes / poll.totalVotes) * 100) : 0;
         return (
           <button key={i} onClick={() => !fromSelf && onVote(i)} className={`relative w-full text-left bg-[#09090b]/50 rounded-xl p-3 overflow-hidden border border-white/5 ${!fromSelf ? 'cursor-pointer' : 'cursor-default'}`}>
-            <div className="absolute inset-0 bg-gradient-to-r from-blue-600 to-purple-600 transition-all duration-500 opacity-20" style={{ width: `${percentage}%` }}></div>
-            <div className="relative flex justify-between z-10 text-xs font-medium"><span>{opt}</span><span className="text-white/60">{percentage}%</span></div>
+            <div className="absolute inset-0 bg-gradient-to-r from-blue-600 to-purple-600 transition-all duration-500 opacity-20" style={{ width: `${pct}%` }}></div>
+            <div className="relative flex justify-between z-10 text-xs font-medium"><span>{opt}</span><span className="text-white/60">{pct}%</span></div>
           </button>
         );
       })}
     </div>
-    <p className="text-[10px] text-white/30 mt-3 flex items-center gap-1"><BarChart2 size={12} /> {poll.totalVotes} votes • {poll.duration}</p>
+    <p className="text-[10px] text-white/30 mt-3 flex items-center gap-1"><BarChart2 size={12} /> {poll.totalVotes} votes &bull; {poll.duration}</p>
   </div>
 );
 
-const ForwardModal = ({ onClose, message, contacts = [] }) => {
-  const [selectedUsers, setSelectedUsers] = useState([]);
-  const [searchTerm, setSearchTerm] = useState("");
-  const filteredContacts = contacts.filter(c => (c.name || "").toLowerCase().includes(searchTerm.toLowerCase()));
-  const toggleUser = (userId) => setSelectedUsers(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
+const ForwardModal = ({ onClose, contacts }) => {
+  const [sel, setSel] = useState([]);
+  const [search, setSearch] = useState("");
+  const filtered = contacts.filter(c => c.name.toLowerCase().includes(search.toLowerCase()));
+  const toggle = (id) => setSel(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]);
   return (
     <div className="fixed inset-0 z-[110] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center animate-fade-in">
       <div className="bg-[#18181b] w-full sm:max-w-md h-[80vh] sm:h-auto sm:max-h-[85vh] rounded-t-[2.5rem] sm:rounded-[2.5rem] border border-white/10 flex flex-col shadow-2xl animate-slide-up">
@@ -301,24 +274,19 @@ const ForwardModal = ({ onClose, message, contacts = [] }) => {
         <div className="p-4 shrink-0">
           <div className="relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-white/40" size={18} />
-            <input type="text" placeholder="Search friends..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full bg-[#09090b] rounded-full py-3 pl-12 pr-4 text-sm text-white focus:outline-none focus:ring-1 focus:ring-purple-500 placeholder-white/30" />
+            <input type="text" placeholder="Search friends..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-full bg-[#09090b] rounded-full py-3 pl-12 pr-4 text-sm text-white focus:outline-none focus:ring-1 focus:ring-purple-500 placeholder-white/30" />
           </div>
         </div>
         <div className="flex-1 overflow-y-auto px-4 pb-4">
-          {filteredContacts.map(contact => (
-            <div key={contact.id} onClick={() => toggleUser(contact.id)} className={`flex items-center justify-between p-3 rounded-2xl cursor-pointer transition-all ${selectedUsers.includes(contact.id) ? 'bg-purple-500/10 border border-purple-500/50' : 'hover:bg-white/5 border border-transparent'}`}>
-              <div className="flex items-center gap-3">
-                <img src={contact.avatar} className="w-12 h-12 rounded-full object-cover" alt="" />
-                <span className="font-medium text-white">{contact.name}</span>
-              </div>
-              {selectedUsers.includes(contact.id) ? <div className="bg-gradient-to-tr from-purple-600 to-pink-600 rounded-full p-1"><CheckCircle2 className="text-white" size={20} /></div> : <div className="w-6 h-6 rounded-full border border-white/20" />}
+          {filtered.map(c => (
+            <div key={c.id} onClick={() => toggle(c.id)} className={`flex items-center justify-between p-3 rounded-2xl cursor-pointer transition-all ${sel.includes(c.id) ? 'bg-purple-500/10 border border-purple-500/50' : 'hover:bg-white/5 border border-transparent'}`}>
+              <div className="flex items-center gap-3"><img src={c.avatar} className="w-12 h-12 rounded-full object-cover" alt="" /><span className="font-medium text-white">{c.name}</span></div>
+              {sel.includes(c.id) ? <div className="bg-gradient-to-tr from-purple-600 to-pink-600 rounded-full p-1"><CheckCircle2 className="text-white" size={20} /></div> : <div className="w-6 h-6 rounded-full border border-white/20" />}
             </div>
           ))}
         </div>
         <div className="p-5 border-t border-white/5 shrink-0 bg-[#18181b] rounded-b-[2.5rem]">
-          <button onClick={() => { if (selectedUsers.length) onClose(); }} disabled={selectedUsers.length === 0} className={`w-full py-4 rounded-full font-bold transition-all ${selectedUsers.length > 0 ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg shadow-purple-500/25' : 'bg-[#27272a] text-white/40 cursor-not-allowed'}`}>
-            Send to {selectedUsers.length} chats
-          </button>
+          <button onClick={onClose} disabled={sel.length === 0} className={`w-full py-4 rounded-full font-bold transition-all ${sel.length > 0 ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg shadow-purple-500/25' : 'bg-[#27272a] text-white/40 cursor-not-allowed'}`}>Send to {sel.length} chats</button>
         </div>
       </div>
     </div>
@@ -326,68 +294,49 @@ const ForwardModal = ({ onClose, message, contacts = [] }) => {
 };
 
 const MessageActionMenu = ({ message, isGroup, position, onClose, onReact, onDelete, onEdit, onForward, onPin, onReply, onScreenshot }) => {
-  const isOwn = message?.fromSelf;
-  const quickReactions = ['❤️', '🔥', '😂', '😮', '😢', '😡'];
+  const own = message?.fromSelf;
+  const quick = ['❤️', '🔥', '😂', '😮', '😢', '😡'];
+  if (!message) return null;
   return (
     <div className="bg-[#27272a]/90 backdrop-blur-xl border border-white/10 p-2 rounded-2xl shadow-2xl animate-scale-in flex flex-col gap-1 min-w-[200px]" style={{ position: 'fixed', top: position.y, left: position.x, zIndex: 100 }}>
       <div className="flex justify-between border-b border-white/5 pb-2 mb-1 px-1">
-        {quickReactions.map(emoji => <button key={emoji} onClick={() => onReact(emoji)} className="text-2xl hover:scale-125 transition p-1.5 active:scale-90 rounded-full hover:bg-white/5">{emoji}</button>)}
+        {quick.map(em => <button key={em} onClick={() => onReact(em)} className="text-2xl hover:scale-125 transition p-1.5 active:scale-90 rounded-full hover:bg-white/5">{em}</button>)}
       </div>
-      <div className="flex flex-col">
-        <button onClick={() => { onClose(); onReply(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 text-white text-sm font-medium"><Reply size={18} className="text-blue-400" /> Reply</button>
-        {!isOwn && <button onClick={() => { onClose(); onScreenshot(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-red-500/10 text-red-400 text-sm font-medium"><ScreenshotIcon size={18} /> Screenshot (Notify)</button>}
-        {isGroup && <button onClick={() => { onClose(); onPin(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 text-white text-sm font-medium"><Pin size={18} className="text-yellow-400" /> {message?.isPinned ? 'Unpin' : 'Pin'}</button>}
-        <button onClick={() => { onClose(); onForward(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 text-white text-sm font-medium"><Share size={18} className="text-green-400" /> Forward</button>
-        {isOwn && (
-          <>
-            <button onClick={() => { onClose(); onEdit(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 text-white text-sm font-medium"><Edit2 size={18} className="text-purple-400" /> Edit</button>
-            <button onClick={() => { onClose(); onDelete(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-red-500/10 text-red-400 text-sm font-medium"><Trash2 size={18} /> Delete</button>
-          </>
-        )}
-      </div>
+      <button onClick={() => { onClose(); onReply(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 text-white text-sm font-medium"><Reply size={18} className="text-blue-400" /> Reply</button>
+      {!own && <button onClick={() => { onClose(); onScreenshot(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-red-500/10 text-red-400 text-sm font-medium"><ScreenshotIcon size={18} /> Screenshot (Notify)</button>}
+      {isGroup && <button onClick={() => { onClose(); onPin(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 text-white text-sm font-medium"><Pin size={18} className="text-yellow-400" /> {message?.isPinned ? 'Unpin' : 'Pin'}</button>}
+      <button onClick={() => { onClose(); onForward(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 text-white text-sm font-medium"><Share size={18} className="text-green-400" /> Forward</button>
+      {own && (<>
+        <button onClick={() => { onClose(); onEdit(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 text-white text-sm font-medium"><Edit2 size={18} className="text-purple-400" /> Edit</button>
+        <button onClick={() => { onClose(); onDelete(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-red-500/10 text-red-400 text-sm font-medium"><Trash2 size={18} /> Delete</button>
+      </>)}
     </div>
   );
 };
 
-const ChatSettingsModal = ({ chat, onClose }) => {
-  const isGroup = chat?.type === 'group';
-  const participants = chat?.participants || [];
-  return (
-    <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
-      <div className="bg-[#18181b] w-full max-w-md text-white overflow-hidden shadow-2xl border border-white/10 animate-slide-up rounded-[2.5rem]">
-        <div className="relative h-40 bg-gradient-to-b from-[#27272a] to-[#18181b] flex flex-col items-center justify-center pt-6">
-          <div className="relative">
-            <div className="w-24 h-24 rounded-full p-1 bg-gradient-to-tr from-yellow-400 via-red-500 to-purple-500">
-              <img src={chat?.avatar || `https://ui-avatars.com/api/?name=${chat?.name || 'Chat'}`} className="w-full h-full rounded-full border-4 border-[#18181b] object-cover" alt="" />
-            </div>
-          </div>
-        </div>
-        <div className="pt-4 pb-6 text-center border-b border-white/5">
-          <h2 className="text-2xl font-bold">{chat?.name || "Chat"}</h2>
-          <p className="text-xs text-white/50 mt-1">{isGroup ? `${participants.length} members` : 'Active now'}</p>
-        </div>
-        <div className="p-6 space-y-4">
-          <button onClick={onClose} className="w-full py-3 bg-[#27272a] rounded-2xl text-white/50 text-sm font-medium hover:bg-[#3f3f46] transition">Close</button>
+const ChatSettingsModal = ({ chat, onClose }) => (
+  <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
+    <div className="bg-[#18181b] w-full max-w-md text-white overflow-hidden shadow-2xl border border-white/10 animate-slide-up rounded-[2.5rem]">
+      <div className="relative h-40 bg-gradient-to-b from-[#27272a] to-[#18181b] flex flex-col items-center justify-center pt-6">
+        <div className="w-24 h-24 rounded-full p-1 bg-gradient-to-tr from-yellow-400 via-red-500 to-purple-500">
+          <img src={chat.avatar || `https://ui-avatars.com/api/?name=${chat.name || 'Chat'}`} className="w-full h-full rounded-full border-4 border-[#18181b] object-cover" alt="" />
         </div>
       </div>
+      <div className="pt-4 pb-6 text-center border-b border-white/5">
+        <h2 className="text-2xl font-bold">{chat.name || "Chat"}</h2>
+        <p className="text-xs text-white/50 mt-1">{chat.type === 'group' ? `${chat.participants.length} members` : 'Active now'}</p>
+      </div>
+      <div className="p-6"><button onClick={onClose} className="w-full py-3 bg-[#27272a] rounded-2xl text-white/50 text-sm font-medium hover:bg-[#3f3f46] transition">Close</button></div>
     </div>
-  );
-};
+  </div>
+);
 
 // ==========================================
-// MAIN CHAT MODULE
+// 5. MAIN CHAT MODULE
 // ==========================================
-
 const MAX_RECORDING_MS = 5 * 60 * 1000;
 
-const ChatModule = ({ 
-  chatId: propChatId, 
-  chatName: propChatName,
-  chatAvatar: propChatAvatar,
-  chatType: propChatType,
-  onBack
-}) => {
-  // --- REFS ---
+const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: propChatAvatar, chatType: propChatType, onBack }) => {
   const listRef = useRef(null);
   const containerRef = useRef(null);
   const videoRef = useRef(null);
@@ -397,17 +346,15 @@ const ChatModule = ({
   const audioChunksRef = useRef([]);
   const audioStreamRef = useRef(null);
   const camTimerRef = useRef(null);
-  const longPressTimerRef = useRef(null);
+  const longPressRef = useRef(null);
   const socketRef = useRef(null);
-  const audioRecordingStartRef = useRef(null);
-  const audioRecordingIntervalRef = useRef(null);
-  const autoStopTimeoutRef = useRef(null);
-  const rowHeights = useRef({}); 
+  const audioStartRef = useRef(0);
+  const audioIntervalRef = useRef(null);
+  const rowHeights = useRef({});
 
-  // --- STATE ---
-  const [contextMenu, setContextMenu] = useState({ visible: false, messageId: null, x: 0, y: 0 });
+  const [ctxMenu, setCtxMenu] = useState({ visible: false, msgId: "", x: 0, y: 0 });
   const [replyingTo, setReplyingTo] = useState(null);
-  const [messageToForward, setMessageToForward] = useState(null);
+  const [msgToForward, setMsgToForward] = useState(null);
   const [activeCall, setActiveCall] = useState(null);
 
   const [currentUser, setCurrentUser] = useState(null);
@@ -419,460 +366,273 @@ const ChatModule = ({
   const [listHeight, setListHeight] = useState(window.innerHeight - 180);
   const [hasMore, setHasMore] = useState(true);
 
-  const [newMessage, setNewMessage] = useState("");
+  const [newMsg, setNewMsg] = useState("");
   const [showEmoji, setShowEmoji] = useState(false);
-  const [showGifPicker, setShowGifPicker] = useState(false);
-  const [showGalleryModal, setShowGalleryModal] = useState(false);
-  const [showMediaCamera, setShowMediaCamera] = useState(false);
-  const [showSettingsModal, setShowSettingsModal] = useState(false);
-  const [showPollCreator, setShowPollCreator] = useState(false);
-  const [showForwardModal, setShowForwardModal] = useState(false);
+  const [showGif, setShowGif] = useState(false);
+  const [showGallery, setShowGallery] = useState(false);
+  const [showCam, setShowCam] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showPoll, setShowPoll] = useState(false);
+  const [showForward, setShowForward] = useState(false);
   const [contacts, setContacts] = useState([]);
 
-  const [mediaTab, setMediaTab] = useState("camera");
-  const [capturedImage, setCapturedImage] = useState(null);
-  const [isRecordingVideo, setIsRecordingVideo] = useState(false);
-  const [recordingDuration, setRecordingDuration] = useState(0);
-  const [isRecordingAudio, setIsRecordingAudio] = useState(false);
-  const [audioRecordingDuration, setAudioRecordingDuration] = useState(0);
+  const [capturedImg, setCapturedImg] = useState(null);
+  const [recordingVid, setRecordingVid] = useState(false);
+  const [recDur, setRecDur] = useState(0);
+  const [recordingAud, setRecordingAud] = useState(false);
+  const [audDur, setAudDur] = useState(0);
 
-  const [chatRestrictions, setChatRestrictions] = useState({
-    canSendMedia: true,
-    suspendedUntil: null,
-    warningCount: 0,
-    isBanned: false
-  });
-  const [isAgeRestricted, setIsAgeRestricted] = useState(false);
+  const [restrictions, setRestrictions] = useState({ canSendMedia: true, suspendedUntil: null, warningCount: 0, isBanned: false });
+  const [isMinor, setIsMinor] = useState(false);
 
-  const chat = {
-    id: propChatId,
-    name: propChatName || "Chat",
+  const chat = useMemo(() => ({
+    id: propChatId, name: propChatName || "Chat",
     avatar: propChatAvatar || `https://ui-avatars.com/api/?name=${propChatName || 'Chat'}`,
-    type: propChatType || 'private',
-    participants: []
-  };
+    type: propChatType || 'private', participants: []
+  }), [propChatId, propChatName, propChatAvatar, propChatType]);
 
-  // --- DYNAMIC HEIGHT MANAGEMENT ---
-  const setRowHeight = useCallback((index, height) => {
-    if (rowHeights.current[index] !== height) {
-      rowHeights.current = { ...rowHeights.current, [index]: height };
-      if (listRef.current) {
-        listRef.current.resetAfterIndex(index);
-      }
+  const setRowH = useCallback((idx, h) => {
+    if (rowHeights.current[idx] !== h) {
+      rowHeights.current = { ...rowHeights.current, [idx]: h };
+      listRef.current?.resetAfterIndex(idx);
     }
   }, []);
 
-  const getItemSize = useCallback((index) => {
-    return rowHeights.current[index] || 80; 
-  }, []);
+  const getRowSize = useCallback((idx) => rowHeights.current[idx] || 80, []);
 
-  // --- CONTAINER RESIZE & SCROLL HANDLER ---
   useEffect(() => {
     if (!containerRef.current) return;
-    const resizeObserver = new ResizeObserver(entries => {
-      setListHeight(entries[0].contentRect.height);
-    });
-    resizeObserver.observe(containerRef.current);
-    return () => resizeObserver.disconnect();
+    const ro = new ResizeObserver(entries => setListHeight(entries[0].contentRect.height));
+    ro.observe(containerRef.current);
+    return () => ro.disconnect();
   }, []);
 
-  const handleScroll = ({ scrollOffset, scrollDirection }) => {
-    if (scrollDirection === 'backward' && scrollOffset < 50 && hasMore) {
-      loadMoreMessages();
-    }
-  };
+  const handleScroll = useCallback(({ scrollOffset, scrollDirection }) => {
+    if (scrollDirection === 'backward' && scrollOffset < 50 && hasMore) loadMore();
+  }, [hasMore]);
 
-  // --- OFFLINE QUEUE LOGIC ---
-  const getQueue = () => {
-    try { return JSON.parse(localStorage.getItem(`queue_${chat.id}`)) || []; } catch { return []; }
-  };
+  const getQueue = () => { try { return JSON.parse(localStorage.getItem(`queue_${chat.id}`) || "[]"); } catch { return []; } };
 
   const processQueue = useCallback(async () => {
     const queue = getQueue();
-    if (queue.length === 0 || !isConnected) return;
-
+    if (!queue.length || !isConnected) return;
     localStorage.removeItem(`queue_${chat.id}`);
-    
-    for (const msg of queue) {
-      try {
-        await sendMessageServer(msg, true);
-      } catch (err) {
-        console.error("Queue retry failed", err);
-      }
-    }
+    for (const msg of queue) { try { await sendToServer(msg, true); } catch (e) { console.error("Queue retry failed", e); } }
   }, [chat.id, isConnected]);
 
-  // --- DATA FETCHING & SOCKET ---
-
+  // ---- Fetch User ----
   useEffect(() => {
-    const fetchUser = async () => {
-      const token = localStorage.getItem('authToken');
-      if (!token) return;
+    (async () => {
       try {
-        const res = await fetch(`${BACKEND}/api/users/me`, { headers: { 'Authorization': `Bearer ${token}` } });
-        if (res.ok) {
-          const data = await res.json();
-          setCurrentUser(data.user);
-          if (data.user?.status === 'banned') setChatRestrictions(prev => ({ ...prev, isBanned: true, suspendedUntil: "Permanent" }));
-          if (data.user?.dob) {
-            const age = new Date().getFullYear() - new Date(data.user.dob).getFullYear();
-            if (age < 18) setIsAgeRestricted(true);
-          }
-        }
-      } catch (err) { console.error("Failed to fetch user", err); }
-    };
-    fetchUser();
+        const data = await api.get("/api/users/me");
+        setCurrentUser(data.user);
+        if (data.user?.status === "banned") setRestrictions(p => ({ ...p, isBanned: true, suspendedUntil: "Permanent" }));
+        if (data.user?.dob) { const age = new Date().getFullYear() - new Date(data.user.dob).getFullYear(); if (age < 18) setIsMinor(true); }
+      } catch (e) { console.error("Failed to fetch user", e); }
+    })();
   }, []);
 
+  // ---- Socket ----
   useEffect(() => {
-    const token = localStorage.getItem('authToken');
-    if (!token || !currentUser) return;
-    const socket = io(BACKEND, { auth: { token }, transports: ['websocket'] });
+    if (!currentUser) return;
+    const token = localStorage.getItem("authToken");
+    if (!token) return;
+    const socket = io(BACKEND, { auth: { token }, transports: ["websocket"], reconnection: true, reconnectionAttempts: Infinity, reconnectionDelay: 1000, reconnectionDelayMax: 30000, timeout: 20000 });
     socketRef.current = socket;
-    
-    socket.on('connect', () => {
-      setIsConnected(true);
-      if (propChatId) socket.emit('join-chat', propChatId);
-      if (currentUser.id) socket.emit('join-room', `user-${currentUser.id}`);
-      processQueue();
+    socket.on("connect", () => { setIsConnected(true); socket.emit("join-chat", propChatId); socket.emit("join-room", `user-${currentUser.id}`); processQueue(); });
+    socket.on("disconnect", () => setIsConnected(false));
+    socket.io.on("reconnect_attempt", () => setIsConnected(false));
+    socket.io.on("reconnect", () => { setIsConnected(true); socket.emit("join-chat", propChatId); });
+    socket.on("privacy_alert", (alertData) => { setEliteAlert(alertData); setTimeout(() => setEliteAlert(null), 5000); });
+    socket.on("new-message", async (raw) => {
+      const content = raw.type === "text" ? await encryptionService.decrypt(raw.content, chat.id) : raw.content;
+      const msg = { ...raw, content, fromSelf: raw.sender_id === currentUser.id, reactions: raw.reactions || {}, status: "seen" };
+      setMessages(prev => prev.some(m => m.id === raw.id) ? prev : [...prev, msg]);
     });
-    socket.on('disconnect', () => setIsConnected(false));
-
-    socket.on('privacy_alert', (alertData) => {
-      setEliteAlert(alertData);
-      setTimeout(() => setEliteAlert(null), 5000);
-    });
-    
-    socket.on('new-message', async (msg) => {
-  const content =
-    msg.type === 'text'
-      ? await encryptionService.decrypt(msg.content, chat.id)
-      : msg.content;
-
-  const newMsg = {
-    ...msg,
-    content,
-    fromSelf: msg.sender_id === currentUser.id
-  };
-
-  setMessages(prev => {
-    if (prev.some(m => m.id === msg.id)) return prev;
-    return [...prev, newMsg];
-  });
-});
-    
-    return () => { 
-      socket.disconnect(); 
-      socket.off('new-message');
-    };
+    return () => { socket.disconnect(); socket.off("new-message"); };
   }, [currentUser, propChatId, processQueue, chat.id]);
 
+  // ---- Fetch Messages ----
   useEffect(() => {
     if (!propChatId || !currentUser) return;
-    const fetchChatData = async () => {
+    (async () => {
       try {
-        const token = localStorage.getItem('authToken');
-        const msgRes = await fetch(`${BACKEND}/api/chats/${propChatId}/messages`, { headers: { 'Authorization': `Bearer ${token}` } });
-        if (msgRes.ok) {
-          const data = await msgRes.json();
-          const formatted = (data.messages || [])
-            .map(m => ({
-              ...m,
-              content: m.type === 'text' ? encryptionService.decrypt(m.content, chat.id) : m.content,
-              fromSelf: m.sender_id === currentUser?.id,
-              reactions: m.reactions || {},
-              status: 'seen'
-            }))
-            .sort((a,b) => new Date(a.timestamp) - new Date(b.timestamp));
-          
-          setMessages(formatted);
-        }
-        try {
-          const res = await fetch(`${BACKEND}/api/chats/${propChatId}/restrictions`, { headers: { 'Authorization': `Bearer ${token}` } });
-          if (res.ok) {
-            const data = await res.json();
-            if (data.suspendedUntil) setChatRestrictions(prev => ({ ...prev, suspendedUntil: data.suspendedUntil, warningCount: data.warningCount || 0 }));
-          }
-        } catch (e) { }
-      } catch (err) { console.error("Failed to fetch chat data", err); } 
-      finally { setIsLoading(false); }
-    };
-    fetchChatData();
+        const data = await api.get(`/api/chats/${propChatId}/messages`);
+        const formatted = (data.messages || []).map(m => ({ ...m, fromSelf: m.sender_id === currentUser.id, reactions: m.reactions || {}, status: "seen" })).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+        const resolved = await Promise.all(formatted.map(async m => {
+          if (m.type === "text") return { ...m, content: await encryptionService.decrypt((data.messages.find(d => d.id === m.id))?.content || "", chat.id) };
+          return m;
+        }));
+        setMessages(resolved);
+      } catch (e) { console.error("Failed to fetch messages", e); }
+      try {
+        const r = await api.get(`/api/chats/${propChatId}/restrictions`);
+        if (r.suspendedUntil) setRestrictions(p => ({ ...p, suspendedUntil: r.suspendedUntil, warningCount: r.warningCount || 0 }));
+      } catch {}
+      setIsLoading(false);
+    })();
   }, [propChatId, currentUser, chat.id]);
 
-  // --- ACTIONS ---
+  // ---- Server Send (Connected to api.js) ----
+  const sendToServer = useCallback(async (msg, isRetry = false) => {
+    let mediaUrl = msg.media_url;
+    let finalContent = typeof msg.content === "string" ? msg.content : "";
+    const isBlobLike = msg.content instanceof Blob || (typeof msg.content === "string" && (msg.content.startsWith("blob:") || msg.content.startsWith("file://")));
 
-  const hasMediaSupport = () => typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia;
-
-  const sendMessageServer = async (msgData, isRetry = false) => {
-    const token = localStorage.getItem('authToken');
-    if (!token) return;
-
-    if (!isConnected && !isRetry) {
-      const q = getQueue();
-      q.push(msgData);
-      localStorage.setItem(`queue_${chat.id}`, JSON.stringify(q));
-      setMessages(prev => prev.map(m => m.id === msgData.id ? { ...m, isQueued: true } : m));
-      return;
-    }
-
-    // REAL UPLOAD LOGIC
-    let mediaUrl = msgData.media_url;
-    const isBlob = msgData.content instanceof Blob || (typeof msgData.content === 'string' && msgData.content.startsWith('blob:'));
-    
-    if (isBlob) {
+    if (isBlobLike) {
       try {
-        const formData = new FormData();
-        // Handle file object or blob URL
-        let file = msgData.content;
-        if (typeof file === 'string' && file.startsWith('blob:')) {
-           const response = await fetch(file);
-           file = await response.blob();
-        }
-        formData.append('file', file);
-        
-        const uploadRes = await fetch(`${BACKEND}/api/upload`, {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}` },
-          body: formData
-        });
-        
-        if (uploadRes.ok) {
-          const uploadData = await uploadRes.json();
-          mediaUrl = uploadData.url; // Assuming backend returns { url: "..." }
-        } else {
-          throw new Error("Upload failed");
-        }
+        let file;
+        if (typeof msg.content === "string" && msg.content.startsWith("file://")) {
+          const mime = msg.type === "voice" ? "audio/aac" : msg.type === "video" ? "video/mp4" : "image/jpeg";
+          file = await nativeFileToBlob(msg.content, mime);
+        } else { file = msg.content instanceof Blob ? msg.content : await fetch(msg.content).then(r => r.blob()); }
+        const ext = msg.type === "voice" ? "webm" : msg.type === "video" ? "mp4" : "jpg";
+        const uploadRes = await api.upload("/api/upload", file, `${msg.type}-${Date.now()}.${ext}`);
+        mediaUrl = uploadRes.url;
+        finalContent = uploadRes.url;
       } catch (err) {
         console.error("Upload failed", err);
-        setMessages(prev => prev.map(m => m.id === msgData.id ? { ...m, failed: true } : m));
+        setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, failed: true } : m));
         return;
       }
     }
 
-    const payload = {
-      content: msgData.type === 'text' ? await encryptionService.encrypt(msgData.content, chat.id) : msgData.content,
-      type: msgData.type,
-      media_url: mediaUrl
-    };
-
-    try {
-      const res = await fetch(`${BACKEND}/api/chats/${propChatId}/messages`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) throw new Error("Failed");
-      setMessages(prev => prev.map(m => m.id === msgData.id ? { ...m, status: 'sent', isQueued: false, failed: false } : m));
-    } catch (err) {
-      console.error("Send failed", err);
-      setMessages(prev => prev.map(m => m.id === msgData.id ? { ...m, failed: true, isQueued: false } : m));
-    }
-  };
-
-  const sendMessage = async (type, content, extraData = null) => {
-    if (isAgeRestricted && type !== 'text') {
-      alert("Media sharing is disabled in Minor-Safe mode.");
+    if (!isConnected && !isRetry) {
+      const q = getQueue(); q.push(msg); localStorage.setItem(`queue_${chat.id}`, JSON.stringify(q));
+      setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, isQueued: true } : m));
       return;
     }
-    const tempMsg = {
-      id: Date.now(),
-      fromSelf: true,
-      type, content: content || "",
-      timestamp: new Date().toISOString(),
-      status: "sent",
-      reactions: {},
-      ...extraData
-    };
-    if (replyingTo) { tempMsg.replyTo = replyingTo; setReplyingTo(null); }
-    
-    setMessages(p => [...p, tempMsg].sort((a,b) => new Date(a.timestamp) - new Date(b.timestamp)));
-    setCapturedImage(null);
-    setNewMessage("");
-    setShowMediaCamera(false);
-    setShowGalleryModal(false);
-    setShowGifPicker(false);
-    setShowPollCreator(false);
-    
-    sendMessageServer(tempMsg);
-  };
 
-  const loadMoreMessages = async () => {
+    try {
+      const payload = { content: msg.type === "text" ? await encryptionService.encrypt(String(finalContent), chat.id) : finalContent, type: msg.type, media_url: mediaUrl };
+      await api.post(`/api/chats/${propChatId}/messages`, payload);
+      setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, status: "sent", isQueued: false, failed: false, ...(isBlobLike ? { content: mediaUrl || String(finalContent) } : {}) } : m));
+    } catch (err) {
+      console.error("Send failed", err);
+      setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, failed: true, isQueued: false } : m));
+    }
+  }, [chat.id, propChatId, isConnected]);
+
+  const sendMessage = useCallback((type, content, extra) => {
+    if (isMinor && type !== "text") { alert("Media sharing is disabled in Minor-Safe mode."); return; }
+    const temp = { id: Date.now(), fromSelf: true, type, content, timestamp: new Date().toISOString(), status: "sent", reactions: {}, ...extra };
+    if (replyingTo) { temp.replyTo = replyingTo; setReplyingTo(null); }
+    setMessages(p => [...p, temp].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)));
+    setCapturedImg(null); setNewMsg(""); setShowCam(false); setShowGallery(false); setShowGif(false); setShowPoll(false);
+    sendToServer(temp);
+  }, [isMinor, replyingTo, chat.id, isConnected, sendToServer]);
+
+  const loadMore = useCallback(async () => {
     if (!hasMore) return;
     const list = listRef.current;
-    const prevScrollHeight = list._outerRef?.scrollHeight || 0;
-    const prevScrollOffset = list.state.scrollOffset || 0;
+    const prevH = list?._outerRef?.scrollHeight || 0;
+    const prevOff = list?.state?.scrollOffset || 0;
+    // Replace with real paginated fetch: const data = await api.get(`/api/chats/${propChatId}/messages?before=${lastId}`);
+    const older = Array.from({ length: 10 }).map((_, i) => ({ id: `old-${Date.now()}-${i}`, content: "Old message loaded from history...", timestamp: new Date(Date.now() - 10000000).toISOString(), fromSelf: false, type: "text", status: "seen", reactions: {} }));
+    setMessages(prev => [...older, ...prev]); setHasMore(false);
+    requestAnimationFrame(() => { if (list?._outerRef) { list.scrollTo(prevOff + (list._outerRef.scrollHeight - prevH)); } });
+  }, [hasMore, propChatId]);
 
-    // Implement real backend fetch for older messages here
-    // const res = await fetch(`${BACKEND}/api/chats/${propChatId}/messages?before=${lastId}`);
-    
-    const newMessages = Array.from({ length: 10 }).map((_, i) => ({
-      id: `old-${Date.now()}-${i}`,
-      content: "Old message loaded from history...",
-      timestamp: new Date(Date.now() - 10000000).toISOString(),
-      fromSelf: false,
-      type: 'text'
-    }));
-
-    setMessages(prev => [...newMessages, ...prev]);
-    setHasMore(false);
-
-    requestAnimationFrame(() => {
-      if (list._outerRef) {
-        const newScrollHeight = list._outerRef.scrollHeight;
-        const heightDiff = newScrollHeight - prevScrollHeight;
-        list.scrollTo(prevScrollOffset + heightDiff);
-      }
-    });
-  };
-
-  // Voice Message Logic
-  const startAudioRecording = async () => {
-    if (!hasMediaSupport()) return;
-    if (isAgeRestricted) { alert("Voice messages are disabled in Minor-Safe mode."); return; }
+  // ---- Voice Recording ----
+  const startAudioRec = useCallback(async () => {
+    if (isMinor) { alert("Voice messages are disabled."); return; }
+    if (isCapacitorNative()) {
+      try {
+        const { MediaRecorder } = await import("@capacitor-community/media");
+        await MediaRecorder.startRecording({ audio: true, video: false });
+        setRecordingAud(true); audioStartRef.current = Date.now();
+        audioIntervalRef.current = setInterval(() => { const el = Date.now() - audioStartRef.current; setAudDur(el); if (el >= MAX_RECORDING_MS) stopAudioRec(); }, 100);
+      } catch (err) { console.error("Native rec fail", err); alert("Could not access microphone."); }
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       audioStreamRef.current = stream;
-      const recorder = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm' });
-      audioRecorderRef.current = recorder;
-      audioChunksRef.current = [];
-      recorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunksRef.current.push(e.data); };
-      recorder.onstop = () => {
-        if (audioRecordingIntervalRef.current) clearInterval(audioRecordingIntervalRef.current);
-        if (autoStopTimeoutRef.current) clearTimeout(autoStopTimeoutRef.current);
-        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+      const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
+      const rec = new MediaRecorder(stream, { mimeType: mime });
+      audioRecorderRef.current = rec; audioChunksRef.current = [];
+      rec.ondataavailable = (e) => { if (e.data.size > 0) audioChunksRef.current.push(e.data); };
+      rec.onstop = () => {
+        if (audioIntervalRef.current) clearInterval(audioIntervalRef.current);
+        const blob = new Blob(audioChunksRef.current, { type: mime });
         if (audioStreamRef.current) { audioStreamRef.current.getTracks().forEach(t => t.stop()); audioStreamRef.current = null; }
-        setIsRecordingAudio(false); setAudioRecordingDuration(0); audioRecordingStartRef.current = null;
+        setRecordingAud(false); setAudDur(0); audioStartRef.current = 0;
         if (blob.size < 1000) return;
-        sendVoiceMessage(blob);
+        const url = URL.createObjectURL(blob);
+        const temp = { id: Date.now(), fromSelf: true, type: "voice", content: url, timestamp: new Date().toISOString(), status: "sent", reactions: {} };
+        setMessages(p => [...p, temp].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)));
+        sendToServer(temp);
       };
-      recorder.start(100);
-      setIsRecordingAudio(true);
-      audioRecordingStartRef.current = Date.now();
-      audioRecordingIntervalRef.current = setInterval(() => {
-        if (audioRecordingStartRef.current) {
-          const elapsed = Date.now() - audioRecordingStartRef.current;
-          setAudioRecordingDuration(elapsed);
-          if (elapsed >= MAX_RECORDING_MS) stopAudioRecording();
-        }
-      }, 100);
+      rec.start(100); setRecordingAud(true); audioStartRef.current = Date.now();
+      audioIntervalRef.current = setInterval(() => { const el = Date.now() - audioStartRef.current; setAudDur(el); if (el >= MAX_RECORDING_MS) stopAudioRec(); }, 100);
     } catch (err) { console.error("Mic error", err); alert("Could not access microphone."); }
-  };
+  }, [isMinor, chat.id, isConnected, sendToServer]);
 
-  const stopAudioRecording = () => { if (audioRecorderRef.current && audioRecorderRef.current.state !== 'inactive') audioRecorderRef.current.stop(); };
-  const cancelAudioRecording = () => {
-    if (audioRecorderRef.current) { audioRecorderRef.current.onstop = null; if (audioRecorderRef.current.state !== 'inactive') audioRecorderRef.current.stop(); audioRecorderRef.current = null; }
+  const stopAudioRec = useCallback(async () => {
+    if (isCapacitorNative()) {
+      try {
+        const { MediaRecorder } = await import("@capacitor-community/media");
+        const result = await MediaRecorder.stopRecording();
+        if (audioIntervalRef.current) clearInterval(audioIntervalRef.current);
+        setRecordingAud(false); setAudDur(0); audioStartRef.current = 0;
+        if (result?.path) {
+          const temp = { id: Date.now(), fromSelf: true, type: "voice", content: result.path, timestamp: new Date().toISOString(), status: "sent", reactions: {} };
+          setMessages(p => [...p, temp].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)));
+          sendToServer(temp);
+        }
+      } catch {} return;
+    }
+    if (audioRecorderRef.current && audioRecorderRef.current.state !== "inactive") audioRecorderRef.current.stop();
+  }, [chat.id, isConnected, sendToServer]);
+
+  const cancelAudioRec = useCallback(() => {
+    if (audioRecorderRef.current) { audioRecorderRef.current.onstop = null; if (audioRecorderRef.current.state !== "inactive") audioRecorderRef.current.stop(); audioRecorderRef.current = null; }
     audioChunksRef.current = [];
-    if (audioRecordingIntervalRef.current) clearInterval(audioRecordingIntervalRef.current);
+    if (audioIntervalRef.current) clearInterval(audioIntervalRef.current);
     if (audioStreamRef.current) { audioStreamRef.current.getTracks().forEach(t => t.stop()); audioStreamRef.current = null; }
-    setIsRecordingAudio(false); setAudioRecordingDuration(0);
-  };
+    setRecordingAud(false); setAudDur(0);
+  }, []);
 
-  const sendVoiceMessage = (blob) => {
-    const localUrl = URL.createObjectURL(blob);
-    const tempMsg = { id: Date.now(), fromSelf: true, type: 'voice', content: localUrl, timestamp: new Date().toISOString(), status: "sent" };
-    setMessages(p => [...p, tempMsg].sort((a,b) => new Date(a.timestamp) - new Date(b.timestamp)));
-    sendMessageServer(tempMsg);
-  };
-
-  const formatRecordingDuration = (ms) => {
-    const totalSeconds = Math.floor(ms / 1000);
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-  };
-
+  const fmtDur = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
   const handleGifSelect = (gif) => sendMessage("gif", gif?.media?.[0]?.tinygif?.url || gif?.url);
   const handleCreatePoll = (pollData) => sendMessage("poll", "New Poll", { poll: pollData });
-  const handleVote = (msgId, optionIndex) => {
-    setMessages(prev => prev.map(msg => {
-      if (msg.id === msgId && msg.type === 'poll') {
-        const newPoll = { ...msg.poll };
-        if (!newPoll.voters[currentUser?.id]) newPoll.totalVotes++;
-        newPoll.voters[currentUser?.id] = optionIndex;
-        return { ...msg, poll: newPoll };
-      }
-      return msg;
-    }));
-  };
-
-  const handleStartCall = (type) => {
-    if (isAgeRestricted) { alert("Calls are restricted in Minor-Safe mode."); return; }
-    setActiveCall({ type, channelName: propChatId || "test", callingUser: chat.name, callingAvatar: chat.avatar });
-  };
-  const handleEndCall = () => setActiveCall(null);
-
-  const openContextMenu = (e, msgId) => {
-    e.preventDefault();
-    const rect = e.currentTarget.getBoundingClientRect();
-    setContextMenu({ visible: true, messageId: msgId, x: rect.left, y: rect.bottom + 8 });
-  };
-  const closeContextMenu = () => setContextMenu({ visible: false, messageId: null, x: 0, y: 0 });
-
-  const handleReact = (emoji) => {
-    setMessages(prev => prev.map(msg => {
-      if (msg.id === contextMenu.messageId) {
-        const reactions = msg.reactions || {};
-        reactions[emoji] = (reactions[emoji] || 0) + 1;
-        return { ...msg, reactions };
-      }
-      return msg;
-    }));
-    closeContextMenu();
-  };
-  const handleDelete = () => { if (window.confirm("Delete?")) setMessages(prev => prev.filter(m => m.id !== contextMenu.messageId)); closeContextMenu(); };
-  const handleEdit = () => { const msg = messages.find(m => m.id === contextMenu.messageId); if (msg) { const c = prompt("Edit:", msg.content); if (c !== null) setMessages(prev => prev.map(m => m.id === contextMenu.messageId ? { ...m, content: c, edited: true } : m)); } closeContextMenu(); };
-  const handleForward = () => { setMessageToForward(messages.find(m => m.id === contextMenu.messageId)); setShowForwardModal(true); closeContextMenu(); };
-  const handlePin = () => { setMessages(prev => prev.map(msg => msg.id === contextMenu.messageId ? { ...msg, isPinned: !msg.isPinned } : msg)); closeContextMenu(); };
-  const handleReply = () => { const msg = messages.find(m => m.id === contextMenu.messageId); if (msg) setReplyingTo(msg); };
+  const handleVote = (msgId, optIdx) => { if (!currentUser) return; setMessages(prev => prev.map(m => { if (m.id === msgId && m.poll) { const np = { ...m.poll }; if (!np.voters[currentUser.id]) np.totalVotes++; np.voters[currentUser.id] = optIdx; return { ...m, poll: np }; } return m; })); };
+  const handleStartCall = (type) => { if (isMinor) { alert("Calls restricted."); return; } setActiveCall({ type, channelName: propChatId, callingUser: chat.name, callingAvatar: chat.avatar }); };
   
-  const startCamera = async () => { if (!hasMediaSupport()) return; try { const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: true }); streamRef.current = stream; if (videoRef.current) videoRef.current.srcObject = stream; } catch (err) { console.error("Camera error", err); } };
-  const stopCamera = () => { if (streamRef.current) { streamRef.current.getTracks().forEach(t => t.stop()); streamRef.current = null; } };
-  const takePhoto = () => { if (!videoRef.current) return; const c = document.createElement("canvas"); c.width = videoRef.current.videoWidth; c.height = videoRef.current.videoHeight; c.getContext("2d").drawImage(videoRef.current, 0, 0); setCapturedImage(c.toDataURL("image/jpeg")); stopCamera(); };
+  const openCtx = (e, msgId) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); setCtxMenu({ visible: true, msgId, x: r.left, y: r.bottom + 8 }); };
+  const closeCtx = () => setCtxMenu({ visible: false, msgId: "", x: 0, y: 0 });
+  const handleReact = (emoji) => { setMessages(prev => prev.map(m => { if (m.id === ctxMenu.msgId) { const r = { ...(m.reactions || {}) }; r[emoji] = (r[emoji] || 0) + 1; return { ...m, reactions: r }; } return m; })); closeCtx(); };
+  const handleDelete = () => { if (window.confirm("Delete?")) setMessages(prev => prev.filter(m => m.id !== ctxMenu.msgId)); closeCtx(); };
+  const handleEdit = () => { const msg = messages.find(m => m.id === ctxMenu.msgId); if (msg) { const c = prompt("Edit:", typeof msg.content === "string" ? msg.content : ""); if (c !== null) setMessages(prev => prev.map(m => m.id === ctxMenu.msgId ? { ...m, content: c, edited: true } : m)); } closeCtx(); };
+  const handleForward = () => { setMsgToForward(messages.find(m => m.id === ctxMenu.msgId)); setShowForward(true); closeCtx(); };
+  const handlePin = () => { setMessages(prev => prev.map(m => m.id === ctxMenu.msgId ? { ...m, isPinned: !m.isPinned } : m)); closeCtx(); };
+  const handleReply = () => { const msg = messages.find(m => m.id === ctxMenu.msgId); if (msg) setReplyingTo(msg); closeCtx(); };
 
-  const handleCameraPressStart = () => { startCamera(); const timer = setTimeout(() => { setIsRecordingVideo(true); setRecordingDuration(0); if (streamRef.current) { mediaRecorderRef.current = new MediaRecorder(streamRef.current); const chunks = []; mediaRecorderRef.current.ondataavailable = (e) => chunks.push(e.data); mediaRecorderRef.current.onstop = () => { const blob = new Blob(chunks, { type: "video/mp4" }); sendMessage("video", URL.createObjectURL(blob)); setIsRecordingVideo(false); stopCamera(); setShowMediaCamera(false); }; mediaRecorderRef.current.start(); } }, 300); return timer; };
-  const handleCameraPressEnd = (timerId) => { clearTimeout(timerId); if (isRecordingVideo) mediaRecorderRef.current?.stop(); else takePhoto(); };
-  const handleFilePick = (e) => { const file = e.target.files?.[0]; if (file) setCapturedImage(URL.createObjectURL(file)); };
-  const handleSendMedia = () => sendMessage(isRecordingVideo ? "video" : "image", capturedImage);
+  // ---- Camera ----
+  const startCam = async () => { if (!navigator.mediaDevices?.getUserMedia) return; try { const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: true }); streamRef.current = s; if (videoRef.current) videoRef.current.srcObject = s; } catch (e) { console.error("Camera error", e); } };
+  const stopCam = () => { if (streamRef.current) { streamRef.current.getTracks().forEach(t => t.stop()); streamRef.current = null; } };
+  const takePhoto = () => { if (!videoRef.current) return; const c = document.createElement("canvas"); c.width = videoRef.current.videoWidth; c.height = videoRef.current.videoHeight; c.getContext("2d").drawImage(videoRef.current, 0, 0); setCapturedImg(c.toDataURL("image/jpeg")); stopCam(); };
+  const camPressStart = () => { startCam(); return setTimeout(() => { setRecordingVid(true); setRecDur(0); if (streamRef.current) { mediaRecorderRef.current = new MediaRecorder(streamRef.current); const chunks = []; mediaRecorderRef.current.ondataavailable = (e) => chunks.push(e.data); mediaRecorderRef.current.onstop = () => { const blob = new Blob(chunks, { type: "video/mp4" }); sendMessage("video", URL.createObjectURL(blob)); setRecordingVid(false); stopCam(); setShowCam(false); }; mediaRecorderRef.current.start(); } }, 300); };
+  const camPressEnd = (timer) => { clearTimeout(timer); if (recordingVid) mediaRecorderRef.current?.stop(); else takePhoto(); };
 
-  // --- VIRTUALIZED ROW ---
+  // ---- Virtualized Row ----
   const MessageRow = useCallback(({ index, style, data }) => {
     const rowRef = useRef(null);
     const msg = data[index];
     if (!msg) return null;
-
-    useEffect(() => {
-      if (rowRef.current) {
-        const resizeObserver = new ResizeObserver(entries => {
-          for (let entry of entries) {
-             setRowHeight(index, entry.contentRect.height);
-          }
-        });
-        resizeObserver.observe(rowRef.current);
-        return () => resizeObserver.disconnect();
-      }
-    }, [msg.content, msg.type, index, setRowHeight]);
-
+    useEffect(() => { if (!rowRef.current) return; const ro = new ResizeObserver(entries => { for (const entry of entries) setRowH(index, entry.contentRect.height); }); ro.observe(rowRef.current); return () => ro.disconnect(); }, [msg.content, msg.type, index, setRowH]);
+    const contentStr = typeof msg.content === "string" ? msg.content : "";
     return (
-      <div ref={rowRef} style={style} className={`flex w-full ${msg.fromSelf ? "justify-end" : "justify-start"}`}>
-        <div
-          className={`relative max-w-[85%] px-4 py-2.5 shadow-md break-words ${msg.fromSelf ? "bg-[#3b82f6] text-white rounded-[2rem] rounded-tr-sm" : "bg-[#27272a] text-white rounded-[2rem] rounded-tl-sm border border-white/5"}`}
-          onContextMenu={(e) => openContextMenu(e, msg.id)}
-        >
+      <div ref={rowRef} style={style} className={`flex w-full px-3 ${msg.fromSelf ? "justify-end" : "justify-start"}`}>
+        <div className={`relative max-w-[85%] px-4 py-2.5 shadow-md break-words ${msg.fromSelf ? "bg-[#3b82f6] text-white rounded-[2rem] rounded-tr-sm" : "bg-[#27272a] text-white rounded-[2rem] rounded-tl-sm border border-white/5"}`} onContextMenu={(e) => openCtx(e, msg.id)}>
           {msg.isPinned && <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-white text-black text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1 z-10"><Pin size={10}/> Pinned</div>}
-          {msg.replyTo && <div className={`text-xs mb-1 pb-1.5 border-b flex items-center gap-2 opacity-80 ${msg.fromSelf ? 'border-white/20' : 'border-white/10'}`}><Reply size={10} /><span className="font-bold truncate max-w-[150px]">{msg.replyTo.fromSelf ? 'You' : chat.name}</span><span className="truncate italic opacity-70 max-w-[150px]">{msg.replyTo.content || 'Media'}</span></div>}
-          
-          {msg.type === "text" && (
-            <div 
-              className="text-[15px] leading-relaxed break-words"
-              dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(msg.content || "(empty)", { ALLOWED_TAGS: ['b', 'i', 'em', 'strong', 'a', 'br', 'p'], ALLOWED_ATTR: ['href'] }) }} 
-            />
-          )}
-          {(msg.type === "image" || msg.type === "gif") && msg.content && <img src={msg.content} className="rounded-[1.5rem] max-w-full min-w-[150px] mt-1" alt="" />}
-          {msg.type === "video" && msg.content && <video src={msg.content} controls className="rounded-[1.5rem] max-w-full min-w-[200px] mt-1" />}
-          {(msg.type === "voice" || msg.type === "audio") && (msg.content || msg.media_url) && <VoiceMessagePlayer src={msg.content || msg.media_url} fromSelf={msg.fromSelf} />}
-          {msg.type === "poll" && msg.poll && <PollView poll={msg.poll} onVote={(optIdx) => handleVote(msg.id, optIdx)} fromSelf={msg.fromSelf} />}
-          
+          {msg.replyTo && <div className={`text-xs mb-1 pb-1.5 border-b flex items-center gap-2 opacity-80 ${msg.fromSelf ? 'border-white/20' : 'border-white/10'}`}><Reply size={10} /><span className="font-bold truncate max-w-[150px]">{msg.replyTo.fromSelf ? 'You' : chat.name}</span><span className="truncate italic opacity-70 max-w-[150px]">{typeof msg.replyTo.content === "string" ? msg.replyTo.content : "Media"}</span></div>}
+          {msg.type === "text" && <div className="text-[15px] leading-relaxed break-words" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(contentStr || "(empty)", { ALLOWED_TAGS: ['b', 'i', 'em', 'strong', 'a', 'br', 'p'], ALLOWED_ATTR: ['href'] }) }} />}
+          {(msg.type === "image" || msg.type === "gif") && contentStr && <img src={contentStr} className="rounded-[1.5rem] max-w-full min-w-[150px] mt-1" alt="" />}
+          {msg.type === "video" && contentStr && <video src={contentStr} controls className="rounded-[1.5rem] max-w-full min-w-[200px] mt-1" />}
+          {(msg.type === "voice" || msg.type === "audio") && (contentStr || msg.media_url) && <VoiceMessagePlayer src={contentStr || msg.media_url || ""} fromSelf={msg.fromSelf} />}
+          {msg.type === "poll" && msg.poll && <PollView poll={msg.poll} onVote={(oi) => handleVote(msg.id, oi)} fromSelf={msg.fromSelf} />}
           <div className={`flex items-center justify-end gap-1.5 mt-1 opacity-70 ${msg.fromSelf ? 'text-white/80' : 'text-white/50'}`}>
             <span className="text-[10px] font-medium">{msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ""}</span>
             {msg.edited && <span className="text-[10px] italic">Edited</span>}
@@ -882,44 +642,30 @@ const ChatModule = ({
           </div>
           {msg.reactions && Object.keys(msg.reactions).length > 0 && (
             <div className="absolute -bottom-2 flex gap-1 right-2">
-              {Object.entries(msg.reactions).map(([emoji, count]) => (
-                <span key={emoji} className="bg-[#000000] border border-white/10 rounded-full text-[10px] px-1.5 py-0.5 shadow-sm">{emoji} {count}</span>
-              ))}
+              {Object.entries(msg.reactions).map(([emoji, count]) => <span key={emoji} className="bg-black border border-white/10 rounded-full text-[10px] px-1.5 py-0.5 shadow-sm">{emoji} {count}</span>)}
             </div>
           )}
         </div>
       </div>
     );
-  }, [chat.name, setRowHeight, handleVote]);
+  }, [chat.name, setRowH, handleVote]);
 
-  if (isLoading) return <div className="h-screen bg-black text-white flex items-center justify-center">Loading...</div>;
+  if (isLoading) return <div className="h-[100dvh] bg-black text-white flex items-center justify-center"><Loader size={32} className="animate-spin text-white/40" /></div>;
 
   return (
-    <div className="flex flex-col h-screen h-[100dvh] w-full bg-[#000000] text-white font-sans relative overflow-hidden">
-      {!isConnected && (
-        <div className="bg-red-600 text-white text-xs p-2 text-center flex items-center justify-center gap-2 animate-pulse z-50">
-          <WifiOff size={14} /> Waiting for network...
-        </div>
-      )}
+    <div className="flex flex-col h-[100dvh] w-full bg-black text-white font-sans relative overflow-hidden">
+      {!isConnected && <div className="bg-red-600 text-white text-xs p-2 text-center flex items-center justify-center gap-2 animate-pulse z-50"><WifiOff size={14} /> Waiting for network...</div>}
+      <div className="bg-[#09090b] border-b border-white/5 px-4 py-1.5 flex items-center gap-2 text-[10px] text-green-400 uppercase tracking-wider z-30"><Lock size={10} /> End-to-End Encrypted</div>
       
-      <div className="bg-[#09090b] border-b border-white/5 px-4 py-1.5 flex items-center gap-2 text-[10px] text-green-400 uppercase tracking-wider z-30">
-        <Lock size={10} /> End-to-End Encrypted
-      </div>
-
       <EliteAlertBanner alert={eliteAlert} onDismiss={() => setEliteAlert(null)} />
-      <SuspensionBanner restrictions={chatRestrictions} onDismiss={() => setChatRestrictions(prev => ({...prev, suspendedUntil: null}))} />
-
-      {isAgeRestricted && (
-        <div className="absolute top-20 left-4 right-4 z-30 bg-blue-600/90 backdrop-blur-md text-white p-3 rounded-2xl shadow-xl flex items-center gap-3 animate-slide-down">
-          <Info size={18} className="shrink-0" />
-          <p className="text-xs font-bold">Minor-Safe Mode: Text only. Calls, GIFs, and Media are disabled.</p>
-        </div>
-      )}
+      <SuspensionBanner restrictions={restrictions} onDismiss={() => setRestrictions(p => ({ ...p, suspendedUntil: null }))} />
+      
+      {isMinor && <div className="absolute top-20 left-4 right-4 z-30 bg-blue-600/90 backdrop-blur-md text-white p-3 rounded-2xl shadow-xl flex items-center gap-3 animate-slide-down"><Info size={18} className="shrink-0" /><p className="text-xs font-bold">Minor-Safe Mode: Text only. Calls, GIFs, and Media are disabled.</p></div>}
 
       <header className="h-16 shrink-0 bg-[#09090b]/80 backdrop-blur-lg border-b border-white/5 flex items-center justify-between px-4 z-30">
         <div className="flex items-center gap-3 flex-1 min-w-0">
           {onBack && <button onClick={onBack} className="p-2 -ml-2 text-white/60 hover:text-white transition shrink-0"><ChevronLeft size={28} /></button>}
-          <div className="flex items-center gap-3 cursor-pointer flex-1 min-w-0" onClick={() => setShowSettingsModal(true)}>
+          <div className="flex items-center gap-3 cursor-pointer flex-1 min-w-0" onClick={() => setShowSettings(true)}>
             <img src={chat.avatar} className="w-10 h-10 rounded-full object-cover border border-white/10" alt="" />
             <div className="flex flex-col min-w-0">
               <h2 className="text-base font-bold leading-tight truncate">{chat.name}</h2>
@@ -928,114 +674,92 @@ const ChatModule = ({
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          <button onClick={() => handleStartCall("audio")} disabled={isAgeRestricted} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition disabled:opacity-30"><Phone size={20} /></button>
-          <button onClick={() => handleStartCall("video")} disabled={isAgeRestricted} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition disabled:opacity-30"><Video size={20} /></button>
-          <button onClick={() => setShowSettingsModal(true)} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition"><Info size={20} /></button>
+          <button onClick={() => handleStartCall("audio")} disabled={isMinor} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition disabled:opacity-30"><Phone size={20} /></button>
+          <button onClick={() => handleStartCall("video")} disabled={isMinor} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition disabled:opacity-30"><Video size={20} /></button>
+          <button onClick={() => setShowSettings(true)} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition"><Info size={20} /></button>
         </div>
       </header>
 
-      <div className="flex-1 relative" ref={containerRef} onClick={closeContextMenu}>
-        <List
-          ref={listRef}
-          height={listHeight}
-          itemCount={messages.length}
-          itemSize={getItemSize}
-          width="100%"
-          itemData={messages}
-          onScroll={handleScroll}
-          className="custom-scroll"
-        >
-          {MessageRow}
-        </List>
+      <div className="flex-1 relative" ref={containerRef} onClick={closeCtx}>
+        <List ref={listRef} height={listHeight} itemCount={messages.length} itemSize={getRowSize} width="100%" itemData={messages} onScroll={handleScroll} className="custom-scroll">{MessageRow}</List>
       </div>
 
-      {contextMenu.visible && <MessageActionMenu message={messages.find(m => m.id === contextMenu.messageId)} isGroup={chat.type === 'group'} position={{ x: contextMenu.x, y: contextMenu.y }} onClose={closeContextMenu} onReact={handleReact} onDelete={handleDelete} onEdit={handleEdit} onForward={handleForward} onPin={handlePin} onReply={handleReply} onScreenshot={() => alert("Screenshot Alert Triggered")} />}
+      {ctxMenu.visible && <MessageActionMenu message={messages.find(m => m.id === ctxMenu.msgId)} isGroup={chat.type === 'group'} position={{ x: ctxMenu.x, y: ctxMenu.y }} onClose={closeCtx} onReact={handleReact} onDelete={handleDelete} onEdit={handleEdit} onForward={handleForward} onPin={handlePin} onReply={handleReply} onScreenshot={() => alert("Screenshot Alert Triggered")} />}
 
-      <div className="absolute bottom-0 left-0 right-0 p-4 pb-6 z-20 shrink-0 bg-gradient-to-t from-[#000000] via-[#000000] to-transparent">
-        {showEmoji && !isRecordingAudio && <SimpleEmojiPicker onSelect={(e) => setNewMessage(p => p + e)} onClose={() => setShowEmoji(false)} />}
-        {replyingTo && !isRecordingAudio && (
+      <div className="absolute bottom-0 left-0 right-0 p-4 pb-6 z-20 shrink-0 bg-gradient-to-t from-black via-black to-transparent">
+        {showEmoji && !recordingAud && <SimpleEmojiPicker onSelect={(e) => setNewMsg(p => p + e)} onClose={() => setShowEmoji(false)} />}
+        
+        {replyingTo && !recordingAud && (
           <div className="flex items-center justify-between px-4 py-3 mb-3 bg-[#18181b]/80 backdrop-blur-md rounded-[2rem] border border-white/10">
             <div className="flex items-center gap-2 overflow-hidden">
               <div className="w-1 h-8 bg-gradient-to-b from-purple-500 to-pink-500 rounded-full"></div>
               <div className="flex flex-col">
                 <span className="text-[10px] text-purple-400 font-bold uppercase">Replying to {replyingTo.fromSelf ? "Yourself" : chat.name}</span>
-                <span className="text-xs text-white/60 truncate">{replyingTo.content || "Media"}</span>
+                <span className="text-xs text-white/60 truncate">{typeof replyingTo.content === "string" ? replyingTo.content : "Media"}</span>
               </div>
             </div>
             <button onClick={() => setReplyingTo(null)} className="text-white/40 hover:text-white"><X size={16}/></button>
           </div>
         )}
 
-        {isRecordingAudio ? (
+        {recordingAud ? (
           <div className="max-w-4xl mx-auto flex items-center gap-3 bg-[#18181b]/80 backdrop-blur-xl rounded-full px-4 py-3 border border-red-500/30 shadow-2xl shadow-red-500/10">
             <div className="flex items-center gap-2 flex-1 min-w-0">
-              <div className="relative shrink-0">
-                <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse" />
-                <div className="absolute inset-0 w-3 h-3 bg-red-500 rounded-full animate-ping opacity-40" />
-              </div>
-              <span className="text-red-400 font-mono font-bold text-lg tabular-nums">{formatRecordingDuration(audioRecordingDuration)}</span>
-              <div className="flex gap-[2px] items-center h-6 ml-2">
-                {Array.from({ length: 12 }).map((_, i) => (<div key={i} className="w-[2px] bg-red-400/60 rounded-full animate-pulse" style={{ height: `${20 + Math.random() * 80}%`, animationDelay: `${i * 0.1}s` }} />))}
-              </div>
+              <div className="relative shrink-0"><div className="w-3 h-3 bg-red-500 rounded-full animate-pulse" /><div className="absolute inset-0 w-3 h-3 bg-red-500 rounded-full animate-ping opacity-40" /></div>
+              <span className="text-red-400 font-mono font-bold text-lg tabular-nums">{fmtDur(audDur)}</span>
             </div>
-            <button onClick={cancelAudioRecording} className="p-2 bg-red-500/10 hover:bg-red-500/20 rounded-full text-red-500 transition"><X size={20} /></button>
-            <button onClick={stopAudioRecording} className="p-3 bg-white text-black rounded-full hover:scale-105 transition shadow-lg"><Send size={18} /></button>
+            <button onClick={cancelAudioRec} className="p-2 rounded-full bg-white/5 hover:bg-red-500/20 text-white/50 hover:text-red-400 transition"><Trash2 size={20} /></button>
+            <button onClick={stopAudioRec} className="p-3 rounded-full bg-red-500 hover:bg-red-600 text-white transition active:scale-90 shadow-lg shadow-red-500/30"><Send size={20} /></button>
+          </div>
+        ) : showCam ? (
+          <div className="max-w-4xl mx-auto">
+            {capturedImg ? (
+              <div className="flex items-end gap-3 bg-[#18181b]/80 backdrop-blur-xl rounded-[2rem] p-3 border border-white/10">
+                <img src={capturedImg} className="w-16 h-16 rounded-2xl object-cover" alt="" />
+                <div className="flex-1"><p className="text-sm font-medium text-white">Photo ready</p><p className="text-xs text-white/40">Tap send to share</p></div>
+                <button onClick={() => { setCapturedImg(null); startCam(); }} className="p-2 rounded-full text-white/40 hover:text-white hover:bg-white/5"><X size={20} /></button>
+                <button onClick={() => sendMessage(recordingVid ? "video" : "image", capturedImg)} className="p-3 rounded-full bg-blue-500 text-white active:scale-90 transition shadow-lg shadow-blue-500/30"><Send size={20} /></button>
+              </div>
+            ) : (
+              <div className="relative bg-black rounded-[2rem] overflow-hidden" style={{ height: 280 }}>
+                <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
+                {recordingVid && <div className="absolute top-4 left-4 flex items-center gap-2 bg-red-500/80 px-3 py-1.5 rounded-full"><div className="w-2 h-2 bg-white rounded-full animate-pulse" /><span className="text-white text-xs font-bold font-mono">{fmtDur(recDur)}</span></div>}
+                <div className="absolute bottom-4 left-0 right-0 flex justify-center">
+                  <button onTouchStart={() => { camTimerRef.current = camPressStart(); }} onTouchEnd={() => { if(camTimerRef.current) camPressEnd(camTimerRef.current); }} onMouseDown={() => { camTimerRef.current = camPressStart(); }} onMouseUp={() => { if(camTimerRef.current) camPressEnd(camTimerRef.current); }} className={`w-16 h-16 rounded-full border-4 flex items-center justify-center transition-all active:scale-90 ${recordingVid ? 'border-red-500 bg-red-500/30' : 'border-white/60 bg-white/10'}`}>
+                    <div className={`rounded-full transition-all ${recordingVid ? 'w-6 h-6 bg-red-500' : 'w-12 h-12 bg-white/80'}`} />
+                  </button>
+                </div>
+              </div>
+            )}
+            <div className="flex justify-center mt-2"><button onClick={() => { stopCam(); setShowCam(false); }} className="text-white/40 text-xs hover:text-white">Close Camera</button></div>
           </div>
         ) : (
-          <div className="max-w-4xl mx-auto flex items-end gap-2 bg-[#18181b]/80 backdrop-blur-xl rounded-[2rem] px-2 py-2 border border-white/10 shadow-2xl">
-             <button onClick={() => setShowGalleryModal(true)} className="p-3 text-white/60 hover:text-white hover:bg-white/10 rounded-full transition">
-               <Paperclip size={22} />
-             </button>
-             
-             <button onClick={() => setShowGifPicker(true)} className="p-3 text-white/60 hover:text-purple-400 hover:bg-white/10 rounded-full transition">
-               <Gif size={22} />
-             </button>
-
-             <div className="flex-1 bg-black/30 rounded-full px-5 py-3 min-h-[48px] flex items-center">
-                <input 
-                  value={newMessage} 
-                  onChange={(e) => setNewMessage(e.target.value)} 
-                  placeholder="Message..." 
-                  className="w-full bg-transparent outline-none text-white placeholder-white/40 text-[15px]"
-                />
-             </div>
-
-             <button 
-                onMouseDown={startAudioRecording} 
-                onMouseUp={stopAudioRecording} 
-                onTouchStart={startAudioRecording} 
-                onTouchEnd={stopAudioRecording}
-                className="p-3 text-white/60 hover:text-white hover:bg-white/10 rounded-full transition"
-             >
-               <Mic size={22} />
-             </button>
-
-             <button 
-                onClick={() => newMessage.trim() && sendMessage('text', newMessage)} 
-                disabled={!newMessage.trim()}
-                className="p-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-full hover:opacity-90 transition shadow-lg disabled:opacity-30"
-             >
-               <Send size={22} />
-             </button>
+          <div className="max-w-4xl mx-auto flex items-end gap-2">
+            <div className="flex items-center gap-1">
+              <button onClick={() => { setShowEmoji(false); setShowGif(false); setShowGallery(!showGallery); }} className="p-2.5 rounded-full text-white/40 hover:text-white hover:bg-white/5 transition"><ImageIcon size={22} /></button>
+              {!isMinor && <button onClick={() => { setShowEmoji(false); setShowGif(false); setShowCam(true); startCam(); }} className="p-2.5 rounded-full text-white/40 hover:text-white hover:bg-white/5 transition"><Camera size={22} /></button>}
+              {!isMinor && <button onClick={() => { setShowEmoji(false); setShowGallery(false); setShowGif(!showGif); }} className="p-2.5 rounded-full text-white/40 hover:text-white hover:bg-white/5 transition"><Film size={22} /></button>}
+            </div>
+            <div className="flex-1 bg-[#18181b]/80 backdrop-blur-xl rounded-[2rem] border border-white/10 flex items-end gap-2 px-4 py-2 min-h-[48px]">
+              <textarea value={newMsg} onChange={(e) => setNewMsg(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (newMsg.trim()) sendMessage("text", newMsg.trim()); } }} placeholder="Message..." rows={1} className="flex-1 bg-transparent text-white text-[15px] resize-none outline-none placeholder-white/25 max-h-[120px] py-1.5 leading-relaxed" style={{ height: 'auto', minHeight: '24px' }} onInput={(e) => { const t = e.target; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; }} />
+              <button onClick={() => setShowEmoji(!showEmoji)} className="p-1.5 rounded-full text-white/30 hover:text-white/60 transition shrink-0 mb-0.5"><Smile size={22} /></button>
+              <button onClick={() => setShowPoll(true)} className="p-1.5 rounded-full text-white/30 hover:text-white/60 transition shrink-0 mb-0.5"><BarChart2 size={20} /></button>
+            </div>
+            {newMsg.trim() ? (
+              <button onClick={() => sendMessage("text", newMsg.trim())} className="p-3 rounded-full bg-blue-500 text-white shadow-lg shadow-blue-500/30 active:scale-90 transition shrink-0"><Send size={20} /></button>
+            ) : !isMinor ? (
+              <button onTouchStart={() => { longPressRef.current = setTimeout(() => startAudioRec(), 200); }} onTouchEnd={() => { if(longPressRef.current) clearTimeout(longPressRef.current); }} onTouchCancel={() => { if(longPressRef.current) clearTimeout(longPressRef.current); }} onMouseDown={() => { longPressRef.current = setTimeout(() => startAudioRec(), 200); }} onMouseUp={() => { if(longPressRef.current) clearTimeout(longPressRef.current); }} onMouseLeave={() => { if(longPressRef.current) clearTimeout(longPressRef.current); }} className="p-3 rounded-full bg-white/10 text-white/60 active:bg-white/20 active:scale-90 transition shrink-0"><Mic size={22} /></button>
+            ) : null}
           </div>
         )}
       </div>
-      
-      {/* Modals */}
-      {showSettingsModal && <ChatSettingsModal chat={chat} onClose={() => setShowSettingsModal(false)} />}
-      {showPollCreator && <PollCreator onSend={handleCreatePoll} onClose={() => setShowPollCreator(false)} />}
-      {showForwardModal && <ForwardModal message={messageToForward} onClose={() => setShowForwardModal(false)} />}
-      {showGifPicker && <GifPicker onSelect={handleGifSelect} onClose={() => setShowGifPicker(false)} />}
-      {showGalleryModal && (
-        <div className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center">
-           <div className="absolute top-4 right-4"><button onClick={() => setShowGalleryModal(false)}><X size={24} className="text-white"/></button></div>
-           <input type="file" onChange={(e) => e.target.files[0] && handleFilePick(e)} className="hidden" id="gallery-upload" />
-           <label htmlFor="gallery-upload" className="p-4 bg-blue-600 rounded-full text-white font-bold cursor-pointer hover:bg-blue-500">Select File</label>
-           {capturedImage && <div className="mt-4"><MediaPreview media={{url: capturedImage, type: 'image'}} /><button onClick={handleSendMedia} className="mt-2 px-6 py-2 bg-green-600 rounded-full text-white font-bold">Send</button></div>}
-        </div>
-      )}
-      {activeCall && <CallModal type={activeCall.type} channelName={activeCall.channelName} callingUser={activeCall.callingUser} onClose={handleEndCall} />}
 
+      {showGif && !isMinor && <div className="absolute bottom-28 left-4 right-4 z-50 animate-fade-in"><GifPicker onSelect={handleGifSelect} onClose={() => setShowGif(false)} /></div>}
+      {showGallery && <MediaPreview onSelect={(file) => { if (file) { const url = URL.createObjectURL(file); sendMessage(file.type.startsWith("video") ? "video" : "image", url); } setShowGallery(false); }} onClose={() => setShowGallery(false)} />}
+      {showPoll && <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"><PollCreator onSend={handleCreatePoll} onClose={() => setShowPoll(false)} /></div>}
+      {showForward && msgToForward && <ForwardModal message={msgToForward} contacts={contacts} onClose={() => { setShowForward(false); setMsgToForward(null); }} />}
+      {showSettings && <ChatSettingsModal chat={chat} onClose={() => setShowSettings(false)} />}
+      {activeCall && <CallModal {...activeCall} onEnd={() => setActiveCall(null)} />}
     </div>
   );
 };
