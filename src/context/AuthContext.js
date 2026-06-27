@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect } from "react";
-import api from "../utils/api"; // Connected to your central API
+import { BACKEND } from "../utils/api"; // Connected to your central API
 
 const AuthContext = createContext(null);
 
