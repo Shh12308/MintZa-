@@ -103,63 +103,64 @@ export default function VideoUploadPage() {
     <div className="min-h-screen bg-[#0f0f0f] text-white">
       {uploading && <UploadProgress onClose={() => setUploading(false)} />}
       
-      <header className="sticky top-0 bg-[#0f0f0f]/95 backdrop-blur-md border-b border-white/5 z-40 px-4 py-3 flex items-center gap-4">
-        <button onClick={() => navigate(-1)} className="text-zinc-400 hover:text-white">
-          <ArrowLeft className="w-6 h-6" />
-        </button>
-        <h1 className="text-lg font-bold">Upload Video</h1>
-      </header>
+   <header className="sticky top-0 bg-[#0f0f0f]/95 backdrop-blur-md border-b border-white/5 z-40 px-4 py-3 flex items-center gap-4">
+  <button
+    onClick={() => navigate(-1)}
+    className="text-zinc-400 hover:text-white"
+  >
+    <ArrowLeft className="w-6 h-6" />
+  </button>
 
-     <div className="aspect-video bg-zinc-900 rounded-xl overflow-hidden border border-zinc-800 flex items-center justify-center">
+  <h1 className="text-lg font-bold">Upload Video</h1>
+</header>
 
-  {previewUrl ? (
+<div className="max-w-5xl mx-auto p-4 md:p-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
 
-    <CustomVideoPlayer src={previewUrl} />
+  {/* Left: Preview */}
+  <div className="space-y-4">
 
-  ) : (
+    <div className="aspect-video bg-zinc-900 rounded-xl overflow-hidden border border-zinc-800 flex items-center justify-center">
 
-    <label className="cursor-pointer flex flex-col items-center text-zinc-500 hover:text-zinc-300 transition-colors w-full h-full justify-center">
+      {previewUrl ? (
+        <CustomVideoPlayer src={previewUrl} />
+      ) : (
+        <label className="cursor-pointer flex flex-col items-center justify-center w-full h-full text-zinc-500 hover:text-zinc-300 transition-colors">
 
-      <Upload className="w-12 h-12 mb-2" />
+          <Upload className="w-12 h-12 mb-2" />
 
-      <span className="text-sm">Select Video File</span>
+          <span className="text-sm">
+            Select Video File
+          </span>
 
-      <span className="text-xs text-zinc-600 mt-1">
+          <span className="text-xs text-zinc-600 mt-1">
+            (MP4, WebM, MOV up to 2GB)
+          </span>
 
-        (MP4, WebM, MOV up to 2GB)
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="video/*"
+            onChange={handleFileSelect}
+            className="hidden"
+            disabled={uploading}
+          />
+        </label>
+      )}
 
+    </div>
+
+    <div className="text-xs text-zinc-500 p-3 bg-zinc-900/50 rounded-lg border border-zinc-800 flex gap-2">
+      <ImageIcon className="w-4 h-4 shrink-0 mt-0.5" />
+      <span>
+        Thumbnails are generated automatically after upload.
+        You can edit them later in Studio.
       </span>
+    </div>
 
-      <input
+  </div>
 
-        ref={fileInputRef}
-
-        type="file"
-
-        accept="video/*"
-
-        onChange={handleFileSelect}
-
-        className="hidden"
-
-        disabled={uploading}
-
-      />
-
-    </label>
-
-  )}
-
-</div>
-          
-          <div className="text-xs text-zinc-500 p-3 bg-zinc-900/50 rounded-lg border border-zinc-800 flex gap-2">
-            <ImageIcon className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>Thumbnails are generated automatically after upload. You can edit them later in Studio.</span>
-          </div>
-        </div>
-
- 
-        <div className="space-y-5">
+  {/* Right: Form */}
+  <div className="space-y-5">>
           {error && (
             <div className="bg-red-900/30 border border-red-800 text-red-400 text-sm p-3 rounded-lg flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
