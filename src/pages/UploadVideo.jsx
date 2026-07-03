@@ -158,7 +158,7 @@ export default function VideoUploadPage() {
           </div>
         </div>
 
-        {/* Right: Form */}
+ 
         <div className="space-y-5">
           {error && (
             <div className="bg-red-900/30 border border-red-800 text-red-400 text-sm p-3 rounded-lg flex items-center gap-2">
