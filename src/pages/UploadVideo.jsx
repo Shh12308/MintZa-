@@ -4,6 +4,7 @@ import axios from "axios";
 import UploadProgress  from "../components/UploadProgress";
 import { Upload, X, ArrowLeft, Image as ImageIcon, Loader2, CheckCircle, AlertCircle } from "lucide-react";
 import { BACKEND } from "../utils/api";
+import CustomVideoPlayer from "../components/CustomVideoPlayer";
 
  const getAuthHeaders = () => {
   const token = localStorage.getItem("mintza_token"); // ✅ FIXED
@@ -109,21 +110,47 @@ export default function VideoUploadPage() {
         <h1 className="text-lg font-bold">Upload Video</h1>
       </header>
 
-      <div className="max-w-5xl mx-auto p-4 md:p-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* Left: Preview */}
-        <div className="space-y-4">
-          <div className="aspect-video bg-zinc-900 rounded-xl overflow-hidden border border-zinc-800 flex items-center justify-center">
-            {previewUrl ? (
-              <video src={previewUrl} controls className="w-full h-full object-cover" />
-            ) : (
-              <label className="cursor-pointer flex flex-col items-center text-zinc-500 hover:text-zinc-300 transition-colors w-full h-full justify-center">
-                <Upload className="w-12 h-12 mb-2" />
-                <span className="text-sm">Select Video File</span>
-                <span className="text-xs text-zinc-600 mt-1">(MP4, WebM, MOV up to 2GB)</span>
-                <input ref={fileInputRef} type="file" accept="video/*" onChange={handleFileSelect} className="hidden" disabled={uploading} />
-              </label>
-            )}
-          </div>
+     <div className="aspect-video bg-zinc-900 rounded-xl overflow-hidden border border-zinc-800 flex items-center justify-center">
+
+  {previewUrl ? (
+
+    <CustomVideoPlayer src={previewUrl} />
+
+  ) : (
+
+    <label className="cursor-pointer flex flex-col items-center text-zinc-500 hover:text-zinc-300 transition-colors w-full h-full justify-center">
+
+      <Upload className="w-12 h-12 mb-2" />
+
+      <span className="text-sm">Select Video File</span>
+
+      <span className="text-xs text-zinc-600 mt-1">
+
+        (MP4, WebM, MOV up to 2GB)
+
+      </span>
+
+      <input
+
+        ref={fileInputRef}
+
+        type="file"
+
+        accept="video/*"
+
+        onChange={handleFileSelect}
+
+        className="hidden"
+
+        disabled={uploading}
+
+      />
+
+    </label>
+
+  )}
+
+</div>
           
           <div className="text-xs text-zinc-500 p-3 bg-zinc-900/50 rounded-lg border border-zinc-800 flex gap-2">
             <ImageIcon className="w-4 h-4 shrink-0 mt-0.5" />
