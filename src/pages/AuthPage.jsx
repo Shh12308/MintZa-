@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import "../styles/auth.css";
+
 
 import { useDebounce, hashString, isEmailValid } from "../utils";
 import BackgroundGlow from "../components/BackgroundGlow";
