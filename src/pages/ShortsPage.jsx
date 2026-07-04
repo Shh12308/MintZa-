@@ -167,10 +167,7 @@ export default function ShortsPage() {
   const unlockAndPlay = useCallback(() => {
     setNeedsTap(false);
     const v = videoRefs.current[currentIndex];
-    if (v) {
-      v.muted = isMuted;
-      v.play().catch(() => {});
-    }
+    if (v) { v.muted = isMuted; v.play().catch(() => {}); }
   }, [currentIndex, isMuted]);
 
   const playVideoAtIndex = useCallback((index) => {
@@ -188,9 +185,7 @@ export default function ShortsPage() {
   }, [needsTap, isMuted]);
 
   useEffect(() => {
-    if (videos.length > 0 && !loading && !needsTap) {
-      playVideoAtIndex(currentIndex);
-    }
+    if (videos.length > 0 && !loading && !needsTap) playVideoAtIndex(currentIndex);
   }, [currentIndex, videos, loading, needsTap, playVideoAtIndex]);
 
   useEffect(() => {
@@ -202,9 +197,7 @@ export default function ShortsPage() {
     let raf;
     const update = () => {
       const v = videoRefs.current[currentIndex];
-      if (v && v.duration && isFinite(v.duration) && !v.paused) {
-        setProgress((v.currentTime / v.duration) * 100);
-      }
+      if (v && v.duration && isFinite(v.duration) && !v.paused) setProgress((v.currentTime / v.duration) * 100);
       raf = requestAnimationFrame(update);
     };
     raf = requestAnimationFrame(update);
@@ -244,12 +237,7 @@ export default function ShortsPage() {
     setIsAnimating(true);
     setTranslateY((newIndex > currentIndex ? -1 : 1) * window.innerHeight);
     setTimeout(() => {
-      if (isMountedRef.current) {
-        setCurrentIndex(newIndex);
-        setTranslateY(0);
-        setIsAnimating(false);
-        setProgress(0);
-      }
+      if (isMountedRef.current) { setCurrentIndex(newIndex); setTranslateY(0); setIsAnimating(false); setProgress(0); }
     }, 250);
   }, [currentIndex]);
 
@@ -328,18 +316,16 @@ export default function ShortsPage() {
     }
   };
 
-  const handleVideoError = (idx) => {
-    setVideoErrors(prev => ({ ...prev, [idx]: true }));
-  };
+  const handleVideoError = (idx) => setVideoErrors(prev => ({ ...prev, [idx]: true }));
 
   const currentVideo = videos[currentIndex];
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen bg-black text-white">
+      <div className="flex items-center justify-center h-screen bg-mintza-dark text-mintza-text">
         <div className="flex flex-col items-center gap-4">
-          <Loader2 className="animate-spin w-10 h-10 text-pink-500" />
-          <p className="text-gray-400 text-sm">Loading feed...</p>
+          <Loader2 className="animate-spin w-10 h-10 text-mintza-accent" />
+          <p className="text-mintza-muted text-sm">Loading feed...</p>
         </div>
       </div>
     );
@@ -347,104 +333,111 @@ export default function ShortsPage() {
 
   if (!loading && videos.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-screen bg-black text-white px-8 text-center">
-        <Video size={48} className="text-gray-600 mb-4" />
+      <div className="flex flex-col items-center justify-center h-screen bg-mintza-dark text-mintza-text px-8 text-center">
+        <Video size={48} className="text-mintza-muted mb-4" />
         <h2 className="text-xl font-bold mb-2">No Videos Found</h2>
-        <p className="text-gray-400 text-sm">No videos available right now.</p>
-        <button onClick={() => navigate('/upload')} className="mt-6 px-6 py-2 bg-pink-600 rounded-full font-semibold hover:bg-pink-700 transition-colors">Upload First Video</button>
+        <p className="text-mintza-muted text-sm">No videos available right now.</p>
+        <button onClick={() => navigate('/upload')} className="mt-6 px-6 py-2.5 rounded-[var(--radius-full)] font-semibold text-white transition-all hover:scale-105 active:scale-95" style={{ background: 'var(--accent-gradient)', boxShadow: 'var(--shadow-glow)' }}>
+          Upload First Video
+        </button>
       </div>
     );
   }
 
   return (
-    <div className="fixed inset-0 bg-black overflow-hidden select-none" style={{ fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}>
-      
-      <div ref={containerRef} className="absolute inset-0 overflow-hidden z-[1]" onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}>
-        <div className="will-change-transform h-full" style={{
+    <div className="fixed inset-0 bg-mintza-dark overflow-hidden select-none font-sans">
+
+      {/* === VIEWPORT === */}
+      <div ref={containerRef} className="absolute inset-0 overflow-hidden" style={{ zIndex: 'var(--z-base)' }} onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}>
+        <div className="h-full will-change-transform" style={{
           transform: `translateY(calc(-${currentIndex * 100}dvh + ${translateY}px))`,
           transition: isAnimating ? 'transform 0.25s cubic-bezier(0.25, 0.1, 0.25, 1)' : 'none'
         }}>
           {videos.map((video, idx) => (
-            <div key={video.id} className="relative w-full bg-neutral-900 overflow-hidden" style={{ height: '100dvh' }}>
+            <div key={video.id} className="relative w-full bg-mintza-secondary overflow-hidden" style={{ height: '100dvh' }}>
+
+              {/* Video */}
               {!videoErrors[idx] ? (
                 <video
                   ref={el => { videoRefs.current[idx] = el; }}
                   src={video.video_url}
-                  loop
-                  playsInline
-                  muted={needsTap ? true : isMuted}
+                  loop playsInline muted={needsTap ? true : isMuted}
                   preload="auto"
                   className="absolute inset-0 w-full h-full object-cover block"
                   onClick={e => handleVideoTap(e, video)}
                   onError={() => handleVideoError(idx)}
                 />
               ) : (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-neutral-900 text-neutral-500 gap-3">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-mintza-secondary text-mintza-muted gap-3">
                   <Video size={40} className="opacity-30" />
                   <span className="text-xs opacity-60">Video unavailable</span>
                 </div>
               )}
 
               {/* Gradient overlays */}
-              <div className="absolute top-0 left-0 right-0 h-28 pointer-events-none z-[5]" style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.5), transparent)' }} />
-              <div className="absolute bottom-0 left-0 right-0 pointer-events-none z-[5]" style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0.3) 50%, transparent 100%)', height: '55%' }} />
+              <div className="absolute top-0 left-0 right-0 h-28 pointer-events-none" style={{ zIndex: 5, background: 'linear-gradient(to bottom, color-mix(in srgb, var(--bg-primary) 60%, transparent), transparent)' }} />
+              <div className="absolute bottom-0 left-0 right-0 pointer-events-none" style={{ zIndex: 5, background: 'linear-gradient(to top, color-mix(in srgb, var(--bg-primary) 85%, transparent) 0%, color-mix(in srgb, var(--bg-primary) 30%, transparent) 50%, transparent 100%)', height: '55%' }} />
 
               {/* Progress bar */}
               {idx === currentIndex && (
-                <div className="absolute bottom-[60px] left-0 right-0 h-[2px] bg-white/15 z-[20]">
-                  <div className="h-full bg-[#FE2C55] rounded-sm" style={{ width: `${progress}%`, transition: 'width 0.1s linear' }} />
+                <div className="absolute left-0 right-0 h-[2px]" style={{ bottom: 'var(--bottom-nav-height)', background: 'color-mix(in srgb, var(--text-primary) 15%, transparent)', zIndex: 'var(--z-sticky)' }}>
+                  <div className="h-full rounded-sm" style={{ width: `${progress}%`, background: 'var(--accent-color)', transition: 'width 0.1s linear' }} />
                 </div>
               )}
 
-              {/* Tap to start overlay */}
+              {/* Tap to start */}
               {idx === currentIndex && needsTap && (
-                <div className="absolute inset-0 z-[30] flex flex-col items-center justify-center bg-black/30 cursor-pointer" onClick={unlockAndPlay}>
-                  <div className="w-20 h-20 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/20 mb-4 hover:bg-white/30 transition-colors">
-                    <Play size={36} className="text-white ml-1" fill="white" />
+                <div className="absolute inset-0 flex flex-col items-center justify-center cursor-pointer" style={{ zIndex: 30, background: 'color-mix(in srgb, var(--bg-primary) 30%, transparent)' }} onClick={unlockAndPlay}>
+                  <div className="glass w-20 h-20 rounded-full flex items-center justify-center mb-4 hover:scale-105 transition-transform" style={{ border: '1px solid var(--border-color)' }}>
+                    <Play size={36} className="text-mintza-text ml-1" fill="currentColor" />
                   </div>
-                  <span className="text-white/80 text-sm font-medium">Tap to play</span>
+                  <span className="text-mintza-text text-sm font-medium" style={{ opacity: 0.8 }}>Tap to play</span>
                 </div>
               )}
 
-              {/* Sidebar */}
-              <div className="absolute right-2.5 bottom-36 flex flex-col items-center gap-5 z-[10]">
+              {/* === SIDEBAR ACTIONS === */}
+              <div className="absolute right-2.5 flex flex-col items-center gap-5" style={{ bottom: 'calc(var(--bottom-nav-height) + 60px)', zIndex: 10 }}>
                 {/* Avatar */}
-                <div className="flex flex-col items-center gap-1 mb-1">
+                <div className="flex flex-col items-center mb-1">
                   <div className="relative mb-1.5">
                     <img
                       src={video.avatar || video.profile_url || "https://via.placeholder.com/150"}
-                      className="w-11 h-11 rounded-full border-2 border-white object-cover cursor-pointer hover:scale-105 transition-transform"
+                      className="w-11 h-11 rounded-full object-cover cursor-pointer hover:scale-105 transition-transform"
+                      style={{ border: '2px solid var(--text-primary)' }}
                       alt="" onClick={e => { e.stopPropagation(); goToProfile(video.user_id); }}
                     />
                     {!video.id.startsWith("mock_") && (
-                      <button className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-5 h-5 bg-[#FE2C55] rounded-full flex items-center justify-center border-2 border-black text-white cursor-pointer hover:scale-110 transition-transform" onClick={e => { e.stopPropagation(); goToProfile(video.user_id); }}>
+                      <button className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full flex items-center justify-center text-white cursor-pointer hover:scale-110 transition-transform" style={{ background: 'var(--accent-color)', border: '2px solid var(--bg-primary)' }} onClick={e => { e.stopPropagation(); goToProfile(video.user_id); }}>
                         <UserPlus size={10} />
                       </button>
                     )}
                   </div>
                 </div>
+
                 {/* Like */}
-                <button className="flex flex-col items-center gap-1 bg-transparent border-none text-white cursor-pointer active:scale-90 transition-transform" onClick={e => handleLike(e, video)}>
-                  <Heart size={30} className={`drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)] transition-transform hover:scale-110 ${video.is_liked ? 'text-[#FE2C55]' : ''}`} fill={video.is_liked ? 'currentColor' : 'none'} style={video.is_liked ? { animation: 'likePop 0.3s ease' } : {}} />
-                  <span className="text-[11px] font-semibold drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)]">{formatCount(video.likes)}</span>
+                <button className="flex flex-col items-center gap-1 cursor-pointer active:scale-90 transition-transform" onClick={e => handleLike(e, video)}>
+                  <Heart size={30} className={`drop-shadow-lg hover:scale-110 transition-transform ${video.is_liked ? 'text-[var(--danger-color)]' : 'text-mintza-text'}`} fill={video.is_liked ? 'currentColor' : 'none'} style={video.is_liked ? { animation: 'scaleIn 0.3s ease', filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.6))' } : { filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.6))' }} />
+                  <span className="text-[11px] font-semibold drop-shadow-md text-mintza-text">{formatCount(video.likes)}</span>
                 </button>
+
                 {/* Comment */}
-                <button className="flex flex-col items-center gap-1 bg-transparent border-none text-white cursor-pointer active:scale-90 transition-transform" onClick={() => setActiveModal('comments')}>
-                  <MessageCircle size={30} className="drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)] hover:scale-110 transition-transform" />
-                  <span className="text-[11px] font-semibold drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)]">{formatCount(video.comments_count || 0)}</span>
+                <button className="flex flex-col items-center gap-1 cursor-pointer active:scale-90 transition-transform" onClick={() => setActiveModal('comments')}>
+                  <MessageCircle size={30} className="text-mintza-text hover:scale-110 transition-transform" style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.6))' }} />
+                  <span className="text-[11px] font-semibold drop-shadow-md text-mintza-text">{formatCount(video.comments_count || 0)}</span>
                 </button>
+
                 {/* Share */}
-                <button className="flex flex-col items-center gap-1 bg-transparent border-none text-white cursor-pointer active:scale-90 transition-transform" onClick={() => setActiveModal('share')}>
-                  <Share2 size={30} className="drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)] hover:scale-110 transition-transform" />
-                  <span className="text-[11px] font-semibold drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)]">Share</span>
+                <button className="flex flex-col items-center gap-1 cursor-pointer active:scale-90 transition-transform" onClick={() => setActiveModal('share')}>
+                  <Share2 size={30} className="text-mintza-text hover:scale-110 transition-transform" style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.6))' }} />
+                  <span className="text-[11px] font-semibold drop-shadow-md text-mintza-text">Share</span>
                 </button>
               </div>
 
-              {/* Info */}
-              <div className="absolute bottom-[72px] left-3 right-20 z-[10]" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.7)' }}>
-                <h3 className="text-[15px] font-bold mb-1.5 cursor-pointer hover:underline underline-offset-2" onClick={() => goToProfile(video.user_id)}>@{video.username || video.handle}</h3>
-                <p className="text-[13px] leading-snug mb-2.5 line-clamp-2">{video.caption || video.description}</p>
-                <div className="flex items-center gap-2 text-[12px]">
+              {/* === INFO OVERLAY === */}
+              <div className="absolute left-3 right-20" style={{ bottom: 'calc(var(--bottom-nav-height) + 16px)', zIndex: 10, textShadow: '0 1px 3px color-mix(in srgb, var(--bg-primary) 70%, transparent)' }}>
+                <h3 className="text-[15px] font-bold mb-1.5 cursor-pointer hover:underline underline-offset-2 text-mintza-text" onClick={() => goToProfile(video.user_id)}>@{video.username || video.handle}</h3>
+                <p className="text-[13px] leading-snug mb-2.5 line-clamp-2 text-mintza-text">{video.caption || video.description}</p>
+                <div className="flex items-center gap-2 text-[12px] text-mintza-text">
                   <Music size={13} />
                   <span className="truncate max-w-[200px]">{video.sound_name || 'Original Sound'}</span>
                 </div>
@@ -452,7 +445,7 @@ export default function ShortsPage() {
 
               {/* Mock badge */}
               {video.id.startsWith("mock_") && (
-                <div className="absolute top-[56px] left-3 flex items-center gap-1.5 bg-white/10 backdrop-blur-md px-2.5 py-1 rounded-full text-[10px] text-white/50 z-[20] border border-white/[0.06]">
+                <div className="glass absolute top-[56px] left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-full)] text-[10px] text-mintza-muted" style={{ zIndex: 20, border: '1px solid var(--border-color)' }}>
                   <Video size={9} />
                   <span>Preview</span>
                 </div>
@@ -460,15 +453,15 @@ export default function ShortsPage() {
 
               {/* Slide counter */}
               {idx === currentIndex && videos.length > 0 && (
-                <div className="absolute top-[56px] left-1/2 -translate-x-1/2 z-[20] text-[11px] bg-black/40 backdrop-blur-md px-3 py-1 rounded-full border border-white/[0.06] tabular-nums">
-                  <span className="text-white/90 font-bold">{currentIndex + 1}</span>
-                  <span className="text-white/30 mx-0.5">/</span>
-                  <span className="text-white/40">{videos.length}</span>
+                <div className="glass absolute top-[56px] left-1/2 -translate-x-1/2 text-[11px] px-3 py-1 rounded-[var(--radius-full)] tabular-nums" style={{ zIndex: 20, border: '1px solid var(--border-color)' }}>
+                  <span className="text-mintza-text font-bold">{currentIndex + 1}</span>
+                  <span className="text-mintza-dim mx-0.5">/</span>
+                  <span className="text-mintza-muted">{videos.length}</span>
                 </div>
               )}
 
               {/* Mute toggle */}
-              <button className="absolute top-[56px] right-4 w-9 h-9 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white border border-white/10 cursor-pointer z-[20] hover:bg-black/60 active:scale-90 transition-all" onClick={e => { e.stopPropagation(); setIsMuted(!isMuted); }}>
+              <button className="glass absolute top-[56px] right-4 w-9 h-9 rounded-full flex items-center justify-center text-mintza-text cursor-pointer hover:scale-105 active:scale-90 transition-all" style={{ zIndex: 20, border: '1px solid var(--border-color)' }} onClick={e => { e.stopPropagation(); setIsMuted(!isMuted); }}>
                 {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
               </button>
             </div>
@@ -476,76 +469,82 @@ export default function ShortsPage() {
         </div>
       </div>
 
-      {/* Bottom Nav */}
-      <nav className="absolute bottom-0 left-0 right-0 h-[60px] z-[50] flex justify-around items-center" style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.95) 60%, transparent)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <Link to="/" className="flex flex-col items-center justify-center text-white/50 text-[10px] gap-0.5 w-12 hover:text-white transition-colors no-underline">
+      {/* === BOTTOM NAV === */}
+      <nav className="absolute bottom-0 left-0 right-0 flex justify-around items-center" style={{ height: 'var(--bottom-nav-height)', background: 'linear-gradient(to top, color-mix(in srgb, var(--bg-primary) 95%, transparent) 60%, transparent)', zIndex: 'var(--z-sticky)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <Link to="/" className="flex flex-col items-center justify-center text-mintza-muted text-[10px] gap-0.5 w-12 hover:text-mintza-text transition-colors no-underline">
           <Home size={22} /><span>Home</span>
         </Link>
-        <Link to="/lives" className="flex flex-col items-center justify-center text-white/50 text-[10px] gap-0.5 w-12 hover:text-white transition-colors no-underline">
+        <Link to="/lives" className="flex flex-col items-center justify-center text-mintza-muted text-[10px] gap-0.5 w-12 hover:text-mintza-text transition-colors no-underline">
           <Radio size={22} /><span>Live</span>
         </Link>
         <div className="relative -bottom-[18px]">
-          <Link to="/uploads" className="w-12 h-12 rounded-[14px] flex items-center justify-center no-underline hover:scale-105 active:scale-95 transition-transform" style={{ background: 'linear-gradient(135deg, #FE2C55, #ff6b81)', boxShadow: '0 4px 16px rgba(254,44,85,0.4)' }}>
+          <Link to="/uploads" className="w-12 h-12 rounded-[var(--radius-md)] flex items-center justify-center no-underline hover:scale-105 active:scale-95 transition-transform" style={{ background: 'var(--accent-gradient)', boxShadow: 'var(--shadow-glow)' }}>
             <Upload size={22} className="text-white" />
           </Link>
         </div>
-        <Link to="/messages" className="flex flex-col items-center justify-center text-white/50 text-[10px] gap-0.5 w-12 hover:text-white transition-colors no-underline">
+        <Link to="/messages" className="flex flex-col items-center justify-center text-mintza-muted text-[10px] gap-0.5 w-12 hover:text-mintza-text transition-colors no-underline">
           <MessageSquare size={22} /><span>Messages</span>
         </Link>
-        <Link to="/profile" className="flex flex-col items-center justify-center text-white/50 text-[10px] gap-0.5 w-12 hover:text-white transition-colors no-underline">
+        <Link to="/profile" className="flex flex-col items-center justify-center text-mintza-muted text-[10px] gap-0.5 w-12 hover:text-mintza-text transition-colors no-underline">
           <User size={22} /><span>Profile</span>
         </Link>
       </nav>
 
-      {/* Comments Modal */}
+      {/* === COMMENTS MODAL === */}
       {activeModal === 'comments' && (
-        <div className="fixed inset-0 z-[100] flex items-end justify-center" onClick={() => setActiveModal(null)}>
-          <div className="w-full max-w-[500px] max-h-[70vh] bg-[#1a1a1a] rounded-t-2xl flex flex-col" style={{ animation: 'slideUp 0.3s cubic-bezier(0.16,1,0.3,1)' }} onClick={e => e.stopPropagation()}>
-            <div className="px-4 py-3.5 border-b border-white/[0.06] flex justify-between items-center shrink-0">
-              <span className="text-[14px] font-bold">{formatCount(currentVideo?.comments_count || 0)} comments</span>
-              <button className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white border-none cursor-pointer hover:bg-white/20 transition-colors" onClick={() => setActiveModal(null)}><X size={18} /></button>
+        <div className="modal-backdrop" style={{ alignItems: 'flex-end', padding: 0 }} onClick={() => setActiveModal(null)}>
+          <div className="modal-bottom-sheet max-w-[500px] mx-auto flex flex-col" style={{ maxHeight: '70vh' }} onClick={e => e.stopPropagation()}>
+            {/* Header */}
+            <div className="flex justify-between items-center shrink-0" style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-color)' }}>
+              <span className="text-mintza-text text-[14px] font-bold">{formatCount(currentVideo?.comments_count || 0)} comments</span>
+              <button className="icon-btn" style={{ width: 32, height: 32 }} onClick={() => setActiveModal(null)}>
+                <X size={18} />
+              </button>
             </div>
-            <div className="flex-1 overflow-y-auto px-4 py-3" style={{ scrollbarWidth: 'none' }}>
+            {/* List */}
+            <div className="flex-1 overflow-y-auto no-scrollbar" style={{ padding: '12px 16px' }}>
               {comments.length > 0 ? comments.map(c => (
                 <div key={c.id} className="flex gap-2.5 mb-4">
-                  <div className="w-8 h-8 rounded-full bg-neutral-700 flex items-center justify-center text-[11px] font-semibold shrink-0 overflow-hidden">
+                  <div className="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 overflow-hidden" style={{ background: 'var(--bg-tertiary)' }}>
                     {c.avatar && !c.avatar.includes("placeholder") ? (
                       <img src={c.avatar} alt="" className="w-full h-full rounded-full object-cover" />
                     ) : c.username?.[0]?.toUpperCase()}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-baseline gap-2 mb-0.5">
-                      <span className="text-[11px] font-semibold text-neutral-400">@{c.username}</span>
-                      <span className="text-[10px] text-neutral-600">{timeAgo(c.created_at)}</span>
+                      <span className="text-mintza-muted text-[11px] font-semibold">@{c.username}</span>
+                      <span className="text-mintza-dim text-[10px]">{timeAgo(c.created_at)}</span>
                     </div>
-                    <p className="text-[13px] leading-snug text-neutral-200 break-words">{c.text}</p>
+                    <p className="text-mintza-text text-[13px] leading-snug break-words">{c.text}</p>
                     <div className="flex gap-4 mt-1.5">
-                      <button className="flex items-center gap-1 bg-transparent border-none text-neutral-500 text-[10px] cursor-pointer hover:text-neutral-300 transition-colors p-0">
+                      <button className="flex items-center gap-1 text-mintza-dim text-[10px] cursor-pointer hover:text-mintza-text transition-colors p-0 bg-transparent border-none">
                         <Heart size={11} /><span>{c.likes > 0 ? formatCount(c.likes) : ''}</span>
                       </button>
-                      <button className="bg-transparent border-none text-neutral-500 text-[10px] cursor-pointer hover:text-neutral-300 transition-colors p-0">Reply</button>
+                      <button className="text-mintza-dim text-[10px] cursor-pointer hover:text-mintza-text transition-colors p-0 bg-transparent border-none">Reply</button>
                     </div>
                   </div>
                 </div>
               )) : (
-                <div className="flex flex-col items-center justify-center h-40 text-neutral-500 text-sm gap-2">
+                <div className="flex flex-col items-center justify-center h-40 text-mintza-muted text-sm gap-2">
                   <MessageCircle size={30} className="opacity-20" />
                   <p>No comments yet.</p>
                   <p className="text-[11px] opacity-50">Be the first to share your thoughts!</p>
                 </div>
               )}
             </div>
-            <div className="px-3 py-2.5 border-t border-white/[0.06] flex gap-2 items-center bg-[#1a1a1a] shrink-0">
-              <Smile size={18} className="text-neutral-500 shrink-0" />
+            {/* Input */}
+            <div className="flex gap-2 items-center shrink-0" style={{ padding: '10px 12px', borderTop: '1px solid var(--border-color)', background: 'var(--bg-secondary)' }}>
+              <Smile size={18} className="text-mintza-muted shrink-0" />
               <input
                 value={commentText}
                 onChange={e => setCommentText(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && postComment()}
                 placeholder="Add comment..."
-                className="flex-1 bg-white/[0.07] border-none rounded-full px-4 py-2.5 text-[13px] text-white outline-none placeholder-neutral-600 focus:bg-white/[0.1] transition-colors"
+                className="flex-1 bg-mintza-secondary/10 border-none rounded-[var(--radius-full)] px-4 py-2.5 text-[13px] text-mintza-text outline-none placeholder-mintza-muted transition-colors"
               />
               <button
-                className={`w-8 h-8 rounded-full flex items-center justify-center border-none cursor-pointer shrink-0 transition-all ${commentText.trim() ? 'bg-[#FE2C55] text-white scale-105' : 'bg-white/10 text-neutral-600'}`}
+                className="w-8 h-8 rounded-full flex items-center justify-center border-none cursor-pointer shrink-0 transition-all"
+                style={commentText.trim() ? { background: 'var(--accent-color)', color: '#fff', transform: 'scale(1.05)' } : { background: 'var(--bg-tertiary)', color: 'var(--text-dim)' }}
                 onClick={postComment}
               >
                 <Send size={15} />
@@ -555,44 +554,37 @@ export default function ShortsPage() {
         </div>
       )}
 
-      {/* Share Modal */}
+      {/* === SHARE MODAL === */}
       {activeModal === 'share' && (
-        <div className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center" style={{ animation: 'fadeIn 0.2s ease' }} onClick={() => setActiveModal(null)}>
-          <div className="w-[90%] max-w-[380px] bg-[#1e1e1e] rounded-2xl p-5" style={{ animation: 'modalPop 0.25s cubic-bezier(0.16,1,0.3,1)' }} onClick={e => e.stopPropagation()}>
+        <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
+          <div className="modal-content w-[90%] max-w-[380px] p-5" onClick={e => e.stopPropagation()}>
             <div className="flex justify-between items-center mb-1">
-              <h3 className="text-[15px] font-bold text-white">Share to</h3>
-              <button className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white border-none cursor-pointer hover:bg-white/20 transition-colors" onClick={() => setActiveModal(null)}><X size={18} /></button>
+              <h3 className="text-mintza-text text-[15px] font-bold">Share to</h3>
+              <button className="icon-btn" style={{ width: 32, height: 32 }} onClick={() => setActiveModal(null)}>
+                <X size={18} />
+              </button>
             </div>
             <div className="grid grid-cols-3 gap-4 mt-5">
               {[
-                { name: 'Copy Link', icon: '🔗', bg: '#555' },
+                { name: 'Copy Link', icon: '🔗', bg: 'var(--text-muted)' },
                 { name: 'WhatsApp', icon: '💬', bg: '#25D366' },
                 { name: 'Instagram', icon: '📷', bg: '#E1306C' },
                 { name: 'Facebook', icon: '📘', bg: '#1877F2' },
                 { name: 'Twitter', icon: '🐦', bg: '#1DA1F2' },
                 { name: 'Messenger', icon: '✈️', bg: '#0084FF' },
               ].map((app, i) => (
-                <button key={i} className="flex flex-col items-center gap-2 bg-transparent border-none text-white cursor-pointer p-1 hover:scale-105 active:scale-95 transition-transform" onClick={() => {
+                <button key={i} className="flex flex-col items-center gap-2 bg-transparent border-none text-mintza-text cursor-pointer p-1 hover:scale-105 active:scale-95 transition-transform" onClick={() => {
                   if (app.name === 'Copy Link') navigator.clipboard?.writeText(window.location.href);
                   setActiveModal(null);
                 }}>
-                  <div className="w-12 h-12 rounded-full flex items-center justify-center text-xl" style={{ background: app.bg + '22' }}>{app.icon}</div>
-                  <span className="text-[10px] text-neutral-400">{app.name}</span>
+                  <div className="w-12 h-12 rounded-full flex items-center justify-center text-xl" style={{ background: `color-mix(in srgb, ${app.bg} 15%, transparent)` }}>{app.icon}</div>
+                  <span className="text-[10px] text-mintza-muted">{app.name}</span>
                 </button>
               ))}
             </div>
           </div>
         </div>
       )}
-
-      {/* Minimal animations only - can't do these in Tailwind */}
-      <style>{`
-        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
-        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-        @keyframes modalPop { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
-        @keyframes likePop { 0% { transform: scale(1); } 50% { transform: scale(1.3); } 100% { transform: scale(1); } }
-        .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-      `}</style>
     </div>
   );
 }
