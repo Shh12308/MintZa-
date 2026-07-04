@@ -3,15 +3,13 @@ import { useNavigate, Link } from "react-router-dom";
 import axios from "axios";
 import { 
   Heart, MessageCircle, Share2, Music, X, Send, 
-  Smile, UserPlus, Play, Pause, Volume2, VolumeX, 
-  MoreVertical, ChevronLeft, Loader2, Video,
+  Smile, UserPlus, Volume2, VolumeX, 
+  Loader2, Video,
   Home, Radio, MessageSquare, Upload, User
 } from "lucide-react";
 
-// --- CONFIGURATION ---
 const API_BASE = process.env.REACT_APP_API_URL || "https://quick-production-b60d.up.railway.app";
 
-// --- AUTH HELPER ---
 const getAuthHeaders = () => {
   const token = localStorage.getItem("mintza_token");
   return {
@@ -20,18 +18,15 @@ const getAuthHeaders = () => {
   };
 };
 
-// --- MOCK VIDEOS ---
 const MOCK_VIDEOS = [
   {
     id: "mock_1",
     video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
     avatar: "https://i.pravatar.cc/150?img=1",
-    profile_url: "https://i.pravatar.cc/150?img=1",
     user_id: "user_sarah",
     username: "sarah.creates",
     handle: "sarah.creates",
     caption: "This sunset was absolutely unreal 🌅 Caught it just in time before the clouds rolled in",
-    description: "This sunset was absolutely unreal 🌅 Caught it just in time before the clouds rolled in",
     likes: 48200,
     is_liked: false,
     comments_count: 342,
@@ -42,12 +37,10 @@ const MOCK_VIDEOS = [
     id: "mock_2",
     video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
     avatar: "https://i.pravatar.cc/150?img=3",
-    profile_url: "https://i.pravatar.cc/150?img=3",
     user_id: "user_marcus",
     username: "marcus.cooks",
     handle: "marcus.cooks",
     caption: "60 second ramen that tastes like it took 3 hours 🍜 Recipe in bio!",
-    description: "60 second ramen that tastes like it took 3 hours 🍜 Recipe in bio!",
     likes: 127400,
     is_liked: true,
     comments_count: 1289,
@@ -58,12 +51,10 @@ const MOCK_VIDEOS = [
     id: "mock_3",
     video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
     avatar: "https://i.pravatar.cc/150?img=5",
-    profile_url: "https://i.pravatar.cc/150?img=5",
     user_id: "user_luna",
     username: "luna.dances",
     handle: "luna.dances",
     caption: "Learned this combo in 2 days 💃🔥 Who wants a tutorial?",
-    description: "Learned this combo in 2 days 💃🔥 Who wants a tutorial?",
     likes: 89300,
     is_liked: false,
     comments_count: 567,
@@ -74,12 +65,10 @@ const MOCK_VIDEOS = [
     id: "mock_4",
     video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4",
     avatar: "https://i.pravatar.cc/150?img=8",
-    profile_url: "https://i.pravatar.cc/150?img=8",
     user_id: "user_alex",
     username: "alex.explores",
     handle: "alex.explores",
     caption: "Found this hidden spot after 4 hours of hiking 🏔️ Worth every step",
-    description: "Found this hidden spot after 4 hours of hiking 🏔️ Worth every step",
     likes: 234100,
     is_liked: false,
     comments_count: 2103,
@@ -90,12 +79,10 @@ const MOCK_VIDEOS = [
     id: "mock_5",
     video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4",
     avatar: "https://i.pravatar.cc/150?img=11",
-    profile_url: "https://i.pravatar.cc/150?img=11",
     user_id: "user_mia",
     username: "mia.art",
     handle: "mia.art",
     caption: "Painting with coffee instead of watercolors ☕🎨 The smell is amazing",
-    description: "Painting with coffee instead of watercolors ☕🎨 The smell is amazing",
     likes: 67800,
     is_liked: true,
     comments_count: 412,
@@ -106,12 +93,10 @@ const MOCK_VIDEOS = [
     id: "mock_6",
     video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
     avatar: "https://i.pravatar.cc/150?img=12",
-    profile_url: "https://i.pravatar.cc/150?img=12",
     user_id: "user_jake",
     username: "jake.tech",
     handle: "jake.tech",
     caption: "This AI tool just changed how I edit videos forever 🤯 Link in bio",
-    description: "This AI tool just changed how I edit videos forever 🤯 Link in bio",
     likes: 156000,
     is_liked: false,
     comments_count: 934,
@@ -122,12 +107,10 @@ const MOCK_VIDEOS = [
     id: "mock_7",
     video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/SubaruOutbackOnStreetAndDirt.mp4",
     avatar: "https://i.pravatar.cc/150?img=15",
-    profile_url: "https://i.pravatar.cc/150?img=15",
     user_id: "user_ava",
     username: "ava.fits",
     handle: "ava.fits",
     caption: "POV: you finally found the perfect gym routine 💪 30 day challenge results",
-    description: "POV: you finally found the perfect gym routine 💪 30 day challenge results",
     likes: 312000,
     is_liked: false,
     comments_count: 3456,
@@ -138,12 +121,10 @@ const MOCK_VIDEOS = [
     id: "mock_8",
     video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4",
     avatar: "https://i.pravatar.cc/150?img=18",
-    profile_url: "https://i.pravatar.cc/150?img=18",
     user_id: "user_nox",
     username: "nox.films",
     handle: "nox.films",
     caption: "Shot this on iPhone 16 Pro with zero editing apps 📱 Cinematic much?",
-    description: "Shot this on iPhone 16 Pro with zero editing apps 📱 Cinematic much?",
     likes: 445000,
     is_liked: false,
     comments_count: 5678,
@@ -154,12 +135,10 @@ const MOCK_VIDEOS = [
     id: "mock_9",
     video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/VolkswagenGTIReview.mp4",
     avatar: "https://i.pravatar.cc/150?img=20",
-    profile_url: "https://i.pravatar.cc/150?img=20",
     user_id: "user_zoe",
     username: "zoe.comedy",
     handle: "zoe.comedy",
-    caption: "When your mom discovers emojis 😂😭 She thinks 💀 means \"I'm dead inside\"",
-    description: "When your mom discovers emojis 😂😭 She thinks 💀 means \"I'm dead inside\"",
+    caption: "When your mom discovers emojis 😂😭 She thinks 💀 means I'm dead inside",
     likes: 891000,
     is_liked: true,
     comments_count: 12340,
@@ -170,12 +149,10 @@ const MOCK_VIDEOS = [
     id: "mock_10",
     video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WhatCarCanYouGetForAGrand.mp4",
     avatar: "https://i.pravatar.cc/150?img=22",
-    profile_url: "https://i.pravatar.cc/150?img=22",
     user_id: "user_kai",
     username: "kai.skates",
     handle: "kai.skates",
     caption: "Landed my first 900 after 8 months of trying 🛹🤙 Never giving up",
-    description: "Landed my first 900 after 8 months of trying 🛹🤙 Never giving up",
     likes: 567000,
     is_liked: false,
     comments_count: 7890,
@@ -195,27 +172,37 @@ const MOCK_COMMENTS = [
   { id: "mc_8", username: "aria.designs", text: "The editing on this is next level 🎬", likes: 78, created_at: "2025-01-15T20:15:00Z" },
 ];
 
-// ============================================
-// --- MAIN COMPONENT ---
-// ============================================
+const formatCount = (num) => {
+  if (!num) return '0';
+  if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+  if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+  return num.toString();
+};
+
+const timeAgo = (dateStr) => {
+  if (!dateStr) return '';
+  const diff = (Date.now() - new Date(dateStr).getTime()) / 1000;
+  if (diff < 60) return 'now';
+  if (diff < 3600) return `${Math.floor(diff / 60)}m`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
+  if (diff < 604800) return `${Math.floor(diff / 86400)}d`;
+  return `${Math.floor(diff / 604800)}w`;
+};
 
 export default function ShortsPage() {
   const navigate = useNavigate();
-  
-  // --- STATE ---
   const [videos, setVideos] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [isMuted, setIsMuted] = useState(true); 
+  const [isMuted, setIsMuted] = useState(true);
   const [activeModal, setActiveModal] = useState(null);
   const [comments, setComments] = useState([]);
   const [commentText, setCommentText] = useState("");
   const [translateY, setTranslateY] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
-  const [swipeDirection, setSwipeDirection] = useState(null);
   const [progress, setProgress] = useState(0);
+  const [pausedIndex, setPausedIndex] = useState(null);
 
-  // --- REFS ---
   const videoRefs = useRef([]);
   const containerRef = useRef(null);
   const touchStartRef = useRef(null);
@@ -224,28 +211,22 @@ export default function ShortsPage() {
   const wheelTimerRef = useRef(null);
   const isMountedRef = useRef(true);
 
-  // --- DATA FETCHING ---
   const fetchVideos = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await axios.get(`${API_BASE}/api/videos/recommended`, { 
+      const res = await axios.get(`${API_BASE}/api/videos/recommended`, {
         headers: getAuthHeaders(),
         timeout: 8000,
       });
-      
       if (res.data && (res.data.videos || res.data)) {
         const fetched = res.data.videos || res.data;
-        // Only use API data if it actually has playable videos
         if (Array.isArray(fetched) && fetched.length > 0 && fetched[0].video_url) {
           setVideos(fetched);
           return;
         }
       }
-      // Fallback to mock if API returns empty or malformed data
       setVideos(MOCK_VIDEOS);
     } catch (err) {
-      console.log("API unavailable, loading mock videos:", err.message);
-      // Simulate a small loading delay for the mock data
       await new Promise(r => setTimeout(r, 600));
       setVideos(MOCK_VIDEOS);
     } finally {
@@ -259,49 +240,64 @@ export default function ShortsPage() {
     return () => { isMountedRef.current = false; };
   }, [fetchVideos]);
 
-  // --- NAVIGATE TO PROFILE ---
   const goToProfile = useCallback((userId) => {
     if (userId && !userId.startsWith("mock_")) navigate(`/viewprofile/${userId}`);
   }, [navigate]);
 
-  // --- VIDEO PLAYBACK LOGIC ---
+  // === ROBUST VIDEO PLAYBACK ===
   const playVideoAtIndex = useCallback((index) => {
     videoRefs.current.forEach((video, i) => {
-      if (video) {
-        if (i === index) {
-          video.currentTime = 0;
-          const playPromise = video.play();
-          if (playPromise !== undefined) {
-            playPromise.catch(error => console.log("Autoplay prevented:", error));
-          }
-        } else {
-          video.pause();
-          video.currentTime = 0;
-        }
+      if (!video) return;
+      if (i === index) {
+        video.muted = isMuted;
+        video.currentTime = 0;
+        video.play().catch(() => {});
+        setPausedIndex(null);
+      } else {
+        video.pause();
+        video.currentTime = 0;
       }
     });
-  }, []);
+  }, [isMuted]);
 
+  // Play when index changes or videos load
   useEffect(() => {
     if (videos.length > 0 && !loading) {
-      playVideoAtIndex(currentIndex);
+      // Small delay to ensure video element is mounted and has src
+      const timer = setTimeout(() => playVideoAtIndex(currentIndex), 100);
+      return () => clearTimeout(timer);
     }
   }, [currentIndex, videos, loading, playVideoAtIndex]);
 
-  // --- MUTE HANDLER ---
+  // Handle video ready to play
+  const handleVideoReady = useCallback((idx) => {
+    if (idx === currentIndex && isMountedRef.current) {
+      const v = videoRefs.current[idx];
+      if (v && v.paused) {
+        v.muted = isMuted;
+        v.play().catch(() => {});
+      }
+    }
+  }, [currentIndex, isMuted]);
+
+  // Sync mute state to current video
   useEffect(() => {
-    const currentVideo = videoRefs.current[currentIndex];
-    if (currentVideo) {
-      currentVideo.muted = isMuted;
+    const v = videoRefs.current[currentIndex];
+    if (v) {
+      v.muted = isMuted;
+      // If unmuting, try to play (might be blocked)
+      if (!isMuted && v.paused) {
+        v.play().catch(() => {});
+      }
     }
   }, [isMuted, currentIndex]);
 
-  // --- PROGRESS BAR ---
+  // Progress bar
   useEffect(() => {
     let raf;
     const update = () => {
       const v = videoRefs.current[currentIndex];
-      if (v && v.duration && !v.paused) {
+      if (v && v.duration && isFinite(v.duration) && !v.paused) {
         setProgress((v.currentTime / v.duration) * 100);
       }
       raf = requestAnimationFrame(update);
@@ -310,27 +306,21 @@ export default function ShortsPage() {
     return () => cancelAnimationFrame(raf);
   }, [currentIndex]);
 
-  // --- SWIPE LOGIC ---
+  // === SWIPE ===
   const handleTouchStart = useCallback((e) => {
     if (activeModal || isAnimating) return;
-    const touch = e.touches[0];
-    touchStartRef.current = { y: touch.clientY, time: Date.now() };
-    touchCurrentRef.current = { y: touch.clientY };
-    setSwipeDirection(null);
+    touchStartRef.current = { y: e.touches[0].clientY, time: Date.now() };
+    touchCurrentRef.current = { y: e.touches[0].clientY };
   }, [activeModal, isAnimating]);
 
   const handleTouchMove = useCallback((e) => {
     if (!touchStartRef.current || activeModal || isAnimating) return;
-    const touch = e.touches[0];
-    const diff = touch.clientY - touchStartRef.current.y;
-    touchCurrentRef.current = { y: touch.clientY };
-    if (Math.abs(diff) > 10) setSwipeDirection(diff > 0 ? 'down' : 'up');
-    
-    let adjustedDiff = diff;
-    if (currentIndex === 0 && diff > 0) adjustedDiff = diff * 0.3;
-    else if (currentIndex === videos.length - 1 && diff < 0) adjustedDiff = diff * 0.3;
-    
-    setTranslateY(adjustedDiff);
+    const diff = e.touches[0].clientY - touchStartRef.current.y;
+    touchCurrentRef.current = { y: e.touches[0].clientY };
+    let adj = diff;
+    if (currentIndex === 0 && diff > 0) adj = diff * 0.3;
+    else if (currentIndex === videos.length - 1 && diff < 0) adj = diff * 0.3;
+    setTranslateY(adj);
   }, [currentIndex, videos.length, activeModal, isAnimating]);
 
   const handleTouchEnd = useCallback(() => {
@@ -338,29 +328,23 @@ export default function ShortsPage() {
     const diff = (touchCurrentRef.current?.y || touchStartRef.current.y) - touchStartRef.current.y;
     const timeDiff = Date.now() - touchStartRef.current.time;
     const velocity = Math.abs(diff) / timeDiff;
-    const shouldSwipe = Math.abs(diff) > window.innerHeight * 0.2 || velocity > 0.5;
-    
-    if (shouldSwipe) {
+    if (Math.abs(diff) > window.innerHeight * 0.2 || velocity > 0.5) {
       if (diff < 0 && currentIndex < videos.length - 1) animateToSlide(currentIndex + 1);
       else if (diff > 0 && currentIndex > 0) animateToSlide(currentIndex - 1);
       else snapBack();
-    } else {
-      snapBack();
-    }
+    } else snapBack();
     touchStartRef.current = null;
     touchCurrentRef.current = null;
   }, [currentIndex, videos.length, activeModal, isAnimating]);
 
   const animateToSlide = useCallback((newIndex) => {
     setIsAnimating(true);
-    const direction = newIndex > currentIndex ? -1 : 1;
-    setTranslateY(direction * window.innerHeight);
+    setTranslateY((newIndex > currentIndex ? -1 : 1) * window.innerHeight);
     setTimeout(() => {
       if (isMountedRef.current) {
         setCurrentIndex(newIndex);
         setTranslateY(0);
         setIsAnimating(false);
-        setSwipeDirection(null);
         setProgress(0);
       }
     }, 250);
@@ -369,10 +353,10 @@ export default function ShortsPage() {
   const snapBack = useCallback(() => {
     setIsAnimating(true);
     setTranslateY(0);
-    setTimeout(() => { if (isMountedRef.current) { setIsAnimating(false); setSwipeDirection(null); } }, 250);
+    setTimeout(() => { if (isMountedRef.current) setIsAnimating(false); }, 250);
   }, []);
 
-  // --- MOUSE WHEEL NAVIGATION ---
+  // === WHEEL ===
   const handleWheel = useCallback((e) => {
     if (activeModal || isAnimating) return;
     e.preventDefault();
@@ -393,7 +377,7 @@ export default function ShortsPage() {
     return () => { el.removeEventListener('wheel', handleWheel); if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current); };
   }, [handleWheel]);
 
-  // --- TAP TO PAUSE/PLAY ---
+  // === TAP ===
   const handleVideoTap = useCallback((e, video) => {
     e.preventDefault();
     const now = Date.now();
@@ -404,108 +388,77 @@ export default function ShortsPage() {
       lastTapRef.current = now;
       const v = videoRefs.current[currentIndex];
       if (!v) return;
-      if (v.paused) v.play();
-      else v.pause();
+      if (v.paused) {
+        v.play().catch(() => {});
+        setPausedIndex(null);
+      } else {
+        v.pause();
+        setPausedIndex(currentIndex);
+      }
     }
   }, [currentIndex]);
 
   const handleLike = async (e, video) => {
     e?.stopPropagation();
-    const isLiked = video.is_liked; 
-    setVideos(prev => prev.map(v => 
-      v.id === video.id 
-        ? { ...v, likes: (v.likes || 0) + (isLiked ? -1 : 1), is_liked: !isLiked } 
+    const wasLiked = video.is_liked;
+    setVideos(prev => prev.map(v =>
+      v.id === video.id
+        ? { ...v, likes: (v.likes || 0) + (wasLiked ? -1 : 1), is_liked: !wasLiked }
         : v
     ));
-
-    // Only call API for real videos
     if (!video.id.startsWith("mock_")) {
-      try { 
-        await axios.post(`${API_BASE}/api/videos/${video.id}/like`, {}, { headers: getAuthHeaders() }); 
-      } catch (err) { console.error("Like error:", err); }
+      try { await axios.post(`${API_BASE}/api/videos/${video.id}/like`, {}, { headers: getAuthHeaders() }); }
+      catch (err) { console.error("Like error:", err); }
     }
   };
 
-  // --- FETCH COMMENTS ---
+  // === COMMENTS ===
   const fetchComments = async () => {
     if (!currentVideo) return;
-
-    // Use mock comments for mock videos
     if (currentVideo.id.startsWith("mock_")) {
-      await new Promise(r => setTimeout(r, 300));
+      await new Promise(r => setTimeout(r, 200));
       setComments(MOCK_COMMENTS);
       return;
     }
-
     try {
-      const res = await axios.get(`${API_BASE}/api/videos/${currentVideo.id}/comments`, {
-        headers: getAuthHeaders(),
-        timeout: 5000,
-      });
-      if (res.data && res.data.comments) {
-        setComments(res.data.comments);
-      } else {
-        setComments([]);
-      }
-    } catch (err) {
-      console.error("Failed to fetch comments:", err);
-      setComments(MOCK_COMMENTS);
-    }
+      const res = await axios.get(`${API_BASE}/api/videos/${currentVideo.id}/comments`, { headers: getAuthHeaders(), timeout: 5000 });
+      setComments(res.data?.comments || []);
+    } catch { setComments(MOCK_COMMENTS); }
   };
 
-  useEffect(() => {
-    if (activeModal === 'comments') {
-      fetchComments();
-    }
-  }, [activeModal]);
+  useEffect(() => { if (activeModal === 'comments') fetchComments(); }, [activeModal]);
 
   const postComment = async () => {
     if (!commentText.trim() || !currentVideo) return;
-    const newComment = {
-      id: `cmt_${Date.now()}`,
-      video_id: currentVideo.id,
-      user_id: "current_user",
-      username: "You",
-      avatar: "https://via.placeholder.com/50",
-      text: commentText,
-      likes: 0,
-      created_at: new Date().toISOString()
-    };
+    const newComment = { id: `cmt_${Date.now()}`, username: "You", text: commentText, likes: 0, created_at: new Date().toISOString() };
     setComments(prev => [newComment, ...prev]);
     setCommentText("");
-
     if (!currentVideo.id.startsWith("mock_")) {
-      try {
-        await axios.post(`${API_BASE}/api/videos/${currentVideo.id}/comments`, { text: commentText }, { headers: getAuthHeaders() });
-      } catch (err) { console.error("Post comment error:", err); }
+      try { await axios.post(`${API_BASE}/api/videos/${currentVideo.id}/comments`, { text: commentText }, { headers: getAuthHeaders() }); }
+      catch (err) { console.error("Comment error:", err); }
     }
   };
 
-  // --- RENDER HELPERS ---
   const currentVideo = videos[currentIndex];
 
+  // === LOADING ===
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen bg-black text-white">
         <div className="flex flex-col items-center gap-4">
-          <div className="relative">
-            <Loader2 className="animate-spin w-10 h-10 text-pink-500" />
-            <div className="absolute inset-0 animate-ping opacity-20">
-              <Loader2 className="w-10 h-10 text-pink-500" />
-            </div>
-          </div>
+          <Loader2 className="animate-spin w-10 h-10 text-pink-500" />
           <p className="text-gray-400 text-sm">Loading feed...</p>
         </div>
       </div>
     );
   }
 
-  if (!loading && videos.length === 0) {
+  if (videos.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-screen bg-black text-white px-8 text-center">
         <Video size={48} className="text-gray-600 mb-4" />
         <h2 className="text-xl font-bold mb-2">No Videos Found</h2>
-        <p className="text-gray-400">It looks like there are no videos available right now.</p>
+        <p className="text-gray-400">No videos available right now.</p>
         <button onClick={() => navigate('/upload')} className="mt-6 px-6 py-2 bg-pink-600 rounded-full font-semibold hover:bg-pink-700 transition">
           Upload First Video
         </button>
@@ -514,89 +467,120 @@ export default function ShortsPage() {
   }
 
   return (
-    <div className="shorts-container">
-      <div ref={containerRef} className="shorts-viewport" onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}>
-        <div className="shorts-track" style={{ 
-            transform: `translateY(calc(-${currentIndex * 100}dvh + ${translateY}px))`, 
-            transition: isAnimating ? 'transform 0.25s cubic-bezier(0.25, 0.1, 0.25, 1)' : 'none' 
-          }}>
-          
+    <div className="fixed inset-0 bg-black overflow-hidden select-none" style={{ fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}>
+      
+      {/* VIEWPORT */}
+      <div ref={containerRef} className="absolute inset-0 overflow-hidden z-[1]"
+        onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}>
+        
+        <div className="h-full" style={{
+          transform: `translateY(calc(-${currentIndex * 100}dvh + ${translateY}px))`,
+          transition: isAnimating ? 'transform 0.25s cubic-bezier(0.25, 0.1, 0.25, 1)' : 'none',
+          willChange: 'transform'
+        }}>
           {videos.map((video, idx) => (
-            <div key={video.id} className="shorts-slide">
+            <div key={video.id} className="relative w-full bg-neutral-900 overflow-hidden" style={{ height: '100dvh' }}>
+              
+              {/* VIDEO - muted attribute is critical for autoplay */}
               <video
-                ref={(el) => (videoRefs.current[idx] = el)}
+                ref={(el) => { videoRefs.current[idx] = el; }}
                 src={video.video_url}
                 loop
                 playsInline
-                preload="metadata" 
-                className="shorts-video"
+                muted
+                preload="auto"
+                className="absolute inset-0 w-full h-full object-cover block"
                 onClick={(e) => handleVideoTap(e, video)}
+                onCanPlay={() => handleVideoReady(idx)}
+                onLoadedData={() => handleVideoReady(idx)}
               />
-              
-              {/* Gradient overlays for better text readability */}
-              <div className="slide-gradient-top" />
-              <div className="slide-gradient-bottom" />
-              
-              {idx === currentIndex && (
-                <div className="progress-container">
-                  <div className="progress-bar" style={{ width: `${progress}%` }} />
+
+              {/* Gradient overlays */}
+              <div className="absolute top-0 left-0 right-0 h-28 pointer-events-none z-[5]"
+                style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.4), transparent)' }} />
+              <div className="absolute bottom-0 left-0 right-0 pointer-events-none z-[5]"
+                style={{ height: 350, background: 'linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.3) 40%, transparent 100%)' }} />
+
+              {/* Pause indicator */}
+              {pausedIndex === idx && (
+                <div className="absolute inset-0 flex items-center justify-center z-[8] pointer-events-none">
+                  <div className="w-16 h-16 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center">
+                    <div className="w-0 h-0 border-t-[12px] border-t-transparent border-l-[20px] border-l-white border-b-[12px] border-b-transparent ml-1" />
+                  </div>
                 </div>
               )}
 
-              <div className="shorts-sidebar">
-                <div className="sidebar-action profile-action">
-                  <div className="profile-avatar-wrapper">
-                    <img
-                      src={video.avatar || video.profile_url || "https://via.placeholder.com/150"}
-                      className="profile-avatar"
-                      alt="User"
-                      onClick={(e) => { e.stopPropagation(); goToProfile(video.user_id); }}
-                    />
+              {/* Progress bar */}
+              {idx === currentIndex && (
+                <div className="absolute left-0 right-0 h-[2px] z-[20]" style={{ bottom: 60, background: 'rgba(255,255,255,0.15)' }}>
+                  <div className="h-full rounded-full bg-[#FE2C55]" style={{ width: `${progress}%`, transition: 'width 0.1s linear' }} />
+                </div>
+              )}
+
+              {/* SIDEBAR */}
+              <div className="absolute right-2.5 flex flex-col items-center gap-5 z-[10]" style={{ bottom: 140 }}>
+                {/* Avatar */}
+                <div className="flex flex-col items-center gap-1 mb-2">
+                  <div className="relative">
+                    <img src={video.avatar || "https://via.placeholder.com/150"}
+                      className="w-11 h-11 rounded-full border-2 border-white object-cover cursor-pointer hover:scale-105 transition-transform"
+                      alt="" onClick={(e) => { e.stopPropagation(); goToProfile(video.user_id); }} />
                     {!video.id.startsWith("mock_") && (
-                      <button className="follow-badge" onClick={(e) => { e.stopPropagation(); goToProfile(video.user_id); }}>
-                        <UserPlus size={12} />
+                      <button className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-5 h-5 bg-[#FE2C55] rounded-full flex items-center justify-center border-2 border-black text-white cursor-pointer hover:scale-110 transition-transform"
+                        onClick={(e) => { e.stopPropagation(); goToProfile(video.user_id); }}>
+                        <UserPlus size={10} />
                       </button>
                     )}
                   </div>
                 </div>
 
-                <button className="sidebar-action" onClick={(e) => handleLike(e, video)}>
-                  <Heart className={`action-icon ${video.is_liked ? 'liked' : ''}`} fill={video.is_liked ? 'currentColor' : 'none'} />
-                  <span className="action-label">{formatCount(video.likes)}</span>
+                {/* Like */}
+                <button className="flex flex-col items-center gap-1 bg-transparent border-none text-white cursor-pointer active:scale-90 transition-transform"
+                  onClick={(e) => handleLike(e, video)}>
+                  <Heart size={30} className={`drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)] transition-transform hover:scale-110 ${video.is_liked ? 'text-[#FE2C55]' : ''}`}
+                    fill={video.is_liked ? 'currentColor' : 'none'} stroke={video.is_liked ? '#FE2C55' : 'white'} strokeWidth={2} />
+                  <span className="text-[11px] font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">{formatCount(video.likes)}</span>
                 </button>
 
-                <button className="sidebar-action" onClick={() => setActiveModal('comments')}>
-                  <MessageCircle className="action-icon" />
-                  <span className="action-label">{formatCount(video.comments_count || 0)}</span>
+                {/* Comment */}
+                <button className="flex flex-col items-center gap-1 bg-transparent border-none text-white cursor-pointer active:scale-90 transition-transform"
+                  onClick={() => setActiveModal('comments')}>
+                  <MessageCircle size={30} className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)] hover:scale-110 transition-transform" />
+                  <span className="text-[11px] font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">{formatCount(video.comments_count || 0)}</span>
                 </button>
 
-                <button className="sidebar-action" onClick={() => setActiveModal('share')}>
-                  <Share2 className="action-icon" />
-                  <span className="action-label">Share</span>
+                {/* Share */}
+                <button className="flex flex-col items-center gap-1 bg-transparent border-none text-white cursor-pointer active:scale-90 transition-transform"
+                  onClick={() => setActiveModal('share')}>
+                  <Share2 size={30} className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)] hover:scale-110 transition-transform" />
+                  <span className="text-[11px] font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">Share</span>
                 </button>
               </div>
 
-              <div className="shorts-info">
-                <h3 className="info-username" onClick={() => goToProfile(video.user_id)}>
+              {/* INFO */}
+              <div className="absolute left-3 right-16 z-[10]" style={{ bottom: 80 }}>
+                <h3 className="text-[15px] font-bold mb-1.5 cursor-pointer hover:underline underline-offset-2 drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)]"
+                  onClick={() => goToProfile(video.user_id)}>
                   @{video.username || video.handle}
                 </h3>
-                <p className="info-description">{video.caption || video.description}</p>
-                <div className="info-sound">
-                  <Music size={14} />
-                  <span className="text-ellipsis">{video.sound_name || 'Original Sound'}</span>
+                <p className="text-[13px] leading-snug mb-2.5 line-clamp-2 drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)]">{video.caption || video.description}</p>
+                <div className="flex items-center gap-2 text-[12px] drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)]">
+                  <Music size={13} />
+                  <span className="truncate max-w-[200px]">{video.sound_name || 'Original Sound'}</span>
                 </div>
               </div>
 
-              {/* Mock badge indicator */}
+              {/* Mock badge */}
               {video.id.startsWith("mock_") && (
-                <div className="mock-badge">
-                  <Video size={10} />
-                  <span>Preview</span>
+                <div className="absolute top-16 left-3 flex items-center gap-1.5 bg-white/10 backdrop-blur-md px-2.5 py-1 rounded-full text-[10px] text-white/60 z-[20] border border-white/[0.08]">
+                  <Video size={10} /><span>Preview</span>
                 </div>
               )}
 
-              <button className="mute-toggle" onClick={(e) => { e.stopPropagation(); setIsMuted(!isMuted); }}>
-                {isMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+              {/* Mute toggle */}
+              <button className="absolute top-16 right-5 w-9 h-9 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white border border-white/10 cursor-pointer z-[20] hover:bg-black/60 active:scale-90 transition-all"
+                onClick={(e) => { e.stopPropagation(); setIsMuted(!isMuted); }}>
+                {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
               </button>
             </div>
           ))}
@@ -604,130 +588,125 @@ export default function ShortsPage() {
       </div>
 
       {/* Slide counter */}
-      {videos.length > 0 && (
-        <div className="slide-counter">
-          <span className="slide-counter-current">{currentIndex + 1}</span>
-          <span className="slide-counter-sep">/</span>
-          <span className="slide-counter-total">{videos.length}</span>
-        </div>
-      )}
+      <div className="absolute top-16 left-1/2 -translate-x-1/2 z-[20] text-[11px] bg-black/40 backdrop-blur-md px-3 py-1 rounded-full border border-white/[0.08]" style={{ fontVariantNumeric: 'tabular-nums' }}>
+        <span className="text-white/90 font-bold">{currentIndex + 1}</span>
+        <span className="text-white/30 mx-0.5">/</span>
+        <span className="text-white/50">{videos.length}</span>
+      </div>
 
-      <nav className="bottom-nav">
-        <Link to="/" className="nav-item">
-          <Home size={24} />
-          <span>Home</span>
+      {/* BOTTOM NAV */}
+      <nav className="absolute bottom-0 left-0 right-0 h-[60px] flex justify-around items-center z-50"
+        style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.95) 60%, transparent)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <Link to="/" className="flex flex-col items-center justify-center text-white/50 text-[10px] gap-[3px] w-[50px] hover:text-white transition-colors no-underline">
+          <Home size={22} /><span>Home</span>
         </Link>
-        <Link to="/lives" className="nav-item">
-          <Radio size={24} />
-          <span>Live</span>
+        <Link to="/lives" className="flex flex-col items-center justify-center text-white/50 text-[10px] gap-[3px] w-[50px] hover:text-white transition-colors no-underline">
+          <Radio size={22} /><span>Live</span>
         </Link>
-        
-        <div className="nav-item-wrapper-upload">
-          <Link to="/uploads" className="nav-upload-btn">
-            <div className="nav-upload-icon">
-              <Upload size={24} />
-            </div>
+        <div className="relative -bottom-[18px]">
+          <Link to="/uploads" className="w-12 h-12 flex items-center justify-center rounded-[14px] text-white no-underline hover:scale-105 active:scale-95 transition-transform"
+            style={{ background: 'linear-gradient(135deg, #FE2C55 0%, #ff6b81 100%)', boxShadow: '0 4px 16px rgba(254, 44, 85, 0.4)' }}>
+            <Upload size={22} />
           </Link>
         </div>
-
-        <Link to="/messages" className="nav-item">
-          <MessageSquare size={24} />
-          <span>Messages</span>
+        <Link to="/messages" className="flex flex-col items-center justify-center text-white/50 text-[10px] gap-[3px] w-[50px] hover:text-white transition-colors no-underline">
+          <MessageSquare size={22} /><span>Messages</span>
         </Link>
-        <Link to="/profile" className="nav-item">
-          <User size={24} />
-          <span>Profile</span>
+        <Link to="/profile" className="flex flex-col items-center justify-center text-white/50 text-[10px] gap-[3px] w-[50px] hover:text-white transition-colors no-underline">
+          <User size={22} /><span>Profile</span>
         </Link>
       </nav>
 
-      {/* COMMENTS MODAL */}
+      {/* === COMMENTS MODAL === */}
       {activeModal === 'comments' && (
-        <div className="modal-overlay modal-slide-up" onClick={() => setActiveModal(null)}>
-          <div className="comments-modal" onClick={e => e.stopPropagation()}>
-            <div className="comments-header">
-              <span className="comments-title">{formatCount(currentVideo?.comments_count || 0)} comments</span>
-              <button className="close-btn" onClick={() => setActiveModal(null)}><X size={20} /></button>
+        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-transparent" onClick={() => setActiveModal(null)}>
+          <div className="w-full max-w-[500px] max-h-[70vh] bg-[#1a1a1a] rounded-t-2xl flex flex-col"
+            onClick={e => e.stopPropagation()}
+            style={{ animation: 'slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1)' }}>
+            
+            <div className="flex justify-between items-center px-4 py-3.5 border-b border-white/[0.08] shrink-0">
+              <span className="text-[15px] font-bold">{formatCount(currentVideo?.comments_count || 0)} comments</span>
+              <button className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white border-none cursor-pointer hover:bg-white/20 transition-colors"
+                onClick={() => setActiveModal(null)}>
+                <X size={18} />
+              </button>
             </div>
-            <div className="comments-list">
+
+            <div className="flex-1 overflow-y-auto px-4 py-3" style={{ scrollbarWidth: 'none' }}>
               {comments.length > 0 ? comments.map(c => (
-                <div key={c.id} className="comment-item">
-                  <div className="comment-avatar">
-                    {c.avatar && !c.avatar.includes("placeholder") ? (
-                      <img src={c.avatar} alt="" className="w-full h-full rounded-full object-cover" />
-                    ) : (
-                      c.username?.[0]?.toUpperCase()
-                    )}
+                <div key={c.id} className="flex gap-2.5 mb-4">
+                  <div className="w-8 h-8 rounded-full bg-neutral-700 flex items-center justify-center text-[11px] font-semibold shrink-0 overflow-hidden">
+                    {c.avatar && !c.avatar.includes("placeholder")
+                      ? <img src={c.avatar} alt="" className="w-full h-full rounded-full object-cover" />
+                      : c.username?.[0]?.toUpperCase()}
                   </div>
-                  <div className="comment-content">
-                    <div className="comment-meta">
-                      <span className="comment-username">@{c.username}</span>
-                      <span className="comment-time">{timeAgo(c.created_at)}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-baseline gap-2 mb-0.5">
+                      <span className="text-[12px] font-semibold text-neutral-400">@{c.username}</span>
+                      <span className="text-[10px] text-neutral-600">{timeAgo(c.created_at)}</span>
                     </div>
-                    <p>{c.text}</p>
-                    <div className="comment-actions-row">
-                      <button className="comment-like-btn">
-                        <Heart size={12} />
-                        <span>{c.likes > 0 ? formatCount(c.likes) : ''}</span>
+                    <p className="text-[13px] leading-[1.4] text-neutral-200 break-words">{c.text}</p>
+                    <div className="flex gap-4 mt-1.5">
+                      <button className="flex items-center gap-1 bg-transparent border-none text-neutral-500 text-[11px] cursor-pointer hover:text-neutral-300 transition-colors p-0">
+                        <Heart size={11} /><span>{c.likes > 0 ? formatCount(c.likes) : ''}</span>
                       </button>
-                      <button className="comment-reply-btn">Reply</button>
+                      <button className="bg-transparent border-none text-neutral-500 text-[11px] cursor-pointer hover:text-neutral-300 transition-colors p-0">Reply</button>
                     </div>
                   </div>
                 </div>
               )) : (
-                <div className="flex flex-col items-center justify-center h-40 text-gray-500 text-sm gap-2">
+                <div className="flex flex-col items-center justify-center h-40 text-neutral-500 text-sm gap-2">
                   <MessageCircle size={32} className="opacity-30" />
                   <p>No comments yet.</p>
                   <p className="text-xs opacity-60">Be the first to share your thoughts!</p>
                 </div>
               )}
             </div>
-            <div className="comment-input-area">
-              <Smile size={20} className="text-gray-500 flex-shrink-0" />
-              <input 
-                value={commentText} 
-                onChange={e => setCommentText(e.target.value)} 
+
+            <div className="flex gap-2 items-center px-3 py-2.5 border-t border-white/[0.08] bg-[#1a1a1a] shrink-0">
+              <Smile size={18} className="text-neutral-500 shrink-0" />
+              <input value={commentText} onChange={e => setCommentText(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && postComment()}
-                placeholder="Add comment..." 
-                className="comment-input" 
-              />
-              <button 
-                className={`send-btn ${commentText.trim() ? 'active' : ''}`} 
-                onClick={() => postComment()}
-              >
-                <Send size={18} />
+                placeholder="Add comment..."
+                className="flex-1 bg-white/[0.08] border-none rounded-full px-4 py-2.5 text-white text-[13px] outline-none placeholder:text-neutral-600 focus:bg-white/[0.12] transition-colors" />
+              <button className={`w-[34px] h-[34px] rounded-full flex items-center justify-center border-none cursor-pointer shrink-0 transition-all ${commentText.trim() ? 'bg-[#FE2C55] text-white scale-105' : 'bg-white/10 text-neutral-600'}`}
+                onClick={postComment}>
+                <Send size={16} />
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* SHARE MODAL */}
+      {/* === SHARE MODAL === */}
       {activeModal === 'share' && (
-        <div className="modal-overlay modal-fade" onClick={() => setActiveModal(null)}>
-          <div className="share-modal" onClick={e => e.stopPropagation()}>
-            <div className="share-header">
-              <h3 className="share-title">Share to</h3>
-              <button className="close-btn" onClick={() => setActiveModal(null)}><X size={20} /></button>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60" onClick={() => setActiveModal(null)}
+          style={{ animation: 'fadeIn 0.2s ease' }}>
+          <div className="w-[90%] max-w-[380px] bg-[#1e1e1e] rounded-2xl p-5"
+            onClick={e => e.stopPropagation()}
+            style={{ animation: 'modalPop 0.25s cubic-bezier(0.16, 1, 0.3, 1)' }}>
+            <div className="flex justify-between items-center mb-1">
+              <h3 className="text-[16px] font-bold">Share to</h3>
+              <button className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white border-none cursor-pointer hover:bg-white/20 transition-colors"
+                onClick={() => setActiveModal(null)}>
+                <X size={18} />
+              </button>
             </div>
-            <div className="share-grid">
+            <div className="grid grid-cols-3 gap-4 mt-5">
               {[
-                { name: 'Copy Link', icon: '🔗', color: '#555' },
-                { name: 'WhatsApp', icon: '💬', color: '#25D366' },
-                { name: 'Instagram', icon: '📷', color: '#E1306C' },
-                { name: 'Facebook', icon: '📘', color: '#1877F2' },
-                { name: 'Twitter', icon: '🐦', color: '#1DA1F2' },
-                { name: 'Messenger', icon: '✈️', color: '#0084FF' },
+                { name: 'Copy Link', icon: '🔗', bg: '#555' },
+                { name: 'WhatsApp', icon: '💬', bg: '#25D366' },
+                { name: 'Instagram', icon: '📷', bg: '#E1306C' },
+                { name: 'Facebook', icon: '📘', bg: '#1877F2' },
+                { name: 'Twitter', icon: '🐦', bg: '#1DA1F2' },
+                { name: 'Messenger', icon: '✈️', bg: '#0084FF' },
               ].map((app, i) => (
-                <button key={i} className="share-item" onClick={() => {
-                    if (app.name === 'Copy Link') {
-                        navigator.clipboard?.writeText(window.location.href);
-                    }
-                    setActiveModal(null);
-                  }}>
-                  <div className="share-icon" style={{ background: app.color + '22' }}>
-                    <span>{app.icon}</span>
+                <button key={i} className="flex flex-col items-center gap-2 bg-transparent border-none text-white cursor-pointer hover:scale-105 active:scale-95 transition-transform p-1"
+                  onClick={() => { if (app.name === 'Copy Link') navigator.clipboard?.writeText(window.location.href); setActiveModal(null); }}>
+                  <div className="w-12 h-12 rounded-full flex items-center justify-center text-xl" style={{ background: app.bg + '22' }}>
+                    {app.icon}
                   </div>
-                  <span className="share-label">{app.name}</span>
+                  <span className="text-[11px] text-neutral-400">{app.name}</span>
                 </button>
               ))}
             </div>
@@ -735,135 +714,12 @@ export default function ShortsPage() {
         </div>
       )}
 
-      <style>{shortsStyles}</style>
+      {/* Minimal keyframes - only what Tailwind can't do */}
+      <style>{`
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes modalPop { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+      `}</style>
     </div>
   );
 }
-
-// --- HELPERS ---
-const formatCount = (num) => {
-  if (!num) return '0';
-  if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
-  if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
-  return num.toString();
-};
-
-const timeAgo = (dateStr) => {
-  if (!dateStr) return '';
-  const diff = (Date.now() - new Date(dateStr).getTime()) / 1000;
-  if (diff < 60) return 'now';
-  if (diff < 3600) return `${Math.floor(diff / 60)}m`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
-  if (diff < 604800) return `${Math.floor(diff / 86400)}d`;
-  return `${Math.floor(diff / 604800)}w`;
-};
-
-// --- STYLES ---
-const shortsStyles = `
-  .shorts-container { position: fixed; inset: 0; background: #000; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: white; user-select: none; }
-  
-  .shorts-viewport { position: absolute; inset: 0; overflow: hidden; z-index: 1; }
-  .shorts-track { will-change: transform; height: 100%; }
-  .shorts-slide { position: relative; width: 100%; height: 100dvh; background: #111; overflow: hidden; }
-  .shorts-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-  
-  .slide-gradient-top { position: absolute; top: 0; left: 0; right: 0; height: 120px; background: linear-gradient(to bottom, rgba(0,0,0,0.4), transparent); pointer-events: none; z-index: 5; }
-  .slide-gradient-bottom { position: absolute; bottom: 0; left: 0; right: 0; height: 350px; background: linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.3) 40%, transparent 100%); pointer-events: none; z-index: 5; }
-
-  .progress-container { position: absolute; bottom: 60px; left: 0; right: 0; height: 2px; background: rgba(255,255,255,0.15); z-index: 20; }
-  .progress-bar { height: 100%; background: #FE2C55; transition: width 0.1s linear; border-radius: 1px; }
-
-  .shorts-sidebar { position: absolute; right: 10px; bottom: 140px; display: flex; flex-direction: column; align-items: center; gap: 20px; z-index: 10; }
-  .sidebar-action { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; color: white; cursor: pointer; transition: transform 0.15s; }
-  .sidebar-action:active { transform: scale(0.85); }
-  .action-icon { width: 32px; height: 32px; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.6)); transition: transform 0.2s; }
-  .sidebar-action:hover .action-icon { transform: scale(1.1); }
-  .action-icon.liked { color: #FE2C55; stroke: #FE2C55; animation: likePopIn 0.3s ease; }
-  @keyframes likePopIn { 0% { transform: scale(1); } 50% { transform: scale(1.3); } 100% { transform: scale(1); } }
-  .action-label { font-size: 11px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,0.6); letter-spacing: 0.02em; }
-  
-  .profile-action { margin-bottom: 8px; }
-  .profile-avatar-wrapper { position: relative; margin-bottom: 6px; }
-  .profile-avatar { width: 46px; height: 46px; border-radius: 50%; border: 2px solid white; object-fit: cover; cursor: pointer; transition: transform 0.2s; }
-  .profile-avatar:hover { transform: scale(1.05); }
-  .follow-badge { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); width: 20px; height: 20px; background: #FE2C55; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 2px solid #000; color: white; cursor: pointer; transition: transform 0.2s; }
-  .follow-badge:hover { transform: translateX(-50%) scale(1.15); }
-
-  .shorts-info { position: absolute; bottom: 80px; left: 12px; right: 80px; z-index: 10; text-shadow: 0 1px 3px rgba(0,0,0,0.6); }
-  .info-username { font-size: 16px; font-weight: 700; margin-bottom: 6px; cursor: pointer; letter-spacing: 0.01em; }
-  .info-username:hover { text-decoration: underline; text-underline-offset: 2px; }
-  .info-description { font-size: 14px; line-height: 1.4; margin-bottom: 10px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .info-sound { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-  .text-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 200px; }
-
-  .mock-badge { position: absolute; top: 60px; left: 12px; display: flex; align-items: center; gap: 5px; background: rgba(255,255,255,0.1); backdrop-filter: blur(8px); padding: 4px 10px; border-radius: 20px; font-size: 10px; color: rgba(255,255,255,0.6); z-index: 20; border: 1px solid rgba(255,255,255,0.08); }
-
-  .mute-toggle { position: absolute; top: 60px; right: 20px; width: 38px; height: 38px; border-radius: 50%; background: rgba(0,0,0,0.4); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; color: white; border: 1px solid rgba(255,255,255,0.1); cursor: pointer; z-index: 20; transition: background 0.2s, transform 0.15s; }
-  .mute-toggle:hover { background: rgba(0,0,0,0.6); }
-  .mute-toggle:active { transform: scale(0.9); }
-
-  .slide-counter { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); z-index: 20; font-size: 12px; color: rgba(255,255,255,0.5); background: rgba(0,0,0,0.4); backdrop-filter: blur(6px); padding: 4px 12px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.08); font-variant-numeric: tabular-nums; }
-  .slide-counter-current { color: rgba(255,255,255,0.9); font-weight: 700; }
-  .slide-counter-sep { margin: 0 2px; opacity: 0.4; }
-  .slide-counter-total { opacity: 0.5; }
-
-  .bottom-nav { 
-    position: absolute; bottom: 0; left: 0; right: 0; 
-    height: 60px; 
-    background: linear-gradient(to top, rgba(0,0,0,0.95) 60%, transparent); 
-    display: flex; 
-    justify-content: space-around; 
-    align-items: center; 
-    z-index: 50;
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  .nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; color: rgba(255,255,255,0.5); text-decoration: none; font-size: 10px; gap: 3px; width: 50px; transition: color 0.2s; }
-  .nav-item:hover, .nav-item.active { color: white; }
-  
-  .nav-item-wrapper-upload { position: relative; bottom: 18px; }
-  .nav-upload-btn { width: 48px; height: 48px; background: linear-gradient(135deg, #FE2C55 0%, #ff6b81 100%); border-radius: 14px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 16px rgba(254, 44, 85, 0.4); transition: transform 0.2s, box-shadow 0.2s; text-decoration: none; }
-  .nav-upload-btn:hover { transform: scale(1.05); box-shadow: 0 6px 20px rgba(254, 44, 85, 0.5); }
-  .nav-upload-btn:active { transform: scale(0.95); }
-  .nav-upload-icon { color: white; }
-
-  .modal-overlay { position: fixed; inset: 0; z-index: 100; }
-  .modal-fade { background: rgba(0,0,0,0.6); animation: fadeIn 0.2s ease; }
-  .modal-slide-up { background: transparent; display: flex; align-items: flex-end; justify-content: center; }
-  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-
-  .comments-modal { width: 100%; max-width: 500px; max-height: 70vh; background: #1a1a1a; border-radius: 16px 16px 0 0; display: flex; flex-direction: column; animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
-  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
-  .comments-header { padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
-  .comments-title { font-size: 15px; font-weight: 700; }
-  .close-btn { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.1); border: none; color: white; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s; }
-  .close-btn:hover { background: rgba(255,255,255,0.2); }
-  .comments-list { flex: 1; overflow-y: auto; padding: 12px 16px; }
-  .comments-list::-webkit-scrollbar { width: 0; }
-  .comment-item { display: flex; gap: 10px; margin-bottom: 16px; }
-  .comment-avatar { width: 32px; height: 32px; border-radius: 50%; background: #333; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex-shrink: 0; overflow: hidden; }
-  .comment-content { flex: 1; min-width: 0; }
-  .comment-meta { display: flex; align-items: baseline; gap: 8px; margin-bottom: 3px; }
-  .comment-username { font-weight: 600; font-size: 12px; color: #999; }
-  .comment-time { font-size: 11px; color: #555; }
-  .comment-content p { font-size: 13px; line-height: 1.4; color: #ddd; word-break: break-word; }
-  .comment-actions-row { display: flex; gap: 16px; margin-top: 6px; }
-  .comment-like-btn, .comment-reply-btn { display: flex; align-items: center; gap: 4px; background: none; border: none; color: #666; font-size: 11px; cursor: pointer; padding: 0; transition: color 0.2s; }
-  .comment-like-btn:hover, .comment-reply-btn:hover { color: #aaa; }
-  .comment-input-area { padding: 10px 12px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; gap: 8px; align-items: center; background: #1a1a1a; flex-shrink: 0; }
-  .comment-input { flex: 1; background: rgba(255,255,255,0.08); border: none; border-radius: 20px; padding: 10px 16px; color: white; font-size: 13px; outline: none; transition: background 0.2s; }
-  .comment-input::placeholder { color: #555; }
-  .comment-input:focus { background: rgba(255,255,255,0.12); }
-  .send-btn { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,0.1); border: none; color: #555; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; flex-shrink: 0; }
-  .send-btn.active { background: #FE2C55; color: white; transform: scale(1.05); }
-
-  .share-modal { width: 90%; max-width: 380px; background: #1e1e1e; border-radius: 16px; padding: 20px; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); animation: modalPop 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
-  @keyframes modalPop { from { opacity: 0; transform: translate(-50%, -50%) scale(0.9); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
-  .share-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-  .share-title { font-size: 16px; font-weight: 700; }
-  .share-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 20px; }
-  .share-item { display: flex; flex-direction: column; align-items: center; gap: 8px; background: none; border: none; color: white; cursor: pointer; transition: transform 0.15s; padding: 4px; }
-  .share-item:hover { transform: scale(1.08); }
-  .share-item:active { transform: scale(0.95); }
-  .share-icon { width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; transition: transform 0.2s; }
-  .share-label { font-size: 11px; color: #999; }
-`;
