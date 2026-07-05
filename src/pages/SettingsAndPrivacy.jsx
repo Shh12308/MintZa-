@@ -463,8 +463,9 @@ const SettingsAndPrivacy = () => {
     }
     fetchSettings();
 
-    return () => mediaQuery.removeEventListener('change', handleSystemChange);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+        return () => mediaQuery.removeEventListener('change', handleSystemChange);
+  // eslint-disable-next-line
+  }, []);
 
   useEffect(() => {
     if (activeSubTab === 'security') fetchLoginActivity();
