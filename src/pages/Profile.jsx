@@ -34,7 +34,7 @@ import {
 // ==========================================
 // YOUR PROVIDED EDIT PROFILE COMPONENT
 // ==========================================
-import EditProfile from "./EditProfile"; // Assuming you import it, but pasting it below for a single-file solution:
+import EditProfile from "../components/EditProfile"; // Assuming you import it, but pasting it below for a single-file solution:
 
 /* 
   NOTE: If you are keeping this in one file, I have pasted your exact component below. 
