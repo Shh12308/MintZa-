@@ -1,11 +1,26 @@
 import React, { useState, useMemo } from 'react';
 import { useMusicPlayer } from '../context/MusicPlayerContext';
 import NowPlaying from '../components/NowPlaying'; // Import the component above
-import { 
-  Search, Filter, ArrowUpDown, List, Grid, 
-  Maximize, Play, Pause, SkipBack, SkipForward, 
-  Shuffle, Repeat, Repeat1, Heart, Volume2, VolumeX, Volume1 
-} from 'lucide-react';
+import {
+  Search,
+  Filter,
+  ArrowUpDown,
+  List,
+  Grid,
+  Maximize,
+  Play,
+  Pause,
+  SkipBack,
+  SkipForward,
+  Shuffle,
+  Repeat,
+  Repeat1,
+  Heart,
+  Volume2,
+  VolumeX,
+  Volume1,
+  Music as MusicIcon,
+} from "lucide-react";
 
 const formatTime = (seconds) => {
     if (!seconds || isNaN(seconds)) return "0:00";
@@ -169,7 +184,7 @@ export default function Music() {
         <div className="p-6">
             {processedTracks.length === 0 ? (
             <div className="flex flex-col items-center justify-center mt-20 text-gray-500">
-                <Music size={48} className="mb-4 opacity-50" />
+                <MusicIcon size={48} className="mb-4 opacity-50" />
                 <p>No tracks found.</p>
             </div>
             ) : (
