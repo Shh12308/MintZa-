@@ -1,0 +1,156 @@
+.splash-screen {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at top, #1f2937 0%, #0f172a 70%);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+}
+
+.splash-screen::before,
+.splash-screen::after {
+  content: "";
+  position: absolute;
+  width: 600px;
+  height: 600px;
+  border-radius: 50%;
+  filter: blur(120px);
+  opacity: 0.3;
+}
+
+.splash-screen::before {
+  background: #3b82f6;
+  top: -150px;
+  left: -150px;
+  animation: float 8s ease-in-out infinite;
+}
+
+.splash-screen::after {
+  background: #8b5cf6;
+  bottom: -150px;
+  right: -150px;
+  animation: float 10s ease-in-out infinite reverse;
+}
+
+.splash-content {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  color: white;
+}
+
+.logo-container {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  margin: auto;
+}
+
+.logo-ring {
+  position: absolute;
+  inset: 0;
+  border: 3px solid rgba(255,255,255,0.2);
+  border-top: 3px solid #60a5fa;
+  border-radius: 50%;
+  animation: spin 2s linear infinite;
+}
+
+.ring-2 {
+  inset: 15px;
+  border-top-color: #8b5cf6;
+  animation-direction: reverse;
+  animation-duration: 1.5s;
+}
+
+.logo-core {
+  position: absolute;
+  inset: 40px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #60a5fa, #8b5cf6);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+.brand {
+  margin-top: 30px;
+  font-size: 2rem;
+  letter-spacing: 4px;
+  animation: fadeUp 0.8s ease forwards;
+}
+
+.loading-text {
+  color: rgba(255,255,255,.75);
+  margin-top: 10px;
+  animation: pulseText 2s infinite;
+}
+
+.progress {
+  width: 260px;
+  height: 6px;
+  background: rgba(255,255,255,.1);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 30px;
+}
+
+.progress-bar {
+  height: 100%;
+  width: 40%;
+  background: linear-gradient(90deg,#60a5fa,#8b5cf6);
+  animation: loading 1.8s infinite ease-in-out;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse {
+  0%,100% {
+    transform: scale(1);
+    box-shadow: 0 0 20px #3b82f6;
+  }
+  50% {
+    transform: scale(1.15);
+    box-shadow: 0 0 40px #8b5cf6;
+  }
+}
+
+@keyframes loading {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+@keyframes float {
+  0%,100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(40px);
+  }
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulseText {
+  0%,100% {
+    opacity: .5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
