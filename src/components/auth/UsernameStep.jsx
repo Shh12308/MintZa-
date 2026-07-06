@@ -41,7 +41,12 @@ const UsernameStep = React.memo(function UsernameStep({
 
         const data = await res.json();
 
-        setUsernameStatus(data.available ? "available" : "taken");
+        console.log("username check:", data);
+
+        setUsernameStatus(
+          data.usernameAvailable ? "available" : "taken"
+        );
+
         setSuggestions(data.suggestions || []);
       } catch (err) {
         if (err.name !== "AbortError") {
