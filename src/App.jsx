@@ -2,18 +2,16 @@ import React, { Suspense } from "react";
 import { BrowserRouter } from "react-router-dom";
 import "./styles/global.css";
 
-
+import SplashScreen from "./components/SplashScreen";
 
 const AppRoutes = React.lazy(() => import("./routes/AppRoutes"));
 
 function App() {
   return (
     <BrowserRouter>
-
-        <Suspense fallback={<div>Loading...</div>}>
-          <AppRoutes />
-        </Suspense>
-
+      <Suspense fallback={<SplashScreen />}>
+        <AppRoutes />
+      </Suspense>
     </BrowserRouter>
   );
 }
