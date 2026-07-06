@@ -1,25 +1,65 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { BASE_INPUT_CLASS } from "../../utils";
+import { BACKEND } from "../utils/api";
 import { CheckIcon, ArrowRightIcon } from "../icons";
 
 const UsernameStep = React.memo(function UsernameStep({
   username,
   onUsernameChange,
-  usernameStatus,
   emailStatus,
   isOAuth,
-  isCheckingAvailability,
-  suggestions,
   onContinue,
   onGoBack,
 }) {
-  // Local "typing" flag — hides stale status while user is actively typing
   const [isTyping, setIsTyping] = useState(false);
+  const [usernameStatus, setUsernameStatus] = useState("idle");
+  const [isCheckingAvailability, setIsCheckingAvailability] = useState(false);
+  const [suggestions, setSuggestions] = useState([]);
 
-  // Clear typing flag once the debounced check resolves
   useEffect(() => {
-    if (usernameStatus !== "idle") setIsTyping(false);
-  }, [usernameStatus]);
+    if (!username || username.trim().length < 3) {
+      setUsernameStatus("idle");
+      setSuggestions([]);
+      setIsCheckingAvailability(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    const timer = setTimeout(async () => {
+      try {
+        setIsCheckingAvailability(true);
+
+        const res = await fetch(`${BACKEND}/api/check-username`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ username }),
+          signal: controller.signal,
+        });
+
+        const data = await res.json();
+
+        setUsernameStatus(data.available ? "available" : "taken");
+        setSuggestions(data.suggestions || []);
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          console.error("Username check failed:", err);
+          setUsernameStatus("idle");
+          setSuggestions([]);
+        }
+      } finally {
+        setIsCheckingAvailability(false);
+        setIsTyping(false);
+      }
+    }, 400);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [username]);
 
   const handleChange = useCallback(
     (e) => {
@@ -32,12 +72,11 @@ const UsernameStep = React.memo(function UsernameStep({
   const selectSuggestion = useCallback(
     (name) => {
       onUsernameChange(name);
-      setIsTyping(false); // let the check run immediately
+      setIsTyping(false);
     },
     [onUsernameChange]
   );
 
-  // What the UI actually shows (hide old status while typing)
   const displayStatus = isTyping ? "idle" : usernameStatus;
   const isReady = displayStatus === "available";
 
@@ -53,12 +92,16 @@ const UsernameStep = React.memo(function UsernameStep({
       )}
 
       <h3 className="text-xl font-bold mb-1">Choose username</h3>
+
       <p className="text-xs text-gray-400 mb-6">
         Your unique identity on MintZa.
       </p>
 
       {isCheckingAvailability && (
-        <div className="mb-4 text-center" style={{ color: "#38bdf8", fontSize: "12px" }}>
+        <div
+          className="mb-4 text-center"
+          style={{ color: "#38bdf8", fontSize: "12px" }}
+        >
           Checking availability...
         </div>
       )}
@@ -67,6 +110,7 @@ const UsernameStep = React.memo(function UsernameStep({
         <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none">
           @
         </div>
+
         <input
           name="username"
           placeholder="Username"
@@ -83,26 +127,32 @@ const UsernameStep = React.memo(function UsernameStep({
               : ""
           }`}
         />
+
         <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center">
           {isCheckingAvailability && (
             <span className="w-4 h-4 border-2 border-[#facc15] border-t-transparent rounded-full animate-spin" />
           )}
+
           {displayStatus === "available" && (
             <div className="w-5 h-5 bg-green-500 rounded-full flex items-center justify-center">
               <CheckIcon />
             </div>
           )}
+
           {displayStatus === "taken" && (
             <span className="text-red-500 font-bold">✕</span>
           )}
         </div>
       </div>
 
-      {!isOAuth && emailStatus === "taken" && !isCheckingAvailability && (
-        <div className="mb-3 p-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs">
-          This email is already registered.
-        </div>
-      )}
+      {!isOAuth &&
+        emailStatus === "taken" &&
+        !isCheckingAvailability && (
+          <div className="mb-3 p-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs">
+            This email is already registered.
+          </div>
+        )}
+
       {displayStatus === "taken" && !isCheckingAvailability && (
         <div className="mb-3 p-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs">
           Username is taken.
@@ -112,6 +162,7 @@ const UsernameStep = React.memo(function UsernameStep({
       {suggestions.length > 0 && !isCheckingAvailability && (
         <div className="mb-6">
           <p className="text-xs text-gray-400 mb-2">Suggestions:</p>
+
           <div className="flex flex-wrap gap-2">
             {suggestions.map((s, i) => (
               <button
