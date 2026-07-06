@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { BASE_INPUT_CLASS } from "../../utils";
-import { BACKEND } from "../utils/api";
+import { BACKEND } from "../../utils/api";
 import { CheckIcon, ArrowRightIcon } from "../icons";
 
 const UsernameStep = React.memo(function UsernameStep({
