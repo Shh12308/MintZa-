@@ -1,5 +1,5 @@
 // Backend URL (used by API and Socket)
-export const BACKEND = process.env.REACT_APP_BACKEND_URL || "https://api.mintza.xyz";
+export const BACKEND = process.env.REACT_APP_BACKEND_URL || "quick-production-b60d.up.railway.app";
 
 function authHeaders() {
   const token = localStorage.getItem("mintza_token"); // ✅ FIXED
