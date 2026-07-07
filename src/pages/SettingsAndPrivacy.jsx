@@ -9,7 +9,7 @@ import {
   Code, Briefcase, Newspaper, Package as Pkg,
   CheckCircle, Settings as SettingsIcon, ArrowLeft, ExternalLink, UserPlus, RefreshCw,
   Plus, MessageSquare, Flag, AtSign, Globe2, ShieldCheck, Info,
-  LayoutDashboard, WifiOff, Sparkles, Upload
+  LayoutDashboard, WifiOff, Sparkles
 } from 'lucide-react';
 
 import { BACKEND } from '../utils/api';
@@ -108,90 +108,43 @@ const SettingsAndPrivacy = () => {
   const [hiddenWords, setHiddenWords] = useState([]);
   const [newHiddenWord, setNewHiddenWord] = useState('');
 
-  // --- Custom Theme State ---
-  const [customTheme, setCustomTheme] = useState(() => {
-    try {
-      const saved = localStorage.getItem('mintza-custom-theme');
-      return saved ? JSON.parse(saved) : null;
-    } catch { return null; }
-  });
-  const [showCustomizer, setShowCustomizer] = useState(false);
-
-  // Color field definitions for the customizer
-  const themeColorFields = [
-    { key: 'bgPrimary',     label: 'Background',      group: 'Backgrounds' },
-    { key: 'bgSecondary',   label: 'Surface',         group: 'Backgrounds' },
-    { key: 'bgTertiary',    label: 'Elevated',        group: 'Backgrounds' },
-    { key: 'bgHover',       label: 'Hover',           group: 'Backgrounds' },
-    { key: 'bgElement',     label: 'Element',         group: 'Backgrounds' },
-    { key: 'textPrimary',   label: 'Primary Text',    group: 'Text' },
-    { key: 'textSecondary', label: 'Secondary Text',  group: 'Text' },
-    { key: 'textMuted',     label: 'Muted Text',      group: 'Text' },
-    { key: 'accentColor',   label: 'Accent',          group: 'Accent' },
-    { key: 'accentHover',   label: 'Accent Hover',    group: 'Accent' },
-    { key: 'accentLight',   label: 'Accent Light',    group: 'Accent' },
-  ];
-
-  const defaultCustomTheme = {
-    bgPrimary:     '#0a0a0f',
-    bgSecondary:   '#12121a',
-    bgTertiary:    '#1a1a25',
-    bgHover:       '#222230',
-    bgElement:     '#16161f',
-    textPrimary:   '#f0f0f5',
-    textSecondary: '#9898a8',
-    textMuted:     '#68687a',
-    accentColor:   '#10b981',
-    accentHover:   '#059669',
-    accentLight:   '#34d399',
-  };
-
   const themes = [
-    {
-      id: "system",
-      name: "System",
-      icon: <Monitor size={20} />,
-    },
-    {
-      id: "dark",
-      name: "Midnight",
-      icon: <Moon size={20} />,
-      preview: { bg: "#0a0a0f", accent: "#10b981", text: "#ffffff" },
-    },
-    {
-      id: "ocean",
-      name: "Ocean Blue",
-      icon: <Palette size={20} />,
-      preview: { bg: "#0a1628", accent: "#3b82f6", text: "#e2e8f0" },
-    },
-    {
-      id: "purple",
-      name: "Galaxy",
-      icon: <Sparkles size={20} />,
-      preview: { bg: "#0f0520", accent: "#a855f7", text: "#f3e8ff" },
-    },
-    {
-      id: "sunset",
-      name: "Sunset",
-      icon: <Sun size={20} />,
-      preview: { bg: "#1a0a0a", accent: "#f97316", text: "#fef3c7" },
-    },
-    {
-      id: "light",
-      name: "Daylight",
-      icon: <Sun size={20} />,
-      preview: { bg: "#f8fafc", accent: "#0ea5e9", text: "#0f172a" },
-    },
-    {
-      id: "custom",
-      name: "Custom",
-      icon: <Palette size={20} />,
-      preview: customTheme
-        ? { bg: customTheme.bgPrimary, accent: customTheme.accentColor, text: customTheme.textPrimary }
-        : { bg: "#0a0a0f", accent: "#10b981", text: "#f0f0f5" },
-      isCustom: true,
-    },
-  ];
+  {
+    id: "system",
+    name: "System",
+    icon: <Monitor size={20} />,
+  },
+  {
+    id: "dark",
+    name: "Midnight",
+    icon: <Moon size={20} />,
+    preview: { bg: "#0a0a0f", accent: "#10b981", text: "#ffffff" },
+  },
+  {
+    id: "ocean",
+    name: "Ocean Blue",
+    icon: <Palette size={20} />,
+    preview: { bg: "#0a1628", accent: "#3b82f6", text: "#e2e8f0" },
+  },
+  {
+    id: "purple",
+    name: "Galaxy",
+    icon: <Sparkles size={20} />,
+    preview: { bg: "#0f0520", accent: "#a855f7", text: "#f3e8ff" },
+  },
+  {
+    id: "sunset",
+    name: "Sunset",
+    icon: <Sun size={20} />,
+    preview: { bg: "#1a0a0a", accent: "#f97316", text: "#fef3c7" },
+  },
+  {
+    id: "light",
+    name: "Daylight",
+    icon: <Sun size={20} />,
+    preview: { bg: "#f8fafc", accent: "#0ea5e9", text: "#0f172a" },
+  },
+];
 
   const mainTabs = [
     { id: 'account', label: 'Account', icon: <User size={22} />, gradient: 'from-blue-500 to-cyan-400' },
@@ -216,255 +169,15 @@ const SettingsAndPrivacy = () => {
     feedback: { label: 'Feedback', icon: <Send size={20} />, parent: 'support' },
   };
 
-  /* =========================================
-     THEME SYSTEM — INJECTION & MANAGEMENT
-     ========================================= */
-
-  const isLightColor = (hex) => {
-    try {
-      const c = hex.replace('#', '');
-      const r = parseInt(c.substr(0, 2), 16);
-      const g = parseInt(c.substr(2, 2), 16);
-      const b = parseInt(c.substr(4, 2), 16);
-      return (r * 299 + g * 587 + b * 114) / 1000 > 128;
-    } catch { return false; }
-  };
-
-  const injectCustomThemeStyle = (colors) => {
-    let styleEl = document.getElementById('mintza-custom-theme-style');
-    if (!styleEl) {
-      styleEl = document.createElement('style');
-      styleEl.id = 'mintza-custom-theme-style';
-      document.head.appendChild(styleEl);
-    }
-
-    const bgGlass = colors.bgSecondary + 'cc';
-    const textDim = colors.textMuted + '88';
-    const accentGlow = colors.accentColor + '33';
-    const accentGlowStrong = colors.accentColor + '55';
-    const borderBase = colors.textPrimary + '14';
-    const borderHover = colors.textPrimary + '1a';
-    const shadowGlow = `0 0 30px ${colors.accentColor}26`;
-
-    styleEl.textContent = `
-      [data-theme="custom"] {
-        --bg-primary: ${colors.bgPrimary};
-        --bg-secondary: ${colors.bgSecondary};
-        --bg-tertiary: ${colors.bgTertiary};
-        --bg-hover: ${colors.bgHover};
-        --bg-element: ${colors.bgElement};
-        --bg-glass: ${bgGlass};
-        --text-primary: ${colors.textPrimary};
-        --text-secondary: ${colors.textSecondary};
-        --text-muted: ${colors.textMuted};
-        --text-dim: ${textDim};
-        --accent-color: ${colors.accentColor};
-        --accent-hover: ${colors.accentHover};
-        --accent-light: ${colors.accentLight};
-        --accent-glow: ${accentGlow};
-        --accent-gradient: linear-gradient(135deg, ${colors.accentColor} 0%, ${colors.accentLight} 100%);
-        --border-color: ${borderBase};
-        --border-focus: ${colors.accentColor};
-        --border-hover: ${borderHover};
-        --shadow-glow: ${shadowGlow};
-        --danger-bg: color-mix(in srgb, #ef4444 8%, transparent);
-        --danger-border: color-mix(in srgb, #ef4444 15%, transparent);
-        --warning-bg: color-mix(in srgb, #f59e0b 8%, transparent);
-        --warning-border: color-mix(in srgb, #f59e0b 12%, transparent);
-        --premium-from: #f59e0b;
-        --premium-to: #f97316;
-        --premium-glow: rgba(245, 158, 11, 0.2);
-        --story-gradient: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
-        --blue-gradient: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
-      }
-      [data-theme="custom"] ::selection {
-        background-color: ${accentGlowStrong};
-        color: white;
-      }
-      [data-theme="custom"] :focus-visible {
-        outline-color: ${colors.accentColor};
-      }
-      [data-theme="custom"] .toggle-switch[data-active="true"] {
-        box-shadow: 0 0 20px ${accentGlow};
-      }
-      [data-theme="custom"] input:focus,
-      [data-theme="custom"] textarea:focus,
-      [data-theme="custom"] select:focus {
-        border-color: ${colors.accentColor};
-        box-shadow: 0 0 0 3px ${accentGlow};
-      }
-    `;
-  };
-
-  const removeCustomThemeStyle = () => {
-    const styleEl = document.getElementById('mintza-custom-theme-style');
-    if (styleEl) styleEl.remove();
-  };
-
-  const applyTheme = (themeId) => {
-    setCurrentTheme(themeId);
-    localStorage.setItem('mintza-theme', themeId);
-    const root = document.documentElement;
-
-    if (themeId === 'custom') {
-      const colors = customTheme || defaultCustomTheme;
-      root.setAttribute('data-theme', 'custom');
-      injectCustomThemeStyle(colors);
-    } else if (themeId === 'system') {
-      removeCustomThemeStyle();
-      if (window.matchMedia?.('(prefers-color-scheme: light)').matches) {
-        root.setAttribute('data-theme', 'light');
-      } else {
-        root.setAttribute('data-theme', 'dark');
-      }
-    } else {
-      removeCustomThemeStyle();
-      root.setAttribute('data-theme', themeId);
-    }
-
-    window.dispatchEvent(new CustomEvent('mintza-theme-changed', {
-      detail: { theme: themeId, customColors: themeId === 'custom' ? (customTheme || defaultCustomTheme) : null }
-    }));
-  };
-
-  const saveCustomTheme = (colors) => {
-    setCustomTheme(colors);
-    localStorage.setItem('mintza-custom-theme', JSON.stringify(colors));
-
-    if (currentTheme === 'custom') {
-      injectCustomThemeStyle(colors);
-      window.dispatchEvent(new CustomEvent('mintza-theme-changed', {
-        detail: { theme: 'custom', customColors: colors }
-      }));
-    }
-  };
-
-  const resetCustomTheme = () => {
-    saveCustomTheme({ ...defaultCustomTheme });
-    showToast('Theme reset to defaults');
-  };
-
-  const exportCustomThemeCSS = () => {
-    const colors = customTheme || defaultCustomTheme;
-    const css = `/* MintZa Custom Theme — Exported */\n/* Place in your global CSS or import in your entry point */\n\n[data-theme="custom"] {\n  --bg-primary: ${colors.bgPrimary};\n  --bg-secondary: ${colors.bgSecondary};\n  --bg-tertiary: ${colors.bgTertiary};\n  --bg-hover: ${colors.bgHover};\n  --bg-element: ${colors.bgElement};\n  --bg-glass: ${colors.bgSecondary}cc;\n  --text-primary: ${colors.textPrimary};\n  --text-secondary: ${colors.textSecondary};\n  --text-muted: ${colors.textMuted};\n  --text-dim: ${colors.textMuted}88;\n  --accent-color: ${colors.accentColor};\n  --accent-hover: ${colors.accentHover};\n  --accent-light: ${colors.accentLight};\n  --accent-glow: ${colors.accentColor}33;\n  --accent-gradient: linear-gradient(135deg, ${colors.accentColor} 0%, ${colors.accentLight} 100%);\n  --border-color: ${colors.textPrimary}14;\n  --border-focus: ${colors.accentColor};\n  --border-hover: ${colors.textPrimary}1a;\n  --shadow-glow: 0 0 30px ${colors.accentColor}26;\n}\n`;
-    const blob = new Blob([css], { type: 'text/css' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'mintza-custom-theme.css';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    showToast('CSS exported');
-  };
-
-  const importCustomThemeCSS = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      try {
-        const text = ev.target.result;
-        const colorMap = {};
-        const varNames = {
-          '--bg-primary': 'bgPrimary', '--bg-secondary': 'bgSecondary',
-          '--bg-tertiary': 'bgTertiary', '--bg-hover': 'bgHover',
-          '--bg-element': 'bgElement', '--text-primary': 'textPrimary',
-          '--text-secondary': 'textSecondary', '--text-muted': 'textMuted',
-          '--accent-color': 'accentColor', '--accent-hover': 'accentHover',
-          '--accent-light': 'accentLight',
-        };
-        for (const [cssVar, stateKey] of Object.entries(varNames)) {
-          const match = text.match(new RegExp(`${cssVar}:\\s*([^;]+)`));
-          if (match) colorMap[stateKey] = match[1].trim();
-        }
-        if (Object.keys(colorMap).length >= 5) {
-          saveCustomTheme({ ...defaultCustomTheme, ...colorMap });
-          showToast('Theme imported');
-        } else {
-          showToast('Invalid theme file', 'error');
-        }
-      } catch {
-        showToast('Failed to parse file', 'error');
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = '';
-  };
-
-  const generateRandomPalette = () => {
-    const hue = Math.floor(Math.random() * 360);
-    const accent = `hsl(${hue}, 70%, 50%)`;
-    const accentHover = `hsl(${hue}, 70%, 42%)`;
-    const accentLight = `hsl(${hue}, 70%, 65%)`;
-
-    const isLight = customTheme?.bgPrimary && isLightColor(customTheme.bgPrimary);
-
-    const palette = {
-      ...defaultCustomTheme,
-      accentColor: accent,
-      accentHover: accentHover,
-      accentLight: accentLight,
-      ...(isLight ? {
-        bgPrimary: '#f8fafc', bgSecondary: '#ffffff', bgTertiary: '#f1f5f9',
-        bgHover: '#e2e8f0', bgElement: '#ffffff',
-        textPrimary: '#0f172a', textSecondary: '#4b5563', textMuted: '#9ca3af',
-      } : {}),
-    };
-
-    saveCustomTheme(palette);
-    showToast('New palette generated');
-  };
-
-  const toggleCustomBaseMode = () => {
-    const isLight = customTheme && isLightColor(customTheme.bgPrimary);
-    const base = isLight ? {
-      bgPrimary: '#0a0a0f', bgSecondary: '#12121a', bgTertiary: '#1a1a25',
-      bgHover: '#222230', bgElement: '#16161f',
-      textPrimary: '#f0f0f5', textSecondary: '#9898a8', textMuted: '#68687a',
-    } : {
-      bgPrimary: '#f8fafc', bgSecondary: '#ffffff', bgTertiary: '#f1f5f9',
-      bgHover: '#e2e8f0', bgElement: '#ffffff',
-      textPrimary: '#0f172a', textSecondary: '#4b5563', textMuted: '#9ca3af',
-    };
-    saveCustomTheme({ ...(customTheme || defaultCustomTheme), ...base });
-    showToast(isLight ? 'Switched to dark base' : 'Switched to light base');
-  };
-
-  /* =========================================
-     LIFECYCLE & DATA
-     ========================================= */
-
   useEffect(() => {
     const savedTheme = localStorage.getItem('mintza-theme') || 'dark';
-
-    const savedCustom = localStorage.getItem('mintza-custom-theme');
-    if (savedCustom) {
-      try {
-        const parsed = JSON.parse(savedCustom);
-        setCustomTheme(parsed);
-        injectCustomThemeStyle(parsed);
-      } catch { /* ignore */ }
-    }
-
     applyTheme(savedTheme);
-
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
-    const handleSystemChange = () => {
-      if (currentTheme === 'system') applyTheme('system');
-    };
-    mediaQuery.addEventListener('change', handleSystemChange);
-
     if (!api.isReady()) {
       setApiReady(false);
       setLoading(false);
-      return () => mediaQuery.removeEventListener('change', handleSystemChange);
+      return;
     }
     fetchSettings();
-
-        return () => mediaQuery.removeEventListener('change', handleSystemChange);
-  // eslint-disable-next-line
   }, []);
 
   useEffect(() => {
@@ -473,9 +186,21 @@ const SettingsAndPrivacy = () => {
     if (activeSubTab === 'hidden') fetchHiddenWords();
   }, [activeSubTab]);
 
-  /* =========================================
-     TOAST & NAVIGATION
-     ========================================= */
+  const applyTheme = (themeId) => {
+    setCurrentTheme(themeId);
+    localStorage.setItem('mintza-theme', themeId);
+    const root = document.documentElement;
+    root.removeAttribute('data-theme');
+    if (themeId !== 'system') {
+      root.setAttribute('data-theme', themeId);
+    } else {
+      if (window.matchMedia?.('(prefers-color-scheme: light)').matches) {
+        root.setAttribute('data-theme', 'light');
+      } else {
+        root.setAttribute('data-theme', 'dark');
+      }
+    }
+  };
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type, id: Date.now() });
@@ -503,10 +228,6 @@ const SettingsAndPrivacy = () => {
       setTimeout(() => setPageTransition('idle'), 300);
     }, 150);
   };
-
-  /* =========================================
-     API CALLS
-     ========================================= */
 
   const fetchSettings = async () => {
     const res = await api.get('/api/settings');
@@ -658,10 +379,6 @@ const SettingsAndPrivacy = () => {
     else showToast('Failed', 'error');
   };
 
-  /* =========================================
-     SEARCH
-     ========================================= */
-
   const getAllSearchableItems = () => {
     const items = [
       { label: 'Profile', tab: 'account', sub: 'overview', icon: <User size={16} />, type: 'subtab' },
@@ -680,7 +397,6 @@ const SettingsAndPrivacy = () => {
       { label: 'View History', tab: 'privacy', sub: null, icon: <History size={16} />, type: 'toggle' },
       { label: 'Download Your Data', tab: 'privacy', sub: 'data', icon: <Database size={16} />, type: 'subtab' },
       { label: 'Theme', tab: 'preferences', sub: null, icon: <Palette size={16} />, type: 'action', action: 'theme' },
-      { label: 'Custom Theme', tab: 'preferences', sub: null, icon: <Palette size={16} />, type: 'action', action: 'custom-theme' },
       { label: 'Autoplay', tab: 'preferences', sub: null, icon: <Video size={16} />, type: 'toggle' },
       { label: 'High Quality Upload', tab: 'preferences', sub: null, icon: <Monitor size={16} />, type: 'toggle' },
       { label: 'Data Saver', tab: 'preferences', sub: null, icon: <Smartphone size={16} />, type: 'toggle' },
@@ -709,34 +425,37 @@ const SettingsAndPrivacy = () => {
     if (item.type === 'external') window.open(item.url, '_blank', 'noopener,noreferrer');
     else if (item.type === 'subtab') navigateTo(item.tab, item.sub);
     else if (item.action === 'theme') setShowThemeModal(true);
-    else if (item.action === 'custom-theme') {
-      if (!customTheme) saveCustomTheme({ ...defaultCustomTheme });
-      setShowThemeModal(true);
-      setTimeout(() => setShowCustomizer(true), 100);
-    }
     else navigateTo(item.tab);
   };
 
-  /* =========================================
-     REUSABLE UI COMPONENTS
-     ========================================= */
-
   const Toggle = ({ value, onChange }) => (
-    <button onClick={() => onChange(!value)} className="toggle-switch" data-active={value} aria-label="Toggle">
+    <button
+      onClick={() => onChange(!value)}
+      className="toggle-switch"
+      data-active={value}
+      aria-label="Toggle"
+    >
       <div className="toggle-knob" />
     </button>
   );
 
   const GlassCard = ({ children, className = '', hover = true, glow = false }) => (
-    <div className={`glass-card ${hover ? 'glass-card-hover' : ''} ${glow ? 'glass-card-glow' : ''} ${className}`}>
+    <div
+      className={`glass-card ${hover ? 'glass-card-hover' : ''} ${glow ? 'glass-card-glow' : ''} ${className}`}
+    >
       {children}
     </div>
   );
 
   const Row = ({ icon, label, subLabel, children, onClick, danger, external }) => (
-    <button onClick={onClick} className={`settings-row ${danger ? 'settings-row-danger' : ''}`}>
+    <button
+      onClick={onClick}
+      className={`settings-row ${danger ? 'settings-row-danger' : ''}`}
+    >
       <div className="settings-row-left">
-        <div className={`settings-row-icon ${danger ? 'settings-row-icon-danger' : ''}`}>{icon}</div>
+        <div className={`settings-row-icon ${danger ? 'settings-row-icon-danger' : ''}`}>
+          {icon}
+        </div>
         <div className="settings-row-text">
           <span className={`settings-row-label ${danger ? 'settings-row-label-danger' : ''}`}>{label}</span>
           {subLabel && <span className="settings-row-sublabel">{subLabel}</span>}
@@ -756,29 +475,41 @@ const SettingsAndPrivacy = () => {
     <h3 className={`settings-section-label ${className}`}>{children}</h3>
   );
 
-  const InputField = ({ label, type = 'text', value, onChange, placeholder, rows, select, children }) => (
-    <div className="settings-field">
-      {label && <label className="settings-field-label">{label}</label>}
-      {select ? (
-        <select value={value} onChange={onChange} className="settings-input settings-select">{children}</select>
-      ) : rows ? (
-        <textarea value={value} onChange={onChange} placeholder={placeholder} rows={rows} className="settings-input settings-textarea" />
-      ) : (
-        <input type={type} value={value} onChange={onChange} placeholder={placeholder} className="settings-input" />
-      )}
-    </div>
-  );
+  const InputField = ({ label, type = 'text', value, onChange, placeholder, rows, select, children }) => {
+    return (
+      <div className="settings-field">
+        {label && <label className="settings-field-label">{label}</label>}
+        {select ? (
+          <select value={value} onChange={onChange} className="settings-input settings-select">
+            {children}
+          </select>
+        ) : rows ? (
+          <textarea value={value} onChange={onChange} placeholder={placeholder} rows={rows} className="settings-input settings-textarea" />
+        ) : (
+          <input type={type} value={value} onChange={onChange} placeholder={placeholder} className="settings-input" />
+        )}
+      </div>
+    );
+  };
 
-  const Btn = ({ children, onClick, variant = 'primary', disabled, className = '', icon: Icon }) => (
-    <button onClick={onClick} disabled={disabled} className={`settings-btn settings-btn-${variant} ${className}`}>
-      {Icon && <Icon size={18} className="settings-btn-icon" />}
-      <span>{children}</span>
-    </button>
-  );
+  const Btn = ({ children, onClick, variant = 'primary', disabled, className = '', icon: Icon }) => {
+    return (
+      <button
+        onClick={onClick}
+        disabled={disabled}
+        className={`settings-btn settings-btn-${variant} ${className}`}
+      >
+        {Icon && <Icon size={18} className="settings-btn-icon" />}
+        <span>{children}</span>
+      </button>
+    );
+  };
 
   const OfflineBanner = () => (
     <div className="offline-banner">
-      <div className="offline-banner-icon"><WifiOff size={18} /></div>
+      <div className="offline-banner-icon">
+        <WifiOff size={18} />
+      </div>
       <div className="offline-banner-text">
         <p className="offline-banner-title">Offline mode</p>
         <p className="offline-banner-subtitle">Settings saved locally. Syncs when connected.</p>
@@ -788,215 +519,57 @@ const SettingsAndPrivacy = () => {
 
   const EmptyState = ({ icon: Icon, title, subtitle }) => (
     <div className="empty-state">
-      <div className="empty-state-icon"><Icon size={36} /></div>
+      <div className="empty-state-icon">
+        <Icon size={36} />
+      </div>
       <p className="empty-state-title">{title}</p>
       {subtitle && <p className="empty-state-subtitle">{subtitle}</p>}
     </div>
   );
 
-  /* =========================================
-     THEME CUSTOMIZER COMPONENT
-     ========================================= */
-
-  const ColorPickerField = ({ label, value, onChange }) => (
-    <div className="theme-color-field">
-      <div className="theme-color-label-row">
-        <span className="theme-color-label">{label}</span>
-        <span className="theme-color-value">{value}</span>
-      </div>
-      <div className="theme-color-input-row">
-        <div className="theme-color-swatch-wrapper">
-          <input
-            type="color"
-            value={value.startsWith('#') ? value : '#000000'}
-            onChange={e => onChange(e.target.value)}
-            className="theme-color-swatch"
-          />
-        </div>
-        <input
-          type="text"
-          value={value}
-          onChange={e => {
-            const v = e.target.value;
-            if (/^#[0-9a-fA-F]{6}$/.test(v) || /^#[0-9a-fA-F]{3}$/.test(v) || /^hsl\(/.test(v)) {
-              onChange(v);
-            }
-          }}
-          className="theme-color-hex-input"
-          placeholder="#000000"
-        />
-      </div>
-    </div>
-  );
-
-  const ThemeCustomizer = () => {
-    const colors = customTheme || defaultCustomTheme;
-    const groups = {};
-    themeColorFields.forEach(f => {
-      if (!groups[f.group]) groups[f.group] = [];
-      groups[f.group].push(f);
-    });
-
-    return (
-      <div className="theme-customizer">
-        {/* Live Preview */}
-        <div className="theme-customizer-preview">
-          <div className="theme-customizer-preview-card" style={{
-            background: colors.bgSecondary,
-            border: `1px solid ${colors.textPrimary}14`,
-          }}>
-            <div className="theme-customizer-preview-header" style={{ borderBottom: `1px solid ${colors.textPrimary}14` }}>
-              <div className="theme-customizer-preview-dot" style={{ background: colors.accentColor }} />
-              <div className="theme-customizer-preview-line" style={{ background: colors.textPrimary, opacity: 0.6 }} />
-            </div>
-            <div className="theme-customizer-preview-body">
-              <div className="theme-customizer-preview-block" style={{ background: colors.bgTertiary }}>
-                <div className="theme-customizer-preview-line" style={{ background: colors.textPrimary, opacity: 0.4, width: '60%' }} />
-                <div className="theme-customizer-preview-line" style={{ background: colors.textSecondary, opacity: 0.3, width: '80%' }} />
-                <div className="theme-customizer-preview-line" style={{ background: colors.textMuted, opacity: 0.2, width: '40%' }} />
-              </div>
-              <div className="theme-customizer-preview-btn" style={{
-                background: `linear-gradient(135deg, ${colors.accentColor}, ${colors.accentLight})`,
-                color: isLightColor(colors.bgPrimary) ? '#000' : '#fff',
-              }}>
-                Button
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Quick Actions */}
-        <div className="theme-customizer-actions">
-          <button onClick={generateRandomPalette} className="theme-customizer-action-btn">
-            <Sparkles size={16} />
-            <span>Random</span>
-          </button>
-          <button onClick={toggleCustomBaseMode} className="theme-customizer-action-btn">
-            {isLightColor(colors.bgPrimary) ? <Moon size={16} /> : <Sun size={16} />}
-            <span>{isLightColor(colors.bgPrimary) ? 'Dark' : 'Light'}</span>
-          </button>
-          <button onClick={resetCustomTheme} className="theme-customizer-action-btn theme-customizer-action-danger">
-            <RefreshCw size={16} />
-            <span>Reset</span>
-          </button>
-        </div>
-
-        {/* Color Groups */}
-        {Object.entries(groups).map(([groupName, fields]) => (
-          <div key={groupName} className="theme-color-group">
-            <h4 className="theme-color-group-title">{groupName}</h4>
-            <div className="theme-color-group-fields">
-              {fields.map(field => (
-                <ColorPickerField
-                  key={field.key}
-                  label={field.label}
-                  value={colors[field.key]}
-                  onChange={v => saveCustomTheme({ ...colors, [field.key]: v })}
-                />
-              ))}
-            </div>
-          </div>
-        ))}
-
-        {/* Import / Export */}
-        <div className="theme-customizer-io">
-          <button onClick={exportCustomThemeCSS} className="theme-customizer-io-btn">
-            <Download size={16} />
-            <span>Export CSS</span>
-          </button>
-          <label className="theme-customizer-io-btn theme-customizer-io-btn-import">
-            <Upload size={16} />
-            <span>Import CSS</span>
-            <input type="file" accept=".css,.txt" onChange={importCustomThemeCSS} style={{ display: 'none' }} />
-          </label>
-        </div>
-
-        {/* Apply Button */}
-        <button
-          onClick={() => {
-            applyTheme('custom');
-            setShowThemeModal(false);
-            setShowCustomizer(false);
-            showToast('Custom theme applied');
-          }}
-          className="settings-btn settings-btn-primary"
-          style={{ marginTop: 8 }}
-        >
-          <Check size={18} className="settings-btn-icon" />
-          <span>Apply Custom Theme</span>
-        </button>
-      </div>
-    );
-  };
-
-  /* =========================================
-     THEME MODAL
-     ========================================= */
-
   const renderThemeModal = () => showThemeModal && (
-    <div className="modal-overlay" onClick={() => { setShowThemeModal(false); setShowCustomizer(false); }}>
+    <div className="modal-overlay" onClick={() => setShowThemeModal(false)}>
       <div className="modal-sheet" onClick={e => e.stopPropagation()}>
         <div className="modal-handle" />
         <div className="modal-header">
-          <h3 className="modal-title">{showCustomizer ? 'Custom Theme' : 'Theme'}</h3>
-          <button onClick={() => { setShowThemeModal(false); setShowCustomizer(false); }} className="modal-close">
+          <h3 className="modal-title">Theme</h3>
+          <button onClick={() => setShowThemeModal(false)} className="modal-close">
             <X size={18} />
           </button>
         </div>
         <div className="modal-body">
-          {showCustomizer ? (
-            <ThemeCustomizer />
-          ) : (
-            <>
-              {themes.map(theme => (
-                <button
-                  key={theme.id}
-                  onClick={() => {
-                    if (theme.isCustom) {
-                      if (!customTheme) saveCustomTheme({ ...defaultCustomTheme });
-                      setShowCustomizer(true);
-                      return;
-                    }
-                    applyTheme(theme.id);
-                    setShowThemeModal(false);
-                  }}
-                  className={`theme-option ${currentTheme === theme.id ? 'theme-option-active' : ''}`}
-                >
-                  {theme.preview ? (
-                    <div className="theme-preview" style={{ background: theme.preview.bg, borderColor: theme.preview.accent }}>
-                      <div className="theme-preview-accent" style={{ background: theme.preview.accent }} />
-                      <div className="theme-preview-line" style={{ background: theme.preview.text, opacity: 0.3 }} />
-                      <div className="theme-preview-line theme-preview-line-short" style={{ background: theme.preview.text, opacity: 0.2 }} />
-                    </div>
-                  ) : (
-                    <div className="theme-preview" style={{ background: 'var(--bg-tertiary)', borderColor: 'var(--border)' }}>
-                      <div className="theme-preview-accent" style={{ background: 'var(--accent-color)' }} />
-                      <div className="theme-preview-line" style={{ background: 'var(--text-primary)', opacity: 0.3 }} />
-                      <div className="theme-preview-line theme-preview-line-short" style={{ background: 'var(--text-primary)', opacity: 0.2 }} />
-                    </div>
-                  )}
-                  <div className="theme-option-content">
-                    <span className="theme-option-name">{theme.name}</span>
-                    <span className="theme-option-id">{theme.isCustom ? 'Your colors' : theme.id}</span>
-                  </div>
-                  {currentTheme === theme.id && (
-                    <div className="theme-option-check"><Check size={14} /></div>
-                  )}
-                  {theme.isCustom && (
-                    <div className="theme-option-custom-badge"><Palette size={12} /></div>
-                  )}
-                </button>
-              ))}
-            </>
-          )}
+          {themes.map(theme => (
+            <button key={theme.id} onClick={() => { applyTheme(theme.id); setShowThemeModal(false); }}
+              className={`theme-option ${currentTheme === theme.id ? 'theme-option-active' : ''}`}
+            >
+              {theme.preview ? (
+                <div className="theme-preview" style={{ background: theme.preview.bg, borderColor: theme.preview.accent }}>
+                  <div className="theme-preview-accent" style={{ background: theme.preview.accent }} />
+                  <div className="theme-preview-line" style={{ background: theme.preview.text, opacity: 0.3 }} />
+                  <div className="theme-preview-line theme-preview-line-short" style={{ background: theme.preview.text, opacity: 0.2 }} />
+                </div>
+              ) : (
+                <div className="theme-preview" style={{ background: 'var(--bg-tertiary)', borderColor: 'var(--border)' }}>
+                  <div className="theme-preview-accent" style={{ background: 'var(--accent)' }} />
+                  <div className="theme-preview-line" style={{ background: 'var(--text-primary)', opacity: 0.3 }} />
+                  <div className="theme-preview-line theme-preview-line-short" style={{ background: 'var(--text-primary)', opacity: 0.2 }} />
+                </div>
+              )}
+              <div className="theme-option-content">
+                <span className="theme-option-name">{theme.name}</span>
+                <span className="theme-option-id">{theme.id}</span>
+              </div>
+              {currentTheme === theme.id && (
+                <div className="theme-option-check">
+                  <Check size={14} />
+                </div>
+              )}
+            </button>
+          ))}
         </div>
       </div>
     </div>
   );
-
-  /* =========================================
-     SUB-TAB RENDERERS
-     ========================================= */
 
   const renderOverview = () => (
     <div className="settings-content-spacing">
@@ -1009,7 +582,9 @@ const SettingsAndPrivacy = () => {
               <span className="profile-avatar-text">{userSettings.username?.[0]?.toUpperCase() || 'G'}</span>
             )}
           </div>
-          <button className="profile-avatar-edit"><Sparkles size={14} /></button>
+          <button className="profile-avatar-edit">
+            <Sparkles size={14} />
+          </button>
         </div>
         <div className="profile-info">
           <div className="profile-name-row">
@@ -1019,11 +594,13 @@ const SettingsAndPrivacy = () => {
           <p className="profile-email">{userSettings.email || 'Add your email'}</p>
         </div>
       </div>
+
       <div className="settings-fields-stack">
         <InputField value={userSettings.username} onChange={e => setUserSettings(p => ({ ...p, username: e.target.value }))} placeholder="Username" />
         <InputField type="email" value={userSettings.email} onChange={e => setUserSettings(p => ({ ...p, email: e.target.value }))} placeholder="Email" />
         <InputField value={userSettings.bio} onChange={e => setUserSettings(p => ({ ...p, bio: e.target.value }))} placeholder="Tell us about yourself..." rows={3} />
       </div>
+
       <Btn onClick={() => updateProfile({ username: userSettings.username, email: userSettings.email, bio: userSettings.bio })}>
         {apiReady ? 'Save Changes' : 'Save Locally'}
       </Btn>
@@ -1034,7 +611,9 @@ const SettingsAndPrivacy = () => {
     <div className="settings-content-spacing">
       <GlassCard hover={false} glow>
         <div className="manage-account-card">
-          <div className="manage-account-avatar">{userSettings.username?.[0]?.toUpperCase() || 'G'}</div>
+          <div className="manage-account-avatar">
+            {userSettings.username?.[0]?.toUpperCase() || 'G'}
+          </div>
           <div className="manage-account-info">
             <div className="manage-account-name">{userSettings.username}</div>
             <div className="manage-account-email">{userSettings.email || 'No email'}</div>
@@ -1042,12 +621,14 @@ const SettingsAndPrivacy = () => {
           <span className="manage-account-badge">Active</span>
         </div>
       </GlassCard>
+
       <GlassCard>
         <button onClick={() => { localStorage.removeItem('token'); window.location.href = '/login'; }} className="settings-full-btn">
           <div className="settings-row-icon"><UserPlus size={18} /></div>
           <span className="settings-full-btn-text">Log in to Another Account</span>
         </button>
       </GlassCard>
+
       {userSettings.isCreator && (
         <GlassCard>
           <button onClick={() => window.location.href = '/creatordashboard'} className="settings-full-btn">
@@ -1067,8 +648,11 @@ const SettingsAndPrivacy = () => {
     <div className="settings-content-spacing">
       <div className="settings-row-between">
         <span className="settings-subtext">Active sessions</span>
-        <button onClick={fetchLoginActivity} className="settings-link-btn"><RefreshCw size={14} /> Refresh</button>
+        <button onClick={fetchLoginActivity} className="settings-link-btn">
+          <RefreshCw size={14} /> Refresh
+        </button>
       </div>
+
       {userSettings.loginActivity.length === 0 ? (
         <EmptyState icon={Shield} title="No sessions loaded" subtitle="Tap refresh to load active sessions" />
       ) : (
@@ -1094,6 +678,7 @@ const SettingsAndPrivacy = () => {
           ))}
         </GlassCard>
       )}
+
       <div className="warning-banner">
         <div className="warning-banner-icon"><AlertTriangle size={16} /></div>
         <div className="warning-banner-text">
@@ -1111,6 +696,7 @@ const SettingsAndPrivacy = () => {
         <InputField label="New Password" type="password" value={passwordForm.newPassword} onChange={e => setPasswordForm(p => ({ ...p, newPassword: e.target.value }))} placeholder="New password" />
         <InputField label="Confirm" type="password" value={passwordForm.confirmPassword} onChange={e => setPasswordForm(p => ({ ...p, confirmPassword: e.target.value }))} placeholder="Confirm new password" />
       </div>
+
       <div className="password-requirements">
         {[
           { l: '8+ characters', m: passwordForm.newPassword.length >= 8 },
@@ -1124,6 +710,7 @@ const SettingsAndPrivacy = () => {
           </div>
         ))}
       </div>
+
       <Btn onClick={changePassword} icon={<Shield size={18} />}>Update Password</Btn>
     </div>
   );
@@ -1132,7 +719,9 @@ const SettingsAndPrivacy = () => {
     <div className="settings-content-spacing">
       <GlassCard hover={false} glow>
         <div className="subscription-hero">
-          <div className="subscription-hero-icon"><Zap size={28} /></div>
+          <div className="subscription-hero-icon">
+            <Zap size={28} />
+          </div>
           <div className="subscription-hero-info">
             <div className="subscription-hero-title">{userSettings.subscription.plan} Plan</div>
             {userSettings.subscription.renewalDate && <div className="subscription-hero-date">Renews {new Date(userSettings.subscription.renewalDate).toLocaleDateString()}</div>}
@@ -1140,9 +729,11 @@ const SettingsAndPrivacy = () => {
           <span className="subscription-hero-badge">{userSettings.subscription.plan}</span>
         </div>
       </GlassCard>
+
       <Btn variant="premium" onClick={() => window.location.href = '/subscription'} icon={<Zap size={18} />}>
         {userSettings.subscription.plan === 'Free' ? 'Upgrade to Premium' : 'Manage Subscription'}
       </Btn>
+
       <div className="info-banner">
         <div className="info-banner-icon"><Info size={14} /></div>
         <p className="info-banner-text">Manage your plan, view invoices, and claim exclusive perks on the subscription page.</p>
@@ -1168,6 +759,7 @@ const SettingsAndPrivacy = () => {
         </ul>
         <Btn variant="danger" onClick={deleteAccount} icon={<Trash size={18} />}>Delete My Account</Btn>
       </div>
+
       <GlassCard>
         <Row icon={<EyeOff size={20} />} label="Deactivate instead" subLabel="Temporarily hide your account" onClick={() => setActiveSubTab(null)} />
         <Divider />
@@ -1209,8 +801,17 @@ const SettingsAndPrivacy = () => {
     <div className="settings-content-spacing">
       <p className="settings-subtext">Comments containing these words will be filtered.</p>
       <div className="hidden-word-input-row">
-        <input type="text" value={newHiddenWord} onChange={e => setNewHiddenWord(e.target.value)} onKeyDown={e => e.key === 'Enter' && addHiddenWord()} placeholder="Add a word..." className="settings-input settings-input-flex" />
-        <button onClick={addHiddenWord} className="settings-icon-btn settings-icon-btn-accent"><Plus size={20} /></button>
+        <input
+          type="text"
+          value={newHiddenWord}
+          onChange={e => setNewHiddenWord(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && addHiddenWord()}
+          placeholder="Add a word..."
+          className="settings-input settings-input-flex"
+        />
+        <button onClick={addHiddenWord} className="settings-icon-btn settings-icon-btn-accent">
+          <Plus size={20} />
+        </button>
       </div>
       {hiddenWords.length === 0 ? (
         <EmptyState icon={Filter} title="No hidden words yet" subtitle="Add words to filter from comments" />
@@ -1224,7 +825,9 @@ const SettingsAndPrivacy = () => {
             {hiddenWords.map((w, i) => (
               <span key={i} className="hidden-word-chip">
                 {w}
-                <button onClick={() => removeHiddenWord(w)} className="hidden-word-chip-remove"><X size={14} /></button>
+                <button onClick={() => removeHiddenWord(w)} className="hidden-word-chip-remove">
+                  <X size={14} />
+                </button>
               </span>
             ))}
           </div>
@@ -1246,12 +849,16 @@ const SettingsAndPrivacy = () => {
           </div>
           <ul className="data-download-list">
             {['Profile & settings', 'Videos & thumbnails', 'Comments & likes', 'Messages', 'Login history'].map((t, i) => (
-              <li key={i} className="data-download-item"><Check size={12} className="data-download-check" /><span>{t}</span></li>
+              <li key={i} className="data-download-item">
+                <Check size={12} className="data-download-check" />
+                <span>{t}</span>
+              </li>
             ))}
           </ul>
           <Btn onClick={downloadData} icon={<Download size={18} />}>Request Download</Btn>
         </div>
       </GlassCard>
+
       <div className="info-banner">
         <div className="info-banner-icon"><Info size={14} /></div>
         <p className="info-banner-text">May take up to 24 hours. You'll be notified when ready.</p>
@@ -1283,6 +890,7 @@ const SettingsAndPrivacy = () => {
       <InputField label="Subject" value={contactForm.subject} onChange={e => setContactForm(p => ({ ...p, subject: e.target.value }))} placeholder="What's this about?" />
       <InputField label="Message *" value={contactForm.message} onChange={e => setContactForm(p => ({ ...p, message: e.target.value }))} placeholder="Tell us more..." rows={5} />
       <Btn onClick={submitContact} icon={<Send size={18} />}>Send Message</Btn>
+
       <GlassCard hover={false}>
         {[
           { icon: <Mail size={16} />, l: 'Email', v: 'support@mintza.com' },
@@ -1312,18 +920,9 @@ const SettingsAndPrivacy = () => {
   );
 
   const renderSubTabContent = () => {
-    const map = {
-      overview: renderOverview, manage: renderManage, security: renderSecurity,
-      password: renderPassword, subscription: renderSubscription, delete: renderDelete,
-      blocked: renderBlocked, hidden: renderHidden, data: renderData,
-      report: renderReport, contact: renderContact, feedback: renderFeedback,
-    };
+    const map = { overview: renderOverview, manage: renderManage, security: renderSecurity, password: renderPassword, subscription: renderSubscription, delete: renderDelete, blocked: renderBlocked, hidden: renderHidden, data: renderData, report: renderReport, contact: renderContact, feedback: renderFeedback };
     return map[activeSubTab]?.() || null;
   };
-
-  /* =========================================
-     MAIN TAB RENDERERS
-     ========================================= */
 
   const renderAccountTab = () => (
     <div className="settings-content-spacing">
@@ -1333,16 +932,19 @@ const SettingsAndPrivacy = () => {
         <Divider />
         <Row icon={<Briefcase size={20} />} label="Manage Accounts" subLabel="Switch or add accounts" onClick={() => navigateTo('account', 'manage')} />
       </GlassCard>
+
       <SectionLabel>Security</SectionLabel>
       <GlassCard>
         <Row icon={<Shield size={20} />} label="Login Activity" subLabel="Active sessions" onClick={() => navigateTo('account', 'security')} />
         <Divider />
         <Row icon={<Lock size={20} />} label="Password" subLabel="Change your password" onClick={() => navigateTo('account', 'password')} />
       </GlassCard>
+
       <SectionLabel>Subscription</SectionLabel>
       <GlassCard>
         <Row icon={<Newspaper size={20} />} label="Premium Plan" subLabel={userSettings.subscription.plan === 'Free' ? 'Upgrade for more features' : `${userSettings.subscription.plan} plan active`} onClick={() => navigateTo('account', 'subscription')} />
       </GlassCard>
+
       <SectionLabel className="section-label-danger">Danger</SectionLabel>
       <GlassCard>
         <Row icon={<Trash size={20} />} label="Delete Account" subLabel="Permanently delete" danger onClick={() => navigateTo('account', 'delete')} />
@@ -1363,6 +965,7 @@ const SettingsAndPrivacy = () => {
           updatePrivacy('profileVisibility', n);
         }} />
       </GlassCard>
+
       <SectionLabel>Interactions</SectionLabel>
       <GlassCard>
         <Row icon={<MessageCircle size={20} />} label="Comments" subLabel="Allow comments on your videos">
@@ -1379,6 +982,7 @@ const SettingsAndPrivacy = () => {
           <Toggle value={userSettings.privacy.allowDownloads} onChange={v => updatePrivacy('allowDownloads', v)} />
         </Row>
       </GlassCard>
+
       <SectionLabel>Content & Data</SectionLabel>
       <GlassCard>
         <Row icon={<Ban size={20} />} label="Blocked Accounts" subLabel={`${blockedUsers.length} blocked`} onClick={() => navigateTo('privacy', 'blocked')} />
@@ -1399,13 +1003,8 @@ const SettingsAndPrivacy = () => {
       <SectionLabel>Appearance</SectionLabel>
       <GlassCard>
         <Row icon={<Palette size={20} />} label="Theme" subLabel={themes.find(t => t.id === currentTheme)?.name || 'Midnight'} onClick={() => setShowThemeModal(true)} />
-        <Divider />
-        <Row icon={<Sparkles size={20} />} label="Custom Theme Editor" subLabel={currentTheme === 'custom' ? 'Active — tap to edit' : 'Create your own colors'} onClick={() => {
-          if (!customTheme) saveCustomTheme({ ...defaultCustomTheme });
-          setShowThemeModal(true);
-          setTimeout(() => setShowCustomizer(true), 100);
-        }} />
       </GlassCard>
+
       <SectionLabel>Playback</SectionLabel>
       <GlassCard>
         <Row icon={<Video size={20} />} label="Autoplay" subLabel="Play videos while scrolling"><Toggle value={userSettings.preferences.autoplay} onChange={v => updatePreferences('autoplay', v)} /></Row>
@@ -1414,6 +1013,7 @@ const SettingsAndPrivacy = () => {
         <Divider />
         <Row icon={<Smartphone size={20} />} label="Data Saver" subLabel="Lower quality, less data"><Toggle value={userSettings.preferences.dataSaver} onChange={v => updatePreferences('dataSaver', v)} /></Row>
       </GlassCard>
+
       <SectionLabel>Notifications</SectionLabel>
       <GlassCard>
         <Row icon={<Bell size={20} />} label="Push Notifications" subLabel="Likes, comments, follows"><Toggle value={userSettings.preferences.notifications} onChange={v => updatePreferences('notifications', v)} /></Row>
@@ -1430,12 +1030,14 @@ const SettingsAndPrivacy = () => {
         <Row icon={<BookOpen size={20} />} label="Help Center" subLabel="FAQs and guides" onClick={() => window.open('https://help.mintza.com', '_blank', 'noopener,noreferrer')} external />
         {userSettings.isCreator && (<><Divider /><Row icon={<LayoutDashboard size={20} />} label="Creator Dashboard" subLabel="Analytics, earnings & tools" onClick={() => window.location.href = '/creatordashboard'} /></>)}
       </GlassCard>
+
       <SectionLabel>Policies</SectionLabel>
       <GlassCard>
         <Row icon={<ShieldAlert size={20} />} label="Community Guidelines" onClick={() => window.open('https://mintza.com/guidelines', '_blank', 'noopener,noreferrer')} external />
         <Divider />
         <Row icon={<Eye size={20} />} label="Transparency Center" onClick={() => window.open('https://mintza.com/transparency', '_blank', 'noopener,noreferrer')} external />
       </GlassCard>
+
       <SectionLabel>Contact & Feedback</SectionLabel>
       <GlassCard>
         <Row icon={<MessageCircle size={20} />} label="Contact Us" subLabel="Talk to our team" onClick={() => navigateTo('support', 'contact')} />
@@ -1465,282 +1067,241 @@ const SettingsAndPrivacy = () => {
       ]},
       { title: 'Community', links: [
         { label: 'Community Rules', icon: <Users size={20} />, url: 'https://community.mintza.com' },
-        { label: 'Blog', icon: <Newspaper size={20} />, url: 'https://blog.mintza.com' },
-        { label: 'Safety Center', icon: <ShieldCheck size={20} />, url: 'https://safety.mintza.com' },
+        { label: 'Blog', icon: <FileText size={20} />, url: 'https://blog.mintza.com' },
       ]},
     ];
-
     return (
       <div className="settings-content-spacing">
-        {sections.map((section) => (
-          <React.Fragment key={section.title}>
-            <SectionLabel>{section.title}</SectionLabel>
+        {sections.map((s, i) => (
+          <div key={i}>
+            <SectionLabel>{s.title}</SectionLabel>
             <GlassCard>
-              {section.links.map((link, i) => (
-                <React.Fragment key={link.label}>
-                  <Row icon={link.icon} label={link.label} onClick={() => window.open(link.url, '_blank', 'noopener,noreferrer')} external />
-                  {i < section.links.length - 1 && <Divider />}
+              {s.links.map((l, j) => (
+                <React.Fragment key={j}>
+                  <Row icon={l.icon} label={l.label} onClick={() => window.open(l.url, '_blank', 'noopener,noreferrer')} external />
+                  {j < s.links.length - 1 && <Divider />}
                 </React.Fragment>
               ))}
             </GlassCard>
-          </React.Fragment>
-        ))}
-
-        <SectionLabel>Apps</SectionLabel>
-        <GlassCard>
-          <Row icon={<Smartphone size={20} />} label="iOS App" subLabel="Download on the App Store" onClick={() => window.open('https://apps.apple.com/app/mintza', '_blank', 'noopener,noreferrer')} external />
-          <Divider />
-          <Row icon={<Smartphone size={20} />} label="Android App" subLabel="Get it on Google Play" onClick={() => window.open('https://play.google.com/store/apps/details?id=com.mintza', '_blank', 'noopener,noreferrer')} external />
-        </GlassCard>
-
-        <div className="settings-about-footer">
-          <div className="settings-about-logo">
-            <div className="settings-logo-icon"><span>M</span></div>
-            <span className="settings-logo-text">MintZa</span>
           </div>
-          <p className="settings-about-tagline">Short videos, big moments.</p>
-          <p className="settings-about-copyright">© {new Date().getFullYear()} MintZa Inc. All rights reserved.</p>
+        ))}
+        <div className="settings-footer-text">
+          <p>MintZa v1.0.0 · © {new Date().getFullYear()} MintZa Inc.</p>
         </div>
       </div>
     );
   };
 
-  const renderMainTabContent = () => {
-    const map = {
-      account: renderAccountTab,
-      privacy: renderPrivacyTab,
-      preferences: renderPreferencesTab,
-      support: renderSupportTab,
-      about: renderAboutTab,
-    };
+  const renderTabContent = () => {
+    const map = { account: renderAccountTab, privacy: renderPrivacyTab, preferences: renderPreferencesTab, support: renderSupportTab, about: renderAboutTab };
     return map[activeTab]?.() || null;
   };
 
-  /* =========================================
-     PAGE TRANSITION ANIMATION HELPER
-     ========================================= */
+  const renderSearchResults = () => (
+    <div className="settings-content-spacing">
+      <span className="settings-result-count">{searchResults.length} result{searchResults.length !== 1 ? 's' : ''}</span>
+      {searchResults.length === 0 ? (
+        <EmptyState icon={SearchIcon} title={`No results for "${searchQuery}"`} subtitle="Try a different search term" />
+      ) : (
+        <GlassCard>
+          {searchResults.map((item, idx) => (
+            <React.Fragment key={idx}>
+              <Row icon={item.icon} label={item.label} onClick={() => handleSearchClick(item)} external={item.type === 'external'} />
+              {idx < searchResults.length - 1 && <Divider />}
+            </React.Fragment>
+          ))}
+        </GlassCard>
+      )}
+    </div>
+  );
 
   const getTransitionClass = () => {
     switch (pageTransition) {
-      case 'exit': return 'page-transition-exit-right';
-      case 'enter': return 'page-transition-enter-right';
-      case 'exit-reverse': return 'page-transition-exit-left';
-      case 'enter-reverse': return 'page-transition-enter-left';
+      case 'exit': return 'page-exit-right';
+      case 'enter': return 'page-enter-right';
+      case 'exit-reverse': return 'page-exit-left';
+      case 'enter-reverse': return 'page-enter-left';
       default: return '';
     }
   };
 
-  /* =========================================
-     MAIN RENDER
-     ========================================= */
+  const renderHeader = (left) => (
+    <header className="settings-header">
+      <div className="settings-header-inner">
+        {left}
+        <div className="flex-1" />
+        {activeTab && (
+          <div className="settings-header-search">
+            <input type="text" placeholder="Search..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+              className="settings-search-input" />
+            {searchQuery && <button onClick={() => setSearchQuery('')} className="settings-search-clear"><X size={14} /></button>}
+          </div>
+        )}
+      </div>
+    </header>
+  );
+
+  const renderFooter = () => (
+    <footer className="settings-footer">
+      <div className="settings-footer-inner">
+        <button onClick={handleLogout} className="settings-logout-btn">
+          <LogOut size={18} />
+          <span>Log Out</span>
+        </button>
+        <span className="settings-version">v1.0.0</span>
+      </div>
+    </footer>
+  );
+
+  const renderToast = () => toast && (
+    <div className="toast-container">
+      <div className={`toast toast-${toast.type}`}>
+        {toast.type !== 'error' && <Check size={16} className="toast-icon" />}
+        <span>{toast.message}</span>
+      </div>
+    </div>
+  );
 
   if (loading) {
     return (
-      <div className="settings-page">
-        <div className="settings-header">
-          <div className="settings-header-inner settings-header-main">
-            <div className="settings-header-left">
-              <div className="settings-logo">
-                <div className="settings-logo-icon"><span>M</span></div>
-                <span className="settings-logo-text">MintZa</span>
-              </div>
+      <div className="loading-screen">
+        <div className="loading-spinner" />
+      </div>
+    );
+  }
+
+  if (activeSubTab) {
+    const meta = subTabMeta[activeSubTab] || {};
+    const parent = mainTabs.find(t => t.id === activeTab);
+    return (
+      <div className={`settings-page ${getTransitionClass()}`}>
+        {renderHeader(
+          <>
+            <button onClick={goBack} className="settings-back-btn">
+              <ArrowLeft size={20} />
+            </button>
+            <div className="settings-breadcrumb">
+              {parent && <span className="settings-breadcrumb-parent">{parent.label}</span>}
+              {parent && <ChevronRight size={12} className="settings-breadcrumb-sep" />}
+              <span className="settings-breadcrumb-current">{meta.label || activeSubTab}</span>
             </div>
-          </div>
-        </div>
-        <div className="settings-main">
+          </>
+        )}
+        <main className="settings-main">
           <div className="settings-container">
-            <div className="settings-content-spacing">
-              {[1, 2, 3].map(i => (
-                <div key={i} className="glass-card" style={{ padding: 20 }}>
-                  <div className="skeleton" style={{ height: 16, width: '40%', marginBottom: 16, borderRadius: 8 }} />
-                  <div className="skeleton" style={{ height: 56, width: '100%', marginBottom: 8, borderRadius: 12 }} />
-                  <div className="skeleton" style={{ height: 56, width: '100%', marginBottom: 8, borderRadius: 12 }} />
-                  <div className="skeleton" style={{ height: 56, width: '100%', borderRadius: 12 }} />
-                </div>
-              ))}
-            </div>
+            {!apiReady && <OfflineBanner />}
+            {searchQuery ? renderSearchResults() : renderSubTabContent()}
           </div>
-        </div>
+        </main>
+        {renderFooter()}
+        {renderThemeModal()}{renderToast()}
+      </div>
+    );
+  }
+
+  if (activeTab) {
+    const tab = mainTabs.find(t => t.id === activeTab);
+    return (
+      <div className={`settings-page ${getTransitionClass()}`}>
+        {renderHeader(
+          <>
+            <button onClick={goBack} className="settings-back-btn">
+              <ArrowLeft size={20} />
+            </button>
+            <span className="settings-page-title">{tab.label}</span>
+          </>
+        )}
+        <main className="settings-main">
+          <div className="settings-container">
+            {!apiReady && <OfflineBanner />}
+            {searchQuery ? renderSearchResults() : renderTabContent()}
+          </div>
+        </main>
+        {renderFooter()}
+        {renderThemeModal()}{renderToast()}
       </div>
     );
   }
 
   return (
-    <div className="settings-page">
-      {/* Header */}
-      <div className="settings-header">
-        <div className={`settings-header-inner ${!activeTab && !activeSubTab ? 'settings-header-main' : ''}`}>
-          {activeSubTab || activeTab ? (
-            <div className="settings-header-left">
-              <button onClick={goBack} className="settings-back-btn">
-                <ArrowLeft size={18} />
-              </button>
-              <div className="settings-breadcrumb">
-                {activeTab && (
-                  <>
-                    <span
-                      className="settings-breadcrumb-parent"
-                      onClick={() => { if (activeSubTab) { setActiveSubTab(null); setPageTransition('idle'); } else { setActiveTab(null); } }}
-                      style={{ cursor: 'pointer' }}
-                    >
-                      {mainTabs.find(t => t.id === activeTab)?.label || ''}
-                    </span>
-                    {activeSubTab && <span className="settings-breadcrumb-sep">/</span>}
-                  </>
-                )}
-                <span className="settings-breadcrumb-current">
-                  {activeSubTab
-                    ? (subTabMeta[activeSubTab]?.label || '')
-                    : (mainTabs.find(t => t.id === activeTab)?.label || '')
-                  }
-                </span>
+    <div className={`settings-page ${getTransitionClass()}`}>
+      <header className="settings-header">
+        <div className="settings-header-inner settings-header-main">
+          <div className="settings-header-left">
+            <button onClick={goBack} className="settings-back-btn">
+              <ArrowLeft size={20} />
+            </button>
+            <div className="settings-logo">
+              <div className="settings-logo-icon">
+                <span>M</span>
               </div>
+              <span className="settings-logo-text">Settings</span>
             </div>
-          ) : (
-            <div className="settings-header-left">
-              <div className="settings-logo">
-                <div className="settings-logo-icon"><span>M</span></div>
-                <span className="settings-logo-text">MintZa</span>
-              </div>
-            </div>
-          )}
-
-          {!activeSubTab && !activeTab && (
-            <div className="settings-header-search">
-              <SearchIcon size={16} className="settings-search-icon" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Search settings..."
-                className="settings-search-input"
-              />
-              {searchQuery && (
-                <button onClick={() => setSearchQuery('')} className="settings-search-clear">
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-          )}
+          </div>
+          <div className="settings-header-search">
+            <input type="text" placeholder="Search..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+              className="settings-search-input" />
+            <SearchIcon size={16} className="settings-search-icon" />
+            {searchQuery && <button onClick={() => setSearchQuery('')} className="settings-search-clear"><X size={16} /></button>}
+          </div>
         </div>
-      </div>
+      </header>
 
-      {/* Search Results Dropdown */}
-      {searchQuery && (
-        <div className="settings-search-results">
-          {searchResults.length === 0 ? (
-            <div className="settings-search-empty">
-              <SearchIcon size={20} />
-              <span>No results for "{searchQuery}"</span>
-            </div>
-          ) : (
+      <main className="settings-main">
+        <div className="settings-container">
+          {searchQuery ? renderSearchResults() : (
             <>
-              <div className="settings-result-count">{searchResults.length} result{searchResults.length !== 1 ? 's' : ''}</div>
-              {searchResults.map((item, i) => (
-                <button key={i} onClick={() => handleSearchClick(item)} className="settings-search-result-item">
-                  <div className="settings-row-icon" style={{ width: 32, height: 32, borderRadius: 8 }}>
-                    {item.icon}
-                  </div>
-                  <span className="settings-search-result-label">{item.label}</span>
-                  {item.type === 'external' && <ExternalLink size={12} className="text-[var(--text-dim)]" />}
-                  {item.type === 'toggle' && <span className="settings-search-result-type">Toggle</span>}
-                </button>
-              ))}
+              {!apiReady && <OfflineBanner />}
+
+              {userSettings.isCreator && (
+                <GlassCard className="mb-6" glow>
+                  <button onClick={() => window.location.href = '/creatordashboard'} className="settings-full-btn settings-full-btn-featured">
+                    <div className="settings-row-icon settings-row-icon-featured"><LayoutDashboard size={20} /></div>
+                    <div className="settings-full-btn-content">
+                      <span className="settings-full-btn-text">Creator Dashboard</span>
+                      <span className="settings-full-btn-sub">Analytics, payouts & tools</span>
+                    </div>
+                    <ChevronRight size={18} className="settings-row-chevron" />
+                  </button>
+                </GlassCard>
+              )}
+
+              <div className="settings-tabs-grid">
+                {mainTabs.map((tab) => (
+                  <button key={tab.id} onClick={() => navigateTo(tab.id)} className="settings-tab-card">
+                    <div className={`settings-tab-icon bg-gradient-to-br ${tab.gradient}`}>
+                      {React.cloneElement(tab.icon, { size: 22, className: 'text-white' })}
+                    </div>
+                    <span className="settings-tab-label">{tab.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              <SectionLabel>Quick Actions</SectionLabel>
+              <GlassCard>
+                <Row icon={<Palette size={20} />} label="Theme" subLabel={themes.find(t => t.id === currentTheme)?.name || 'Midnight'} onClick={() => setShowThemeModal(true)} />
+                <Divider />
+                <Row icon={<Lock size={20} />} label="Password" subLabel="Keep your account secure" onClick={() => navigateTo('account', 'password')} />
+                {userSettings.subscription.plan === 'Free' && (<><Divider /><Row icon={<Zap size={20} />} label="Upgrade to Premium" subLabel="Unlock all features" onClick={() => window.location.href = '/subscription'} /></>)}
+              </GlassCard>
             </>
           )}
         </div>
-      )}
+      </main>
 
-      {/* Main Content */}
-      <div className="settings-main">
-        <div className="settings-container">
-          {/* Offline Banner */}
-          {!apiReady && <OfflineBanner />}
-
-          {/* Search active: show nothing (dropdown handles it) */}
-          {searchQuery ? null : (
-            <div className={getTransitionClass()} key={activeTab + '-' + activeSubTab}>
-              {/* Sub-tab content */}
-              {activeSubTab ? renderSubTabContent() : null}
-
-              {/* Main tab content */}
-              {activeTab && !activeSubTab ? renderMainTabContent() : null}
-
-              {/* Root: tab grid */}
-              {!activeTab && !activeSubTab && (
-                <div className="settings-content-spacing">
-                  <div className="settings-tab-grid">
-                    {mainTabs.map((tab, i) => (
-                      <button
-                        key={tab.id}
-                        onClick={() => navigateTo(tab.id)}
-                        className="settings-tab-card stagger-item"
-                        style={{ animationDelay: `${i * 0.04}s` }}
-                      >
-                        <div className={`settings-tab-card-icon bg-gradient-to-br from-${tab.gradient.split(' ')[0].replace('from-', '')} to-${tab.gradient.split(' ')[1].replace('to-', '')}`}>
-                          {tab.icon}
-                        </div>
-                        <span className="settings-tab-card-label">{tab.label}</span>
-                        <ChevronRight size={16} className="settings-tab-card-chevron" />
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Quick Actions at root */}
-                  <SectionLabel>Quick Actions</SectionLabel>
-                  <GlassCard>
-                    <Row
-                      icon={<Palette size={20} />}
-                      label="Change Theme"
-                      subLabel={themes.find(t => t.id === currentTheme)?.name || 'Midnight'}
-                      onClick={() => setShowThemeModal(true)}
-                    />
-                    <Divider />
-                    <Row
-                      icon={<Sparkles size={20} />}
-                      label="Custom Theme Editor"
-                      subLabel={currentTheme === 'custom' ? 'Active — tap to edit' : 'Build your own palette'}
-                      onClick={() => {
-                        if (!customTheme) saveCustomTheme({ ...defaultCustomTheme });
-                        setShowThemeModal(true);
-                        setTimeout(() => setShowCustomizer(true), 100);
-                      }}
-                    />
-                  </GlassCard>
-                </div>
-              )}
-            </div>
-          )}
+      <footer className="settings-footer">
+        <div className="settings-footer-inner">
+          <button onClick={handleLogout} className="settings-logout-btn">
+            <LogOut size={18} />
+            <span>Log Out</span>
+          </button>
+          <span className="settings-version">v1.0.0 · © {new Date().getFullYear()}</span>
         </div>
-      </div>
+      </footer>
 
-      {/* Footer */}
-      {!activeTab && !activeSubTab && !searchQuery && (
-        <div className="settings-footer">
-          <div className="settings-footer-inner">
-            <button onClick={handleLogout} className="settings-logout-btn">
-              <LogOut size={18} />
-              <span>Log Out</span>
-            </button>
-            <span className="settings-version">MintZa v2.4.0</span>
-          </div>
-        </div>
-      )}
+      {renderThemeModal()}{renderToast()}
 
-      {/* Theme Modal */}
-      {renderThemeModal()}
-
-      {/* Toast */}
-      {toast && (
-        <div className="toast-container" key={toast.id}>
-          <div className={`toast ${toast.type === 'error' ? 'toast-error' : 'toast-success'}`}>
-            <div className="toast-icon">
-              {toast.type === 'error' ? <X size={16} /> : <Check size={16} />}
-            </div>
-            <span className="toast-message">{toast.message}</span>
-          </div>
-        </div>
-      )}
+      
     </div>
   );
 };
