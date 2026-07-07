@@ -29,11 +29,14 @@ const UsernameStep = React.memo(function UsernameStep({
 
   const isReady =
     usernameStatus === "available" &&
+    (isOAuth || emailStatus === "available") &&
     !isCheckingAvailability &&
     username.trim().length >= 3;
 
+
   return (
     <div className="animate-slide-up">
+
       {onGoBack && (
         <button
           type="button"
@@ -44,6 +47,7 @@ const UsernameStep = React.memo(function UsernameStep({
         </button>
       )}
 
+
       <h3 className="text-xl font-bold mb-1">
         Choose username
       </h3>
@@ -52,16 +56,20 @@ const UsernameStep = React.memo(function UsernameStep({
         Your unique identity on MintZa.
       </p>
 
+
       {isCheckingAvailability && (
         <p className="text-center text-xs text-blue-400 mb-3">
           Checking availability...
         </p>
       )}
 
+
       <div className="relative mb-4">
+
         <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">
           @
         </span>
+
 
         <input
           name="username"
@@ -79,10 +87,13 @@ const UsernameStep = React.memo(function UsernameStep({
           }`}
         />
 
+
         <div className="absolute right-3 top-1/2 -translate-y-1/2">
+
           {isCheckingAvailability && (
             <span className="w-4 h-4 block border-2 border-yellow-400 border-t-transparent rounded-full animate-spin" />
           )}
+
 
           {!isCheckingAvailability &&
             usernameStatus === "available" && (
@@ -91,28 +102,43 @@ const UsernameStep = React.memo(function UsernameStep({
               </div>
             )}
 
+
           {!isCheckingAvailability &&
             usernameStatus === "taken" && (
               <span className="text-red-500 font-bold">
                 ✕
               </span>
             )}
+
         </div>
+
       </div>
+
 
       {usernameStatus === "taken" && (
         <div className="mb-3 p-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs">
-          Username is taken.
+          Username is already taken.
         </div>
       )}
 
+
+      {!isOAuth && emailStatus === "taken" && (
+        <div className="mb-3 p-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs">
+          Email is already registered.
+        </div>
+      )}
+
+
       {suggestions.length > 0 && (
         <div className="mb-5">
+
           <p className="text-xs text-gray-400 mb-2">
             Suggestions:
           </p>
 
+
           <div className="flex flex-wrap gap-2">
+
             {suggestions.map((s) => (
               <button
                 key={s}
@@ -123,9 +149,12 @@ const UsernameStep = React.memo(function UsernameStep({
                 {s}
               </button>
             ))}
+
           </div>
+
         </div>
       )}
+
 
       <button
         type="button"
@@ -140,16 +169,20 @@ const UsernameStep = React.memo(function UsernameStep({
           }
         `}
       >
+
         {isReady ? (
           <>
             Continue <ArrowRightIcon />
           </>
         ) : (
-          "Choose an available username"
+          "Complete username setup"
         )}
+
       </button>
+
     </div>
   );
 });
+
 
 export default UsernameStep;
