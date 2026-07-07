@@ -84,56 +84,74 @@ const AuthPage = () => {
 
   // ── Fix #6 & #7: debounced username check ──
   useEffect(() => {
-    if (step !== "username") return;
-    if (!debouncedUsername) return;
-    if (!isOAuth && !isEmailValid(signupForm.email)) return;
+  if (step !== "username") return;
+  if (!debouncedUsername || debouncedUsername.length < 3) {
+    setUsernameStatus("idle");
+    setEmailStatus("idle");
+    setSuggestions([]);
+    return;
+  }
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
-    setIsCheckingAvailability(true);
+  const controller = new AbortController();
 
-    const check = async () => {
-      try {
-        const params = new URLSearchParams({
-          username: debouncedUsername,
-          ...(isOAuth ? {} : { email: signupForm.email }),
-        });
-        const headers = {};
-        if (isOAuth && oauthToken) headers["Authorization"] = `Bearer ${oauthToken}`;
+  const check = async () => {
+    try {
+      setIsCheckingAvailability(true);
 
-        const res = await fetch(
-          `${API_BASE}/api/check-username?${params.toString()}`,
-          { signal: controller.signal, headers }
-        );
-        const data = await res.json();
+      const params = new URLSearchParams({
+        username: debouncedUsername,
+        email: signupForm.email,
+      });
 
-        setUsernameStatus(data.usernameAvailable ? "available" : "taken");
-        setEmailStatus(data.emailAvailable ? "available" : "taken");
-
-        // Fix #7: deterministic suggestions
-        if (!data.usernameAvailable) {
-          const num = Math.abs(hashString(debouncedUsername)) % 1000;
-          setSuggestions([`${debouncedUsername}${num}`, `${debouncedUsername}_official`]);
-        } else {
-          setSuggestions([]);
+      const res = await fetch(
+        `${API_BASE}/api/check-username?${params.toString()}`,
+        {
+          signal: controller.signal,
         }
-      } catch (err) {
-        if (err.name === "AbortError" || err instanceof DOMException) return;
-        console.warn("Network error checking username:", err.message);
-      } finally {
-        setIsCheckingAvailability(false);
-        clearTimeout(timeoutId);
+      );
+
+      const data = await res.json();
+
+      console.log("availability:", data);
+
+      setUsernameStatus(
+        data.usernameAvailable
+          ? "available"
+          : "taken"
+      );
+
+      setEmailStatus(
+        data.emailAvailable
+          ? "available"
+          : "taken"
+      );
+
+      setSuggestions(
+        data.suggestions || []
+      );
+
+    } catch (err) {
+      if (err.name !== "AbortError") {
+        console.error(
+          "Username check failed:",
+          err
+        );
       }
-    };
+    } finally {
+      setIsCheckingAvailability(false);
+    }
+  };
 
-    check();
+  check();
 
-    return () => {
-      clearTimeout(timeoutId);
-      controller.abort();
-    };
-  }, [debouncedUsername, step, isOAuth, signupForm.email, oauthToken]);
+  return () => controller.abort();
 
+}, [
+  debouncedUsername,
+  signupForm.email,
+  step
+]);
+  
   // ── Stable callbacks for children (prevent unnecessary re-renders) ──
   const handleAdultProceed = useCallback(() => {
     setRayId(Math.random().toString(36).substring(2, 15));
