@@ -6,7 +6,7 @@ import {
   History, Heart, Clock, Flame, Music, Gamepad2, Flag, HelpCircle,
   ChevronLeft, Sparkles, ChevronDown, Grid3x3,
   Trophy, Settings, Upload, Star, Users, X, UserPlus,
-  Download, EyeOff, Ban, LogOut
+  Download, EyeOff, Ban, LogOut, AtSign // ADDED AtSign HERE
 } from 'lucide-react';
 import { BACKEND } from '../utils/api';
 
@@ -32,7 +32,7 @@ const formatTimeAgo = (dateString) => {
 const getNotifIcon = (type) => {
   switch(type) {
     case 'like': return <Heart size={16} className="text-[var(--danger-color)]" fill="currentColor" />;
-    case 'comment': return <MessageCircle size={16} className="text-[var(--accent-color)]" />;
+    case 'comment': return <MessageSquare size={16} className="text-[var(--accent-color)]" />;
     case 'follow': return <UserPlus size={16} className="text-[var(--accent-color)]" />;
     case 'mention': return <AtSign size={16} className="text-[var(--warning-color)]" />;
     default: return <Bell size={16} className="text-[var(--text-muted)]" />;
@@ -40,6 +40,8 @@ const getNotifIcon = (type) => {
 };
 
 // --- SERVICES / API LAYER ---
+const getToken = () => localStorage.getItem('mintza_token'); // UNIFIED TOKEN
+
 const apiService = {
   getVideos: async (page = 1, category = 'Recommended', query = '', signal) => {
     if (signal?.aborted) return { data: [] };
@@ -68,46 +70,65 @@ const apiService = {
       return res.json();
     } catch (e) {
       if (e.name === 'AbortError') return { users: [] };
-      console.error("Search Error:", e);
       return { users: [] };
     }
   },
 
   getCurrentUser: async () => {
     try {
-      const token = localStorage.getItem('token');
+      const token = getToken();
+      if (!token) return null;
       const res = await fetch(`${BACKEND}/api/users/me`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (!res.ok) return null;
       return res.json();
-    } catch (e) {
-      return null;
-    }
+    } catch (e) { return null; }
   },
 
   hideVideo: async (videoId) => {
     try {
-      const token = localStorage.getItem('token');
+      const token = getToken();
+      if (!token) return;
       await fetch(`${BACKEND}/api/videos/${videoId}/hide`, { 
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` }
       });
-    } catch (e) {
-      console.log("UI Action: Video hidden (mock).");
-    }
+    } catch (e) { console.error("Hide error:", e); }
   },
 
   blockUser: async (userId) => {
     try {
-      const token = localStorage.getItem('token');
+      const token = getToken();
+      if (!token) return;
       await fetch(`${BACKEND}/users/${userId}/block`, { 
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` }
       });
-    } catch (e) {
-      console.log("UI Action: User blocked (mock).");
-    }
+    } catch (e) { console.error("Block error:", e); }
+  },
+
+  getNotifications: async () => {
+    try {
+      const token = getToken();
+      if (!token) return { notifications: [], unreadCount: 0 };
+      const res = await fetch(`${BACKEND}/api/notifications?limit=10`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (!res.ok) return { notifications: [], unreadCount: 0 };
+      return res.json();
+    } catch (e) { return { notifications: [], unreadCount: 0 }; }
+  },
+
+  markNotificationsRead: async () => {
+    try {
+      const token = getToken();
+      if (!token) return;
+      await fetch(`${BACKEND}/api/notifications/read-all`, { 
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+    } catch (e) { console.error("Mark read error:", e); }
   }
 };
 
@@ -141,9 +162,7 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
 
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (menuRef.current && !menuRef.current.contains(event.target)) {
-        setShowMenu(false);
-      }
+      if (menuRef.current && !menuRef.current.contains(event.target)) setShowMenu(false);
     };
     if (showMenu) {
       document.addEventListener("mousedown", handleClickOutside);
@@ -156,10 +175,7 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
   }, [showMenu]);
 
   const handleMenuAction = async (action, e) => {
-    if(e) {
-      e.stopPropagation();
-      e.preventDefault();
-    }
+    if(e) { e.stopPropagation(); e.preventDefault(); }
     setShowMenu(false);
     if (action === 'dont_see' || action === 'block') {
       onRemoveVideo(video.id);
@@ -171,10 +187,7 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
   };
 
   return (
-    <div 
-      className="video-card stagger-item" 
-      onClick={() => onClick(video)} 
-    >
+    <div className="video-card stagger-item" onClick={() => onClick(video)} >
       <div className="thumbnail-wrapper">
         <img src={video.thumbnail_url} alt={video.title} loading="lazy" className="thumbnail-img" onError={(e) => { e.target.src = 'https://picsum.photos/seed/error/640/360.jpg'; }} />
         <div className="thumbnail-overlay">
@@ -187,29 +200,18 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
         )}
       </div>
       <div className="video-meta">
-        <button 
-          className="channel-avatar" 
-          onClick={(e) => { e.stopPropagation(); onUserClick(video.userId); }}
-          type="button"
-        >
+        <button className="channel-avatar" onClick={(e) => { e.stopPropagation(); onUserClick(video.userId); }} type="button">
           <img src={video.avatar} alt={video.username} />
         </button>
         <div className="video-info">
           <h3 className="video-title">{video.title}</h3>
-          <div 
-            className="channel-name" 
-            onClick={(e) => { e.stopPropagation(); onUserClick(video.userId); }}
-          >
+          <div className="channel-name" onClick={(e) => { e.stopPropagation(); onUserClick(video.userId); }}>
             <span>{video.username}</span>
           </div>
           <div className="video-stats">{video.views} views • {timeAgo}</div>
         </div>
         <div className="video-menu-container" ref={menuRef}>
-          <button 
-            className="icon-btn" 
-            onClick={(e) => { e.stopPropagation(); setShowMenu(!showMenu); }} 
-            type="button"
-          >
+          <button className="icon-btn" onClick={(e) => { e.stopPropagation(); setShowMenu(!showMenu); }} type="button">
             <MoreHorizontal size={18} />
           </button>
           {showMenu && (
@@ -229,11 +231,7 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
 });
 
 const UserCardItem = ({ user, onClick }) => (
-  <button 
-    className="user-card-item" 
-    onClick={() => onClick(user.id)} 
-    type="button"
-  >
+  <button className="user-card-item" onClick={() => onClick(user.id)} type="button">
     <div className="channel-avatar user-card-avatar"><img src={user.avatar} alt={user.username} /></div>
     <div className="video-info">
       <h4 className="video-title user-card-title">{user.username}</h4>
@@ -258,14 +256,17 @@ const NotificationDropdown = ({ notifications, onNavigate }) => {
       <div className="px-4 py-3 border-b border-[var(--border-color)] flex justify-between items-center bg-[var(--bg-tertiary)]">
         <span className="font-semibold text-sm">Notifications</span>
         <button 
-          onClick={() => onNavigate('/notifications')} 
+          onClick={async () => {
+            await apiService.markNotificationsRead();
+            onNavigate('/notifications'); 
+          }} 
           className="text-xs text-[var(--accent-color)] hover:text-[var(--accent-light)]"
         >
           Mark all read
         </button>
       </div>
       <div className="overflow-y-auto flex-1">
-        {notifications.map((notif, index) => (
+        {notifications.map((notif) => (
           <div 
             key={notif.id} 
             className="settings-row border-0 border-b border-[var(--border-color)] hover:bg-[var(--bg-hover)] px-4 py-3"
@@ -292,10 +293,7 @@ const NotificationDropdown = ({ notifications, onNavigate }) => {
         ))}
       </div>
       <div className="p-2 border-t border-[var(--border-color)] bg-[var(--bg-secondary)]">
-        <button 
-          onClick={() => onNavigate('/notifications')} 
-          className="w-full py-2 text-xs font-medium text-[var(--accent-color)] hover:bg-[var(--bg-hover)] rounded-lg transition-colors"
-        >
+        <button onClick={() => onNavigate('/notifications')} className="w-full py-2 text-xs font-medium text-[var(--accent-color)] hover:bg-[var(--bg-hover)] rounded-lg transition-colors">
           View All Notifications
         </button>
       </div>
@@ -317,6 +315,7 @@ const MintZaHome = () => {
 
   // Notification State
   const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifMenu, setShowNotifMenu] = useState(false);
   const notifRef = useRef(null);
 
@@ -353,16 +352,18 @@ const MintZaHome = () => {
     return () => { isMounted.current = false; };
   }, []);
 
-  // --- NOTIFICATIONS LOGIC ---
+  // --- NOTIFICATIONS LOGIC (REAL API) ---
   useEffect(() => {
-    // Mocking notification fetch
-    const mockNotifications = [
-      { id: 1, type: 'like', text: 'liked your video "React Tutorial"', user: 'DevMaster', avatar: 'https://picsum.photos/seed/user1/50/50', time: new Date(Date.now() - 120000), videoId: '123' },
-      { id: 2, type: 'follow', text: 'started following you', user: 'NewFan', avatar: 'https://picsum.photos/seed/user2/50/50', time: new Date(Date.now() - 3600000), videoId: null },
-      { id: 3, type: 'comment', text: 'commented: "Great content! Keep it up."', user: 'Commenter99', avatar: 'https://picsum.photos/seed/user3/50/50', time: new Date(Date.now() - 86400000), videoId: '123' },
-      { id: 4, type: 'mention', text: 'mentioned you in a comment', user: 'MentionBot', avatar: 'https://picsum.photos/seed/user4/50/50', time: new Date(Date.now() - 10000000), videoId: '456' },
-    ];
-    setNotifications(mockNotifications);
+    const fetchNotifs = async () => {
+      const data = await apiService.getNotifications();
+      if (isMounted.current && data?.notifications) {
+        setNotifications(data.notifications);
+        setUnreadCount(data.unreadCount || 0);
+      }
+    };
+    fetchNotifs();
+    const interval = setInterval(fetchNotifs, 30000); // Poll every 30s
+    return () => clearInterval(interval);
   }, []);
 
   // Close Notification Menu on Outside Click
@@ -404,9 +405,7 @@ const MintZaHome = () => {
     isLoadingRef.current = true;
     setLoading(true);
 
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
+    if (abortControllerRef.current) abortControllerRef.current.abort();
     abortControllerRef.current = new AbortController();
 
     const currentPage = pageRef.current;
@@ -437,9 +436,7 @@ const MintZaHome = () => {
         }
       }
     } catch (error) {
-      if (error.name !== 'AbortError') {
-        console.error("Fetch error:", error);
-      }
+      if (error.name !== 'AbortError') console.error("Fetch error:", error);
     } finally {
       if (isMounted.current) {
         isLoadingRef.current = false;
@@ -457,21 +454,16 @@ const MintZaHome = () => {
     if (loading || !hasMore || debouncedSearchTerm) return;
     if (observer.current) observer.current.disconnect();
     observer.current = new IntersectionObserver(entries => {
-      if (entries[0].isIntersecting) {
-        loadVideos(false);
-      }
+      if (entries[0].isIntersecting) loadVideos(false);
     }, { rootMargin: '200px' });
     if (node) observer.current.observe(node);
   }, [loading, hasMore, debouncedSearchTerm, loadVideos]);
 
   useEffect(() => {
-    return () => {
-      if (observer.current) observer.current.disconnect();
-    };
+    return () => { if (observer.current) observer.current.disconnect(); };
   }, []);
 
   // --- HANDLERS ---
-  
   const handleNavigate = useCallback((path, filter = null) => {
     if (filter) {
       setActiveFilter(filter);
@@ -479,9 +471,7 @@ const MintZaHome = () => {
       setDebouncedSearchTerm('');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    if (path) {
-      navigate(path);
-    }
+    if (path) navigate(path);
     if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
     if (showNotifMenu) setShowNotifMenu(false);
   }, [navigate, isMobileSidebarOpen, showNotifMenu]);
@@ -498,18 +488,13 @@ const MintZaHome = () => {
   const toggleVoiceSearch = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) { alert("Voice search not supported."); return; }
-    
-    if (isListening) {
-      if (window.recognitionInstance) window.recognitionInstance.stop();
-      return;
-    }
+    if (isListening) { if (window.recognitionInstance) window.recognitionInstance.stop(); return; }
 
     const recognition = new SpeechRecognition();
     window.recognitionInstance = recognition;
     recognition.continuous = false;
     recognition.interimResults = false;
     recognition.lang = 'en-US';
-    
     recognition.onstart = () => setIsListening(true);
     recognition.onresult = (event) => {
       const transcript = event.results[0][0].transcript;
@@ -517,18 +502,11 @@ const MintZaHome = () => {
       setDebouncedSearchTerm(transcript);
     };
     recognition.onend = () => setIsListening(false);
-    
-    try { recognition.start(); } 
-    catch (e) { console.error(e); setIsListening(false); }
+    try { recognition.start(); } catch (e) { console.error(e); setIsListening(false); }
   };
 
-  const handleVideoClick = useCallback((video) => {
-    navigate(`/watch/${video.id}`);
-  }, [navigate]);
-
-  const handleUserClick = useCallback((userId) => {
-    navigate(`/viewprofile/${userId}`);
-  }, [navigate]);
+  const handleVideoClick = useCallback((video) => { navigate(`/watch/${video.id}`); }, [navigate]);
+  const handleUserClick = useCallback((userId) => { navigate(`/viewprofile/${userId}`); }, [navigate]);
 
   // --- CONFIG ---
   const mainNav = useMemo(() => [
@@ -545,18 +523,12 @@ const MintZaHome = () => {
     'All', 'Recommended', 'Gaming', 'Music', 'Live', 'News', 'Sports', 'Podcasts', 'Education', 'Tech', 'Shopping'
   ], []);
 
-  const unreadCount = notifications.length; // Logic to calculate unread based on flags could go here
-
   return (
     <div className="app-container">
-      {/* Overlay */}
       <div 
         className={`sidebar-overlay ${isMobileSidebarOpen ? 'visible' : ''}`} 
         onClick={() => setIsMobileSidebarOpen(false)}
-        style={{ 
-          zIndex: 1000,
-          pointerEvents: isMobileSidebarOpen ? 'auto' : 'none'
-        }} 
+        style={{ zIndex: 1000, pointerEvents: isMobileSidebarOpen ? 'auto' : 'none' }} 
       ></div>
 
       <aside className={`sidebar ${isSidebarCollapsed ? 'collapsed' : ''} ${isMobileSidebarOpen ? 'mobile-open' : ''}`}>
@@ -566,12 +538,7 @@ const MintZaHome = () => {
             <span className="logo-text">MintZa</span>
           </div>
         </div>
-        
-        <button 
-          className="collapse-btn" 
-          onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)} 
-          type="button"
-        >
+        <button className="collapse-btn" onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)} type="button">
           <ChevronLeft size={14} className={`transition-transform ${isSidebarCollapsed ? 'rotate-180' : ''}`} />
         </button>
 
@@ -581,12 +548,7 @@ const MintZaHome = () => {
               if (item.type === 'divider') return <div key={idx} className="nav-section-title" style={{ marginTop: '12px' }}>Library</div>;
               const isActive = activeFilter === item.filter || (item.name === 'Home' && activeFilter === 'Recommended');
               return (
-                <button 
-                  key={item.name} 
-                  onClick={() => handleNavigate(item.path, item.filter)} 
-                  className={`nav-item ${isActive ? 'active' : ''}`} 
-                  type="button"
-                >
+                <button key={item.name} onClick={() => handleNavigate(item.path, item.filter)} className={`nav-item ${isActive ? 'active' : ''}`} type="button">
                   <div className="nav-icon"><item.icon size={22} /></div>
                   <span>{item.name}</span>
                 </button>
@@ -607,45 +569,22 @@ const MintZaHome = () => {
                 <div className="pl-4 flex items-center pointer-events-none">
                   <Search size={18} className="text-[var(--text-muted)]" />
                 </div>
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  placeholder="Search"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="search-input"
-                />
+                <input ref={searchInputRef} type="text" placeholder="Search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="search-input" />
                 {searchTerm && (
-                  <button 
-                    type="button"
-                    onClick={() => {
-                      setSearchTerm('');
-                      setDebouncedSearchTerm('');
-                    }} 
-                    className="clear-btn" 
-                  >
+                  <button type="button" onClick={() => { setSearchTerm(''); setDebouncedSearchTerm(''); }} className="clear-btn" >
                     <X size={18} />
                   </button>
                 )}
                 <button type="submit" className="search-btn"><Search size={18} /></button>
               </form>
-              <button 
-                type="button" 
-                onClick={toggleVoiceSearch} 
-                className={`mic-btn ${isListening ? 'listening' : ''}`} 
-              >
+              <button type="button" onClick={toggleVoiceSearch} className={`mic-btn ${isListening ? 'listening' : ''}`} >
                 <Mic size={20} />
               </button>
             </div>
           </div>
           <div className="header-right">
-            {/* Notification Bell with Dropdown */}
             <div className="relative" ref={notifRef}>
-              <button 
-                className="icon-btn relative" 
-                onClick={() => setShowNotifMenu(!showNotifMenu)} 
-                type="button"
-              >
+              <button className="icon-btn relative" onClick={() => setShowNotifMenu(!showNotifMenu)} type="button">
                 <Bell size={20} />
                 {unreadCount > 0 && (
                   <span className="notification-dot">
@@ -654,27 +593,16 @@ const MintZaHome = () => {
                 )}
               </button>
               {showNotifMenu && (
-                <NotificationDropdown 
-                  notifications={notifications} 
-                  onNavigate={handleNavigate} 
-                />
+                <NotificationDropdown notifications={notifications} onNavigate={handleNavigate} />
               )}
             </div>
 
             {currentUser ? (
-              <button 
-                onClick={() => handleNavigate('/profile')} 
-                className="user-avatar" 
-                type="button"
-              >
+              <button onClick={() => handleNavigate('/profile')} className="user-avatar" type="button">
                 <img src={currentUser.profile_url || currentUser.avatar} alt="Profile" />
               </button>
             ) : (
-              <button 
-                onClick={() => handleNavigate('/login')} 
-                className="icon-btn" 
-                type="button"
-              >
+              <button onClick={() => handleNavigate('/login')} className="icon-btn" type="button">
                 <User size={20} />
               </button>
             )}
@@ -735,23 +663,12 @@ const MintZaHome = () => {
                 if (videos.length === index + 1) {
                   return (
                     <div ref={lastVideoRef} key={video.id} style={{ width: '100%' }}>
-                      <VideoCardItem
-                        video={video}
-                        onClick={handleVideoClick}
-                        onUserClick={handleUserClick}
-                        onRemoveVideo={handleRemoveVideo}
-                      />
+                      <VideoCardItem video={video} onClick={handleVideoClick} onUserClick={handleUserClick} onRemoveVideo={handleRemoveVideo} />
                     </div>
                   );
                 }
                 return (
-                  <VideoCardItem
-                    key={video.id}
-                    video={video}
-                    onClick={handleVideoClick}
-                    onUserClick={handleUserClick}
-                    onRemoveVideo={handleRemoveVideo}
-                  />
+                  <VideoCardItem key={video.id} video={video} onClick={handleVideoClick} onUserClick={handleUserClick} onRemoveVideo={handleRemoveVideo} />
                 );
               })
             )}
@@ -762,33 +679,17 @@ const MintZaHome = () => {
 
         <nav className="mobile-nav">
           <div className="mobile-nav-inner">
-            <button
-              type="button"
-              className={`mobile-nav-item ${activeFilter === 'Recommended' ? 'active' : ''}`} 
-              onClick={() => handleNavigate('/', 'Recommended')}
-            >
+            <button type="button" className={`mobile-nav-item ${activeFilter === 'Recommended' ? 'active' : ''}`} onClick={() => handleNavigate('/', 'Recommended')}>
               <Home size={24} /><span>Home</span>
             </button>
-            <button
-              type="button"
-              className={`mobile-nav-item ${activeFilter === 'Shorts' ? 'active' : ''}`} 
-              onClick={() => handleNavigate('/shorts', 'Shorts')}
-            >
+            <button type="button" className={`mobile-nav-item ${activeFilter === 'Shorts' ? 'active' : ''}`} onClick={() => handleNavigate('/shorts', 'Shorts')}>
               <Flame size={24} /><span>Shorts</span>
             </button>
-            <button
-              type="button"
-              className="mobile-nav-item mobile-nav-item-upload" 
-              onClick={() => navigate('/uploadv')}
-            >
+            <button type="button" className="mobile-nav-item mobile-nav-item-upload" onClick={() => navigate('/uploadv')}>
               <div className="upload-btn-floater"><Upload size={24} /></div>
               <span className="upload-label">Upload</span>
             </button>
-            <button
-              type="button"
-              className={`mobile-nav-item ${location.pathname === '/profile' ? 'active' : ''}`} 
-              onClick={() => navigate('/profile')}
-            >
+            <button type="button" className={`mobile-nav-item ${location.pathname === '/profile' ? 'active' : ''}`} onClick={() => navigate('/profile')}>
               <User size={24} /><span>Profile</span>
             </button>
           </div>
