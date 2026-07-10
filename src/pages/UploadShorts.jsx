@@ -575,7 +575,7 @@ export default function UploadShorts() {
       formData.append("isPublic", "true");
       formData.append("ageRestriction", "none");
 
-      await axios.post(`${BACKEND}/api/videos`, formData, {
+      await axios.post(`${BACKEND}/api/uploads`, formData, {
         headers: { ...getAuthHeaders(), "Content-Type": "multipart/form-data" },
       });
 
