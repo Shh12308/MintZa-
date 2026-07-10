@@ -106,7 +106,7 @@ export default function MusicUploadPage() {
     formData.append("tags", JSON.stringify(tags)); 
 
     try {
-      await axios.post(`${API_BASE}/api/music/upload`, formData, {
+      await axios.post(`${API_BASE}/api/uploadm`, formData, {
         headers: {
           ...getAuthHeaders(),
           "Content-Type": "multipart/form-data",
