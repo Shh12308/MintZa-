@@ -1,5 +1,6 @@
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useEffect, useState, useRef } from "react";
+import { BACKEND } from "../utils/api";
 import { useAuth } from "../context/AuthContext";
 import {
   Play,
@@ -59,7 +60,7 @@ const { user: currentUser, loading } = useAuth();
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/users/${username}`);
+        const res = await fetch(`${BACKEND}/api/users/${username}`);
         const data = await res.json();
         
         if (!res.ok) {
@@ -117,7 +118,7 @@ const { user: currentUser, loading } = useAuth();
   };
 
   const handleFollow = async () => {
-    await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/users/${profile.username}/follow`, {
+    await fetch(`${BACKEND}/api/users/${profile.username}/follow`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ followerId: currentUser.id }),
@@ -126,7 +127,7 @@ const { user: currentUser, loading } = useAuth();
   };
 
   const handleUnfollow = async () => {
-    await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/users/${profile.username}/unfollow`, {
+    await fetch(`${BACKEND}/api/users/${profile.username}/unfollow`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ followerId: currentUser.id }),
@@ -144,7 +145,7 @@ const { user: currentUser, loading } = useAuth();
     
     try {
       const story = stories[activeStoryIndex];
-      await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/stories/${story.id}/react`, {
+      await fetch(`${BACKEND}/api/stories/${story.id}/react`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ emoji }),
