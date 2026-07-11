@@ -1,6 +1,6 @@
-import { useEffect, useState, useContext, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { UserContext } from "../context/UserContext";
+import { useEffect, useState, useRef } from "react";
+import { useAuth } from "../context/AuthContext";
 import {
   Play,
   Eye,
@@ -30,7 +30,7 @@ const STORY_DURATION = 5000; // 5 seconds per story
 export default function ViewProfilePage() {
   const { username } = useParams();
   const navigate = useNavigate();
-  const { currentUser } = useContext(UserContext);
+const { user: currentUser, loading } = useAuth();
 
   const [profile, setProfile] = useState(null);
   const [activeTab, setActiveTab] = useState("videos");
