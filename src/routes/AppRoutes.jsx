@@ -65,7 +65,7 @@ function AppRoutes() {
       <Route path="/auth/callback" element={<AuthCallBack />} />
       <Route path="/callback" element={<CallBack />} />
       <Route path="/apply" element={<ApplyPage />} />
-      <Route path="/viewprofile" element={<ViewProfilePage />} />
+      <Route path="/viewprofile/:username" element={<ViewProfilePage />} />
       <Route path="/settings" element={<SettingsAndPrivacy />} />
 
       {/* No AuthRoute */}
