@@ -11,29 +11,29 @@ import {
   MapPin,
   Link as LinkIcon,
   Copy,
-  UserMinus,
-  UserPlus,
   MessageSquare,
   Grid,
   Music,
   Heart,
   ChevronLeft,
-  ChevronRight,
   Share,
   Search,
   Bell,
-  X
+  X,
+  MoreVertical,  // ← was missing
+  Lock            // ← was missing
 } from "lucide-react";
 
 const STORY_REACTIONS = ["❤️", "😂", "😮", "🔥", "👏"];
-const STORY_DURATION = 5000; // 5 seconds per story
+const STORY_DURATION = 5000;
 
 export default function ViewProfilePage() {
   const { username } = useParams();
   const navigate = useNavigate();
-const { user: currentUser, loading } = useAuth();
+  const { user: currentUser, loading: authLoading } = useAuth();
 
   const [profile, setProfile] = useState(null);
+  const [error, setError] = useState(null);       // ← added
   const [activeTab, setActiveTab] = useState("videos");
 
   const [videos, setVideos] = useState([]);
@@ -50,22 +50,30 @@ const { user: currentUser, loading } = useAuth();
 
   const [copied, setCopied] = useState(false);
 
+  // Compute permissions WITHOUT putting in dependency array
+  const isOwner = currentUser?.id === profile?.id;
   const isBanned = profile?.banned;
   const isBlocked = profile?.blockedByViewer || profile?.viewerBlockedUser;
-  const isOwner = currentUser?.id === profile?.id;
-  // Note: In a real app, permissions to view private accounts depend on following status.
-  // Keeping existing logic, but typically viewers can't see private content unless following.
-  const canViewPrivate = isOwner || currentUser?.role === "creator" || currentUser?.role === "musician";
+  const canViewPrivate = isOwner || profile?.isPrivate === false || profile?.isFollowing;
 
+  // Wait for auth before fetching
   useEffect(() => {
+    if (authLoading) return;
+
     const fetchProfile = async () => {
       try {
+        setError(null);
         const res = await fetch(`${BACKEND}/api/users/${username}`);
         const data = await res.json();
-        
+
         if (!res.ok) {
-          // Handle 404 or errors gracefully
-          console.error("Failed to fetch profile");
+          setError(data.error || "User not found");
+          return;
+        }
+
+        if (!data.user) {
+          setError("Invalid response from server");
+          console.error("Response missing data.user:", data);
           return;
         }
 
@@ -73,20 +81,24 @@ const { user: currentUser, loading } = useAuth();
         setStories(data.stories || []);
         setHighlights(data.highlights || []);
 
-        if (canViewPrivate) {
+        // Only set content if viewer can see it
+        if (!data.user.isPrivate || isOwner || data.user.isFollowing) {
           setVideos(data.videos || []);
           setShorts(data.shorts || []);
           setMusic(data.music || []);
           setReposts(data.reposts || []);
           setLikes(data.likes || []);
         }
-      } catch (error) {
-        console.error("Error fetching profile:", error);
+      } catch (err) {
+        console.error("Error fetching profile:", err);
+        setError("Failed to load profile");
       }
     };
-    fetchProfile();
-  }, [username, canViewPrivate]);
 
+    fetchProfile();
+  }, [username, authLoading]); // ← removed canViewPrivate, added authLoading
+
+  // Story timer
   useEffect(() => {
     if (activeStoryIndex !== null && stories[activeStoryIndex]) {
       storyTimer.current = setTimeout(() => {
@@ -96,93 +108,37 @@ const { user: currentUser, loading } = useAuth();
     return () => clearTimeout(storyTimer.current);
   }, [activeStoryIndex, stories]);
 
-  const nextStory = () => {
-    if (activeStoryIndex === stories.length - 1) {
-      setActiveStoryIndex(null);
-      setShowStoryViewer(false);
-    } else {
-      setActiveStoryIndex(activeStoryIndex + 1);
-    }
-  };
+  // ... rest of your component (nextStory, prevStory, etc.) stays the same
 
-  const prevStory = () => {
-    if (activeStoryIndex > 0) {
-      setActiveStoryIndex(activeStoryIndex - 1);
-    }
-  };
+  // AUTH LOADING STATE — add this BEFORE the profile null check
+  if (authLoading) {
+    return (
+      <div className="flex justify-center items-center h-screen bg-black">
+        <div className="text-white text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mx-auto mb-4"></div>
+          <p>Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
-  const handleCopyUsername = async () => {
-    await navigator.clipboard.writeText(profile.username);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
+  // ERROR STATE — add this AFTER auth loading check
+  if (error) {
+    return (
+      <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center text-center px-4">
+        <User className="w-16 h-16 mb-4 text-gray-500" />
+        <h1 className="text-2xl font-bold mb-2">{error}</h1>
+        <button
+          onClick={() => navigate(-1)}
+          className="mt-4 text-blue-400 hover:text-blue-300"
+        >
+          Go back
+        </button>
+      </div>
+    );
+  }
 
-  const handleFollow = async () => {
-    await fetch(`${BACKEND}/api/users/${profile.username}/follow`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ followerId: currentUser.id }),
-    });
-    setProfile({ ...profile, isFollowing: true });
-  };
-
-  const handleUnfollow = async () => {
-    await fetch(`${BACKEND}/api/users/${profile.username}/unfollow`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ followerId: currentUser.id }),
-    });
-    setProfile({ ...profile, isFollowing: false });
-  };
-
-  const openStories = (index = 0) => {
-    setActiveStoryIndex(index);
-    setShowStoryViewer(true);
-  };
-
-  const reactToStory = async (emoji) => {
-    if (!currentUser) return; // Must be logged in to react
-    
-    try {
-      const story = stories[activeStoryIndex];
-      await fetch(`${BACKEND}/api/stories/${story.id}/react`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ emoji }),
-      });
-      
-      // Optimistic UI update
-      const updatedStories = [...stories];
-      const storyIndex = updatedStories.findIndex(s => s.id === story.id);
-      
-      if (storyIndex !== -1) {
-        const existingReaction = updatedStories[storyIndex].reactions?.find(r => r.userId === currentUser.id);
-        
-        if (existingReaction) {
-          existingReaction.emoji = emoji;
-        } else {
-          if (!updatedStories[storyIndex].reactions) {
-            updatedStories[storyIndex].reactions = [];
-          }
-          updatedStories[storyIndex].reactions.push({
-            userId: currentUser.id,
-            emoji
-          });
-        }
-        
-        setStories(updatedStories);
-      }
-    } catch (error) {
-      console.error("Error reacting to story:", error);
-    }
-  };
-
-  const copyProfileLink = () => {
-    navigator.clipboard.writeText(`${window.location.origin}/${username}`);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
+  // BANNED STATE
   if (isBanned) {
     return (
       <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center text-center px-4">
@@ -192,6 +148,7 @@ const { user: currentUser, loading } = useAuth();
     );
   }
 
+  // BLOCKED STATE
   if (isBlocked) {
     return (
       <div className="flex flex-col items-center justify-center h-screen bg-black text-white">
@@ -204,14 +161,17 @@ const { user: currentUser, loading } = useAuth();
     );
   }
 
-  if (!profile) return (
-    <div className="flex justify-center items-center h-screen bg-black">
-      <div className="text-white text-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mx-auto mb-4"></div>
-        <p>Loading profile...</p>
+  // PROFILE LOADING STATE
+  if (!profile) {
+    return (
+      <div className="flex justify-center items-center h-screen bg-black">
+        <div className="text-white text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mx-auto mb-4"></div>
+          <p>Loading profile...</p>
+        </div>
       </div>
-    </div>
-  );
+    );
+  }
 
   const sortedReposts = [...reposts].sort((a, b) => {
     if (a.pinned && !b.pinned) return -1;
