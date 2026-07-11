@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import {
   Upload, ArrowLeft, Image as ImageIcon, Loader2, CheckCircle, AlertCircle,
-  CloudUpload, Database, HardDrive, Camera, ImagePlus, X, Crop,
+Database, HardDrive, Camera, ImagePlus, X, Crop,
   GripVertical
 } from "lucide-react";
 import { BACKEND } from "../utils/api";
