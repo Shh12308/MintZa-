@@ -1,5 +1,4 @@
-import { ThemeProvider } from "./context/ThemeContext";
-import { NotificationProvider } from "./context/NotificationContext";
+
 
 import { AuthProvider } from "./context/AuthContext";
 
@@ -11,8 +10,7 @@ import { InternetStatusProvider } from "./context/InternetStatusContext";
 
 export default function Providers({ children }) {
   return (
-    <ThemeProvider>
-      <NotificationProvider>
+
         <AuthProvider>
   
             
@@ -32,7 +30,6 @@ export default function Providers({ children }) {
             
           
         </AuthProvider>
-      </NotificationProvider>
-    </ThemeProvider>
+     
   );
 }
