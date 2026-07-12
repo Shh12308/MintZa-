@@ -106,6 +106,72 @@ export async function createProduct(formData, onProgress) {
  * Checkout cart (Create Order)
  * @param {Array} cartItems - Array of { productId, quantity }
  */
+
+// ==================== PROFILE & CONTENT ====================
+
+export async function getProfile() {
+  const res = await fetch(`${BACKEND}/api/users/me`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to fetch profile");
+  return res.json();
+}
+
+export async function updateProfile(data) {
+  const res = await fetch(`${BACKEND}/api/users/me`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(),
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error("Failed to update profile");
+  return res.json();
+}
+
+export async function uploadProfilePic(file) {
+  const formData = new FormData();
+  formData.append("avatar", file);
+  
+  const res = await fetch(`${BACKEND}/api/users/me/avatar`, {
+    method: "POST",
+    headers: authHeaders(), // fetch automatically sets the correct multipart boundary here
+    body: formData,
+  });
+  if (!res.ok) throw new Error("Failed to upload profile picture");
+  return res.json();
+}
+
+export async function uploadCoverPhoto(file) {
+  const formData = new FormData();
+  formData.append("cover", file);
+  
+  const res = await fetch(`${BACKEND}/api/users/me/cover`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: formData,
+  });
+  if (!res.ok) throw new Error("Failed to upload cover photo");
+  return res.json();
+}
+
+export async function getMyVideos() {
+  const res = await fetch(`${BACKEND}/api/users/me/videos`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to fetch videos");
+  return res.json();
+}
+
+export async function getMyShorts() {
+  const res = await fetch(`${BACKEND}/api/users/me/shorts`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to fetch shorts");
+  return res.json();
+}
+
 export async function checkout(cartItems) {
   const res = await fetch(`${BACKEND}/api/orders/checkout`, {
     method: "POST",
