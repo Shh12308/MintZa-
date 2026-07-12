@@ -35,7 +35,7 @@ export default function Messages() {
     const fetchData = async () => {
       try {
         // Use 'token' consistently to match the rest of your app
-        const token = localStorage.getItem('token');
+        const token = localStorage.getItem('mintza_token');
         if (!token) { navigate('/login'); return; }
         setLoading(true);
 
