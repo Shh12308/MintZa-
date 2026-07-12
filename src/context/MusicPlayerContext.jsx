@@ -6,93 +6,57 @@ import React, {
   useCallback,
   useContext,
 } from "react";
+
 import { getTracks, getStreamUrl } from "../utils/api";
 
-const MusicPlayerContext = createContext();
+const MusicPlayerContext = createContext(null);
 
 export const MusicPlayerProvider = ({ children }) => {
-  // State
+  // =======================
+  // STATE
+  // =======================
+
   const [tracks, setTracks] = useState([]);
   const [currentTrack, setCurrentTrack] = useState(null);
   const [currentTrackIndex, setCurrentTrackIndex] = useState(-1);
+
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(0.7);
 
-  // Config
   const [shuffle, setShuffle] = useState(false);
   const [repeat, setRepeat] = useState("none");
 
-  // UI Lists
   const [queue, setQueue] = useState([]);
   const [favorites, setFavorites] = useState([]);
 
-  // View State
   const [showFull, setShowFull] = useState(false);
 
-  // Audio Ref
   const audioRef = useRef(null);
 
-  /* =======================
-     FETCH TRACKS (FIXED)
-  ======================= */
+
+  // =======================
+  // LOAD TRACKS
+  // =======================
+
   useEffect(() => {
     const loadTracks = async () => {
       try {
-        const data = await getTracks(); // ✅ FIXED
+        const data = await getTracks();
         setTracks(data || []);
-      } catch (err) {
-        console.error("Failed to load tracks:", err);
+      } catch (error) {
+        console.error("Failed loading tracks:", error);
       }
     };
+
     loadTracks();
   }, []);
 
-  /* =======================
-     AUDIO EVENTS
-  ======================= */
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
 
-    const updateProgress = () => setProgress(audio.currentTime);
-    const updateDuration = () => setDuration(audio.duration || 0);
-
-    const handleEnded = () => {
-      if (repeat === "one") {
-        audio.currentTime = 0;
-        audio.play();
-      } else {
-        nextTrack();
-      }
-    };
-
-    audio.addEventListener("timeupdate", updateProgress);
-    audio.addEventListener("loadedmetadata", updateDuration);
-    audio.addEventListener("ended", handleEnded);
-
-    return () => {
-      audio.removeEventListener("timeupdate", updateProgress);
-      audio.removeEventListener("loadedmetadata", updateDuration);
-      audio.removeEventListener("ended", handleEnded);
-    };
-  }, [repeat, currentTrack, nextTrack]);
-
-  /* =======================
-     CONTROLS
-  ======================= */
-  const togglePlay = useCallback(() => {
-    if (!audioRef.current || !currentTrack) return;
-
-    if (playing) {
-      audioRef.current.pause();
-    } else {
-      audioRef.current.play();
-    }
-
-    setPlaying((p) => !p); // ✅ safer
-  }, [playing, currentTrack]);
+  // =======================
+  // PLAY TRACK
+  // =======================
 
   const handleTrackSelect = useCallback((track, index) => {
     setCurrentTrack(track);
@@ -101,22 +65,57 @@ export const MusicPlayerProvider = ({ children }) => {
     setProgress(0);
 
     if (audioRef.current) {
-      audioRef.current.src = getStreamUrl(track.id); // ✅ FIXED
-      audioRef.current.play().catch((e) =>
-        console.error("Playback failed", e)
-      );
+      audioRef.current.src = getStreamUrl(track.id);
+
+      audioRef.current
+        .play()
+        .catch((error) =>
+          console.error("Playback failed:", error)
+        );
     }
   }, []);
 
-  const playTrack = useCallback(
-  (track) => {
-    const index = tracks.findIndex((t) => t.id === track.id);
 
-    handleTrackSelect(track, index === -1 ? 0 : index);
-    setShowFull(true);
-  },
-  [tracks, handleTrackSelect]
-);
+  const playTrack = useCallback(
+    (track) => {
+      const index = tracks.findIndex(
+        (item) => item.id === track.id
+      );
+
+      handleTrackSelect(
+        track,
+        index >= 0 ? index : 0
+      );
+
+      setShowFull(true);
+    },
+    [tracks, handleTrackSelect]
+  );
+
+
+  // =======================
+  // CONTROLS
+  // =======================
+
+  const togglePlay = useCallback(() => {
+    const audio = audioRef.current;
+
+    if (!audio || !currentTrack) return;
+
+    if (playing) {
+      audio.pause();
+      setPlaying(false);
+    } else {
+      audio
+        .play()
+        .catch((error) =>
+          console.error(error)
+        );
+
+      setPlaying(true);
+    }
+  }, [playing, currentTrack]);
+
 
   const nextTrack = useCallback(() => {
     if (!tracks.length) return;
@@ -124,7 +123,9 @@ export const MusicPlayerProvider = ({ children }) => {
     let nextIndex;
 
     if (shuffle) {
-      nextIndex = Math.floor(Math.random() * tracks.length);
+      nextIndex = Math.floor(
+        Math.random() * tracks.length
+      );
     } else {
       nextIndex = currentTrackIndex + 1;
 
@@ -132,91 +133,171 @@ export const MusicPlayerProvider = ({ children }) => {
         if (repeat === "all") {
           nextIndex = 0;
         } else {
-          return; // ✅ stop instead of replaying last track
+          setPlaying(false);
+          return;
         }
       }
     }
 
-    handleTrackSelect(tracks[nextIndex], nextIndex);
-  }, [shuffle, currentTrackIndex, tracks, repeat, handleTrackSelect]);
+    handleTrackSelect(
+      tracks[nextIndex],
+      nextIndex
+    );
+
+  }, [
+    tracks,
+    shuffle,
+    repeat,
+    currentTrackIndex,
+    handleTrackSelect
+  ]);
+
 
   const prevTrack = useCallback(() => {
     if (!tracks.length) return;
 
-    let prevIndex = currentTrackIndex - 1;
+    let index = currentTrackIndex - 1;
 
-    if (prevIndex < 0) {
+    if (index < 0) {
       if (repeat === "all") {
-        prevIndex = tracks.length - 1;
+        index = tracks.length - 1;
       } else {
         return;
       }
     }
 
-    handleTrackSelect(tracks[prevIndex], prevIndex);
-  }, [currentTrackIndex, tracks, repeat, handleTrackSelect]);
+    handleTrackSelect(
+      tracks[index],
+      index
+    );
+
+  }, [
+    tracks,
+    repeat,
+    currentTrackIndex,
+    handleTrackSelect
+  ]);
+
+    // =======================
+  // AUDIO EVENTS
+  // =======================
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    const onTimeUpdate = () => {
+      setProgress(audio.currentTime);
+    };
+
+    const onLoadedMetadata = () => {
+      setDuration(audio.duration || 0);
+    };
+
+    const onEnded = () => {
+      if (repeat === "one") {
+        audio.currentTime = 0;
+        audio.play().catch(console.error);
+        return;
+      }
+
+      nextTrack();
+    };
+
+    audio.addEventListener("timeupdate", onTimeUpdate);
+    audio.addEventListener("loadedmetadata", onLoadedMetadata);
+    audio.addEventListener("ended", onEnded);
+
+    return () => {
+      audio.removeEventListener("timeupdate", onTimeUpdate);
+      audio.removeEventListener("loadedmetadata", onLoadedMetadata);
+      audio.removeEventListener("ended", onEnded);
+    };
+  }, [repeat, nextTrack]);
+
+  // =======================
+  // SEEK
+  // =======================
 
   const seek = useCallback((time) => {
-    if (audioRef.current) {
-      audioRef.current.currentTime = time;
-      setProgress(time);
-    }
+    if (!audioRef.current) return;
+
+    audioRef.current.currentTime = time;
+    setProgress(time);
   }, []);
 
-  const changeVolume = useCallback((vol) => {
-    if (audioRef.current) {
-      audioRef.current.volume = vol;
-      setVolume(vol);
-    }
+  // =======================
+  // VOLUME
+  // =======================
+
+  const changeVolume = useCallback((value) => {
+    if (!audioRef.current) return;
+
+    audioRef.current.volume = value;
+    setVolume(value);
   }, []);
 
-  const addToFavorites = useCallback(
-    (trackId) => setFavorites((prev) => [...prev, trackId]),
-    []
-  );
+  // =======================
+  // FAVORITES
+  // =======================
 
-  const removeFromFavorites = useCallback(
-    (trackId) => setFavorites((prev) => prev.filter((id) => id !== trackId)),
-    []
-  );
+  const addToFavorites = useCallback((trackId) => {
+    setFavorites((prev) =>
+      prev.includes(trackId) ? prev : [...prev, trackId]
+    );
+  }, []);
+
+  const removeFromFavorites = useCallback((trackId) => {
+    setFavorites((prev) =>
+      prev.filter((id) => id !== trackId)
+    );
+  }, []);
+
+  // =======================
+  // CONTEXT VALUE
+  // =======================
 
   const value = {
-  tracks,
-  currentTrack,
-  currentTrackIndex,
-  playing,
-  progress,
-  duration,
-  volume,
-  shuffle,
-  repeat,
-  queue,
-  favorites,
+    tracks,
+    currentTrack,
+    currentTrackIndex,
 
-  showFull,
-  setShowFull,
+    playing,
+    progress,
+    duration,
+    volume,
 
-  playTrack,          // <-- ADD THIS
-  handleTrackSelect,
+    shuffle,
+    repeat,
 
-  togglePlay,
-  nextTrack,
-  prevTrack,
-  seek,
-  changeVolume,
+    queue,
+    favorites,
 
-  setShuffle,
-  setRepeat,
+    showFull,
+    setShowFull,
 
-  addToFavorites,
-  removeFromFavorites,
+    playTrack,
+    handleTrackSelect,
 
-  audioRef,
-};
+    togglePlay,
+    nextTrack,
+    prevTrack,
+
+    seek,
+    changeVolume,
+
+    setShuffle,
+    setRepeat,
+
+    addToFavorites,
+    removeFromFavorites,
+
+    audioRef,
+  };
 
   return (
     <MusicPlayerContext.Provider value={value}>
-      <audio ref={audioRef} />
+      <audio ref={audioRef} preload="metadata" />
       {children}
     </MusicPlayerContext.Provider>
   );
@@ -227,7 +308,7 @@ export const useMusicPlayer = () => {
 
   if (!context) {
     throw new Error(
-      "useMusicPlayer must be used inside MusicPlayerProvider"
+      "useMusicPlayer must be used within MusicPlayerProvider"
     );
   }
 
