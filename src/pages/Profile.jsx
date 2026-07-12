@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, createContext, useContext } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import {
   Play, Grid, Music, LogOut, Verified, Search, Settings, MapPin, Calendar,
@@ -7,77 +7,10 @@ import {
   Headphones, Disc3, X, Minimize, Pause, SkipBack, SkipForward, 
   Shuffle, Repeat, Repeat1, VolumeX, Volume1 
 } from "lucide-react";
+import { useMusicPlayer } from "../context/MusicPlayerContext";
 
 // ==========================================
-// 1. MOCK MUSIC PLAYER CONTEXT
-// ==========================================
-const MusicPlayerContext = createContext();
-export const useMusicPlayer = () => useContext(MusicPlayerContext);
-
-export function MusicPlayerProvider({ children }) {
-  const [currentTrack, setCurrentTrack] = useState(null);
-  const [playing, setPlaying] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [duration, setDuration] = useState(200); // Mock duration
-  const [volume, setVolume] = useState(0.8);
-  const [shuffle, setShuffle] = useState(false);
-  const [repeat, setRepeat] = useState("none");
-  const [favorites, setFavorites] = useState([]);
-  const [showFull, setShowFull] = useState(false);
-
-  const intervalRef = useRef(null);
-
-  // Simulate audio progress ticking up
-  useEffect(() => {
-    if (playing) {
-      intervalRef.current = setInterval(() => {
-        setProgress((p) => {
-          if (p >= duration) {
-            setPlaying(false); // Pause at end for demo
-            return duration;
-          }
-          return p + 1;
-        });
-      }, 1000);
-    } else {
-      clearInterval(intervalRef.current);
-    }
-    return () => clearInterval(intervalRef.current);
-  }, [playing, duration]);
-
-  const playTrack = (track) => {
-    setCurrentTrack(track);
-    setPlaying(true);
-    setProgress(0);
-    setDuration(200); // Simulated duration
-    setShowFull(true);
-  };
-
-  const togglePlay = () => setPlaying(!playing);
-  const nextTrack = () => { setProgress(0); setPlaying(true); }; // Mock
-  const prevTrack = () => { setProgress(0); setPlaying(true); }; // Mock
-  const seek = (time) => setProgress(time);
-  const changeVolume = (vol) => setVolume(vol);
-  
-  const addToFavorites = (id) => setFavorites((prev) => [...prev, id]);
-  const removeFromFavorites = (id) => setFavorites((prev) => prev.filter((f) => f !== id));
-
-  return (
-    <MusicPlayerContext.Provider
-      value={{
-        currentTrack, playing, togglePlay, nextTrack, prevTrack,
-        progress, duration, seek, shuffle, setShuffle, repeat, setRepeat,
-        volume, changeVolume, favorites, addToFavorites, removeFromFavorites,
-        setShowFull, playTrack
-      }}
-    >
-      {children}
-    </MusicPlayerContext.Provider>
-  );
-}
-
-// ==========================================
-// 2. NOW PLAYING COMPONENT (Your Code)
+// 1. NOW PLAYING COMPONENT
 // ==========================================
 function NowPlaying() {
   const {
@@ -120,7 +53,7 @@ function NowPlaying() {
     >
       <div
         className="absolute inset-0 bg-cover bg-center blur-3xl opacity-40 scale-110"
-        style={{ backgroundImage: `url(${currentTrack.cover || currentTrack.thumbnail})` }}
+        style={{ backgroundImage: `url(${currentTrack.cover || currentTrack.thumbnail_url || currentTrack.thumbnail})` }}
       />
 
       <button
@@ -135,7 +68,7 @@ function NowPlaying() {
 
         <div className="flex-1 flex items-center justify-center w-full px-4">
           <img
-            src={currentTrack.cover || currentTrack.thumbnail}
+            src={currentTrack.cover || currentTrack.thumbnail_url || currentTrack.thumbnail}
             alt={currentTrack.title}
             className="w-full aspect-square object-cover rounded-2xl shadow-2xl bg-gray-800"
           />
@@ -143,7 +76,7 @@ function NowPlaying() {
 
         <div className="text-center mt-6 mb-4 px-4">
           <h2 className="text-2xl font-bold mb-1 truncate">{currentTrack.title}</h2>
-          <p className="text-lg text-gray-300 truncate">{currentTrack.artist}</p>
+          <p className="text-lg text-gray-300 truncate">{currentTrack.artist || currentTrack.artist_name}</p>
         </div>
 
         <div className="w-full mb-6 px-2">
@@ -215,7 +148,7 @@ function NowPlaying() {
 
 
 // ==========================================
-// 3. EDIT PROFILE COMPONENT
+// 2. EDIT PROFILE COMPONENT
 // ==========================================
 function EditProfileModal({ isOpen, onClose, profile, onSave, onUploadProfilePic, onUploadCoverPhoto, uploadingProfilePic, uploadingCoverPhoto }) {
   const [formData, setFormData] = useState({ displayName: "", bio: "", location: "", website: "" });
@@ -296,7 +229,7 @@ function EditProfileModal({ isOpen, onClose, profile, onSave, onUploadProfilePic
 }
 
 // ==========================================
-// 4. TIKTOK SHORTS GRID
+// 3. TIKTOK SHORTS GRID
 // ==========================================
 const ShortsGrid = ({ shorts, onPlay }) => {
   const formatViews = (n) => { if (n >= 1000000) return (n / 1000000).toFixed(1) + "M"; if (n >= 1000) return (n / 1000).toFixed(1) + "K"; return n.toString(); };
@@ -339,7 +272,7 @@ const ShortsGrid = ({ shorts, onPlay }) => {
 };
 
 // ==========================================
-// 5. SPOTIFY MUSIC COMPONENTS (Updated for Context)
+// 4. SPOTIFY MUSIC COMPONENTS
 // ==========================================
 const MusicList = ({ tracks, onPlay, currentTrackId }) => {
   const [hoveredId, setHoveredId] = useState(null);
@@ -361,7 +294,7 @@ const MusicList = ({ tracks, onPlay, currentTrackId }) => {
               className={`group grid grid-cols-[40px_1fr_1fr_80px_40px] md:grid-cols-[40px_1fr_1fr_120px_60px] items-center gap-4 px-4 py-2.5 rounded-lg cursor-pointer transition-all duration-150 ${isPlaying ? "bg-white/10" : isHovered ? "bg-white/5" : "hover:bg-white/5"}`}
               onMouseEnter={() => setHoveredId(track.id)}
               onMouseLeave={() => setHoveredId(null)}
-              onClick={() => onPlay(track.id)}
+              onClick={() => onPlay(track)}
             >
               <div className="flex items-center justify-center">
                 {isHovered || isPlaying ? (
@@ -383,17 +316,17 @@ const MusicList = ({ tracks, onPlay, currentTrackId }) => {
               </div>
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded flex-shrink-0 overflow-hidden bg-gray-800 shadow-md shadow-black/40">
-                  <img src={track.thumbnail_url} alt={track.title} className="w-full h-full object-cover" />
+                  <img src={track.thumbnail_url || track.thumbnail || track.cover} alt={track.title} className="w-full h-full object-cover" />
                 </div>
                 <div className="min-w-0">
                   <p className={`text-sm font-medium truncate ${isPlaying ? "text-[#1DB954]" : "text-white"}`}>{track.title}</p>
-                  <p className="text-xs text-gray-500 truncate">{track.artist || "You"}</p>
+                  <p className="text-xs text-gray-500 truncate">{track.artist || track.artist_name || "You"}</p>
                 </div>
               </div>
-              <div className="hidden sm:block text-xs text-gray-500 truncate">{new Date(track.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</div>
+              <div className="hidden sm:block text-xs text-gray-500 truncate">{track.created_at ? new Date(track.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : ""}</div>
               <div className="text-right text-xs text-gray-500 font-mono">{formatDuration(track.duration)}</div>
               <div className="flex items-center justify-end gap-1">
-                <span className="text-xs text-gray-600 hidden md:inline">{formatViews(track.views)}</span>
+                <span className="text-xs text-gray-600 hidden md:inline">{formatViews(track.views || 0)}</span>
                 <button onClick={(e) => e.stopPropagation()} className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-white transition-all p-1"><MoreHorizontal size={16} /></button>
               </div>
             </div>
@@ -405,20 +338,20 @@ const MusicList = ({ tracks, onPlay, currentTrackId }) => {
 };
 
 const MusicFeaturedCard = ({ track, onPlay, isPlaying }) => (
-  <div className={`group bg-white/5 hover:bg-white/10 rounded-lg p-4 cursor-pointer transition-all duration-300 ${isPlaying ? 'ring-1 ring-[#1DB954]' : ''}`} onClick={() => onPlay(track.id)}>
+  <div className={`group bg-white/5 hover:bg-white/10 rounded-lg p-4 cursor-pointer transition-all duration-300 ${isPlaying ? 'ring-1 ring-[#1DB954]' : ''}`} onClick={() => onPlay(track)}>
     <div className="relative aspect-square rounded-md overflow-hidden mb-4 shadow-xl shadow-black/40">
-      <img src={track.thumbnail_url} alt={track.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+      <img src={track.thumbnail_url || track.thumbnail || track.cover} alt={track.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
       <div className={`absolute bottom-2 right-2 w-12 h-12 rounded-full bg-[#1DB954] flex items-center justify-center shadow-lg shadow-black/40 transition-all duration-300 hover:scale-105 hover:bg-[#1ed760] ${isPlaying ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100'}`}>
         <Play className="text-black ml-0.5" size={22} fill="currentColor" />
       </div>
     </div>
     <p className="text-white text-sm font-bold truncate">{track.title}</p>
-    <p className="text-gray-400 text-xs mt-1 truncate">{track.artist || "By you"}</p>
+    <p className="text-gray-400 text-xs mt-1 truncate">{track.artist || track.artist_name || "By you"}</p>
   </div>
 );
 
 // ==========================================
-// MOCK DATA
+// 5. PROFILE DATA (Videos/Shorts only - Music comes from backend)
 // ==========================================
 const MY_PROFILE = {
   id: 1, username: "johndoe", displayName: "John Doe", email: "john@johndoe.dev",
@@ -442,13 +375,6 @@ const MY_CONTENT = {
     { id: 204, title: "VS Code Trick", thumbnail_url: "https://images.unsplash.com/photo-1555099962-4199c345e5dd?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", duration: "0:55", views: 87000, created_at: "2023-11-08" },
     { id: 205, title: "Stop using console.log", thumbnail_url: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", duration: "0:40", views: 120000, created_at: "2023-11-10" },
   ],
-  music: [
-    { id: 301, title: "Lo-Fi Beats to Code To", artist: "MintZa Music", thumbnail_url: "https://images.unsplash.com/photo-1511379938547-c1f69419868d?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", duration: "3:45:00", views: 890, created_at: "2023-10-01" },
-    { id: 302, title: "Rainy Day Chill Mix", artist: "MintZa Music", thumbnail_url: "https://images.unsplash.com/photo-1507400492013-162706c8c05e?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", duration: "2:30:00", views: 540, created_at: "2023-10-15" },
-    { id: 303, title: "Midnight Study Session", artist: "MintZa Music", thumbnail_url: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", duration: "4:10:00", views: 1230, created_at: "2023-11-02" },
-    { id: 304, title: "Synthwave Coding Drive", artist: "MintZa Music", thumbnail_url: "https://images.unsplash.com/photo-1557682250-33bd709cbe85?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", duration: "1:55:00", views: 340, created_at: "2023-11-05" },
-    { id: 305, title: "Ambient Morning Coffee", artist: "MintZa Music", thumbnail_url: "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", duration: "2:00:00", views: 670, created_at: "2023-11-09" },
-  ],
   liked: [], watch_later: [],
 };
 
@@ -459,8 +385,13 @@ const formatNumber = (num) => { if (num >= 1000000) return (num / 1000000).toFix
 // ==========================================
 export default function MyProfilePage() {
   const navigate = useNavigate();
-  const { playTrack, setShowFull, currentTrack, showFull } = useMusicPlayer(); // Hook into context
-  
+  const {
+    tracks,
+    playTrack,
+    currentTrack,
+    showFull
+  } = useMusicPlayer();
+
   const [profile, setProfile] = useState(null);
   const [activeTab, setActiveTab] = useState("videos");
   const [showEditProfile, setShowEditProfile] = useState(false);
@@ -478,15 +409,9 @@ export default function MyProfilePage() {
   const handleUploadProfilePic = async (file) => { setUploadingProfilePic(true); await new Promise(r => setTimeout(r, 1000)); setProfile(prev => ({ ...prev, profilePicture: URL.createObjectURL(file) })); setUploadingProfilePic(false); };
   const handleUploadCoverPhoto = async (file) => { setUploadingCoverPhoto(true); await new Promise(r => setTimeout(r, 1000)); setProfile(prev => ({ ...prev, coverPhoto: URL.createObjectURL(file) })); setUploadingCoverPhoto(false); };
 
-  // MUSIC CONTEXT HANDLER
-  const handlePlayMusic = (id) => {
-    const track = MY_CONTENT.music.find(t => t.id === id);
-    if (track) {
-      playTrack({
-        ...track,
-        thumbnail: track.thumbnail_url // Map key for NowPlaying background
-      });
-    }
+  // MUSIC HANDLER - Passes track object directly to context
+  const handlePlayMusic = (track) => {
+    playTrack(track);
   };
 
   if (isLoading) return (
@@ -499,7 +424,7 @@ export default function MyProfilePage() {
   const tabs = [
     { key: "videos", label: "Videos", icon: Grid, count: MY_CONTENT.videos.length },
     { key: "shorts", label: "Shorts", icon: Play, count: MY_CONTENT.shorts.length },
-    { key: "music", label: "Music", icon: Music, count: MY_CONTENT.music.length },
+    { key: "music", label: "Music", icon: Music, count: tracks.length },
     { key: "about", label: "About", icon: null, count: null },
   ];
 
@@ -612,17 +537,21 @@ export default function MyProfilePage() {
           <>
             <div className="flex flex-col md:flex-row items-center md:items-end gap-6 mb-10">
               <div className="w-44 h-44 md:w-52 md:h-52 rounded-lg overflow-hidden bg-gray-800 shadow-2xl shadow-black/60 flex-shrink-0">
-                <img src={MY_CONTENT.music[0].thumbnail_url} alt="Playlist" className="w-full h-full object-cover" />
+                <img src={tracks.length ? (tracks[0].thumbnail_url || tracks[0].thumbnail || tracks[0].cover) : "/default-music.jpg"} alt="Playlist" className="w-full h-full object-cover" />
               </div>
               <div className="text-center md:text-left">
                 <p className="text-xs font-bold uppercase tracking-widest text-gray-400">Playlist</p>
                 <h2 className="text-3xl md:text-5xl font-black text-white mt-2 leading-tight">My Music</h2>
-                <p className="text-gray-400 text-sm mt-3">{MY_CONTENT.music.length} tracks · {formatNumber(MY_CONTENT.music.reduce((a, b) => a + b.views, 0))} total plays</p>
+                <p className="text-gray-400 text-sm mt-3">{tracks.length} tracks · {formatNumber(tracks.reduce((a, b) => a + (b.views || 0), 0))} total plays</p>
               </div>
             </div>
             
             <div className="flex items-center gap-4 mb-6">
-              <button onClick={() => handlePlayMusic(MY_CONTENT.music[0].id)} className="w-14 h-14 rounded-full bg-[#1DB954] flex items-center justify-center shadow-lg shadow-[#1DB954]/30 hover:scale-105 hover:bg-[#1ed760] transition-all">
+              <button 
+                onClick={() => tracks.length && handlePlayMusic(tracks[0])} 
+                className="w-14 h-14 rounded-full bg-[#1DB954] flex items-center justify-center shadow-lg shadow-[#1DB954]/30 hover:scale-105 hover:bg-[#1ed760] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={!tracks.length}
+              >
                 <Play className="text-black ml-1" size={24} fill="currentColor" />
               </button>
               <button className="w-10 h-10 rounded-full border-2 border-gray-600 flex items-center justify-center text-gray-400 hover:text-white hover:border-white transition-colors">
@@ -632,7 +561,7 @@ export default function MyProfilePage() {
 
             <div className="mb-8">
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                {MY_CONTENT.music.slice(0, 5).map((track) => (
+                {tracks.slice(0, 5).map((track) => (
                   <MusicFeaturedCard 
                     key={track.id} 
                     track={track} 
@@ -645,7 +574,7 @@ export default function MyProfilePage() {
 
             <div className="border-t border-white/10 my-6"></div>
             <MusicList 
-              tracks={MY_CONTENT.music} 
+              tracks={tracks} 
               onPlay={handlePlayMusic} 
               currentTrackId={currentTrack?.id} 
             />
@@ -709,18 +638,5 @@ export default function MyProfilePage() {
       {/* RENDER NOW PLAYING FULL SCREEN MODAL */}
       {showFull && currentTrack && <NowPlaying />}
     </div>
-  );
-}
-
-// ==========================================
-// 7. APP WRAPPER (Required to provide Context)
-// ==========================================
-// In your actual app, you would wrap your <App /> or Router in <MusicPlayerProvider />.
-// For this single-file demo to work, export a wrapped version:
-export function App() {
-  return (
-    <MusicPlayerProvider>
-      <MyProfilePage />
-    </MusicPlayerProvider>
   );
 }
