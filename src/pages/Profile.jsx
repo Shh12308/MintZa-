@@ -1,14 +1,20 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import {
-  Play, Grid, Music, LogOut, Verified, Search, MapPin, Calendar,
-  Users, Eye, ExternalLink, Globe, Twitter, Github, Instagram, Youtube,
-  Mail, Camera, Pencil, Heart, Clock, Lock, MoreHorizontal, Volume2,
-  Headphones, Disc3, X, Minimize, Pause, SkipBack, SkipForward, 
-  Shuffle, Repeat, Repeat1, VolumeX, Volume1 
+  Play, Grid, Music, LogOut, Verified, Search, MapPin,
+  Users, Eye, ExternalLink, Mail, Camera, Pencil, Heart, Clock,
+  MoreHorizontal, Volume2, Disc3, X, Minimize, Pause,
+  SkipBack, SkipForward, Shuffle, Repeat, Repeat1, VolumeX, Volume1 
 } from "lucide-react";
 import { useMusicPlayer } from "../context/MusicPlayerContext";
-import { getProfile, getMyVideos, getMyShorts } from "../utils/api";
+import {
+  getProfile,
+  updateProfile,
+  uploadProfilePic,
+  uploadCoverPhoto,
+  getMyVideos,
+  getMyShorts
+} from "../utils/api";
 
 // ==========================================
 // 1. NOW PLAYING COMPONENT
@@ -157,7 +163,12 @@ function EditProfileModal({ isOpen, onClose, profile, onSave, onUploadProfilePic
   const coverPhotoRef = useRef(null);
 
   useEffect(() => {
-    if (profile) setFormData({ displayName: profile.displayName || "", bio: profile.bio || "", location: profile.location || "", website: profile.website || "" });
+    if (profile) setFormData({ 
+      displayName: profile.displayName || profile.username || "", 
+      bio: profile.bio || "", 
+      location: profile.location || "", 
+      website: profile.website || "" 
+    });
   }, [profile, isOpen]);
 
   const handleChange = (e) => setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -180,7 +191,7 @@ function EditProfileModal({ isOpen, onClose, profile, onSave, onUploadProfilePic
         </div>
         <div className="p-6 space-y-6">
           <div className="relative w-full h-32 md:h-48 bg-gray-800 rounded-lg overflow-hidden group">
-            <img src={profile.coverPhoto || "/default-cover.jpg"} alt="Cover" className="w-full h-full object-cover" />
+            <img src={profile.coverPhoto || profile.cover_url || "/default-cover.jpg"} alt="Cover" className="w-full h-full object-cover" />
             <label htmlFor="cover-upload" className="absolute inset-0 bg-black bg-opacity-40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
               <div className="bg-white text-black px-4 py-2 rounded-full flex items-center gap-2 font-medium text-sm">
                 <Camera className="w-4 h-4" /> {uploadingCoverPhoto ? "Uploading..." : "Edit Cover"}
@@ -190,7 +201,9 @@ function EditProfileModal({ isOpen, onClose, profile, onSave, onUploadProfilePic
           </div>
           <div className="relative flex justify-start -mt-12 md:-mt-16 pl-4">
             <div className="relative w-24 h-24 md:w-32 md:h-32">
-              <div className="w-full h-full rounded-full p-1 bg-black"><img src={profile.profilePicture || "/default-avatar.png"} alt="Profile" className="w-full h-full rounded-full object-cover" /></div>
+              <div className="w-full h-full rounded-full p-1 bg-black">
+                <img src={profile.profilePicture || profile.profile_url || "/default-avatar.png"} alt="Profile" className="w-full h-full rounded-full object-cover" />
+              </div>
               <label htmlFor="profile-upload" className="absolute bottom-1 right-1 bg-blue-600 hover:bg-blue-700 text-white p-2 rounded-full cursor-pointer shadow-lg transition-transform hover:scale-110">
                 <Camera className="w-4 h-4" />
               </label>
@@ -233,7 +246,15 @@ function EditProfileModal({ isOpen, onClose, profile, onSave, onUploadProfilePic
 // 3. TIKTOK SHORTS GRID
 // ==========================================
 const ShortsGrid = ({ shorts, onPlay }) => {
-  const formatViews = (n) => { if (n >= 1000000) return (n / 1000000).toFixed(1) + "M"; if (n >= 1000) return (n / 1000).toFixed(1) + "K"; return n?.toString() || "0"; };
+  const formatViews = (n) => { 
+    if (!n) return "0"; 
+    if (n >= 1000000) return (n / 1000000).toFixed(1) + "M"; 
+    if (n >= 1000) return (n / 1000).toFixed(1) + "K"; 
+    return n.toString(); 
+  };
+  
+  if (!shorts.length) return null;
+  
   return (
     <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 md:gap-3">
       {shorts.map((item) => (
@@ -277,8 +298,12 @@ const ShortsGrid = ({ shorts, onPlay }) => {
 // ==========================================
 const MusicList = ({ tracks, onPlay, currentTrackId }) => {
   const [hoveredId, setHoveredId] = useState(null);
-  const formatDuration = (d) => d;
-  const formatViews = (n) => { if (n >= 1000000) return (n / 1000000).toFixed(1) + "M"; if (n >= 1000) return (n / 1000).toFixed(1) + "K"; return n?.toString() || "0"; };
+  const formatViews = (n) => { 
+    if (!n) return "0"; 
+    if (n >= 1000000) return (n / 1000000).toFixed(1) + "M"; 
+    if (n >= 1000) return (n / 1000).toFixed(1) + "K"; 
+    return n?.toString() || "0"; 
+  };
 
   return (
     <div>
@@ -325,7 +350,7 @@ const MusicList = ({ tracks, onPlay, currentTrackId }) => {
                 </div>
               </div>
               <div className="hidden sm:block text-xs text-gray-500 truncate">{track.created_at ? new Date(track.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : ""}</div>
-              <div className="text-right text-xs text-gray-500 font-mono">{formatDuration(track.duration)}</div>
+              <div className="text-right text-xs text-gray-500 font-mono">{track.duration || "--:--"}</div>
               <div className="flex items-center justify-end gap-1">
                 <span className="text-xs text-gray-600 hidden md:inline">{formatViews(track.views)}</span>
                 <button onClick={(e) => e.stopPropagation()} className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-white transition-all p-1"><MoreHorizontal size={16} /></button>
@@ -370,7 +395,7 @@ export default function MyProfilePage() {
     showFull
   } = useMusicPlayer();
 
-  // State now holds real backend data
+  // Backend data state
   const [profile, setProfile] = useState(null);
   const [videos, setVideos] = useState([]);
   const [shorts, setShorts] = useState([]);
@@ -378,65 +403,142 @@ export default function MyProfilePage() {
   const [activeTab, setActiveTab] = useState("videos");
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [hoverCover, setHoverCover] = useState(false);
   const [hoverAvatar, setHoverAvatar] = useState(false);
   const [uploadingProfilePic, setUploadingProfilePic] = useState(false);
   const [uploadingCoverPhoto, setUploadingCoverPhoto] = useState(false);
 
-  // Fetch real data on mount
+  // Fetch all data from backend on mount
   useEffect(() => {
-    const fetchProfileData = async () => {
+    const fetchAllData = async () => {
       try {
-        const [profileRes, videosRes, shortsRes] = await Promise.all([
+        setIsLoading(true);
+        setError(null);
+        
+        const [profileData, videosData, shortsData] = await Promise.all([
           getProfile(),
-          getMyVideos(),
-          getMyShorts()
+          getMyVideos().catch(() => []),
+          getMyShorts().catch(() => [])
         ]);
-        setProfile(profileRes);
-        setVideos(videosRes || []);
-        setShorts(shortsRes || []);
-      } catch (error) {
-        console.error("Failed to load profile data:", error);
+
+        // Normalize profile data from backend
+        const normalizedProfile = {
+          id: profileData.id,
+          username: profileData.username,
+          displayName: profileData.display_name || profileData.displayName || profileData.username,
+          email: profileData.email,
+          bio: profileData.bio || "",
+          location: profileData.location || "",
+          website: profileData.website || "",
+          is_verified: profileData.is_verified || false,
+          profilePicture: profileData.profile_url || profileData.profilePicture || null,
+          coverPhoto: profileData.cover_url || profileData.coverPhoto || null,
+          stats: {
+            subscribers: profileData.subscribers_count || profileData.stats?.subscribers || 0,
+            totalViews: profileData.total_views || profileData.stats?.totalViews || 0,
+            videoCount: videosData.length
+          },
+          role: profileData.role || "user"
+        };
+
+        setProfile(normalizedProfile);
+        setVideos(Array.isArray(videosData) ? videosData : []);
+        setShorts(Array.isArray(shortsData) ? shortsData : []);
+      } catch (err) {
+        console.error("Failed to load profile data:", err);
+        setError("Failed to load profile. Please try again.");
       } finally {
         setIsLoading(false);
       }
     };
 
-    fetchProfileData();
+    fetchAllData();
   }, []);
 
+  // Save profile to backend
   const handleSaveProfile = async (data) => { 
-    setProfile((prev) => ({ ...prev, ...data })); 
-    // TODO: Hook up to API call to save profile (e.g., updateProfile(data))
-    await new Promise(r => setTimeout(r, 300)); 
+    try {
+      const response = await updateProfile({
+        display_name: data.displayName,
+        bio: data.bio,
+        location: data.location,
+        website: data.website
+      });
+      
+      setProfile((prev) => ({ 
+        ...prev, 
+        displayName: data.displayName,
+        bio: data.bio,
+        location: data.location,
+        website: data.website
+      }));
+    } catch (err) {
+      console.error("Failed to save profile:", err);
+    }
   };
   
+  // Upload profile picture to backend (S3)
   const handleUploadProfilePic = async (file) => { 
     setUploadingProfilePic(true); 
-    // TODO: Hook up to API call to upload image
-    await new Promise(r => setTimeout(r, 1000)); 
-    setProfile(prev => ({ ...prev, profilePicture: URL.createObjectURL(file) })); 
-    setUploadingProfilePic(false); 
+    try {
+      const response = await uploadProfilePic(file);
+      const newUrl = response.profile_url || response.url;
+      setProfile(prev => ({ ...prev, profilePicture: newUrl }));
+    } catch (err) {
+      console.error("Failed to upload profile picture:", err);
+      // Fallback to local preview if upload fails
+      setProfile(prev => ({ ...prev, profilePicture: URL.createObjectURL(file) }));
+    } finally {
+      setUploadingProfilePic(false); 
+    }
   };
   
+  // Upload cover photo to backend (S3)
   const handleUploadCoverPhoto = async (file) => { 
     setUploadingCoverPhoto(true); 
-    // TODO: Hook up to API call to upload image
-    await new Promise(r => setTimeout(r, 1000)); 
-    setProfile(prev => ({ ...prev, coverPhoto: URL.createObjectURL(file) })); 
-    setUploadingCoverPhoto(false); 
+    try {
+      const response = await uploadCoverPhoto(file);
+      const newUrl = response.cover_url || response.url;
+      setProfile(prev => ({ ...prev, coverPhoto: newUrl }));
+    } catch (err) {
+      console.error("Failed to upload cover photo:", err);
+      setProfile(prev => ({ ...prev, coverPhoto: URL.createObjectURL(file) }));
+    } finally {
+      setUploadingCoverPhoto(false); 
+    }
   };
 
   const handlePlayMusic = (track) => {
     playTrack(track);
   };
 
-  if (isLoading || !profile) return (
-    <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center">
-      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mb-4"></div>
-      <p className="text-gray-400 animate-pulse">Loading your profile...</p>
-    </div>
-  );
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mb-4"></div>
+        <p className="text-gray-400 animate-pulse">Loading your profile...</p>
+      </div>
+    );
+  }
+
+  // Error state
+  if (error && !profile) {
+    return (
+      <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center p-4">
+        <p className="text-red-400 mb-4">{error}</p>
+        <button 
+          onClick={() => window.location.reload()} 
+          className="px-6 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg transition"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  if (!profile) return null;
 
   const tabs = [
     { key: "videos", label: "Videos", icon: Grid, count: videos.length },
@@ -468,10 +570,14 @@ export default function MyProfilePage() {
         </div>
       </header>
 
-      {/* COVER */}
+      {/* COVER PHOTO */}
       <div className="relative group" onClick={() => setShowEditProfile(true)}>
         <div className="h-48 md:h-72 w-full bg-gradient-to-r from-gray-800 to-black overflow-hidden">
-          {profile.coverPhoto && <img src={profile.coverPhoto} alt="Cover" className="w-full h-full object-cover opacity-80" />}
+          {profile.coverPhoto ? (
+            <img src={profile.coverPhoto} alt="Cover" className="w-full h-full object-cover opacity-80" />
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-blue-900 to-purple-900"></div>
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent"></div>
         </div>
         <div className={`absolute inset-0 flex items-center justify-center gap-2 bg-black/50 transition-opacity duration-200 cursor-pointer ${hoverCover ? "opacity-100" : "opacity-0"}`}
@@ -485,7 +591,13 @@ export default function MyProfilePage() {
         <div className="flex flex-col md:flex-row gap-6 items-start md:items-end -mt-16 md:-mt-12 relative z-10">
           <div className="relative group flex-shrink-0" onMouseEnter={() => setHoverAvatar(true)} onMouseLeave={() => setHoverAvatar(false)} onClick={() => setShowEditProfile(true)}>
             <div className="w-32 h-32 md:w-36 md:h-36 rounded-full p-1 bg-black border-4 border-[#18181b] shadow-2xl cursor-pointer">
-              <img src={profile.profilePicture || "/default-avatar.png"} alt={profile.displayName} className="w-full h-full rounded-full object-cover" />
+              {profile.profilePicture ? (
+                <img src={profile.profilePicture} alt={profile.displayName} className="w-full h-full rounded-full object-cover" />
+              ) : (
+                <div className="w-full h-full rounded-full bg-gradient-to-br from-blue-600 to-purple-600 flex items-center justify-center text-3xl font-bold">
+                  {profile.displayName?.[0]?.toUpperCase() || "U"}
+                </div>
+              )}
             </div>
             <div className={`absolute inset-0 flex items-center justify-center rounded-full bg-black/50 transition-opacity duration-200 ${hoverAvatar ? "opacity-100" : "opacity-0"}`}>
               <Camera size={24} />
@@ -511,10 +623,22 @@ export default function MyProfilePage() {
               </div>
             </div>
             <div className="flex items-center gap-6 mt-3">
-              <div className="flex items-center gap-1.5 text-sm"><Users size={15} className="text-gray-500" /><span className="text-white font-semibold">{formatNumber(profile.stats?.subscribers)}</span><span className="text-gray-500">subscribers</span></div>
-              <div className="flex items-center gap-1.5 text-sm"><Eye size={15} className="text-gray-500" /><span className="text-white font-semibold">{formatNumber(profile.stats?.totalViews)}</span><span className="text-gray-500">views</span></div>
+              <div className="flex items-center gap-1.5 text-sm">
+                <Users size={15} className="text-gray-500" />
+                <span className="text-white font-semibold">{formatNumber(profile.stats.subscribers)}</span>
+                <span className="text-gray-500">subscribers</span>
+              </div>
+              <div className="flex items-center gap-1.5 text-sm">
+                <Eye size={15} className="text-gray-500" />
+                <span className="text-white font-semibold">{formatNumber(profile.stats.totalViews)}</span>
+                <span className="text-gray-500">views</span>
+              </div>
             </div>
-            {profile.bio && <p className="mt-3 text-gray-300 text-sm leading-relaxed max-w-2xl">{profile.bio.split("\n")[0]}</p>}
+            {profile.bio && (
+              <p className="mt-3 text-gray-300 text-sm leading-relaxed max-w-2xl">
+                {profile.bio.split("\n")[0]}
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -528,7 +652,11 @@ export default function MyProfilePage() {
               <button key={tab.key} onClick={() => setActiveTab(tab.key)} className={`flex items-center gap-2 pb-3 px-4 border-b-2 transition-all text-sm font-medium tracking-wide whitespace-nowrap ${activeTab === tab.key ? "border-white text-white" : "border-transparent text-gray-500 hover:text-gray-300"}`}>
                 {Icon && <Icon size={16} />}
                 {tab.label}
-                {tab.count !== null && <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeTab === tab.key ? "bg-white/20 text-white" : "bg-white/5 text-gray-600"}`}>{tab.count}</span>}
+                {tab.count !== null && (
+                  <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeTab === tab.key ? "bg-white/20 text-white" : "bg-white/5 text-gray-600"}`}>
+                    {tab.count}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -537,10 +665,13 @@ export default function MyProfilePage() {
 
       {/* CONTENT AREA */}
       <div className="container mx-auto px-4 py-8 pb-20">
+        {/* SHORTS TAB */}
         {isShortsTab && (
           <>
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-pink-500 via-red-500 to-yellow-400 flex items-center justify-center"><Play size={16} className="text-white ml-0.5" fill="currentColor" /></div>
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-pink-500 via-red-500 to-yellow-400 flex items-center justify-center">
+                <Play size={16} className="text-white ml-0.5" fill="currentColor" />
+              </div>
               <div>
                 <h2 className="text-white font-bold text-lg">Your Shorts</h2>
                 <p className="text-gray-500 text-xs">{shorts.length} shorts</p>
@@ -549,13 +680,12 @@ export default function MyProfilePage() {
             {shorts.length > 0 ? (
               <ShortsGrid shorts={shorts} onPlay={(id) => navigate(`/shorts/${id}`)} />
             ) : (
-              <div className="text-center py-16 text-gray-500 border border-dashed border-gray-800 rounded-xl">
-                No shorts uploaded yet.
-              </div>
+              <EmptyState message="No shorts uploaded yet" icon={<Play size={48} className="text-gray-600" />} />
             )}
           </>
         )}
 
+        {/* MUSIC TAB */}
         {isMusicTab && (
           <>
             <div className="flex flex-col md:flex-row items-center md:items-end gap-6 mb-10">
@@ -563,13 +693,17 @@ export default function MyProfilePage() {
                 {tracks.length > 0 ? (
                   <img src={tracks[0].thumbnail_url || tracks[0].thumbnail || tracks[0].cover} alt="Playlist" className="w-full h-full object-cover" />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-gray-600"><Music size={48}/></div>
+                  <div className="w-full h-full flex items-center justify-center text-gray-600">
+                    <Music size={48} />
+                  </div>
                 )}
               </div>
               <div className="text-center md:text-left">
                 <p className="text-xs font-bold uppercase tracking-widest text-gray-400">Playlist</p>
                 <h2 className="text-3xl md:text-5xl font-black text-white mt-2 leading-tight">My Music</h2>
-                <p className="text-gray-400 text-sm mt-3">{tracks.length} tracks · {formatNumber(tracks.reduce((a, b) => a + (b.views || 0), 0))} total plays</p>
+                <p className="text-gray-400 text-sm mt-3">
+                  {tracks.length} tracks · {formatNumber(tracks.reduce((a, b) => a + (b.views || 0), 0))} total plays
+                </p>
               </div>
             </div>
             
@@ -600,19 +734,14 @@ export default function MyProfilePage() {
 
             <div className="border-t border-white/10 my-6"></div>
             {tracks.length > 0 ? (
-              <MusicList 
-                tracks={tracks} 
-                onPlay={handlePlayMusic} 
-                currentTrackId={currentTrack?.id} 
-              />
+              <MusicList tracks={tracks} onPlay={handlePlayMusic} currentTrackId={currentTrack?.id} />
             ) : (
-              <div className="text-center py-16 text-gray-500 border border-dashed border-gray-800 rounded-xl">
-                No music uploaded yet.
-              </div>
+              <EmptyState message="No music uploaded yet" icon={<Music size={48} className="text-gray-600" />} />
             )}
           </>
         )}
 
+        {/* ABOUT TAB */}
         {activeTab === "about" && (
           <div className="max-w-2xl space-y-8">
             <div>
@@ -638,10 +767,15 @@ export default function MyProfilePage() {
                   <a href={profile.website} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline font-medium text-sm break-all">{profile.website}</a>
                 </div>
               )}
+              <div className="bg-gray-900/50 border border-white/5 rounded-xl p-4">
+                <div className="flex items-center gap-2 text-gray-500 text-sm mb-1"><Users size={14} /> Role</div>
+                <p className="text-white font-medium capitalize">{profile.role}</p>
+              </div>
             </div>
           </div>
         )}
 
+        {/* VIDEOS TAB */}
         {activeTab === "videos" && (
           <>
             {videos.length > 0 ? (
@@ -655,8 +789,12 @@ export default function MyProfilePage() {
                           <Play className="text-white ml-1" size={24} fill="currentColor" />
                         </div>
                       </div>
-                      <div className="absolute bottom-2 right-2 bg-black/80 backdrop-blur-sm text-white text-xs font-medium px-1.5 py-0.5 rounded">{item.duration}</div>
-                      <div className="absolute top-2 left-2 bg-black/60 backdrop-blur-sm text-white text-xs font-bold px-1.5 py-0.5 rounded">{(item.views || 0).toLocaleString()} views</div>
+                      {item.duration && (
+                        <div className="absolute bottom-2 right-2 bg-black/80 backdrop-blur-sm text-white text-xs font-medium px-1.5 py-0.5 rounded">{item.duration}</div>
+                      )}
+                      {item.views > 0 && (
+                        <div className="absolute top-2 left-2 bg-black/60 backdrop-blur-sm text-white text-xs font-bold px-1.5 py-0.5 rounded">{item.views.toLocaleString()} views</div>
+                      )}
                     </div>
                     <div className="mt-3">
                       <h3 className="text-white font-medium text-sm leading-snug line-clamp-2 group-hover:text-blue-400 transition-colors">{item.title}</h3>
@@ -665,15 +803,13 @@ export default function MyProfilePage() {
                 ))}
               </div>
             ) : (
-              <div className="text-center py-16 text-gray-500 border border-dashed border-gray-800 rounded-xl">
-                No videos uploaded yet.
-              </div>
+              <EmptyState message="No videos uploaded yet" icon={<Grid size={48} className="text-gray-600" />} />
             )}
           </>
         )}
       </div>
 
-      {/* RENDER EDIT PROFILE MODAL */}
+      {/* EDIT PROFILE MODAL */}
       <EditProfileModal
         isOpen={showEditProfile}
         onClose={() => setShowEditProfile(false)}
@@ -685,8 +821,20 @@ export default function MyProfilePage() {
         uploadingCoverPhoto={uploadingCoverPhoto}
       />
 
-      {/* RENDER NOW PLAYING FULL SCREEN MODAL */}
+      {/* NOW PLAYING MODAL */}
       {showFull && currentTrack && <NowPlaying />}
+    </div>
+  );
+}
+
+// ==========================================
+// 6. EMPTY STATE COMPONENT
+// ==========================================
+function EmptyState({ message, icon }) {
+  return (
+    <div className="text-center py-16 text-gray-500 border border-dashed border-gray-800 rounded-xl flex flex-col items-center gap-3">
+      {icon}
+      <p>{message}</p>
     </div>
   );
 }
