@@ -31,7 +31,7 @@ const ShortsPage = lazy(() => import("../pages/ShortsPage"));
 const AdminDashboard = lazy(() => import("../pages/AdminDashboard"));
 const ProfilePage = lazy(() => import("../pages/Profile"));
 const BrowsePage = lazy(() => import("../pages/BrowsePage"));
-const Messages = lazy(() => import("../pages/Messages"));
+const ChatModule = lazy(() => import("../pages/Messages"));
 const Livestreams = lazy(() => import("../pages/Livestreams"));
 
 // Lazy-loaded Components
@@ -70,7 +70,7 @@ function AppRoutes() {
 
       {/* No AuthRoute */}
       <Route path="/profile" element={<ProfilePage />} />
-      <Route path="/messages" element={<Messages />} />
+      <Route path="/messages" element={<ChatModule />} />
 
       <Route path="/music" element={<Music />} />
       <Route path="/shop" element={<BrowsePage />} />
