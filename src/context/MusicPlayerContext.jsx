@@ -108,6 +108,16 @@ export const MusicPlayerProvider = ({ children }) => {
     }
   }, []);
 
+  const playTrack = useCallback(
+  (track) => {
+    const index = tracks.findIndex((t) => t.id === track.id);
+
+    handleTrackSelect(track, index === -1 ? 0 : index);
+    setShowFull(true);
+  },
+  [tracks, handleTrackSelect]
+);
+
   const nextTrack = useCallback(() => {
     if (!tracks.length) return;
 
@@ -171,31 +181,38 @@ export const MusicPlayerProvider = ({ children }) => {
   );
 
   const value = {
-    tracks,
-    currentTrack,
-    currentTrackIndex,
-    playing,
-    progress,
-    duration,
-    volume,
-    shuffle,
-    repeat,
-    queue,
-    favorites,
-    showFull,
-    setShowFull,
-    togglePlay,
-    handleTrackSelect,
-    nextTrack,
-    prevTrack,
-    seek,
-    changeVolume,
-    setShuffle,
-    setRepeat,
-    addToFavorites,
-    removeFromFavorites,
-    audioRef,
-  };
+  tracks,
+  currentTrack,
+  currentTrackIndex,
+  playing,
+  progress,
+  duration,
+  volume,
+  shuffle,
+  repeat,
+  queue,
+  favorites,
+
+  showFull,
+  setShowFull,
+
+  playTrack,          // <-- ADD THIS
+  handleTrackSelect,
+
+  togglePlay,
+  nextTrack,
+  prevTrack,
+  seek,
+  changeVolume,
+
+  setShuffle,
+  setRepeat,
+
+  addToFavorites,
+  removeFromFavorites,
+
+  audioRef,
+};
 
   return (
     <MusicPlayerContext.Provider value={value}>
@@ -205,4 +222,14 @@ export const MusicPlayerProvider = ({ children }) => {
   );
 };
 
-export const useMusicPlayer = () => useContext(MusicPlayerContext);
+export const useMusicPlayer = () => {
+  const context = useContext(MusicPlayerContext);
+
+  if (!context) {
+    throw new Error(
+      "useMusicPlayer must be used inside MusicPlayerProvider"
+    );
+  }
+
+  return context;
+};
