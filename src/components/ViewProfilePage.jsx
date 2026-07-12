@@ -20,8 +20,8 @@ import {
   Search,
   Bell,
   X,
-  MoreVertical,  // ← was missing
-  Lock            // ← was missing
+  MoreVertical,
+  Lock
 } from "lucide-react";
 
 const STORY_REACTIONS = ["❤️", "😂", "😮", "🔥", "👏"];
@@ -33,7 +33,7 @@ export default function ViewProfilePage() {
   const { user: currentUser, loading: authLoading } = useAuth();
 
   const [profile, setProfile] = useState(null);
-  const [error, setError] = useState(null);       // ← added
+  const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState("videos");
 
   const [videos, setVideos] = useState([]);
@@ -50,13 +50,11 @@ export default function ViewProfilePage() {
 
   const [copied, setCopied] = useState(false);
 
-  // Compute permissions WITHOUT putting in dependency array
   const isOwner = currentUser?.id === profile?.id;
   const isBanned = profile?.banned;
   const isBlocked = profile?.blockedByViewer || profile?.viewerBlockedUser;
   const canViewPrivate = isOwner || profile?.isPrivate === false || profile?.isFollowing;
 
-  // Wait for auth before fetching
   useEffect(() => {
     if (authLoading) return;
 
@@ -73,7 +71,6 @@ export default function ViewProfilePage() {
 
         if (!data.user) {
           setError("Invalid response from server");
-          console.error("Response missing data.user:", data);
           return;
         }
 
@@ -81,7 +78,6 @@ export default function ViewProfilePage() {
         setStories(data.stories || []);
         setHighlights(data.highlights || []);
 
-        // Only set content if viewer can see it
         if (!data.user.isPrivate || isOwner || data.user.isFollowing) {
           setVideos(data.videos || []);
           setShorts(data.shorts || []);
@@ -96,9 +92,8 @@ export default function ViewProfilePage() {
     };
 
     fetchProfile();
-  }, [username, authLoading]); // ← removed canViewPrivate, added authLoading
+  }, [username, authLoading]);
 
-  // Story timer
   useEffect(() => {
     if (activeStoryIndex !== null && stories[activeStoryIndex]) {
       storyTimer.current = setTimeout(() => {
@@ -108,9 +103,105 @@ export default function ViewProfilePage() {
     return () => clearTimeout(storyTimer.current);
   }, [activeStoryIndex, stories]);
 
-  // ... rest of your component (nextStory, prevStory, etc.) stays the same
+  const nextStory = () => {
+    if (activeStoryIndex === stories.length - 1) {
+      setActiveStoryIndex(null);
+      setShowStoryViewer(false);
+    } else {
+      setActiveStoryIndex(activeStoryIndex + 1);
+    }
+  };
 
-  // AUTH LOADING STATE — add this BEFORE the profile null check
+  const prevStory = () => {
+    if (activeStoryIndex > 0) {
+      setActiveStoryIndex(activeStoryIndex - 1);
+    }
+  };
+
+  const handleFollow = async () => {
+    if (!currentUser) return;
+    try {
+      const res = await fetch(`${BACKEND}/api/users/${profile.username}/follow`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ followerId: currentUser.id }),
+      });
+      if (res.ok) {
+        setProfile({ 
+          ...profile, 
+          isFollowing: true,
+          followersCount: (profile.followersCount || 0) + 1
+        });
+      }
+    } catch (err) {
+      console.error("Follow error:", err);
+    }
+  };
+
+  const handleUnfollow = async () => {
+    if (!currentUser) return;
+    try {
+      const res = await fetch(`${BACKEND}/api/users/${profile.username}/unfollow`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ followerId: currentUser.id }),
+      });
+      if (res.ok) {
+        setProfile({ 
+          ...profile, 
+          isFollowing: false,
+          followersCount: Math.max(0, (profile.followersCount || 1) - 1)
+        });
+      }
+    } catch (err) {
+      console.error("Unfollow error:", err);
+    }
+  };
+
+  const openStories = (index = 0) => {
+    setActiveStoryIndex(index);
+    setShowStoryViewer(true);
+  };
+
+  const reactToStory = async (emoji) => {
+    if (!currentUser) return;
+    try {
+      const story = stories[activeStoryIndex];
+      await fetch(`${BACKEND}/api/stories/${story.id}/react`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emoji }),
+      });
+      
+      const updatedStories = [...stories];
+      const storyIndex = updatedStories.findIndex(s => s.id === story.id);
+      
+      if (storyIndex !== -1) {
+        const existingReaction = updatedStories[storyIndex].reactions?.find(r => r.userId === currentUser.id);
+        if (existingReaction) {
+          existingReaction.emoji = emoji;
+        } else {
+          if (!updatedStories[storyIndex].reactions) {
+            updatedStories[storyIndex].reactions = [];
+          }
+          updatedStories[storyIndex].reactions.push({
+            userId: currentUser.id,
+            emoji
+          });
+        }
+        setStories(updatedStories);
+      }
+    } catch (error) {
+      console.error("Error reacting to story:", error);
+    }
+  };
+
+  const copyProfileLink = () => {
+    navigator.clipboard.writeText(`${window.location.origin}/${username}`);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   if (authLoading) {
     return (
       <div className="flex justify-center items-center h-screen bg-black">
@@ -122,7 +213,6 @@ export default function ViewProfilePage() {
     );
   }
 
-  // ERROR STATE — add this AFTER auth loading check
   if (error) {
     return (
       <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center text-center px-4">
@@ -138,7 +228,6 @@ export default function ViewProfilePage() {
     );
   }
 
-  // BANNED STATE
   if (isBanned) {
     return (
       <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center text-center px-4">
@@ -148,7 +237,6 @@ export default function ViewProfilePage() {
     );
   }
 
-  // BLOCKED STATE
   if (isBlocked) {
     return (
       <div className="flex flex-col items-center justify-center h-screen bg-black text-white">
@@ -161,7 +249,6 @@ export default function ViewProfilePage() {
     );
   }
 
-  // PROFILE LOADING STATE
   if (!profile) {
     return (
       <div className="flex justify-center items-center h-screen bg-black">
@@ -194,6 +281,8 @@ export default function ViewProfilePage() {
     const isRepost = activeTab === "reposts";
     const originalVideo = isRepost ? item.originalVideo : item;
     
+    if (!originalVideo) return null;
+    
     return (
       <div key={item.id} className="relative group break-inside-avoid mb-4">
         <div 
@@ -206,24 +295,20 @@ export default function ViewProfilePage() {
             className="w-full h-auto object-cover"
           />
           
-          {/* Overlay with play button */}
           <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-40 transition-all flex items-center justify-center">
             <Play className="w-12 h-12 text-white opacity-0 group-hover:opacity-100 transition-all drop-shadow-lg" />
           </div>
           
-          {/* Duration badge */}
           <div className="absolute bottom-2 right-2 bg-black bg-opacity-70 text-white text-xs px-1 rounded">
             {originalVideo.duration}
           </div>
           
-          {/* Views count */}
           <div className="absolute bottom-2 left-2 bg-black bg-opacity-70 text-white text-xs px-1 rounded flex items-center gap-1">
             <Eye className="w-3 h-3" />
             {originalVideo.views > 1000 ? `${(originalVideo.views / 1000).toFixed(1)}K` : originalVideo.views}
           </div>
         </div>
         
-        {/* Repost badge */}
         {isRepost && (
           <div className="absolute top-2 left-2 bg-blue-600 text-white text-xs px-2 py-1 rounded flex items-center gap-1">
             <Repeat className="w-3 h-3" />
@@ -231,14 +316,12 @@ export default function ViewProfilePage() {
           </div>
         )}
         
-        {/* Pin badge */}
         {isRepost && item.pinned && (
           <div className="absolute top-2 right-2 bg-yellow-500 text-black text-xs px-2 py-1 rounded font-bold">
             📌 Pinned
           </div>
         )}
         
-        {/* Title */}
         <div className="mt-2 px-1">
           <h3 className="text-sm font-medium truncate">{originalVideo.title}</h3>
           <p className="text-xs text-gray-400">
@@ -299,7 +382,6 @@ export default function ViewProfilePage() {
           {/* Profile Picture and Basic Info */}
           <div className="flex flex-col items-center md:items-start flex-shrink-0">
             <div className="relative -mt-16 mb-4">
-              {/* Story Ring Wrapper */}
               <div
                 onClick={() => stories.length > 0 && openStories()}
                 className={`w-32 h-32 rounded-full p-1 cursor-pointer relative ${
@@ -410,7 +492,7 @@ export default function ViewProfilePage() {
             </div>
           </div>
           
-          {/* Stats Grid (Vertical layout for mobile cleaner) */}
+          {/* Stats Grid */}
           <div className="flex-1 w-full">
             <div className="grid grid-cols-3 gap-3 mb-6">
               <div className="bg-gray-900 border border-gray-800 rounded-xl p-3 text-center hover:border-gray-700 transition">
@@ -473,7 +555,7 @@ export default function ViewProfilePage() {
               {highlights.map((highlight) => (
                 <div
                   key={highlight.id}
-                  onClick={() => openStories(0)} // Assuming highlight opens a specific story set
+                  onClick={() => openStories(0)}
                   className="flex flex-col items-center gap-2 cursor-pointer flex-shrink-0 group"
                 >
                   <div className="w-20 h-20 rounded-full p-[2px] bg-gradient-to-tr from-pink-500 via-purple-500 to-yellow-500 transition-transform transform group-hover:scale-105">
@@ -583,7 +665,6 @@ export default function ViewProfilePage() {
               className="max-h-full max-w-full object-contain"
             />
             
-            {/* User Info Overlay */}
             <div className="absolute top-12 left-4 flex items-center gap-3 z-20">
               <img
                 src={profile.profilePicture}
@@ -598,7 +679,6 @@ export default function ViewProfilePage() {
               </div>
             </div>
             
-            {/* Navigation Areas */}
             <button
               onClick={prevStory}
               className="absolute left-0 top-0 bottom-0 w-1/3 z-10"
@@ -610,7 +690,6 @@ export default function ViewProfilePage() {
               disabled={activeStoryIndex === stories.length - 1}
             />
             
-            {/* Close Button */}
             <button
               onClick={() => {
                 setShowStoryViewer(false);
