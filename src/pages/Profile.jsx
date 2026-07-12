@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import {
-  Play, Grid, Music, LogOut, Verified, Search, Settings, MapPin, Calendar,
+  Play, Grid, Music, LogOut, Verified, Search, MapPin, Calendar,
   Users, Eye, ExternalLink, Globe, Twitter, Github, Instagram, Youtube,
   Mail, Camera, Pencil, Heart, Clock, Lock, MoreHorizontal, Volume2,
   Headphones, Disc3, X, Minimize, Pause, SkipBack, SkipForward, 
   Shuffle, Repeat, Repeat1, VolumeX, Volume1 
 } from "lucide-react";
 import { useMusicPlayer } from "../context/MusicPlayerContext";
+import { getProfile, getMyVideos, getMyShorts } from "../utils/api";
 
 // ==========================================
 // 1. NOW PLAYING COMPONENT
@@ -232,7 +233,7 @@ function EditProfileModal({ isOpen, onClose, profile, onSave, onUploadProfilePic
 // 3. TIKTOK SHORTS GRID
 // ==========================================
 const ShortsGrid = ({ shorts, onPlay }) => {
-  const formatViews = (n) => { if (n >= 1000000) return (n / 1000000).toFixed(1) + "M"; if (n >= 1000) return (n / 1000).toFixed(1) + "K"; return n.toString(); };
+  const formatViews = (n) => { if (n >= 1000000) return (n / 1000000).toFixed(1) + "M"; if (n >= 1000) return (n / 1000).toFixed(1) + "K"; return n?.toString() || "0"; };
   return (
     <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 md:gap-3">
       {shorts.map((item) => (
@@ -255,13 +256,13 @@ const ShortsGrid = ({ shorts, onPlay }) => {
             <div className="absolute right-1.5 bottom-14 flex flex-col items-center gap-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
               <div className="flex flex-col items-center gap-0.5">
                 <Heart size={16} className="text-white drop-shadow" />
-                <span className="text-white text-[8px] font-bold drop-shadow">{formatViews(Math.floor(item.views * 0.08))}</span>
+                <span className="text-white text-[8px] font-bold drop-shadow">{formatViews(Math.floor((item.views || 0) * 0.08))}</span>
               </div>
               <div className="flex flex-col items-center gap-0.5">
                 <div className="w-5 h-6 rounded-sm bg-gradient-to-b from-blue-400 to-purple-500 flex items-center justify-center">
                   <Disc3 size={12} className="text-white" />
                 </div>
-                <span className="text-white text-[8px] font-bold drop-shadow">{formatViews(Math.floor(item.views * 0.03))}</span>
+                <span className="text-white text-[8px] font-bold drop-shadow">{formatViews(Math.floor((item.views || 0) * 0.03))}</span>
               </div>
             </div>
           </div>
@@ -277,7 +278,7 @@ const ShortsGrid = ({ shorts, onPlay }) => {
 const MusicList = ({ tracks, onPlay, currentTrackId }) => {
   const [hoveredId, setHoveredId] = useState(null);
   const formatDuration = (d) => d;
-  const formatViews = (n) => { if (n >= 1000000) return (n / 1000000).toFixed(1) + "M"; if (n >= 1000) return (n / 1000).toFixed(1) + "K"; return n.toString(); };
+  const formatViews = (n) => { if (n >= 1000000) return (n / 1000000).toFixed(1) + "M"; if (n >= 1000) return (n / 1000).toFixed(1) + "K"; return n?.toString() || "0"; };
 
   return (
     <div>
@@ -326,7 +327,7 @@ const MusicList = ({ tracks, onPlay, currentTrackId }) => {
               <div className="hidden sm:block text-xs text-gray-500 truncate">{track.created_at ? new Date(track.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : ""}</div>
               <div className="text-right text-xs text-gray-500 font-mono">{formatDuration(track.duration)}</div>
               <div className="flex items-center justify-end gap-1">
-                <span className="text-xs text-gray-600 hidden md:inline">{formatViews(track.views || 0)}</span>
+                <span className="text-xs text-gray-600 hidden md:inline">{formatViews(track.views)}</span>
                 <button onClick={(e) => e.stopPropagation()} className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-white transition-all p-1"><MoreHorizontal size={16} /></button>
               </div>
             </div>
@@ -350,38 +351,15 @@ const MusicFeaturedCard = ({ track, onPlay, isPlaying }) => (
   </div>
 );
 
-// ==========================================
-// 5. PROFILE DATA (Videos/Shorts only - Music comes from backend)
-// ==========================================
-const MY_PROFILE = {
-  id: 1, username: "johndoe", displayName: "John Doe", email: "john@johndoe.dev",
-  bio: "Frontend developer by day, content creator by night. 🚀\n\nBuilding cool stuff at Acme Corp.",
-  location: "San Francisco, CA", is_verified: true,
-  profilePicture: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-  coverPhoto: "https://images.unsplash.com/photo-1574169208501-425992763952?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80",
-  joined_date: "Jan 2022", website: "https://johndoe.dev",
-  stats: { subscribers: 48200, totalViews: 1250430, videoCount: 87 },
+const formatNumber = (num) => { 
+  if (!num) return "0"; 
+  if (num >= 1000000) return (num / 1000000).toFixed(1) + "M"; 
+  if (num >= 1000) return (num / 1000).toFixed(1) + "K"; 
+  return num.toString(); 
 };
 
-const MY_CONTENT = {
-  videos: [
-    { id: 101, title: "Building a MintZa Clone", thumbnail_url: "https://images.unsplash.com/photo-1633356122102-3fe601e05bd2?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", duration: "12:05", views: 12543, created_at: "2023-10-15", status: "published" },
-    { id: 102, title: "JS Performance Tips", thumbnail_url: "https://images.unsplash.com/photo-1626785774573-4b799315345d?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", duration: "08:30", views: 8902, created_at: "2023-10-10", status: "published" },
-  ],
-  shorts: [
-    { id: 201, title: "React Hooks in 60s", thumbnail_url: "https://images.unsplash.com/photo-1633356122544-d9b27198c9d5?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", duration: "0:59", views: 54000, created_at: "2023-10-20" },
-    { id: 202, title: "Why learn TypeScript", thumbnail_url: "https://images.unsplash.com/photo-1516117182878-43f2bb91a6aa?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", duration: "0:45", views: 21000, created_at: "2023-10-18" },
-    { id: 203, title: "CSS Grid in 30s", thumbnail_url: "https://images.unsplash.com/photo-1507721999472-8ed4421c4af2?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", duration: "0:30", views: 33000, created_at: "2023-11-02" },
-    { id: 204, title: "VS Code Trick", thumbnail_url: "https://images.unsplash.com/photo-1555099962-4199c345e5dd?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", duration: "0:55", views: 87000, created_at: "2023-11-08" },
-    { id: 205, title: "Stop using console.log", thumbnail_url: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", duration: "0:40", views: 120000, created_at: "2023-11-10" },
-  ],
-  liked: [], watch_later: [],
-};
-
-const formatNumber = (num) => { if (num >= 1000000) return (num / 1000000).toFixed(1) + "M"; if (num >= 1000) return (num / 1000).toFixed(1) + "K"; return num.toString(); };
-
 // ==========================================
-// 6. MAIN PROFILE PAGE COMPONENT
+// 5. MAIN PROFILE PAGE COMPONENT
 // ==========================================
 export default function MyProfilePage() {
   const navigate = useNavigate();
@@ -392,7 +370,11 @@ export default function MyProfilePage() {
     showFull
   } = useMusicPlayer();
 
+  // State now holds real backend data
   const [profile, setProfile] = useState(null);
+  const [videos, setVideos] = useState([]);
+  const [shorts, setShorts] = useState([]);
+  
   const [activeTab, setActiveTab] = useState("videos");
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -401,20 +383,55 @@ export default function MyProfilePage() {
   const [uploadingProfilePic, setUploadingProfilePic] = useState(false);
   const [uploadingCoverPhoto, setUploadingCoverPhoto] = useState(false);
 
+  // Fetch real data on mount
   useEffect(() => {
-    setTimeout(() => { setProfile({ ...MY_PROFILE }); setIsLoading(false); }, 500);
+    const fetchProfileData = async () => {
+      try {
+        const [profileRes, videosRes, shortsRes] = await Promise.all([
+          getProfile(),
+          getMyVideos(),
+          getMyShorts()
+        ]);
+        setProfile(profileRes);
+        setVideos(videosRes || []);
+        setShorts(shortsRes || []);
+      } catch (error) {
+        console.error("Failed to load profile data:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchProfileData();
   }, []);
 
-  const handleSaveProfile = async (data) => { setProfile((prev) => ({ ...prev, ...data })); await new Promise(r => setTimeout(r, 300)); };
-  const handleUploadProfilePic = async (file) => { setUploadingProfilePic(true); await new Promise(r => setTimeout(r, 1000)); setProfile(prev => ({ ...prev, profilePicture: URL.createObjectURL(file) })); setUploadingProfilePic(false); };
-  const handleUploadCoverPhoto = async (file) => { setUploadingCoverPhoto(true); await new Promise(r => setTimeout(r, 1000)); setProfile(prev => ({ ...prev, coverPhoto: URL.createObjectURL(file) })); setUploadingCoverPhoto(false); };
+  const handleSaveProfile = async (data) => { 
+    setProfile((prev) => ({ ...prev, ...data })); 
+    // TODO: Hook up to API call to save profile (e.g., updateProfile(data))
+    await new Promise(r => setTimeout(r, 300)); 
+  };
+  
+  const handleUploadProfilePic = async (file) => { 
+    setUploadingProfilePic(true); 
+    // TODO: Hook up to API call to upload image
+    await new Promise(r => setTimeout(r, 1000)); 
+    setProfile(prev => ({ ...prev, profilePicture: URL.createObjectURL(file) })); 
+    setUploadingProfilePic(false); 
+  };
+  
+  const handleUploadCoverPhoto = async (file) => { 
+    setUploadingCoverPhoto(true); 
+    // TODO: Hook up to API call to upload image
+    await new Promise(r => setTimeout(r, 1000)); 
+    setProfile(prev => ({ ...prev, coverPhoto: URL.createObjectURL(file) })); 
+    setUploadingCoverPhoto(false); 
+  };
 
-  // MUSIC HANDLER - Passes track object directly to context
   const handlePlayMusic = (track) => {
     playTrack(track);
   };
 
-  if (isLoading) return (
+  if (isLoading || !profile) return (
     <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center">
       <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mb-4"></div>
       <p className="text-gray-400 animate-pulse">Loading your profile...</p>
@@ -422,8 +439,8 @@ export default function MyProfilePage() {
   );
 
   const tabs = [
-    { key: "videos", label: "Videos", icon: Grid, count: MY_CONTENT.videos.length },
-    { key: "shorts", label: "Shorts", icon: Play, count: MY_CONTENT.shorts.length },
+    { key: "videos", label: "Videos", icon: Grid, count: videos.length },
+    { key: "shorts", label: "Shorts", icon: Play, count: shorts.length },
     { key: "music", label: "Music", icon: Music, count: tracks.length },
     { key: "about", label: "About", icon: null, count: null },
   ];
@@ -454,7 +471,7 @@ export default function MyProfilePage() {
       {/* COVER */}
       <div className="relative group" onClick={() => setShowEditProfile(true)}>
         <div className="h-48 md:h-72 w-full bg-gradient-to-r from-gray-800 to-black overflow-hidden">
-          <img src={profile.coverPhoto} alt="Cover" className="w-full h-full object-cover opacity-80" />
+          {profile.coverPhoto && <img src={profile.coverPhoto} alt="Cover" className="w-full h-full object-cover opacity-80" />}
           <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent"></div>
         </div>
         <div className={`absolute inset-0 flex items-center justify-center gap-2 bg-black/50 transition-opacity duration-200 cursor-pointer ${hoverCover ? "opacity-100" : "opacity-0"}`}
@@ -468,7 +485,7 @@ export default function MyProfilePage() {
         <div className="flex flex-col md:flex-row gap-6 items-start md:items-end -mt-16 md:-mt-12 relative z-10">
           <div className="relative group flex-shrink-0" onMouseEnter={() => setHoverAvatar(true)} onMouseLeave={() => setHoverAvatar(false)} onClick={() => setShowEditProfile(true)}>
             <div className="w-32 h-32 md:w-36 md:h-36 rounded-full p-1 bg-black border-4 border-[#18181b] shadow-2xl cursor-pointer">
-              <img src={profile.profilePicture} alt={profile.displayName} className="w-full h-full rounded-full object-cover" />
+              <img src={profile.profilePicture || "/default-avatar.png"} alt={profile.displayName} className="w-full h-full rounded-full object-cover" />
             </div>
             <div className={`absolute inset-0 flex items-center justify-center rounded-full bg-black/50 transition-opacity duration-200 ${hoverAvatar ? "opacity-100" : "opacity-0"}`}>
               <Camera size={24} />
@@ -494,8 +511,8 @@ export default function MyProfilePage() {
               </div>
             </div>
             <div className="flex items-center gap-6 mt-3">
-              <div className="flex items-center gap-1.5 text-sm"><Users size={15} className="text-gray-500" /><span className="text-white font-semibold">{formatNumber(profile.stats.subscribers)}</span><span className="text-gray-500">subscribers</span></div>
-              <div className="flex items-center gap-1.5 text-sm"><Eye size={15} className="text-gray-500" /><span className="text-white font-semibold">{formatNumber(profile.stats.totalViews)}</span><span className="text-gray-500">views</span></div>
+              <div className="flex items-center gap-1.5 text-sm"><Users size={15} className="text-gray-500" /><span className="text-white font-semibold">{formatNumber(profile.stats?.subscribers)}</span><span className="text-gray-500">subscribers</span></div>
+              <div className="flex items-center gap-1.5 text-sm"><Eye size={15} className="text-gray-500" /><span className="text-white font-semibold">{formatNumber(profile.stats?.totalViews)}</span><span className="text-gray-500">views</span></div>
             </div>
             {profile.bio && <p className="mt-3 text-gray-300 text-sm leading-relaxed max-w-2xl">{profile.bio.split("\n")[0]}</p>}
           </div>
@@ -526,10 +543,16 @@ export default function MyProfilePage() {
               <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-pink-500 via-red-500 to-yellow-400 flex items-center justify-center"><Play size={16} className="text-white ml-0.5" fill="currentColor" /></div>
               <div>
                 <h2 className="text-white font-bold text-lg">Your Shorts</h2>
-                <p className="text-gray-500 text-xs">{MY_CONTENT.shorts.length} shorts</p>
+                <p className="text-gray-500 text-xs">{shorts.length} shorts</p>
               </div>
             </div>
-            <ShortsGrid shorts={MY_CONTENT.shorts} onPlay={(id) => navigate(`/shorts/${id}`)} />
+            {shorts.length > 0 ? (
+              <ShortsGrid shorts={shorts} onPlay={(id) => navigate(`/shorts/${id}`)} />
+            ) : (
+              <div className="text-center py-16 text-gray-500 border border-dashed border-gray-800 rounded-xl">
+                No shorts uploaded yet.
+              </div>
+            )}
           </>
         )}
 
@@ -537,7 +560,11 @@ export default function MyProfilePage() {
           <>
             <div className="flex flex-col md:flex-row items-center md:items-end gap-6 mb-10">
               <div className="w-44 h-44 md:w-52 md:h-52 rounded-lg overflow-hidden bg-gray-800 shadow-2xl shadow-black/60 flex-shrink-0">
-                <img src={tracks.length ? (tracks[0].thumbnail_url || tracks[0].thumbnail || tracks[0].cover) : "/default-music.jpg"} alt="Playlist" className="w-full h-full object-cover" />
+                {tracks.length > 0 ? (
+                  <img src={tracks[0].thumbnail_url || tracks[0].thumbnail || tracks[0].cover} alt="Playlist" className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-gray-600"><Music size={48}/></div>
+                )}
               </div>
               <div className="text-center md:text-left">
                 <p className="text-xs font-bold uppercase tracking-widest text-gray-400">Playlist</p>
@@ -549,35 +576,40 @@ export default function MyProfilePage() {
             <div className="flex items-center gap-4 mb-6">
               <button 
                 onClick={() => tracks.length && handlePlayMusic(tracks[0])} 
-                className="w-14 h-14 rounded-full bg-[#1DB954] flex items-center justify-center shadow-lg shadow-[#1DB954]/30 hover:scale-105 hover:bg-[#1ed760] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-14 h-14 rounded-full bg-[#1DB954] flex items-center justify-center shadow-lg shadow-[#1DB954]/30 hover:scale-105 hover:bg-[#1ed760] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
                 disabled={!tracks.length}
               >
                 <Play className="text-black ml-1" size={24} fill="currentColor" />
               </button>
-              <button className="w-10 h-10 rounded-full border-2 border-gray-600 flex items-center justify-center text-gray-400 hover:text-white hover:border-white transition-colors">
-                <Volume2 size={18} />
-              </button>
             </div>
 
-            <div className="mb-8">
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                {tracks.slice(0, 5).map((track) => (
-                  <MusicFeaturedCard 
-                    key={track.id} 
-                    track={track} 
-                    onPlay={handlePlayMusic} 
-                    isPlaying={currentTrack?.id === track.id} 
-                  />
-                ))}
+            {tracks.length > 0 && (
+              <div className="mb-8">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                  {tracks.slice(0, 5).map((track) => (
+                    <MusicFeaturedCard 
+                      key={track.id} 
+                      track={track} 
+                      onPlay={handlePlayMusic} 
+                      isPlaying={currentTrack?.id === track.id} 
+                    />
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="border-t border-white/10 my-6"></div>
-            <MusicList 
-              tracks={tracks} 
-              onPlay={handlePlayMusic} 
-              currentTrackId={currentTrack?.id} 
-            />
+            {tracks.length > 0 ? (
+              <MusicList 
+                tracks={tracks} 
+                onPlay={handlePlayMusic} 
+                currentTrackId={currentTrack?.id} 
+              />
+            ) : (
+              <div className="text-center py-16 text-gray-500 border border-dashed border-gray-800 rounded-xl">
+                No music uploaded yet.
+              </div>
+            )}
           </>
         )}
 
@@ -585,41 +617,59 @@ export default function MyProfilePage() {
           <div className="max-w-2xl space-y-8">
             <div>
               <h3 className="text-white font-semibold text-lg mb-2">Description</h3>
-              <p className="text-gray-300 leading-relaxed whitespace-pre-line">{profile.bio}</p>
+              <p className="text-gray-300 leading-relaxed whitespace-pre-line">{profile.bio || "No bio yet."}</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="bg-gray-900/50 border border-white/5 rounded-xl p-4">
-                <div className="flex items-center gap-2 text-gray-500 text-sm mb-1"><Mail size={14} /> Email</div>
-                <p className="text-white font-medium text-sm">{profile.email}</p>
-              </div>
-              <div className="bg-gray-900/50 border border-white/5 rounded-xl p-4">
-                <div className="flex items-center gap-2 text-gray-500 text-sm mb-1"><MapPin size={14} /> Location</div>
-                <p className="text-white font-medium">{profile.location}</p>
-              </div>
+              {profile.email && (
+                <div className="bg-gray-900/50 border border-white/5 rounded-xl p-4">
+                  <div className="flex items-center gap-2 text-gray-500 text-sm mb-1"><Mail size={14} /> Email</div>
+                  <p className="text-white font-medium text-sm">{profile.email}</p>
+                </div>
+              )}
+              {profile.location && (
+                <div className="bg-gray-900/50 border border-white/5 rounded-xl p-4">
+                  <div className="flex items-center gap-2 text-gray-500 text-sm mb-1"><MapPin size={14} /> Location</div>
+                  <p className="text-white font-medium">{profile.location}</p>
+                </div>
+              )}
+              {profile.website && (
+                <div className="bg-gray-900/50 border border-white/5 rounded-xl p-4">
+                  <div className="flex items-center gap-2 text-gray-500 text-sm mb-1"><ExternalLink size={14} /> Website</div>
+                  <a href={profile.website} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline font-medium text-sm break-all">{profile.website}</a>
+                </div>
+              )}
             </div>
           </div>
         )}
 
         {activeTab === "videos" && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-8">
-            {MY_CONTENT.videos.map((item) => (
-              <div key={item.id} className="group cursor-pointer" onClick={() => navigate(`/watch/${item.id}`)}>
-                <div className="relative aspect-video bg-gray-800 rounded-xl overflow-hidden border border-white/5 group-hover:border-blue-500/50 transition-all duration-300">
-                  <img src={item.thumbnail_url} alt={item.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                  <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                    <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center group-hover:scale-110 transition-transform">
-                      <Play className="text-white ml-1" size={24} fill="currentColor" />
+          <>
+            {videos.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-8">
+                {videos.map((item) => (
+                  <div key={item.id} className="group cursor-pointer" onClick={() => navigate(`/watch/${item.id}`)}>
+                    <div className="relative aspect-video bg-gray-800 rounded-xl overflow-hidden border border-white/5 group-hover:border-blue-500/50 transition-all duration-300">
+                      <img src={item.thumbnail_url} alt={item.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                      <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center group-hover:scale-110 transition-transform">
+                          <Play className="text-white ml-1" size={24} fill="currentColor" />
+                        </div>
+                      </div>
+                      <div className="absolute bottom-2 right-2 bg-black/80 backdrop-blur-sm text-white text-xs font-medium px-1.5 py-0.5 rounded">{item.duration}</div>
+                      <div className="absolute top-2 left-2 bg-black/60 backdrop-blur-sm text-white text-xs font-bold px-1.5 py-0.5 rounded">{(item.views || 0).toLocaleString()} views</div>
+                    </div>
+                    <div className="mt-3">
+                      <h3 className="text-white font-medium text-sm leading-snug line-clamp-2 group-hover:text-blue-400 transition-colors">{item.title}</h3>
                     </div>
                   </div>
-                  <div className="absolute bottom-2 right-2 bg-black/80 backdrop-blur-sm text-white text-xs font-medium px-1.5 py-0.5 rounded">{item.duration}</div>
-                  <div className="absolute top-2 left-2 bg-black/60 backdrop-blur-sm text-white text-xs font-bold px-1.5 py-0.5 rounded">{item.views.toLocaleString()} views</div>
-                </div>
-                <div className="mt-3">
-                  <h3 className="text-white font-medium text-sm leading-snug line-clamp-2 group-hover:text-blue-400 transition-colors">{item.title}</h3>
-                </div>
+                ))}
               </div>
-            ))}
-          </div>
+            ) : (
+              <div className="text-center py-16 text-gray-500 border border-dashed border-gray-800 rounded-xl">
+                No videos uploaded yet.
+              </div>
+            )}
+          </>
         )}
       </div>
 
