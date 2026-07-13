@@ -393,7 +393,7 @@ export default function VideoUploadPage() {
       setUploadPhase("presigned");
 
       const { data: videoPresigned } = await axios.get(
-        `${BACKEND}/api/videos/presigned-url`,
+        `${BACKEND}/api/uploadv`,
         {
           params: { filename: file.name, contentType: file.type, type: "video" },
           headers: getAuthHeaders(),
@@ -408,7 +408,7 @@ export default function VideoUploadPage() {
         croppedThumbBlob = await getCroppedThumbnailBlob();
 
         const { data: thumbData } = await axios.get(
-          `${BACKEND}/api/videos/presigned-url`,
+          `${BACKEND}/api/uploadv`,
           {
             params: {
               filename: "thumbnail.jpg",
@@ -499,7 +499,7 @@ export default function VideoUploadPage() {
         payload.thumbnailKey = thumbnailPresigned.key;
       }
 
-      await axios.post(`${BACKEND}/api/videos`, payload, {
+      await axios.post(`${BACKEND}/api/uploadv`, payload, {
         headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
       });
 
