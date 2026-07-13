@@ -553,7 +553,7 @@ export default function VideoUploadPage() {
     s3: {
       label: "Uploading video to cloud storage",
       sub: ` ${formatBytes(uploadedBytes)} / ${formatBytes(file?.size || 0)}  •  ${formatSpeed(uploadSpeed)}`,
-      Icon: CloudUpload,
+      Icon: Upload,
       progress: uploadProgress,
     },
     thumbnail: {
