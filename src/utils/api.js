@@ -204,6 +204,33 @@ export async function getSellerOrders(status = "all") {
  * @param {number} id - Order ID
  * @param {object} data - { status: string, tracking_number?: string }
  */
+
+// ==================== EXPLORE ====================
+
+export async function getExploreVideos() {
+  const res = await fetch(`${BACKEND}/api/videos/explore?limit=20`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to fetch videos");
+  return res.json();
+}
+
+export async function getExploreShorts() {
+  const res = await fetch(`${BACKEND}/api/shorts/explore?limit=20`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to fetch shorts");
+  return res.json();
+}
+
+export async function getExploreUsers() {
+  const res = await fetch(`${BACKEND}/api/users/explore?limit=20`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to fetch users");
+  return res.json();
+}
+
 export async function updateOrderStatus(id, data) {
   const res = await fetch(`${BACKEND}/api/seller/orders/${id}`, {
     method: "PUT",
