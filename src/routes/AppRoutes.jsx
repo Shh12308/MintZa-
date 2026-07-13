@@ -21,6 +21,7 @@ const CreatorDashboard = lazy(() => import("../pages/CreatorDashboard"));
 const MusicUploadPage = lazy(() => import("../pages/UploadMusicPage"));
 const CreateProduct = lazy(() => import("../pages/CreateProduct"));
 const ApplyPage = lazy(() => import("../pages/Apply"));
+const ExplorePage = lazy(() => import("../pages/ExplorePage"));
 const Premium = lazy(() => import("../pages/Premium"));
 const ViewProfilePage = lazy(() => import("../components/ViewProfilePage"));
 const AuthPage = lazy(() => import("../pages/AuthPage"));
@@ -70,6 +71,7 @@ function AppRoutes() {
       <Route path="/settings" element={<SettingsAndPrivacy />} />
 
       {/* No AuthRoute */}
+      <Route path="/explore" element={<ExplorePage />} />
       <Route path="/chat" element={<ChatModule />} />
       <Route path="/profile" element={<ProfilePage />} />
       <Route path="/messages" element={<Messages />} />
