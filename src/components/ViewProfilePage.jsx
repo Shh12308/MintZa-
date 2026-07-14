@@ -548,12 +548,12 @@ export default function ViewProfilePage() {
                       </button>
                     )}
                     <Link
-                      to="/chat"
-                      className="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded-lg transition text-sm border border-gray-700 inline-flex items-center justify-center"
-                      title="Message"
-                    >
-                      <MessageSquare className="w-5 h-5" />
-                    </Link>
+  to={`/chat?to=${profile.username}`}
+  className="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded-lg transition text-sm border border-gray-700 inline-flex items-center justify-center"
+  title="Message"
+>
+  <MessageSquare className="w-5 h-5" />
+</Link>
                     <button
                       onClick={copyProfileLink}
                       className="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded-lg transition text-sm border border-gray-700 inline-flex items-center justify-center"
