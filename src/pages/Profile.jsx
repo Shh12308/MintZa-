@@ -7,14 +7,87 @@ import {
   SkipBack, SkipForward, Shuffle, Repeat, Repeat1, VolumeX, Volume1 
 } from "lucide-react";
 import { useMusicPlayer } from "../context/MusicPlayerContext";
-import {
-  getProfile,
-  updateProfile,
-  uploadProfilePic,
-  uploadCoverPhoto,
-  getMyVideos,
-  getMyShorts
-} from "../utils/api";
+import { BACKEND } from "../utils/API";
+
+// ==========================================
+// API HELPER FUNCTIONS
+// ==========================================
+const getToken = () => localStorage.getItem("mintza_token");
+
+const authHeaders = () => ({
+  'Authorization': `Bearer ${getToken()}`,
+  'Content-Type': 'application/json'
+});
+
+const fetchProfile = async () => {
+  const res = await fetch(`${BACKEND}/api/users/profile`, {
+    headers: authHeaders()
+  });
+  if (!res.ok) throw new Error("Failed to fetch profile");
+  return res.json();
+};
+
+const updateProfileData = async (data) => {
+  const res = await fetch(`${BACKEND}/api/users/profile`, {
+    method: 'PUT',
+    headers: authHeaders(),
+    body: JSON.stringify(data)
+  });
+  if (!res.ok) throw new Error("Failed to update profile");
+  return res.json();
+};
+
+const uploadProfilePicture = async (file) => {
+  const formData = new FormData();
+  formData.append('profile_pic', file);
+  const res = await fetch(`${BACKEND}/api/users/profile/pic`, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${getToken()}` },
+    body: formData
+  });
+  if (!res.ok) throw new Error("Failed to upload profile picture");
+  return res.json();
+};
+
+const uploadCoverPicture = async (file) => {
+  const formData = new FormData();
+  formData.append('cover_photo', file);
+  const res = await fetch(`${BACKEND}/api/users/cover`, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${getToken()}` },
+    body: formData
+  });
+  if (!res.ok) throw new Error("Failed to upload cover photo");
+  return res.json();
+};
+
+const fetchMyVideos = async () => {
+  const res = await fetch(`${BACKEND}/api/users/my/videos`, {
+    headers: authHeaders()
+  });
+  if (!res.ok) throw new Error("Failed to fetch videos");
+  return res.json();
+};
+
+const fetchMyShorts = async () => {
+  const res = await fetch(`${BACKEND}/api/users/my/shorts`, {
+    headers: authHeaders()
+  });
+  if (!res.ok) throw new Error("Failed to fetch shorts");
+  return res.json();
+};
+
+const logoutUser = async () => {
+  try {
+    await fetch(`${BACKEND}/api/auth/logout`, {
+      method: 'POST',
+      headers: authHeaders()
+    });
+  } catch (err) {
+    console.error("Logout error:", err);
+  }
+  localStorage.removeItem("mintza_token");
+};
 
 // ==========================================
 // 1. NOW PLAYING COMPONENT
@@ -152,7 +225,6 @@ function NowPlaying() {
     </div>
   );
 }
-
 
 // ==========================================
 // 2. EDIT PROFILE COMPONENT
@@ -408,19 +480,49 @@ export default function MyProfilePage() {
   const [hoverAvatar, setHoverAvatar] = useState(false);
   const [uploadingProfilePic, setUploadingProfilePic] = useState(false);
   const [uploadingCoverPhoto, setUploadingCoverPhoto] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  // Check for token on mount
+  useEffect(() => {
+    const token = getToken();
+    if (!token) {
+      navigate("/login");
+      return;
+    }
+  }, [navigate]);
 
   // Fetch all data from backend on mount
   useEffect(() => {
     const fetchAllData = async () => {
+      const token = getToken();
+      if (!token) return;
+
       try {
         setIsLoading(true);
         setError(null);
         
-        const [profileData, videosData, shortsData] = await Promise.all([
-          getProfile(),
-          getMyVideos().catch(() => []),
-          getMyShorts().catch(() => [])
+        const [profileRes, videosRes, shortsRes] = await Promise.all([
+          fetch(`${BACKEND}/api/users/profile`, {
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
+          }),
+          fetch(`${BACKEND}/api/users/my/videos`, {
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
+          }),
+          fetch(`${BACKEND}/api/users/my/shorts`, {
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
+          })
         ]);
+
+        // Handle 401 unauthorized
+        if (profileRes.status === 401 || videosRes.status === 401 || shortsRes.status === 401) {
+          localStorage.removeItem("mintza_token");
+          navigate("/login");
+          return;
+        }
+
+        const profileData = await profileRes.json();
+        const videosData = videosRes.ok ? await videosRes.json() : [];
+        const shortsData = shortsRes.ok ? await shortsRes.json() : [];
 
         // Normalize profile data from backend
         const normalizedProfile = {
@@ -437,7 +539,7 @@ export default function MyProfilePage() {
           stats: {
             subscribers: profileData.subscribers_count || profileData.stats?.subscribers || 0,
             totalViews: profileData.total_views || profileData.stats?.totalViews || 0,
-            videoCount: videosData.length
+            videoCount: Array.isArray(videosData) ? videosData.length : 0
           },
           role: profileData.role || "user"
         };
@@ -454,17 +556,33 @@ export default function MyProfilePage() {
     };
 
     fetchAllData();
-  }, []);
+  }, [navigate]);
 
   // Save profile to backend
   const handleSaveProfile = async (data) => { 
+    const token = getToken();
     try {
-      const response = await updateProfile({
-        display_name: data.displayName,
-        bio: data.bio,
-        location: data.location,
-        website: data.website
+      const res = await fetch(`${BACKEND}/api/users/profile`, {
+        method: 'PUT',
+        headers: { 
+          'Authorization': `Bearer ${token}`, 
+          'Content-Type': 'application/json' 
+        },
+        body: JSON.stringify({
+          display_name: data.displayName,
+          bio: data.bio,
+          location: data.location,
+          website: data.website
+        })
       });
+      
+      if (res.status === 401) {
+        localStorage.removeItem("mintza_token");
+        navigate("/login");
+        return;
+      }
+      
+      if (!res.ok) throw new Error("Failed to save profile");
       
       setProfile((prev) => ({ 
         ...prev, 
@@ -480,9 +598,27 @@ export default function MyProfilePage() {
   
   // Upload profile picture to backend (S3)
   const handleUploadProfilePic = async (file) => { 
+    const token = getToken();
     setUploadingProfilePic(true); 
     try {
-      const response = await uploadProfilePic(file);
+      const formData = new FormData();
+      formData.append('profile_pic', file);
+      
+      const res = await fetch(`${BACKEND}/api/users/profile/pic`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+        body: formData
+      });
+
+      if (res.status === 401) {
+        localStorage.removeItem("mintza_token");
+        navigate("/login");
+        return;
+      }
+      
+      if (!res.ok) throw new Error("Failed to upload profile picture");
+      
+      const response = await res.json();
       const newUrl = response.profile_url || response.url;
       setProfile(prev => ({ ...prev, profilePicture: newUrl }));
     } catch (err) {
@@ -496,9 +632,27 @@ export default function MyProfilePage() {
   
   // Upload cover photo to backend (S3)
   const handleUploadCoverPhoto = async (file) => { 
+    const token = getToken();
     setUploadingCoverPhoto(true); 
     try {
-      const response = await uploadCoverPhoto(file);
+      const formData = new FormData();
+      formData.append('cover_photo', file);
+      
+      const res = await fetch(`${BACKEND}/api/users/cover`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+        body: formData
+      });
+
+      if (res.status === 401) {
+        localStorage.removeItem("mintza_token");
+        navigate("/login");
+        return;
+      }
+      
+      if (!res.ok) throw new Error("Failed to upload cover photo");
+      
+      const response = await res.json();
       const newUrl = response.cover_url || response.url;
       setProfile(prev => ({ ...prev, coverPhoto: newUrl }));
     } catch (err) {
@@ -507,6 +661,27 @@ export default function MyProfilePage() {
     } finally {
       setUploadingCoverPhoto(false); 
     }
+  };
+
+  // Handle logout
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    
+    try {
+      await fetch(`${BACKEND}/api/auth/logout`, {
+        method: 'POST',
+        headers: { 
+          'Authorization': `Bearer ${getToken()}`, 
+          'Content-Type': 'application/json' 
+        }
+      });
+    } catch (err) {
+      console.error("Logout error:", err);
+    }
+    
+    localStorage.removeItem("mintza_token");
+    navigate("/login");
   };
 
   const handlePlayMusic = (track) => {
@@ -563,8 +738,17 @@ export default function MyProfilePage() {
               <input type="text" placeholder="Search..." className="bg-[#27272a] text-white placeholder-white/40 rounded-full pl-4 pr-10 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none w-64 border border-white/10" />
               <Search className="absolute right-3 top-2.5 text-white/40 w-4 h-4" />
             </div>
-            <button onClick={() => navigate("/login")} className="text-gray-400 hover:text-white p-2 rounded-full hover:bg-white/10 transition" title="Logout">
-              <LogOut size={20} />
+            <button 
+              onClick={handleLogout} 
+              disabled={loggingOut}
+              className="text-gray-400 hover:text-white p-2 rounded-full hover:bg-white/10 transition disabled:opacity-50" 
+              title="Logout"
+            >
+              {loggingOut ? (
+                <div className="w-5 h-5 border-2 border-gray-400/30 border-t-gray-400 rounded-full animate-spin" />
+              ) : (
+                <LogOut size={20} />
+              )}
             </button>
           </div>
         </div>
