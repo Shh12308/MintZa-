@@ -6,7 +6,7 @@ import {
   Upload, X, ArrowLeft, Music, Image as ImageIcon, Loader2, CheckCircle, AlertCircle, User
 } from "lucide-react";
 
-const API_BASE = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
+import { BACKEND } from "../utils/api";
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem("mintza_token");
@@ -38,7 +38,7 @@ export default function MusicUploadPage() {
   useEffect(() => {
     const fetchUser = async () => {
       try {
-        const response = await axios.get(`${API_BASE}/api/users/me`, {
+        const response = await axios.get(`${BACKEND}/api/users/me`, {
           headers: getAuthHeaders()
         });
         setUser(response.data.user || response.data); 
@@ -106,7 +106,7 @@ export default function MusicUploadPage() {
     formData.append("tags", JSON.stringify(tags)); 
 
     try {
-      await axios.post(`${API_BASE}/api/uploadm`, formData, {
+      await axios.post(`${BACKEND}/api/uploadm`, formData, {
         headers: {
           ...getAuthHeaders(),
           "Content-Type": "multipart/form-data",
