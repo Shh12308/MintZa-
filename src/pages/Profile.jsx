@@ -7,7 +7,7 @@ import {
   SkipBack, SkipForward, Shuffle, Repeat, Repeat1, VolumeX, Volume1 
 } from "lucide-react";
 import { useMusicPlayer } from "../context/MusicPlayerContext";
-import { BACKEND } from "../utils/API";
+import { BACKEND } from "../utils/api";
 
 // ==========================================
 // API HELPER FUNCTIONS
