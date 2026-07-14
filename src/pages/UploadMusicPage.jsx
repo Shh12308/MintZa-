@@ -18,7 +18,6 @@ export default function MusicUploadPage() {
   const audioInputRef = useRef();
   const coverInputRef = useRef();
 
-  // --- STATE (Ensure defined at top) ---
   const [user, setUser] = useState(null);
   const [loadingUser, setLoadingUser] = useState(true);
   const [audioFile, setAudioFile] = useState(null);
@@ -30,18 +29,17 @@ export default function MusicUploadPage() {
   const [tags, setTags] = useState([]);
   const [tagInput, setTagInput] = useState("");
   const [explicit, setExplicit] = useState(false);
-  const [uploading, setUploading] = useState(false); 
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
 
-  // --- EFFECTS ---
   useEffect(() => {
     const fetchUser = async () => {
       try {
         const response = await axios.get(`${BACKEND}/api/users/me`, {
           headers: getAuthHeaders()
         });
-        setUser(response.data.user || response.data); 
+        setUser(response.data.user || response.data);
       } catch (err) {
         console.error("Failed to fetch user profile:", err);
         setError("Could not verify your account. Please login again.");
@@ -52,7 +50,6 @@ export default function MusicUploadPage() {
     fetchUser();
   }, []);
 
-  // --- HANDLERS ---
   const handleAudioSelect = (e) => {
     const f = e.target.files[0];
     if (f && f.type.startsWith('audio/')) {
@@ -86,7 +83,7 @@ export default function MusicUploadPage() {
 
   const handleUpload = async () => {
     const artistName = user?.name || user?.username || "Unknown";
-    
+
     if (!audioFile || !title.trim()) {
       return setError("Audio file and Title are required.");
     }
@@ -97,13 +94,12 @@ export default function MusicUploadPage() {
     const formData = new FormData();
     formData.append("audio", audioFile);
     if (coverFile) formData.append("cover", coverFile);
-    
     formData.append("title", title.trim());
-    formData.append("artist", artistName.trim()); 
+    formData.append("artist", artistName.trim());
     formData.append("album", album.trim());
     formData.append("genre", genre);
     formData.append("explicit", explicit ? "true" : "false");
-    formData.append("tags", JSON.stringify(tags)); 
+    formData.append("tags", JSON.stringify(tags));
 
     try {
       await axios.post(`${BACKEND}/api/uploadm`, formData, {
@@ -114,7 +110,6 @@ export default function MusicUploadPage() {
       });
 
       setSuccess(true);
-      
     } catch (err) {
       console.error("Upload error:", err.response || err);
       setError(err.response?.data?.error || err.message || "Upload failed.");
@@ -122,7 +117,6 @@ export default function MusicUploadPage() {
     }
   };
 
-  // --- RENDER ---
   if (success) return (
     <div className="min-h-screen bg-[#0f0f0f] text-white flex flex-col items-center justify-center p-6">
       <CheckCircle className="w-20 h-20 text-green-500 mb-6" />
@@ -135,17 +129,17 @@ export default function MusicUploadPage() {
   );
 
   if (loadingUser) {
-      return (
-        <div className="min-h-screen bg-[#0f0f0f] text-white flex items-center justify-center">
-             <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-        </div>
-      )
+    return (
+      <div className="min-h-screen bg-[#0f0f0f] text-white flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
+      </div>
+    );
   }
 
   return (
     <div className="min-h-screen bg-[#0f0f0f] text-white">
       {uploading && <UploadProgress onClose={() => setUploading(false)} />}
-      
+
       <header className="sticky top-0 bg-[#0f0f0f]/95 backdrop-blur-md border-b border-white/5 z-40 px-4 py-3 flex items-center gap-4">
         <button onClick={() => navigate(-1)} className="text-zinc-400 hover:text-white">
           <ArrowLeft className="w-6 h-6" />
@@ -169,12 +163,11 @@ export default function MusicUploadPage() {
             <ImageIcon className="w-4 h-4" /> Change Cover Art
             <input ref={coverInputRef} type="file" accept="image/*" onChange={handleCoverSelect} className="hidden" disabled={uploading} />
           </label>
-          
-          {/* Audio Select */}
+
           <div className="w-full mt-4">
             <label className="block text-sm font-medium text-zinc-400 mb-1">Audio File</label>
-            <button 
-              onClick={() => audioInputRef.current?.click()} 
+            <button
+              onClick={() => audioInputRef.current?.click()}
               className="w-full bg-zinc-800 border border-dashed border-zinc-600 rounded-lg px-4 py-8 text-center hover:border-blue-500 transition-colors"
               disabled={uploading}
             >
@@ -188,28 +181,28 @@ export default function MusicUploadPage() {
         {/* Right: Form */}
         <div className="md:col-span-2 space-y-5">
           {error && <div className="bg-red-900/30 border border-red-800 text-red-400 text-sm p-3 rounded-lg flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" />{error}</div>}
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-zinc-400 mb-1">Title <span className="text-red-400">*</span></label>
               <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Song Title" className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500" disabled={uploading} />
             </div>
-            
+
             <div>
               <label className="block text-sm font-medium text-zinc-400 mb-1 flex items-center gap-1">
                 Artist <span className="text-xs bg-blue-900/50 text-blue-300 px-1.5 py-0.5 rounded border border-blue-800">Automatic</span>
               </label>
               <div className="relative">
-                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <User className="w-4 h-4 text-zinc-500" />
-                 </div>
-                 <input 
-                    value={user?.name || user?.username || ""} 
-                    placeholder="Loading artist..." 
-                    className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2.5 pl-9 text-sm text-zinc-400 cursor-not-allowed focus:outline-none opacity-80" 
-                    disabled
-                    readOnly
-                  />
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <User className="w-4 h-4 text-zinc-500" />
+                </div>
+                <input
+                  value={user?.name || user?.username || ""}
+                  placeholder="Loading artist..."
+                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2.5 pl-9 text-sm text-zinc-400 cursor-not-allowed focus:outline-none opacity-80"
+                  disabled
+                  readOnly
+                />
               </div>
             </div>
           </div>
@@ -233,7 +226,7 @@ export default function MusicUploadPage() {
             <input value={tagInput} onChange={(e) => setTagInput(e.target.value)} onKeyDown={addTag} placeholder="Press Enter to add" className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500" disabled={uploading} />
             <div className="flex flex-wrap gap-2 mt-2">
               {tags.map(t => (
-                <span key={t} className="bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded text-xs flex items-center gap-1">#{t} <button onClick={() => setTags(tags.filter(x=>x!==t))} className="text-zinc-500 hover:text-red-400">&times;</button></span>
+                <span key={t} className="bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded text-xs flex items-center gap-1">#{t} <button onClick={() => setTags(tags.filter(x => x !== t))} className="text-zinc-500 hover:text-red-400">&times;</button></span>
               ))}
             </div>
           </div>
