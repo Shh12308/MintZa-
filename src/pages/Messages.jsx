@@ -222,7 +222,7 @@ export default function Messages() {
               />
             </div>
             <button
-              onClick={() => navigate('/messagerequests')}
+              onClick={() => navigate('/messagerequest')}
               className="w-full flex items-center justify-between bg-[#1e1e1e] p-3 rounded-2xl mb-2 hover:bg-[#252525] transition-colors border border-white/5"
             >
               <div className="flex items-center gap-3">
