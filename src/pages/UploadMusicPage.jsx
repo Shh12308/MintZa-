@@ -9,7 +9,7 @@ import {
 import { BACKEND } from "../utils/api";
 
 const getAuthHeaders = () => {
-  const token = localStorage.getItem("mintza_token");
+  const token = localStorage.getItem("token") || localStorage.getItem("mintza_token");
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
@@ -36,9 +36,17 @@ export default function MusicUploadPage() {
   useEffect(() => {
     const fetchUser = async () => {
       try {
-        const response = await axios.get(`${BACKEND}/api/users/me`, {
-          headers: getAuthHeaders()
-        });
+        // Try singular first, then plural
+        let response;
+        try {
+          response = await axios.get(`${BACKEND}/api/user/me`, {
+            headers: getAuthHeaders()
+          });
+        } catch {
+          response = await axios.get(`${BACKEND}/api/users/me`, {
+            headers: getAuthHeaders()
+          });
+        }
         setUser(response.data.user || response.data);
       } catch (err) {
         console.error("Failed to fetch user profile:", err);
@@ -148,7 +156,6 @@ export default function MusicUploadPage() {
       </header>
 
       <div className="max-w-4xl mx-auto p-4 md:p-8 grid grid-cols-1 md:grid-cols-3 gap-8">
-        {/* Left: Cover Art */}
         <div className="space-y-4 flex flex-col items-center">
           <div className="w-48 h-48 aspect-square bg-zinc-900 rounded-lg overflow-hidden border border-zinc-800 relative shadow-lg">
             {coverPreview ? (
@@ -178,7 +185,6 @@ export default function MusicUploadPage() {
           </div>
         </div>
 
-        {/* Right: Form */}
         <div className="md:col-span-2 space-y-5">
           {error && <div className="bg-red-900/30 border border-red-800 text-red-400 text-sm p-3 rounded-lg flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" />{error}</div>}
 
