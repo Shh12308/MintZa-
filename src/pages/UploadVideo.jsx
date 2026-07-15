@@ -485,8 +485,7 @@ export default function VideoUploadPage() {
       const payload = {
         title: title.trim(),
         description: description.trim(),
-        tags,
-        category,
+        
         s3Key: videoPresigned.key,
         fileUrl: videoPresigned.fileUrl,
         isShort: false,
