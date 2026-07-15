@@ -10,7 +10,7 @@ import CheckingStep from "../components/auth/CheckingStep";
 import UsernameStep from "../components/auth/UsernameStep";
 import ProfileStep from "../components/auth/ProfileStep";
 
-const API_BASE = "https://api.mintza.xyz";
+const API_BASE = "https://quick-production-b60d.up.railway.app";
 
 const AuthPage = () => {
   // ── Step routing ──
