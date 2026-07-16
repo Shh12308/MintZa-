@@ -1,7 +1,10 @@
-import React, { useState, useMemo } from 'react';
-import { useMusicPlayer } from '../context/MusicPlayerContext';
-import NowPlaying from '../components/NowPlaying'; // Import the component above
+import { Link, NavLink } from "react-router-dom";
 import {
+  Home,
+  User,
+  Radio,
+  Clapperboard,
+  Upload,
   Search,
   Filter,
   ArrowUpDown,
@@ -121,16 +124,52 @@ export default function Music() {
         {/* Header */}
         <div className="sticky top-0 z-30 bg-gray-900/90 backdrop-blur-md border-b border-gray-800 p-6 pb-4">
             <div className="flex items-center justify-between mb-4">
-            <h1 className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500">Music</h1>
-            <div className="flex items-center gap-2">
-                <button onClick={() => setShowSearch(!showSearch)} className="p-2 bg-gray-800 rounded-lg hover:bg-gray-700 transition"><Search size={20} /></button>
-                <button onClick={() => setShowFilter(!showFilter)} className="p-2 bg-gray-800 rounded-lg hover:bg-gray-700 transition"><Filter size={20} /></button>
-                <button onClick={() => setShowSort(!showSort)} className="p-2 bg-gray-800 rounded-lg hover:bg-gray-700 transition"><ArrowUpDown size={20} /></button>
-                <button onClick={() => setViewMode(viewMode === "grid" ? "list" : "grid")} className="p-2 bg-gray-800 rounded-lg hover:bg-gray-700 transition">
-                {viewMode === "grid" ? <List size={20} /> : <Grid size={20} />}
-                </button>
-            </div>
-            </div>
+  <h1 className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500">
+    Music
+  </h1>
+
+  <div className="flex items-center gap-2">
+    {user?.role === "musician" && (
+      <Link
+        to="/uploadm"
+        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 transition"
+      >
+        <Upload size={18} />
+        Upload
+      </Link>
+    )}
+
+    <button
+      onClick={() => setShowSearch(!showSearch)}
+      className="p-2 bg-gray-800 rounded-lg hover:bg-gray-700"
+    >
+      <Search size={20} />
+    </button>
+
+    <button
+      onClick={() => setShowFilter(!showFilter)}
+      className="p-2 bg-gray-800 rounded-lg hover:bg-gray-700"
+    >
+      <Filter size={20} />
+    </button>
+
+    <button
+      onClick={() => setShowSort(!showSort)}
+      className="p-2 bg-gray-800 rounded-lg hover:bg-gray-700"
+    >
+      <ArrowUpDown size={20} />
+    </button>
+
+    <button
+      onClick={() =>
+        setViewMode(viewMode === "grid" ? "list" : "grid")
+      }
+      className="p-2 bg-gray-800 rounded-lg hover:bg-gray-700"
+    >
+      {viewMode === "grid" ? <List size={20} /> : <Grid size={20} />}
+    </button>
+  </div>
+</div>
 
             {showSearch && (
             <div className="relative mb-4 animate-in fade-in slide-in-from-top-2 duration-300">
