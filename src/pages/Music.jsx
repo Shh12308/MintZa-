@@ -28,6 +28,210 @@ import {
   Upload,
 } from "lucide-react";
 
+// ─── Mock Music Data ───
+const MOCK_TRACKS = [
+  {
+    id: 'mock-1',
+    title: 'Midnight Pulse',
+    artist: 'NeonWave',
+    genre: 'electronic',
+    year: 2024,
+    duration: 234,
+    cover: 'https://picsum.photos/seed/midnight-pulse/300/300',
+    url: '/mock/midnight-pulse.mp3',
+  },
+  {
+    id: 'mock-2',
+    title: 'Golden Hour',
+    artist: 'Sylvia Park',
+    genre: 'pop',
+    year: 2023,
+    duration: 198,
+    cover: 'https://picsum.photos/seed/golden-hour/300/300',
+    url: '/mock/golden-hour.mp3',
+  },
+  {
+    id: 'mock-3',
+    title: 'Concrete Jungle',
+    artist: 'MC Flux',
+    genre: 'hiphop',
+    year: 2024,
+    duration: 212,
+    cover: 'https://picsum.photos/seed/concrete-jungle/300/300',
+    url: '/mock/concrete-jungle.mp3',
+  },
+  {
+    id: 'mock-4',
+    title: 'Avalanche',
+    artist: 'The Broken Strings',
+    genre: 'rock',
+    year: 2022,
+    duration: 276,
+    cover: 'https://picsum.photos/seed/avalanche/300/300',
+    url: '/mock/avalanche.mp3',
+  },
+  {
+    id: 'mock-5',
+    title: 'Blue Smoke',
+    artist: 'Miles Beyond',
+    genre: 'jazz',
+    year: 2023,
+    duration: 345,
+    cover: 'https://picsum.photos/seed/blue-smoke/300/300',
+    url: '/mock/blue-smoke.mp3',
+  },
+  {
+    id: 'mock-6',
+    title: 'Nocturne in C# Minor',
+    artist: 'Elena Volkov',
+    genre: 'classical',
+    year: 2021,
+    duration: 412,
+    cover: 'https://picsum.photos/seed/nocturne/300/300',
+    url: '/mock/nocturne.mp3',
+  },
+  {
+    id: 'mock-7',
+    title: 'Synth Dreams',
+    artist: 'NeonWave',
+    genre: 'electronic',
+    year: 2024,
+    duration: 189,
+    cover: 'https://picsum.photos/seed/synth-dreams/300/300',
+    url: '/mock/synth-dreams.mp3',
+  },
+  {
+    id: 'mock-8',
+    title: 'Cherry Blossom',
+    artist: 'Sylvia Park',
+    genre: 'pop',
+    year: 2024,
+    duration: 205,
+    cover: 'https://picsum.photos/seed/cherry-blossom/300/300',
+    url: '/mock/cherry-blossom.mp3',
+  },
+  {
+    id: 'mock-9',
+    title: 'Street Lights',
+    artist: 'MC Flux',
+    genre: 'hiphop',
+    year: 2023,
+    duration: 228,
+    cover: 'https://picsum.photos/seed/street-lights/300/300',
+    url: '/mock/street-lights.mp3',
+  },
+  {
+    id: 'mock-10',
+    title: 'Thunder Road',
+    artist: 'The Broken Strings',
+    genre: 'rock',
+    year: 2023,
+    duration: 251,
+    cover: 'https://picsum.photos/seed/thunder-road/300/300',
+    url: '/mock/thunder-road.mp3',
+  },
+  {
+    id: 'mock-11',
+    title: 'Velvet Groove',
+    artist: 'Miles Beyond',
+    genre: 'jazz',
+    year: 2024,
+    duration: 298,
+    cover: 'https://picsum.photos/seed/velvet-groove/300/300',
+    url: '/mock/velvet-groove.mp3',
+  },
+  {
+    id: 'mock-12',
+    title: 'Moonlight Sonata Reimagined',
+    artist: 'Elena Volkov',
+    genre: 'classical',
+    year: 2022,
+    duration: 387,
+    cover: 'https://picsum.photos/seed/moonlight/300/300',
+    url: '/mock/moonlight-sonata.mp3',
+  },
+  {
+    id: 'mock-13',
+    title: 'Digital Sunrise',
+    artist: 'Pixel Drift',
+    genre: 'electronic',
+    year: 2023,
+    duration: 215,
+    cover: 'https://picsum.photos/seed/digital-sunrise/300/300',
+    url: '/mock/digital-sunrise.mp3',
+  },
+  {
+    id: 'mock-14',
+    title: 'Heartbeat City',
+    artist: 'Luna Rose',
+    genre: 'pop',
+    year: 2024,
+    duration: 192,
+    cover: 'https://picsum.photos/seed/heartbeat-city/300/300',
+    url: '/mock/heartbeat-city.mp3',
+  },
+  {
+    id: 'mock-15',
+    title: 'Empire State',
+    artist: 'DJ Koda',
+    genre: 'hiphop',
+    year: 2024,
+    duration: 243,
+    cover: 'https://picsum.photos/seed/empire-state/300/300',
+    url: '/mock/empire-state.mp3',
+  },
+  {
+    id: 'mock-16',
+    title: 'Rebel Yell',
+    artist: 'Crimson Tide',
+    genre: 'rock',
+    year: 2024,
+    duration: 267,
+    cover: 'https://picsum.photos/seed/rebel-yell/300/300',
+    url: '/mock/rebel-yell.mp3',
+  },
+  {
+    id: 'mock-17',
+    title: 'Late Night Session',
+    artist: 'The Jazz Collective',
+    genre: 'jazz',
+    year: 2022,
+    duration: 432,
+    cover: 'https://picsum.photos/seed/late-night/300/300',
+    url: '/mock/late-night-session.mp3',
+  },
+  {
+    id: 'mock-18',
+    title: 'Swan Lake Electronic',
+    artist: 'NeonWave',
+    genre: 'electronic',
+    year: 2023,
+    duration: 278,
+    cover: 'https://picsum.photos/seed/swan-lake/300/300',
+    url: '/mock/swan-lake-electronic.mp3',
+  },
+  {
+    id: 'mock-19',
+    title: 'Paper Planes',
+    artist: 'Luna Rose',
+    genre: 'pop',
+    year: 2023,
+    duration: 176,
+    cover: 'https://picsum.photos/seed/paper-planes/300/300',
+    url: '/mock/paper-planes.mp3',
+  },
+  {
+    id: 'mock-20',
+    title: 'Fade to Black',
+    artist: 'Crimson Tide',
+    genre: 'rock',
+    year: 2022,
+    duration: 305,
+    cover: 'https://picsum.photos/seed/fade-to-black/300/300',
+    url: '/mock/fade-to-black.mp3',
+  },
+];
+
 // ─── Replace this with your actual auth hook/context ───
 // Example: import { useAuth } from '../context/AuthContext';
 const useAuth = () => {
@@ -96,7 +300,7 @@ export default function Music() {
 
   // Safely destructure with fallbacks
   const {
-    tracks = [],
+    tracks: contextTracks,
     currentTrack = null,
     playing = false,
     progress = 0,
@@ -119,6 +323,9 @@ export default function Music() {
     addToFavorites = () => {},
     removeFromFavorites = () => {},
   } = useMusicPlayer() || {};
+
+  // Use mock tracks if context provides none
+  const tracks = contextTracks?.length ? contextTracks : MOCK_TRACKS;
 
   // UI State
   const [viewMode, setViewMode] = useState('grid');
@@ -189,9 +396,15 @@ export default function Music() {
       {/* Header */}
       <div className="sticky top-0 z-30 bg-gray-900/90 backdrop-blur-md border-b border-gray-800 p-6 pb-4">
         <div className="flex items-center justify-between mb-4">
-          <h1 className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500">
-            Music
-          </h1>
+          <div className="flex items-center gap-3">
+            <h1 className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500">
+              Music
+            </h1>
+            {/* Track count badge */}
+            <span className="text-xs bg-gray-800 text-gray-400 px-2 py-0.5 rounded-full font-mono">
+              {processedTracks.length} track{processedTracks.length !== 1 ? 's' : ''}
+            </span>
+          </div>
 
           <div className="flex items-center gap-2">
             {/* ─── Musician-Only Upload Button ─── */}
@@ -207,19 +420,19 @@ export default function Music() {
 
             <button
               onClick={() => setShowSearch(!showSearch)}
-              className="p-2 bg-gray-800 rounded-lg hover:bg-gray-700 transition"
+              className={`p-2 rounded-lg transition ${showSearch ? 'bg-blue-600' : 'bg-gray-800 hover:bg-gray-700'}`}
             >
               <Search size={20} />
             </button>
             <button
               onClick={() => setShowFilter(!showFilter)}
-              className="p-2 bg-gray-800 rounded-lg hover:bg-gray-700 transition"
+              className={`p-2 rounded-lg transition ${showFilter ? 'bg-blue-600' : 'bg-gray-800 hover:bg-gray-700'}`}
             >
               <Filter size={20} />
             </button>
             <button
               onClick={() => setShowSort(!showSort)}
-              className="p-2 bg-gray-800 rounded-lg hover:bg-gray-700 transition"
+              className={`p-2 rounded-lg transition ${showSort ? 'bg-blue-600' : 'bg-gray-800 hover:bg-gray-700'}`}
             >
               <ArrowUpDown size={20} />
             </button>
@@ -246,10 +459,19 @@ export default function Music() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full px-4 py-2 pl-10 bg-gray-800 rounded-lg border border-gray-700 focus:outline-none focus:border-blue-500 transition"
+              autoFocus
             />
             <div className="absolute left-3 top-2.5 text-gray-400">
               <Search size={18} />
             </div>
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-2.5 text-gray-400 hover:text-white text-sm"
+              >
+                ✕
+              </button>
+            )}
           </div>
         )}
 
@@ -259,7 +481,7 @@ export default function Music() {
               <select
                 value={filterGenre}
                 onChange={(e) => setFilterGenre(e.target.value)}
-                className="px-3 py-1.5 bg-gray-800 rounded-lg border border-gray-700 text-sm focus:outline-none"
+                className="px-3 py-1.5 bg-gray-800 rounded-lg border border-gray-700 text-sm focus:outline-none focus:border-blue-500 transition"
               >
                 <option value="all">All Genres</option>
                 <option value="electronic">Electronic</option>
@@ -275,7 +497,7 @@ export default function Music() {
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
-                  className="px-3 py-1.5 bg-gray-800 rounded-lg border border-gray-700 text-sm focus:outline-none"
+                  className="px-3 py-1.5 bg-gray-800 rounded-lg border border-gray-700 text-sm focus:outline-none focus:border-blue-500 transition"
                 >
                   <option value="title">Title</option>
                   <option value="artist">Artist</option>
@@ -285,7 +507,7 @@ export default function Music() {
                 <select
                   value={sortOrder}
                   onChange={(e) => setSortOrder(e.target.value)}
-                  className="px-3 py-1.5 bg-gray-800 rounded-lg border border-gray-700 text-sm focus:outline-none"
+                  className="px-3 py-1.5 bg-gray-800 rounded-lg border border-gray-700 text-sm focus:outline-none focus:border-blue-500 transition"
                 >
                   <option value="asc">Ascending</option>
                   <option value="desc">Descending</option>
@@ -301,7 +523,23 @@ export default function Music() {
         {processedTracks.length === 0 ? (
           <div className="flex flex-col items-center justify-center mt-20 text-gray-500">
             <MusicIcon size={48} className="mb-4 opacity-50" />
-            <p>No tracks found.</p>
+            <p className="text-lg font-medium mb-1">No tracks found</p>
+            <p className="text-sm text-gray-600">
+              {searchQuery || filterGenre !== 'all'
+                ? 'Try adjusting your search or filters'
+                : 'Upload some music to get started'}
+            </p>
+            {(searchQuery || filterGenre !== 'all') && (
+              <button
+                onClick={() => {
+                  setSearchQuery('');
+                  setFilterGenre('all');
+                }}
+                className="mt-4 px-4 py-2 text-sm bg-gray-800 hover:bg-gray-700 rounded-lg transition"
+              >
+                Clear filters
+              </button>
+            )}
           </div>
         ) : (
           <div
@@ -311,101 +549,153 @@ export default function Music() {
                 : 'space-y-2'
             }
           >
-            {processedTracks.map((track) => (
-              <div
-                key={track.id || track.url}
-                onClick={() => handleTrackClick(track)}
-                className={
-                  viewMode === 'grid'
-                    ? 'bg-gray-800 p-4 rounded-xl hover:bg-gray-750 cursor-pointer transition transform hover:-translate-y-1 group'
-                    : 'bg-gray-800/50 hover:bg-gray-800 p-3 rounded-lg cursor-pointer transition flex items-center justify-between group'
-                }
-              >
-                {viewMode === 'grid' ? (
-                  <>
-                    <div className="relative">
-                      <img
-                        src={
-                          track.cover ||
-                          track.thumbnail ||
-                          'https://picsum.photos/200'
-                        }
-                        alt={track.title}
-                        className="w-full aspect-square object-cover rounded-lg mb-3 bg-gray-700"
-                      />
-                      <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition bg-blue-600 rounded-full p-2 shadow-lg">
-                        <Play
-                          size={16}
-                          fill="white"
-                          className="ml-0.5"
-                        />
-                      </div>
-                    </div>
-                    <h3 className="font-semibold truncate">
-                      {track.title || 'Untitled Track'}
-                    </h3>
-                    <p className="text-sm text-gray-400 truncate">
-                      {track.artist || 'Unknown Artist'}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <div className="flex items-center gap-4">
-                      <div className="relative w-12 h-12">
+            {processedTracks.map((track, index) => {
+              const isCurrentTrack = currentTrack?.id === track.id;
+              const isFavorite = favorites.includes(track.id);
+
+              return (
+                <div
+                  key={track.id || track.url}
+                  onClick={() => handleTrackClick(track)}
+                  className={
+                    viewMode === 'grid'
+                      ? `bg-gray-800 p-4 rounded-xl hover:bg-gray-750 cursor-pointer transition transform hover:-translate-y-1 group ${
+                          isCurrentTrack
+                            ? 'ring-2 ring-blue-500 bg-gray-800/90'
+                            : ''
+                        }`
+                      : `bg-gray-800/50 hover:bg-gray-800 p-3 rounded-lg cursor-pointer transition flex items-center justify-between group ${
+                          isCurrentTrack
+                            ? 'ring-1 ring-blue-500 bg-gray-800/80'
+                            : ''
+                        }`
+                  }
+                >
+                  {viewMode === 'grid' ? (
+                    <>
+                      <div className="relative">
                         <img
                           src={
                             track.cover ||
                             track.thumbnail ||
-                            'https://picsum.photos/50'
+                            'https://picsum.photos/200'
                           }
                           alt={track.title}
-                          className="w-full h-full object-cover rounded bg-gray-700"
+                          className="w-full aspect-square object-cover rounded-lg mb-3 bg-gray-700"
                         />
-                        <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition rounded">
-                          <Play size={14} fill="white" />
+                        {/* Playing indicator */}
+                        {isCurrentTrack && playing && (
+                          <div className="absolute top-2 left-2 bg-blue-600 rounded-full p-1.5 shadow-lg">
+                            <div className="flex gap-0.5 items-end h-3">
+                              <span className="w-0.5 bg-white rounded-full animate-pulse" style={{ height: '60%', animationDelay: '0ms' }} />
+                              <span className="w-0.5 bg-white rounded-full animate-pulse" style={{ height: '100%', animationDelay: '150ms' }} />
+                              <span className="w-0.5 bg-white rounded-full animate-pulse" style={{ height: '40%', animationDelay: '300ms' }} />
+                            </div>
+                          </div>
+                        )}
+                        {/* Genre badge */}
+                        <span className="absolute top-2 right-2 text-[10px] uppercase tracking-wider bg-black/60 backdrop-blur-sm text-gray-300 px-1.5 py-0.5 rounded">
+                          {track.genre}
+                        </span>
+                        <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition bg-blue-600 rounded-full p-2 shadow-lg">
+                          <Play
+                            size={16}
+                            fill="white"
+                            className="ml-0.5"
+                          />
                         </div>
                       </div>
-                      <div>
-                        <h3 className="font-semibold group-hover:text-blue-400 transition">
-                          {track.title || 'Untitled Track'}
-                        </h3>
-                        <p className="text-sm text-gray-400">
-                          {track.artist || 'Unknown Artist'}
-                        </p>
+                      <h3 className={`font-semibold truncate ${isCurrentTrack ? 'text-blue-400' : ''}`}>
+                        {track.title || 'Untitled Track'}
+                      </h3>
+                      <p className="text-sm text-gray-400 truncate">
+                        {track.artist || 'Unknown Artist'}
+                      </p>
+                      <div className="flex items-center justify-between mt-2">
+                        <span className="text-xs text-gray-500 font-mono">
+                          {formatTime(track.duration)}
+                        </span>
+                        {track.year && (
+                          <span className="text-xs text-gray-600">
+                            {track.year}
+                          </span>
+                        )}
                       </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (favorites.includes(track.id))
-                            removeFromFavorites(track.id);
-                          else addToFavorites(track.id);
-                        }}
-                        className="p-1.5 hover:bg-gray-700 rounded-full transition"
-                      >
-                        <Heart
-                          size={18}
-                          className={
-                            favorites.includes(track.id)
-                              ? 'text-red-500 fill-red-500'
-                              : 'text-gray-400'
-                          }
-                          fill={
-                            favorites.includes(track.id)
-                              ? 'currentColor'
-                              : 'none'
-                          }
-                        />
-                      </button>
-                      <span className="text-xs text-gray-500 font-mono">
-                        {formatTime(track.duration)}
-                      </span>
-                    </div>
-                  </>
-                )}
-              </div>
-            ))}
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-4">
+                        {/* Track number */}
+                        <span className={`w-6 text-center text-sm font-mono ${isCurrentTrack ? 'text-blue-400' : 'text-gray-600'}`}>
+                          {isCurrentTrack && playing ? (
+                            <div className="flex gap-0.5 items-end justify-center h-4">
+                              <span className="w-0.5 bg-blue-400 rounded-full animate-pulse" style={{ height: '60%', animationDelay: '0ms' }} />
+                              <span className="w-0.5 bg-blue-400 rounded-full animate-pulse" style={{ height: '100%', animationDelay: '150ms' }} />
+                              <span className="w-0.5 bg-blue-400 rounded-full animate-pulse" style={{ height: '40%', animationDelay: '300ms' }} />
+                            </div>
+                          ) : (
+                            String(index + 1).padStart(2, '0')
+                          )}
+                        </span>
+                        <div className="relative w-12 h-12">
+                          <img
+                            src={
+                              track.cover ||
+                              track.thumbnail ||
+                              'https://picsum.photos/50'
+                            }
+                            alt={track.title}
+                            className="w-full h-full object-cover rounded bg-gray-700"
+                          />
+                          <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition rounded">
+                            <Play size={14} fill="white" />
+                          </div>
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className={`font-semibold group-hover:text-blue-400 transition truncate ${isCurrentTrack ? 'text-blue-400' : ''}`}>
+                            {track.title || 'Untitled Track'}
+                          </h3>
+                          <p className="text-sm text-gray-400 truncate">
+                            {track.artist || 'Unknown Artist'}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-[10px] uppercase tracking-wider text-gray-600 hidden sm:inline">
+                          {track.genre}
+                        </span>
+                        {track.year && (
+                          <span className="text-xs text-gray-600 hidden md:inline">
+                            {track.year}
+                          </span>
+                        )}
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (isFavorite) removeFromFavorites(track.id);
+                            else addToFavorites(track.id);
+                          }}
+                          className="p-1.5 hover:bg-gray-700 rounded-full transition"
+                        >
+                          <Heart
+                            size={18}
+                            className={
+                              isFavorite
+                                ? 'text-red-500 fill-red-500'
+                                : 'text-gray-400'
+                            }
+                            fill={isFavorite ? 'currentColor' : 'none'}
+                          />
+                        </button>
+                        <span className="text-xs text-gray-500 font-mono w-10 text-right">
+                          {formatTime(track.duration)}
+                        </span>
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
