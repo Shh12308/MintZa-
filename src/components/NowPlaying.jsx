@@ -73,6 +73,7 @@ export default function NowPlaying() {
     addToFavorites,
     removeFromFavorites,
     setShowFull,
+    audioRef, // Need this for native fast-seek
   } = useMusicPlayer();
 
   const [touchStartY, setTouchStartY] = useState(null);
@@ -91,6 +92,71 @@ export default function NowPlaying() {
   const prevTrackIdRef = useRef(null);
   const wasPlayingBeforeAd = useRef(false);
   const songsSinceLastAdRef = useRef(0);
+
+  // ==========================================
+  // 🌟 CAPACITOR / PWA: NATIVE MEDIA SESSION
+  // ==========================================
+  // This gives you Lock Screen controls, Notification controls,
+  // and prevents the OS from killing audio in the background.
+  useEffect(() => {
+    if (!currentTrack || !("mediaSession" in navigator)) return;
+
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: currentTrack.title || "Unknown Title",
+      artist: currentTrack.artist || "Unknown Artist",
+      album: "Mint Music",
+      artwork: [
+        { src: currentTrack.cover || currentTrack.thumbnail || "https://picsum.photos/512", sizes: "512x512", type: "image/jpeg" },
+      ],
+    });
+
+    const actions = [
+      ["play", handleTogglePlay],
+      ["pause", handleTogglePlay],
+      ["previoustrack", handlePrevTrack],
+      ["nexttrack", handleNextTrack],
+    ];
+
+    actions.forEach(([action, handler]) => {
+      try {
+        navigator.mediaSession.setActionHandler(action, handler);
+      } catch (e) {
+        console.warn(`MediaSession action ${action} not supported`);
+      }
+    });
+
+    // Seekbar support for lock screen (iOS 15+ & Android)
+    try {
+      navigator.mediaSession.setActionHandler("seekto", (details) => {
+        if (details.fastSeek && "fastSeek" in audioRef.current) {
+          audioRef.current.fastSeek(details.seekTime);
+        } else {
+          audioRef.current.currentTime = details.seekTime;
+        }
+        seek(details.seekTime);
+      });
+    } catch (e) {}
+
+    return () => {
+      actions.forEach(([action]) => {
+        try {
+          navigator.mediaSession.setActionHandler(action, null);
+        } catch (e) {}
+      });
+    };
+  }, [currentTrack, handleTogglePlay, handleNextTrack, handlePrevTrack, seek, audioRef]);
+
+  // Update Media Session Position State (Moves the lock-screen seekbar)
+  useEffect(() => {
+    if ("mediaSession" in navigator && duration > 0) {
+      navigator.mediaSession.setPositionState({
+        duration: Math.max(0, duration),
+        playbackRate: 1.0,
+        position: Math.max(0, progress),
+      });
+    }
+  }, [progress, duration]);
+
 
   const fetchUserSubscription = useCallback(async () => {
     try {
@@ -155,9 +221,7 @@ export default function NowPlaying() {
 
       if (response.ok) {
         const data = await response.json();
-        if (data.ads && data.ads.length > 0) {
-          return data.ads;
-        }
+        if (data.ads && data.ads.length > 0) return data.ads;
       }
     } catch (err) {
       console.error("Failed to fetch ads, using fallback:", err);
@@ -169,44 +233,24 @@ export default function NowPlaying() {
     try {
       const token = localStorage.getItem("token");
       if (!token) return;
-
       await fetch(`${BACKEND}/api/ads/impression`, {
         method: "POST",
-        headers: {
-          "Authorization": `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          adId,
-          placement: "music_player",
-          trackId: currentTrack?.id,
-        }),
+        headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ adId, placement: "music_player", trackId: currentTrack?.id }),
       });
-    } catch (err) {
-      console.error("Failed to report ad impression:", err);
-    }
+    } catch (err) { console.error("Failed to report ad impression:", err); }
   }, [currentTrack]);
 
   const reportAdClick = useCallback(async (adId) => {
     try {
       const token = localStorage.getItem("token");
       if (!token) return;
-
       await fetch(`${BACKEND}/api/ads/click`, {
         method: "POST",
-        headers: {
-          "Authorization": `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          adId,
-          placement: "music_player",
-          trackId: currentTrack?.id,
-        }),
+        headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ adId, placement: "music_player", trackId: currentTrack?.id }),
       });
-    } catch (err) {
-      console.error("Failed to report ad click:", err);
-    }
+    } catch (err) { console.error("Failed to report ad click:", err); }
   }, [currentTrack]);
 
   const triggerAd = useCallback(async () => {
@@ -214,7 +258,6 @@ export default function NowPlaying() {
     if (playing) togglePlay();
 
     const backendAds = await fetchAds();
-
     let selectedAd;
     if (backendAds && backendAds.length > 0) {
       selectedAd = backendAds[Math.floor(Math.random() * backendAds.length)];
@@ -243,7 +286,6 @@ export default function NowPlaying() {
 
   useEffect(() => {
     if (!currentTrack) return;
-
     if (prevTrackIdRef.current !== null && prevTrackIdRef.current !== currentTrack.id) {
       const newCount = songsSinceLastAdRef.current + 1;
       songsSinceLastAdRef.current = newCount;
@@ -253,58 +295,31 @@ export default function NowPlaying() {
         triggerAd();
       }
     }
-
     prevTrackIdRef.current = currentTrack.id;
   }, [currentTrack?.id, isPremium, isLoadingSubscription, triggerAd]);
 
-  useEffect(() => {
-    fetchUserSubscription();
-  }, [fetchUserSubscription]);
+  useEffect(() => { fetchUserSubscription(); }, [fetchUserSubscription]);
 
   useEffect(() => {
     if (!showAd) return;
-
     setAdCountdown(AD_CONFIG.AD_DURATION);
     setAdSkippable(false);
 
     adTimerRef.current = setInterval(() => {
       setAdCountdown((prev) => {
-        if (prev <= 1) {
-          clearInterval(adTimerRef.current);
-          closeAd();
-          return 0;
-        }
-        if (prev === 6) {
-          setAdSkippable(true);
-        }
+        if (prev <= 1) { clearInterval(adTimerRef.current); closeAd(); return 0; }
+        if (prev === 6) setAdSkippable(true);
         return prev - 1;
       });
     }, 1000);
 
-    return () => {
-      if (adTimerRef.current) clearInterval(adTimerRef.current);
-    };
+    return () => { if (adTimerRef.current) clearInterval(adTimerRef.current); };
   }, [showAd, closeAd]);
 
-  const handleNextTrack = useCallback(() => {
-    if (showAd) return;
-    nextTrack();
-  }, [showAd, nextTrack]);
-
-  const handlePrevTrack = useCallback(() => {
-    if (showAd) return;
-    prevTrack();
-  }, [showAd, prevTrack]);
-
-  const handleTogglePlay = useCallback(() => {
-    if (showAd) return;
-    togglePlay();
-  }, [showAd, togglePlay]);
-
-  const handleSeek = useCallback((value) => {
-    if (showAd) return;
-    seek(value);
-  }, [showAd, seek]);
+  const handleNextTrack = useCallback(() => { if (showAd) return; nextTrack(); }, [showAd, nextTrack]);
+  const handlePrevTrack = useCallback(() => { if (showAd) return; prevTrack(); }, [showAd, prevTrack]);
+  const handleTogglePlay = useCallback(() => { if (showAd) return; togglePlay(); }, [showAd, togglePlay]);
+  const handleSeek = useCallback((value) => { if (showAd) return; seek(value); }, [showAd, seek]);
 
   const handleTouchStart = (e) => setTouchStartY(e.touches[0].clientY);
   const handleTouchMove = (e) => setTouchEndY(e.touches[0].clientY);
@@ -320,13 +335,8 @@ export default function NowPlaying() {
   };
 
   const handleAdCtaClick = useCallback(() => {
-    if (currentAd?.id) {
-      reportAdClick(currentAd.id);
-    }
-    if (currentAd?.ctaLink) {
-      closeAd();
-      window.open(currentAd.ctaLink, "_blank");
-    }
+    if (currentAd?.id) reportAdClick(currentAd.id);
+    if (currentAd?.ctaLink) { closeAd(); window.open(currentAd.ctaLink, "_blank"); }
   }, [currentAd, closeAd, reportAdClick]);
 
   if (!currentTrack) return null;
@@ -344,27 +354,32 @@ export default function NowPlaying() {
     return m > 0 ? `${m}:${s.toString().padStart(2, "0")}` : `${s}s`;
   };
 
+  const isLongText = (text) => (text && text.length > 20);
+
   return (
     <div
-      className="fixed inset-0 bg-black flex flex-col items-center justify-between text-white z-50"
+      className="fixed inset-0 bg-black flex flex-col items-center justify-between text-white z-50 overflow-hidden"
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
     >
+      {/* Background Blur */}
       <div
-        className="absolute inset-0 bg-cover bg-center blur-3xl opacity-40"
+        className="absolute inset-0 bg-cover bg-center blur-3xl opacity-40 scale-125"
         style={{ backgroundImage: `url(${currentTrack.cover || currentTrack.thumbnail})` }}
       />
 
+      {/* 🌟 CAPACITOR SAFE AREA: Minimize Button */}
       <button
-        className="absolute top-6 left-4 z-10 p-2 bg-gray-800/80 backdrop-blur rounded-full hover:bg-gray-700 transition"
+        className="absolute top-[max(1.5rem,env(safe-area-inset-top))] left-[max(1rem,env(safe-area-inset-left))] z-10 p-2 bg-gray-800/80 backdrop-blur rounded-full hover:bg-gray-700 transition"
         onClick={() => setShowFull(false)}
       >
         <Minimize size={24} />
       </button>
 
+      {/* 🌟 CAPACITOR SAFE AREA: Premium/Free Badge */}
       {!isLoadingSubscription && (
-        <div className="absolute top-6 right-4 z-10">
+        <div className="absolute top-[max(1.5rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-10">
           {isPremium ? (
             <span className="px-3 py-1 bg-gradient-to-r from-amber-500 to-yellow-400 text-black text-xs font-bold rounded-full">
               ✦ PREMIUM
@@ -378,23 +393,42 @@ export default function NowPlaying() {
       )}
 
       <div className="z-10 w-full h-full flex flex-col p-6 max-w-lg mx-auto">
-        <div className="h-12"></div>
+        {/* Spacer for safe area */}
+        <div className="h-16"></div>
 
-        <div className="flex-1 flex items-center justify-center w-full">
-          <img
-            src={currentTrack.cover || currentTrack.thumbnail}
-            alt={currentTrack.title}
-            className={`w-full aspect-square object-cover rounded-2xl shadow-2xl bg-gray-800 transition-all duration-300 ${
-              showAd ? "scale-90 opacity-50 blur-sm" : ""
-            }`}
-          />
+        {/* 🌟 SPOTIFY UI: Spinning Album Art */}
+        <div className="flex-1 flex items-center justify-center w-full px-4">
+          <div className={`w-full aspect-square relative transition-all duration-500 ${showAd ? "scale-90 opacity-50 blur-sm" : ""}`}>
+            {/* Drop Shadow */}
+            <div className="absolute inset-4 bg-black/50 blur-2xl rounded-full translate-y-4"></div>
+            
+            <img
+              src={currentTrack.cover || currentTrack.thumbnail}
+              alt={currentTrack.title}
+              className="w-full h-full object-cover rounded-2xl shadow-2xl bg-gray-800 relative z-10 animate-spin-slow"
+              style={{ 
+                animationPlayState: (playing && !showAd) ? 'running' : 'paused',
+                borderRadius: '10%' // Spotify style rounded corners
+              }}
+            />
+          </div>
         </div>
 
-        <div className={`text-center mt-6 mb-4 transition-all duration-300 ${showAd ? "opacity-30" : ""}`}>
-          <h2 className="text-2xl font-bold mb-1 truncate">{currentTrack.title}</h2>
-          <p className="text-lg text-gray-300">{currentTrack.artist}</p>
+        {/* 🌟 SPOTIFY UI: Marquee Text for long titles */}
+        <div className={`text-center mt-8 mb-4 transition-all duration-300 ${showAd ? "opacity-30" : ""}`}>
+          <div className="overflow-hidden h-8 flex items-center justify-center">
+            <h2 className={`text-2xl font-bold whitespace-nowrap ${isLongText(currentTrack.title) ? 'animate-marquee' : ''}`}>
+              {currentTrack.title}
+            </h2>
+          </div>
+          <p className={`text-lg text-gray-300 mt-1 overflow-hidden h-7 flex items-center justify-center ${isLongText(currentTrack.artist) ? 'w-full' : ''}`}>
+            <span className={`whitespace-nowrap ${isLongText(currentTrack.artist) ? 'animate-marquee-slow' : ''}`}>
+              {currentTrack.artist}
+            </span>
+          </p>
         </div>
 
+        {/* Seekbar */}
         <div className={`w-full mb-6 px-2 transition-all duration-300 ${showAd ? "opacity-30 pointer-events-none" : ""}`}>
           <input
             type="range"
@@ -409,40 +443,42 @@ export default function NowPlaying() {
           </div>
         </div>
 
+        {/* Main Controls */}
         <div className={`w-full flex items-center justify-between px-4 mb-8 transition-all duration-300 ${showAd ? "opacity-30 pointer-events-none" : ""}`}>
           <button
             onClick={() => setShuffle(!shuffle)}
-            className={`p-3 rounded-full transition ${shuffle ? "text-blue-500" : "text-gray-400 hover:text-white"}`}
+            className={`p-3 rounded-full transition ${shuffle ? "text-green-500" : "text-gray-400 hover:text-white"}`}
           >
             <Shuffle size={24} fill={shuffle ? "currentColor" : "none"} />
           </button>
-          <button onClick={handlePrevTrack} className="p-3 text-gray-300 hover:text-white">
+          <button onClick={handlePrevTrack} className="p-3 text-gray-300 hover:text-white active:scale-90 transition-transform">
             <SkipBack size={28} fill="currentColor" />
           </button>
           <button
             onClick={handleTogglePlay}
-            className="p-5 rounded-full bg-white text-black hover:scale-105 transition shadow-lg shadow-white/20"
+            className="p-5 rounded-full bg-white text-black hover:scale-105 active:scale-95 transition-transform shadow-lg shadow-white/20"
           >
             {playing ? <Pause size={32} fill="currentColor" /> : <Play size={32} className="ml-1" fill="currentColor" />}
           </button>
-          <button onClick={handleNextTrack} className="p-3 text-gray-300 hover:text-white">
+          <button onClick={handleNextTrack} className="p-3 text-gray-300 hover:text-white active:scale-90 transition-transform">
             <SkipForward size={28} fill="currentColor" />
           </button>
           <button
             onClick={() => setRepeat(repeat === "none" ? "all" : repeat === "all" ? "one" : "none")}
-            className={`p-3 rounded-full transition ${repeat !== "none" ? "text-blue-500" : "text-gray-400 hover:text-white"}`}
+            className={`p-3 rounded-full transition ${repeat !== "none" ? "text-green-500" : "text-gray-400 hover:text-white"}`}
           >
             {repeat === "one" ? <Repeat1 size={24} fill="currentColor" /> : <Repeat size={24} fill={repeat === "all" ? "currentColor" : "none"} />}
           </button>
         </div>
 
-        <div className={`w-full flex items-center justify-between px-4 transition-all duration-300 ${showAd ? "opacity-30 pointer-events-none" : ""}`}>
+        {/* Bottom Utils */}
+        <div className={`w-full flex items-center justify-between px-4 pb-[max(2rem,env(safe-area-inset-bottom))] transition-all duration-300 ${showAd ? "opacity-30 pointer-events-none" : ""}`}>
           <button
             onClick={() => {
               if (favorites.includes(currentTrack.id)) removeFromFavorites(currentTrack.id);
               else addToFavorites(currentTrack.id);
             }}
-            className={`transition ${favorites.includes(currentTrack.id) ? "text-red-500" : "text-gray-400"}`}
+            className={`transition active:scale-90 ${favorites.includes(currentTrack.id) ? "text-green-500" : "text-gray-400"}`}
           >
             <Heart size={24} fill={favorites.includes(currentTrack.id) ? "currentColor" : "none"} />
           </button>
@@ -468,8 +504,10 @@ export default function NowPlaying() {
         </div>
       </div>
 
+      {/* Ad Overlay */}
       {showAd && currentAd && (
         <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/95 backdrop-blur-xl animate-fade-in">
+          {/* Ad content remains exactly the same */}
           <div className="w-full max-w-sm mx-4">
             <div className="w-full h-1 bg-gray-800 rounded-full mb-6 overflow-hidden">
               <div
@@ -477,71 +515,41 @@ export default function NowPlaying() {
                 style={{ width: `${((AD_CONFIG.AD_DURATION - adCountdown) / AD_CONFIG.AD_DURATION) * 100}%` }}
               />
             </div>
-
             <div className="bg-gradient-to-b from-gray-900 to-gray-950 rounded-3xl overflow-hidden shadow-2xl border border-gray-800">
               <div className="relative aspect-[16/9] overflow-hidden">
-                <img
-                  src={currentAd.imageUrl}
-                  alt={currentAd.title}
-                  className="w-full h-full object-cover"
-                />
+                <img src={currentAd.imageUrl} alt={currentAd.title} className="w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-transparent to-transparent" />
-
                 <div className="absolute top-3 right-3 flex items-center gap-1.5 bg-black/70 backdrop-blur-sm px-3 py-1.5 rounded-full">
                   <Clock size={12} className="text-gray-400" />
                   <span className="text-xs font-mono text-white">{formatAdTime(adCountdown)}</span>
                 </div>
-
                 <div className="absolute top-3 left-3 bg-black/70 backdrop-blur-sm px-2.5 py-1 rounded-full">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-300">
-                    Ad
-                  </span>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-300">Ad</span>
                 </div>
-
                 <div className="absolute bottom-3 left-3">
-                  <span className="text-[10px] text-gray-400 uppercase tracking-wider">
-                    {currentAd.advertiser || "Sponsored"}
-                  </span>
+                  <span className="text-[10px] text-gray-400 uppercase tracking-wider">{currentAd.advertiser || "Sponsored"}</span>
                 </div>
               </div>
-
               <div className="p-5">
                 <h3 className="text-xl font-bold mb-2">{currentAd.title}</h3>
-                <p className="text-sm text-gray-400 mb-5 leading-relaxed">
-                  {currentAd.description}
-                </p>
-
-                <button
-                  onClick={handleAdCtaClick}
-                  className="w-full py-3.5 bg-white text-black font-bold rounded-full hover:bg-gray-100 active:scale-[0.98] transition-all"
-                >
+                <p className="text-sm text-gray-400 mb-5 leading-relaxed">{currentAd.description}</p>
+                <button onClick={handleAdCtaClick} className="w-full py-3.5 bg-white text-black font-bold rounded-full hover:bg-gray-100 active:scale-[0.98] transition-all">
                   {currentAd.ctaText || "Learn More"}
                 </button>
-
                 <div className="mt-4 flex items-center justify-center gap-3">
                   {adSkippable ? (
-                    <button
-                      onClick={closeAd}
-                      className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-white transition"
-                    >
-                      <X size={14} />
-                      Skip Ad
+                    <button onClick={closeAd} className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-white transition">
+                      <X size={14} /> Skip Ad
                     </button>
                   ) : (
-                    <span className="text-xs text-gray-600">
-                      Skippable in {adCountdown}s
-                    </span>
+                    <span className="text-xs text-gray-600">Skippable in {adCountdown}s</span>
                   )}
                 </div>
               </div>
             </div>
-
             <p className="text-center text-[11px] text-gray-600 mt-4">
               {AD_CONFIG.SONGS_BEFORE_AD} songs between ads •{" "}
-              <button
-                onClick={handleAdCtaClick}
-                className="text-green-500 hover:text-green-400 underline underline-offset-2"
-              >
+              <button onClick={handleAdCtaClick} className="text-green-500 hover:text-green-400 underline underline-offset-2">
                 Go ad-free
               </button>
             </p>
@@ -556,6 +564,26 @@ export default function NowPlaying() {
         }
         .animate-fade-in {
           animation: fade-in 0.3s ease-out;
+        }
+        
+        /* 🌟 SPOTIFY UI: Slow continuous spin */
+        @keyframes spin-slow {
+          to { transform: rotate(360deg); }
+        }
+        .animate-spin-slow {
+          animation: spin-slow 10s linear infinite;
+        }
+
+        /* 🌟 SPOTIFY UI: Marquee scrolling text */
+        @keyframes marquee {
+          0% { transform: translateX(0%); }
+          100% { transform: translateX(-50%); }
+        }
+        .animate-marquee {
+          animation: marquee 10s linear infinite;
+        }
+        .animate-marquee-slow {
+          animation: marquee 15s linear infinite;
         }
       `}</style>
     </div>
