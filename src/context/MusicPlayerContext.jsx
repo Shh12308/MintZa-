@@ -76,6 +76,27 @@ export const MusicPlayerProvider = ({ children }) => {
   }, []);
 
 
+    const handleTrackSelect = useCallback((track, index) => {
+    setCurrentTrack(track);
+    setCurrentTrackIndex(index);
+    setPlaying(true);
+    setProgress(0);
+
+    if (audioRef.current) {
+      // ✅ ADD THIS: Fallback to track.url if it exists (perfect for mocks!)
+      const audioSrc = track.url || getStreamUrl(track.id);
+      
+      audioRef.current.src = audioSrc; // ✅ CHANGE TO: audioSrc
+
+      audioRef.current
+        .play()
+        .catch((error) =>
+          console.error("Playback failed:", error)
+        );
+    }
+  }, []);
+
+
   const playTrack = useCallback(
     (track) => {
       const index = tracks.findIndex(
