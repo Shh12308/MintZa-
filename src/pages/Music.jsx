@@ -28,7 +28,7 @@ import {
   Upload,
 } from "lucide-react";
 
-// ─── Mock Music Data ───
+// ─── Mock Music Data (With Real Public MP3 URLs) ───
 const MOCK_TRACKS = [
   {
     id: 'mock-1',
@@ -36,9 +36,9 @@ const MOCK_TRACKS = [
     artist: 'NeonWave',
     genre: 'electronic',
     year: 2024,
-    duration: 234,
+    duration: 375,
     cover: 'https://picsum.photos/seed/midnight-pulse/300/300',
-    url: '/mock/midnight-pulse.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
   },
   {
     id: 'mock-2',
@@ -46,9 +46,9 @@ const MOCK_TRACKS = [
     artist: 'Sylvia Park',
     genre: 'pop',
     year: 2023,
-    duration: 198,
+    duration: 375,
     cover: 'https://picsum.photos/seed/golden-hour/300/300',
-    url: '/mock/golden-hour.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3',
   },
   {
     id: 'mock-3',
@@ -56,9 +56,9 @@ const MOCK_TRACKS = [
     artist: 'MC Flux',
     genre: 'hiphop',
     year: 2024,
-    duration: 212,
+    duration: 375,
     cover: 'https://picsum.photos/seed/concrete-jungle/300/300',
-    url: '/mock/concrete-jungle.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3',
   },
   {
     id: 'mock-4',
@@ -66,9 +66,9 @@ const MOCK_TRACKS = [
     artist: 'The Broken Strings',
     genre: 'rock',
     year: 2022,
-    duration: 276,
+    duration: 375,
     cover: 'https://picsum.photos/seed/avalanche/300/300',
-    url: '/mock/avalanche.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3',
   },
   {
     id: 'mock-5',
@@ -76,9 +76,9 @@ const MOCK_TRACKS = [
     artist: 'Miles Beyond',
     genre: 'jazz',
     year: 2023,
-    duration: 345,
+    duration: 375,
     cover: 'https://picsum.photos/seed/blue-smoke/300/300',
-    url: '/mock/blue-smoke.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3',
   },
   {
     id: 'mock-6',
@@ -86,9 +86,9 @@ const MOCK_TRACKS = [
     artist: 'Elena Volkov',
     genre: 'classical',
     year: 2021,
-    duration: 412,
+    duration: 375,
     cover: 'https://picsum.photos/seed/nocturne/300/300',
-    url: '/mock/nocturne.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-6.mp3',
   },
   {
     id: 'mock-7',
@@ -96,9 +96,9 @@ const MOCK_TRACKS = [
     artist: 'NeonWave',
     genre: 'electronic',
     year: 2024,
-    duration: 189,
+    duration: 375,
     cover: 'https://picsum.photos/seed/synth-dreams/300/300',
-    url: '/mock/synth-dreams.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-7.mp3',
   },
   {
     id: 'mock-8',
@@ -106,9 +106,9 @@ const MOCK_TRACKS = [
     artist: 'Sylvia Park',
     genre: 'pop',
     year: 2024,
-    duration: 205,
+    duration: 375,
     cover: 'https://picsum.photos/seed/cherry-blossom/300/300',
-    url: '/mock/cherry-blossom.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3',
   },
   {
     id: 'mock-9',
@@ -116,9 +116,9 @@ const MOCK_TRACKS = [
     artist: 'MC Flux',
     genre: 'hiphop',
     year: 2023,
-    duration: 228,
+    duration: 375,
     cover: 'https://picsum.photos/seed/street-lights/300/300',
-    url: '/mock/street-lights.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-9.mp3',
   },
   {
     id: 'mock-10',
@@ -126,9 +126,9 @@ const MOCK_TRACKS = [
     artist: 'The Broken Strings',
     genre: 'rock',
     year: 2023,
-    duration: 251,
+    duration: 375,
     cover: 'https://picsum.photos/seed/thunder-road/300/300',
-    url: '/mock/thunder-road.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-10.mp3',
   },
   {
     id: 'mock-11',
@@ -136,9 +136,9 @@ const MOCK_TRACKS = [
     artist: 'Miles Beyond',
     genre: 'jazz',
     year: 2024,
-    duration: 298,
+    duration: 375,
     cover: 'https://picsum.photos/seed/velvet-groove/300/300',
-    url: '/mock/velvet-groove.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-11.mp3',
   },
   {
     id: 'mock-12',
@@ -146,9 +146,9 @@ const MOCK_TRACKS = [
     artist: 'Elena Volkov',
     genre: 'classical',
     year: 2022,
-    duration: 387,
+    duration: 375,
     cover: 'https://picsum.photos/seed/moonlight/300/300',
-    url: '/mock/moonlight-sonata.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-12.mp3',
   },
   {
     id: 'mock-13',
@@ -156,9 +156,9 @@ const MOCK_TRACKS = [
     artist: 'Pixel Drift',
     genre: 'electronic',
     year: 2023,
-    duration: 215,
+    duration: 375,
     cover: 'https://picsum.photos/seed/digital-sunrise/300/300',
-    url: '/mock/digital-sunrise.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-13.mp3',
   },
   {
     id: 'mock-14',
@@ -166,9 +166,9 @@ const MOCK_TRACKS = [
     artist: 'Luna Rose',
     genre: 'pop',
     year: 2024,
-    duration: 192,
+    duration: 375,
     cover: 'https://picsum.photos/seed/heartbeat-city/300/300',
-    url: '/mock/heartbeat-city.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-14.mp3',
   },
   {
     id: 'mock-15',
@@ -176,9 +176,9 @@ const MOCK_TRACKS = [
     artist: 'DJ Koda',
     genre: 'hiphop',
     year: 2024,
-    duration: 243,
+    duration: 375,
     cover: 'https://picsum.photos/seed/empire-state/300/300',
-    url: '/mock/empire-state.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-15.mp3',
   },
   {
     id: 'mock-16',
@@ -186,9 +186,9 @@ const MOCK_TRACKS = [
     artist: 'Crimson Tide',
     genre: 'rock',
     year: 2024,
-    duration: 267,
+    duration: 375,
     cover: 'https://picsum.photos/seed/rebel-yell/300/300',
-    url: '/mock/rebel-yell.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-16.mp3',
   },
   {
     id: 'mock-17',
@@ -196,9 +196,9 @@ const MOCK_TRACKS = [
     artist: 'The Jazz Collective',
     genre: 'jazz',
     year: 2022,
-    duration: 432,
+    duration: 375,
     cover: 'https://picsum.photos/seed/late-night/300/300',
-    url: '/mock/late-night-session.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
   },
   {
     id: 'mock-18',
@@ -206,9 +206,9 @@ const MOCK_TRACKS = [
     artist: 'NeonWave',
     genre: 'electronic',
     year: 2023,
-    duration: 278,
+    duration: 375,
     cover: 'https://picsum.photos/seed/swan-lake/300/300',
-    url: '/mock/swan-lake-electronic.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3',
   },
   {
     id: 'mock-19',
@@ -216,9 +216,9 @@ const MOCK_TRACKS = [
     artist: 'Luna Rose',
     genre: 'pop',
     year: 2023,
-    duration: 176,
+    duration: 375,
     cover: 'https://picsum.photos/seed/paper-planes/300/300',
-    url: '/mock/paper-planes.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3',
   },
   {
     id: 'mock-20',
@@ -226,9 +226,9 @@ const MOCK_TRACKS = [
     artist: 'Crimson Tide',
     genre: 'rock',
     year: 2022,
-    duration: 305,
+    duration: 375,
     cover: 'https://picsum.photos/seed/fade-to-black/300/300',
-    url: '/mock/fade-to-black.mp3',
+    url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3',
   },
 ];
 
@@ -260,7 +260,7 @@ const BottomNav = () => {
         {navItems.map(({ to, label, icon: Icon }) => {
           const isActive = location.pathname === to;
           return (
-            <Link key={to} to={`/${to === '/' ? '' : to}`} className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-lg transition-all duration-200 ${isActive ? 'text-blue-400' : 'text-gray-500 hover:text-gray-300'}`}>
+            <Link key={to} to={to} className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-lg transition-all duration-200 ${isActive ? 'text-blue-400' : 'text-gray-500 hover:text-gray-300'}`}>
               <Icon size={22} strokeWidth={isActive ? 2.5 : 1.8} fill={isActive ? 'currentColor' : 'none'} />
               <span className={`text-[10px] font-medium ${isActive ? 'text-blue-400' : ''}`}>{label}</span>
             </Link>
@@ -275,7 +275,6 @@ export default function Music() {
   const { user } = useAuth();
   const isMusician = user?.role === 'musician';
 
-  // Destructure exactly what your context provides
   const {
     tracks,
     currentTrack,
@@ -289,7 +288,7 @@ export default function Music() {
     setShuffle,
     repeat,
     setRepeat,
-    handleTrackSelect, // Matches your context
+    handleTrackSelect,
     nextTrack,
     prevTrack,
     togglePlay,
@@ -300,10 +299,8 @@ export default function Music() {
     removeFromFavorites,
   } = useMusicPlayer();
 
-  // If API tracks are empty (loading failed / not setup yet), fall back to mock tracks
+  // Fallback to mock data if the API hasn't returned tracks yet
   const displayTracks = tracks.length > 0 ? tracks : MOCK_TRACKS;
-
-  // Derive showMini since it's not explicitly in your context
   const showMini = !!currentTrack && !showFull;
 
   // UI State
@@ -316,7 +313,7 @@ export default function Music() {
   const [sortBy, setSortBy] = useState('title');
   const [sortOrder, setSortOrder] = useState('asc');
 
-  // Process Tracks (Filter & Sort)
+  // Process Tracks
   const processedTracks = useMemo(() => {
     let processed = [...displayTracks];
 
@@ -348,7 +345,6 @@ export default function Music() {
     return processed;
   }, [displayTracks, searchQuery, filterGenre, sortBy, sortOrder]);
 
-  // Pass the whole track object and index to your context function
   const handleTrackClick = (clickedTrack) => {
     const index = displayTracks.findIndex((t) => t.id === clickedTrack.id);
     if (index !== -1) {
@@ -359,9 +355,7 @@ export default function Music() {
   const getGridColsClass = 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5';
   const bottomPadding = showMini ? 'pb-[140px]' : 'pb-20';
 
-  // ─── Full-screen NowPlaying ───
-  // NowPlaying internally calls useMusicPlayer(). Because we used 
-  // handleTrackSelect above, currentTrack is populated in the context!
+  // NowPlaying uses the context, so currentTrack is perfectly populated
   if (showFull) {
     return <NowPlaying />;
   }
