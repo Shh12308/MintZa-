@@ -6,9 +6,366 @@ import {
   History, Heart, Clock, Flame, Music, Gamepad2, Flag, HelpCircle,
   ChevronLeft, Sparkles, ChevronDown, Grid3x3,
   Trophy, Settings, Upload, Star, Users, X, UserPlus,
-  Download, EyeOff, Ban, LogOut, AtSign // ADDED AtSign HERE
+  Download, EyeOff, Ban, LogOut, AtSign
 } from 'lucide-react';
 import { BACKEND } from '../utils/api';
+
+// --- MOCK VIDEOS DATA ---
+const MOCK_VIDEOS = [
+  {
+    id: 'mock-001',
+    title: 'Building a Full Stack App in 30 Minutes',
+    thumbnail_url: 'https://picsum.photos/seed/fullstack/640/360.jpg',
+    duration: '28:45',
+    is_live: false,
+    username: 'CodeMaster',
+    userId: 'user-mock-1',
+    avatar: 'https://picsum.photos/seed/codemaster/80/80.jpg',
+    views: '142K',
+    created_at: new Date(Date.now() - 2 * 3600000).toISOString()
+  },
+  {
+    id: 'mock-002',
+    title: 'Top 10 Hidden Features in React 19',
+    thumbnail_url: 'https://picsum.photos/seed/react19/640/360.jpg',
+    duration: '15:22',
+    is_live: false,
+    username: 'DevInsider',
+    userId: 'user-mock-2',
+    avatar: 'https://picsum.photos/seed/devinsider/80/80.jpg',
+    views: '89K',
+    created_at: new Date(Date.now() - 5 * 3600000).toISOString()
+  },
+  {
+    id: 'mock-003',
+    title: 'Lofi Hip Hop Radio 🎵 Beats to Relax/Study To',
+    thumbnail_url: 'https://picsum.photos/seed/lofi/640/360.jpg',
+    duration: '0:00',
+    is_live: true,
+    username: 'LofiGirl',
+    userId: 'user-mock-3',
+    avatar: 'https://picsum.photos/seed/lofigirl/80/80.jpg',
+    views: '24K watching',
+    created_at: new Date(Date.now() - 7200000).toISOString()
+  },
+  {
+    id: 'mock-004',
+    title: 'I Survived 100 Days in Hardcore Minecraft',
+    thumbnail_url: 'https://picsum.photos/seed/minecraft/640/360.jpg',
+    duration: '45:10',
+    is_live: false,
+    username: 'GameLegend',
+    userId: 'user-mock-4',
+    avatar: 'https://picsum.photos/seed/gamelegend/80/80.jpg',
+    views: '1.2M',
+    created_at: new Date(Date.now() - 24 * 3600000).toISOString()
+  },
+  {
+    id: 'mock-005',
+    title: 'Making Perfect Sushi at Home - Beginner Guide',
+    thumbnail_url: 'https://picsum.photos/seed/sushi/640/360.jpg',
+    duration: '18:33',
+    is_live: false,
+    username: 'ChefKing',
+    userId: 'user-mock-5',
+    avatar: 'https://picsum.photos/seed/chefking/80/80.jpg',
+    views: '567K',
+    created_at: new Date(Date.now() - 48 * 3600000).toISOString()
+  },
+  {
+    id: 'mock-006',
+    title: 'Why AI Will Change Everything by 2026',
+    thumbnail_url: 'https://picsum.photos/seed/aifuture/640/360.jpg',
+    duration: '22:17',
+    is_live: false,
+    username: 'TechVision',
+    userId: 'user-mock-6',
+    avatar: 'https://picsum.photos/seed/techvision/80/80.jpg',
+    views: '2.1M',
+    created_at: new Date(Date.now() - 3 * 24 * 3600000).toISOString()
+  },
+  {
+    id: 'mock-007',
+    title: 'Morning Yoga Flow for Beginners - 20 Min',
+    thumbnail_url: 'https://picsum.photos/seed/yoga/640/360.jpg',
+    duration: '20:00',
+    is_live: false,
+    username: 'ZenLife',
+    userId: 'user-mock-7',
+    avatar: 'https://picsum.photos/seed/zenlife/80/80.jpg',
+    views: '340K',
+    created_at: new Date(Date.now() - 5 * 24 * 3600000).toISOString()
+  },
+  {
+    id: 'mock-008',
+    title: 'Epic Mountain Biking in the Alps - POV 4K',
+    thumbnail_url: 'https://picsum.photos/seed/bikealps/640/360.jpg',
+    duration: '12:48',
+    is_live: false,
+    username: 'ExtremeSports',
+    userId: 'user-mock-8',
+    avatar: 'https://picsum.photos/seed/extremesports/80/80.jpg',
+    views: '789K',
+    created_at: new Date(Date.now() - 7 * 24 * 3600000).toISOString()
+  },
+  {
+    id: 'mock-009',
+    title: 'How to Start a Podcast in 2025 - Complete Guide',
+    thumbnail_url: 'https://picsum.photos/seed/podcast/640/360.jpg',
+    duration: '35:21',
+    is_live: false,
+    username: 'PodcastPro',
+    userId: 'user-mock-9',
+    avatar: 'https://picsum.photos/seed/podcastpro/80/80.jpg',
+    views: '125K',
+    created_at: new Date(Date.now() - 10 * 24 * 3600000).toISOString()
+  },
+  {
+    id: 'mock-010',
+    title: 'Street Food Tour in Tokyo 🇯🇵 Night Edition',
+    thumbnail_url: 'https://picsum.photos/seed/tokyofood/640/360.jpg',
+    duration: '27:55',
+    is_live: false,
+    username: 'FoodExplorer',
+    userId: 'user-mock-10',
+    avatar: 'https://picsum.photos/seed/foodexplorer/80/80.jpg',
+    views: '3.4M',
+    created_at: new Date(Date.now() - 14 * 24 * 3600000).toISOString()
+  },
+  {
+    id: 'mock-011',
+    title: 'CSS Animations You Didn\'t Know Were Possible',
+    thumbnail_url: 'https://picsum.photos/seed/cssanim/640/360.jpg',
+    duration: '19:42',
+    is_live: false,
+    username: 'CSSWizard',
+    userId: 'user-mock-11',
+    avatar: 'https://picsum.photos/seed/csswizard/80/80.jpg',
+    views: '98K',
+    created_at: new Date(Date.now() - 1 * 3600000).toISOString()
+  },
+  {
+    id: 'mock-012',
+    title: 'Chill Electronic Music Mix - Deep House 2025',
+    thumbnail_url: 'https://picsum.photos/seed/deephouse/640/360.jpg',
+    duration: '1:02:30',
+    is_live: false,
+    username: 'MusicVibes',
+    userId: 'user-mock-12',
+    avatar: 'https://picsum.photos/seed/musicvibes/80/80.jpg',
+    views: '456K',
+    created_at: new Date(Date.now() - 6 * 24 * 3600000).toISOString()
+  },
+  {
+    id: 'mock-013',
+    title: 'Day in My Life as a Software Engineer in NYC',
+    thumbnail_url: 'https://picsum.photos/seed/nycdev/640/360.jpg',
+    duration: '14:18',
+    is_live: false,
+    username: 'TechLifestyle',
+    userId: 'user-mock-13',
+    avatar: 'https://picsum.photos/seed/techlifestyle/80/80.jpg',
+    views: '672K',
+    created_at: new Date(Date.now() - 4 * 24 * 3600000).toISOString()
+  },
+  {
+    id: 'mock-014',
+    title: 'GTA 6 - Everything We Know So Far',
+    thumbnail_url: 'https://picsum.photos/seed/gta6/640/360.jpg',
+    duration: '31:05',
+    is_live: false,
+    username: 'GamingNews',
+    userId: 'user-mock-14',
+    avatar: 'https://picsum.photos/seed/gamingnews/80/80.jpg',
+    views: '5.7M',
+    created_at: new Date(Date.now() - 2 * 24 * 3600000).toISOString()
+  },
+  {
+    id: 'mock-015',
+    title: '5-Minute Morning Routine That Changed My Life',
+    thumbnail_url: 'https://picsum.photos/seed/morning/640/360.jpg',
+    duration: '5:42',
+    is_live: false,
+    username: 'SelfImprove',
+    userId: 'user-mock-15',
+    avatar: 'https://picsum.photos/seed/selfimprove/80/80.jpg',
+    views: '2.8M',
+    created_at: new Date(Date.now() - 8 * 24 * 3600000).toISOString()
+  },
+  {
+    id: 'mock-016',
+    title: 'Live Coding: Building a Chat App with WebSockets',
+    thumbnail_url: 'https://picsum.photos/seed/websocket/640/360.jpg',
+    duration: '0:00',
+    is_live: true,
+    username: 'CodeLive',
+    userId: 'user-mock-16',
+    avatar: 'https://picsum.photos/seed/codelive/80/80.jpg',
+    views: '1.2K watching',
+    created_at: new Date(Date.now() - 1800000).toISOString()
+  },
+  {
+    id: 'mock-017',
+    title: 'Drone Footage: Iceland from Above - 8K',
+    thumbnail_url: 'https://picsum.photos/seed/iceland/640/360.jpg',
+    duration: '8:15',
+    is_live: false,
+    username: 'DroneWorld',
+    userId: 'user-mock-17',
+    avatar: 'https://picsum.photos/seed/droneworld/80/80.jpg',
+    views: '1.9M',
+    created_at: new Date(Date.now() - 12 * 24 * 3600000).toISOString()
+  },
+  {
+    id: 'mock-018',
+    title: 'Understanding Quantum Computing in 10 Minutes',
+    thumbnail_url: 'https://picsum.photos/seed/quantum/640/360.jpg',
+    duration: '10:33',
+    is_live: false,
+    username: 'ScienceExplained',
+    userId: 'user-mock-18',
+    avatar: 'https://picsum.photos/seed/scienceexplained/80/80.jpg',
+    views: '4.2M',
+    created_at: new Date(Date.now() - 20 * 24 * 3600000).toISOString()
+  },
+  {
+    id: 'mock-019',
+    title: 'Minimalist Apartment Tour - $800/Month in Berlin',
+    thumbnail_url: 'https://picsum.photos/seed/apartment/640/360.jpg',
+    duration: '16:28',
+    is_live: false,
+    username: 'LivingAbroad',
+    userId: 'user-mock-19',
+    avatar: 'https://picsum.photos/seed/livingabroad/80/80.jpg',
+    views: '890K',
+    created_at: new Date(Date.now() - 9 * 24 * 3600000).toISOString()
+  },
+  {
+    id: 'mock-020',
+    title: 'Ultimate Guide to Portrait Photography',
+    thumbnail_url: 'https://picsum.photos/seed/portrait/640/360.jpg',
+    duration: '42:11',
+    is_live: false,
+    username: 'PhotoPro',
+    userId: 'user-mock-20',
+    avatar: 'https://picsum.photos/seed/photopro/80/80.jpg',
+    views: '234K',
+    created_at: new Date(Date.now() - 15 * 24 * 3600000).toISOString()
+  }
+];
+
+// Mock videos filtered by category
+const getMockVideosByCategory = (category, page = 1, limit = 10) => {
+  let filtered = [...MOCK_VIDEOS];
+  
+  // Filter out live videos for non-live categories
+  if (category !== 'Live' && category !== 'All' && category !== 'Recommended') {
+    filtered = filtered.filter(v => !v.is_live);
+  }
+  
+  // Category-specific filtering
+  switch (category) {
+    case 'Gaming':
+      filtered = filtered.filter(v => 
+        v.id === 'mock-004' || v.id === 'mock-014' || v.id === 'mock-016'
+      );
+      break;
+    case 'Music':
+      filtered = filtered.filter(v => 
+        v.id === 'mock-003' || v.id === 'mock-012'
+      );
+      break;
+    case 'Live':
+      filtered = filtered.filter(v => v.is_live);
+      break;
+    case 'Tech':
+      filtered = filtered.filter(v => 
+        v.id === 'mock-001' || v.id === 'mock-002' || v.id === 'mock-006' || 
+        v.id === 'mock-011' || v.id === 'mock-013' || v.id === 'mock-016'
+      );
+      break;
+    case 'Education':
+      filtered = filtered.filter(v => 
+        v.id === 'mock-001' || v.id === 'mock-002' || v.id === 'mock-009' || 
+        v.id === 'mock-011' || v.id === 'mock-018'
+      );
+      break;
+    case 'Sports':
+      filtered = filtered.filter(v => 
+        v.id === 'mock-008' || v.id === 'mock-015'
+      );
+      break;
+    case 'News':
+      filtered = filtered.filter(v => 
+        v.id === 'mock-006' || v.id === 'mock-014'
+      );
+      break;
+    case 'Shopping':
+      filtered = filtered.filter(v => 
+        v.id === 'mock-005' || v.id === 'mock-010' || v.id === 'mock-019'
+      );
+      break;
+    case 'Podcasts':
+      filtered = filtered.filter(v => 
+        v.id === 'mock-009' || v.id === 'mock-015'
+      );
+      break;
+    case 'Shorts':
+      // Simulate shorts with short duration videos
+      filtered = filtered.filter(v => {
+        const parts = v.duration.split(':');
+        const totalSeconds = parts.length === 3 
+          ? parseInt(parts[0]) * 3600 + parseInt(parts[1]) * 60 + parseInt(parts[2])
+          : parseInt(parts[0]) * 60 + parseInt(parts[1]);
+        return totalSeconds <= 60 && !v.is_live;
+      }).map(v => ({ ...v, duration: '0:' + v.duration.split(':')[1] }));
+      if (filtered.length === 0) {
+        // Add some mock shorts
+        filtered = [
+          { ...MOCK_VIDEOS[14], id: 'short-001', title: 'Quick Life Hack #1', duration: '0:45' },
+          { ...MOCK_VIDEOS[7], id: 'short-002', title: 'Insane Bike Trick', duration: '0:30' },
+          { ...MOCK_VIDEOS[4], id: 'short-003', title: '60 Second Sushi Roll', duration: '0:58' },
+        ];
+      }
+      break;
+    default: // 'All', 'Recommended'
+      break;
+  }
+  
+  // Pagination
+  const start = (page - 1) * limit;
+  const end = start + limit;
+  return filtered.slice(start, end);
+};
+
+// Search mock videos
+const searchMockVideos = (query) => {
+  if (!query) return [];
+  const lowerQuery = query.toLowerCase();
+  return MOCK_VIDEOS.filter(v => 
+    v.title.toLowerCase().includes(lowerQuery) || 
+    v.username.toLowerCase().includes(lowerQuery)
+  );
+};
+
+// Mock users for search
+const MOCK_USERS = [
+  { id: 'user-mock-1', username: 'CodeMaster', handle: '@codemaster', avatar: 'https://picsum.photos/seed/codemaster/80/80.jpg' },
+  { id: 'user-mock-3', username: 'LofiGirl', handle: '@lofigirl', avatar: 'https://picsum.photos/seed/lofigirl/80/80.jpg' },
+  { id: 'user-mock-4', username: 'GameLegend', handle: '@gamelegend', avatar: 'https://picsum.photos/seed/gamelegend/80/80.jpg' },
+  { id: 'user-mock-6', username: 'TechVision', handle: '@techvision', avatar: 'https://picsum.photos/seed/techvision/80/80.jpg' },
+  { id: 'user-mock-10', username: 'FoodExplorer', handle: '@foodexplorer', avatar: 'https://picsum.photos/seed/foodexplorer/80/80.jpg' },
+  { id: 'user-mock-14', username: 'GamingNews', handle: '@gamingnews', avatar: 'https://picsum.photos/seed/gamingnews/80/80.jpg' },
+];
+
+const searchMockUsers = (query) => {
+  if (!query) return [];
+  const lowerQuery = query.toLowerCase();
+  return MOCK_USERS.filter(u => 
+    u.username.toLowerCase().includes(lowerQuery) || 
+    u.handle.toLowerCase().includes(lowerQuery)
+  );
+};
 
 // --- UTILS ---
 const formatTimeAgo = (dateString) => {
@@ -40,11 +397,30 @@ const getNotifIcon = (type) => {
 };
 
 // --- SERVICES / API LAYER ---
-const getToken = () => localStorage.getItem('mintza_token'); // UNIFIED TOKEN
+const getToken = () => localStorage.getItem('mintza_token');
+
+// Flag to use mock data
+const USE_MOCK_DATA = true; // Set to false to use real API
 
 const apiService = {
   getVideos: async (page = 1, category = 'Recommended', query = '', signal) => {
     if (signal?.aborted) return { data: [] };
+    
+    // Use mock data
+    if (USE_MOCK_DATA) {
+      // Simulate network delay
+      await new Promise(resolve => setTimeout(resolve, 300 + Math.random() * 500));
+      
+      if (query) {
+        const results = searchMockVideos(query);
+        return { data: results };
+      }
+      
+      const results = getMockVideosByCategory(category, page, 10);
+      return { data: results };
+    }
+    
+    // Real API
     try {
       const params = new URLSearchParams();
       if (query) params.append('q', query);
@@ -58,19 +434,32 @@ const apiService = {
     } catch (error) {
       if (error.name === 'AbortError' || signal?.aborted) return { data: [] };
       console.error("API Error fetching videos:", error);
-      return { data: [] };
+      // Fallback to mock on API error
+      if (query) {
+        return { data: searchMockVideos(query) };
+      }
+      return { data: getMockVideosByCategory(category, page, 10) };
     }
   },
 
   searchUsers: async (query, signal) => {
     if (signal?.aborted) return { users: [] };
+    
+    // Use mock data
+    if (USE_MOCK_DATA) {
+      await new Promise(resolve => setTimeout(resolve, 200));
+      return { users: searchMockUsers(query) };
+    }
+    
+    // Real API
     try {
       const res = await fetch(`${BACKEND}/api/search?q=${encodeURIComponent(query)}`, { signal });
       if (!res.ok) throw new Error('Search failed');
       return res.json();
     } catch (e) {
       if (e.name === 'AbortError') return { users: [] };
-      return { users: [] };
+      // Fallback to mock
+      return { users: searchMockUsers(query) };
     }
   },
 
@@ -352,7 +741,7 @@ const MintZaHome = () => {
     return () => { isMounted.current = false; };
   }, []);
 
-  // --- NOTIFICATIONS LOGIC (REAL API) ---
+  // --- NOTIFICATIONS LOGIC ---
   useEffect(() => {
     const fetchNotifs = async () => {
       const data = await apiService.getNotifications();
@@ -362,7 +751,7 @@ const MintZaHome = () => {
       }
     };
     fetchNotifs();
-    const interval = setInterval(fetchNotifs, 30000); // Poll every 30s
+    const interval = setInterval(fetchNotifs, 30000);
     return () => clearInterval(interval);
   }, []);
 
@@ -430,6 +819,10 @@ const MintZaHome = () => {
           if (data?.data?.length > 0) {
             setVideos(prev => reset ? data.data : [...prev, ...data.data]);
             pageRef.current = currentPage + 1;
+            // For mock data, limit pages
+            if (USE_MOCK_DATA && currentPage >= 2) {
+              setHasMore(false);
+            }
           } else {
             setHasMore(false);
           }
