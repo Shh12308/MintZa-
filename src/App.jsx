@@ -6,9 +6,8 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import SplashScreen from "./components/SplashScreen";
 import { MusicPlayerProvider } from "./context/MusicPlayerContext";
 
-// Import UnifiedVideoProvider directly to avoid lazy-loading chunk errors
-// ⚠️ UPDATE THIS PATH if it is located in a different file (e.g., "./context/VideoContext")
-import { UnifiedVideoProvider } from "./components/Watch"; 
+// IMPORT FROM THE CONTEXT FILE, NOT Watch.jsx
+import { UnifiedVideoProvider } from "./context/UnifiedVideoContext"; 
 
 const AppRoutes = React.lazy(() => import("./routes/AppRoutes"));
 
