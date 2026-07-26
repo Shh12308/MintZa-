@@ -18,7 +18,6 @@ import {
   ArrowLeftIcon,
   ExclamationTriangleIcon,
   HomeIcon,
-  Cog6ToothIcon,
   RectangleStackIcon,
   XMarkIcon
 } from '@heroicons/react/24/solid';
@@ -161,7 +160,6 @@ export default function Watch() {
   const handleLoadedMetadata = () => {
     if (!videoRef.current) return;
     setDuration(videoRef.current.duration);
-    // Autoplay
     videoRef.current.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
   };
 
@@ -183,13 +181,40 @@ export default function Watch() {
     if (!videoRef.current) return;
     videoRef.current.volume = val;
     setVolume(val);
-    if (val === 0) setIsMuted(true); else setIsMuted(false);
+    setIsMuted(val === 0);
   };
 
+  // --- BULLETPROOF FULLSCREEN LOGIC ---
   const toggleFullscreen = () => {
-    if (!containerRef.current) return;
-    if (document.fullscreenElement) document.exitFullscreen();
-    else containerRef.current.requestFullscreen();
+    try {
+      // 1. If already in fullscreen, exit
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        if (document.exitFullscreen) {
+          document.exitFullscreen();
+        } else if (document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
+        return;
+      }
+
+      // 2. iOS Safari specific: ONLY allows fullscreen directly on the <video> element
+      if (videoRef.current && videoRef.current.webkitEnterFullscreen) {
+        videoRef.current.webkitEnterFullscreen();
+        return;
+      }
+
+      // 3. Standard Desktop/Mac Safari: Try container fullscreen
+      if (containerRef.current) {
+        const el = containerRef.current;
+        if (el.requestFullscreen) {
+          el.requestFullscreen();
+        } else if (el.webkitRequestFullscreen) {
+          el.webkitRequestFullscreen(); // Fallback for older Mac Safari
+        }
+      }
+    } catch (err) {
+      console.warn("Fullscreen not supported or blocked:", err);
+    }
   };
 
   // --- Auto-hiding Controls ---
@@ -220,9 +245,14 @@ export default function Watch() {
   };
 
   // --- Action Handlers ---
-  const handleLike = async () => { /* Mocked out for brevity, same as before */ if (!currentVideo || String(currentVideo.id).startsWith('mock-')) return; };
+  const handleLike = async () => { if (!currentVideo || String(currentVideo.id).startsWith('mock-')) return; };
   const handleDislike = async () => { if (!currentVideo || String(currentVideo.id).startsWith('mock-')) return; };
-  const handleAddComment = async (e) => { e.preventDefault(); if (!newComment.trim()) return; setComments([{ id: Date.now(), authorAvatar: user?.avatar, authorName: user?.username || "You", timeAgo: "Just now", text: newComment, likes: 0 }, ...comments]); setNewComment(""); };
+  const handleAddComment = async (e) => { 
+    e.preventDefault(); 
+    if (!newComment.trim()) return; 
+    setComments([{ id: Date.now(), authorAvatar: user?.avatar, authorName: user?.username || "You", timeAgo: "Just now", text: newComment, likes: 0 }, ...comments]); 
+    setNewComment(""); 
+  };
 
   // --- Loading / Error States ---
   if (contextVideoError && !currentVideo) return (
@@ -246,7 +276,6 @@ export default function Watch() {
   return (
     <div className={`bg-[#0f0f0f] min-h-screen text-white ${theaterMode ? "max-w-full px-0" : "max-w-[1800px] mx-auto"} transition-all duration-300`}>
       
-      {/* Header */}
       <header className="flex items-center gap-4 p-4 pb-2">
         <button onClick={() => navigate(-1)} className="p-2 hover:bg-gray-800 rounded-full"><ArrowLeftIcon className="w-6 h-6" /></button>
         <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate("/")}>
@@ -257,7 +286,6 @@ export default function Watch() {
 
       <div className={`flex flex-col lg:flex-row gap-6 px-4 ${theaterMode ? 'px-0' : ''}`}>
         
-        {/* Left Column: Player & Info */}
         <div className={`flex-1 ${theaterMode ? 'w-full' : ''}`}>
           
           {/* YOUTUBE STYLE PLAYER WRAPPER */}
@@ -267,7 +295,6 @@ export default function Watch() {
             onClick={togglePlay}
             onMouseMove={showControlsTemporarily}
           >
-            {/* Native HTML5 Video - Bulletproof playback for MP4s */}
             <video
               ref={videoRef}
               src={currentVideo.src || currentVideo.video_url}
@@ -281,14 +308,12 @@ export default function Watch() {
               playsInline
             />
 
-            {/* Buffering Spinner */}
             {isBuffering && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
                 <div className="w-16 h-16 border-4 border-gray-600 border-t-white rounded-full animate-spin"></div>
               </div>
             )}
 
-            {/* Play/Pause Big Center Icon */}
             {!isPlaying && !isBuffering && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
                 <div className="bg-black/50 p-5 rounded-full">
@@ -302,16 +327,13 @@ export default function Watch() {
               className={`absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent pt-16 pb-3 px-3 transition-opacity duration-300 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Progress Bar */}
               <div className="w-full h-1 bg-gray-600 rounded-full group/progress hover:h-1.5 transition-all mb-3 cursor-pointer" ref={progressRef} onClick={handleProgressClick}>
                 <div className="h-full bg-red-600 rounded-full relative" style={{ width: `${progress}%` }}>
                   <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3.5 h-3.5 bg-red-600 rounded-full opacity-0 group-hover/progress:opacity-100 transition-opacity shadow-lg"></div>
                 </div>
               </div>
 
-              {/* Controls Row */}
               <div className="flex items-center justify-between text-white">
-                {/* Left Controls */}
                 <div className="flex items-center gap-3">
                   <button onClick={togglePlay} className="hover:text-gray-300 transition">
                     {isPlaying ? <PauseIcon className="w-6 h-6" /> : <PlayIcon className="w-6 h-6" />}
@@ -325,7 +347,6 @@ export default function Watch() {
                     <ForwardIcon className="w-6 h-6" />
                   </button>
 
-                  {/* Volume Control */}
                   <div className="flex items-center group/vol">
                     <button onClick={toggleMute} className="hover:text-gray-300 transition">
                       {isMuted || volume === 0 ? <SpeakerXMarkIcon className="w-6 h-6" /> : <SpeakerWaveIcon className="w-6 h-6" />}
@@ -344,7 +365,6 @@ export default function Watch() {
                   </span>
                 </div>
 
-                {/* Right Controls */}
                 <div className="flex items-center gap-2">
                   <button onClick={() => setIsMiniPlayer(true)} className="hover:text-gray-300 transition p-1" title="Mini Player">
                     <RectangleStackIcon className="w-5 h-5" />
@@ -398,7 +418,6 @@ export default function Watch() {
               </div>
             </div>
 
-            {/* Description */}
             <div onClick={() => setShowDescription(!showDescription)} className={`relative mt-4 bg-gray-800/40 hover:bg-gray-800/60 p-3 rounded-xl cursor-pointer transition ${showDescription ? 'h-auto' : 'h-20 overflow-hidden'}`}>
               <div className="flex gap-2 text-sm text-gray-300 font-medium mb-1">
                 <span>{formatNumber(currentVideo.views)} views</span>
