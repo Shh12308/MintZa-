@@ -41,7 +41,7 @@ const MessageRequest = lazy(() => import("../components/MessageRequest"));
 
 // Search — lazy-loaded named export from GlobalSearch
 const SearchResultsPage = lazy(() =>
-  import("../components/GlobalSearch").then((mod) => ({
+  import("../components/SearchBar").then((mod) => ({
     default: mod.SearchResultsPage,
   }))
 );
