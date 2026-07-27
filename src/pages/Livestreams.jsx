@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { SearchBar, MobileSearchButton } from '../components/UnifiedSearch';
 import { Link } from "react-router-dom";
 import { 
   Radio, Users, Video, MoreHorizontal, Home, MessageSquare, Bell, 
@@ -274,7 +275,12 @@ export default function Livestreams() {
                 placeholder="Search"
                 className="w-full bg-[#18181b] text-[#efeff1] border border-transparent focus:border-[#9146FF] rounded-full px-4 py-1.5 text-sm focus:outline-none transition-all placeholder-[#adadb8]"
               />
-              <Search size={16} className="absolute right-3 top-2 text-[#adadb8]" />
+              <div className="relative w-full max-w-md hidden md:block">
+  <SearchBar placeholder="Search streams, creators..." />
+</div>
+<div className="md:hidden">
+  <MobileSearchButton />
+</div>
             </div>
           </div>
 
