@@ -97,7 +97,7 @@ function AppRoutes() {
         <Route path="/" element={<Home />} />
 
         {/* Search — opens overlay, reads ?q= param */}
-        <Route path="/search" element={<SearchRoute />} />
+        <Route path="/search" element={<UnifiedSearchProvider />} />
 
         {/* Auth & Verification */}
         <Route path="/auth" element={<AuthPage />} />
