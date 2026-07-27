@@ -9,7 +9,7 @@ import {
   Download, EyeOff, Ban, LogOut, AtSign
 } from 'lucide-react';
 import { BACKEND } from '../utils/api';
-import SearchBar from '../path/to/SearchBar';
+import SearchBar from '../components/SearchBar';
 // --- MOCK VIDEOS DATA ---
 const MOCK_VIDEOS = [
   {
