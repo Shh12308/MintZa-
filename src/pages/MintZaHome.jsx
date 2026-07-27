@@ -9,7 +9,7 @@ import {
   Download, EyeOff, Ban, LogOut, AtSign
 } from 'lucide-react';
 import { BACKEND } from '../utils/api';
-import SearchBar from '../components/SearchBar';
+import { SearchBar, QuickSearchDropdown } from '../components/UnifiedSearch';
 // --- MOCK VIDEOS DATA ---
 const MOCK_VIDEOS = [
   {
@@ -957,7 +957,9 @@ const MintZaHome = () => {
             <button className="menu-toggle" onClick={() => setIsMobileSidebarOpen(true)} type="button">
               <Menu size={24} />
             </button>
-            <SearchBar className="flex-1 max-w-[600px]" />
+            <QuickSearchDropdown>
+  <SearchBar placeholder="Search" variant="default" />
+</QuickSearchDropdown>
           </div>
           <div className="header-right">
             <div className="relative" ref={notifRef}>
