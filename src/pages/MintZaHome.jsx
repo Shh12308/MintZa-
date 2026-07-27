@@ -958,6 +958,7 @@ const MintZaHome = () => {
               <Menu size={24} />
             </button>
             <SearchBar className="flex-1 max-w-[600px]" />
+          </div>
           <div className="header-right">
             <div className="relative" ref={notifRef}>
               <button className="icon-btn relative" onClick={() => setShowNotifMenu(!showNotifMenu)} type="button">
