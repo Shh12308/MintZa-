@@ -544,7 +544,22 @@ const SearchResults = ({ onClose }) => {
           </div>
         ) : (
           <div className="space-y-1">
-            {items.map(item => <CardComponent key={item.id} {...{ [title === 'Users' ? 'user' : title === 'Live' ? 'stream' : title === 'Music' ? 'track' : 'video']: item } onClose={onClose} />)}
+            const propName =
+  title === 'Users'
+    ? 'user'
+    : title === 'Live'
+    ? 'stream'
+    : title === 'Music'
+    ? 'track'
+    : 'video';
+
+{items.map((item) => (
+  <CardComponent
+    key={item.id}
+    {...{ [propName]: item }}
+    onClose={onClose}
+  />
+))}
           </div>
         )}
       </div>
