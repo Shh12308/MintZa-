@@ -39,62 +39,72 @@ const Livestreams = lazy(() => import("../pages/Livestreams"));
 const ChatModule = lazy(() => import("../components/ChatModule"));
 const MessageRequest = lazy(() => import("../components/MessageRequest"));
 
+// Search — lazy-loaded named export from GlobalSearch
+const SearchResultsPage = lazy(() =>
+  import("../components/GlobalSearch").then((mod) => ({
+    default: mod.SearchResultsPage,
+  }))
+);
+
 function AppRoutes() {
   return (
     <Routes>
       {/* Home */}
       <Route path="/" element={<Home />} />
-      
+
+      {/* Search Results */}
+      <Route path="/search" element={<SearchResultsPage />} />
+
       {/* Auth & Verification */}
       <Route path="/auth" element={<AuthPage />} />
       <Route path="/auth/callback" element={<AuthCallBack />} />
       <Route path="/callback" element={<CallBack />} />
       <Route path="/verify" element={<Verification />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
-      
-      {/* Video Watch - Updated with :id param for mock & real videos */}
+
+      {/* Video Watch */}
       <Route path="/watch/:id" element={<Watch />} />
       <Route path="/watch" element={<Watch />} />
-      
+
       {/* Livestream Watch */}
       <Route path="/watchs" element={<WatchStream />} />
       <Route path="/start" element={<StartStream />} />
       <Route path="/lives" element={<Livestreams />} />
-      
+
       {/* Upload Pages */}
       <Route path="/uploadv" element={<VideoUploadPage />} />
       <Route path="/uploads" element={<UploadShorts />} />
       <Route path="/uploadm" element={<MusicUploadPage />} />
-      
+
       {/* Browse & Discover */}
       <Route path="/explore" element={<ExplorePage />} />
       <Route path="/shorts" element={<ShortsPage />} />
       <Route path="/music" element={<Music />} />
       <Route path="/kids" element={<KidsBrowse />} />
       <Route path="/library" element={<Library />} />
-      
+
       {/* User Profiles */}
       <Route path="/profile" element={<ProfilePage />} />
       <Route path="/viewprofile/:username" element={<ViewProfilePage />} />
-      
+
       {/* Creator & Admin */}
       <Route path="/dashboard" element={<CreatorDashboard />} />
       <Route path="/admin" element={<AdminDashboard />} />
       <Route path="/apply" element={<ApplyPage />} />
-      
+
       {/* Shopping & Premium */}
       <Route path="/coin" element={<ShopPage />} />
       <Route path="/shop" element={<BrowsePage />} />
       <Route path="/createproduct" element={<CreateProduct />} />
       <Route path="/orders" element={<Orders />} />
       <Route path="/prem" element={<Premium />} />
-      
+
       {/* Social & Messaging */}
       <Route path="/chat" element={<ChatModule />} />
       <Route path="/messages" element={<Messages />} />
       <Route path="/messagerequest" element={<MessageRequest />} />
       <Route path="/notifications" element={<Notifications />} />
-      
+
       {/* Settings */}
       <Route path="/settings" element={<SettingsAndPrivacy />} />
 
