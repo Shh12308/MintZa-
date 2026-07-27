@@ -9,7 +9,7 @@ import {
   Download, EyeOff, Ban, LogOut, AtSign
 } from 'lucide-react';
 import { BACKEND } from '../utils/api';
-
+import SearchBar from '../path/to/SearchBar';
 // --- MOCK VIDEOS DATA ---
 const MOCK_VIDEOS = [
   {
@@ -957,24 +957,7 @@ const MintZaHome = () => {
             <button className="menu-toggle" onClick={() => setIsMobileSidebarOpen(true)} type="button">
               <Menu size={24} />
             </button>
-            <div className="search-container">
-              <form onSubmit={handleSearchSubmit} className="search-bar">
-                <div className="pl-4 flex items-center pointer-events-none">
-                  <Search size={18} className="text-[var(--text-muted)]" />
-                </div>
-                <input ref={searchInputRef} type="text" placeholder="Search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="search-input" />
-                {searchTerm && (
-                  <button type="button" onClick={() => { setSearchTerm(''); setDebouncedSearchTerm(''); }} className="clear-btn" >
-                    <X size={18} />
-                  </button>
-                )}
-                <button type="submit" className="search-btn"><Search size={18} /></button>
-              </form>
-              <button type="button" onClick={toggleVoiceSearch} className={`mic-btn ${isListening ? 'listening' : ''}`} >
-                <Mic size={20} />
-              </button>
-            </div>
-          </div>
+            <SearchBar className="flex-1 max-w-[600px]" />
           <div className="header-right">
             <div className="relative" ref={notifRef}>
               <button className="icon-btn relative" onClick={() => setShowNotifMenu(!showNotifMenu)} type="button">
