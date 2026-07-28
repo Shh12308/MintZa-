@@ -3,7 +3,7 @@ import { BrowserRouter } from "react-router-dom";
 import "./styles/global.css";
 
 import ErrorBoundary from "./components/ErrorBoundary";
-import SplashScreen from "./components/SplashScreen";
+import LoadingSpinner from "./components/LoadingSpinner";
 import { MusicPlayerProvider } from "./context/MusicPlayerContext";
 
 // IMPORT FROM THE CONTEXT FILE, NOT Watch.jsx
@@ -17,7 +17,7 @@ function App() {
       <UnifiedVideoProvider>
         <ErrorBoundary>
           <BrowserRouter>
-            <Suspense fallback={<SplashScreen />}>
+            <Suspense fallback={<LoadingSpinner />}>
               <AppRoutes />
             </Suspense>
           </BrowserRouter>
