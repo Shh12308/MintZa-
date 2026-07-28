@@ -1,30 +1,36 @@
-import React, { Suspense } from "react";
-import { BrowserRouter } from "react-router-dom";
-import "./styles/global.css";
+import React from "react";
 
-import ErrorBoundary from "./components/ErrorBoundary";
-import SplashScreen from "./components/SplashScreen";
-import { MusicPlayerProvider } from "./context/MusicPlayerContext";
-
-// IMPORT FROM THE CONTEXT FILE, NOT Watch.jsx
-import { UnifiedVideoProvider } from "./context/UnifiedVideoContext"; 
-
-const AppRoutes = React.lazy(() => import("./routes/AppRoutes"));
-
-function App() {
-  return (
-    <MusicPlayerProvider>
-      <UnifiedVideoProvider>
-        <ErrorBoundary>
-          <BrowserRouter>
-            <Suspense fallback={<SplashScreen />}>
-              <AppRoutes />
-            </Suspense>
-          </BrowserRouter>
-        </ErrorBoundary>
-      </UnifiedVideoProvider>
-    </MusicPlayerProvider>
+export default function LoadingSpinner({
+  size = 32,
+  color = "border-blue-600",
+  className = "",
+  fullScreen = false,
+  text = "",
+}) {
+  const spinner = (
+    <div className={`flex flex-col items-center justify-center ${className}`}>
+      <div
+        className={`rounded-full border-2 ${color} border-t-transparent animate-spin`}
+        style={{
+          width: size,
+          height: size,
+        }}
+      />
+      {text && (
+        <p className="mt-3 text-sm text-gray-400">
+          {text}
+        </p>
+      )}
+    </div>
   );
-}
 
-export default App;
+  if (fullScreen) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#09090b]">
+        {spinner}
+      </div>
+    );
+  }
+
+  return spinner;
+}
