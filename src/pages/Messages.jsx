@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 
 import ChatModule from '../components/ChatModule';
-import MessageRequestsPage from '../components/MessageRequest'; // <-- Make sure this path is correct
 
 export default function Messages() {
   const navigate = useNavigate();
@@ -32,7 +31,6 @@ export default function Messages() {
   const [contextMenu, setContextMenu] = useState(null);
   const [showArchived, setShowArchived] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null);
-  const [showRequests, setShowRequests] = useState(false); // <-- NEW: Controls the slide
   
   const longPressTimer = useRef(null);
   const menuRef = useRef(null);
@@ -539,9 +537,9 @@ export default function Messages() {
               />
             </div>
             
-            {/* REQUESTS BUTTON - NOW TRIGGERS THE SLIDE */}
+            {/* REQUESTS BUTTON - Reverted to standard navigation */}
             <button
-              onClick={() => setShowRequests(true)}
+              onClick={() => navigate('/messagerequest')}
               className="w-full flex items-center justify-between bg-[#1e1e1e] p-3 rounded-2xl mb-2 hover:bg-[#252525] transition-colors border border-white/5"
             >
               <div className="flex items-center gap-3">
@@ -763,24 +761,6 @@ export default function Messages() {
       {/* CONFIRM DIALOG */}
       <ConfirmDialog />
 
-      {/* ---------------------------------------------------------
-          INSTAGRAM-STYLE SLIDE-IN: MESSAGE REQUESTS
-          - Sits above the chat list, below the context menu/dialogs
-          - Bottom-16 leaves space for the static bottom nav bar
-          - cubic-bezier mimics the iOS/IG spring animation
-          --------------------------------------------------------- */}
-      <div
-        className="absolute top-0 bottom-16 left-0 right-0 z-[25] bg-[#09090b] overflow-hidden transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform"
-        style={{
-          transform: showRequests ? 'translateX(0%)' : 'translateX(100%)',
-          pointerEvents: showRequests ? 'auto' : 'none'
-        }}
-      >
-        {showRequests && (
-          <MessageRequests onBack={() => setShowRequests(false)} />
-        )}
-      </div>
-
       {/* BOTTOM NAV */}
       <div className="absolute bottom-0 left-0 right-0 h-16 bg-[#09090b]/90 backdrop-blur-lg border-t border-white/5 flex justify-around items-center px-2 z-30">
         <NavButton icon={Home} label="Home" active={false} onClick={() => navigate('/')} />
@@ -788,8 +768,8 @@ export default function Messages() {
         <NavButton
           icon={MessageSquare}
           label="Chats"
-          active={view === 'list' && !activeChat && !showRequests}
-          onClick={() => { setView('list'); setActiveChat(null); setShowRequests(false); }}
+          active={view === 'list' && !activeChat}
+          onClick={() => { setView('list'); setActiveChat(null); }}
           badge={totalUnread || null}
         />
         <NavButton icon={Grid3x3} label="Reels" active={false} onClick={() => navigate('/reels')} />
