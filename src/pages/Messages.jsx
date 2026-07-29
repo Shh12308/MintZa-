@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 
 import ChatModule from '../components/ChatModule';
-import MessageRequests from './MessageRequests'; // <-- Make sure this path is correct
+import MessageRequests from './componentsMessageRequests'; // <-- Make sure this path is correct
 
 export default function Messages() {
   const navigate = useNavigate();
