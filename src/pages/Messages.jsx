@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { BACKEND } from "../utils/api";
 import {
-  MessageSquare, Search, Pin, X, Image as ImageIcon,
-  Bell, ChevronLeft, Edit3, UserPlus, Users, Clock,
-  Ban, Trash2, ArrowRight, BellOff, Home, Grid3x3,
-  AlertTriangle, Lock, Loader2, Star, User, Check,
-  CheckCheck, Archive, EyeOff, Flag
-} from 'lucide-react';
+  X, Phone, Video, Send, Mic, Smile, Image as ImageIcon,
+  Info, MessageSquare, Film, Check, CheckCheck,
+  UserPlus, Ban, Trash2, BarChart2, Plus, CircleDot,
+  Search, CornerUpLeft, Share, Pin, Edit2, Reply,
+  ChevronLeft, CheckCircle2, Camera as ScreenshotIcon, AlertTriangle,
+  Play, Pause, Loader, Lock, WifiOff, ArrowDown, XCircle,
+  ChevronUp, ChevronDown
+} from "lucide-react";
 
 import ChatModule from '../components/ChatModule';
 
