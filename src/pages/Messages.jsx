@@ -42,7 +42,6 @@ export default function Messages() {
         if (!token) { navigate('/login'); return; }
         setLoading(true);
 
-        // 1. Restrictions
         const resRestrictions = await axios.get(`${BACKEND}/api/me/restrictions`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
@@ -53,13 +52,11 @@ export default function Messages() {
           warningCount: data.warningCount || 0
         });
 
-        // 2. Chats
         const resChats = await axios.get(`${BACKEND}/api/chats`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         const rawChats = Array.isArray(resChats.data) ? resChats.data : resChats.data.chats || [];
 
-        // Enrich each chat with local metadata defaults
         const enriched = rawChats.map(chat => ({
           ...chat,
           pinned: chat.pinned || false,
@@ -133,7 +130,6 @@ export default function Messages() {
       restrictions.suspendUntil &&
       new Date(restrictions.suspendUntil) > new Date()
     ) return;
-    // Mark as read on open
     setChats(prev =>
       prev.map(c => (c.id === chat.id ? { ...c, unread: false } : c))
     );
@@ -142,7 +138,6 @@ export default function Messages() {
 
   const handleLongPressStart = (e, chat) => {
     if (e.target.closest('button') || restrictions.suspendUntil) return;
-    // Don't show full menu for unavailable accounts
     if (chat.accountUnavailable) return;
     longPressTimer.current = setTimeout(() => {
       const touch = e.touches ? e.touches[0] : e;
@@ -161,7 +156,6 @@ export default function Messages() {
   };
 
   // --- MENU ACTIONS ---
-
   const togglePin = (id) => {
     setChats(prev => {
       const chat = prev.find(c => c.id === id);
@@ -266,7 +260,6 @@ export default function Messages() {
           { userId: chat.otherUserId },
           { headers: { 'Authorization': `Bearer ${token}` } }
         );
-        // Remove chat entirely or mark unavailable
         setChats(prev => prev.filter(c => c.id !== chat.id));
       } else if (type === 'report') {
         await axios.post(
@@ -297,7 +290,6 @@ export default function Messages() {
   const otherChats = filteredChats.filter(c => !c.pinned && !c.archived);
   const archivedChats = filteredChats.filter(c => c.archived);
 
-  // --- UNREAD COUNT ---
   const totalUnread = chats
     .filter(c => !c.archived && c.unread && !c.accountUnavailable)
     .length;
@@ -312,15 +304,12 @@ export default function Messages() {
     let x = contextMenu.x;
     let y = contextMenu.y;
 
-    // Flip horizontally if overflowing right
     if (x + menuWidth / 2 > window.innerWidth - padding) {
       x = window.innerWidth - menuWidth / 2 - padding;
     }
-    // Flip horizontally if overflowing left
     if (x - menuWidth / 2 < padding) {
       x = menuWidth / 2 + padding;
     }
-    // If menu would go above screen, show below
     if (y - menuHeight < padding) {
       return {
         top: `${y + 8}px`,
@@ -356,7 +345,6 @@ export default function Messages() {
           }
         `}
       >
-        {/* Avatar */}
         <div className="relative flex-shrink-0">
           {isUnavailable ? (
             <div className="w-14 h-14 rounded-full bg-[#1e1e1e] border border-white/5 flex items-center justify-center">
@@ -384,7 +372,6 @@ export default function Messages() {
           )}
         </div>
 
-        {/* Content */}
         <div className="flex-1 min-w-0 py-0.5">
           <div className="flex justify-between items-baseline mb-0.5">
             <div className="flex items-center gap-2 min-w-0">
@@ -422,7 +409,6 @@ export default function Messages() {
           </p>
         </div>
 
-        {/* Unread dot for pinned section */}
         {chat.unread && !isUnavailable && (
           <div className="w-2.5 h-2.5 bg-blue-500 rounded-full flex-shrink-0" />
         )}
@@ -589,7 +575,6 @@ export default function Messages() {
               </div>
             ) : (
               <>
-                {/* PINNED CHATS */}
                 {pinnedChats.length > 0 && (
                   <div className="mb-1">
                     <div className="px-4 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-2">
@@ -599,7 +584,6 @@ export default function Messages() {
                   </div>
                 )}
 
-                {/* ALL CHATS (including unavailable ones) */}
                 <div>
                   {pinnedChats.length > 0 && otherChats.length > 0 && (
                     <div className="px-4 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider">
@@ -619,7 +603,6 @@ export default function Messages() {
                   )}
                 </div>
 
-                {/* ARCHIVED SECTION */}
                 {archivedChats.length > 0 && (
                   <div className="mt-4">
                     <button
@@ -689,7 +672,6 @@ export default function Messages() {
             style={getMenuPosition()}
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Chat name header */}
             <div className="px-4 py-3 border-b border-white/10 flex items-center gap-3">
               <img
                 src={
@@ -708,7 +690,6 @@ export default function Messages() {
             </div>
 
             <div className="py-1.5 max-h-[60vh] overflow-y-auto custom-scroll">
-              {/* ORGANIZE SECTION */}
               <div className="px-4 pt-2 pb-1 text-[10px] font-bold text-gray-600 uppercase tracking-widest">
                 Organize
               </div>
@@ -743,7 +724,6 @@ export default function Messages() {
                 dividerAfter
               />
 
-              {/* READ STATUS SECTION */}
               <div className="px-4 pt-2 pb-1 text-[10px] font-bold text-gray-600 uppercase tracking-widest">
                 Read Status
               </div>
@@ -760,7 +740,6 @@ export default function Messages() {
                 dividerAfter
               />
 
-              {/* ACTIONS SECTION */}
               <div className="px-4 pt-2 pb-1 text-[10px] font-bold text-gray-600 uppercase tracking-widest">
                 Actions
               </div>
@@ -784,7 +763,6 @@ export default function Messages() {
                 dividerAfter
               />
 
-              {/* DANGER ZONE */}
               <MenuItem
                 icon={Trash2}
                 label="Delete Chat"
