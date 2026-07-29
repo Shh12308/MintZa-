@@ -2,12 +2,12 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { io } from "socket.io-client";
 import { useNavigate } from "react-router-dom";
 import {
-  X, Phone, Video, Square, Send, Mic, Camera, Smile, Image as ImageIcon,
-  Info, VideoOff, MicOff, MessageSquare, Film, Check, CheckCheck,
-  UserPlus, LogOut, Ban, Trash2, BarChart2, Plus, CircleDot, Users,
-  Search, CornerUpLeft, Share, Pin, Edit2, Reply, MoreVertical,
+  X, Phone, Video, Send, Mic, Smile, Image as ImageIcon,
+  Info, MessageSquare, Film, Check, CheckCheck,
+  UserPlus, Ban, Trash2, BarChart2, Plus, CircleDot,
+  Search, CornerUpLeft, Share, Pin, Edit2, Reply,
   ChevronLeft, CheckCircle2, Camera as ScreenshotIcon, AlertTriangle,
-  Play, Pause, Loader, Lock, WifiOff, Paperclip, ArrowDown, XCircle,
+  Play, Pause, Loader, Lock, WifiOff, ArrowDown, XCircle,
   ChevronUp, ChevronDown
 } from "lucide-react";
 import { VariableSizeList as List } from "react-window";
