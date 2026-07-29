@@ -38,13 +38,10 @@ export default function Messages() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const token = localStorage.getItem('mintza_token');
-        if (!token) { navigate('/login'); return; }
         setLoading(true);
 
-        const resRestrictions = await axios.get(`${BACKEND}/api/me/restrictions`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
+        // 1. Restrictions
+        const resRestrictions = await axios.get(`${BACKEND}/api/me/restrictions`);
         const data = resRestrictions.data;
         setRestrictions({
           isBanned: data.isBanned || false,
@@ -52,9 +49,8 @@ export default function Messages() {
           warningCount: data.warningCount || 0
         });
 
-        const resChats = await axios.get(`${BACKEND}/api/chats`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
+        // 2. Chats
+        const resChats = await axios.get(`${BACKEND}/api/chats`);
         const rawChats = Array.isArray(resChats.data) ? resChats.data : resChats.data.chats || [];
 
         const enriched = rawChats.map(chat => ({
@@ -72,9 +68,6 @@ export default function Messages() {
 
       } catch (err) {
         console.error("Error loading data:", err);
-        if (err.response?.status === 403 || err.response?.status === 401) {
-          navigate('/login');
-        }
       } finally {
         setLoading(false);
       }
@@ -251,31 +244,19 @@ export default function Messages() {
   const executeConfirmAction = async () => {
     if (!confirmAction) return;
     const { type, chat } = confirmAction;
-    const token = localStorage.getItem('mintza_token');
 
     try {
       if (type === 'block') {
-        await axios.post(
-          `${BACKEND}/api/users/block`,
-          { userId: chat.otherUserId },
-          { headers: { 'Authorization': `Bearer ${token}` } }
-        );
+        await axios.post(`${BACKEND}/api/users/block`, { userId: chat.otherUserId });
         setChats(prev => prev.filter(c => c.id !== chat.id));
       } else if (type === 'report') {
-        await axios.post(
-          `${BACKEND}/api/users/report`,
-          { userId: chat.otherUserId, reason: 'From chat menu' },
-          { headers: { 'Authorization': `Bearer ${token}` } }
-        );
+        await axios.post(`${BACKEND}/api/users/report`, { userId: chat.otherUserId, reason: 'From chat menu' });
         alert('Report submitted. We will review this user.');
       } else if (type === 'delete') {
         setChats(prev => prev.filter(c => c.id !== chat.id));
       }
     } catch (err) {
       console.error(`Error during ${type}:`, err);
-      if (type === 'block' || type === 'report') {
-        alert('Something went wrong. Please try again.');
-      }
     }
 
     closeContextMenu();
@@ -795,7 +776,6 @@ export default function Messages() {
         />
       </div>
 
-      {/* INLINE KEYFRAMES */}
       <style>{`
         @keyframes slideUp {
           from { opacity: 0; transform: translateY(20px) scale(0.95); }
