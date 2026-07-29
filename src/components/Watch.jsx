@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+// IMPORTANT: Shaka Player must be installed — npm install shaka-player
+import shaka from 'shaka-player';
 import { useUnifiedVideo } from "../context/UnifiedVideoContext";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -9,9 +11,11 @@ import {
   SpeakerWaveIcon, SpeakerXMarkIcon, ForwardIcon, BackwardIcon,
   ArrowLeftIcon, ExclamationTriangleIcon, HomeIcon,
   RectangleStackIcon, XMarkIcon, EllipsisHorizontalIcon,
-  ChevronDownIcon, ChevronUpIcon, FlagIcon, ScissorsIcon,
+  ChevronDownIcon, ChevronUpIcon, ChevronLeftIcon,
+  FlagIcon, ScissorsIcon,
   LinkIcon, ChatBubbleLeftRightIcon, Cog6ToothIcon,
   ClipboardDocumentCheckIcon, CheckIcon, BellIcon,
+  ChartBarIcon,
 } from '@heroicons/react/24/solid';
 
 // --- CONSOLE ERROR SUPPRESSION ---
@@ -79,9 +83,7 @@ function ShareModal({ video, onClose }) {
   const [copied, setCopied] = useState(false);
   const link = video ? `${window.location.origin}/watch/${video.id}` : '';
   const embedCode = `<iframe width="560" height="315" src="${link}" frameborder="0" allowfullscreen></iframe>`;
-
   const copy = (text) => { navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); };
-
   const socials = [
     { name: 'WhatsApp', color: '#25D366', letter: 'W' },
     { name: 'Twitter', color: '#1DA1F2', letter: 'X' },
@@ -90,19 +92,14 @@ function ShareModal({ video, onClose }) {
     { name: 'Reddit', color: '#FF4500', letter: 'R' },
     { name: 'Email', color: '#EA4335', letter: '@' },
   ];
-
   return (
     <div className="fixed inset-0 z-[150] flex items-end sm:items-center justify-center" onClick={onClose}>
       <div className="absolute inset-0 bg-black/70" />
-      <div
-        className="relative bg-[#272727] w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl p-5 pb-8 animate-[slideUp_0.3s_ease] max-h-[85vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="relative bg-[#272727] w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl p-5 pb-8 animate-[slideUp_0.3s_ease] max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-lg font-bold">Share</h2>
           <button onClick={onClose} className="p-1.5 hover:bg-[#3a3a3a] rounded-full"><XMarkIcon className="w-5 h-5" /></button>
         </div>
-
         <div className="flex gap-4 justify-center mb-6 overflow-x-auto pb-2">
           {socials.map((s) => (
             <button key={s.name} className="flex flex-col items-center gap-1.5 flex-shrink-0 group"
@@ -113,7 +110,6 @@ function ShareModal({ video, onClose }) {
             </button>
           ))}
         </div>
-
         <div className="space-y-4">
           <div>
             <label className="text-xs text-[#aaa] mb-1.5 block">Link</label>
@@ -165,27 +161,209 @@ function MoreMenu({ onClose, onToast }) {
   );
 }
 
-/* ===================== SPEED MENU ===================== */
-function SpeedMenu({ videoRef, onClose }) {
+/* ===================== SETTINGS MENU (Quality / Speed / Stats) ===================== */
+function SettingsMenu({
+  tracks, currentQuality, currentSpeed, showStats,
+  onClose, onSelectQuality, onSelectSpeed, onToggleStats,
+}) {
+  const [page, setPage] = useState('main');
   const speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
-  const [current, setCurrent] = useState(1);
-  const setSpeed = (s) => {
-    if (videoRef.current) videoRef.current.playbackRate = s;
-    setCurrent(s);
+
+  // Deduplicate tracks by height, keep highest bandwidth per height
+  const qualities = [...new Map(
+    tracks.map(t => [t.height, t])
+  ).values()].sort((a, b) => b.height - a.height);
+
+  const handleSelectQuality = (trackOrAuto) => {
+    onSelectQuality(trackOrAuto);
     onClose();
   };
+  const handleSelectSpeed = (s) => {
+    onSelectSpeed(s);
+    onClose();
+  };
+
   return (
     <div className="fixed inset-0 z-[100]" onClick={onClose}>
       <div className="absolute inset-0" />
-      <div className="absolute right-12 bottom-16 w-44 bg-[#272727] rounded-xl py-2 shadow-2xl border border-[#404040]/50 animate-[fadeIn_0.15s_ease]" onClick={(e) => e.stopPropagation()}>
-        <div className="px-4 py-1.5 text-xs text-[#aaa] font-medium border-b border-[#404040] mb-1">Speed</div>
-        {speeds.map((s) => (
-          <button key={s} onClick={() => setSpeed(s)}
-            className={`w-full text-right px-4 py-1.5 text-sm hover:bg-[#3a3a3a] transition ${current === s ? 'text-[#3ea6ff] font-medium' : 'text-[#f1f1f1]'}`}>
-            {s === 1 ? 'Normal' : `${s}x`}
-          </button>
-        ))}
+      <div
+        className="absolute right-2 bottom-16 w-60 bg-[#272727] rounded-xl py-2 shadow-2xl border border-[#404040]/50 animate-[fadeIn_0.15s_ease] overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* --- MAIN PAGE --- */}
+        {page === 'main' && (
+          <>
+            <button
+              onClick={() => setPage('quality')}
+              className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-[#f1f1f1] hover:bg-[#3a3a3a] transition"
+            >
+              <span>Quality</span>
+              <span className="flex items-center gap-2">
+                <span className="text-[#aaa] text-xs">{currentQuality}</span>
+                <ChevronLeftIcon className="w-4 h-4 rotate-180 text-[#aaa]" />
+              </span>
+            </button>
+            <button
+              onClick={() => setPage('speed')}
+              className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-[#f1f1f1] hover:bg-[#3a3a3a] transition"
+            >
+              <span>Playback speed</span>
+              <span className="flex items-center gap-2">
+                <span className="text-[#aaa] text-xs">{currentSpeed === 1 ? 'Normal' : `${currentSpeed}x`}</span>
+                <ChevronLeftIcon className="w-4 h-4 rotate-180 text-[#aaa]" />
+              </span>
+            </button>
+            <button
+              onClick={() => { onToggleStats(); onClose(); }}
+              className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-[#f1f1f1] hover:bg-[#3a3a3a] transition"
+            >
+              <span className="flex items-center gap-2">
+                <ChartBarIcon className="w-4 h-4 text-[#aaa]" />
+                Stats for nerds
+              </span>
+              {showStats && <CheckIcon className="w-4 h-4 text-[#3ea6ff]" />}
+            </button>
+          </>
+        )}
+
+        {/* --- QUALITY PAGE --- */}
+        {page === 'quality' && (
+          <>
+            <button
+              onClick={() => setPage('main')}
+              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-[#f1f1f1] hover:bg-[#3a3a3a] transition border-b border-[#404040] mb-1"
+            >
+              <ChevronLeftIcon className="w-4 h-4" />
+              <span className="font-medium">Quality</span>
+            </button>
+            <button
+              onClick={() => handleSelectQuality('auto')}
+              className={`w-full text-right px-4 py-2 text-sm hover:bg-[#3a3a3a] transition ${currentQuality === 'Auto' ? 'text-[#3ea6ff] font-medium' : 'text-[#f1f1f1]'}`}
+            >
+              <span className="flex items-center justify-between">
+                <span>Auto</span>
+                {currentQuality === 'Auto' && <CheckIcon className="w-4 h-4" />}
+              </span>
+            </button>
+            {qualities.map((t) => {
+              const label = `${t.height}p${t.frameRate > 30 ? ` (${Math.round(t.frameRate)}fps)` : ''}`;
+              const isActive = currentQuality === label;
+              return (
+                <button
+                  key={t.height}
+                  onClick={() => handleSelectQuality(t)}
+                  className={`w-full text-right px-4 py-2 text-sm hover:bg-[#3a3a3a] transition ${isActive ? 'text-[#3ea6ff] font-medium' : 'text-[#f1f1f1]'}`}
+                >
+                  <span className="flex items-center justify-between">
+                    <span>{label}</span>
+                    {isActive && <CheckIcon className="w-4 h-4" />}
+                  </span>
+                </button>
+              );
+            })}
+            {qualities.length === 0 && (
+              <div className="px-4 py-4 text-xs text-[#717171] text-center">
+                No adaptive qualities available.<br />This video may not use HLS/DASH streaming.
+              </div>
+            )}
+          </>
+        )}
+
+        {/* --- SPEED PAGE --- */}
+        {page === 'speed' && (
+          <>
+            <button
+              onClick={() => setPage('main')}
+              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-[#f1f1f1] hover:bg-[#3a3a3a] transition border-b border-[#404040] mb-1"
+            >
+              <ChevronLeftIcon className="w-4 h-4" />
+              <span className="font-medium">Playback speed</span>
+            </button>
+            {speeds.map((s) => {
+              const isActive = currentSpeed === s;
+              return (
+                <button
+                  key={s}
+                  onClick={() => handleSelectSpeed(s)}
+                  className={`w-full text-right px-4 py-2 text-sm hover:bg-[#3a3a3a] transition ${isActive ? 'text-[#3ea6ff] font-medium' : 'text-[#f1f1f1]'}`}
+                >
+                  <span className="flex items-center justify-between">
+                    <span>{s === 1 ? 'Normal' : `${s}x`}</span>
+                    {isActive && <CheckIcon className="w-4 h-4" />}
+                  </span>
+                </button>
+              );
+            })}
+          </>
+        )}
       </div>
+    </div>
+  );
+}
+
+/* ===================== STATS FOR NERDS PANEL ===================== */
+function StatsPanel({ shakaPlayer, videoEl }) {
+  const [stats, setStats] = useState(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    setVisible(true);
+    const interval = setInterval(() => {
+      if (!shakaPlayer || !videoEl) return;
+      try {
+        const s = shakaPlayer.getStats();
+        let activeHeight = 'N/A';
+        try {
+          const vTracks = shakaPlayer.getVariantTracks();
+          const active = vTracks.find(t => t.active);
+          if (active) activeHeight = `${active.height}p`;
+        } catch (e) { /* no tracks */ }
+
+        setStats({
+          resolution: s.width && s.height ? `${s.width}×${s.height}` : 'N/A',
+          currentQuality: activeHeight,
+          bandwidth: s.bandwidthEstimate ? `${(s.bandwidthEstimate / 1e6).toFixed(2)} Mbps` : 'N/A',
+          streamBandwidth: s.streamBandwidth ? `${(s.streamBandwidth / 1e6).toFixed(2)} Mbps` : 'N/A',
+          bufferHealth: typeof s.bufferLength === 'number' ? `${s.bufferLength.toFixed(1)}s` : 'N/A',
+          bufferFullness: typeof s.bufferFullness === 'number' ? `${(s.bufferFullness * 100).toFixed(0)}%` : 'N/A',
+          volume: `${Math.round(videoEl.volume * 100)}%`,
+          droppedFrames: s.droppedFrames ?? 0,
+          decodedFrames: s.decodedFrames ?? 0,
+          corruptedFrames: s.corruptedFrames ?? 0,
+          currentTime: formatTime(videoEl.currentTime),
+          loadLatency: s.loadLatencyMs ? `${s.loadLatencyMs.toFixed(0)}ms` : 'N/A',
+          bufferingTime: s.bufferingTimeMs ? `${(s.bufferingTimeMs / 1000).toFixed(1)}s` : 'N/A',
+        });
+      } catch (e) { /* stats not available */ }
+    }, 500);
+    return () => { clearInterval(interval); setVisible(false); };
+  }, [shakaPlayer, videoEl]);
+
+  if (!visible || !stats) return null;
+
+  const Row = ({ label, value }) => (
+    <div className="flex justify-between gap-4">
+      <span className="text-white/50">{label}</span>
+      <span className="text-white/90">{value}</span>
+    </div>
+  );
+
+  return (
+    <div className="absolute top-4 left-4 z-40 bg-black/85 backdrop-blur-sm text-[11px] font-mono p-3 rounded-lg pointer-events-none space-y-[3px] leading-relaxed min-w-[220px] border border-white/10">
+      <div className="text-white/40 text-[9px] uppercase tracking-widest mb-1.5 font-sans font-bold">Stats for nerds</div>
+      <Row label="Resolution" value={stats.resolution} />
+      <Row label="Current quality" value={stats.currentQuality} />
+      <Row label="Bandwidth" value={stats.bandwidth} />
+      <Row label="Stream bitrate" value={stats.streamBandwidth} />
+      <Row label="Buffer health" value={stats.bufferHealth} />
+      <Row label="Buffer fullness" value={stats.bufferFullness} />
+      <Row label="Volume" value={stats.volume} />
+      <Row label="Dropped frames" value={String(stats.droppedFrames)} />
+      <Row label="Decoded frames" value={String(stats.decodedFrames)} />
+      <Row label="Corrupted frames" value={String(stats.corruptedFrames)} />
+      <Row label="Current time" value={stats.currentTime} />
+      <Row label="Load latency" value={stats.loadLatency} />
+      <Row label="Buffering time" value={stats.bufferingTime} />
     </div>
   );
 }
@@ -196,9 +374,7 @@ function SeekOverlay({ direction, visible }) {
   return (
     <div className={`absolute top-1/2 -translate-y-1/2 ${direction === 'left' ? 'left-8' : 'right-8'} z-30 flex flex-col items-center gap-1 pointer-events-none animate-[fadeIn_0.15s_ease]`}>
       <div className="bg-black/60 p-2.5 rounded-full">
-        {direction === 'left'
-          ? <BackwardIcon className="w-6 h-6 text-white" />
-          : <ForwardIcon className="w-6 h-6 text-white" />}
+        {direction === 'left' ? <BackwardIcon className="w-6 h-6 text-white" /> : <ForwardIcon className="w-6 h-6 text-white" />}
       </div>
       <span className="text-xs text-white bg-black/60 px-2 py-0.5 rounded">10s</span>
     </div>
@@ -215,12 +391,21 @@ function HeartBurst({ visible }) {
   );
 }
 
+/* ===================== QUALITY BADGE ===================== */
+function QualityBadge({ label, visible }) {
+  if (!visible || !label) return null;
+  return (
+    <div className="absolute top-4 right-4 z-30 bg-black/70 backdrop-blur-sm text-white text-xs font-semibold px-2.5 py-1 rounded-md animate-[fadeIn_0.2s_ease]">
+      {label}
+    </div>
+  );
+}
+
 /* ===================== DESCRIPTION BOX ===================== */
 function DescriptionBox({ video, open, onToggle }) {
   const [descOpen, setDescOpen] = useState(false);
   const isOpen = open !== undefined ? open : descOpen;
   const toggle = onToggle || (() => setDescOpen(v => !v));
-
   return (
     <div
       onClick={toggle}
@@ -250,20 +435,17 @@ function CommentSection({ videoId, user }) {
   const [sort, setSort] = useState('top');
   const [showInput, setShowInput] = useState(false);
   const [localComments, setLocalComments] = useState([]);
-
   useEffect(() => {
     if (!videoId) return;
     (async () => {
       try {
         const r = await fetch(`${BACKEND}/api/videos/${videoId}/comments`, { headers: authHeaders(), credentials: 'include' });
         if (r.ok) { const d = await r.json(); setComments(Array.isArray(d.data) ? d.data : []); }
-      } catch (_) { /* empty */ }
+      } catch (_) { }
     })();
   }, [videoId]);
-
   const allComments = [...localComments, ...comments];
   const sorted = sort === 'newest' ? [...allComments].reverse() : allComments;
-
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!newComment.trim()) return;
@@ -273,7 +455,6 @@ function CommentSection({ videoId, user }) {
     }, ...prev]);
     setNewComment('');
   };
-
   return (
     <div className="mt-6 pb-10">
       <div className="flex items-center justify-between mb-6">
@@ -285,36 +466,22 @@ function CommentSection({ videoId, user }) {
           <ChevronDownIcon className="w-4 h-4" />
         </button>
       </div>
-
       <div className="flex gap-3 mb-8">
-        <img
-          src={user?.avatar || `https://ui-avatars.com/api/?name=Me&background=717171&color=f1f1f1&size=80`}
-          className="w-10 h-10 rounded-full flex-shrink-0 cursor-pointer"
-          alt=""
-        />
+        <img src={user?.avatar || `https://ui-avatars.com/api/?name=Me&background=717171&color=f1f1f1&size=80`}
+          className="w-10 h-10 rounded-full flex-shrink-0 cursor-pointer" alt="" />
         <div className="flex-1">
           {!showInput ? (
-            <input
-              type="text"
-              placeholder="Add a comment..."
+            <input type="text" placeholder="Add a comment..."
               className="w-full bg-transparent border-b border-[#303030] focus:border-[#f1f1f1] pb-1.5 text-sm outline-none transition-colors placeholder:text-[#717171]"
-              onFocus={() => setShowInput(true)}
-            />
+              onFocus={() => setShowInput(true)} />
           ) : (
             <form onSubmit={handleSubmit}>
-              <textarea
-                placeholder="Add a comment..."
+              <textarea placeholder="Add a comment..."
                 className="w-full bg-transparent outline-none text-sm resize-none min-h-[40px] placeholder:text-[#717171]"
-                value={newComment}
-                onChange={(e) => setNewComment(e.target.value)}
-                autoFocus
-                rows={1}
-              />
+                value={newComment} onChange={(e) => setNewComment(e.target.value)} autoFocus rows={1} />
               <div className="flex items-center justify-between mt-2">
                 <button type="button" onClick={() => { setShowInput(false); setNewComment(''); }}
-                  className="p-2 hover:bg-[#272727] rounded-full transition">
-                  <XMarkIcon className="w-5 h-5 text-[#aaa]" />
-                </button>
+                  className="p-2 hover:bg-[#272727] rounded-full transition"><XMarkIcon className="w-5 h-5 text-[#aaa]" /></button>
                 <div className="flex items-center gap-2">
                   <button type="button" onClick={() => { setShowInput(false); setNewComment(''); }}
                     className="px-4 py-1.5 text-sm rounded-full hover:bg-[#272727] font-medium transition">Cancel</button>
@@ -326,7 +493,6 @@ function CommentSection({ videoId, user }) {
           )}
         </div>
       </div>
-
       <div className="space-y-5">
         {sorted.length === 0 && (
           <div className="text-center py-12">
@@ -367,7 +533,6 @@ function RecommendedSidebar({ videos, currentId, onLoad, onNavigate }) {
       No recommendations yet
     </div>
   );
-
   return (
     <div className="space-y-2">
       {videos.filter(v => String(v.id) !== String(currentId)).slice(0, 15).map((video) => (
@@ -375,9 +540,7 @@ function RecommendedSidebar({ videos, currentId, onLoad, onNavigate }) {
           className="flex gap-2 cursor-pointer group rounded-xl p-1 -m-1 hover:bg-[#272727] transition-colors">
           <div className="relative w-[168px] h-[94px] flex-shrink-0 rounded-lg overflow-hidden bg-[#1a1a1a]">
             <img src={video.thumbnail} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" loading="lazy" alt="" />
-            <span className="absolute bottom-1 right-1 bg-black/80 text-[11px] px-1.5 py-0.5 rounded font-medium">
-              {formatTime(video.duration)}
-            </span>
+            <span className="absolute bottom-1 right-1 bg-black/80 text-[11px] px-1.5 py-0.5 rounded font-medium">{formatTime(video.duration)}</span>
             <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
           </div>
           <div className="flex-1 py-0.5 min-w-0">
@@ -392,7 +555,7 @@ function RecommendedSidebar({ videos, currentId, onLoad, onNavigate }) {
 }
 
 /* ===================== MINI PLAYER ===================== */
-function MiniPlayer({ video, isMuted, onClose, onExpand, miniPos, onDragStart, onDragMove, onDragEnd, isDragging }) {
+function MiniPlayer({ video, isMuted, onClose, onExpand, onDragStart, onDragMove, onDragEnd, isDragging }) {
   return (
     <div
       className="fixed z-[90] bg-black rounded-xl overflow-hidden shadow-2xl border border-[#404040]/40 group"
@@ -410,12 +573,10 @@ function MiniPlayer({ video, isMuted, onClose, onExpand, miniPos, onDragStart, o
       <video src={video.src || video.video_url} className="w-full h-full object-cover" autoPlay muted={isMuted} playsInline />
       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
       <div className="absolute top-2 right-2 flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-        <button onClick={(e) => { e.stopPropagation(); onExpand(); }}
-          className="bg-black/70 hover:bg-black rounded-full p-1.5 transition">
+        <button onClick={(e) => { e.stopPropagation(); onExpand(); }} className="bg-black/70 hover:bg-black rounded-full p-1.5 transition">
           <ArrowsPointingOutIcon className="w-3.5 h-3.5 text-white" />
         </button>
-        <button onClick={(e) => { e.stopPropagation(); onClose(); }}
-          className="bg-black/70 hover:bg-black rounded-full p-1.5 transition">
+        <button onClick={(e) => { e.stopPropagation(); onClose(); }} className="bg-black/70 hover:bg-black rounded-full p-1.5 transition">
           <XMarkIcon className="w-3.5 h-3.5 text-white" />
         </button>
       </div>
@@ -442,6 +603,11 @@ export default function Watch() {
   const lastTapRef = useRef({ time: 0, x: 0, y: 0 });
   const miniDragRef = useRef({ x: 0, y: 0 });
 
+  /* ============ SHAKA PLAYER STATE ============ */
+  const shakaPlayerRef = useRef(null);
+  const shakaReadyRef = useRef(false);
+  const qualityBadgeTimeout = useRef(null);
+
   // Player State
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -453,8 +619,16 @@ export default function Watch() {
   const [theaterMode, setTheaterMode] = useState(false);
   const [buffered, setBuffered] = useState(0);
 
+  /* ============ SHAKA-SPECIFIC STATE ============ */
+  const [tracks, setTracks] = useState([]);
+  const [currentQualityLabel, setCurrentQualityLabel] = useState('Auto');
+  const [qualityBadgeLabel, setQualityBadgeLabel] = useState('');
+  const [qualityBadgeVisible, setQualityBadgeVisible] = useState(false);
+  const [showStats, setShowStats] = useState(false);
+  const [currentSpeed, setCurrentSpeed] = useState(1);
+
   // Gesture State
-  const [seekOverlay, setSeekOverlay] = useState(null); // 'left' | 'right' | null
+  const [seekOverlay, setSeekOverlay] = useState(null);
   const [heartBurst, setHeartBurst] = useState(false);
 
   // UI State
@@ -467,13 +641,188 @@ export default function Watch() {
   const [saved, setSaved] = useState(false);
   const [showShare, setShowShare] = useState(false);
   const [showMore, setShowMore] = useState(false);
-  const [showSpeed, setShowSpeed] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [toast, setToast] = useState(null);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
   const [scrollMini, setScrollMini] = useState(false);
   const [isDraggingMini, setIsDraggingMini] = useState(false);
 
-  // --- Data Loading ---
+  /* ============ SHAKA PLAYER INITIALIZATION ============ */
+  useEffect(() => {
+    // Install polyfills (idempotent — safe to call multiple times)
+    shaka.polyfill.installAll();
+
+    if (!shaka.Player.isBrowserSupported()) {
+      console.warn('Shaka Player: Browser not fully supported. Falling back to native video.');
+      return;
+    }
+
+    const video = videoRef.current;
+    if (!video) return;
+
+    const player = new shaka.Player();
+    shakaPlayerRef.current = player;
+
+    player.attach(video);
+
+    // Configure for YouTube-like experience
+    player.configure({
+      streaming: {
+        abr: {
+          enabled: true,
+          defaultBandwidthEstimate: 5_000_000, // 5 Mbps default estimate
+          switchInterval: 8, // Don't switch quality too often
+        },
+        bufferingGoal: 30,     // Buffer 30 seconds ahead
+        rebufferingGoal: 2,    // Rebuffer when less than 2s
+        bufferBehind: 30,      // Keep max 30s behind playhead
+        startAtSegmentBoundary: true,
+        ignoreTextStreamFailures: true,
+      },
+      media: {
+        video: {
+          // Prefer smoother quality switches
+          smoothPlayback: true,
+        },
+      },
+    });
+
+    // Listen for automatic quality changes (ABR)
+    player.addEventListener('adaptation', () => {
+      try {
+        const config = player.getConfiguration();
+        if (config.streaming.abr.enabled) {
+          const vTracks = player.getVariantTracks();
+          const active = vTracks.find(t => t.active);
+          if (active) {
+            const label = `${active.height}p`;
+            setCurrentQualityLabel(label);
+            flashQualityBadge(label);
+          }
+        }
+      } catch (e) { /* no tracks available */ }
+    });
+
+    // Listen for track list changes (e.g., new period in live stream)
+    player.addEventListener('trackschanged', () => {
+      try {
+        const vTracks = player.getVariantTracks();
+        setTracks(vTracks.filter(t => t.height));
+      } catch (e) { /* ignore */ }
+    });
+
+    player.addEventListener('error', (event) => {
+      const detail = event.detail;
+      if (detail && detail.category !== shaka.util.Error.Category.NETWORK) {
+        console.error('Shaka Player error:', detail);
+      }
+    });
+
+    shakaReadyRef.current = true;
+
+    return () => {
+      player.destroy().catch(() => {});
+      shakaPlayerRef.current = null;
+      shakaReadyRef.current = false;
+    };
+  }, []); // Only init once
+
+  /* ============ FLASH QUALITY BADGE ============ */
+  const flashQualityBadge = useCallback((label) => {
+    setQualityBadgeLabel(label);
+    setQualityBadgeVisible(true);
+    clearTimeout(qualityBadgeTimeout.current);
+    qualityBadgeTimeout.current = setTimeout(() => setQualityBadgeVisible(false), 2000);
+  }, []);
+
+  /* ============ LOAD VIDEO SOURCE VIA SHAKA ============ */
+  useEffect(() => {
+    const player = shakaPlayerRef.current;
+    const video = videoRef.current;
+    if (!video || !currentVideo?.src) return;
+
+    // Reset states
+    setIsPlaying(false);
+    setCurrentTime(0);
+    setDuration(0);
+    setBuffered(0);
+    setTracks([]);
+    setCurrentQualityLabel('Auto');
+    setQualityBadgeVisible(false);
+    setIsBuffering(true);
+
+    const src = currentVideo.src;
+    const isManifest = /\.m3u8(\?|$)/i.test(src) || /\.mpd(\?|$)/i.test(src);
+
+    if (isManifest && player && shakaReadyRef.current) {
+      // Use Shaka for HLS/DASH manifests
+      player.unload().then(() => {
+        return player.load(src);
+      }).then(() => {
+        // Successfully loaded manifest — extract quality tracks
+        try {
+          const vTracks = player.getVariantTracks();
+          const filtered = vTracks.filter(t => t.height);
+          setTracks(filtered);
+          if (filtered.length > 0) {
+            const active = filtered.find(t => t.active);
+            if (active) {
+              const label = `${active.height}p`;
+              setCurrentQualityLabel(label);
+              flashQualityBadge(label);
+            }
+          }
+        } catch (e) { /* no variant tracks */ }
+      }).catch((err) => {
+        console.warn('Shaka failed to load manifest, falling back to native:', err);
+        setTracks([]);
+        setCurrentQualityLabel('Auto');
+        // Fallback: set src directly
+        try { player.detach(); } catch (e) { /* ignore */ }
+        video.src = src;
+        video.load().catch(() => {});
+      });
+    } else {
+      // Direct MP4 / non-manifest — use native video
+      // Detach Shaka to avoid conflicts
+      if (player && shakaReadyRef.current) {
+        try { player.detach(); } catch (e) { /* ignore */ }
+      }
+      setTracks([]);
+      setCurrentQualityLabel('Auto');
+      video.src = src;
+      video.load().catch(() => {});
+    }
+  }, [currentVideo?.src, flashQualityBadge]);
+
+  /* ============ QUALITY SELECTION ============ */
+  const handleSelectQuality = useCallback((trackOrAuto) => {
+    const player = shakaPlayerRef.current;
+    if (!player) return;
+
+    if (trackOrAuto === 'auto') {
+      // Re-enable adaptive bitrate
+      player.configure('streaming.abr.enabled', true);
+      setCurrentQualityLabel('Auto');
+      flashQualityBadge('Auto');
+    } else {
+      // Manual quality selection — disable ABR
+      player.configure('streaming.abr.enabled', false);
+      player.selectVariantTrack(trackOrAuto, true); // true = clear buffer and rebuffer at new quality
+      const label = `${trackOrAuto.height}p${trackOrAuto.frameRate > 30 ? ` (${Math.round(trackOrAuto.frameRate)}fps)` : ''}`;
+      setCurrentQualityLabel(label);
+      flashQualityBadge(label);
+    }
+  }, [flashQualityBadge]);
+
+  /* ============ SPEED SELECTION ============ */
+  const handleSelectSpeed = useCallback((speed) => {
+    const video = videoRef.current;
+    if (video) video.playbackRate = speed;
+    setCurrentSpeed(speed);
+  }, []);
+
+  /* ============ DATA LOADING ============ */
   useEffect(() => {
     if (!routeId || (currentVideo && String(currentVideo.id) === String(routeId))) return;
     loadVideoById(routeId);
@@ -484,7 +833,7 @@ export default function Watch() {
       try {
         const r = await fetch(`${BACKEND}/api/videos`, { credentials: 'include' }).catch(() => null);
         if (r?.ok) { const d = await r.json(); setVideos((Array.isArray(d.data) ? d.data : []).map(mapVideo)); }
-      } catch (_) { /* empty */ }
+      } catch (_) { }
     })();
   }, []);
 
@@ -498,17 +847,17 @@ export default function Watch() {
     setDisliked(false);
     setSubscribed(false);
     setSaved(false);
+    setCurrentSpeed(1);
     window.scrollTo(0, 0);
   }, [currentVideo?.id]);
 
-  // Fetch interaction state
   useEffect(() => {
     if (!currentVideo?.id || String(currentVideo.id).startsWith('mock-')) return;
     (async () => {
       try {
         const r = await fetch(`${BACKEND}/api/videos/${currentVideo.id}/interaction`, { headers: authHeaders(), credentials: 'include' });
         if (r.ok) { const d = await r.json(); setLiked(d.liked); setDisliked(d.disliked); setSubscribed(d.subscribed); }
-      } catch (_) { /* empty */ }
+      } catch (_) { }
     })();
   }, [currentVideo?.id]);
 
@@ -530,10 +879,7 @@ export default function Watch() {
 
   const showMiniPlayer = (isMiniPlayer || scrollMini) && currentVideo;
   const hideMini = () => { setIsMiniPlayer(false); setScrollMini(false); };
-  const expandMini = () => {
-    hideMini();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const expandMini = () => { hideMini(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   // --- Video Controls ---
   const togglePlay = () => {
@@ -609,7 +955,6 @@ export default function Watch() {
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
     const last = lastTapRef.current;
-
     if (now - last.time < 300 && Math.abs(x - last.x) < 60 && Math.abs(y - last.y) < 60) {
       const third = rect.width / 3;
       if (x < third) {
@@ -653,9 +998,7 @@ export default function Watch() {
     if (!currentVideo || String(currentVideo.id).startsWith('mock-')) return;
     if (liked) { setLiked(false); setLikes(l => l - 1); }
     else { setLiked(true); setLikes(l => l + 1); if (disliked) { setDisliked(false); setDislikes(d => d - 1); } }
-    try {
-      await fetch(`${BACKEND}/api/videos/${currentVideo.id}/like`, { method: 'POST', headers: authHeaders(), credentials: 'include' });
-    } catch (_) { /* optimistic */ }
+    try { await fetch(`${BACKEND}/api/videos/${currentVideo.id}/like`, { method: 'POST', headers: authHeaders(), credentials: 'include' }); } catch (_) { }
   };
   const handleDislike = async () => {
     if (!currentVideo || String(currentVideo.id).startsWith('mock-')) return;
@@ -665,11 +1008,7 @@ export default function Watch() {
   const handleSubscribe = async () => {
     if (!currentVideo || String(currentVideo.id).startsWith('mock-')) return;
     setSubscribed(s => !s);
-    try {
-      await fetch(`${BACKEND}/api/channels/${currentVideo.username || currentVideo.channelName}/subscribe`, {
-        method: 'POST', headers: authHeaders(), credentials: 'include'
-      });
-    } catch (_) { /* optimistic */ }
+    try { await fetch(`${BACKEND}/api/channels/${currentVideo.username || currentVideo.channelName}/subscribe`, { method: 'POST', headers: authHeaders(), credentials: 'include' }); } catch (_) { }
   };
   const handleSave = () => { setSaved(s => !s); setToast(saved ? 'Removed from Saved' : 'Saved to Watch later'); };
 
@@ -687,12 +1026,14 @@ export default function Watch() {
         case 'f': toggleFullscreen(); break;
         case 't': setTheaterMode(v => !v); break;
         case 'i': setIsMiniPlayer(v => !v); break;
-        case 'c': break; // captions placeholder
+        case 'u': setShowStats(v => !v); break; // Toggle stats
+        case '>': handleSelectSpeed(Math.min(2, currentSpeed + 0.25)); break;
+        case '<': handleSelectSpeed(Math.max(0.25, currentSpeed - 0.25)); break;
       }
     };
     window.addEventListener('keydown', fn);
     return () => window.removeEventListener('keydown', fn);
-  }, [duration, isMuted]);
+  }, [duration, isMuted, currentSpeed, handleSelectSpeed]);
 
   // --- Loading / Error ---
   if (videoError && !currentVideo) return (
@@ -703,13 +1044,11 @@ export default function Watch() {
       <button onClick={() => loadVideoById(routeId)} className="px-6 py-2.5 bg-[#3ea6ff] text-[#0f0f0f] rounded-full font-medium hover:bg-[#65b8ff] transition">Retry</button>
     </div>
   );
-
   if (videoLoading && !currentVideo) return (
     <div className="min-h-screen bg-[#0f0f0f] flex items-center justify-center">
       <div className="w-10 h-10 border-[3px] border-[#303030] border-t-white rounded-full animate-spin" />
     </div>
   );
-
   if (!currentVideo) return null;
 
   const progress = duration ? (currentTime / duration) * 100 : 0;
@@ -744,7 +1083,6 @@ export default function Watch() {
           >
             <video
               ref={videoRef}
-              src={currentVideo.src || currentVideo.video_url}
               className="w-full h-full object-contain"
               onTimeUpdate={handleTimeUpdate}
               onProgress={handleProgress}
@@ -755,16 +1093,17 @@ export default function Watch() {
               onCanPlay={() => setIsBuffering(false)}
               onEnded={() => setIsPlaying(false)}
               playsInline
+              crossOrigin="anonymous"
             />
 
-            {/* Buffering */}
+            {/* Buffering Spinner */}
             {isBuffering && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
                 <div className="w-12 h-12 border-[3px] border-white/20 border-t-white rounded-full animate-spin" />
               </div>
             )}
 
-            {/* Center Play Button (when paused) */}
+            {/* Center Play Button (paused) */}
             {!isPlaying && !isBuffering && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
                 <div className="bg-black/50 p-4 rounded-full backdrop-blur-sm">
@@ -773,9 +1112,15 @@ export default function Watch() {
               </div>
             )}
 
-            {/* Seek Overlay */}
+            {/* Overlays */}
             <SeekOverlay direction={seekOverlay} visible={!!seekOverlay} />
             <HeartBurst visible={heartBurst} />
+            <QualityBadge label={qualityBadgeLabel} visible={qualityBadgeVisible} />
+
+            {/* Stats for Nerds */}
+            {showStats && (
+              <StatsPanel shakaPlayer={shakaPlayerRef.current} videoEl={videoRef.current} />
+            )}
 
             {/* ===== CONTROLS OVERLAY ===== */}
             <div
@@ -788,15 +1133,13 @@ export default function Watch() {
                 className="relative w-full h-1 bg-white/20 rounded-full group/bar cursor-pointer hover:h-[6px] transition-all mb-2.5"
                 onClick={handleProgressClick}
               >
-                {/* Buffered */}
                 <div className="absolute h-full bg-white/30 rounded-full" style={{ width: `${buffered}%` }} />
-                {/* Played */}
                 <div className="absolute h-full bg-red-600 rounded-full" style={{ width: `${progress}%` }}>
                   <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-red-600 rounded-full opacity-0 group-hover/bar:opacity-100 transition-opacity shadow" />
                 </div>
               </div>
 
-              {/* Control Buttons */}
+              {/* Control Buttons Row */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1 sm:gap-2">
                   <button onClick={togglePlay} className="p-1.5 hover:bg-white/10 rounded-full transition">
@@ -814,9 +1157,7 @@ export default function Watch() {
                   {/* Volume */}
                   <div className="flex items-center group/vol">
                     <button onClick={toggleMute} className="p-1.5 hover:bg-white/10 rounded-full transition">
-                      {isMuted || volume === 0
-                        ? <SpeakerXMarkIcon className="w-5 h-5" />
-                        : <SpeakerWaveIcon className="w-5 h-5" />}
+                      {isMuted || volume === 0 ? <SpeakerXMarkIcon className="w-5 h-5" /> : <SpeakerWaveIcon className="w-5 h-5" />}
                     </button>
                     <input type="range" min="0" max="1" step="0.05"
                       value={isMuted ? 0 : volume}
@@ -825,20 +1166,28 @@ export default function Watch() {
                     />
                   </div>
 
-                  {/* Time */}
-                  <span className="text-[13px] text-white/90 font-medium ml-1 tabular-nums">
-                    {formatTime(currentTime)} / {formatTime(duration)}
-                  </span>
+                  {/* Time + Quality Badge */}
+                  <div className="flex items-center gap-1.5 ml-1">
+                    <span className="text-[13px] text-white/90 font-medium tabular-nums">
+                      {formatTime(currentTime)} / {formatTime(duration)}
+                    </span>
+                    {currentQualityLabel !== 'Auto' && (
+                      <span className="text-[10px] bg-white/20 px-1.5 py-0.5 rounded font-semibold leading-none">
+                        {currentQualityLabel}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-0.5">
-                  <button onClick={() => setShowSpeed(true)} className="p-1.5 hover:bg-white/10 rounded-full transition hidden sm:block" title="Playback speed">
+                  {/* Settings (Quality / Speed / Stats) */}
+                  <button onClick={() => setShowSettings(true)} className="p-1.5 hover:bg-white/10 rounded-full transition" title="Settings">
                     <Cog6ToothIcon className="w-5 h-5" />
                   </button>
-                  <button onClick={() => setIsMiniPlayer(true)} className="p-1.5 hover:bg-white/10 rounded-full transition hidden sm:block" title="Mini player">
+                  <button onClick={() => setIsMiniPlayer(true)} className="p-1.5 hover:bg-white/10 rounded-full transition hidden sm:block" title="Mini player (I)">
                     <RectangleStackIcon className="w-5 h-5" />
                   </button>
-                  <button onClick={() => setTheaterMode(v => !v)} className="p-1.5 hover:bg-white/10 rounded-full transition hidden sm:block" title="Theater mode">
+                  <button onClick={() => setTheaterMode(v => !v)} className="p-1.5 hover:bg-white/10 rounded-full transition hidden sm:block" title="Theater mode (T)">
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" /></svg>
                   </button>
                   <button onClick={toggleFullscreen} className="p-1.5 hover:bg-white/10 rounded-full transition" title="Fullscreen (F)">
@@ -849,18 +1198,13 @@ export default function Watch() {
             </div>
           </div>
 
-          {/* Scroll Sentinel for mini player trigger */}
+          {/* Scroll Sentinel */}
           <div ref={scrollSentinelRef} className="h-px" />
 
           {/* ===== VIDEO META ===== */}
           <div className="mt-3 pb-4">
-
-            {/* Title */}
             <h1 className="text-xl font-bold leading-snug mb-3">{currentVideo.title}</h1>
-
-            {/* Channel Row + Actions Row */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-
               {/* Channel */}
               <div className="flex items-center gap-3 min-w-0">
                 <img
@@ -875,9 +1219,7 @@ export default function Watch() {
                 </div>
                 <div className="flex items-center gap-2 ml-2">
                   <button onClick={handleSubscribe}
-                    className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${subscribed
-                      ? 'bg-[#272727] text-[#f1f1f1] hover:bg-[#3a3a3a]'
-                      : 'bg-white text-[#0f0f0f] hover:bg-gray-200'}`}>
+                    className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${subscribed ? 'bg-[#272727] text-[#f1f1f1] hover:bg-[#3a3a3a]' : 'bg-white text-[#0f0f0f] hover:bg-gray-200'}`}>
                     {subscribed ? 'Subscribed' : 'Subscribe'}
                   </button>
                   {subscribed && (
@@ -890,7 +1232,6 @@ export default function Watch() {
 
               {/* Action Pills */}
               <div className="flex items-center gap-2 flex-wrap">
-                {/* Like / Dislike Pill */}
                 <div className="flex bg-[#272727] rounded-full overflow-hidden">
                   <button onClick={handleLike}
                     className={`flex items-center gap-1.5 px-4 py-2 hover:bg-[#3a3a3a] transition text-sm ${liked ? 'text-[#3ea6ff]' : ''}`}>
@@ -903,22 +1244,16 @@ export default function Watch() {
                     <HandThumbDownIcon className={`w-5 h-5 transition-transform ${disliked ? 'scale-110' : ''}`} />
                   </button>
                 </div>
-
-                {/* Share Pill */}
                 <button onClick={() => setShowShare(true)}
                   className="flex items-center gap-1.5 px-4 py-2 bg-[#272727] hover:bg-[#3a3a3a] rounded-full transition text-sm">
                   <ShareIcon className="w-5 h-5" />
                   <span className="font-medium">Share</span>
                 </button>
-
-                {/* Save Pill */}
                 <button onClick={handleSave}
                   className={`flex items-center gap-1.5 px-4 py-2 rounded-full transition text-sm ${saved ? 'bg-[#3ea6ff]/20 text-[#3ea6ff]' : 'bg-[#272727] hover:bg-[#3a3a3a]'}`}>
                   <BookmarkIcon className={`w-5 h-5 ${saved ? 'fill-current' : ''}`} />
                   <span className="font-medium">{saved ? 'Saved' : 'Save'}</span>
                 </button>
-
-                {/* More */}
                 <div className="relative">
                   <button onClick={() => setShowMore(v => !v)}
                     className="flex items-center p-2 bg-[#272727] hover:bg-[#3a3a3a] rounded-full transition">
@@ -928,38 +1263,26 @@ export default function Watch() {
                 </div>
               </div>
             </div>
-
-            {/* Description */}
             <DescriptionBox video={currentVideo} />
           </div>
 
           {/* ===== COMMENTS ===== */}
           <CommentSection videoId={currentVideo.id} user={user} />
 
-          {/* ===== MOBILE RECOMMENDED (below comments) ===== */}
+          {/* ===== MOBILE RECOMMENDED ===== */}
           {isMobile && (
             <div className="lg:hidden pb-10">
               <h3 className="text-base font-bold mb-4">Up next</h3>
-              <RecommendedSidebar
-                videos={videos}
-                currentId={currentVideo.id}
-                onLoad={loadVideoById}
-                onNavigate={(path) => navigate(path)}
-              />
+              <RecommendedSidebar videos={videos} currentId={currentVideo.id} onLoad={loadVideoById} onNavigate={(path) => navigate(path)} />
             </div>
           )}
         </div>
 
-        {/* --- RIGHT SIDEBAR (desktop only) --- */}
+        {/* --- RIGHT SIDEBAR --- */}
         {!theaterMode && (
-          <div className={`hidden lg:block w-[402px] flex-shrink-0 ${isMobile ? '' : ''}`}>
+          <div className="hidden lg:block w-[402px] flex-shrink-0">
             <div className="sticky top-16 max-h-[calc(100vh-80px)] overflow-y-auto pr-1 custom-scrollbar">
-              <RecommendedSidebar
-                videos={videos}
-                currentId={currentVideo.id}
-                onLoad={loadVideoById}
-                onNavigate={(path) => navigate(path)}
-              />
+              <RecommendedSidebar videos={videos} currentId={currentVideo.id} onLoad={loadVideoById} onNavigate={(path) => navigate(path)} />
             </div>
           </div>
         )}
@@ -968,23 +1291,30 @@ export default function Watch() {
       {/* ===== MINI PLAYER ===== */}
       {showMiniPlayer && (
         <MiniPlayer
-          video={currentVideo}
-          isMuted={isDraggingMini}
+          video={currentVideo} isMuted={isDraggingMini}
           onClose={() => { hideMini(); setCurrentVideo(null); navigate('/'); }}
           onExpand={expandMini}
-          miniPos={{}}
-          onDragStart={miniDragStart}
-          onDragMove={miniDragMove}
-          onDragEnd={() => setIsDraggingMini(false)}
-          isDragging={isDraggingMini}
+          onDragStart={miniDragStart} onDragMove={miniDragMove}
+          onDragEnd={() => setIsDraggingMini(false)} isDragging={isDraggingMini}
         />
       )}
 
       {/* ===== SHARE MODAL ===== */}
       {showShare && <ShareModal video={currentVideo} onClose={() => setShowShare(false)} />}
 
-      {/* ===== SPEED MENU ===== */}
-      {showSpeed && <SpeedMenu videoRef={videoRef} onClose={() => setShowSpeed(false)} />}
+      {/* ===== SETTINGS MENU (replaces SpeedMenu) ===== */}
+      {showSettings && (
+        <SettingsMenu
+          tracks={tracks}
+          currentQuality={currentQualityLabel}
+          currentSpeed={currentSpeed}
+          showStats={showStats}
+          onClose={() => setShowSettings(false)}
+          onSelectQuality={handleSelectQuality}
+          onSelectSpeed={handleSelectSpeed}
+          onToggleStats={() => setShowStats(v => !v)}
+        />
+      )}
 
       {/* ===== TOAST ===== */}
       <Toast message={toast} onDone={() => setToast(null)} />
