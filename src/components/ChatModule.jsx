@@ -416,9 +416,6 @@ const ForwardModal = ({ onClose, contacts, onForward }) => {
   );
 };
 
-// ==========================================
-// NEW: Typing Indicator
-// ==========================================
 const TypingIndicator = ({ name }) => (
   <div className="flex items-center gap-2.5 px-5 py-2.5 select-none">
     <div className="flex items-center gap-[3px] bg-[#27272a] px-3.5 py-2.5 rounded-2xl border border-white/5">
@@ -430,9 +427,6 @@ const TypingIndicator = ({ name }) => (
   </div>
 );
 
-// ==========================================
-// NEW: Unread Divider
-// ==========================================
 const UnreadDivider = ({ count }) => (
   <div className="flex items-center justify-center py-3 px-4 w-full">
     <div className="bg-blue-500/20 text-blue-400 text-[11px] font-bold px-4 py-1.5 rounded-full border border-blue-500/30 flex items-center gap-1.5">
@@ -442,13 +436,9 @@ const UnreadDivider = ({ count }) => (
   </div>
 );
 
-// ==========================================
-// Message Action Menu
-// ==========================================
 const MessageActionMenu = ({ message, isGroup, position, onClose, onReact, onDelete, onEdit, onForward, onPin, onReply, onScreenshot }) => {
   if (!message) return null;
   const own = message.fromSelf;
-
   return (
     <div className="bg-[#27272a]/90 backdrop-blur-xl border border-white/10 p-2 rounded-2xl shadow-2xl animate-scale-in flex flex-col gap-1 min-w-[200px]"
       style={{ position: "fixed", top: position.y, left: position.x, zIndex: 100 }}
@@ -458,30 +448,14 @@ const MessageActionMenu = ({ message, isGroup, position, onClose, onReact, onDel
           <button key={em} onClick={() => onReact(em)} className="text-2xl hover:scale-125 transition p-1.5 active:scale-90 rounded-full hover:bg-white/5">{em}</button>
         ))}
       </div>
-      <button onClick={() => { onClose(); onReply(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 text-white text-sm font-medium">
-        <Reply size={18} className="text-blue-400" /> Reply
-      </button>
-      {!own && (
-        <button onClick={() => { onClose(); onScreenshot(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-red-500/10 text-red-400 text-sm font-medium">
-          <ScreenshotIcon size={18} /> Screenshot (Notify)
-        </button>
-      )}
-      {isGroup && (
-        <button onClick={() => { onClose(); onPin(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 text-white text-sm font-medium">
-          <Pin size={18} className="text-yellow-400" /> {message.isPinned ? "Unpin" : "Pin"}
-        </button>
-      )}
-      <button onClick={() => { onClose(); onForward(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 text-white text-sm font-medium">
-        <Share size={18} className="text-green-400" /> Forward
-      </button>
+      <button onClick={() => { onClose(); onReply(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 text-white text-sm font-medium"><Reply size={18} className="text-blue-400" /> Reply</button>
+      {!own && <button onClick={() => { onClose(); onScreenshot(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-red-500/10 text-red-400 text-sm font-medium"><ScreenshotIcon size={18} /> Screenshot (Notify)</button>}
+      {isGroup && <button onClick={() => { onClose(); onPin(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 text-white text-sm font-medium"><Pin size={18} className="text-yellow-400" /> {message.isPinned ? "Unpin" : "Pin"}</button>}
+      <button onClick={() => { onClose(); onForward(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 text-white text-sm font-medium"><Share size={18} className="text-green-400" /> Forward</button>
       {own && (
         <>
-          <button onClick={() => { onClose(); onEdit(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 text-white text-sm font-medium">
-            <Edit2 size={18} className="text-purple-400" /> Edit
-          </button>
-          <button onClick={() => { onClose(); onDelete(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-red-500/10 text-red-400 text-sm font-medium">
-            <Trash2 size={18} /> Delete
-          </button>
+          <button onClick={() => { onClose(); onEdit(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 text-white text-sm font-medium"><Edit2 size={18} className="text-purple-400" /> Edit</button>
+          <button onClick={() => { onClose(); onDelete(); }} className="flex items-center gap-3 p-3 rounded-xl hover:bg-red-500/10 text-red-400 text-sm font-medium"><Trash2 size={18} /> Delete</button>
         </>
       )}
     </div>
@@ -493,56 +467,38 @@ const ChatSettingsModal = ({ chat, onClose }) => (
     <div className="bg-[#18181b] w-full max-w-md text-white overflow-hidden shadow-2xl border border-white/10 animate-slide-up rounded-[2.5rem]">
       <div className="relative h-40 bg-gradient-to-b from-[#27272a] to-[#18181b] flex flex-col items-center justify-center pt-6">
         <div className="w-24 h-24 rounded-full p-1 bg-gradient-to-tr from-yellow-400 via-red-500 to-purple-500">
-          <img src={chat.avatar || `https://ui-avatars.com/api/?name=${chat.name || "Chat"}`}
-            className="w-full h-full rounded-full border-4 border-[#18181b] object-cover" alt="" />
+          <img src={chat.avatar || `https://ui-avatars.com/api/?name=${chat.name || "Chat"}`} className="w-full h-full rounded-full border-4 border-[#18181b] object-cover" alt="" />
         </div>
       </div>
       <div className="pt-4 pb-6 text-center border-b border-white/5">
         <h2 className="text-2xl font-bold">{chat.name || "Chat"}</h2>
         <p className="text-xs text-white/50 mt-1">{chat.type === "group" ? `${chat.participants.length} members` : "Active now"}</p>
       </div>
-      <div className="p-6">
-        <button onClick={onClose} className="w-full py-3 bg-[#27272a] rounded-2xl text-white/50 text-sm font-medium hover:bg-[#3f3f46] transition">Close</button>
-      </div>
+      <div className="p-6"><button onClick={onClose} className="w-full py-3 bg-[#27272a] rounded-2xl text-white/50 text-sm font-medium hover:bg-[#3f3f46] transition">Close</button></div>
     </div>
   </div>
 );
 
-// ==========================================
-// NEW: In-Chat Search Bar
-// ==========================================
 const InChatSearch = ({ query, onChange, resultCount, resultIndex, onPrev, onNext, onClose }) => (
   <div className="flex items-center gap-2 px-3 py-2 bg-[#09090b] border-b border-white/5 animate-fade-in">
     <div className="relative flex-1">
       <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" size={14} />
-      <input
-        type="text" value={query} onChange={(e) => onChange(e.target.value)}
-        placeholder="Search in conversation..."
-        autoFocus
-        className="w-full bg-[#1e1e1e] text-sm text-white pl-9 pr-3 py-2 rounded-xl border border-white/10 focus:border-blue-500/50 focus:outline-none placeholder-white/30"
-      />
+      <input type="text" value={query} onChange={(e) => onChange(e.target.value)} placeholder="Search in conversation..." autoFocus
+        className="w-full bg-[#1e1e1e] text-sm text-white pl-9 pr-3 py-2 rounded-xl border border-white/10 focus:border-blue-500/50 focus:outline-none placeholder-white/30" />
     </div>
     {query.trim() && (
       <div className="flex items-center gap-1 shrink-0">
-        <span className="text-[10px] text-white/40 tabular-nums min-w-[40px] text-center">
-          {resultCount > 0 ? `${resultIndex + 1}/${resultCount}` : '0/0'}
-        </span>
-        <button onClick={onPrev} disabled={resultCount === 0} className="p-1.5 rounded-lg hover:bg-white/10 disabled:opacity-20 transition">
-          <ChevronUp size={16} />
-        </button>
-        <button onClick={onNext} disabled={resultCount === 0} className="p-1.5 rounded-lg hover:bg-white/10 disabled:opacity-20 transition">
-          <ChevronDown size={16} />
-        </button>
+        <span className="text-[10px] text-white/40 tabular-nums min-w-[40px] text-center">{resultCount > 0 ? `${resultIndex + 1}/${resultCount}` : '0/0'}</span>
+        <button onClick={onPrev} disabled={resultCount === 0} className="p-1.5 rounded-lg hover:bg-white/10 disabled:opacity-20 transition"><ChevronUp size={16} /></button>
+        <button onClick={onNext} disabled={resultCount === 0} className="p-1.5 rounded-lg hover:bg-white/10 disabled:opacity-20 transition"><ChevronDown size={16} /></button>
       </div>
     )}
-    <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/10 text-white/50 transition shrink-0">
-      <XCircle size={16} />
-    </button>
+    <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/10 text-white/50 transition shrink-0"><XCircle size={16} /></button>
   </div>
 );
 
 // ==========================================
-// 5. MESSAGE ROW (enhanced with swipe-to-reply)
+// 5. MESSAGE ROW
 // ==========================================
 const MessageRow = ({ index, style, data }) => {
   const rowRef = useRef(null);
@@ -561,7 +517,6 @@ const MessageRow = ({ index, style, data }) => {
     return () => ro.disconnect();
   }, [msg?.content, msg?.type, msg?._type, index, data.setRowH]);
 
-  // Render unread divider
   if (msg && msg._type === 'unread-divider') {
     return (
       <div ref={rowRef} style={style} className="flex w-full">
@@ -574,7 +529,6 @@ const MessageRow = ({ index, style, data }) => {
 
   const contentStr = typeof msg.content === "string" ? msg.content : "";
 
-  // --- Swipe-to-reply handlers (only on received messages) ---
   const handleTouchStart = (e) => {
     touchStartX.current = e.touches[0].clientX;
     touchStartY.current = e.touches[0].clientY;
@@ -584,7 +538,6 @@ const MessageRow = ({ index, style, data }) => {
   const handleTouchMove = (e) => {
     const dx = e.touches[0].clientX - touchStartX.current;
     const dy = Math.abs(e.touches[0].clientY - touchStartY.current);
-    // Only allow horizontal swipe if more horizontal than vertical
     if (dx > 10 && dx > dy && !msg.fromSelf) {
       swiping.current = true;
       setSwipeX(Math.min(Math.max(dx - 10, 0) * 0.6, 80));
@@ -600,7 +553,6 @@ const MessageRow = ({ index, style, data }) => {
     swiping.current = false;
   };
 
-  // --- Search highlight ---
   const highlightedContent = useMemo(() => {
     if (!data.searchQuery || !data.searchQuery.trim() || msg.type !== 'text') return contentStr;
     const q = data.searchQuery.trim();
@@ -608,41 +560,28 @@ const MessageRow = ({ index, style, data }) => {
       const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const regex = new RegExp(`(${escaped})`, 'gi');
       return contentStr.replace(regex, '<mark class="bg-yellow-500/40 text-white rounded px-0.5">$1</mark>');
-    } catch {
-      return contentStr;
-    }
+    } catch { return contentStr; }
   }, [contentStr, data.searchQuery, msg.type]);
 
   const isSearchMatch = data.searchMatches?.includes(index);
 
   return (
     <div ref={rowRef} style={style} className={`flex w-full px-3 relative ${isSearchMatch ? 'bg-yellow-500/5' : ''}`}>
-      {/* Swipe-to-reply background (only for received messages) */}
       {!msg.fromSelf && (
-        <div
-          className="absolute left-3 top-[4px] bottom-[4px] flex items-center rounded-2xl overflow-hidden pointer-events-none transition-opacity duration-150"
-          style={{ width: Math.max(swipeX, 0), opacity: Math.min(swipeX / 40, 1) }}
-        >
+        <div className="absolute left-3 top-[4px] bottom-[4px] flex items-center rounded-2xl overflow-hidden pointer-events-none transition-opacity duration-150"
+          style={{ width: Math.max(swipeX, 0), opacity: Math.min(swipeX / 40, 1) }}>
           <div className="bg-blue-500 w-full h-full flex items-center justify-start pl-4 rounded-2xl gap-2">
             <CornerUpLeft size={18} className="text-white" />
             <span className="text-white text-xs font-bold">Reply</span>
           </div>
         </div>
       )}
-
       <div
         className={`relative max-w-[85%] px-4 py-2.5 shadow-md break-words ${
-          msg.fromSelf
-            ? "bg-[#3b82f6] text-white rounded-[2rem] rounded-tr-sm"
-            : "bg-[#27272a] text-white rounded-[2rem] rounded-tl-sm border border-white/5"
+          msg.fromSelf ? "bg-[#3b82f6] text-white rounded-[2rem] rounded-tr-sm" : "bg-[#27272a] text-white rounded-[2rem] rounded-tl-sm border border-white/5"
         }`}
-        style={{
-          transform: `translateX(${swipeX}px)`,
-          transition: swipeX === 0 ? 'transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1)' : 'none'
-        }}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
+        style={{ transform: `translateX(${swipeX}px)`, transition: swipeX === 0 ? 'transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1)' : 'none' }}
+        onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}
         onContextMenu={(e) => data.openCtx(e, msg.id)}
       >
         {msg.isPinned && (
@@ -654,9 +593,7 @@ const MessageRow = ({ index, style, data }) => {
           <div className={`text-xs mb-1 pb-1.5 border-b flex items-center gap-2 opacity-80 ${msg.fromSelf ? "border-white/20" : "border-white/10"}`}>
             <Reply size={10} />
             <span className="font-bold truncate max-w-[150px]">{msg.replyTo.fromSelf ? "You" : data.chatName}</span>
-            <span className="truncate italic opacity-70 max-w-[150px]">
-              {typeof msg.replyTo.content === "string" ? msg.replyTo.content : "Media"}
-            </span>
+            <span className="truncate italic opacity-70 max-w-[150px]">{typeof msg.replyTo.content === "string" ? msg.replyTo.content : "Media"}</span>
           </div>
         )}
         {msg.type === "text" && (
@@ -680,9 +617,7 @@ const MessageRow = ({ index, style, data }) => {
           <PollView poll={msg.poll} onVote={(oi) => data.handleVote(msg.id, oi)} fromSelf={msg.fromSelf} />
         )}
         <div className={`flex items-center justify-end gap-1.5 mt-1 opacity-70 ${msg.fromSelf ? "text-white/80" : "text-white/50"}`}>
-          <span className="text-[10px] font-medium">
-            {msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}
-          </span>
+          <span className="text-[10px] font-medium">{msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span>
           {msg.edited && <span className="text-[10px] italic">Edited</span>}
           {msg.isQueued && <Loader size={10} className="animate-spin text-yellow-300" />}
           {msg.failed && <AlertTriangle size={10} className="text-red-400" />}
@@ -695,9 +630,7 @@ const MessageRow = ({ index, style, data }) => {
         {msg.reactions && Object.keys(msg.reactions).length > 0 && (
           <div className="absolute -bottom-2 flex gap-1 right-2">
             {Object.entries(msg.reactions).map(([emoji, count]) => (
-              <span key={emoji} className="bg-black border border-white/10 rounded-full text-[10px] px-1.5 py-0.5 shadow-sm">
-                {emoji} {count}
-              </span>
+              <span key={emoji} className="bg-black border border-white/10 rounded-full text-[10px] px-1.5 py-0.5 shadow-sm">{emoji} {count}</span>
             ))}
           </div>
         )}
@@ -757,19 +690,11 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
   const [restrictions, setRestrictions] = useState({ canSendMedia: true, suspendedUntil: null, warningCount: 0, isBanned: false });
   const [isMinor, setIsMinor] = useState(false);
   const [realChatId, setRealChatId] = useState(propChatId);
-
-  // --- NEW: Typing indicator ---
   const [isTyping, setIsTyping] = useState(false);
-
-  // --- NEW: Draft ---
   const [draftLoaded, setDraftLoaded] = useState(false);
-
-  // --- NEW: In-chat search ---
   const [searchMode, setSearchMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResultIdx, setSearchResultIdx] = useState(0);
-
-  // --- NEW: Unread tracking ---
   const [unreadDividerIdx, setUnreadDividerIdx] = useState(-1);
   const [showJumpBtn, setShowJumpBtn] = useState(false);
 
@@ -781,14 +706,12 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     participants: []
   }), [realChatId, propChatName, propChatAvatar, propChatType]);
 
-  // --- NEW: Load draft on mount ---
   useEffect(() => {
     const saved = localStorage.getItem(`draft_${chat.id}`);
     if (saved) setNewMsg(saved);
     setDraftLoaded(true);
   }, [chat.id]);
 
-  // --- NEW: Save draft on change ---
   useEffect(() => {
     if (!draftLoaded) return;
     if (newMsg.trim()) {
@@ -798,7 +721,39 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     }
   }, [newMsg, chat.id, draftLoaded]);
 
-  // --- NEW: Search results ---
+  const processedMessages = useMemo(() => {
+    if (messages.length === 0) return messages;
+    const lastRead = localStorage.getItem(`lastRead_${chat.id}`);
+    const lastReadTime = lastRead ? new Date(lastRead).getTime() : Infinity;
+    let dividerIndex = -1;
+    for (let i = 0; i < messages.length; i++) {
+      const msgTime = new Date(messages[i].timestamp).getTime();
+      if (msgTime > lastReadTime && !messages[i].fromSelf) {
+        dividerIndex = i;
+        break;
+      }
+    }
+    setUnreadDividerIdx(dividerIndex);
+    if (dividerIndex === -1) return messages;
+    const unreadCount = messages.length - dividerIndex;
+    const result = [...messages];
+    result.splice(dividerIndex, 0, {
+      _type: 'unread-divider',
+      _count: unreadCount,
+      id: `divider-${dividerIndex}`,
+      timestamp: messages[dividerIndex]?.timestamp
+    });
+    return result;
+  }, [messages, chat.id]);
+
+  useEffect(() => {
+    if (messages.length === 0) return;
+    const latest = messages[messages.length - 1];
+    if (latest) {
+      localStorage.setItem(`lastRead_${chat.id}`, latest.timestamp);
+    }
+  }, [messages.length, chat.id]);
+
   const searchMatches = useMemo(() => {
     if (!searchQuery.trim() || !searchMode) return [];
     const q = searchQuery.toLowerCase();
@@ -812,13 +767,11 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     return matches;
   }, [searchQuery, searchMode, processedMessages]);
 
-  // Clamp search index when results change
   useEffect(() => {
     if (searchMatches.length === 0) setSearchResultIdx(0);
     else if (searchResultIdx >= searchMatches.length) setSearchResultIdx(searchMatches.length - 1);
   }, [searchMatches.length, searchResultIdx]);
 
-  // Scroll to current search result
   useEffect(() => {
     if (searchMatches.length === 0) return;
     const targetIdx = searchMatches[searchResultIdx];
@@ -827,60 +780,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     }
   }, [searchResultIdx, searchMatches]);
 
-  const handleSearchPrev = () => {
-    if (searchMatches.length === 0) return;
-    setSearchResultIdx(prev => (prev - 1 + searchMatches.length) % searchMatches.length);
-  };
-
-  const handleSearchNext = () => {
-    if (searchMatches.length === 0) return;
-    setSearchResultIdx(prev => (prev + 1) % searchMatches.length);
-  };
-
-  // --- NEW: Build processed messages with unread divider ---
-  const processedMessages = useMemo(() => {
-    if (messages.length === 0) return messages;
-
-    // Get last read timestamp for this chat
-    const lastRead = localStorage.getItem(`lastRead_${chat.id}`);
-    const lastReadTime = lastRead ? new Date(lastRead).getTime() : Infinity;
-
-    // Find first message newer than lastRead that isn't from self
-    let dividerIndex = -1;
-    for (let i = 0; i < messages.length; i++) {
-      const msgTime = new Date(messages[i].timestamp).getTime();
-      if (msgTime > lastReadTime && !messages[i].fromSelf) {
-        dividerIndex = i;
-        break;
-      }
-    }
-
-    setUnreadDividerIdx(dividerIndex);
-
-    if (dividerIndex === -1) return messages;
-
-    const unreadCount = messages.length - dividerIndex;
-    const result = [...messages];
-    result.splice(dividerIndex, 0, {
-      _type: 'unread-divider',
-      _count: unreadCount,
-      id: `divider-${dividerIndex}`,
-      timestamp: messages[dividerIndex]?.timestamp
-    });
-
-    return result;
-  }, [messages, chat.id]);
-
-  // --- NEW: Mark as read when opening chat ---
-  useEffect(() => {
-    if (messages.length === 0) return;
-    const latest = messages[messages.length - 1];
-    if (latest) {
-      localStorage.setItem(`lastRead_${chat.id}`, latest.timestamp);
-    }
-  }, [messages.length, chat.id]);
-
-  // --- NEW: Emit typing via socket ---
   const emitTyping = useCallback(() => {
     if (socketRef.current?.connected) {
       socketRef.current.emit("typing", { chatId: realChatId });
@@ -890,11 +789,8 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
   const handleInputChange = (e) => {
     setNewMsg(e.target.value);
     emitTyping();
-    // Reset typing timeout
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-    typingTimeoutRef.current = setTimeout(() => {
-      // Stop typing signal could be emitted here
-    }, 3000);
+    typingTimeoutRef.current = setTimeout(() => {}, 3000);
   };
 
   const setRowH = useCallback((idx, h) => {
@@ -918,27 +814,19 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     return () => ro.disconnect();
   }, []);
 
-  // --- Jump to unread ---
   const jumpToUnread = () => {
     if (unreadDividerIdx === -1) return;
-    // In processedMessages, the divider is at unreadDividerIdx
     listRef.current?.scrollToItem(unreadDividerIdx, 'start');
-    // Mark as read
     if (messages.length > 0) {
       const latest = messages[messages.length - 1];
       localStorage.setItem(`lastRead_${chat.id}`, latest.timestamp);
     }
   };
 
-  // Track scroll to show/hide jump button
   const handleScroll = ({ scrollOffset, scrollDirection, scrollUpdateWasRequested }) => {
-    // Load more
     if (scrollDirection === "backward" && scrollOffset < 50 && hasMore) loadMore();
-
-    // Show jump button if unread divider exists and we're not near it
     if (unreadDividerIdx !== -1 && !scrollUpdateWasRequested) {
-      // Estimate if divider is below current view
-      const approxDividerOffset = unreadDividerIdx * 80; // rough estimate
+      const approxDividerOffset = unreadDividerIdx * 80;
       setShowJumpBtn(approxDividerOffset > scrollOffset + listHeight);
     }
   };
@@ -983,9 +871,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
         type: msg.type,
         media_url: mediaUrl
       };
-      if (msg.replyTo) {
-        payload.replyTo = { content: typeof msg.replyTo.content === 'string' ? msg.replyTo.content : '', fromSelf: msg.replyTo.fromSelf };
-      }
+      if (msg.replyTo) payload.replyTo = { content: typeof msg.replyTo.content === 'string' ? msg.replyTo.content : '', fromSelf: msg.replyTo.fromSelf };
       if (msg.poll) payload.poll = msg.poll;
       await api.post(`/api/chats/${realChatId}/messages`, payload);
       setMessages(prev => prev.map(m => m.id === msg.id ? {
@@ -1034,10 +920,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
         if (audioIntervalRef.current) clearInterval(audioIntervalRef.current);
         setRecordingAud(false); setAudDur(0);
         if (result?.path) {
-          const temp = {
-            id: Date.now(), fromSelf: true, type: "voice", content: result.path,
-            timestamp: new Date().toISOString(), status: "sent", reactions: {}
-          };
+          const temp = { id: Date.now(), fromSelf: true, type: "voice", content: result.path, timestamp: new Date().toISOString(), status: "sent", reactions: {} };
           setMessages(p => [...p, temp].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)));
           sendToServerRef.current(temp);
         }
@@ -1093,10 +976,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
         setRecordingAud(false); setAudDur(0);
         if (blob.size < 1000) return;
         const url = URL.createObjectURL(blob);
-        const temp = {
-          id: Date.now(), fromSelf: true, type: "voice", content: url,
-          timestamp: new Date().toISOString(), status: "sent", reactions: {}
-        };
+        const temp = { id: Date.now(), fromSelf: true, type: "voice", content: url, timestamp: new Date().toISOString(), status: "sent", reactions: {} };
         setMessages(p => [...p, temp].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)));
         sendToServerRef.current(temp);
       };
@@ -1121,11 +1001,9 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     setMessages(p => [...p, temp].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)));
     setCapturedImg(null);
     setNewMsg("");
-    // Clear draft
     localStorage.removeItem(`draft_${chat.id}`);
     setShowCam(false); setShowGallery(false); setShowGif(false); setShowPoll(false);
     sendToServerRef.current(temp);
-    // Scroll to bottom
     setTimeout(() => {
       if (listRef.current && processedMessages.length > 0) {
         listRef.current.scrollToItem(processedMessages.length - 1, 'end');
@@ -1133,7 +1011,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     }, 100);
   };
 
-  // --- Fetch current user ---
   useEffect(() => {
     (async () => {
       try {
@@ -1154,9 +1031,13 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     const token = localStorage.getItem("token") || localStorage.getItem("mintza_token");
     if (!token) return;
     const socket = io(BACKEND, {
-      auth: { token }, transports: ["websocket"],
-      reconnection: true, reconnectionAttempts: Infinity,
-      reconnectionDelay: 1000, reconnectionDelayMax: 30000, timeout: 20000
+      auth: { token },
+      transports: ["websocket"],
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 30000,
+      timeout: 20000
     });
     socketRef.current = socket;
 
@@ -1166,17 +1047,16 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
       socket.emit("join-room", `user-${currentUser.id}`);
       processQueue();
     });
+    
     socket.on("disconnect", () => setIsConnected(false));
     socket.io.on("reconnect_attempt", () => setIsConnected(false));
     socket.io.on("reconnect", () => { setIsConnected(true); socket.emit("join-chat", realChatId); });
-
-    // Privacy alert
+    
     socket.on("privacy_alert", (alertData) => {
       setEliteAlert(alertData);
       setTimeout(() => setEliteAlert(null), 5000);
     });
 
-    // --- NEW: Typing indicator ---
     socket.on("user-typing", ({ userId }) => {
       if (userId !== currentUser.id) {
         setIsTyping(true);
@@ -1185,14 +1065,12 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
       }
     });
 
-    // New message
     socket.on("new-message", async (raw) => {
       const content = raw.type === "text" ? await encryptionService.decrypt(raw.content, chat.id) : raw.content;
       setMessages(prev => prev.some(m => m.id === raw.id)
         ? prev
         : [...prev, { ...raw, content, fromSelf: raw.sender_id === currentUser.id, reactions: raw.reactions || {}, status: "seen" }]
       );
-      // Auto-scroll to bottom for new messages
       setTimeout(() => {
         if (listRef.current) {
           listRef.current.scrollToItem(processedMessages.length, 'end');
@@ -1208,7 +1086,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     };
   }, [currentUser, realChatId, processQueue, chat.id]);
 
-  // --- Fetch messages ---
   useEffect(() => {
     if (!propChatId || !currentUser) return;
     (async () => {
@@ -1248,7 +1125,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
   const openCtx = (e, msgId) => {
     e.preventDefault();
     const r = e.currentTarget.getBoundingClientRect();
-    // Position menu so it doesn't go off-screen
     let x = r.left;
     let y = r.bottom + 8;
     if (x + 210 > window.innerWidth) x = window.innerWidth - 220;
@@ -1256,7 +1132,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     setCtxMenu({ visible: true, msgId, x, y });
   };
   const closeCtx = () => setCtxMenu({ visible: false, msgId: "", x: 0, y: 0 });
-
+  
   const handleReact = (emoji) => {
     setMessages(prev => prev.map(m => m.id === ctxMenu.msgId
       ? { ...m, reactions: { ...(m.reactions || {}), [emoji]: (m.reactions?.[emoji] || 0) + 1 } }
@@ -1264,10 +1140,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     ));
     closeCtx();
   };
-  const handleDelete = () => {
-    if (window.confirm("Delete this message?")) setMessages(prev => prev.filter(m => m.id !== ctxMenu.msgId));
-    closeCtx();
-  };
+  const handleDelete = () => { if (window.confirm("Delete this message?")) setMessages(prev => prev.filter(m => m.id !== ctxMenu.msgId)); closeCtx(); };
   const handleEdit = () => {
     const msg = messages.find(m => m.id === ctxMenu.msgId);
     if (msg) {
@@ -1281,12 +1154,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
   const handleReply = () => { const msg = messages.find(m => m.id === ctxMenu.msgId); if (msg) setReplyingTo(msg); closeCtx(); };
   const handleScreenshot = () => { closeCtx(); };
 
-  // --- NEW: Swipe-to-reply callback ---
-  const handleReplySwipe = (msg) => {
-    setReplyingTo(msg);
-  };
-
-  // Camera
   const startCam = async () => {
     if (!navigator.mediaDevices?.getUserMedia) return;
     try {
@@ -1321,6 +1188,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
       }
     }, 300);
   };
+
   const camPressEnd = (timer) => {
     clearTimeout(timer);
     if (recordingVid) mediaRecorderRef.current?.stop();
@@ -1353,7 +1221,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     }
   };
 
-  // Data for react-window
   const listData = useMemo(() => ({
     messages: processedMessages,
     chatName: chat.name,
@@ -1361,12 +1228,11 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     currentUser,
     openCtx,
     handleVote,
-    onReplySwipe: handleReplySwipe,
+    onReplySwipe: (msg) => setReplyingTo(msg),
     searchQuery: searchMode ? searchQuery : '',
     searchMatches
-  }), [processedMessages, chat.name, setRowH, currentUser, openCtx, handleVote, handleReplySwipe, searchQuery, searchMode, searchMatches]);
+  }), [processedMessages, chat.name, setRowH, currentUser, openCtx, handleVote, searchQuery, searchMode, searchMatches]);
 
-  // --- Scroll to bottom on first load ---
   useEffect(() => {
     if (!isLoading && processedMessages.length > 0 && listRef.current) {
       setTimeout(() => {
@@ -1383,7 +1249,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
 
   return (
     <div className="flex flex-col h-[100dvh] w-full bg-black text-white font-sans relative overflow-hidden">
-      {/* Inline keyframes */}
       <style>{`
         @keyframes slide-down { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
         @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
@@ -1395,14 +1260,12 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
         .animate-slide-up { animation: slide-up 0.25s ease-out; }
       `}</style>
 
-      {/* Network status */}
       {!isConnected && (
         <div className="bg-red-600 text-white text-xs p-2 text-center flex items-center justify-center gap-2 animate-pulse z-50">
           <WifiOff size={14} /> Waiting for network...
         </div>
       )}
 
-      {/* Encryption badge */}
       <div className="bg-[#09090b] border-b border-white/5 px-4 py-1.5 flex items-center justify-between text-[10px] text-green-400 uppercase tracking-wider z-30">
         <span className="flex items-center gap-1.5"><Lock size={10} /> End-to-End Encrypted</span>
         <button onClick={() => setSearchMode(!searchMode)} className="text-white/40 hover:text-white/70 transition flex items-center gap-1 normal-case tracking-normal">
@@ -1410,9 +1273,9 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
         </button>
       </div>
 
-      {/* Banners */}
       <EliteAlertBanner alert={eliteAlert} onDismiss={() => setEliteAlert(null)} />
       <SuspensionBanner restrictions={restrictions} onDismiss={() => setRestrictions(p => ({ ...p, suspendedUntil: null }))} />
+      
       {isMinor && (
         <div className="absolute top-20 left-4 right-4 z-30 bg-blue-600/90 backdrop-blur-md text-white p-3 rounded-2xl shadow-xl flex items-center gap-3 animate-slide-down">
           <Info size={18} className="shrink-0" />
@@ -1420,20 +1283,16 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
         </div>
       )}
 
-      {/* In-chat search bar */}
       {searchMode && (
         <InChatSearch
-          query={searchQuery}
-          onChange={setSearchQuery}
-          resultCount={searchMatches.length}
-          resultIndex={searchResultIdx}
-          onPrev={handleSearchPrev}
-          onNext={handleSearchNext}
+          query={searchQuery} onChange={setSearchQuery}
+          resultCount={searchMatches.length} resultIndex={searchResultIdx}
+          onPrev={() => setSearchResultIdx(prev => (prev - 1 + searchMatches.length) % searchMatches.length)}
+          onNext={() => setSearchResultIdx(prev => (prev + 1) % searchMatches.length)}
           onClose={() => { setSearchMode(false); setSearchQuery(""); setSearchResultIdx(0); }}
         />
       )}
 
-      {/* Header */}
       <header className="h-16 shrink-0 bg-[#09090b]/80 backdrop-blur-lg border-b border-white/5 flex items-center justify-between px-4 z-30">
         <div className="flex items-center gap-3 flex-1 min-w-0">
           {onBack && (
@@ -1446,27 +1305,18 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
             <div className="flex flex-col min-w-0">
               <h2 className="text-base font-bold leading-tight truncate">{chat.name}</h2>
               <p className="text-[11px] text-white/50 truncate">
-                {isTyping ? (
-                  <span className="text-blue-400">typing...</span>
-                ) : chat.type === "group" ? "Group Chat" : "Active now"}
+                {isTyping ? <span className="text-blue-400">typing...</span> : chat.type === "group" ? "Group Chat" : "Active now"}
               </p>
             </div>
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          <button onClick={() => handleStartCall("audio")} disabled={isMinor} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition disabled:opacity-30">
-            <Phone size={20} />
-          </button>
-          <button onClick={() => handleStartCall("video")} disabled={isMinor} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition disabled:opacity-30">
-            <Video size={20} />
-          </button>
-          <button onClick={() => setShowSettings(true)} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition">
-            <Info size={20} />
-          </button>
+          <button onClick={() => handleStartCall("audio")} disabled={isMinor} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition disabled:opacity-30"><Phone size={20} /></button>
+          <button onClick={() => handleStartCall("video")} disabled={isMinor} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition disabled:opacity-30"><Video size={20} /></button>
+          <button onClick={() => setShowSettings(true)} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition"><Info size={20} /></button>
         </div>
       </header>
 
-      {/* Message list */}
       <div className="flex-1 relative" ref={containerRef} onClick={closeCtx}>
         <List
           ref={listRef}
@@ -1483,7 +1333,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
           {MessageRow}
         </List>
 
-        {/* Jump to unread FAB */}
         {showJumpBtn && unreadDividerIdx !== -1 && (
           <button
             onClick={jumpToUnread}
@@ -1494,28 +1343,19 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
         )}
       </div>
 
-      {/* Typing indicator (below message list, above input) */}
       {isTyping && <TypingIndicator name={chat.name} />}
 
-      {/* Reply preview bar */}
       {replyingTo && (
         <div className="shrink-0 bg-[#09090b] border-t border-white/5 px-4 py-2.5 flex items-center gap-3 animate-fade-in">
           <div className="w-1 h-10 bg-blue-500 rounded-full shrink-0" />
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-bold text-blue-400">
-              {replyingTo.fromSelf ? "You" : chat.name}
-            </p>
-            <p className="text-xs text-white/50 truncate">
-              {typeof replyingTo.content === "string" ? replyingTo.content : "Media"}
-            </p>
+            <p className="text-xs font-bold text-blue-400">{replyingTo.fromSelf ? "You" : chat.name}</p>
+            <p className="text-xs text-white/50 truncate">{typeof replyingTo.content === "string" ? replyingTo.content : "Media"}</p>
           </div>
-          <button onClick={() => setReplyingTo(null)} className="p-1.5 rounded-full hover:bg-white/10 text-white/40 hover:text-white transition shrink-0">
-            <X size={16} />
-          </button>
+          <button onClick={() => setReplyingTo(null)} className="p-1.5 rounded-full hover:bg-white/10 text-white/40 hover:text-white transition shrink-0"><X size={16} /></button>
         </div>
       )}
 
-      {/* Recording audio bar */}
       {recordingAud && (
         <div className="shrink-0 bg-[#09090b] border-t border-white/5 px-4 py-3 flex items-center gap-3 animate-fade-in">
           <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse" />
@@ -1523,16 +1363,11 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
           <div className="flex-1 h-1 bg-white/10 rounded-full overflow-hidden">
             <div className="h-full bg-red-500 rounded-full transition-all" style={{ width: `${Math.min((audDur / MAX_RECORDING_MS) * 100, 100)}%` }} />
           </div>
-          <button onClick={() => stopAudioRec()} className="p-2 rounded-full bg-green-500/20 text-green-400 hover:bg-green-500/30 transition">
-            <Send size={18} />
-          </button>
-          <button onClick={cancelAudioRec} className="p-2 rounded-full bg-red-500/20 text-red-400 hover:bg-red-500/30 transition">
-            <X size={18} />
-          </button>
+          <button onClick={() => stopAudioRec()} className="p-2 rounded-full bg-green-500/20 text-green-400 hover:bg-green-500/30 transition"><Send size={18} /></button>
+          <button onClick={cancelAudioRec} className="p-2 rounded-full bg-red-500/20 text-red-400 hover:bg-red-500/30 transition"><X size={18} /></button>
         </div>
       )}
 
-      {/* Captured image preview */}
       {capturedImg && (
         <div className="shrink-0 bg-[#09090b] border-t border-white/5 px-4 py-3 flex items-center gap-3 animate-fade-in">
           <img src={capturedImg} className="w-12 h-12 rounded-xl object-cover" alt="" />
@@ -1542,22 +1377,18 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
         </div>
       )}
 
-      {/* Input bar (hidden when recording audio or showing captured image) */}
       {!recordingAud && !capturedImg && (
         <div className="shrink-0 bg-[#09090b] border-t border-white/5 px-3 py-2.5 flex items-end gap-2 z-10">
           <button onClick={() => { setShowEmoji(!showEmoji); setShowGif(false); setShowGallery(false); }}
-            className={`p-2.5 rounded-full transition shrink-0 ${showEmoji ? 'bg-white/10 text-white' : 'text-white/40 hover:text-white hover:bg-white/5'}`}
-          >
+            className={`p-2.5 rounded-full transition shrink-0 ${showEmoji ? 'bg-white/10 text-white' : 'text-white/40 hover:text-white hover:bg-white/5'}`}>
             <Smile size={22} />
           </button>
           <button onClick={() => { setShowGallery(!showGallery); setShowEmoji(false); setShowGif(false); }}
-            className={`p-2.5 rounded-full transition shrink-0 ${showGallery ? 'bg-white/10 text-white' : 'text-white/40 hover:text-white hover:bg-white/5'}`}
-          >
+            className={`p-2.5 rounded-full transition shrink-0 ${showGallery ? 'bg-white/10 text-white' : 'text-white/40 hover:text-white hover:bg-white/5'}`}>
             <ImageIcon size={22} />
           </button>
           <button onClick={() => { setShowGif(!showGif); setShowEmoji(false); setShowGallery(false); }}
-            className={`p-2.5 rounded-full transition shrink-0 ${showGif ? 'bg-white/10 text-white' : 'text-white/40 hover:text-white hover:bg-white/5'}`}
-          >
+            className={`p-2.5 rounded-full transition shrink-0 ${showGif ? 'bg-white/10 text-white' : 'text-white/40 hover:text-white hover:bg-white/5'}`}>
             <Film size={22} />
           </button>
           <div className="flex-1 min-w-0">
@@ -1594,7 +1425,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
                 onTouchEnd={(e) => { e.preventDefault(); camPressEnd(longPressRef.current); }}
                 className="p-2.5 rounded-full text-white/40 hover:text-white hover:bg-white/5 transition shrink-0"
               >
-                <Camera size={22} />
+                <ScreenshotIcon size={22} />
               </button>
               <button
                 onMouseDown={startAudioRec}
@@ -1611,29 +1442,22 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
         </div>
       )}
 
-      {/* Overlays */}
       {showEmoji && <SimpleEmojiPicker onSelect={(e) => setNewMsg(p => p + e)} onClose={() => setShowEmoji(false)} />}
       {showGif && <GifPicker onSelect={handleGifSelect} onClose={() => setShowGif(false)} />}
       {showGallery && <MediaPreview onSelect={(url) => sendMessage("image", url)} onClose={() => setShowGallery(false)} />}
       {showPoll && (
         <div className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowPoll(false)}>
-          <div onClick={(e) => e.stopPropagation()}>
-            <PollCreator onSend={handleCreatePoll} onClose={() => setShowPoll(false)} />
-          </div>
+          <div onClick={(e) => e.stopPropagation()}><PollCreator onSend={handleCreatePoll} onClose={() => setShowPoll(false)} /></div>
         </div>
       )}
       {showForward && (
         <ForwardModal
           contacts={contacts}
           onClose={() => { setShowForward(false); setMsgToForward(null); }}
-          onForward={(chatIds) => {
-            // Forward logic here
-            console.log("Forwarding to:", chatIds, msgToForward);
-          }}
+          onForward={(chatIds) => { console.log("Forwarding to:", chatIds, msgToForward); }}
         />
       )}
 
-      {/* Camera modal */}
       {showCam && (
         <div className="fixed inset-0 z-[80] bg-black flex flex-col">
           <div className="flex items-center justify-between p-4 z-10">
@@ -1651,13 +1475,12 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
           </div>
           <div className="p-6 flex items-center justify-center">
             <div className="w-20 h-20 rounded-full border-4 border-white flex items-center justify-center">
-              <div className={`w-16 h-16 rounded-full ${recordingVid ? 'bg-red-500' : 'bg-white'} transition-colors`} />
+              <div className={`w-16 h-16 rounded-full ${recordingVid ? 'bg-red-500' : 'bg-white/20'} transition-colors`} />
             </div>
           </div>
         </div>
       )}
 
-      {/* Message action menu */}
       {ctxMenu.visible && (
         <>
           <div className="fixed inset-0 z-[99] bg-black/40" onClick={closeCtx} />
@@ -1677,10 +1500,8 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
         </>
       )}
 
-      {/* Settings modal */}
       {showSettings && <ChatSettingsModal chat={chat} onClose={() => setShowSettings(false)} />}
 
-      {/* Call modal */}
       {activeCall && (
         <CallModal
           {...activeCall}
