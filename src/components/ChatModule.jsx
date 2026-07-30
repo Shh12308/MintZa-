@@ -721,10 +721,15 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     }
   }, [newMsg, chat.id, draftLoaded]);
 
-  const processedMessages = useMemo(() => {
-    if (messages.length === 0) return messages;
+    // --- NEW: Build processed messages with unread divider ---
+  const { processedMessages, unreadDividerIdx: calculatedDividerIdx } = useMemo(() => {
+    if (messages.length === 0) return { processedMessages: messages, unreadDividerIdx: -1 };
+
+    // Get last read timestamp for this chat
     const lastRead = localStorage.getItem(`lastRead_${chat.id}`);
     const lastReadTime = lastRead ? new Date(lastRead).getTime() : Infinity;
+
+    // Find first message newer than lastRead that isn't from self
     let dividerIndex = -1;
     for (let i = 0; i < messages.length; i++) {
       const msgTime = new Date(messages[i].timestamp).getTime();
@@ -733,8 +738,9 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
         break;
       }
     }
-    setUnreadDividerIdx(dividerIndex);
-    if (dividerIndex === -1) return messages;
+
+    if (dividerIndex === -1) return { processedMessages: messages, unreadDividerIdx: -1 };
+
     const unreadCount = messages.length - dividerIndex;
     const result = [...messages];
     result.splice(dividerIndex, 0, {
@@ -743,16 +749,14 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
       id: `divider-${dividerIndex}`,
       timestamp: messages[dividerIndex]?.timestamp
     });
-    return result;
+
+    return { processedMessages: result, unreadDividerIdx: dividerIndex };
   }, [messages, chat.id]);
 
+  // Sync the calculated divider index to state safely OUTSIDE of render
   useEffect(() => {
-    if (messages.length === 0) return;
-    const latest = messages[messages.length - 1];
-    if (latest) {
-      localStorage.setItem(`lastRead_${chat.id}`, latest.timestamp);
-    }
-  }, [messages.length, chat.id]);
+    setUnreadDividerIdx(calculatedDividerIdx);
+  }, [calculatedDividerIdx]);
 
   const searchMatches = useMemo(() => {
     if (!searchQuery.trim() || !searchMode) return [];
