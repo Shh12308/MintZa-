@@ -8,7 +8,7 @@ import {
   Search, CornerUpLeft, Share, Pin, Edit2, Reply,
   ChevronLeft, CheckCircle2, Camera as ScreenshotIcon, AlertTriangle,
   Play, Pause, Loader, Lock, WifiOff, ArrowDown, XCircle,
-  ChevronUp, ChevronDown
+  ChevronUp, ChevronDown, StopCircle
 } from "lucide-react";
 import { VariableSizeList as List } from "react-window";
 import DOMPurify from "dompurify";
@@ -150,7 +150,7 @@ async function nativeFileToBlob(filePath, mimeType) {
 const EliteAlertBanner = ({ alert, onDismiss }) => {
   if (!alert) return null;
   return (
-    <div className="absolute top-20 left-4 right-4 z-40 bg-gradient-to-r from-red-500 to-pink-600 text-white p-4 rounded-2xl shadow-2xl animate-slide-down flex items-center justify-between">
+    <div className="absolute top-4 left-4 right-4 z-40 bg-gradient-to-r from-red-500 to-pink-600 text-white p-4 rounded-2xl shadow-2xl animate-fade-in flex items-center justify-between">
       <div className="flex items-center gap-3">
         <div className="bg-white/20 p-2 rounded-full"><ScreenshotIcon size={18} /></div>
         <div>
@@ -168,7 +168,7 @@ const SuspensionBanner = ({ restrictions, onDismiss }) => {
   const isPerm = restrictions.isBanned || restrictions.suspendedUntil === "Permanent";
   const dur = isPerm ? "Permanent" : restrictions.warningCount >= 5 ? "10 Weeks" : "2 Weeks";
   return (
-    <div className="absolute bottom-24 left-4 right-4 z-40 bg-[#18181b] border border-red-500/50 p-4 rounded-2xl shadow-2xl animate-fade-in">
+    <div className="absolute bottom-16 left-4 right-4 z-40 bg-[#18181b] border border-red-500/50 p-4 rounded-2xl shadow-2xl animate-fade-in">
       <div className="flex items-start gap-3">
         <div className="bg-red-500/20 p-2 rounded-full text-red-500 shrink-0 mt-0.5"><Ban size={18} /></div>
         <div className="flex-1">
@@ -417,7 +417,7 @@ const ForwardModal = ({ onClose, contacts, onForward }) => {
 };
 
 const TypingIndicator = ({ name }) => (
-  <div className="flex items-center gap-2.5 px-5 py-2.5 select-none">
+  <div className="flex items-center gap-2.5 px-5 py-2.5 select-none shrink-0">
     <div className="flex items-center gap-[3px] bg-[#27272a] px-3.5 py-2.5 rounded-2xl border border-white/5">
       <span className="w-[6px] h-[6px] bg-white/50 rounded-full animate-bounce" style={{ animationDelay: '0ms', animationDuration: '0.6s' }} />
       <span className="w-[6px] h-[6px] bg-white/50 rounded-full animate-bounce" style={{ animationDelay: '150ms', animationDuration: '0.6s' }} />
@@ -480,11 +480,12 @@ const ChatSettingsModal = ({ chat, onClose }) => (
 );
 
 const InChatSearch = ({ query, onChange, resultCount, resultIndex, onPrev, onNext, onClose }) => (
-  <div className="flex items-center gap-2 px-3 py-2 bg-[#09090b] border-b border-white/5 animate-fade-in">
+  <div className="flex items-center gap-2 px-3 py-2 bg-[#09090b] border-b border-white/5 animate-fade-in shrink-0">
     <div className="relative flex-1">
       <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" size={14} />
       <input type="text" value={query} onChange={(e) => onChange(e.target.value)} placeholder="Search in conversation..." autoFocus
-        className="w-full bg-[#1e1e1e] text-sm text-white pl-9 pr-3 py-2 rounded-xl border border-white/10 focus:border-blue-500/50 focus:outline-none placeholder-white/30" />
+        className="w-full bg-[#1e1e1e] text-sm text-white pl-9 pr-3 py-2 rounded-xl border border-white/10 focus:border-blue-500/50 focus:outline-none placeholder-white/30"
+      />
     </div>
     {query.trim() && (
       <div className="flex items-center gap-1 shrink-0">
@@ -661,6 +662,9 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
   const sendToServerRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const inputRef = useRef(null);
+  const unreadDividerIdxRef = useRef(-1);
+  const messagesEndRef = useRef(null);
+  const prevMessageCountRef = useRef(0);
 
   const [ctxMenu, setCtxMenu] = useState({ visible: false, msgId: "", x: 0, y: 0 });
   const [replyingTo, setReplyingTo] = useState(null);
@@ -671,7 +675,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
   const [isLoading, setIsLoading] = useState(true);
   const [eliteAlert, setEliteAlert] = useState(null);
   const [isConnected, setIsConnected] = useState(true);
-  const [listHeight, setListHeight] = useState(window.innerHeight - 180);
+  const [listHeight, setListHeight] = useState(400);
   const [hasMore, setHasMore] = useState(true);
   const [newMsg, setNewMsg] = useState("");
   const [showEmoji, setShowEmoji] = useState(false);
@@ -706,6 +710,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     participants: []
   }), [realChatId, propChatName, propChatAvatar, propChatType]);
 
+  // --- Draft persistence ---
   useEffect(() => {
     const saved = localStorage.getItem(`draft_${chat.id}`);
     if (saved) setNewMsg(saved);
@@ -721,15 +726,13 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     }
   }, [newMsg, chat.id, draftLoaded]);
 
-    // --- NEW: Build processed messages with unread divider ---
+  // --- Processed messages with unread divider ---
   const { processedMessages, unreadDividerIdx: calculatedDividerIdx } = useMemo(() => {
     if (messages.length === 0) return { processedMessages: messages, unreadDividerIdx: -1 };
 
-    // Get last read timestamp for this chat
     const lastRead = localStorage.getItem(`lastRead_${chat.id}`);
     const lastReadTime = lastRead ? new Date(lastRead).getTime() : Infinity;
 
-    // Find first message newer than lastRead that isn't from self
     let dividerIndex = -1;
     for (let i = 0; i < messages.length; i++) {
       const msgTime = new Date(messages[i].timestamp).getTime();
@@ -753,11 +756,12 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     return { processedMessages: result, unreadDividerIdx: dividerIndex };
   }, [messages, chat.id]);
 
-  // Sync the calculated divider index to state safely OUTSIDE of render
   useEffect(() => {
     setUnreadDividerIdx(calculatedDividerIdx);
+    unreadDividerIdxRef.current = calculatedDividerIdx;
   }, [calculatedDividerIdx]);
 
+  // --- Search matches ---
   const searchMatches = useMemo(() => {
     if (!searchQuery.trim() || !searchMode) return [];
     const q = searchQuery.toLowerCase();
@@ -774,7 +778,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
   useEffect(() => {
     if (searchMatches.length === 0) setSearchResultIdx(0);
     else if (searchResultIdx >= searchMatches.length) setSearchResultIdx(searchMatches.length - 1);
-  }, [searchMatches.length, searchResultIdx]);
+  }, [searchMatches.length]);
 
   useEffect(() => {
     if (searchMatches.length === 0) return;
@@ -784,6 +788,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     }
   }, [searchResultIdx, searchMatches]);
 
+  // --- Typing emission ---
   const emitTyping = useCallback(() => {
     if (socketRef.current?.connected) {
       socketRef.current.emit("typing", { chatId: realChatId });
@@ -797,6 +802,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     typingTimeoutRef.current = setTimeout(() => {}, 3000);
   };
 
+  // --- Virtual list row sizing ---
   const setRowH = useCallback((idx, h) => {
     if (rowHeights.current[idx] !== h) {
       rowHeights.current = { ...rowHeights.current, [idx]: h };
@@ -808,38 +814,84 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     const msg = processedMessages[idx];
     if (!msg) return 80;
     if (msg._type === 'unread-divider') return 48;
-    return rowHeights.current[idx] || 80;
+    const cached = rowHeights.current[idx];
+    if (cached) return cached;
+    if (msg.type === 'image' || msg.type === 'gif') return 260;
+    if (msg.type === 'video') return 300;
+    if (msg.type === 'voice' || msg.type === 'audio') return 72;
+    if (msg.type === 'poll') return 200;
+    if (msg.type === 'text' && typeof msg.content === 'string') {
+      const charsPerLine = 28;
+      const lines = Math.max(2, Math.ceil(msg.content.length / charsPerLine));
+      return lines * 22 + 28;
+    }
+    return 80;
   }, [processedMessages]);
 
+  // --- Measure list container height ---
   useEffect(() => {
     if (!containerRef.current) return;
-    const ro = new ResizeObserver(entries => setListHeight(entries[0].contentRect.height));
+    const ro = new ResizeObserver((entries) => {
+      const rect = entries[0].contentRect;
+      if (rect.height > 0) setListHeight(Math.floor(rect.height));
+    });
     ro.observe(containerRef.current);
-    return () => ro.disconnect();
+    const raf = requestAnimationFrame(() => {
+      if (containerRef.current) {
+        setListHeight(Math.floor(containerRef.current.getBoundingClientRect().height));
+      }
+    });
+    return () => { ro.disconnect(); cancelAnimationFrame(raf); };
   }, []);
 
-  const jumpToUnread = () => {
-    if (unreadDividerIdx === -1) return;
-    listRef.current?.scrollToItem(unreadDividerIdx, 'start');
+  // Re-measure when search bar or typing indicator toggles
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      if (containerRef.current) {
+        setListHeight(Math.floor(containerRef.current.getBoundingClientRect().height));
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [searchMode, isTyping]);
+
+  // --- Jump to unread ---
+  const jumpToUnread = useCallback(() => {
+    const dividerIdx = unreadDividerIdxRef.current;
+    if (dividerIdx === -1 || !listRef.current) return;
+    listRef.current.scrollToItem(dividerIdx, 'start');
     if (messages.length > 0) {
       const latest = messages[messages.length - 1];
       localStorage.setItem(`lastRead_${chat.id}`, latest.timestamp);
+      unreadDividerIdxRef.current = -1;
+      setUnreadDividerIdx(-1);
+      setShowJumpBtn(false);
     }
-  };
+  }, [messages, chat.id]);
 
-  const handleScroll = ({ scrollOffset, scrollDirection, scrollUpdateWasRequested }) => {
+  // --- Scroll handler ---
+  const handleScroll = useCallback(({ scrollOffset, scrollDirection, scrollUpdateWasRequested }) => {
     if (scrollDirection === "backward" && scrollOffset < 50 && hasMore) loadMore();
-    if (unreadDividerIdx !== -1 && !scrollUpdateWasRequested) {
-      const approxDividerOffset = unreadDividerIdx * 80;
-      setShowJumpBtn(approxDividerOffset > scrollOffset + listHeight);
-    }
-  };
 
+    const dividerIdx = unreadDividerIdxRef.current;
+    if (dividerIdx !== -1 && !scrollUpdateWasRequested && listRef.current) {
+      let dividerPixelOffset = 0;
+      const count = Math.min(dividerIdx, processedMessages.length);
+      for (let i = 0; i < count; i++) {
+        dividerPixelOffset += getRowSize(i);
+      }
+      setShowJumpBtn(dividerPixelOffset > scrollOffset + listHeight);
+    } else if (dividerIdx === -1) {
+      setShowJumpBtn(false);
+    }
+  }, [hasMore, processedMessages.length, getRowSize, listHeight]);
+
+  // --- Queue management ---
   const getQueue = () => {
     try { return JSON.parse(localStorage.getItem(`queue_${chat.id}`) || "[]"); }
     catch { return []; }
   };
 
+  // --- Send to server ---
   const sendToServer = async (msg, isRetry = false) => {
     let mediaUrl = msg.media_url;
     let finalContent = typeof msg.content === "string" ? msg.content : "";
@@ -899,6 +951,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     }
   }, [chat.id]);
 
+  // --- Load more (pagination placeholder) ---
   const loadMore = async () => {
     if (!hasMore) return;
     const list = listRef.current;
@@ -916,6 +969,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     });
   };
 
+  // --- Audio recording ---
   const stopAudioRec = async () => {
     if (isCapacitorNative()) {
       try {
@@ -995,7 +1049,8 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     } catch { alert("Could not access microphone."); }
   };
 
-  const sendMessage = (type, content, extra) => {
+  // --- Send message ---
+  const sendMessage = useCallback((type, content, extra) => {
     if (isMinor && type !== "text") { alert("Media sharing is disabled."); return; }
     const temp = {
       id: Date.now(), fromSelf: true, type, content,
@@ -1008,13 +1063,23 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     localStorage.removeItem(`draft_${chat.id}`);
     setShowCam(false); setShowGallery(false); setShowGif(false); setShowPoll(false);
     sendToServerRef.current(temp);
-    setTimeout(() => {
-      if (listRef.current && processedMessages.length > 0) {
-        listRef.current.scrollToItem(processedMessages.length - 1, 'end');
-      }
-    }, 100);
-  };
+  }, [isMinor, replyingTo, chat.id]);
 
+  // Scroll to bottom after sending
+  useEffect(() => {
+    if (processedMessages.length > prevMessageCountRef.current && processedMessages.length > 0) {
+      const lastIdx = processedMessages.length - 1;
+      const lastMsg = processedMessages[lastIdx];
+      if (lastMsg && lastMsg.fromSelf && !lastMsg._type) {
+        setTimeout(() => {
+          listRef.current?.scrollToItem(lastIdx, 'end');
+        }, 100);
+      }
+    }
+    prevMessageCountRef.current = processedMessages.length;
+  }, [processedMessages.length]);
+
+  // --- Fetch current user ---
   useEffect(() => {
     (async () => {
       try {
@@ -1051,11 +1116,11 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
       socket.emit("join-room", `user-${currentUser.id}`);
       processQueue();
     });
-    
+
     socket.on("disconnect", () => setIsConnected(false));
     socket.io.on("reconnect_attempt", () => setIsConnected(false));
     socket.io.on("reconnect", () => { setIsConnected(true); socket.emit("join-chat", realChatId); });
-    
+
     socket.on("privacy_alert", (alertData) => {
       setEliteAlert(alertData);
       setTimeout(() => setEliteAlert(null), 5000);
@@ -1075,11 +1140,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
         ? prev
         : [...prev, { ...raw, content, fromSelf: raw.sender_id === currentUser.id, reactions: raw.reactions || {}, status: "seen" }]
       );
-      setTimeout(() => {
-        if (listRef.current) {
-          listRef.current.scrollToItem(processedMessages.length, 'end');
-        }
-      }, 50);
     });
 
     return () => {
@@ -1090,6 +1150,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     };
   }, [currentUser, realChatId, processQueue, chat.id]);
 
+  // --- Load initial messages ---
   useEffect(() => {
     if (!propChatId || !currentUser) return;
     (async () => {
@@ -1100,418 +1161,455 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
           ...m, fromSelf: m.sender_id === currentUser.id, reactions: m.reactions || {}, status: "seen"
         })).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
         const resolved = await Promise.all(formatted.map(async m =>
-          m.type === "text"
-            ? { ...m, content: await encryptionService.decrypt(data.messages.find(d => d.id === m.id)?.content || "", chat.id) }
-            : m
+          m.type === "text" ? { ...m, content: await encryptionService.decrypt(m.content, chat.id) } : m
         ));
         setMessages(resolved);
-      } catch (e) { console.error("Failed to fetch messages", e); }
-      try {
-        const r = await api.get(`/api/chats/${realChatId}/restrictions`);
-        if (r.suspendedUntil) setRestrictions(p => ({ ...p, suspendedUntil: r.suspendedUntil, warningCount: r.warningCount || 0 }));
-      } catch { /* noop */ }
-      setIsLoading(false);
+        prevMessageCountRef.current = resolved.length;
+      } catch (e) { console.error("Failed to load messages", e); }
+      finally { setIsLoading(false); }
     })();
-  }, [propChatId, currentUser, chat.id, realChatId]);
+  }, [propChatId, currentUser, chat.id]);
 
-  const fmtDur = (ms) => {
-    const s = Math.floor(ms / 1000);
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-  };
-
-  const handleGifSelect = (gif) => sendMessage("gif", gif?.media?.[0]?.tinygif?.url || gif?.url);
-  const handleCreatePoll = (pollData) => sendMessage("poll", "New Poll", { poll: pollData });
-  const handleStartCall = (type) => {
-    if (isMinor) { alert("Calls restricted."); return; }
-    setActiveCall({ type, channelName: realChatId, callingUser: chat.name, callingAvatar: chat.avatar });
-  };
-
-  const openCtx = (e, msgId) => {
-    e.preventDefault();
-    const r = e.currentTarget.getBoundingClientRect();
-    let x = r.left;
-    let y = r.bottom + 8;
-    if (x + 210 > window.innerWidth) x = window.innerWidth - 220;
-    if (y + 300 > window.innerHeight) y = r.top - 8;
-    setCtxMenu({ visible: true, msgId, x, y });
-  };
-  const closeCtx = () => setCtxMenu({ visible: false, msgId: "", x: 0, y: 0 });
-  
-  const handleReact = (emoji) => {
-    setMessages(prev => prev.map(m => m.id === ctxMenu.msgId
-      ? { ...m, reactions: { ...(m.reactions || {}), [emoji]: (m.reactions?.[emoji] || 0) + 1 } }
-      : m
-    ));
-    closeCtx();
-  };
-  const handleDelete = () => { if (window.confirm("Delete this message?")) setMessages(prev => prev.filter(m => m.id !== ctxMenu.msgId)); closeCtx(); };
-  const handleEdit = () => {
-    const msg = messages.find(m => m.id === ctxMenu.msgId);
-    if (msg) {
-      const c = prompt("Edit:", typeof msg.content === "string" ? msg.content : "");
-      if (c !== null) setMessages(prev => prev.map(m => m.id === ctxMenu.msgId ? { ...m, content: c, edited: true } : m));
-    }
-    closeCtx();
-  };
-  const handleForward = () => { setMsgToForward(messages.find(m => m.id === ctxMenu.msgId)); setShowForward(true); closeCtx(); };
-  const handlePin = () => { setMessages(prev => prev.map(m => m.id === ctxMenu.msgId ? { ...m, isPinned: !m.isPinned } : m)); closeCtx(); };
-  const handleReply = () => { const msg = messages.find(m => m.id === ctxMenu.msgId); if (msg) setReplyingTo(msg); closeCtx(); };
-  const handleScreenshot = () => { closeCtx(); };
-
-  const startCam = async () => {
-    if (!navigator.mediaDevices?.getUserMedia) return;
-    try {
-      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: true });
-      streamRef.current = s;
-      if (videoRef.current) videoRef.current.srcObject = s;
-    } catch (e) { console.error("Camera error", e); }
-  };
-  const stopCam = () => { if (streamRef.current) { streamRef.current.getTracks().forEach(t => t.stop()); streamRef.current = null; } };
-  const takePhoto = () => {
-    if (!videoRef.current) return;
-    const c = document.createElement("canvas");
-    c.width = videoRef.current.videoWidth; c.height = videoRef.current.videoHeight;
-    c.getContext("2d").drawImage(videoRef.current, 0, 0);
-    setCapturedImg(c.toDataURL("image/jpeg"));
-    stopCam();
-  };
-
-  const camPressStart = () => {
-    startCam();
-    return setTimeout(() => {
-      setRecordingVid(true); setRecDur(0);
-      if (streamRef.current) {
-        mediaRecorderRef.current = new MediaRecorder(streamRef.current);
-        const chunks = [];
-        mediaRecorderRef.current.ondataavailable = (e) => chunks.push(e.data);
-        mediaRecorderRef.current.onstop = () => {
-          sendMessage("video", URL.createObjectURL(new Blob(chunks, { type: "video/mp4" })));
-          setRecordingVid(false); stopCam(); setShowCam(false);
-        };
-        mediaRecorderRef.current.start();
-      }
-    }, 300);
-  };
-
-  const camPressEnd = (timer) => {
-    clearTimeout(timer);
-    if (recordingVid) mediaRecorderRef.current?.stop();
-    else takePhoto();
-  };
-
-  const handleVote = (msgId, optIdx) => {
-    if (!currentUser) return;
-    setMessages(prev => prev.map(m => {
-      if (m.id === msgId && m.poll) {
-        const np = { ...m.poll };
-        if (!np.voters[currentUser.id]) np.totalVotes++;
-        np.voters[currentUser.id] = optIdx;
-        return { ...m, poll: np };
-      }
-      return m;
-    }));
-  };
-
-  const handleSendText = () => {
-    const text = newMsg.trim();
-    if (!text) return;
-    sendMessage("text", text);
-  };
-
-  const handleKeyDown = (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSendText();
-    }
-  };
-
-  const listData = useMemo(() => ({
-    messages: processedMessages,
-    chatName: chat.name,
-    setRowH,
-    currentUser,
-    openCtx,
-    handleVote,
-    onReplySwipe: (msg) => setReplyingTo(msg),
-    searchQuery: searchMode ? searchQuery : '',
-    searchMatches
-  }), [processedMessages, chat.name, setRowH, currentUser, openCtx, handleVote, searchQuery, searchMode, searchMatches]);
-
+  // --- Initial scroll to bottom ---
   useEffect(() => {
-    if (!isLoading && processedMessages.length > 0 && listRef.current) {
+    if (!isLoading && processedMessages.length > 0) {
       setTimeout(() => {
         listRef.current?.scrollToItem(processedMessages.length - 1, 'end');
-      }, 200);
+      }, 150);
     }
-  }, [isLoading, processedMessages.length]);
+  }, [isLoading]);
 
-  if (isLoading) return (
-    <div className="h-[100dvh] bg-black text-white flex items-center justify-center">
-      <Loader size={32} className="animate-spin text-white/40" />
-    </div>
-  );
+  // --- Camera setup/teardown ---
+  useEffect(() => {
+    if (showCam) {
+      (async () => {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+          streamRef.current = stream;
+          if (videoRef.current) videoRef.current.srcObject = stream;
+        } catch (e) { console.error("Camera error", e); setShowCam(false); }
+      })();
+    } else {
+      if (streamRef.current) { streamRef.current.getTracks().forEach(t => t.stop()); streamRef.current = null; }
+      if (videoRef.current) videoRef.current.srcObject = null;
+      setRecordingVid(false); setRecDur(0); setCapturedImg(null);
+    }
+    return () => {
+      if (streamRef.current) { streamRef.current.getTracks().forEach(t => t.stop()); streamRef.current = null; }
+    };
+  }, [showCam]);
 
+  // --- Load contacts for forwarding ---
+  useEffect(() => {
+    (async () => {
+      try {
+        const data = await api.get("/api/chats");
+        setContacts((data.chats || data || []).map(c => ({
+          id: c.id || c._id,
+          name: c.name || c.participants?.[0]?.username || "Chat",
+          avatar: c.avatar || c.participants?.[0]?.avatar || `https://ui-avatars.com/api/?name=${c.name || "U"}`
+        })));
+      } catch { /* noop */ }
+    })();
+  }, []);
+
+  // --- Handle vote ---
+  const handleVote = useCallback((msgId, optIdx) => {
+    setMessages(prev => prev.map(m => {
+      if (m.id !== msgId || !m.poll) return m;
+      const existingVote = m.poll.voters?.[currentUser?.id];
+      const newVoters = { ...(m.poll.voters || {}) };
+      let newTotal = m.poll.totalVotes || 0;
+      if (existingVote !== undefined) {
+        if (existingVote === optIdx) {
+          delete newVoters[currentUser.id];
+          newTotal = Math.max(0, newTotal - 1);
+        } else {
+          newVoters[currentUser.id] = optIdx;
+        }
+      } else {
+        newVoters[currentUser.id] = optIdx;
+        newTotal += 1;
+      }
+      return { ...m, poll: { ...m.poll, voters: newVoters, totalVotes: newTotal } };
+    }));
+  }, [currentUser?.id]);
+
+  // --- Item data for virtual list ---
+  const itemData = useMemo(() => ({
+    messages: processedMessages,
+    chatName: chat.name,
+    searchQuery: searchMode ? searchQuery : '',
+    searchMatches,
+    setRowH,
+    openCtx: (e, msgId) => {
+      e.preventDefault();
+      setCtxMenu({ visible: true, msgId, x: Math.min(e.clientX, window.innerWidth - 220), y: Math.min(e.clientY, window.innerHeight - 300) });
+    },
+    handleVote,
+    onReplySwipe: (msg) => setReplyingTo(msg),
+  }), [processedMessages, chat.name, searchMode, searchQuery, searchMatches, setRowH, handleVote]);
+
+  // --- Dismiss context menu on outside click ---
+  useEffect(() => {
+    if (!ctxMenu.visible) return;
+    const handler = () => setCtxMenu({ visible: false, msgId: '', x: 0, y: 0 });
+    window.addEventListener("click", handler);
+    return () => window.removeEventListener("click", handler);
+  }, [ctxMenu.visible]);
+
+  // ==========================================
+  // RENDER
+  // ==========================================
   return (
-    <div className="flex flex-col h-[100dvh] w-full bg-black text-white font-sans relative overflow-hidden">
-      <style>{`
-        @keyframes slide-down { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-        @keyframes scale-in { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
-        @keyframes slide-up { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
-        .animate-slide-down { animation: slide-down 0.2s ease-out; }
-        .animate-fade-in { animation: fade-in 0.15s ease-out; }
-        .animate-scale-in { animation: scale-in 0.15s ease-out; }
-        .animate-slide-up { animation: slide-up 0.25s ease-out; }
-      `}</style>
+    <div className="chat-layout" style={{ position: 'relative', display: 'flex', flexDirection: 'column', height: '100vh', height: '100dvh', width: '100%', overflow: 'hidden', background: 'var(--bg-primary)' }}>
 
-      {!isConnected && (
-        <div className="bg-red-600 text-white text-xs p-2 text-center flex items-center justify-center gap-2 animate-pulse z-50">
-          <WifiOff size={14} /> Waiting for network...
+      {/* === HEADER === */}
+      <div className="chat-header">
+        <div className="flex items-center gap-3 flex-1 min-w-0">
+          <button onClick={onBack} className="shrink-0 w-9 h-9 rounded-full flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 transition">
+            <ChevronLeft size={22} />
+          </button>
+          <img
+            src={chat.avatar}
+            className="w-10 h-10 rounded-full object-cover shrink-0 border-2 border-white/10"
+            alt=""
+            onError={(e) => { e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(chat.name)}`; }}
+          />
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-bold text-white truncate">{chat.name}</h2>
+            <p className="text-[11px] text-white/40 truncate">
+              {!isConnected ? "Reconnecting..." : isTyping ? "typing..." : chat.type === "group" ? `${chat.participants.length || 0} members` : "Online"}
+            </p>
+          </div>
         </div>
-      )}
-
-      <div className="bg-[#09090b] border-b border-white/5 px-4 py-1.5 flex items-center justify-between text-[10px] text-green-400 uppercase tracking-wider z-30">
-        <span className="flex items-center gap-1.5"><Lock size={10} /> End-to-End Encrypted</span>
-        <button onClick={() => setSearchMode(!searchMode)} className="text-white/40 hover:text-white/70 transition flex items-center gap-1 normal-case tracking-normal">
-          <Search size={12} /> Search
-        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          <button onClick={() => setActiveCall({ type: "audio", chatId: chat.id, chatName: chat.name, chatAvatar: chat.avatar })} className="w-10 h-10 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10 transition">
+            <Phone size={20} />
+          </button>
+          <button onClick={() => setActiveCall({ type: "video", chatId: chat.id, chatName: chat.name, chatAvatar: chat.avatar })} className="w-10 h-10 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10 transition">
+            <Video size={20} />
+          </button>
+          <button onClick={() => setSearchMode(true)} className="w-10 h-10 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10 transition">
+            <Search size={18} />
+          </button>
+          <button onClick={() => setShowSettings(true)} className="w-10 h-10 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10 transition">
+            <Info size={18} />
+          </button>
+        </div>
       </div>
 
-      <EliteAlertBanner alert={eliteAlert} onDismiss={() => setEliteAlert(null)} />
-      <SuspensionBanner restrictions={restrictions} onDismiss={() => setRestrictions(p => ({ ...p, suspendedUntil: null }))} />
-      
-      {isMinor && (
-        <div className="absolute top-20 left-4 right-4 z-30 bg-blue-600/90 backdrop-blur-md text-white p-3 rounded-2xl shadow-xl flex items-center gap-3 animate-slide-down">
-          <Info size={18} className="shrink-0" />
-          <p className="text-xs font-bold">Minor-Safe Mode: Text only. Calls, GIFs, and Media are disabled.</p>
-        </div>
-      )}
-
+      {/* === SEARCH BAR === */}
       {searchMode && (
         <InChatSearch
-          query={searchQuery} onChange={setSearchQuery}
-          resultCount={searchMatches.length} resultIndex={searchResultIdx}
-          onPrev={() => setSearchResultIdx(prev => (prev - 1 + searchMatches.length) % searchMatches.length)}
-          onNext={() => setSearchResultIdx(prev => (prev + 1) % searchMatches.length)}
+          query={searchQuery}
+          onChange={setSearchQuery}
+          resultCount={searchMatches.length}
+          resultIndex={searchResultIdx}
+          onPrev={() => setSearchResultIdx(i => Math.max(0, i - 1))}
+          onNext={() => setSearchResultIdx(i => Math.min(searchMatches.length - 1, i + 1))}
           onClose={() => { setSearchMode(false); setSearchQuery(""); setSearchResultIdx(0); }}
         />
       )}
 
-      <header className="h-16 shrink-0 bg-[#09090b]/80 backdrop-blur-lg border-b border-white/5 flex items-center justify-between px-4 z-30">
-        <div className="flex items-center gap-3 flex-1 min-w-0">
-          {onBack && (
-            <button onClick={onBack} className="p-2 -ml-2 text-white/60 hover:text-white transition shrink-0">
-              <ChevronLeft size={28} />
-            </button>
-          )}
-          <div className="flex items-center gap-3 cursor-pointer flex-1 min-w-0" onClick={() => setShowSettings(true)}>
-            <img src={chat.avatar} className="w-10 h-10 rounded-full object-cover border border-white/10" alt="" />
-            <div className="flex flex-col min-w-0">
-              <h2 className="text-base font-bold leading-tight truncate">{chat.name}</h2>
-              <p className="text-[11px] text-white/50 truncate">
-                {isTyping ? <span className="text-blue-400">typing...</span> : chat.type === "group" ? "Group Chat" : "Active now"}
-              </p>
-            </div>
+      {/* === TYPING INDICATOR === */}
+      {isTyping && <TypingIndicator name={chat.name} />}
+
+      {/* === MESSAGE LIST CONTAINER (measured by containerRef) === */}
+      <div
+        ref={containerRef}
+        style={{ flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden' }}
+      >
+        <EliteAlertBanner alert={eliteAlert} onDismiss={() => setEliteAlert(null)} />
+        <SuspensionBanner restrictions={restrictions} onDismiss={() => setRestrictions(r => ({ ...r, suspendedUntil: null }))} />
+
+        {isLoading ? (
+          <div className="flex items-center justify-center h-full">
+            <Loader className="animate-spin text-white/40" size={32} />
           </div>
-        </div>
-        <div className="flex items-center gap-1 shrink-0">
-          <button onClick={() => handleStartCall("audio")} disabled={isMinor} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition disabled:opacity-30"><Phone size={20} /></button>
-          <button onClick={() => handleStartCall("video")} disabled={isMinor} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition disabled:opacity-30"><Video size={20} /></button>
-          <button onClick={() => setShowSettings(true)} className="p-2.5 rounded-full text-white/60 hover:text-white hover:bg-white/5 transition"><Info size={20} /></button>
-        </div>
-      </header>
+        ) : processedMessages.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-full text-white/30 gap-3">
+            <MessageSquare size={48} />
+            <p className="text-sm">No messages yet. Say hello!</p>
+          </div>
+        ) : (
+          <List
+            ref={listRef}
+            height={listHeight}
+            width="100%"
+            itemCount={processedMessages.length}
+            itemSize={getRowSize}
+            onScroll={handleScroll}
+            overscanCount={8}
+            itemData={itemData}
+            outerElementType={React.forwardRef((props, ref) => (
+              <div
+                {...props}
+                ref={ref}
+                className="no-scrollbar"
+                style={{ ...props.style, overflowX: 'hidden', overflowY: 'auto' }}
+              />
+            ))}
+            innerElementType={React.forwardRef((props, ref) => (
+              <div
+                {...props}
+                ref={ref}
+                style={{ ...props.style, paddingLeft: 0, paddingRight: 0 }}
+              />
+            ))}
+          >
+            {MessageRow}
+          </List>
+        )}
 
-      <div className="flex-1 relative" ref={containerRef} onClick={closeCtx}>
-        <List
-          ref={listRef}
-          height={listHeight}
-          width="100%"
-          itemCount={processedMessages.length}
-          itemSize={getRowSize}
-          itemData={listData}
-          onScroll={handleScroll}
-          overscanCount={5}
-          className="scrollbar-thin"
-          style={{ overflowX: 'hidden' }}
-        >
-          {MessageRow}
-        </List>
-
-        {showJumpBtn && unreadDividerIdx !== -1 && (
+        {/* Jump to unread FAB */}
+        {showJumpBtn && (
           <button
             onClick={jumpToUnread}
-            className="absolute bottom-4 right-4 z-20 bg-blue-500 hover:bg-blue-600 text-white w-10 h-10 rounded-full flex items-center justify-center shadow-lg shadow-blue-500/30 transition-all active:scale-90 animate-scale-in"
+            className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 bg-blue-500 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg shadow-blue-500/30 flex items-center gap-2 animate-fade-in active:scale-95 transition-transform"
           >
-            <ArrowDown size={20} />
+            <ArrowDown size={14} /> Jump to unread
           </button>
         )}
       </div>
 
-      {isTyping && <TypingIndicator name={chat.name} />}
+      {/* === INPUT AREA === */}
+      <div style={{ flexShrink: 0, background: 'var(--bg-secondary)', borderTop: '1px solid var(--border-color)', padding: '12px', paddingBottom: 'max(12px, env(safe-area-inset-bottom))', zIndex: 'var(--z-sticky)', position: 'relative' }}>
 
-      {replyingTo && (
-        <div className="shrink-0 bg-[#09090b] border-t border-white/5 px-4 py-2.5 flex items-center gap-3 animate-fade-in">
-          <div className="w-1 h-10 bg-blue-500 rounded-full shrink-0" />
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-bold text-blue-400">{replyingTo.fromSelf ? "You" : chat.name}</p>
-            <p className="text-xs text-white/50 truncate">{typeof replyingTo.content === "string" ? replyingTo.content : "Media"}</p>
+        {/* Reply preview */}
+        {replyingTo && (
+          <div className="flex items-center gap-2 mb-2 bg-white/5 rounded-xl p-2.5 border border-white/10">
+            <Reply size={14} className="text-blue-400 shrink-0" />
+            <span className="text-xs text-white/60 truncate flex-1">
+              {replyingTo.fromSelf ? "You" : chat.name}: {typeof replyingTo.content === 'string' ? replyingTo.content : "Media"}
+            </span>
+            <button onClick={() => setReplyingTo(null)} className="text-white/40 hover:text-white p-1"><X size={14} /></button>
           </div>
-          <button onClick={() => setReplyingTo(null)} className="p-1.5 rounded-full hover:bg-white/10 text-white/40 hover:text-white transition shrink-0"><X size={16} /></button>
-        </div>
-      )}
+        )}
 
-      {recordingAud && (
-        <div className="shrink-0 bg-[#09090b] border-t border-white/5 px-4 py-3 flex items-center gap-3 animate-fade-in">
-          <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse" />
-          <span className="text-sm font-mono text-red-400 tabular-nums">{fmtDur(audDur)}</span>
-          <div className="flex-1 h-1 bg-white/10 rounded-full overflow-hidden">
-            <div className="h-full bg-red-500 rounded-full transition-all" style={{ width: `${Math.min((audDur / MAX_RECORDING_MS) * 100, 100)}%` }} />
+        {/* Audio recording UI */}
+        {recordingAud && (
+          <div className="flex items-center justify-between mb-2 bg-red-500/10 border border-red-500/30 rounded-2xl p-3">
+            <div className="flex items-center gap-2">
+              <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse" />
+              <span className="text-red-400 text-sm font-bold tabular-nums">
+                {Math.floor(audDur / 60000)}:{String(Math.floor((audDur % 60000) / 1000)).padStart(2, '0')}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button onClick={cancelAudioRec} className="bg-white/10 p-2 rounded-full hover:bg-white/20 transition"><X size={16} className="text-white" /></button>
+              <button onClick={stopAudioRec} className="bg-red-500 p-2 rounded-full hover:bg-red-600 transition"><Send size={16} className="text-white" /></button>
+            </div>
           </div>
-          <button onClick={() => stopAudioRec()} className="p-2 rounded-full bg-green-500/20 text-green-400 hover:bg-green-500/30 transition"><Send size={18} /></button>
-          <button onClick={cancelAudioRec} className="p-2 rounded-full bg-red-500/20 text-red-400 hover:bg-red-500/30 transition"><X size={18} /></button>
-        </div>
-      )}
+        )}
 
-      {capturedImg && (
-        <div className="shrink-0 bg-[#09090b] border-t border-white/5 px-4 py-3 flex items-center gap-3 animate-fade-in">
-          <img src={capturedImg} className="w-12 h-12 rounded-xl object-cover" alt="" />
-          <span className="flex-1 text-sm text-white/70">Photo ready to send</span>
-          <button onClick={() => setCapturedImg(null)} className="p-2 rounded-full hover:bg-white/10 text-white/40"><X size={18} /></button>
-          <button onClick={() => sendMessage("image", capturedImg)} className="p-2 rounded-full bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 transition"><Send size={18} /></button>
-        </div>
-      )}
+        {/* Input row */}
+        <div className="flex items-end gap-2">
+          <div className="flex items-center gap-0.5">
+            <button onClick={() => { setShowEmoji(!showEmoji); setShowGif(false); setShowGallery(false); setShowPoll(false); }}
+              className={`p-2.5 rounded-full transition ${showEmoji ? 'bg-white/10 text-white' : 'text-white/50 hover:text-white hover:bg-white/5'}`}>
+              <Smile size={22} />
+            </button>
+            <button onClick={() => { setShowGif(!showGif); setShowEmoji(false); setShowGallery(false); setShowPoll(false); }}
+              className={`p-2.5 rounded-full transition ${showGif ? 'bg-white/10 text-white' : 'text-white/50 hover:text-white hover:bg-white/5'}`}>
+              <Film size={22} />
+            </button>
+            <button onClick={() => { setShowGallery(!showGallery); setShowEmoji(false); setShowGif(false); setShowPoll(false); }}
+              className={`p-2.5 rounded-full transition ${showGallery ? 'bg-white/10 text-white' : 'text-white/50 hover:text-white hover:bg-white/5'}`}>
+              <ImageIcon size={22} />
+            </button>
+            <button onClick={() => { setShowPoll(!showPoll); setShowEmoji(false); setShowGif(false); setShowGallery(false); }}
+              className={`p-2.5 rounded-full transition ${showPoll ? 'bg-white/10 text-white' : 'text-white/50 hover:text-white hover:bg-white/5'}`}>
+              <BarChart2 size={22} />
+            </button>
+            <button onClick={() => setShowCam(true)}
+              className="p-2.5 rounded-full text-white/50 hover:text-white hover:bg-white/5 transition">
+              <ScreenshotIcon size={22} />
+            </button>
+          </div>
 
-      {!recordingAud && !capturedImg && (
-        <div className="shrink-0 bg-[#09090b] border-t border-white/5 px-3 py-2.5 flex items-end gap-2 z-10">
-          <button onClick={() => { setShowEmoji(!showEmoji); setShowGif(false); setShowGallery(false); }}
-            className={`p-2.5 rounded-full transition shrink-0 ${showEmoji ? 'bg-white/10 text-white' : 'text-white/40 hover:text-white hover:bg-white/5'}`}>
-            <Smile size={22} />
-          </button>
-          <button onClick={() => { setShowGallery(!showGallery); setShowEmoji(false); setShowGif(false); }}
-            className={`p-2.5 rounded-full transition shrink-0 ${showGallery ? 'bg-white/10 text-white' : 'text-white/40 hover:text-white hover:bg-white/5'}`}>
-            <ImageIcon size={22} />
-          </button>
-          <button onClick={() => { setShowGif(!showGif); setShowEmoji(false); setShowGallery(false); }}
-            className={`p-2.5 rounded-full transition shrink-0 ${showGif ? 'bg-white/10 text-white' : 'text-white/40 hover:text-white hover:bg-white/5'}`}>
-            <Film size={22} />
-          </button>
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 relative">
             <textarea
               ref={inputRef}
               value={newMsg}
               onChange={handleInputChange}
-              onKeyDown={handleKeyDown}
-              placeholder="Message..."
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  if (newMsg.trim()) sendMessage('text', newMsg.trim());
+                }
+              }}
+              placeholder="Type a message..."
               rows={1}
-              disabled={restrictions.isBanned || !!restrictions.suspendedUntil}
-              className="w-full bg-[#1e1e1e] text-white text-[15px] px-4 py-2.5 rounded-[1.5rem] border border-white/5 focus:border-blue-500/50 focus:outline-none resize-none placeholder-white/30 disabled:opacity-30 leading-snug"
-              style={{ maxHeight: '120px', minHeight: '42px' }}
+              className="w-full bg-[#27272a] text-white text-[15px] rounded-[1.5rem] px-5 py-3 pr-12 border border-white/5 focus:border-blue-500/50 focus:outline-none resize-none placeholder-white/25"
+              style={{ maxHeight: '120px', minHeight: '48px' }}
               onInput={(e) => {
-                e.target.style.height = '42px';
+                e.target.style.height = 'auto';
                 e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
+                requestAnimationFrame(() => {
+                  if (containerRef.current) {
+                    setListHeight(Math.floor(containerRef.current.getBoundingClientRect().height));
+                  }
+                });
               }}
             />
+            <button
+              onMouseDown={startAudioRec}
+              onTouchStart={(e) => { e.preventDefault(); startAudioRec(); }}
+              className="absolute right-2 bottom-1.5 p-2 rounded-full text-white/40 hover:text-white/70 transition"
+              title="Hold to record voice"
+            >
+              <Mic size={20} />
+            </button>
           </div>
-          {newMsg.trim() ? (
-            <button onClick={handleSendText} className="p-2.5 rounded-full bg-blue-500 text-white hover:bg-blue-600 transition active:scale-90 shrink-0 shadow-lg shadow-blue-500/20">
+
+          {(newMsg.trim() || capturedImg) && (
+            <button
+              onClick={() => {
+                if (capturedImg) sendMessage('image', capturedImg);
+                else if (newMsg.trim()) sendMessage('text', newMsg.trim());
+              }}
+              className="p-3 bg-blue-500 rounded-full text-white shadow-lg shadow-blue-500/30 hover:bg-blue-600 active:scale-95 transition-all shrink-0 mb-0.5"
+            >
               <Send size={20} />
             </button>
-          ) : (
-            <>
-              <button onClick={() => setShowPoll(true)} className="p-2.5 rounded-full text-white/40 hover:text-white hover:bg-white/5 transition shrink-0">
-                <BarChart2 size={22} />
-              </button>
-              <button
-                onMouseDown={() => camPressStart()}
-                onMouseUp={(e) => camPressEnd(longPressRef.current)}
-                onMouseLeave={() => { clearTimeout(longPressRef.current); }}
-                onTouchStart={() => { longPressRef.current = camPressStart(); }}
-                onTouchEnd={(e) => { e.preventDefault(); camPressEnd(longPressRef.current); }}
-                className="p-2.5 rounded-full text-white/40 hover:text-white hover:bg-white/5 transition shrink-0"
-              >
-                <ScreenshotIcon size={22} />
-              </button>
-              <button
-                onMouseDown={startAudioRec}
-                onMouseUp={stopAudioRec}
-                onMouseLeave={cancelAudioRec}
-                onTouchStart={(e) => { e.preventDefault(); startAudioRec(); }}
-                onTouchEnd={(e) => { e.preventDefault(); stopAudioRec(); }}
-                className="p-2.5 rounded-full text-white/40 hover:text-white hover:bg-white/5 transition shrink-0"
-              >
-                <Mic size={22} />
-              </button>
-            </>
           )}
         </div>
-      )}
 
-      {showEmoji && <SimpleEmojiPicker onSelect={(e) => setNewMsg(p => p + e)} onClose={() => setShowEmoji(false)} />}
-      {showGif && <GifPicker onSelect={handleGifSelect} onClose={() => setShowGif(false)} />}
-      {showGallery && <MediaPreview onSelect={(url) => sendMessage("image", url)} onClose={() => setShowGallery(false)} />}
-      {showPoll && (
-        <div className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowPoll(false)}>
-          <div onClick={(e) => e.stopPropagation()}><PollCreator onSend={handleCreatePoll} onClose={() => setShowPoll(false)} /></div>
-        </div>
-      )}
-      {showForward && (
-        <ForwardModal
-          contacts={contacts}
-          onClose={() => { setShowForward(false); setMsgToForward(null); }}
-          onForward={(chatIds) => { console.log("Forwarding to:", chatIds, msgToForward); }}
-        />
-      )}
+        {!isConnected && (
+          <div className="flex items-center justify-center gap-2 mt-2 text-yellow-400 text-[11px]">
+            <WifiOff size={12} /> Messages will be sent when connected
+          </div>
+        )}
+      </div>
 
-      {showCam && (
-        <div className="fixed inset-0 z-[80] bg-black flex flex-col">
-          <div className="flex items-center justify-between p-4 z-10">
-            <button onClick={() => { setShowCam(false); stopCam(); }} className="p-2 rounded-full bg-white/10 text-white"><X size={24} /></button>
-            {recordingVid && (
-              <div className="flex items-center gap-2 bg-red-600 px-3 py-1.5 rounded-full">
-                <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
-                <span className="text-sm font-mono text-white tabular-nums">{fmtDur(recDur)}</span>
-              </div>
-            )}
-            <div className="w-10" />
-          </div>
-          <div className="flex-1 flex items-center justify-center">
-            <video ref={videoRef} autoPlay playsInline muted className="max-w-full max-h-full object-contain" />
-          </div>
-          <div className="p-6 flex items-center justify-center">
-            <div className="w-20 h-20 rounded-full border-4 border-white flex items-center justify-center">
-              <div className={`w-16 h-16 rounded-full ${recordingVid ? 'bg-red-500' : 'bg-white/20'} transition-colors`} />
-            </div>
-          </div>
-        </div>
-      )}
+      {/* === OVERLAYS === */}
+      {showEmoji && <SimpleEmojiPicker onSelect={(em) => setNewMsg(p => p + em)} onClose={() => setShowEmoji(false)} />}
+      {showGif && <GifPicker onSelect={(url) => sendMessage('gif', url)} onClose={() => setShowGif(false)} />}
+      {showGallery && <MediaPreview onSelect={(blob) => sendMessage('image', blob)} onClose={() => setShowGallery(false)} />}
+      {showPoll && <PollCreator onSend={(poll) => sendMessage('poll', '', { poll })} onClose={() => setShowPoll(false)} />}
+      {showForward && <ForwardModal contacts={contacts} onClose={() => setShowForward(false)} onForward={(ids) => { /* forward logic */ }} />}
+      {showSettings && <ChatSettingsModal chat={chat} onClose={() => setShowSettings(false)} />}
+      {activeCall && <CallModal call={activeCall} onClose={() => setActiveCall(null)} />}
 
       {ctxMenu.visible && (
-        <>
-          <div className="fixed inset-0 z-[99] bg-black/40" onClick={closeCtx} />
-          <MessageActionMenu
-            message={messages.find(m => m.id === ctxMenu.msgId)}
-            isGroup={chat.type === "group"}
-            position={{ x: ctxMenu.x, y: ctxMenu.y }}
-            onClose={closeCtx}
-            onReact={handleReact}
-            onDelete={handleDelete}
-            onEdit={handleEdit}
-            onForward={handleForward}
-            onPin={handlePin}
-            onReply={handleReply}
-            onScreenshot={handleScreenshot}
-          />
-        </>
+        <MessageActionMenu
+          message={messages.find(m => m.id === ctxMenu.msgId)}
+          isGroup={chat.type === 'group'}
+          position={{ x: ctxMenu.x, y: ctxMenu.y }}
+          onClose={() => setCtxMenu({ visible: false, msgId: '', x: 0, y: 0 })}
+          onReact={(em) => {
+            setMessages(prev => prev.map(m => {
+              if (m.id !== ctxMenu.msgId) return m;
+              const reactions = { ...(m.reactions || {}) };
+              reactions[em] = (reactions[em] || 0) + 1;
+              return { ...m, reactions };
+            }));
+          }}
+          onDelete={() => {
+            setMessages(prev => prev.filter(m => m.id !== ctxMenu.msgId));
+          }}
+          onEdit={() => {
+            const msg = messages.find(m => m.id === ctxMenu.msgId);
+            if (msg && msg.type === 'text') {
+              setNewMsg(typeof msg.content === 'string' ? msg.content : '');
+              inputRef.current?.focus();
+            }
+          }}
+          onForward={() => {
+            setMsgToForward(messages.find(m => m.id === ctxMenu.msgId));
+            setShowForward(true);
+          }}
+          onPin={() => {
+            setMessages(prev => prev.map(m => {
+              if (m.id !== ctxMenu.msgId) return m;
+              return { ...m, isPinned: !m.isPinned };
+            }));
+          }}
+          onReply={() => {
+            setReplyingTo(messages.find(m => m.id === ctxMenu.msgId));
+          }}
+          onScreenshot={() => {
+            if (socketRef.current?.connected) {
+              socketRef.current.emit("screenshot-taken", { chatId: chat.id });
+            }
+          }}
+        />
       )}
 
-      {showSettings && <ChatSettingsModal chat={chat} onClose={() => setShowSettings(false)} />}
-
-      {activeCall && (
-        <CallModal
-          {...activeCall}
-          onEnd={() => setActiveCall(null)}
-          currentUserId={currentUser?.id}
-        />
+      {/* === CAMERA MODAL === */}
+      {showCam && (
+        <div className="fixed inset-0 z-[200] bg-black flex flex-col">
+          <div className="flex items-center justify-between p-4 shrink-0">
+            <button onClick={() => setShowCam(false)} className="text-white p-2 hover:bg-white/10 rounded-full transition"><X size={24} /></button>
+            <span className="text-white font-bold">Camera</span>
+            <div className="w-10" />
+          </div>
+          <div className="flex-1 relative min-h-0">
+            <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
+            {recordingVid && (
+              <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-red-500 text-white text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-2">
+                <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
+                {Math.floor(recDur / 60000)}:{String(Math.floor((recDur % 60000) / 1000)).padStart(2, '0')}
+              </div>
+            )}
+            {capturedImg && (
+              <img src={capturedImg} className="absolute inset-0 w-full h-full object-cover" alt="Captured" />
+            )}
+          </div>
+          <div className="flex items-center justify-center gap-8 p-8 pb-12 shrink-0">
+            {capturedImg ? (
+              <>
+                <button onClick={() => { sendMessage('image', capturedImg); setShowCam(false); }}
+                  className="bg-green-500 p-4 rounded-full text-white hover:bg-green-600 transition active:scale-95"><Check size={28} /></button>
+                <button onClick={() => setCapturedImg(null)}
+                  className="bg-white/20 p-4 rounded-full text-white hover:bg-white/30 transition active:scale-95"><X size={28} /></button>
+              </>
+            ) : (
+              <>
+                <button onClick={() => {
+                  if (!videoRef.current?.srcObject) return;
+                  const canvas = document.createElement('canvas');
+                  canvas.width = videoRef.current.videoWidth || 640;
+                  canvas.height = videoRef.current.videoHeight || 480;
+                  canvas.getContext('2d').drawImage(videoRef.current, 0, 0);
+                  setCapturedImg(canvas.toDataURL('image/jpeg', 0.85));
+                }} className="bg-white/20 p-4 rounded-full text-white hover:bg-white/30 transition active:scale-95"><ScreenshotIcon size={28} /></button>
+                <button
+                  onClick={async () => {
+                    if (!streamRef.current) return;
+                    if (!recordingVid) {
+                      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+                      const rec = new MediaRecorder(streamRef.current, { mimeType: mime });
+                      mediaRecorderRef.current = rec;
+                      const chunks = [];
+                      rec.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+                      rec.onstop = () => {
+                        setRecordingVid(false); setRecDur(0);
+                        const blob = new Blob(chunks, { type: mime });
+                        sendMessage('video', URL.createObjectURL(blob));
+                        setShowCam(false);
+                      };
+                      rec.start(100);
+                      setRecordingVid(true);
+                      audioStartRef.current = Date.now();
+                      audioIntervalRef.current = setInterval(() => {
+                        const el = Date.now() - audioStartRef.current;
+                        setRecDur(el);
+                        if (el >= MAX_RECORDING_MS) { mediaRecorderRef.current?.stop(); }
+                      }, 100);
+                    } else {
+                      mediaRecorderRef.current?.stop();
+                    }
+                  }}
+                  className={`p-5 rounded-full ${recordingVid ? 'bg-red-500' : 'bg-red-500'} text-white transition-transform active:scale-95`}
+                >
+                  {recordingVid ? <StopCircle size={28} /> : <div className="w-6 h-6 bg-white rounded-full" />}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
