@@ -776,10 +776,8 @@ input::placeholder { color: var(--text-muted); }
 }
 
 .chat-input-area {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  /* REMOVE: position: absolute; bottom: 0; left: 0; right: 0; */
+  flex-shrink: 0;
   background: var(--bg-secondary);
   border-top: 1px solid var(--border-color);
   padding: 12px;
