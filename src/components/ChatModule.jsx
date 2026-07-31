@@ -7,8 +7,8 @@ import {
   Search, CornerUpLeft, Share, Pin, Edit2, Reply,
   ChevronLeft, CheckCircle2, Camera as ScreenshotIcon, AlertTriangle,
   Play, Pause, Loader, WifiOff, ArrowDown, XCircle,
-  ChevronUp, ChevronDown, StopCircle, MoreHorizontal,
-  Paperclip, Hash, UserCircle, Gif as GifIcon, Poll as PollIcon
+    ChevronUp, ChevronDown, StopCircle, MoreHorizontal,
+  Paperclip, Hash, UserCircle, BarChart3
 } from "lucide-react";
 import { VariableSizeList as List } from "react-window";
 import DOMPurify from "dompurify";
@@ -184,8 +184,8 @@ const AttachmentMenu = ({ onSelect, onClose }) => {
   const items = [
     { icon: ImageIcon, label: "Photo", color: "#4F46E5" },
     { icon: ScreenshotIcon, label: "Camera", color: "#7C3AED" },
-    { icon: GifIcon, label: "GIF", color: "#EC4899" },
-    { icon: PollIcon, label: "Poll", color: "#F59E0B" },
+    { icon: Film, label: "GIF", color: "#EC4899" },
+    { icon: BarChart3, label: "Poll", color: "#F59E0B" },
   ];
   return (
     <div className="absolute bottom-14 left-2 z-50 p-2 rounded-xl shadow-2xl animate-scale-in"
