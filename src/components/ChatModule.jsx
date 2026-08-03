@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { io } from "socket.io-client";
 import {
   X, Phone, Video, Send, Mic, Smile, Image as ImageIcon,
-  Info, MessageSquare, Film, Check, CheckCheck,
+  Info, MessageSquare, Film, Check,
   Ban, Trash2, BarChart2, BarChart3, Plus, CircleDot,
   Search, CornerUpLeft, Share, Pin, Edit2, Reply,
   ChevronLeft, CheckCircle2, Camera as ScreenshotIcon, AlertTriangle,
@@ -172,6 +172,13 @@ const T = {
   red: "#F23F43",
   yellow: "#F0B232",
 };
+
+const CheckCheck = ({ size = 16, ...props }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M18 6 7 17l-5-5" />
+    <path d="m22 10-7.5 7.5L13 16" />
+  </svg>
+);
 
 /* ─────────────────────────────────────────────
    SUB-COMPONENTS
