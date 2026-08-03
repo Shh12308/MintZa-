@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import shaka from 'shaka-player';
+import ShakaVideo from "../components/ShakaVideo";
 import { useUnifiedVideo } from "../context/UnifiedVideoContext";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
