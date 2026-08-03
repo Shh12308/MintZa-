@@ -6,7 +6,8 @@ import {
   Volume2, VolumeX, Loader2, Video, Home, Radio, MessageSquare,
   Upload, User, Play, Image, Film, Pin, Flag, Trash2, Copy,
   Bookmark, Scissors, Zap, ChevronDown, ChevronUp, MoreHorizontal,
-  Reply, Repeat, Download, Users, QrCode, Link2, Mail, Phone
+  Reply, Repeat, Download, Users, QrCode, Link2, Mail, Phone,
+  Plus, Eye
 } from "lucide-react";
 
 const API_BASE = process.env.REACT_APP_API_URL || "https://quick-production-b60d.up.railway.app";
