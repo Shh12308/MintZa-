@@ -1105,10 +1105,35 @@ export default function ShortsPage() {
                 </p>
 
                 {/* Sound name */}
-                <div className="flex items-center gap-1.5" style={{ color: "rgba(255,255,255,0.7)" }}>
-                  <Music size={12} />
-                  <span className="text-[12px] truncate" style={{ maxWidth: 200 }}>{video.sound_name}</span>
-                </div>
+                <button
+  className="flex items-center gap-1.5"
+  style={{ color: "rgba(255,255,255,0.7)", background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "left" }}
+  onClick={(e) => {
+    e.stopPropagation();
+    navigate(`/sound/${video.id}`, {
+      state: {
+        sound: {
+          id: video.id,
+          name: video.sound_name?.includes(" - ")
+            ? video.sound_name.split(" - ")[1]
+            : video.sound_name,
+          artist: video.sound_name?.includes(" - ")
+            ? video.sound_name.split(" - ")[0]
+            : video.username,
+          cover: video.avatar,
+          duration: "0:30",
+          is_original: video.sound_name?.startsWith("original sound"),
+          videos_count: video.comments_count * 8,
+          uses_count: video.likes * 3,
+          created_by: { id: video.user_id, username: video.username, avatar: video.avatar },
+        }
+      }
+    });
+  }}
+>
+  <Music size={12} />
+  <span className="text-[12px] truncate" style={{ maxWidth: 200 }}>{video.sound_name}</span>
+</button>
               </div>
 
               {/* ═══ #7, #10, #14, #15 — Action bar with stagger + gradient + ring + pulse ═══ */}
