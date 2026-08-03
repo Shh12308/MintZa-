@@ -4,11 +4,29 @@ import {
   X, Phone, Video, Send, Mic, Smile, Image as ImageIcon,
   Info, MessageSquare, Film, Check,
   Ban, Trash2, BarChart2, BarChart3, Plus, CircleDot,
-  Search, CornerUpLeft, Share, Pin, Edit2, Reply,
+  Search, Share, Pin, Edit2, Reply,
   ChevronLeft, CheckCircle2, Camera as ScreenshotIcon, AlertTriangle,
-  Play, Pause, Loader, WifiOff, ArrowDown, XCircle,
-  ChevronUp, ChevronDown, StopCircle, MoreHorizontal
+  Play, Pause, Loader2, WifiOff, ArrowDown, XCircle,
+  ChevronUp, ChevronDown, MoreHorizontal
 } from "lucide-react";
+
+/* Inline fallbacks for icons that may not exist in your lucide version */
+const Loader = Loader2;
+const CornerUpLeft = ({ size = 16, ...props }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+  </svg>
+);
+const StopCircle = ({ size = 16, ...props }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <circle cx="12" cy="12" r="10" /><rect x="9" y="9" width="6" height="6" rx="1" />
+  </svg>
+);
+const CheckCheck = ({ size = 16, ...props }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M18 6 7 17l-5-5" /><path d="m22 10-7.5 7.5L13 16" />
+  </svg>
+);
 import { VariableSizeList as List } from "react-window";
 import DOMPurify from "dompurify";
 
