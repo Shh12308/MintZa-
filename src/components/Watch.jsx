@@ -898,12 +898,47 @@ export default function Watch() {
           <div ref={containerRef}
             className={`relative bg-black w-full overflow-hidden group select-none ${showMiniPlayer && isMobile ? 'h-0 opacity-0 pointer-events-none' : 'aspect-video'} transition-all duration-300`}
             onClick={handlePlayerTap} onMouseMove={flashControls} onDoubleClick={(e) => e.preventDefault()}>
-            <video ref={videoRef} className="w-full h-full object-contain"
-              onTimeUpdate={handleTimeUpdate} onProgress={handleProgress}
-              onLoadedMetadata={handleLoadedMetadata}
-              onPlay={() => setIsPlaying(true)} onPause={() => setIsPlaying(false)}
-              onWaiting={() => setIsBuffering(true)} onCanPlay={() => setIsBuffering(false)}
-              onEnded={() => setIsPlaying(false)} playsInline />
+            <ShakaVideo
+  ref={containerRef}
+  src={currentVideo?.src}
+  subtitles={currentVideo?.subtitles || []}
+  autoplay
+  controls={false}
+  adTagUrl={currentVideo?.adTagUrl || null}
+  onError={(err) => {
+    if (err) {
+      console.error(err);
+      setIsBuffering(false);
+    }
+  }}
+  onPlayerReady={(api) => {
+    // Save references
+    videoRef.current = api.videoEl;
+    shakaPlayerRef.current = api.shakaPlayer;
+
+    // Quality tracks
+    try {
+      const variantTracks = api.getVariantTracks();
+      setTracks(variantTracks.filter(t => t.height));
+    } catch (e) {
+      setTracks([]);
+    }
+
+    const video = api.videoEl;
+
+    video.addEventListener("timeupdate", handleTimeUpdate);
+    video.addEventListener("progress", handleProgress);
+    video.addEventListener("loadedmetadata", handleLoadedMetadata);
+
+    video.addEventListener("play", () => setIsPlaying(true));
+    video.addEventListener("pause", () => setIsPlaying(false));
+
+    video.addEventListener("waiting", () => setIsBuffering(true));
+    video.addEventListener("canplay", () => setIsBuffering(false));
+
+    video.addEventListener("ended", () => setIsPlaying(false));
+  }}
+/>
 
             {isBuffering && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
