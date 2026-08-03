@@ -4,10 +4,11 @@ import "./styles/global.css";
 
 import ErrorBoundary from "./components/ErrorBoundary";
 import LoadingSpinner from "./components/LoadingSpinner";
+import BackgroundGlow from "./components/BackgroundGlow";
 import { MusicPlayerProvider } from "./context/MusicPlayerContext";
 
 // IMPORT FROM THE CONTEXT FILE, NOT Watch.jsx
-import { UnifiedVideoProvider } from "./context/UnifiedVideoContext"; 
+import { UnifiedVideoProvider } from "./context/UnifiedVideoContext";
 
 // MOCK API SETUP
 import { enableMockMode } from "./utils/mockApi";
@@ -24,6 +25,8 @@ function App() {
       <UnifiedVideoProvider>
         <ErrorBoundary>
           <BrowserRouter>
+            <BackgroundGlow />
+
             <Suspense fallback={<LoadingSpinner />}>
               <AppRoutes />
             </Suspense>
