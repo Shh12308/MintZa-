@@ -139,7 +139,6 @@ const MOCK_COMMENTS = [
   { id: "mc_6", username: "sunny_days", text: "The quality is unreal 👏👏", likes: 123, created_at: "2025-01-15T19:45:00Z", reactions: { heart: 80, fire: 25, clap: 18 }, gif: { id: "g6", url: "https://media.giphy.com/media/13HgwGsXF0aiGY/giphy.gif", title: "Clapping" }, replies: [{ id: "mr_4", username: "sarah.creates", text: "Thanks love! Shot on my phone haha", likes: 56, created_at: "2025-01-15T19:50:00Z", isOwner: true, reactions: { heart: 50, laugh: 6 } }] },
 ];
 
-/* Share platform definitions — using simple text icons to avoid SVG parse issues */
 const SHARE_PLATFORMS = [
   { name: "WhatsApp", label: "W", bg: "#25D366", key: "whatsapp" },
   { name: "Instagram", label: "IG", bg: "#E1306C", key: "instagram" },
@@ -163,7 +162,7 @@ function Toast({ message, type, onClose }) {
       color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
       boxShadow: "0 4px 24px " + c + "33",
       display: "flex", alignItems: "center", gap: 8,
-      animation: "slideDown 0.3s ease-out", backdropFilter: "blur(20px)",
+      animation: "toastSlide 0.3s ease-out", backdropFilter: "blur(20px)",
     }}>
       <span style={{ width: 6, height: 6, borderRadius: "50%", background: c, flexShrink: 0 }} />
       {message}
@@ -183,6 +182,7 @@ export default function ShortsPage() {
   const [needsTap, setNeedsTap] = useState(true);
   const [videoErrors, setVideoErrors] = useState({});
   const [activeModal, setActiveModal] = useState(null);
+  const [shareTab, setShareTab] = useState("send");
   const [showVideoMore, setShowVideoMore] = useState(false);
   const [showGifPicker, setShowGifPicker] = useState(null);
   const [commentMoreMenu, setCommentMoreMenu] = useState(null);
@@ -207,6 +207,12 @@ export default function ShortsPage() {
   const [reportReason, setReportReason] = useState("");
   const [reportSending, setReportSending] = useState(false);
 
+  /* ── Animation states ── */
+  const [heartAnimation, setHeartAnimation] = useState(null);
+  const [floatingHearts, setFloatingHearts] = useState([]);
+  const [likeAnimating, setLikeAnimating] = useState({});
+  const [saveAnimating, setSaveAnimating] = useState({});
+
   const videoRefs = useRef([]);
   const containerRef = useRef(null);
   const touchStartRef = useRef(null);
@@ -220,6 +226,7 @@ export default function ShortsPage() {
 
   const showToast = useCallback((message, type) => { setToast({ message, type: type || "success" }); }, []);
 
+  /* ── Fetch videos ── */
   const fetchVideos = useCallback(async () => {
     try {
       setLoading(true);
@@ -254,21 +261,17 @@ export default function ShortsPage() {
         ]);
         if (savedRes && savedRes.data) {
           const ids = Array.isArray(savedRes.data) ? savedRes.data.map(v => v.id || v.video_id) : ((savedRes.data.videos || []).map(v => v.id || v.video_id));
-          const map = {};
-          ids.forEach(id => { if (id) map[id] = true; });
-          setSavedVideos(map);
+          const map = {}; ids.forEach(id => { if (id) map[id] = true; }); setSavedVideos(map);
         }
         if (repostRes && repostRes.data) {
           const ids = Array.isArray(repostRes.data) ? repostRes.data.map(v => v.id || v.video_id) : ((repostRes.data.videos || []).map(v => v.id || v.video_id));
-          const map = {};
-          ids.forEach(id => { if (id) map[id] = true; });
-          setRepostedVideos(map);
+          const map = {}; ids.forEach(id => { if (id) map[id] = true; }); setRepostedVideos(map);
         }
       } catch { /* ignore */ }
     })();
   }, [videos]);
 
-  /* View tracking */
+  /* ── View tracking ── */
   useEffect(() => {
     if (currentVideo && !currentVideo.id.startsWith("mock_")) {
       const timer = setTimeout(() => {
@@ -278,7 +281,7 @@ export default function ShortsPage() {
     }
   }, [currentIndex, currentVideo]);
 
-  /* Playback */
+  /* ── Playback ── */
   const goToProfile = useCallback((userId) => {
     if (userId && !userId.startsWith("mock_")) navigate(`/viewprofile/${userId}`);
   }, [navigate]);
@@ -319,7 +322,7 @@ export default function ShortsPage() {
     return () => cancelAnimationFrame(raf);
   }, [currentIndex]);
 
-  /* Swipe navigation */
+  /* ── Swipe navigation (with video zoom during drag) ── */
   const handleTouchStart = useCallback((e) => {
     if (activeModal || isAnimating) return;
     touchStartRef.current = { y: e.touches[0].clientY, time: Date.now() };
@@ -349,6 +352,7 @@ export default function ShortsPage() {
     touchCurrentRef.current = null;
   }, [currentIndex, videos.length, activeModal, isAnimating]);
 
+  /* #4 — Faster TikTok swipe: 0.18s with snappy cubic-bezier */
   const animateToSlide = useCallback((ni) => {
     setIsAnimating(true);
     setTranslateY((ni > currentIndex ? -1 : 1) * window.innerHeight);
@@ -359,13 +363,13 @@ export default function ShortsPage() {
         setIsAnimating(false);
         setProgress(0);
       }
-    }, 250);
+    }, 180);
   }, [currentIndex]);
 
   const snapBack = useCallback(() => {
     setIsAnimating(true);
     setTranslateY(0);
-    setTimeout(() => { if (isMountedRef.current) setIsAnimating(false); }, 250);
+    setTimeout(() => { if (isMountedRef.current) setIsAnimating(false); }, 180);
   }, []);
 
   const handleWheel = useCallback((e) => {
@@ -391,13 +395,17 @@ export default function ShortsPage() {
     };
   }, [handleWheel]);
 
-  /* Video tap */
+  /* ── Video tap (#1 — Double-tap heart burst) ── */
   const handleVideoTap = useCallback((e, video) => {
     e.preventDefault();
     if (needsTap) { unlockAndPlay(); return; }
     const now = Date.now();
     if (now - lastTapRef.current < 300) {
       lastTapRef.current = 0;
+      /* #1 — Show big heart at tap position */
+      const id = Date.now();
+      setHeartAnimation({ id, x: e.clientX, y: e.clientY });
+      setTimeout(() => setHeartAnimation(null), 900);
       handleLike(null, video);
     } else {
       lastTapRef.current = now;
@@ -406,20 +414,42 @@ export default function ShortsPage() {
     }
   }, [currentIndex, needsTap, unlockAndPlay]);
 
-  /* Like */
+  /* ── Like (#2 bounce + #3 floating hearts) ── */
   const handleLike = async (e, video) => {
     e?.stopPropagation();
     const wasLiked = video.is_liked;
     setVideos(prev => prev.map(v => v.id === video.id ? { ...v, likes: (v.likes || 0) + (wasLiked ? -1 : 1), is_liked: !wasLiked } : v));
+    if (!wasLiked) {
+      /* #2 — Trigger bounce animation */
+      setLikeAnimating(prev => ({ ...prev, [video.id]: true }));
+      setTimeout(() => setLikeAnimating(prev => ({ ...prev, [video.id]: false })), 500);
+      /* #3 — Spawn floating hearts */
+      const hearts = Array.from({ length: 6 + Math.floor(Math.random() * 5) }, (_, i) => ({
+        id: Date.now() + i,
+        x: 15 + Math.random() * 35,
+        delay: i * 70,
+        emoji: ["❤️", "💕", "💗", "💖", "♥️"][Math.floor(Math.random() * 5)],
+      }));
+      setFloatingHearts(hearts);
+      setTimeout(() => setFloatingHearts([]), 1800);
+      /* Haptic feedback where supported */
+      if (navigator.vibrate) navigator.vibrate(30);
+    }
     if (!video.id.startsWith("mock_")) {
       try { await axios.post(`${API_BASE}/api/videos/${video.id}/like`, {}, { headers: getAuthHeaders() }); } catch { /* ignore */ }
     }
   };
 
-  /* Save */
+  /* ── Save (#12 — Bookmark bounce) ── */
   const handleSave = async (video) => {
     const isSaved = !!savedVideos[video.id];
     setSavedVideos(prev => ({ ...prev, [video.id]: !isSaved }));
+    if (!isSaved) {
+      /* #12 — Trigger bookmark bounce */
+      setSaveAnimating(prev => ({ ...prev, [video.id]: true }));
+      setTimeout(() => setSaveAnimating(prev => ({ ...prev, [video.id]: false })), 550);
+      if (navigator.vibrate) navigator.vibrate(20);
+    }
     if (!video.id.startsWith("mock_")) {
       try {
         if (isSaved) {
@@ -438,11 +468,12 @@ export default function ShortsPage() {
     }
   };
 
-  /* Repost */
+  /* ── Repost ── */
   const handleRepost = async (video) => {
     const isReposted = !!repostedVideos[video.id];
     setRepostedVideos(prev => ({ ...prev, [video.id]: !isReposted }));
     setVideos(prev => prev.map(v => v.id === video.id ? { ...v, reposts: (v.reposts || 0) + (isReposted ? -1 : 1) } : v));
+    if (!isReposted && navigator.vibrate) navigator.vibrate(20);
     if (!video.id.startsWith("mock_")) {
       try {
         if (isReposted) {
@@ -461,7 +492,7 @@ export default function ShortsPage() {
     }
   };
 
-  /* Share helpers */
+  /* ── Share helpers ── */
   const logShare = async (videoId) => {
     if (!videoId || videoId.startsWith("mock_")) return;
     try { await axios.post(`${API_BASE}/api/videos/${videoId}/share`, {}, { headers: getAuthHeaders() }); } catch { /* ignore */ }
@@ -471,11 +502,8 @@ export default function ShortsPage() {
   const handleNativeShare = async (video) => {
     const url = getShareUrl(video.id);
     if (navigator.share) {
-      try {
-        await navigator.share({ title: video.caption || "Watch this video on Mintza", text: video.caption || "", url });
-        await logShare(video.id);
-        return;
-      } catch (err) { if (err.name === "AbortError") return; }
+      try { await navigator.share({ title: video.caption || "Watch this video on Mintza", text: video.caption || "", url }); await logShare(video.id); return; }
+      catch (err) { if (err.name === "AbortError") return; }
     }
     try { await navigator.clipboard.writeText(url); showToast("Link copied to clipboard", "success"); } catch { showToast("Could not copy link", "error"); }
     await logShare(video.id);
@@ -503,30 +531,23 @@ export default function ShortsPage() {
     if (platform === "instagram") {
       navigator.clipboard && navigator.clipboard.writeText(url);
       showToast("Link copied — open Instagram and paste", "info");
-    } else if (links[platform]) {
-      window.open(links[platform], "_blank", "noopener,noreferrer");
-    }
+    } else if (links[platform]) { window.open(links[platform], "_blank", "noopener,noreferrer"); }
     logShare(video.id);
     setActiveModal(null);
   };
 
-  /* Internal share */
   const handleInternalShare = async (target, video) => {
     if (!video) return;
     if (target.type === "friend") {
       if (!video.id.startsWith("mock_")) {
-        try {
-          await axios.post(`${API_BASE}/api/messages/share-video`, { videoId: video.id, conversationId: target.id }, { headers: getAuthHeaders() });
-          showToast("Sent to @" + target.username, "success");
-        } catch { showToast("Could not send. Try again.", "error"); }
+        try { await axios.post(`${API_BASE}/api/messages/share-video`, { videoId: video.id, conversationId: target.id }, { headers: getAuthHeaders() }); showToast("Sent to @" + target.username, "success"); }
+        catch { showToast("Could not send. Try again.", "error"); }
       } else { showToast("Sent to @" + target.username, "success"); }
-    } else if (target.type === "community") {
-      showToast("Shared to " + target.name, "success");
-    }
+    } else if (target.type === "community") { showToast("Shared to " + target.name, "success"); }
     setActiveModal(null);
   };
 
-  /* Download */
+  /* ── Download ── */
   const handleDownload = async (video) => {
     if (video.allow_download === false) { showToast("Creator has disabled downloads", "warning"); return; }
     if (video.id.startsWith("mock_")) { showToast("Download not available for preview", "info"); return; }
@@ -534,13 +555,8 @@ export default function ShortsPage() {
       const res = await axios.get(`${API_BASE}/api/videos/${video.id}/download`, { headers: getAuthHeaders(), timeout: 15000 });
       const downloadUrl = (res.data && res.data.url) || (res.data && res.data.download_url);
       if (downloadUrl) {
-        const a = document.createElement("a");
-        a.href = downloadUrl;
-        a.download = "mintza_" + video.id + ".mp4";
-        a.target = "_blank";
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
+        const a = document.createElement("a"); a.href = downloadUrl; a.download = "mintza_" + video.id + ".mp4"; a.target = "_blank";
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
         showToast("Download started", "success");
       } else { showToast("Download not available", "error"); }
     } catch (err) {
@@ -550,42 +566,34 @@ export default function ShortsPage() {
     setActiveModal(null);
   };
 
-  /* Remix */
+  /* ── Remix ── */
   const handleRemix = (mode, video) => {
     const permKey = "allow_" + mode + "s";
     if (video[permKey] === false) {
       const labels = { duet: "Duets", reaction: "Reactions", stitch: "Stitches" };
       showToast("Creator has disabled " + labels[mode], "warning");
-      setActiveModal(null);
-      return;
+      setActiveModal(null); return;
     }
     setActiveModal(null);
     navigate("/record?mode=" + mode + "&video=" + video.id);
   };
 
-  /* Report */
+  /* ── Report ── */
   const handleReport = async () => {
     if (!currentVideo || !reportReason.trim()) return;
     setReportSending(true);
     try {
-      if (!currentVideo.id.startsWith("mock_")) {
-        await axios.post(`${API_BASE}/api/videos/${currentVideo.id}/report`, { reason: reportReason }, { headers: getAuthHeaders() });
-      }
+      if (!currentVideo.id.startsWith("mock_")) await axios.post(`${API_BASE}/api/videos/${currentVideo.id}/report`, { reason: reportReason }, { headers: getAuthHeaders() });
       showToast("Report submitted. We will review it.", "success");
-      setActiveModal(null);
-      setReportReason("");
+      setActiveModal(null); setReportReason("");
     } catch { showToast("Could not submit report", "error"); }
     finally { setReportSending(false); }
   };
 
-  /* Comments */
+  /* ── Comments ── */
   const fetchComments = async () => {
     if (!currentVideo) return;
-    if (currentVideo.id.startsWith("mock_")) {
-      await new Promise(r => setTimeout(r, 200));
-      setComments(MOCK_COMMENTS);
-      return;
-    }
+    if (currentVideo.id.startsWith("mock_")) { await new Promise(r => setTimeout(r, 200)); setComments(MOCK_COMMENTS); return; }
     try {
       const res = await axios.get(`${API_BASE}/api/videos/${currentVideo.id}/comments`, { headers: getAuthHeaders(), timeout: 5000 });
       setComments((res.data && res.data.comments) || MOCK_COMMENTS);
@@ -607,9 +615,7 @@ export default function ShortsPage() {
     if ((!commentText.trim() && !selectedImage && !selectedGif) || !currentVideo) return;
     const c = { id: "cmt_" + Date.now(), username: "You", text: commentText, likes: 0, created_at: new Date().toISOString(), isOwner: true, reactions: {}, image: selectedImage ? selectedImage.url : null, gif: selectedGif || null, replies: [] };
     setComments(prev => [c, ...prev]);
-    setCommentText("");
-    setSelectedImage(null);
-    setSelectedGif(null);
+    setCommentText(""); setSelectedImage(null); setSelectedGif(null);
     if (!currentVideo.id.startsWith("mock_")) {
       try { await axios.post(`${API_BASE}/api/videos/${currentVideo.id}/comments`, { text: commentText }, { headers: getAuthHeaders() }); } catch { /* ignore */ }
     }
@@ -619,10 +625,7 @@ export default function ShortsPage() {
     if ((!replyText.trim() && !replyImage && !replyGif) || !parentId) return;
     const r = { id: "rep_" + Date.now(), username: "You", text: replyText, likes: 0, created_at: new Date().toISOString(), isOwner: true, reactions: {}, image: replyImage ? replyImage.url : null, gif: replyGif || null };
     setComments(prev => prev.map(c => c.id === parentId ? { ...c, replies: [...(c.replies || []), r] } : c));
-    setReplyText("");
-    setReplyingTo(null);
-    setReplyImage(null);
-    setReplyGif(null);
+    setReplyText(""); setReplyingTo(null); setReplyImage(null); setReplyGif(null);
     setExpandedReplies(prev => ({ ...prev, [parentId]: true }));
   };
 
@@ -633,8 +636,7 @@ export default function ShortsPage() {
       if (!replyId) {
         setComments(cs => cs.map(c => {
           if (c.id !== commentId) return c;
-          const rx = { ...(c.reactions || {}) };
-          rx[reactionKey] = (rx[reactionKey] || 0) + (next[rk] ? 1 : -1);
+          const rx = { ...(c.reactions || {}) }; rx[reactionKey] = (rx[reactionKey] || 0) + (next[rk] ? 1 : -1);
           return { ...c, reactions: rx };
         }));
       } else {
@@ -642,8 +644,7 @@ export default function ShortsPage() {
           if (c.id !== commentId) return c;
           return { ...c, replies: (c.replies || []).map(r => {
             if (r.id !== replyId) return r;
-            const rx = { ...(r.reactions || {}) };
-            rx[reactionKey] = (rx[reactionKey] || 0) + (next[rk] ? 1 : -1);
+            const rx = { ...(r.reactions || {}) }; rx[reactionKey] = (rx[reactionKey] || 0) + (next[rk] ? 1 : -1);
             return { ...r, reactions: rx };
           })};
         }));
@@ -664,13 +665,11 @@ export default function ShortsPage() {
   };
 
   const handleImageSelect = (e, isReply) => {
-    const file = e.target.files[0];
-    if (!file) return;
+    const file = e.target.files[0]; if (!file) return;
     if (!file.type.startsWith("image/")) return;
     if (file.size > 10 * 1024 * 1024) return;
     const url = URL.createObjectURL(file);
-    if (isReply) setReplyImage({ file, url });
-    else setSelectedImage({ file, url });
+    if (isReply) setReplyImage({ file, url }); else setSelectedImage({ file, url });
     e.target.value = "";
   };
 
@@ -678,6 +677,8 @@ export default function ShortsPage() {
     if (gifSearch) return Object.values(GIF_DATA).flat().filter(g => g.title.toLowerCase().includes(gifSearch.toLowerCase()));
     return GIF_DATA[gifCategory] || [];
   })();
+
+  const filteredFriends = friendSearch ? MOCK_FRIENDS.filter(f => f.username.toLowerCase().includes(friendSearch.toLowerCase())) : MOCK_FRIENDS;
 
   const renderText = (text) => {
     if (!text) return null;
@@ -687,92 +688,74 @@ export default function ShortsPage() {
 
   const reactionTotal = (reactions) => reactions ? Object.values(reactions).reduce((a, b) => a + (b || 0), 0) : 0;
 
-  /* Remix badge */
   const renderRemixBadge = (video) => {
     if (!video.type || video.type === "original" || !video.parent_username) return null;
-    const label = REMIX_LABELS[video.type];
-    const color = REMIX_COLORS[video.type];
+    const label = REMIX_LABELS[video.type]; const color = REMIX_COLORS[video.type];
     if (!label) return null;
     return (
-      <button
-        className="flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-full)] text-[11px] font-semibold mb-2 cursor-pointer hover:opacity-80 transition-opacity"
-        style={{ background: color + "18", color: color, border: "1px solid " + color + "33" }}
-        onClick={(e) => { e.stopPropagation(); if (video.parent_video_id) navigate("/video/" + video.parent_video_id); }}
-      >
-        <Scissors size={10} />
-        {label} @{video.parent_username}
+      <button className="flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-full)] text-[11px] font-semibold mb-2 cursor-pointer hover:opacity-80 transition-opacity" style={{ background: color + "18", color: color, border: "1px solid " + color + "33" }} onClick={(e) => { e.stopPropagation(); if (video.parent_video_id) navigate("/video/" + video.parent_video_id); }}>
+        <Scissors size={10} /> {label} @{video.parent_username}
       </button>
     );
   };
 
-  /* Render single comment */
   const renderComment = (c, isReply) => {
     const rk = (key) => c.id + "-" + (isReply ? c.id : "main") + "-" + key;
     return (
-      <div className={"flex gap-2.5 " + (isReply ? "ml-10 mt-3" : "mb-4")} style={{ opacity: 0, animation: "slideUp 0.35s ease-out forwards" }}>
+      <div className={"flex gap-2.5 " + (isReply ? "ml-10 mt-3" : "mb-4")} style={{ opacity: 0, animation: "commentSlideUp 0.35s ease-out forwards" }}>
         <div className="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 overflow-hidden" style={{ background: "var(--bg-tertiary)" }}>
           {c.username && c.username[0] ? c.username[0].toUpperCase() : "?"}
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-0.5 flex-wrap">
-            <span className="text-mintza-muted text-[11px] font-semibold">{renderText("@" + c.username)}</span>
-            <span className="text-mintza-dim text-[10px]">{timeAgo(c.created_at)}</span>
+            <span className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>{renderText("@" + c.username)}</span>
+            <span className="text-[10px]" style={{ color: "var(--text-dim)" }}>{timeAgo(c.created_at)}</span>
             {c.isPinned && !isReply && (
-              <span className="flex items-center gap-0.5 text-[9px] font-semibold px-1.5 py-0.5 rounded-[var(--radius-sm)]" style={{ background: "var(--accent-glow)", color: "var(--accent-color)" }}>
-                <Pin size={8} /> Pinned
-              </span>
+              <span className="flex items-center gap-0.5 text-[9px] font-semibold px-1.5 py-0.5 rounded-[var(--radius-sm)]" style={{ background: "var(--accent-glow)", color: "var(--accent-color)" }}><Pin size={8} /> Pinned</span>
             )}
             {c.isOwner && <span className="text-[9px] px-1.5 py-0.5 rounded-[var(--radius-sm)] font-medium" style={{ background: "var(--bg-tertiary)", color: "var(--text-muted)" }}>Creator</span>}
-            <button className="ml-auto p-0.5 rounded-full hover:bg-mintza-secondary/30 transition-colors" style={{ background: "transparent", border: "none", color: "var(--text-dim)", cursor: "pointer" }} onClick={() => setCommentMoreMenu(c.id)}>
-              <MoreHorizontal size={14} />
-            </button>
+            <button className="ml-auto p-0.5 rounded-full hover:opacity-70 transition-opacity" style={{ background: "transparent", border: "none", color: "var(--text-dim)", cursor: "pointer" }} onClick={() => setCommentMoreMenu(c.id)}><MoreHorizontal size={14} /></button>
           </div>
-          <p className="text-mintza-text text-[13px] leading-snug break-words mb-1">{renderText(c.text)}</p>
+          <p className="text-[13px] leading-snug break-words mb-1" style={{ color: "var(--text-primary)" }}>{renderText(c.text)}</p>
           {c.image && (
             <div className="mt-1.5 mb-1.5 rounded-[var(--radius-md)] overflow-hidden cursor-pointer max-w-[240px]" onClick={() => setLightboxImage(c.image)}>
-              <img src={c.image} alt="" className="w-full h-auto object-cover rounded-[var(--radius-md)] hover:opacity-90 transition-opacity" style={{ maxHeight: 180 }} />
+              <img src={c.image} alt="" className="w-full h-auto object-cover hover:opacity-90 transition-opacity" style={{ maxHeight: 180, borderRadius: "var(--radius-md)" }} />
             </div>
           )}
           {c.gif && (
             <div className="mt-1.5 mb-1.5 rounded-[var(--radius-md)] overflow-hidden max-w-[200px]" style={{ border: "1px solid var(--border-color)" }}>
-              <img src={c.gif.url} alt={c.gif.title} className="w-full h-auto object-cover rounded-[var(--radius-md)]" style={{ maxHeight: 140 }} />
-              <div className="flex items-center gap-1 px-2 py-1" style={{ background: "var(--bg-tertiary)" }}>
-                <Film size={10} style={{ color: "var(--text-muted)" }} />
-                <span className="text-[9px] text-mintza-dim">GIF</span>
-              </div>
+              <img src={c.gif.url} alt={c.gif.title} className="w-full h-auto object-cover" style={{ maxHeight: 140, borderRadius: "var(--radius-md)" }} />
+              <div className="flex items-center gap-1 px-2 py-1" style={{ background: "var(--bg-tertiary)" }}><Film size={10} style={{ color: "var(--text-muted)" }} /><span className="text-[9px]" style={{ color: "var(--text-dim)" }}>GIF</span></div>
             </div>
           )}
           {c.reactions && reactionTotal(c.reactions) > 0 && (
             <div className="flex items-center gap-0.5 mt-1 mb-1 flex-wrap">
               {REACTION_EMOJIS.map(re => {
-                const count = c.reactions[re.key] || 0;
-                if (count <= 0) return null;
+                const count = c.reactions[re.key] || 0; if (count <= 0) return null;
                 const isActive = userReactions[rk(re.key)];
                 return (
                   <button key={re.key} className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[11px] transition-all cursor-pointer" style={{ background: isActive ? "var(--accent-glow)" : "color-mix(in srgb, var(--bg-tertiary) 60%, transparent)", border: isActive ? "1px solid var(--accent-color)" : "1px solid var(--border-color)", transform: isActive ? "scale(1.05)" : "scale(1)" }} onClick={() => toggleReaction(isReply ? c.parentId : c.id, isReply ? c.id : null, re.key)}>
-                    <span>{re.emoji}</span>
-                    <span className="text-[9px] font-medium" style={{ color: isActive ? "var(--accent-color)" : "var(--text-muted)" }}>{count}</span>
+                    <span>{re.emoji}</span><span className="text-[9px] font-medium" style={{ color: isActive ? "var(--accent-color)" : "var(--text-muted)" }}>{count}</span>
                   </button>
                 );
               })}
             </div>
           )}
           <div className="flex items-center gap-4 mt-1">
-            <button className="flex items-center gap-1 text-mintza-dim text-[10px] cursor-pointer hover:text-mintza-text transition-colors p-0 bg-transparent border-none" onClick={() => toggleReaction(isReply ? c.parentId : c.id, isReply ? c.id : null, "heart")}>
-              <Heart size={11} fill={userReactions[rk("heart")] ? "currentColor" : "none"} className={userReactions[rk("heart")] ? "text-[var(--danger-color)]" : ""} />
-              <span>{c.likes > 0 ? formatCount(c.likes) : ""}</span>
+            <button className="flex items-center gap-1 text-[10px] cursor-pointer hover:opacity-70 transition-opacity p-0 bg-transparent border-none" style={{ color: "var(--text-dim)" }} onClick={() => toggleReaction(isReply ? c.parentId : c.id, isReply ? c.id : null, "heart")}>
+              <Heart size={11} fill={userReactions[rk("heart")] ? "currentColor" : "none"} style={userReactions[rk("heart")] ? { color: "var(--danger-color)" } : {}} /><span>{c.likes > 0 ? formatCount(c.likes) : ""}</span>
             </button>
             {!isReply && (
-              <button className="flex items-center gap-1 text-mintza-dim text-[10px] cursor-pointer hover:text-mintza-text transition-colors p-0 bg-transparent border-none" onClick={() => { setReplyingTo(c.id); setReplyText(""); setReplyImage(null); setReplyGif(null); }}>
+              <button className="flex items-center gap-1 text-[10px] cursor-pointer hover:opacity-70 transition-opacity p-0 bg-transparent border-none" style={{ color: "var(--text-dim)" }} onClick={() => { setReplyingTo(c.id); setReplyText(""); setReplyImage(null); setReplyGif(null); }}>
                 <Reply size={11} /> Reply
               </button>
             )}
-            <button className="flex items-center gap-1 text-mintza-dim text-[10px] cursor-pointer hover:text-mintza-text transition-colors p-0 bg-transparent border-none" onClick={() => { if (navigator.clipboard) navigator.clipboard.writeText(c.text); showToast("Comment copied", "info"); }}>
+            <button className="flex items-center gap-1 text-[10px] cursor-pointer hover:opacity-70 transition-opacity p-0 bg-transparent border-none" style={{ color: "var(--text-dim)" }} onClick={() => { if (navigator.clipboard) navigator.clipboard.writeText(c.text); showToast("Comment copied", "info"); }}>
               <Copy size={11} />
             </button>
           </div>
           {!isReply && c.replies && c.replies.length > 0 && (
-            <button className="flex items-center gap-1 text-mintza-accent text-[11px] font-medium mt-2 p-0 bg-transparent border-none cursor-pointer" onClick={() => setExpandedReplies(prev => ({ ...prev, [c.id]: !prev[c.id] }))}>
+            <button className="flex items-center gap-1 text-[11px] font-medium mt-2 p-0 bg-transparent border-none cursor-pointer" style={{ color: "var(--accent-color)" }} onClick={() => setExpandedReplies(prev => ({ ...prev, [c.id]: !prev[c.id] }))}>
               {expandedReplies[c.id] ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
               {c.replies.length} {c.replies.length === 1 ? "reply" : "replies"}
             </button>
@@ -780,25 +763,25 @@ export default function ShortsPage() {
           {!isReply && replyingTo === c.id && (
             <div className="mt-2 p-2 rounded-[var(--radius-md)]" style={{ background: "var(--bg-tertiary)", border: "1px solid var(--border-color)" }}>
               <div className="flex items-center gap-2 mb-2">
-                <span className="text-[10px] text-mintza-muted">Replying to <strong className="text-mintza-text">@{c.username}</strong></span>
-                <button className="ml-auto text-mintza-dim cursor-pointer p-0 bg-transparent border-none" onClick={() => { setReplyingTo(null); setReplyImage(null); setReplyGif(null); }}><X size={12} /></button>
+                <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>Replying to <strong style={{ color: "var(--text-primary)" }}>@{c.username}</strong></span>
+                <button className="ml-auto cursor-pointer p-0 bg-transparent border-none" style={{ color: "var(--text-dim)" }} onClick={() => { setReplyingTo(null); setReplyImage(null); setReplyGif(null); }}><X size={12} /></button>
               </div>
               {replyImage && (
                 <div className="relative mb-2 inline-block">
-                  <img src={replyImage.url} alt="" className="h-16 rounded-[var(--radius-sm)] object-cover" />
+                  <img src={replyImage.url} alt="" className="h-16 object-cover" style={{ borderRadius: "var(--radius-sm)" }} />
                   <button className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-white text-[10px]" style={{ background: "var(--danger-color)", border: "none", cursor: "pointer" }} onClick={() => setReplyImage(null)}><X size={10} /></button>
                 </div>
               )}
               {replyGif && (
                 <div className="relative mb-2 inline-block">
-                  <img src={replyGif.url} alt="" className="h-14 rounded-[var(--radius-sm)] object-cover" style={{ border: "1px solid var(--border-color)" }} />
+                  <img src={replyGif.url} alt="" className="h-14 object-cover" style={{ borderRadius: "var(--radius-sm)", border: "1px solid var(--border-color)" }} />
                   <button className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-white text-[10px]" style={{ background: "var(--danger-color)", border: "none", cursor: "pointer" }} onClick={() => setReplyGif(null)}><X size={10} /></button>
                 </div>
               )}
               <div className="flex items-center gap-1.5">
                 <button className="p-1.5 rounded-full cursor-pointer" style={{ background: "transparent", border: "none", color: "var(--text-muted)" }} onClick={() => replyImageInputRef.current && replyImageInputRef.current.click()}><Image size={16} /></button>
                 <button className="p-1.5 rounded-full cursor-pointer" style={{ background: "transparent", border: "none", color: "var(--text-muted)" }} onClick={() => setShowGifPicker("reply")}><Film size={16} /></button>
-                <input className="flex-1 bg-transparent border-none text-mintza-text text-[12px] outline-none placeholder-mintza-muted" style={{ padding: "4px 0", minWidth: 0, width: "100%" }} placeholder="Write a reply..." value={replyText} onChange={e => setReplyText(e.target.value)} onKeyDown={e => { if (e.key === "Enter") postReply(c.id); }} />
+                <input className="flex-1 bg-transparent border-none text-[12px] outline-none" style={{ padding: "4px 0", minWidth: 0, width: "100%", color: "var(--text-primary)" }} placeholder="Write a reply..." value={replyText} onChange={e => setReplyText(e.target.value)} onKeyDown={e => { if (e.key === "Enter") postReply(c.id); }} />
                 <button className="w-7 h-7 rounded-full flex items-center justify-center border-none cursor-pointer shrink-0 transition-all" style={replyText.trim() || replyImage || replyGif ? { background: "var(--accent-color)", color: "#fff" } : { background: "var(--bg-hover)", color: "var(--text-dim)" }} onClick={() => postReply(c.id)}><Send size={12} /></button>
               </div>
               <input type="file" ref={replyImageInputRef} className="hidden" accept="image/*" onChange={e => handleImageSelect(e, true)} />
@@ -816,13 +799,13 @@ export default function ShortsPage() {
       <div className="flex gap-2 mb-2">
         {image && (
           <div className="relative">
-            <img src={image.url} alt="" className="h-16 rounded-[var(--radius-sm)] object-cover" style={{ border: "1px solid var(--border-color)" }} />
+            <img src={image.url} alt="" className="h-16 object-cover" style={{ borderRadius: "var(--radius-sm)", border: "1px solid var(--border-color)" }} />
             <button className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-white" style={{ background: "var(--danger-color)", border: "none", cursor: "pointer", fontSize: 10 }} onClick={clearImage}><X size={10} /></button>
           </div>
         )}
         {gif && (
           <div className="relative">
-            <img src={gif.url} alt="" className="h-16 rounded-[var(--radius-sm)] object-cover" style={{ border: "1px solid var(--border-color)" }} />
+            <img src={gif.url} alt="" className="h-16 object-cover" style={{ borderRadius: "var(--radius-sm)", border: "1px solid var(--border-color)" }} />
             <div className="absolute bottom-0.5 left-0.5 flex items-center gap-0.5 px-1 py-0.5 rounded text-[8px] text-white" style={{ background: "rgba(0,0,0,0.7)" }}><Film size={7} />GIF</div>
             <button className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-white" style={{ background: "var(--danger-color)", border: "none", cursor: "pointer", fontSize: 10 }} onClick={clearGif}><X size={10} /></button>
           </div>
@@ -831,442 +814,812 @@ export default function ShortsPage() {
     );
   };
 
-  /* Loading */
+  /* ── Loading ── */
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen bg-mintza-dark text-mintza-text">
+      <div className="flex items-center justify-center h-screen" style={{ background: "var(--bg-primary)" }}>
         <div className="flex flex-col items-center gap-4">
-          <Loader2 className="animate-spin w-10 h-10 text-mintza-accent" />
-          <p className="text-mintza-muted text-sm">Loading feed...</p>
+          <Loader2 className="animate-spin w-10 h-10" style={{ color: "var(--accent-color)" }} />
+          <p className="text-sm" style={{ color: "var(--text-muted)" }}>Loading feed...</p>
         </div>
       </div>
     );
   }
 
-  /* Empty */
+  /* ── Empty ── */
   if (!loading && videos.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-screen bg-mintza-dark text-mintza-text px-8 text-center">
-        <Video size={48} className="text-mintza-muted mb-4" />
-        <h2 className="text-xl font-bold mb-2">No Videos Found</h2>
-        <p className="text-mintza-muted text-sm">No videos available right now.</p>
-        <button onClick={() => navigate("/upload")} className="mt-6 px-6 py-2.5 rounded-[var(--radius-full)] font-semibold text-white transition-all hover:scale-105 active:scale-95" style={{ background: "var(--accent-gradient)", boxShadow: "var(--shadow-glow)" }}>Upload First Video</button>
+      <div className="flex flex-col items-center justify-center h-screen px-8 text-center" style={{ background: "var(--bg-primary)" }}>
+        <Video size={48} className="mb-4" style={{ color: "var(--text-muted)" }} />
+        <h2 className="text-xl font-bold mb-2" style={{ color: "var(--text-primary)" }}>No Videos Found</h2>
+        <p className="text-sm" style={{ color: "var(--text-muted)" }}>No videos available right now.</p>
+        <button onClick={() => navigate("/upload")} className="mt-6 px-6 py-2.5 font-semibold text-white transition-all hover:scale-105 active:scale-95" style={{ background: "var(--accent-gradient)", borderRadius: "var(--radius-full)", boxShadow: "var(--shadow-glow)", border: "none", cursor: "pointer" }}>Upload First Video</button>
       </div>
     );
   }
 
-  /* ============================================================
+  /* ================================================================
      MAIN RENDER
-     ============================================================ */
+     ================================================================ */
   return (
-    <div className="fixed inset-0 bg-mintza-dark overflow-hidden select-none font-sans">
+    <div className="fixed inset-0 overflow-hidden select-none font-sans" style={{ background: "var(--bg-primary)" }}>
+
+      {/* ════════════════════════════════════════════════════════════════
+          ALL ANIMATION KEYFRAMES
+         ════════════════════════════════════════════════════════════════ */}
+      <style>{`
+        /* #1 — Double-tap heart burst */
+        @keyframes heartPop {
+          0%   { opacity:0; transform:translate(-50%,-50%) scale(0.3); }
+          20%  { opacity:1; transform:translate(-50%,-50%) scale(1.4) rotate(20deg); }
+          50%  { transform:translate(-50%,-55%) scale(1); }
+          100% { opacity:0; transform:translate(-50%,-180%) scale(0.6); }
+        }
+        .heart-pop {
+          position:fixed; font-size:90px; pointer-events:none;
+          transform:translate(-50%,-50%) scale(0.3) rotate(-30deg);
+          animation:heartPop .9s ease forwards; z-index:9999;
+        }
+
+        /* #2 — Like button bounce */
+        @keyframes likeBounce {
+          0%   { transform:scale(1); }
+          40%  { transform:scale(1.45); }
+          70%  { transform:scale(0.9); }
+          100% { transform:scale(1); }
+        }
+        .like-active { animation:likeBounce .45s cubic-bezier(.18,1.5,.5,1); }
+
+        /* #3 — Floating hearts */
+        @keyframes floatHeart {
+          0%   { opacity:1; transform:translateY(0) scale(.5); }
+          100% { opacity:0; transform:translateY(-180px) translateX(40px) scale(1.3); }
+        }
+        .floating-heart {
+          position:absolute; animation:floatHeart 1.4s linear forwards;
+          pointer-events:none; font-size:20px;
+        }
+
+        /* #6 — Caption fade-in */
+        @keyframes captionIn {
+          from { opacity:0; transform:translateY(18px); }
+          to   { opacity:1; transform:translateY(0); }
+        }
+        .caption-animate { animation:captionIn .4s ease; }
+
+        /* #7 — Action bar stagger */
+        @keyframes slideIcons {
+          from { opacity:0; transform:translateX(30px); }
+          to   { opacity:1; transform:translateX(0); }
+        }
+        .action-icon { opacity:0; animation:slideIcons .4s ease forwards; }
+
+        /* #8 — Comments bottom sheet */
+        @keyframes sheetUp {
+          from { transform:translateY(100%); }
+          to   { transform:translateY(0); }
+        }
+        .sheet-up { animation:sheetUp .35s cubic-bezier(.18,.9,.32,1); }
+
+        /* #10 — Follow button pulse */
+        @keyframes pulseFollow {
+          0%   { box-shadow:0 0 0 0 rgba(255,43,84,.5); }
+          70%  { box-shadow:0 0 0 14px rgba(255,43,84,0); }
+          100% { box-shadow:0 0 0 0 rgba(255,43,84,0); }
+        }
+        .follow-pulse { animation:pulseFollow 2s infinite; }
+
+        /* #11 — Share sheet */
+        @keyframes shareUp {
+          from { transform:translateY(100%); }
+          to   { transform:translateY(0); }
+        }
+        .share-up { animation:shareUp .25s ease; }
+
+        /* #11b — Share icon pop */
+        @keyframes iconPop {
+          0%   { transform:scale(.5); opacity:0; }
+          70%  { transform:scale(1.1); }
+          100% { transform:scale(1); opacity:1; }
+        }
+        .icon-pop { animation:iconPop .35s ease forwards; opacity:0; }
+
+        /* #12 — Bookmark bounce with glow */
+        @keyframes bookmarkBounce {
+          0%   { transform:scale(1); filter:drop-shadow(0 0 0 transparent); }
+          30%  { transform:scale(1.5); filter:drop-shadow(0 0 8px rgba(255,43,84,.6)); }
+          60%  { transform:scale(.8); filter:drop-shadow(0 0 4px rgba(255,43,84,.3)); }
+          100% { transform:scale(1); filter:drop-shadow(0 0 0 transparent); }
+        }
+        .bookmark-bounce { animation:bookmarkBounce .5s cubic-bezier(.18,1.5,.5,1); }
+
+        /* #13 — GIF cascading fade-in */
+        @keyframes gifFadeIn {
+          from { opacity:0; transform:scale(.9); }
+          to   { opacity:1; transform:scale(1); }
+        }
+
+        /* #14 — Profile ring rotation */
+        @keyframes rotateRing {
+          to { transform:rotate(360deg); }
+        }
+
+        /* #15 — Live gradient background */
+        @keyframes gradientMove {
+          0%   { background-position:0% 50%; }
+          50%  { background-position:100% 50%; }
+          100% { background-position:0% 50%; }
+        }
+
+        /* Toast */
+        @keyframes toastSlide {
+          from { opacity:0; transform:translateX(-50%) translateY(-20px); }
+          to   { opacity:1; transform:translateX(-50%) translateY(0); }
+        }
+
+        /* Comment slide up */
+        @keyframes commentSlideUp {
+          from { opacity:0; transform:translateY(12px); }
+          to   { opacity:1; transform:translateY(0); }
+        }
+
+        /* Overlay fade */
+        @keyframes overlayFade {
+          from { opacity:0; }
+          to   { opacity:1; }
+        }
+        .overlay-fade { animation:overlayFade .2s ease; }
+
+        /* Music disc spin */
+        @keyframes discSpin {
+          to { transform:rotate(360deg); }
+        }
+      `}</style>
+
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
       <input type="file" ref={imageInputRef} className="hidden" accept="image/*" onChange={e => handleImageSelect(e, false)} />
 
-      {/* FEED */}
-      <div ref={containerRef} className="absolute inset-0 overflow-hidden" style={{ zIndex: "var(--z-base)" }} onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}>
-        <div className="h-full will-change-transform" style={{ transform: "translateY(calc(-" + currentIndex * 100 + "dvh + " + translateY + "px))", transition: isAnimating ? "transform 0.25s cubic-bezier(0.25, 0.1, 0.25, 1)" : "none" }}>
-          {videos.map((video, idx) => (
-            <div key={video.id} className="relative w-full bg-mintza-secondary overflow-hidden" style={{ height: "100dvh" }}>
-              {!videoErrors[idx] ? (
-                <video ref={el => { videoRefs.current[idx] = el; }} src={video.video_url} loop playsInline muted={needsTap ? true : isMuted} preload="auto" className="absolute inset-0 w-full h-full object-cover block" onClick={e => handleVideoTap(e, video)} onError={() => setVideoErrors(p => ({ ...p, [idx]: true }))} />
+      {/* ═══ #1 — Double-tap heart burst ═══ */}
+      {heartAnimation && (
+        <div className="heart-pop" style={{ left: heartAnimation.x, top: heartAnimation.y }}>❤️</div>
+      )}
+
+      {/* ════════════════════════════════════════════════════════════════
+          VIDEO FEED
+         ════════════════════════════════════════════════════════════════ */}
+      <div
+        ref={containerRef}
+        className="absolute inset-0 overflow-hidden"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        style={{ touchAction: "none" }}
+      >
+        {videos.map((video, index) => {
+          const isActive = index === currentIndex;
+          const offset = index - currentIndex;
+          const dragOffset = isActive ? translateY : 0;
+          /* #5 — Video zoom during swipe */
+          const scale = isActive ? (1 - Math.abs(translateY) / 4000) : 1;
+
+          return (
+            <div
+              key={video.id}
+              style={{
+                position: "absolute", inset: 0,
+                transform: `translateY(${offset * 100 + (dragOffset / window.innerHeight) * 100}%) scale(${scale})`,
+                /* #4 — Faster TikTok swipe transition */
+                transition: isAnimating
+                  ? "transform 0.18s cubic-bezier(0.22, 0.61, 0.36, 1)"
+                  : "none",
+                willChange: "transform",
+              }}
+            >
+              {/* Video element */}
+              {!videoErrors[video.id] ? (
+                <video
+                  ref={el => { videoRefs.current[index] = el; }}
+                  src={video.video_url}
+                  className="w-full h-full object-cover"
+                  style={{ background: "#000" }}
+                  loop
+                  playsInline
+                  preload="auto"
+                  muted={needsTap || isMuted}
+                  onClick={(e) => handleVideoTap(e, video)}
+                  onError={() => setVideoErrors(prev => ({ ...prev, [video.id]: true }))}
+                />
               ) : (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-mintza-secondary text-mintza-muted gap-3">
-                  <Video size={40} className="opacity-30" />
-                  <span className="text-xs opacity-60">Video unavailable</span>
+                <div className="w-full h-full flex flex-col items-center justify-center" style={{ background: "linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)" }} onClick={(e) => handleVideoTap(e, video)}>
+                  <Video size={48} style={{ color: "var(--text-muted)", marginBottom: 12 }} />
+                  <p className="text-sm" style={{ color: "var(--text-muted)" }}>Video unavailable</p>
                 </div>
               )}
 
-              <div className="absolute top-0 left-0 right-0 h-28 pointer-events-none" style={{ zIndex: 5, background: "linear-gradient(to bottom, color-mix(in srgb, var(--bg-primary) 60%, transparent), transparent)" }} />
-              <div className="absolute bottom-0 left-0 right-0 pointer-events-none" style={{ zIndex: 5, background: "linear-gradient(to top, color-mix(in srgb, var(--bg-primary) 85%, transparent) 0%, color-mix(in srgb, var(--bg-primary) 30%, transparent) 50%, transparent 100%)", height: "55%" }} />
-
-              {idx === currentIndex && (
-                <div className="absolute left-0 right-0 h-[2px]" style={{ bottom: "var(--bottom-nav-height)", background: "color-mix(in srgb, var(--text-primary) 15%, transparent)", zIndex: "var(--z-sticky)" }}>
-                  <div className="h-full rounded-sm" style={{ width: progress + "%", background: "var(--accent-color)", transition: "width 0.1s linear" }} />
-                </div>
-              )}
-
-              {idx === currentIndex && needsTap && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center cursor-pointer" style={{ zIndex: 30, background: "color-mix(in srgb, var(--bg-primary) 30%, transparent)" }} onClick={unlockAndPlay}>
-                  <div className="glass w-20 h-20 rounded-full flex items-center justify-center mb-4 hover:scale-105 transition-transform" style={{ border: "1px solid var(--border-color)" }}>
-                    <Play size={36} className="text-mintza-text ml-1" fill="currentColor" />
-                  </div>
-                  <span className="text-mintza-text text-sm font-medium" style={{ opacity: 0.8 }}>Tap to play</span>
-                </div>
-              )}
-
-              {/* RIGHT ACTION BAR */}
-              <div className="absolute right-2.5 flex flex-col items-center gap-4" style={{ bottom: "calc(var(--bottom-nav-height) + 60px)", zIndex: 10 }}>
-                <div className="flex flex-col items-center mb-1">
-                  <div className="relative mb-1.5">
-                    <img src={video.avatar || video.profile_url || "https://via.placeholder.com/150"} className="w-11 h-11 rounded-full object-cover cursor-pointer hover:scale-105 transition-transform" style={{ border: "2px solid var(--text-primary)" }} alt="" onClick={e => { e.stopPropagation(); goToProfile(video.user_id); }} />
-                    {!video.id.startsWith("mock_") && (
-                      <button className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full flex items-center justify-center text-white cursor-pointer hover:scale-110 transition-transform" style={{ background: "var(--accent-color)", border: "2px solid var(--bg-primary)" }} onClick={e => { e.stopPropagation(); goToProfile(video.user_id); }}>
-                        <UserPlus size={10} />
-                      </button>
-                    )}
+              {/* Tap to play overlay */}
+              {needsTap && isActive && !videoErrors[video.id] && (
+                <div
+                  className="absolute inset-0 flex items-center justify-center cursor-pointer"
+                  style={{ background: "rgba(0,0,0,0.3)" }}
+                  onClick={(e) => handleVideoTap(e, video)}
+                >
+                  <div className="w-16 h-16 rounded-full flex items-center justify-center" style={{ background: "rgba(255,255,255,0.15)", backdropFilter: "blur(10px)" }}>
+                    <Play size={28} fill="white" style={{ color: "white", marginLeft: 3 }} />
                   </div>
                 </div>
+              )}
 
-                <button className="flex flex-col items-center gap-1 cursor-pointer active:scale-90 transition-transform" onClick={e => handleLike(e, video)}>
-                  <Heart size={30} className={"drop-shadow-lg hover:scale-110 transition-transform " + (video.is_liked ? "text-[var(--danger-color)]" : "text-mintza-text")} fill={video.is_liked ? "currentColor" : "none"} style={{ filter: "drop-shadow(0 2px 6px rgba(0,0,0,0.6))" }} />
-                  <span className="text-[11px] font-semibold drop-shadow-md text-mintza-text">{formatCount(video.likes)}</span>
+              {/* Bottom gradient overlay */}
+              <div className="absolute bottom-0 left-0 right-0 pointer-events-none" style={{ height: "55%", background: "linear-gradient(to top, rgba(0,0,0,0.7) 0%, transparent 100%)" }} />
+
+              {/* Top-right controls */}
+              <div className="absolute top-4 right-4 flex items-center gap-3" style={{ zIndex: 10 }}>
+                <button
+                  className="w-9 h-9 rounded-full flex items-center justify-center"
+                  style={{ background: "rgba(0,0,0,0.35)", backdropFilter: "blur(10px)", border: "none", color: "#fff", cursor: "pointer" }}
+                  onClick={() => setIsMuted(m => !m)}
+                >
+                  {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
                 </button>
-
-                <button className="flex flex-col items-center gap-1 cursor-pointer active:scale-90 transition-transform" onClick={() => setActiveModal("comments")}>
-                  <MessageCircle size={30} className="text-mintza-text hover:scale-110 transition-transform" style={{ filter: "drop-shadow(0 2px 6px rgba(0,0,0,0.6))" }} />
-                  <span className="text-[11px] font-semibold drop-shadow-md text-mintza-text">{formatCount(video.comments_count || 0)}</span>
-                </button>
-
-                <button className="flex flex-col items-center gap-1 cursor-pointer active:scale-90 transition-transform" onClick={() => handleRepost(video)}>
-                  <Repeat size={28} className={"hover:scale-110 transition-transform " + (repostedVideos[video.id] ? "text-[var(--accent-color)]" : "text-mintza-text")} style={{ filter: "drop-shadow(0 2px 6px rgba(0,0,0,0.6))" }} />
-                  <span className="text-[11px] font-semibold drop-shadow-md text-mintza-text">{formatCount(video.reposts || 0)}</span>
-                </button>
-
-                <button className="flex flex-col items-center gap-1 cursor-pointer active:scale-90 transition-transform" onClick={() => handleNativeShare(video)}>
-                  <Share2 size={30} className="text-mintza-text hover:scale-110 transition-transform" style={{ filter: "drop-shadow(0 2px 6px rgba(0,0,0,0.6))" }} />
-                  <span className="text-[11px] font-semibold drop-shadow-md text-mintza-text">{formatCount(video.shares || 0)}</span>
-                </button>
-
-                <button className="flex flex-col items-center gap-1 cursor-pointer active:scale-90 transition-transform" onClick={() => handleSave(video)}>
-                  <Bookmark size={28} className={"hover:scale-110 transition-transform " + (savedVideos[video.id] ? "text-[var(--warning-color)]" : "text-mintza-text")} fill={savedVideos[video.id] ? "currentColor" : "none"} style={{ filter: "drop-shadow(0 2px 6px rgba(0,0,0,0.6))" }} />
-                  <span className="text-[11px] font-semibold drop-shadow-md text-mintza-text">{formatCount(video.saves || 0)}</span>
-                </button>
-
-                <button className="flex flex-col items-center gap-1 cursor-pointer active:scale-90 transition-transform" onClick={() => setShowVideoMore(true)}>
-                  <MoreHorizontal size={28} className="text-mintza-text hover:scale-110 transition-transform" style={{ filter: "drop-shadow(0 2px 6px rgba(0,0,0,0.6))" }} />
+                <button
+                  className="w-9 h-9 rounded-full flex items-center justify-center"
+                  style={{ background: "rgba(0,0,0,0.35)", backdropFilter: "blur(10px)", border: "none", color: "#fff", cursor: "pointer" }}
+                  onClick={(e) => { e.stopPropagation(); setShowVideoMore(v => !v); }}
+                >
+                  <MoreHorizontal size={18} />
                 </button>
               </div>
 
-              {/* BOTTOM INFO */}
-              <div className="absolute left-3 right-20" style={{ bottom: "calc(var(--bottom-nav-height) + 16px)", zIndex: 10, textShadow: "0 1px 3px color-mix(in srgb, var(--bg-primary) 70%, transparent)" }}>
-                <h3 className="text-[15px] font-bold mb-1 cursor-pointer hover:underline underline-offset-2 text-mintza-text" onClick={() => goToProfile(video.user_id)}>@{video.username || video.handle}</h3>
+              {/* Video more dropdown */}
+              {showVideoMore && isActive && (
+                <div className="absolute top-14 right-4 rounded-[var(--radius-lg)] p-1.5 flex flex-col gap-0.5 overlay-fade" style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-color)", backdropFilter: "blur(20px)", zIndex: 20, minWidth: 180 }}>
+                  <button className="flex items-center gap-3 px-3 py-2.5 rounded-[var(--radius-md)] text-[13px] cursor-pointer" style={{ background: "transparent", border: "none", color: "var(--text-primary)", width: "100%", textAlign: "left" }} onClick={() => { setShowVideoMore(false); handleCopyLink(video); }}><Link2 size={16} /> Copy Link</button>
+                  <button className="flex items-center gap-3 px-3 py-2.5 rounded-[var(--radius-md)] text-[13px] cursor-pointer" style={{ background: "transparent", border: "none", color: "var(--text-primary)", width: "100%", textAlign: "left" }} onClick={() => { setShowVideoMore(false); handleDownload(video); }}><Download size={16} /> Download</button>
+                  <button className="flex items-center gap-3 px-3 py-2.5 rounded-[var(--radius-md)] text-[13px] cursor-pointer" style={{ background: "transparent", border: "none", color: "var(--text-primary)", width: "100%", textAlign: "left" }} onClick={() => { setShowVideoMore(false); setActiveModal("report"); }}><Flag size={16} /> Report</button>
+                  <button className="flex items-center gap-3 px-3 py-2.5 rounded-[var(--radius-md)] text-[13px] cursor-pointer" style={{ background: "transparent", border: "none", color: "var(--text-primary)", width: "100%", textAlign: "left" }} onClick={() => { setShowVideoMore(false); showToast("Not interested noted", "info"); }}><Eye size={16} /> Not Interested</button>
+                </div>
+              )}
+
+              {/* ═══ #6 — Caption with fade-in animation ═══ */}
+              <div
+                key={`caption-${currentIndex}`}
+                className={`absolute bottom-20 left-4 right-20 ${isActive ? "caption-animate" : ""}`}
+                style={{ zIndex: 5 }}
+              >
+                {/* Username */}
+                <button
+                  className="text-[15px] font-bold mb-1 cursor-pointer"
+                  style={{ background: "none", border: "none", color: "#fff", padding: 0, textAlign: "left" }}
+                  onClick={() => goToProfile(video.user_id)}
+                >
+                  @{video.username}
+                </button>
+
+                {/* Remix badge */}
                 {renderRemixBadge(video)}
-                <p className="text-[13px] leading-snug mb-2.5 line-clamp-2 text-mintza-text">{video.caption || video.description}</p>
-                <div className="flex items-center gap-2 text-[12px] text-mintza-text">
-                  <Music size={13} />
-                  <span className="truncate max-w-[200px]">{video.sound_name || "Original Sound"}</span>
+
+                {/* Caption text */}
+                <p className="text-[13px] leading-snug mb-2" style={{ color: "rgba(255,255,255,0.9)", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+                  {renderText(video.caption)}
+                </p>
+
+                {/* Sound name */}
+                <div className="flex items-center gap-1.5" style={{ color: "rgba(255,255,255,0.7)" }}>
+                  <Music size={12} />
+                  <span className="text-[12px] truncate" style={{ maxWidth: 200 }}>{video.sound_name}</span>
                 </div>
               </div>
 
-              {video.id.startsWith("mock_") && (
-                <div className="glass absolute top-[56px] left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-full)] text-[10px] text-mintza-muted" style={{ zIndex: 20, border: "1px solid var(--border-color)" }}>
-                  <Video size={9} /><span>Preview</span>
-                </div>
-              )}
+              {/* ═══ #7, #10, #14, #15 — Action bar with stagger + gradient + ring + pulse ═══ */}
+              <div
+                key={`actionbar-${currentIndex}`}
+                className="absolute bottom-24 right-3 flex flex-col items-center gap-5"
+                style={{
+                  zIndex: 10,
+                  /* #15 — Subtle moving gradient behind action bar */
+                  background: "linear-gradient(135deg, rgba(255,43,84,0.08) 0%, rgba(255,107,53,0.06) 25%, rgba(255,215,0,0.04) 50%, rgba(255,43,84,0.06) 75%, rgba(255,107,53,0.08) 100%)",
+                  backgroundSize: "300% 300%",
+                  animation: "gradientMove 6s linear infinite",
+                  borderRadius: 24,
+                  padding: "12px 6px",
+                }}
+              >
+                {/* #3 — Floating hearts container */}
+                {isActive && floatingHearts.map(h => (
+                  <div
+                    key={h.id}
+                    className="floating-heart"
+                    style={{ left: h.x + "%", bottom: "65%", animationDelay: h.delay + "ms" }}
+                  >
+                    {h.emoji}
+                  </div>
+                ))}
 
-              {idx === currentIndex && videos.length > 0 && (
-                <div className="glass absolute top-[56px] left-1/2 -translate-x-1/2 text-[11px] px-3 py-1 rounded-[var(--radius-full)] tabular-nums" style={{ zIndex: 20, border: "1px solid var(--border-color)" }}>
-                  <span className="text-mintza-text font-bold">{currentIndex + 1}</span>
-                  <span className="text-mintza-dim mx-0.5">/</span>
-                  <span className="text-mintza-muted">{videos.length}</span>
+                {/* #14 — Avatar with rotating gradient ring */}
+                <div className="action-icon relative mb-2" style={{ animationDelay: "0ms" }}>
+                  <div className="relative" style={{ width: 48, height: 48 }}>
+                    {/* Rotating ring */}
+                    <div
+                      className="absolute inset-0 rounded-full"
+                      style={{
+                        background: "conic-gradient(from 0deg, #ff2d55, #ff6b35, #ffd700, #00f2ea, #ff2d55)",
+                        animation: "rotateRing 3s linear infinite",
+                        padding: 2.5,
+                      }}
+                    >
+                      <div className="w-full h-full rounded-full" style={{ background: "var(--bg-primary)" }} />
+                    </div>
+                    {/* Avatar */}
+                    <img
+                      src={video.avatar || video.profile_url}
+                      alt={video.username}
+                      className="absolute rounded-full object-cover"
+                      style={{ inset: 3, width: 42, height: 42 }}
+                      onClick={() => goToProfile(video.user_id)}
+                    />
+                  </div>
+                  {/* #10 — Follow button with pulse */}
+                  <button
+                    className="follow-pulse absolute -bottom-2 left-1/2 w-6 h-6 rounded-full flex items-center justify-center"
+                    style={{
+                      transform: "translateX(-50%)",
+                      background: "var(--accent-color)",
+                      border: "2px solid var(--bg-primary)",
+                      color: "#fff",
+                      cursor: "pointer",
+                      fontSize: 10,
+                    }}
+                    onClick={() => showToast("Followed @" + video.username, "success")}
+                  >
+                    <UserPlus size={12} />
+                  </button>
                 </div>
-              )}
 
-              <button className="glass absolute top-[56px] right-4 w-9 h-9 rounded-full flex items-center justify-center text-mintza-text cursor-pointer hover:scale-105 active:scale-90 transition-all" style={{ zIndex: 20, border: "1px solid var(--border-color)" }} onClick={e => { e.stopPropagation(); setIsMuted(!isMuted); }}>
-                {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-              </button>
+                {/* #2 — Like button with bounce */}
+                <button
+                  className={`action-icon flex flex-col items-center gap-0.5 ${likeAnimating[video.id] ? "like-active" : ""}`}
+                  style={{ animationDelay: "60ms", background: "none", border: "none", color: "#fff", cursor: "pointer", padding: 0 }}
+                  onClick={(e) => handleLike(e, video)}
+                >
+                  <Heart
+                    size={28}
+                    fill={video.is_liked ? "var(--danger-color)" : "none"}
+                    style={{ color: video.is_liked ? "var(--danger-color)" : "#fff", transition: "color 0.15s" }}
+                  />
+                  <span className="text-[11px] font-medium" style={{ color: "rgba(255,255,255,0.9)" }}>{formatCount(video.likes)}</span>
+                </button>
+
+                {/* Comment button */}
+                <button
+                  className="action-icon flex flex-col items-center gap-0.5"
+                  style={{ animationDelay: "120ms", background: "none", border: "none", color: "#fff", cursor: "pointer", padding: 0 }}
+                  onClick={() => setActiveModal("comments")}
+                >
+                  <MessageCircle size={28} />
+                  <span className="text-[11px] font-medium" style={{ color: "rgba(255,255,255,0.9)" }}>{formatCount(video.comments_count)}</span>
+                </button>
+
+                {/* Repost button */}
+                <button
+                  className="action-icon flex flex-col items-center gap-0.5"
+                  style={{ animationDelay: "180ms", background: "none", border: "none", color: repostedVideos[video.id] ? "var(--success-color)" : "#fff", cursor: "pointer", padding: 0 }}
+                  onClick={() => handleRepost(video)}
+                >
+                  <Repeat size={26} fill={repostedVideos[video.id] ? "currentColor" : "none"} />
+                  <span className="text-[11px] font-medium" style={{ color: "rgba(255,255,255,0.9)" }}>{formatCount(video.reposts || 0)}</span>
+                </button>
+
+                {/* #12 — Bookmark/Save button with bounce */}
+                <button
+                  className={`action-icon flex flex-col items-center gap-0.5 ${saveAnimating[video.id] ? "bookmark-bounce" : ""}`}
+                  style={{ animationDelay: "240ms", background: "none", border: "none", color: savedVideos[video.id] ? "var(--warning-color)" : "#fff", cursor: "pointer", padding: 0 }}
+                  onClick={() => handleSave(video)}
+                >
+                  <Bookmark size={28} fill={savedVideos[video.id] ? "currentColor" : "none"} />
+                  <span className="text-[11px] font-medium" style={{ color: "rgba(255,255,255,0.9)" }}>{formatCount(video.saves || 0)}</span>
+                </button>
+
+                {/* Share button */}
+                <button
+                  className="action-icon flex flex-col items-center gap-0.5"
+                  style={{ animationDelay: "300ms", background: "none", border: "none", color: "#fff", cursor: "pointer", padding: 0 }}
+                  onClick={() => { setActiveModal("share"); setShareTab("send"); }}
+                >
+                  <Share2 size={26} />
+                  <span className="text-[11px] font-medium" style={{ color: "rgba(255,255,255,0.9)" }}>{formatCount(video.shares)}</span>
+                </button>
+
+                {/* Music disc */}
+                <div className="action-icon" style={{ animationDelay: "360ms" }}>
+                  <div
+                    className="w-10 h-10 rounded-full overflow-hidden"
+                    style={{ border: "2px solid rgba(255,255,255,0.3)", animation: "discSpin 4s linear infinite" }}
+                  >
+                    <img src={video.avatar || video.profile_url} alt="" className="w-full h-full object-cover" />
+                  </div>
+                </div>
+              </div>
+
+              {/* ═══ #9 — Video progress bar ═══ */}
+              <div className="absolute bottom-[68px] left-0 right-0 h-[2px]" style={{ background: "rgba(255,255,255,0.15)", zIndex: 10 }}>
+                <div
+                  style={{
+                    height: "100%",
+                    width: (isActive ? progress : 0) + "%",
+                    background: "var(--accent-color)",
+                    /* #9 — Smooth linear progress during playback, instant reset on video change */
+                    transition: isAnimating ? "none" : "width 0.05s linear",
+                    opacity: 0.9,
+                    borderRadius: 1,
+                  }}
+                />
+              </div>
             </div>
-          ))}
-        </div>
+          );
+        })}
       </div>
 
-      {/* BOTTOM NAV */}
-      <nav className="absolute bottom-0 left-0 right-0 flex justify-around items-center" style={{ height: "var(--bottom-nav-height)", background: "linear-gradient(to top, color-mix(in srgb, var(--bg-primary) 95%, transparent) 60%, transparent)", zIndex: "var(--z-sticky)", paddingBottom: "env(safe-area-inset-bottom)" }}>
-        {[[Home, "Home", "/"], [Radio, "Live", "/lives"], [MessageSquare, "Messages", "/messages"], [User, "Profile", "/profile"]].map(([Icon, label, to]) => (
-          <Link key={to} to={to} className="flex flex-col items-center justify-center text-mintza-muted text-[10px] gap-0.5 w-12 hover:text-mintza-text transition-colors no-underline">
-            <Icon size={22} /><span>{label}</span>
-          </Link>
-        ))}
-        <div className="relative -bottom-[18px]">
-          <Link to="/uploads" className="w-12 h-12 rounded-[var(--radius-md)] flex items-center justify-center no-underline hover:scale-105 active:scale-95 transition-transform" style={{ background: "var(--accent-gradient)", boxShadow: "var(--shadow-glow)" }}>
-            <Upload size={22} className="text-white" />
-          </Link>
-        </div>
-      </nav>
-
-      {/* ===== COMMENTS MODAL ===== */}
+      {/* ════════════════════════════════════════════════════════════════
+          #8 — COMMENTS BOTTOM SHEET (spring-style animation)
+         ════════════════════════════════════════════════════════════════ */}
       {activeModal === "comments" && (
-        <div className="modal-backdrop" style={{ alignItems: "flex-end", padding: 0 }} onClick={() => { setActiveModal(null); setReplyingTo(null); setCommentMoreMenu(null); }}>
-          <div className="modal-bottom-sheet max-w-[500px] mx-auto flex flex-col" style={{ maxHeight: "80vh" }} onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between shrink-0" style={{ padding: "14px 16px", borderBottom: "1px solid var(--border-color)" }}>
-              <div className="flex items-center gap-3">
-                <span className="text-mintza-text text-[14px] font-bold">{formatCount(currentVideo && currentVideo.comments_count ? currentVideo.comments_count : 0)} comments</span>
-                <div className="flex rounded-[var(--radius-full)] overflow-hidden" style={{ border: "1px solid var(--border-color)" }}>
-                  {["top", "newest"].map(s => (
-                    <button key={s} className="px-3 py-1 text-[11px] font-medium cursor-pointer transition-colors" style={{ background: commentSort === s ? "var(--accent-glow)" : "transparent", color: commentSort === s ? "var(--accent-color)" : "var(--text-muted)", border: "none", borderRight: s === "top" ? "1px solid var(--border-color)" : "none" }} onClick={() => setCommentSort(s)}>
-                      {s === "top" ? "Top" : "Newest"}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <button className="icon-btn" style={{ width: 32, height: 32 }} onClick={() => { setActiveModal(null); setReplyingTo(null); }}><X size={18} /></button>
+        <>
+          {/* Backdrop */}
+          <div className="absolute inset-0 overlay-fade" style={{ background: "rgba(0,0,0,0.5)", zIndex: 50 }} onClick={() => setActiveModal(null)} />
+
+          {/* Sheet */}
+          <div
+            className="sheet-up absolute bottom-0 left-0 right-0 flex flex-col"
+            style={{
+              height: "65%",
+              background: "var(--bg-primary)",
+              borderRadius: "16px 16px 0 0",
+              zIndex: 51,
+              border: "1px solid var(--border-color)",
+              borderBottom: "none",
+            }}
+          >
+            {/* Handle */}
+            <div className="flex justify-center pt-3 pb-2">
+              <div className="w-10 h-1 rounded-full" style={{ background: "var(--text-dim)", opacity: 0.4 }} />
             </div>
-            <div className="flex-1 overflow-y-auto no-scrollbar" style={{ padding: "12px 16px" }}>
-              {sortedComments().length > 0 ? sortedComments().map(c => renderComment(c)) : (
-                <div className="flex flex-col items-center justify-center h-40 text-mintza-muted text-sm gap-2">
-                  <MessageCircle size={30} className="opacity-20" />
-                  <p>No comments yet.</p>
-                  <p className="text-[11px] opacity-50">Be the first!</p>
+
+            {/* Header */}
+            <div className="flex items-center justify-between px-4 pb-3" style={{ borderBottom: "1px solid var(--border-color)" }}>
+              <span className="text-[15px] font-bold" style={{ color: "var(--text-primary)" }}>{formatCount(currentVideo?.comments_count || 0)} comments</span>
+              <div className="flex items-center gap-2">
+                <button className="flex items-center gap-1 px-2.5 py-1 rounded-[var(--radius-full)] text-[11px] font-semibold cursor-pointer" style={{ background: commentSort === "top" ? "var(--accent-glow)" : "var(--bg-tertiary)", color: commentSort === "top" ? "var(--accent-color)" : "var(--text-muted)", border: "none" }} onClick={() => setCommentSort("top")}>Top</button>
+                <button className="flex items-center gap-1 px-2.5 py-1 rounded-[var(--radius-full)] text-[11px] font-semibold cursor-pointer" style={{ background: commentSort === "newest" ? "var(--accent-glow)" : "var(--bg-tertiary)", color: commentSort === "newest" ? "var(--accent-color)" : "var(--text-muted)", border: "none" }} onClick={() => setCommentSort("newest")}>Newest</button>
+                <button className="p-1 rounded-full cursor-pointer" style={{ background: "transparent", border: "none", color: "var(--text-dim)" }} onClick={() => setActiveModal(null)}><X size={18} /></button>
+              </div>
+            </div>
+
+            {/* Comments list */}
+            <div className="flex-1 overflow-y-auto px-4 pt-3" style={{ WebkitOverflowScrolling: "touch" }}>
+              {sortedComments().map(c => renderComment(c, false))}
+              {comments.length === 0 && (
+                <div className="flex flex-col items-center justify-center py-12" style={{ color: "var(--text-dim)" }}>
+                  <MessageCircle size={32} className="mb-2" />
+                  <p className="text-sm">No comments yet</p>
                 </div>
               )}
             </div>
-            <div className="shrink-0" style={{ padding: "10px 12px", borderTop: "1px solid var(--border-color)", background: "var(--bg-secondary)" }}>
+
+            {/* Comment input */}
+            <div className="px-4 py-3" style={{ borderTop: "1px solid var(--border-color)", background: "var(--bg-secondary)" }}>
               {renderAttachmentBar(selectedImage, selectedGif, () => setSelectedImage(null), () => setSelectedGif(null))}
               <div className="flex items-center gap-1.5">
                 <button className="p-1.5 rounded-full cursor-pointer" style={{ background: "transparent", border: "none", color: "var(--text-muted)" }} onClick={() => imageInputRef.current && imageInputRef.current.click()}><Image size={18} /></button>
-                <button className="p-1.5 rounded-full cursor-pointer" style={{ background: "transparent", border: "none", color: "var(--text-muted)" }} onClick={() => setShowGifPicker("comment")}><Film size={18} /></button>
-                <Smile size={18} className="text-mintza-muted shrink-0 cursor-pointer" />
-                <input className="flex-1 bg-mintza-secondary/10 border-none rounded-[var(--radius-full)] px-4 py-2.5 text-[13px] text-mintza-text outline-none placeholder-mintza-muted transition-colors" placeholder="Add comment..." value={commentText} onChange={e => setCommentText(e.target.value)} onKeyDown={e => { if (e.key === "Enter") postComment(); }} />
-                <button className="w-8 h-8 rounded-full flex items-center justify-center border-none cursor-pointer shrink-0 transition-all" style={commentText.trim() || selectedImage || selectedGif ? { background: "var(--accent-color)", color: "#fff", transform: "scale(1.05)" } : { background: "var(--bg-tertiary)", color: "var(--text-dim)" }} onClick={postComment}><Send size={15} /></button>
+                <button className="p-1.5 rounded-full cursor-pointer" style={{ background: "transparent", border: "none", color: "var(--text-muted)" }} onClick={() => setShowGifPicker("main")}><Film size={18} /></button>
+                <button className="p-1.5 rounded-full cursor-pointer" style={{ background: "transparent", border: "none", color: "var(--text-muted)" }} onClick={() => {}}><Smile size={18} /></button>
+                <input
+                  className="flex-1 bg-transparent border-none text-[13px] outline-none"
+                  style={{ padding: "6px 0", minWidth: 0, width: "100%", color: "var(--text-primary)" }}
+                  placeholder="Add a comment..."
+                  value={commentText}
+                  onChange={e => setCommentText(e.target.value)}
+                  onKeyDown={e => { if (e.key === "Enter") postComment(); }}
+                />
+                <button
+                  className="w-8 h-8 rounded-full flex items-center justify-center border-none cursor-pointer shrink-0 transition-all"
+                  style={commentText.trim() || selectedImage || selectedGif ? { background: "var(--accent-color)", color: "#fff" } : { background: "var(--bg-hover)", color: "var(--text-dim)" }}
+                  onClick={postComment}
+                >
+                  <Send size={14} />
+                </button>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ===== SHARE SHEET ===== */}
-      {activeModal === "share" && currentVideo && (
-        <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
-          <div className="modal-content w-[92%] max-w-[400px] p-0 overflow-hidden" style={{ borderRadius: "var(--radius-lg)" }} onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 pt-5 pb-2">
-              <h3 className="text-mintza-text text-[16px] font-bold">Share to</h3>
-              <button className="icon-btn" style={{ width: 32, height: 32 }} onClick={() => setActiveModal(null)}><X size={18} /></button>
-            </div>
-
-            {/* Copy Link */}
-            <div className="px-5 py-2">
-              <button className="flex items-center gap-3 w-full p-3 rounded-[var(--radius-md)] cursor-pointer border-none text-left transition-all hover:scale-[1.02] active:scale-[0.98]" style={{ background: "var(--accent-glow)", border: "1px solid var(--accent-color)" }} onClick={() => handleCopyLink(currentVideo)}>
-                <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: "var(--accent-color)" }}><Link2 size={18} className="text-white" /></div>
-                <div className="flex-1">
-                  <div className="text-[13px] font-semibold text-mintza-text">Copy Link</div>
-                  <div className="text-[10px] text-mintza-muted truncate max-w-[220px]">{getShareUrl(currentVideo.id)}</div>
+              {showGifPicker === "main" && (
+                <div className="mt-2 rounded-[var(--radius-md)] p-2" style={{ background: "var(--bg-primary)", border: "1px solid var(--border-color)", maxHeight: 200, overflowY: "auto" }}>
+                  <div className="flex gap-1.5 mb-2 overflow-x-auto pb-1">
+                    {GIF_CATEGORIES.map(cat => (
+                      <button key={cat} className="px-2.5 py-1 rounded-[var(--radius-full)] text-[11px] font-medium whitespace-nowrap cursor-pointer" style={{ background: gifCategory === cat ? "var(--accent-color)" : "var(--bg-tertiary)", color: gifCategory === cat ? "#fff" : "var(--text-muted)", border: "none" }} onClick={() => { setGifCategory(cat); setGifSearch(""); }}>{cat}</button>
+                    ))}
+                  </div>
+                  <input className="w-full bg-transparent border-none text-[12px] outline-none mb-2" style={{ color: "var(--text-primary)", padding: "4px 0", borderBottom: "1px solid var(--border-color)" }} placeholder="Search GIFs..." value={gifSearch} onChange={e => setGifSearch(e.target.value)} />
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {/* #13 — GIF cascading fade-in */}
+                    {filteredGifs.map((g, i) => (
+                      <div
+                        key={g.id}
+                        className="rounded-[var(--radius-sm)] overflow-hidden cursor-pointer hover:opacity-80 transition-opacity"
+                        style={{ animation: `gifFadeIn 0.25s ease ${i * 25}ms forwards`, opacity: 0 }}
+                        onClick={() => { setSelectedGif(g); setShowGifPicker(null); }}
+                      >
+                        <img src={g.url} alt={g.title} className="w-full h-14 object-cover" />
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <Copy size={16} style={{ color: "var(--accent-color)" }} />
-              </button>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* ════════════════════════════════════════════════════════════════
+          #11 — SHARE SHEET (animated)
+         ════════════════════════════════════════════════════════════════ */}
+      {activeModal === "share" && (
+        <>
+          <div className="absolute inset-0 overlay-fade" style={{ background: "rgba(0,0,0,0.5)", zIndex: 50 }} onClick={() => setActiveModal(null)} />
+          <div
+            className="share-up absolute bottom-0 left-0 right-0 flex flex-col"
+            style={{
+              maxHeight: "75%",
+              background: "var(--bg-primary)",
+              borderRadius: "16px 16px 0 0",
+              zIndex: 51,
+              border: "1px solid var(--border-color)",
+              borderBottom: "none",
+              overflow: "hidden",
+            }}
+          >
+            {/* Handle */}
+            <div className="flex justify-center pt-3 pb-2">
+              <div className="w-10 h-1 rounded-full" style={{ background: "var(--text-dim)", opacity: 0.4 }} />
             </div>
 
-            {/* Platform grid */}
-            <div className="px-5 pt-3 pb-2">
-              <div className="grid grid-cols-4 gap-2.5">
-                {SHARE_PLATFORMS.map(app => (
-                  <button key={app.key} className="flex flex-col items-center gap-1.5 bg-transparent border-none text-mintza-text cursor-pointer p-1.5 hover:scale-105 active:scale-95 transition-transform rounded-[var(--radius-md)]" onClick={() => shareToExternal(app.key, currentVideo)}>
-                    <div className="w-12 h-12 rounded-full flex items-center justify-center text-[15px] font-bold" style={{ background: app.bg + "18", color: app.bg }}>{app.label}</div>
-                    <span className="text-[10px] text-mintza-muted leading-tight">{app.name}</span>
-                  </button>
-                ))}
-              </div>
+            {/* Tabs */}
+            <div className="flex gap-0 px-4 mb-3" style={{ borderBottom: "1px solid var(--border-color)" }}>
+              <button className="flex-1 py-2.5 text-[13px] font-semibold cursor-pointer text-center" style={{ background: "transparent", border: "none", color: shareTab === "send" ? "var(--text-primary)" : "var(--text-dim)", borderBottom: shareTab === "send" ? "2px solid var(--accent-color)" : "2px solid transparent" }} onClick={() => setShareTab("send")}>Send to</button>
+              <button className="flex-1 py-2.5 text-[13px] font-semibold cursor-pointer text-center" style={{ background: "transparent", border: "none", color: shareTab === "share" ? "var(--text-primary)" : "var(--text-dim)", borderBottom: shareTab === "share" ? "2px solid var(--accent-color)" : "2px solid transparent" }} onClick={() => setShareTab("share")}>Share to</button>
             </div>
 
-            {/* Send to Friend */}
-            <div className="px-5 pt-3 pb-1">
-              <button className="flex items-center gap-3 w-full p-2.5 rounded-[var(--radius-md)] bg-transparent border-none text-mintza-text cursor-pointer hover:bg-mintza-secondary/30 transition-colors text-left" onClick={() => { setActiveModal("internalShare"); setFriendSearch(""); }}>
-                <Users size={18} style={{ color: "var(--accent-color)" }} />
-                <span className="text-[13px]">Send to Friend</span>
-              </button>
-            </div>
+            <div className="flex-1 overflow-y-auto px-4 pb-4" style={{ WebkitOverflowScrolling: "touch" }}>
+              {shareTab === "send" ? (
+                <>
+                  {/* Friend search */}
+                  <input
+                    className="w-full bg-transparent border-none text-[13px] outline-none mb-3"
+                    style={{ color: "var(--text-primary)", padding: "8px 12px", background: "var(--bg-tertiary)", borderRadius: "var(--radius-full)" }}
+                    placeholder="Search friends..."
+                    value={friendSearch}
+                    onChange={e => setFriendSearch(e.target.value)}
+                  />
+                  {/* Friends */}
+                  <p className="text-[11px] font-semibold mb-2" style={{ color: "var(--text-dim)" }}>FRIENDS</p>
+                  <div className="flex flex-col gap-1 mb-4">
+                    {filteredFriends.map((f, i) => (
+                      <button
+                        key={f.id}
+                        className="icon-pop flex items-center gap-3 px-3 py-2.5 rounded-[var(--radius-md)] cursor-pointer"
+                        style={{ background: "transparent", border: "none", color: "var(--text-primary)", width: "100%", textAlign: "left", animationDelay: (i * 30) + "ms" }}
+                        onClick={() => handleInternalShare({ type: "friend", ...f }, currentVideo)}
+                      >
+                        <img src={f.avatar} alt="" className="w-9 h-9 rounded-full object-cover" />
+                        <span className="text-[13px] font-medium">@{f.username}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {/* Communities */}
+                  <p className="text-[11px] font-semibold mb-2" style={{ color: "var(--text-dim)" }}>COMMUNITIES</p>
+                  <div className="flex flex-col gap-1">
+                    {MOCK_COMMUNITIES.map((cm, i) => (
+                      <button
+                        key={cm.id}
+                        className="icon-pop flex items-center gap-3 px-3 py-2.5 rounded-[var(--radius-md)] cursor-pointer"
+                        style={{ background: "transparent", border: "none", color: "var(--text-primary)", width: "100%", textAlign: "left", animationDelay: ((filteredFriends.length + i) * 30) + "ms" }}
+                        onClick={() => handleInternalShare({ type: "community", ...cm }, currentVideo)}
+                      >
+                        <span className="w-9 h-9 rounded-full flex items-center justify-center text-lg" style={{ background: "var(--bg-tertiary)" }}>{cm.icon}</span>
+                        <div className="flex-1 text-left">
+                          <p className="text-[13px] font-medium">{cm.name}</p>
+                          <p className="text-[10px]" style={{ color: "var(--text-dim)" }}>{cm.members} members</p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
+                  {/* #11b — Share platforms with icon pop */}
+                  <p className="text-[11px] font-semibold mb-3" style={{ color: "var(--text-dim)" }}>SHARE TO</p>
+                  <div className="grid grid-cols-4 gap-4 mb-5">
+                    {SHARE_PLATFORMS.map((p, i) => (
+                      <button
+                        key={p.key}
+                        className="icon-pop flex flex-col items-center gap-1.5 cursor-pointer"
+                        style={{ background: "transparent", border: "none", color: "var(--text-primary)", padding: 0, animationDelay: (i * 30) + "ms" }}
+                        onClick={() => shareToExternal(p.key, currentVideo)}
+                      >
+                        <div className="w-12 h-12 rounded-full flex items-center justify-center text-white text-[13px] font-bold" style={{ background: p.bg }}>
+                          {p.label}
+                        </div>
+                        <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>{p.name}</span>
+                      </button>
+                    ))}
+                  </div>
 
-            {/* Remix */}
-            <div className="px-5 py-1">
-              <div className="text-[10px] font-semibold text-mintza-dim uppercase tracking-wider mb-1.5 px-1">Remix</div>
-              {[
-                { Icon: Scissors, label: "Create Duet", color: "var(--info-color)", mode: "duet", perm: "allow_duets" },
-                { Icon: Zap, label: "Create Reaction", color: "var(--warning-color)", mode: "reaction", perm: "allow_reactions" },
-                { Icon: Film, label: "Create Stitch", color: "var(--accent-color)", mode: "stitch", perm: "allow_stitch" },
-              ].map(item => {
-                const disabled = currentVideo[item.perm] === false;
-                return (
-                  <button key={item.mode} className={"flex items-center gap-3 w-full p-2.5 rounded-[var(--radius-md)] bg-transparent border-none cursor-pointer transition-colors text-left " + (disabled ? "opacity-40" : "hover:bg-mintza-secondary/30")} style={{ color: disabled ? "var(--text-dim)" : "var(--text-primary)" }} onClick={() => { if (!disabled) handleRemix(item.mode, currentVideo); }}>
-                    <item.Icon size={18} style={{ color: item.color }} />
-                    <span className="text-[13px]">{item.label}</span>
-                    {disabled && <span className="text-[10px] text-mintza-dim ml-auto">Disabled</span>}
-                  </button>
-                );
-              })}
-            </div>
+                  {/* Quick actions */}
+                  <p className="text-[11px] font-semibold mb-3" style={{ color: "var(--text-dim)" }}>MORE OPTIONS</p>
+                  <div className="flex flex-col gap-1">
+                    <button className="icon-pop flex items-center gap-3 px-3 py-3 rounded-[var(--radius-md)] cursor-pointer" style={{ background: "transparent", border: "none", color: "var(--text-primary)", width: "100%", textAlign: "left", animationDelay: "260ms" }} onClick={() => handleCopyLink(currentVideo)}>
+                      <div className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background: "var(--bg-tertiary)" }}><Link2 size={16} /></div>
+                      <span className="text-[13px]">Copy Link</span>
+                    </button>
+                    <button className="icon-pop flex items-center gap-3 px-3 py-3 rounded-[var(--radius-md)] cursor-pointer" style={{ background: "transparent", border: "none", color: "var(--text-primary)", width: "100%", textAlign: "left", animationDelay: "290ms" }} onClick={() => handleDownload(currentVideo)}>
+                      <div className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background: "var(--bg-tertiary)" }}><Download size={16} /></div>
+                      <span className="text-[13px]">Download Video</span>
+                    </button>
+                    <button className="icon-pop flex items-center gap-3 px-3 py-3 rounded-[var(--radius-md)] cursor-pointer" style={{ background: "transparent", border: "none", color: "var(--text-primary)", width: "100%", textAlign: "left", animationDelay: "320ms" }} onClick={() => showToast("QR code coming soon", "info")}>
+                      <div className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background: "var(--bg-tertiary)" }}><QrCode size={16} /></div>
+                      <span className="text-[13px]">QR Code</span>
+                    </button>
+                  </div>
 
-            {/* Other */}
-            <div className="px-5 pt-1 pb-4" style={{ borderTop: "1px solid var(--border-color)" }}>
-              <button className="flex items-center gap-3 w-full p-2.5 rounded-[var(--radius-md)] bg-transparent border-none text-mintza-text cursor-pointer hover:bg-mintza-secondary/30 transition-colors text-left" onClick={() => setActiveModal("qrCode")}>
-                <QrCode size={18} style={{ color: "var(--text-muted)" }} /><span className="text-[13px]">QR Code</span>
-              </button>
-              <button className="flex items-center gap-3 w-full p-2.5 rounded-[var(--radius-md)] bg-transparent border-none text-mintza-text cursor-pointer hover:bg-mintza-secondary/30 transition-colors text-left" onClick={() => handleDownload(currentVideo)}>
-                <Download size={18} style={{ color: "var(--text-muted)" }} /><span className="text-[13px]">Download Video</span>
-                {currentVideo.allow_download === false && <span className="text-[10px] text-mintza-dim ml-auto">Disabled</span>}
-              </button>
-              <button className="flex items-center gap-3 w-full p-2.5 rounded-[var(--radius-md)] bg-transparent border-none cursor-pointer hover:bg-mintza-secondary/30 transition-colors text-left" style={{ color: "var(--danger-color)" }} onClick={() => { setActiveModal("report"); setReportReason(""); }}>
-                <Flag size={18} /><span className="text-[13px]">Report</span>
+                  {/* Remix options */}
+                  {currentVideo && (
+                    <>
+                      <p className="text-[11px] font-semibold mb-3 mt-4" style={{ color: "var(--text-dim)" }}>REMIX</p>
+                      <div className="flex gap-2">
+                        {[
+                          { mode: "duet", icon: <Users size={16} />, label: "Duet", color: "var(--info-color)" },
+                          { mode: "reaction", icon: <Zap size={16} />, label: "Reaction", color: "var(--warning-color)" },
+                          { mode: "stitch", icon: <Scissors size={16} />, label: "Stitch", color: "var(--accent-color)" },
+                        ].map((r, i) => (
+                          <button
+                            key={r.mode}
+                            className="icon-pop flex-1 flex flex-col items-center gap-1.5 py-3 rounded-[var(--radius-md)] cursor-pointer"
+                            style={{ background: "var(--bg-tertiary)", border: "1px solid var(--border-color)", color: r.color, animationDelay: (350 + i * 30) + "ms" }}
+                            onClick={() => handleRemix(r.mode, currentVideo)}
+                          >
+                            {r.icon}
+                            <span className="text-[11px] font-medium">{r.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* ════════════════════════════════════════════════════════════════
+          REPORT MODAL
+         ════════════════════════════════════════════════════════════════ */}
+      {activeModal === "report" && (
+        <>
+          <div className="absolute inset-0 overlay-fade" style={{ background: "rgba(0,0,0,0.5)", zIndex: 50 }} onClick={() => { setActiveModal(null); setReportReason(""); }} />
+          <div className="sheet-up absolute bottom-0 left-0 right-0 p-5" style={{ background: "var(--bg-primary)", borderRadius: "16px 16px 0 0", zIndex: 51, border: "1px solid var(--border-color)", borderBottom: "none" }}>
+            <div className="flex justify-center mb-4"><div className="w-10 h-1 rounded-full" style={{ background: "var(--text-dim)", opacity: 0.4 }} /></div>
+            <h3 className="text-[16px] font-bold mb-4" style={{ color: "var(--text-primary)" }}>Report Video</h3>
+            <textarea
+              className="w-full rounded-[var(--radius-md)] p-3 text-[13px] outline-none resize-none"
+              style={{ background: "var(--bg-tertiary)", border: "1px solid var(--border-color)", color: "var(--text-primary)", minHeight: 100 }}
+              placeholder="Describe the issue..."
+              value={reportReason}
+              onChange={e => setReportReason(e.target.value)}
+            />
+            <div className="flex gap-2 mt-4">
+              <button className="flex-1 py-2.5 rounded-[var(--radius-full)] text-[13px] font-semibold cursor-pointer" style={{ background: "var(--bg-tertiary)", border: "none", color: "var(--text-muted)" }} onClick={() => { setActiveModal(null); setReportReason(""); }}>Cancel</button>
+              <button className="flex-1 py-2.5 rounded-[var(--radius-full)] text-[13px] font-semibold text-white cursor-pointer" style={{ background: "var(--danger-color)", border: "none" }} onClick={handleReport} disabled={reportSending}>
+                {reportSending ? <Loader2 size={16} className="animate-spin mx-auto" /> : "Report"}
               </button>
             </div>
           </div>
-        </div>
+        </>
       )}
 
-      {/* ===== INTERNAL SHARE ===== */}
-      {activeModal === "internalShare" && currentVideo && (
-        <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
-          <div className="modal-content w-[92%] max-w-[400px] p-0 overflow-hidden" style={{ borderRadius: "var(--radius-lg)" }} onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 pt-5 pb-3">
-              <h3 className="text-mintza-text text-[16px] font-bold">Send to</h3>
-              <button className="icon-btn" style={{ width: 32, height: 32 }} onClick={() => setActiveModal(null)}><X size={18} /></button>
-            </div>
-            <div className="px-5 pb-3">
-              <div className="flex items-center gap-2 rounded-[var(--radius-full)] px-3 py-2.5" style={{ background: "var(--bg-tertiary)", border: "1px solid var(--border-color)" }}>
-                <span className="text-mintza-dim text-sm">&#128269;</span>
-                <input className="flex-1 bg-transparent border-none text-mintza-text text-[13px] outline-none placeholder-mintza-muted" style={{ padding: 0, minWidth: 0, width: "100%" }} placeholder="Search friends..." value={friendSearch} onChange={e => setFriendSearch(e.target.value)} autoFocus />
-              </div>
-            </div>
-            <div className="px-2 max-h-[40vh] overflow-y-auto no-scrollbar">
-              <div className="text-[10px] font-semibold text-mintza-dim uppercase tracking-wider px-3 py-1.5">Friends</div>
-              {MOCK_FRIENDS.filter(f => !friendSearch || f.username.toLowerCase().includes(friendSearch.toLowerCase())).map(friend => (
-                <button key={friend.id} className="flex items-center gap-3 w-full p-2.5 rounded-[var(--radius-md)] bg-transparent border-none text-mintza-text cursor-pointer hover:bg-mintza-secondary/30 transition-colors text-left" onClick={() => handleInternalShare({ type: "friend", id: friend.id, username: friend.username }, currentVideo)}>
-                  <img src={friend.avatar} className="w-10 h-10 rounded-full object-cover" alt="" />
-                  <div className="flex-1 min-w-0"><div className="text-[13px] font-semibold truncate">@{friend.username}</div><div className="text-[10px] text-mintza-muted">Friend</div></div>
-                  <Send size={16} style={{ color: "var(--accent-color)" }} />
-                </button>
-              ))}
-              <div className="text-[10px] font-semibold text-mintza-dim uppercase tracking-wider px-3 py-1.5 mt-2">Communities</div>
-              {MOCK_COMMUNITIES.filter(c => !friendSearch || c.name.toLowerCase().includes(friendSearch.toLowerCase())).map(community => (
-                <button key={community.id} className="flex items-center gap-3 w-full p-2.5 rounded-[var(--radius-md)] bg-transparent border-none text-mintza-text cursor-pointer hover:bg-mintza-secondary/30 transition-colors text-left" onClick={() => handleInternalShare({ type: "community", id: community.id, name: community.name }, currentVideo)}>
-                  <div className="w-10 h-10 rounded-full flex items-center justify-center text-lg" style={{ background: "var(--bg-tertiary)", border: "1px solid var(--border-color)" }}>{community.icon}</div>
-                  <div className="flex-1 min-w-0"><div className="text-[13px] font-semibold truncate">{community.name}</div><div className="text-[10px] text-mintza-muted">{community.members} members</div></div>
-                  <Send size={16} style={{ color: "var(--accent-color)" }} />
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ===== QR CODE ===== */}
-      {activeModal === "qrCode" && currentVideo && (
-        <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
-          <div className="modal-content w-[85%] max-w-[320px] p-6 text-center" onClick={e => e.stopPropagation()}>
-            <h3 className="text-mintza-text text-[16px] font-bold mb-4">QR Code</h3>
-            <div className="inline-block p-3 rounded-[var(--radius-lg)] mb-4" style={{ background: "#fff", border: "1px solid var(--border-color)" }}>
-              <img src={"https://chart.googleapis.com/chart?chs=200x200&cht=qr&chl=" + encodeURIComponent(getShareUrl(currentVideo.id)) + "&choe=UTF-8"} alt="QR Code" className="w-[200px] h-[200px]" style={{ imageRendering: "pixelated" }} />
-            </div>
-            <p className="text-mintza-muted text-[11px] mb-4 break-all leading-relaxed">{getShareUrl(currentVideo.id)}</p>
-            <button className="w-full py-2.5 rounded-[var(--radius-full)] font-semibold text-white text-[13px] border-none cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]" style={{ background: "var(--accent-gradient)" }} onClick={() => handleCopyLink(currentVideo)}>Copy Link</button>
-          </div>
-        </div>
-      )}
-
-      {/* ===== REPORT ===== */}
-      {activeModal === "report" && currentVideo && (
-        <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
-          <div className="modal-content w-[90%] max-w-[380px] p-5" onClick={e => e.stopPropagation()}>
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-mintza-text text-[16px] font-bold">Report Video</h3>
-              <button className="icon-btn" style={{ width: 32, height: 32 }} onClick={() => setActiveModal(null)}><X size={18} /></button>
-            </div>
-            <p className="text-mintza-muted text-[12px] mb-3">Why are you reporting this video?</p>
-            <textarea className="w-full rounded-[var(--radius-md)] p-3 text-[13px] text-mintza-text outline-none resize-none" rows={3} style={{ background: "var(--bg-tertiary)", border: "1px solid var(--border-color)" }} placeholder="Describe the issue..." value={reportReason} onChange={e => setReportReason(e.target.value)} />
-            <button className="w-full mt-3 py-2.5 rounded-[var(--radius-full)] font-semibold text-white text-[13px] border-none cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50" style={{ background: "var(--danger-color)" }} disabled={!reportReason.trim() || reportSending} onClick={handleReport}>
-              {reportSending ? <Loader2 size={16} className="animate-spin inline-block" /> : "Submit Report"}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ===== VIDEO MORE MENU ===== */}
-      {showVideoMore && currentVideo && (
-        <div className="modal-backdrop" style={{ padding: 0 }} onClick={() => setShowVideoMore(false)}>
-          <div className="glass" style={{ position: "absolute", right: 16, bottom: "calc(var(--bottom-nav-height) + 200px)", background: "var(--bg-secondary)", border: "1px solid var(--border-color)", borderRadius: "var(--radius-md)", padding: "4px", minWidth: 200, zIndex: 9999, boxShadow: "var(--shadow-lg)" }} onClick={e => e.stopPropagation()}>
-            <button className="flex items-center gap-3 w-full px-4 py-3 rounded-[var(--radius-sm)] text-[13px] text-mintza-text cursor-pointer hover:bg-mintza-secondary/30 transition-colors bg-transparent border-none text-left" onClick={() => { setShowVideoMore(false); handleSave(currentVideo); }}>
-              <Bookmark size={16} style={{ color: savedVideos[currentVideo.id] ? "var(--warning-color)" : "var(--text-muted)" }} />
-              {savedVideos[currentVideo.id] ? "Unsave Video" : "Save Video"}
-            </button>
-            <button className="flex items-center gap-3 w-full px-4 py-3 rounded-[var(--radius-sm)] text-[13px] text-mintza-text cursor-pointer hover:bg-mintza-secondary/30 transition-colors bg-transparent border-none text-left" onClick={() => { setShowVideoMore(false); handleDownload(currentVideo); }}>
-              <Download size={16} style={{ color: "var(--text-muted)" }} /> Download Video
-            </button>
-            <button className="flex items-center gap-3 w-full px-4 py-3 rounded-[var(--radius-sm)] text-[13px] text-mintza-text cursor-pointer hover:bg-mintza-secondary/30 transition-colors bg-transparent border-none text-left" onClick={() => { setShowVideoMore(false); handleCopyLink(currentVideo); }}>
-              <Link2 size={16} style={{ color: "var(--text-muted)" }} /> Copy Link
-            </button>
-            <button className="flex items-center gap-3 w-full px-4 py-3 rounded-[var(--radius-sm)] text-[13px] text-mintza-text cursor-pointer hover:bg-mintza-secondary/30 transition-colors bg-transparent border-none text-left" onClick={() => { setShowVideoMore(false); setActiveModal("qrCode"); }}>
-              <QrCode size={16} style={{ color: "var(--text-muted)" }} /> QR Code
-            </button>
-            {currentVideo.type && currentVideo.type !== "original" && currentVideo.parent_video_id && (
-              <button className="flex items-center gap-3 w-full px-4 py-3 rounded-[var(--radius-sm)] text-[13px] text-mintza-text cursor-pointer hover:bg-mintza-secondary/30 transition-colors bg-transparent border-none text-left" onClick={() => { setShowVideoMore(false); navigate("/video/" + currentVideo.parent_video_id); }}>
-                <Video size={16} style={{ color: "var(--text-muted)" }} /> View Original
-              </button>
-            )}
-            {currentVideo.type && currentVideo.type !== "original" && (
-              <button className="flex items-center gap-3 w-full px-4 py-3 rounded-[var(--radius-sm)] text-[13px] text-mintza-text cursor-pointer hover:bg-mintza-secondary/30 transition-colors bg-transparent border-none text-left" onClick={() => { setShowVideoMore(false); }}>
-                <Scissors size={16} style={{ color: REMIX_COLORS[currentVideo.type] || "var(--text-muted)" }} />
-                {"View All " + (currentVideo.type === "duet" ? "Duets" : currentVideo.type === "reaction" ? "Reactions" : "Stitches")}
-              </button>
-            )}
-            <div style={{ height: 1, background: "var(--border-color)", margin: "4px 8px" }} />
-            <button className="flex items-center gap-3 w-full px-4 py-3 rounded-[var(--radius-sm)] text-[13px] cursor-pointer hover:bg-mintza-secondary/30 transition-colors bg-transparent border-none text-left" style={{ color: "var(--danger-color)" }} onClick={() => { setShowVideoMore(false); setActiveModal("report"); setReportReason(""); }}>
-              <Flag size={16} /> Report
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ===== GIF PICKER ===== */}
-      {showGifPicker && (
-        <div className="modal-backdrop" onClick={() => setShowGifPicker(null)}>
-          <div className="modal-bottom-sheet max-w-[500px] mx-auto flex flex-col" style={{ maxHeight: "75vh" }} onClick={e => e.stopPropagation()}>
-            <div className="flex items-center gap-3 shrink-0" style={{ padding: "14px 16px", borderBottom: "1px solid var(--border-color)" }}>
-              <div className="flex-1 flex items-center gap-2 rounded-[var(--radius-full)] px-3 py-2" style={{ background: "var(--bg-tertiary)", border: "1px solid var(--border-color)" }}>
-                <span className="text-mintza-dim text-sm">&#128269;</span>
-                <input className="flex-1 bg-transparent border-none text-mintza-text text-[13px] outline-none placeholder-mintza-muted" style={{ padding: 0, minWidth: 0, width: "100%" }} placeholder="Search GIFs..." value={gifSearch} onChange={e => setGifSearch(e.target.value)} autoFocus />
-                {gifSearch && <button className="text-mintza-dim cursor-pointer p-0 bg-transparent border-none" onClick={() => setGifSearch("")}><X size={14} /></button>}
-              </div>
-              <button className="icon-btn" style={{ width: 32, height: 32 }} onClick={() => setShowGifPicker(null)}><X size={18} /></button>
-            </div>
-            <div className="flex gap-1 overflow-x-auto no-scrollbar shrink-0" style={{ padding: "8px 12px" }}>
-              {GIF_CATEGORIES.map(cat => {
-                const active = gifCategory === cat && !gifSearch;
-                return (
-                  <button key={cat} className="px-3 py-1.5 rounded-[var(--radius-full)] text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0" style={{ background: active ? "var(--accent-glow)" : "var(--bg-tertiary)", color: active ? "var(--accent-color)" : "var(--text-muted)", border: "1px solid", borderColor: active ? "var(--accent-color)" : "var(--border-color)" }} onClick={() => { setGifCategory(cat); setGifSearch(""); }}>
-                    {cat}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="flex-1 overflow-y-auto no-scrollbar" style={{ padding: "8px 12px" }}>
-              <div className="grid grid-cols-3 gap-2">
-                {filteredGifs.map(gif => (
-                  <button key={gif.id} className="rounded-[var(--radius-md)] overflow-hidden cursor-pointer border-none p-0 hover:scale-[1.03] active:scale-[0.97] transition-transform" style={{ background: "transparent" }} onClick={() => {
-                    const g = { id: gif.id, url: gif.url, title: gif.title };
-                    if (showGifPicker === "reply") setReplyGif(g);
-                    else setSelectedGif(g);
-                    setShowGifPicker(null);
-                  }}>
-                    <img src={gif.url} alt={gif.title} className="w-full h-20 object-cover rounded-[var(--radius-md)]" loading="lazy" />
-                    <div className="text-[9px] text-mintza-dim mt-0.5 truncate">{gif.title}</div>
-                  </button>
-                ))}
-                {filteredGifs.length === 0 && <div className="col-span-3 text-center text-mintza-dim text-sm py-8">No GIFs found</div>}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ===== COMMENT MORE MENU ===== */}
+      {/* ════════════════════════════════════════════════════════════════
+          COMMENT MORE MENU
+         ════════════════════════════════════════════════════════════════ */}
       {commentMoreMenu && (
-        <div className="modal-backdrop" style={{ padding: 0 }} onClick={() => setCommentMoreMenu(null)}>
-          <div className="glass" style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", background: "var(--bg-secondary)", border: "1px solid var(--border-color)", borderRadius: "var(--radius-md)", padding: "4px", minWidth: 160, zIndex: 9999, boxShadow: "var(--shadow-lg)" }} onClick={e => e.stopPropagation()}>
-            <button className="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-[var(--radius-sm)] text-[13px] text-mintza-text cursor-pointer hover:bg-mintza-secondary/30 transition-colors bg-transparent border-none text-left" onClick={() => togglePinComment(commentMoreMenu)}>
-              <Pin size={14} /> {comments.find(c => c.id === commentMoreMenu) && comments.find(c => c.id === commentMoreMenu).isPinned ? "Unpin" : "Pin"} comment
-            </button>
-            <button className="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-[var(--radius-sm)] text-[13px] cursor-pointer hover:bg-mintza-secondary/30 transition-colors bg-transparent border-none text-left" style={{ color: "var(--danger-color)" }} onClick={() => deleteComment(commentMoreMenu)}>
-              <Trash2 size={14} /> Delete
-            </button>
+        <>
+          <div className="absolute inset-0" style={{ background: "transparent", zIndex: 60 }} onClick={() => setCommentMoreMenu(null)} />
+          <div className="overlay-fade absolute rounded-[var(--radius-lg)] p-1 flex flex-col gap-0.5" style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-color)", backdropFilter: "blur(20px)", zIndex: 61, right: 16, top: "50%", minWidth: 150 }}>
+            <button className="flex items-center gap-2.5 px-3 py-2.5 rounded-[var(--radius-md)] text-[12px] cursor-pointer" style={{ background: "transparent", border: "none", color: "var(--text-primary)", width: "100%", textAlign: "left" }} onClick={() => togglePinComment(commentMoreMenu)}><Pin size={14} /> Pin Comment</button>
+            <button className="flex items-center gap-2.5 px-3 py-2.5 rounded-[var(--radius-md)] text-[12px] cursor-pointer" style={{ background: "transparent", border: "none", color: "var(--text-primary)", width: "100%", textAlign: "left" }} onClick={() => { if (navigator.clipboard) navigator.clipboard.writeText("Comment text"); showToast("Comment copied", "info"); setCommentMoreMenu(null); }}><Copy size={14} /> Copy</button>
+            <button className="flex items-center gap-2.5 px-3 py-2.5 rounded-[var(--radius-md)] text-[12px] cursor-pointer" style={{ background: "transparent", border: "none", color: "var(--danger-color)", width: "100%", textAlign: "left" }} onClick={() => deleteComment(commentMoreMenu)}><Trash2 size={14} /> Delete</button>
+          </div>
+        </>
+      )}
+
+      {/* ════════════════════════════════════════════════════════════════
+          REPLY GIF PICKER
+         ════════════════════════════════════════════════════════════════ */}
+      {showGifPicker === "reply" && (
+        <div className="absolute bottom-20 left-4 right-4 rounded-[var(--radius-md)] p-2 overlay-fade" style={{ background: "var(--bg-primary)", border: "1px solid var(--border-color)", zIndex: 55, maxHeight: 180, overflowY: "auto" }}>
+          <div className="flex gap-1.5 mb-2 overflow-x-auto pb-1">
+            {GIF_CATEGORIES.map(cat => (
+              <button key={cat} className="px-2 py-0.5 rounded-[var(--radius-full)] text-[10px] font-medium whitespace-nowrap cursor-pointer" style={{ background: gifCategory === cat ? "var(--accent-color)" : "var(--bg-tertiary)", color: gifCategory === cat ? "#fff" : "var(--text-muted)", border: "none" }} onClick={() => { setGifCategory(cat); setGifSearch(""); }}>{cat}</button>
+            ))}
+          </div>
+          <div className="grid grid-cols-4 gap-1">
+            {filteredGifs.map((g, i) => (
+              <div key={g.id} className="rounded-[var(--radius-sm)] overflow-hidden cursor-pointer" style={{ animation: `gifFadeIn 0.25s ease ${i * 25}ms forwards`, opacity: 0 }} onClick={() => { setReplyGif(g); setShowGifPicker(null); }}>
+                <img src={g.url} alt={g.title} className="w-full h-12 object-cover" />
+              </div>
+            ))}
           </div>
         </div>
       )}
 
-      {/* ===== LIGHTBOX ===== */}
+      {/* ════════════════════════════════════════════════════════════════
+          IMAGE LIGHTBOX
+         ════════════════════════════════════════════════════════════════ */}
       {lightboxImage && (
-        <div className="modal-backdrop" style={{ alignItems: "center", justifyContent: "center", padding: 24 }} onClick={() => setLightboxImage(null)}>
-          <img src={lightboxImage} alt="" className="max-w-full max-h-full object-contain rounded-[var(--radius-md)]" style={{ boxShadow: "var(--shadow-lg)" }} onClick={e => e.stopPropagation()} />
+        <div className="absolute inset-0 overlay-fade flex items-center justify-center" style={{ background: "rgba(0,0,0,0.9)", zIndex: 70 }} onClick={() => setLightboxImage(null)}>
+          <button className="absolute top-4 right-4 p-2 rounded-full cursor-pointer" style={{ background: "rgba(255,255,255,0.1)", border: "none", color: "#fff", zIndex: 71 }} onClick={() => setLightboxImage(null)}><X size={20} /></button>
+          <img src={lightboxImage} alt="" className="max-w-[90%] max-h-[80%] object-contain rounded-[var(--radius-md)]" />
         </div>
       )}
+
+      {/* ════════════════════════════════════════════════════════════════
+          BOTTOM NAVIGATION
+         ════════════════════════════════════════════════════════════════ */}
+      <div
+        className="absolute bottom-0 left-0 right-0 flex items-center justify-around py-2"
+        style={{
+          background: "rgba(0,0,0,0.85)",
+          backdropFilter: "blur(20px)",
+          borderTop: "1px solid rgba(255,255,255,0.06)",
+          zIndex: 40,
+          paddingBottom: "max(8px, env(safe-area-inset-bottom))",
+        }}
+      >
+        {[
+          { icon: Home, label: "Home", path: "/shorts", active: true },
+          { icon: Radio, label: "Discover", path: "/discover", active: false },
+          { icon: Upload, label: "", path: "/upload", active: false, isCenter: true },
+          { icon: MessageSquare, label: "Inbox", path: "/inbox", active: false },
+          { icon: User, label: "Profile", path: "/profile", active: false },
+        ].map(item => (
+          <button
+            key={item.label + item.path}
+            className="flex flex-col items-center gap-0.5 cursor-pointer"
+            style={{
+              background: "transparent",
+              border: "none",
+              color: item.active ? "#fff" : "rgba(255,255,255,0.5)",
+              padding: item.isCenter ? 0 : "4px 12px",
+              position: "relative",
+            }}
+            onClick={() => { if (!item.active) navigate(item.path); }}
+          >
+            {item.isCenter ? (
+              <div
+                className="flex items-center justify-center"
+                style={{
+                  width: 44, height: 30,
+                  background: "var(--accent-gradient)",
+                  borderRadius: 8,
+                  boxShadow: "0 0 20px rgba(255,43,84,0.4)",
+                }}
+              >
+                <Plus size={22} color="#fff" strokeWidth={2.5} />
+              </div>
+            ) : (
+              <>
+                <item.icon size={22} fill={item.active ? "currentColor" : "none"} strokeWidth={item.active ? 2.5 : 1.8} />
+                <span className="text-[10px] font-medium">{item.label}</span>
+              </>
+            )}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
