@@ -64,12 +64,47 @@ const ShakaVideo = forwardRef(function ShakaVideo(
     });
 
     const api = {
-      videoEl: video,
-      shakaPlayer: player,
-      getVariantTracks: () => player.getVariantTracks ? player.getVariantTracks() : [],
-      selectVariantTrack: (track, clearBuffer = true) => player.selectVariantTrack(track, clearBuffer),
-      load: (manifest) => player.load(manifest),
-    };
+  videoEl: video,
+  shakaPlayer: player,
+
+  play: () => video.play(),
+  pause: () => video.pause(),
+
+  load: (manifest) => player.load(manifest),
+
+  getVariantTracks: () =>
+    typeof player.getVariantTracks === "function"
+      ? player.getVariantTracks()
+      : [],
+
+  selectVariantTrack: (track, clearBuffer = true) =>
+    player.selectVariantTrack(track, clearBuffer),
+
+  enableAbr: () =>
+    player.configure({
+      streaming: {
+        abr: {
+          enabled: true,
+        },
+      },
+    }),
+
+  disableAbr: () =>
+    player.configure({
+      streaming: {
+        abr: {
+          enabled: false,
+        },
+      },
+    }),
+
+  getStats: () =>
+    typeof player.getStats === "function"
+      ? player.getStats()
+      : null,
+
+  getConfiguration: () => player.getConfiguration(),
+};
 
     onPlayerReady(api);
 
@@ -82,46 +117,73 @@ const ShakaVideo = forwardRef(function ShakaVideo(
   }, [onPlayerReady, isImaReady, onError]); // Add onError to deps
 
   useEffect(() => {
-    const player = playerRef.current;
-    if (!player || !isImaReady) return;
+  const player = playerRef.current;
 
-    // Configure Ads (Pods logic is handled by the Ad Server via this URL)
-    player.configure({
-      ads: {
-        tagUrl: adTagUrl,
+  if (!player || !src || !isImaReady) return;
+
+  player.configure({
+    ads: {
+      tagUrl: adTagUrl || "",
+    },
+  });
+
+  let cancelled = false;
+
+  const loadVideo = async () => {
+    try {
+      await player.unload();
+
+      if (cancelled) return;
+
+      await player.load(src);
+
+      if (cancelled) return;
+
+      onError(null);
+
+      const video = videoRef.current;
+
+      if (autoplay && video) {
+        try {
+          await video.play();
+        } catch (_) {}
       }
-    });
+    } catch (err) {
+      if (cancelled) return;
 
-    // Attempt to load. iOS might throw NotAllowedError here.
-    const loadVideo = async () => {
-      try {
-        await player.load(src);
-        // If successful, clear any previous error state
-        onError(null); 
-      } catch (err) {
-        // Catch Autoplay errors specifically
-        if (err.code === shaka.util.Error.Code.LOAD_INTERRUPTED) return;
-        if (err.code === shaka.util.Error.Code.REQUESTED_KEY_NOT_SUPPORTED) {
-             console.warn("HLS DRM or Format not supported on iOS");
-        }
-        console.error("Load failed", err);
-        // Send error to parent
-        onError(err);
+      if (
+        err.code === shaka.util.Error.Code.LOAD_INTERRUPTED
+      ) {
+        return;
       }
-    };
 
-    if (src) loadVideo();
-  }, [src, adTagUrl, isImaReady, onError]);
+      console.error("Shaka load failed:", err);
 
+      onError(err);
+    }
+  };
+
+  loadVideo();
+
+  return () => {
+    cancelled = true;
+  };
+}, [src, adTagUrl, autoplay, isImaReady, onError]);
+  
   return (
     <div ref={containerRef} style={{ width: "100%", height: "100%", position: "relative", background: "#000", borderRadius: 8 }}>
       <video
-        ref={videoRef}
-        controls={false} 
-        autoPlay={autoplay}
-        playsInline
-        style={{ width: "100%", height: "100%", objectFit: "contain" }}
-      >
+  ref={videoRef}
+  controls={controls}
+  autoPlay={autoplay}
+  playsInline
+  preload="auto"
+  style={{
+    width: "100%",
+    height: "100%",
+    objectFit: "contain",
+  }}
+>
         {subtitles.map((sub, index) => (
           <track key={sub.src || index} kind="subtitles" label={sub.label || sub.language} srcLang={sub.language || "en"} src={sub.src} />
         ))}
