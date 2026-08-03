@@ -5,6 +5,8 @@ import { lazy, useEffect } from "react";
 import { UnifiedSearchProvider, SearchOverlay, useUnifiedSearch } from "../components/UnifiedSearch";
 
 // Lazy-loaded Pages
+
+const SoundPage = lazy(() => import("../components/SoundPage"));
 const Home = lazy(() => import("../pages/MintZaHome"));
 const NotFound = lazy(() => import("../pages/NotFound"));
 const UploadShorts = lazy(() => import("../pages/UploadShorts"));
@@ -104,6 +106,7 @@ function AppRoutes() {
         <Route path="/auth/callback" element={<AuthCallBack />} />
         <Route path="/callback" element={<CallBack />} />
         <Route path="/verify" element={<Verification />} />
+         <Route path="/sound/:soundId" element={<SoundPage />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
 
         {/* Video Watch */}
