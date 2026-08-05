@@ -436,9 +436,7 @@ export default function Watch() {
 
   // Shaka refs
   const shakaPlayerRef = useRef(null);
-  const shakaReadyRef = useRef(false);
   const qualityBadgeTimeout = useRef(null);
-  const isManifestRef = useRef(false);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -475,98 +473,6 @@ export default function Watch() {
   const [scrollMini, setScrollMini] = useState(false);
   const [isDraggingMini, setIsDraggingMini] = useState(false);
 
-  /* ============ SHAKA INIT (runs once) ============ */
-  useEffect(() => {
-    let destroyed = false;
-
-    try {
-      shaka.polyfill.installAll();
-    } catch (e) {
-      console.warn('Shaka polyfill install failed:', e);
-      return;
-    }
-
-    if (!shaka.Player.isBrowserSupported()) {
-      console.warn('Shaka: Browser not fully supported. Using native video.');
-      return;
-    }
-
-    // Wait for the video element to exist
-    const waitForVideo = () => {
-      const video = videoRef.current;
-      if (!video) {
-        if (!destroyed) requestAnimationFrame(waitForVideo);
-        return;
-      }
-
-      if (destroyed) return;
-
-      try {
-        const player = new shaka.Player();
-        player.attach(video);
-
-        player.configure({
-          streaming: {
-            abr: { enabled: true, defaultBandwidthEstimate: 5_000_000, switchInterval: 8 },
-            bufferingGoal: 30,
-            rebufferingGoal: 2,
-            bufferBehind: 30,
-            startAtSegmentBoundary: true,
-            ignoreTextStreamFailures: true,
-          },
-        });
-
-        player.addEventListener('adaptation', () => {
-          try {
-            const cfg = player.getConfiguration();
-            if (cfg.streaming.abr.enabled) {
-              const vTracks = player.getVariantTracks();
-              const active = vTracks.find(t => t.active);
-              if (active) {
-                const label = `${active.height}p`;
-                setCurrentQualityLabel(label);
-                flashQualityBadge(label);
-              }
-            }
-          } catch (e) {}
-        });
-
-        player.addEventListener('trackschanged', () => {
-          try {
-            const vTracks = player.getVariantTracks();
-            setTracks(vTracks.filter(t => t.height));
-          } catch (e) {}
-        });
-
-        player.addEventListener('error', (event) => {
-          const detail = event.detail;
-          if (detail && detail.category !== shaka.util.Error.Category.NETWORK) {
-            console.error('Shaka error:', detail);
-          }
-        });
-
-        shakaPlayerRef.current = player;
-        shakaReadyRef.current = true;
-      } catch (e) {
-        console.error('Shaka init error:', e);
-        shakaPlayerRef.current = null;
-        shakaReadyRef.current = false;
-      }
-    };
-
-    waitForVideo();
-
-    return () => {
-      destroyed = true;
-      const player = shakaPlayerRef.current;
-      if (player) {
-        try { player.destroy(); } catch (e) {}
-        shakaPlayerRef.current = null;
-      }
-      shakaReadyRef.current = false;
-    };
-  }, []);
-
   /* ============ FLASH QUALITY BADGE ============ */
   const flashQualityBadge = useCallback((label) => {
     setQualityBadgeLabel(label);
@@ -575,90 +481,10 @@ export default function Watch() {
     qualityBadgeTimeout.current = setTimeout(() => setQualityBadgeVisible(false), 2000);
   }, []);
 
-  /* ============ EXTRACT TRACKS HELPER ============ */
-  const extractTracks = useCallback((player) => {
-    try {
-      const vTracks = player.getVariantTracks();
-      const filtered = vTracks.filter(t => t.height);
-      setTracks(filtered);
-      if (filtered.length > 0) {
-        const active = filtered.find(t => t.active);
-        if (active) {
-          const label = `${active.height}p`;
-          setCurrentQualityLabel(label);
-          flashQualityBadge(label);
-        }
-      }
-    } catch (e) {
-      setTracks([]);
-    }
-  }, [flashQualityBadge]);
-
-  /* ============ LOAD VIDEO SOURCE ============ */
-  useEffect(() => {
-    const player = shakaPlayerRef.current;
-    const video = videoRef.current;
-    if (!video || !currentVideo?.src) return;
-
-    const src = currentVideo.src;
-    const isManifest = /\.m3u8(\?|$)/i.test(src) || /\.mpd(\?|$)/i.test(src);
-    isManifestRef.current = isManifest;
-
-    // Reset UI state
-    setIsPlaying(false);
-    setCurrentTime(0);
-    setDuration(0);
-    setBuffered(0);
-    setTracks([]);
-    setCurrentQualityLabel('Auto');
-    setQualityBadgeVisible(false);
-    setIsBuffering(true);
-
-    // Set crossOrigin for manifest streams (CORS required)
-    if (isManifest) {
-      video.crossOrigin = 'anonymous';
-    } else {
-      video.removeAttribute('crossOrigin');
-    }
-
-    if (isManifest && player && shakaReadyRef.current) {
-      // --- Use Shaka for HLS/DASH ---
-      // unload() clears current content but keeps the video attachment
-      const p = player.unload().catch(() => {});
-      p.then(() => {
-        if (!shakaPlayerRef.current) return; // player was destroyed
-        return player.load(src);
-      }).then(() => {
-        extractTracks(player);
-      }).catch((err) => {
-        console.warn('Shaka failed to load manifest, falling back to native:', err?.message || err);
-        // Fallback: clear Shaka's state and use native
-        setTracks([]);
-        setCurrentQualityLabel('Auto');
-        isManifestRef.current = false;
-        video.removeAttribute('crossOrigin');
-        // Remove any src Shaka may have set internally
-        video.removeAttribute('src');
-        video.load(); // This is safe here — no .catch() chaining
-        // Now set our src
-        video.src = src;
-      });
-    } else {
-      // --- Native playback for MP4 etc ---
-      // If Shaka is attached, unload it first so it doesn't interfere
-      if (player && shakaReadyRef.current) {
-        player.unload().catch(() => {});
-      }
-      setTracks([]);
-      setCurrentQualityLabel('Auto');
-      video.src = src;
-    }
-  }, [currentVideo?.src, extractTracks]);
-
   /* ============ QUALITY SELECTION ============ */
   const handleSelectQuality = useCallback((trackOrAuto) => {
     const player = shakaPlayerRef.current;
-    if (!player || !isManifestRef.current) return;
+    if (!player) return;
     try {
       if (trackOrAuto === 'auto') {
         player.configure('streaming.abr.enabled', true);
@@ -708,6 +534,14 @@ export default function Watch() {
     setSubscribed(false);
     setSaved(false);
     setCurrentSpeed(1);
+    setIsPlaying(false);
+    setCurrentTime(0);
+    setDuration(0);
+    setBuffered(0);
+    setTracks([]);
+    setCurrentQualityLabel('Auto');
+    setQualityBadgeVisible(false);
+    setIsBuffering(true);
     window.scrollTo(0, 0);
   }, [currentVideo?.id]);
 
@@ -899,47 +733,45 @@ export default function Watch() {
           <div ref={containerRef}
             className={`relative bg-black w-full overflow-hidden group select-none ${showMiniPlayer && isMobile ? 'h-0 opacity-0 pointer-events-none' : 'aspect-video'} transition-all duration-300`}
             onClick={handlePlayerTap} onMouseMove={flashControls} onDoubleClick={(e) => e.preventDefault()}>
+
             <ShakaVideo
-  ref={containerRef}
-  src={currentVideo?.src}
-  subtitles={currentVideo?.subtitles || []}
-  autoplay
-  controls={false}
-  adTagUrl={currentVideo?.adTagUrl || null}
-  onError={(err) => {
-    if (err) {
-      console.error(err);
-      setIsBuffering(false);
-    }
-  }}
-  onPlayerReady={(api) => {
-    // Save references
-    videoRef.current = api.videoEl;
-    shakaPlayerRef.current = api.shakaPlayer;
+              src={currentVideo?.src}
+              subtitles={currentVideo?.subtitles || []}
+              autoplay
+              controls={false}
+              adTagUrl={currentVideo?.adTagUrl || null}
+              onError={(err) => {
+                if (err) {
+                  console.error(err);
+                  setIsBuffering(false);
+                }
+              }}
+              onPlayerReady={(api) => {
+                videoRef.current = api.videoEl;
+                shakaPlayerRef.current = api.shakaPlayer;
 
-    // Quality tracks
-    try {
-      const variantTracks = api.getVariantTracks();
-      setTracks(variantTracks.filter(t => t.height));
-    } catch (e) {
-      setTracks([]);
-    }
+                try {
+                  const variantTracks = api.getVariantTracks();
+                  setTracks(variantTracks.filter(t => t.height));
+                } catch (e) {
+                  setTracks([]);
+                }
 
-    const video = api.videoEl;
+                const video = api.videoEl;
 
-    video.addEventListener("timeupdate", handleTimeUpdate);
-    video.addEventListener("progress", handleProgress);
-    video.addEventListener("loadedmetadata", handleLoadedMetadata);
+                video.addEventListener("timeupdate", handleTimeUpdate);
+                video.addEventListener("progress", handleProgress);
+                video.addEventListener("loadedmetadata", handleLoadedMetadata);
 
-    video.addEventListener("play", () => setIsPlaying(true));
-    video.addEventListener("pause", () => setIsPlaying(false));
+                video.addEventListener("play", () => setIsPlaying(true));
+                video.addEventListener("pause", () => setIsPlaying(false));
 
-    video.addEventListener("waiting", () => setIsBuffering(true));
-    video.addEventListener("canplay", () => setIsBuffering(false));
+                video.addEventListener("waiting", () => setIsBuffering(true));
+                video.addEventListener("canplay", () => setIsBuffering(false));
 
-    video.addEventListener("ended", () => setIsPlaying(false));
-  }}
-/>
+                video.addEventListener("ended", () => setIsPlaying(false));
+              }}
+            />
 
             {isBuffering && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
@@ -980,119 +812,105 @@ export default function Watch() {
                       className="w-0 group-hover/vol:w-[72px] transition-all duration-200 overflow-hidden accent-white h-1 cursor-pointer appearance-none bg-white/30 rounded-full [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:rounded-full" />
                   </div>
                   <div className="flex items-center gap-1.5 ml-1">
-                    <span className="text-[13px] text-white/90 font-medium tabular-nums">{formatTime(currentTime)} / {formatTime(duration)}</span>
-                    {currentQualityLabel !== 'Auto' && (
-                      <span className="text-[10px] bg-white/20 px-1.5 py-0.5 rounded font-semibold leading-none">{currentQualityLabel}</span>
-                    )}
+                    <span className="text-[13px] text-white/90 font-medium tabular-nums">{formatTime(currentTime)}</span>
+                    <span className="text-[13px] text-white/50">/</span>
+                    <span className="text-[13px] text-white/50 tabular-nums">{formatTime(duration)}</span>
                   </div>
                 </div>
-                <div className="flex items-center gap-0.5">
-                  <button onClick={() => setShowSettings(true)} className="p-1.5 hover:bg-white/10 rounded-full transition" title="Settings"><Cog6ToothIcon className="w-5 h-5" /></button>
-                  <button onClick={() => setIsMiniPlayer(true)} className="p-1.5 hover:bg-white/10 rounded-full transition hidden sm:block" title="Mini player (I)"><RectangleStackIcon className="w-5 h-5" /></button>
-                  <button onClick={() => setTheaterMode(v => !v)} className="p-1.5 hover:bg-white/10 rounded-full transition hidden sm:block" title="Theater mode (T)">
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" /></svg>
-                  </button>
-                  <button onClick={toggleFullscreen} className="p-1.5 hover:bg-white/10 rounded-full transition" title="Fullscreen (F)">
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" /></svg>
-                  </button>
+                <div className="flex items-center gap-0.5 sm:gap-1">
+                  <button onClick={() => setShowSettings(true)} className="p-1.5 hover:bg-white/10 rounded-full transition"><Cog6ToothIcon className="w-5 h-5" /></button>
+                  <button onClick={toggleFullscreen} className="p-1.5 hover:bg-white/10 rounded-full transition"><ArrowsPointingOutIcon className="w-5 h-5" /></button>
+                  <button onClick={() => setIsMiniPlayer(v => !v)} className="p-1.5 hover:bg-white/10 rounded-full transition hidden sm:block"><RectangleStackIcon className="w-5 h-5" /></button>
                 </div>
               </div>
             </div>
           </div>
 
+          {/* SCROLL SENTINEL for mini player */}
           <div ref={scrollSentinelRef} className="h-px" />
 
-          {/* VIDEO META */}
-          <div className="mt-3 pb-4">
-            <h1 className="text-xl font-bold leading-snug mb-3">{currentVideo.title}</h1>
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0">
-                <img src={currentVideo.channelAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentVideo.channelName)}&background=717171&color=f1f1f1&size=80`}
-                  className="w-9 h-9 rounded-full flex-shrink-0 cursor-pointer hover:opacity-80 transition" alt=""
-                  onClick={() => navigate(`/profile/${currentVideo.username || currentVideo.channelName}`)} />
-                <div className="min-w-0 cursor-pointer" onClick={() => navigate(`/profile/${currentVideo.username || currentVideo.channelName}`)}>
-                  <h3 className="text-sm font-medium hover:text-white transition truncate">{currentVideo.channelName}</h3>
+          {/* TITLE & ACTIONS */}
+          <div className="mt-3">
+            <h1 className="text-xl font-bold leading-tight">{currentVideo.title}</h1>
+            <div className="flex flex-wrap items-center justify-between gap-3 mt-3">
+              <div className="flex items-center gap-3">
+                <img src={currentVideo.channelAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentVideo.channelName)}&background=717171&color=f1f1f1&size=80`} className="w-10 h-10 rounded-full cursor-pointer" alt="" />
+                <div>
+                  <p className="text-sm font-medium">{currentVideo.channelName}</p>
                   <p className="text-xs text-[#aaa]">{formatNumber(currentVideo.channelSubscribers)} subscribers</p>
                 </div>
-                <div className="flex items-center gap-2 ml-2">
-                  <button onClick={handleSubscribe} className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${subscribed ? 'bg-[#272727] text-[#f1f1f1] hover:bg-[#3a3a3a]' : 'bg-white text-[#0f0f0f] hover:bg-gray-200'}`}>
-                    {subscribed ? 'Subscribed' : 'Subscribe'}
-                  </button>
-                  {subscribed && <button className="p-2 bg-[#272727] hover:bg-[#3a3a3a] rounded-full transition"><BellIcon className="w-4 h-4" /></button>}
-                </div>
+                <button onClick={handleSubscribe}
+                  className={`ml-2 px-4 py-2 rounded-full text-sm font-medium transition ${subscribed ? 'bg-[#272727] hover:bg-[#3a3a3a] text-[#f1f1f1]' : 'bg-white text-[#0f0f0f] hover:bg-gray-200'}`}>
+                  {subscribed ? 'Subscribed' : 'Subscribe'}
+                </button>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                <div className="flex bg-[#272727] rounded-full overflow-hidden">
-                  <button onClick={handleLike} className={`flex items-center gap-1.5 px-4 py-2 hover:bg-[#3a3a3a] transition text-sm ${liked ? 'text-[#3ea6ff]' : ''}`}>
-                    <HeartIcon className={`w-5 h-5 transition-transform ${liked ? 'scale-110' : ''}`} /><span className="font-medium">{formatNumber(likes)}</span>
+                <div className="flex items-center bg-[#272727] rounded-full overflow-hidden">
+                  <button onClick={handleLike} className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium transition ${liked ? 'text-[#3ea6ff]' : 'hover:bg-[#3a3a3a]'}`}>
+                    <HeartIcon className="w-5 h-5" />{formatNumber(likes)}
                   </button>
-                  <div className="w-px bg-[#404040]" />
-                  <button onClick={handleDislike} className={`flex items-center px-4 py-2 hover:bg-[#3a3a3a] transition ${disliked ? 'text-[#3ea6ff]' : ''}`}>
-                    <HandThumbDownIcon className={`w-5 h-5 transition-transform ${disliked ? 'scale-110' : ''}`} />
+                  <div className="w-px h-6 bg-[#404040]" />
+                  <button onClick={handleDislike} className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium transition ${disliked ? 'text-[#3ea6ff]' : 'hover:bg-[#3a3a3a]'}`}>
+                    <HandThumbDownIcon className="w-5 h-5" />{formatNumber(dislikes)}
                   </button>
                 </div>
-                <button onClick={() => setShowShare(true)} className="flex items-center gap-1.5 px-4 py-2 bg-[#272727] hover:bg-[#3a3a3a] rounded-full transition text-sm">
-                  <ShareIcon className="w-5 h-5" /><span className="font-medium">Share</span>
+                <button onClick={() => setShowShare(true)} className="flex items-center gap-1.5 px-4 py-2 bg-[#272727] hover:bg-[#3a3a3a] rounded-full text-sm font-medium transition">
+                  <ShareIcon className="w-5 h-5" />Share
                 </button>
-                <button onClick={handleSave} className={`flex items-center gap-1.5 px-4 py-2 rounded-full transition text-sm ${saved ? 'bg-[#3ea6ff]/20 text-[#3ea6ff]' : 'bg-[#272727] hover:bg-[#3a3a3a]'}`}>
-                  <BookmarkIcon className={`w-5 h-5 ${saved ? 'fill-current' : ''}`} /><span className="font-medium">{saved ? 'Saved' : 'Save'}</span>
+                <button onClick={handleSave} className={`flex items-center gap-1.5 p-2 rounded-full transition ${saved ? 'bg-[#3ea6ff]/20 text-[#3ea6ff]' : 'bg-[#272727] hover:bg-[#3a3a3a]'}`}>
+                  <BookmarkIcon className="w-5 h-5" />
                 </button>
                 <div className="relative">
-                  <button onClick={() => setShowMore(v => !v)} className="flex items-center p-2 bg-[#272727] hover:bg-[#3a3a3a] rounded-full transition"><EllipsisHorizontalIcon className="w-5 h-5" /></button>
+                  <button onClick={() => setShowMore(v => !v)} className="flex items-center p-2 bg-[#272727] hover:bg-[#3a3a3a] rounded-full transition">
+                    <EllipsisHorizontalIcon className="w-5 h-5" />
+                  </button>
                   {showMore && <MoreMenu onClose={() => setShowMore(false)} onToast={setToast} />}
                 </div>
               </div>
             </div>
-            <DescriptionBox video={currentVideo} />
           </div>
 
+          <DescriptionBox video={currentVideo} />
           <CommentSection videoId={currentVideo.id} user={user} />
-
-          {isMobile && (
-            <div className="lg:hidden pb-10">
-              <h3 className="text-base font-bold mb-4">Up next</h3>
-              <RecommendedSidebar videos={videos} currentId={currentVideo.id} onLoad={loadVideoById} onNavigate={(path) => navigate(path)} />
-            </div>
-          )}
         </div>
 
+        {/* SIDEBAR */}
         {!theaterMode && (
-          <div className="hidden lg:block w-[402px] flex-shrink-0">
-            <div className="sticky top-16 max-h-[calc(100vh-80px)] overflow-y-auto pr-1 custom-scrollbar">
-              <RecommendedSidebar videos={videos} currentId={currentVideo.id} onLoad={loadVideoById} onNavigate={(path) => navigate(path)} />
-            </div>
+          <div className="w-full lg:w-[402px] flex-shrink-0">
+            <RecommendedSidebar videos={videos} currentId={currentVideo.id} onLoad={loadVideoById} onNavigate={navigate} />
           </div>
         )}
       </div>
 
+      {/* MINI PLAYER */}
       {showMiniPlayer && (
-        <MiniPlayer video={currentVideo} isMuted={isDraggingMini}
-          onClose={() => { hideMini(); setCurrentVideo(null); navigate('/'); }}
+        <MiniPlayer
+          video={currentVideo}
+          isMuted={isMuted}
+          onClose={hideMini}
           onExpand={expandMini}
-          onDragStart={miniDragStart} onDragMove={miniDragMove}
-          onDragEnd={() => setIsDraggingMini(false)} isDragging={isDraggingMini} />
+          onDragStart={miniDragStart}
+          onDragMove={miniDragMove}
+          onDragEnd={() => setIsDraggingMini(false)}
+          isDragging={isDraggingMini}
+        />
       )}
 
+      {/* MODALS */}
       {showShare && <ShareModal video={currentVideo} onClose={() => setShowShare(false)} />}
-
       {showSettings && (
-        <SettingsMenu tracks={tracks} currentQuality={currentQualityLabel} currentSpeed={currentSpeed} showStats={showStats}
-          onClose={() => setShowSettings(false)} onSelectQuality={handleSelectQuality} onSelectSpeed={handleSelectSpeed}
-          onToggleStats={() => setShowStats(v => !v)} />
+        <SettingsMenu
+          tracks={tracks}
+          currentQuality={currentQualityLabel}
+          currentSpeed={currentSpeed}
+          showStats={showStats}
+          onClose={() => setShowSettings(false)}
+          onSelectQuality={handleSelectQuality}
+          onSelectSpeed={handleSelectSpeed}
+          onToggleStats={() => setShowStats(v => !v)}
+        />
       )}
-
-      <Toast message={toast} onDone={() => setToast(null)} />
-
-      <style>{`
-        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
-        @keyframes heartBurst { 0% { transform: translate(-50%,-50%) scale(0); opacity: 1; } 50% { transform: translate(-50%,-50%) scale(1.3); opacity: 0.8; } 100% { transform: translate(-50%,-50%) scale(1.5); opacity: 0; } }
-        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
-        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: #404040; border-radius: 3px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #555; }
-        input[type="range"]::-webkit-slider-runnable-track { background: rgba(255,255,255,0.3); border-radius: 4px; height: 4px; }
-      `}</style>
+      {toast && <Toast message={toast} onDone={() => setToast(null)} />}
     </div>
   );
 }
