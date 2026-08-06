@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import shaka from 'shaka-player';
 import ShakaVideo from "../components/ShakaVideo";
 import { useUnifiedVideo } from "../context/UnifiedVideoContext";
 import { useNavigate, useParams } from "react-router-dom";
@@ -434,7 +433,6 @@ export default function Watch() {
   const lastTapRef = useRef({ time: 0, x: 0, y: 0 });
   const miniDragRef = useRef({ x: 0, y: 0 });
 
-  // Shaka refs
   const shakaPlayerRef = useRef(null);
   const qualityBadgeTimeout = useRef(null);
 
@@ -473,7 +471,6 @@ export default function Watch() {
   const [scrollMini, setScrollMini] = useState(false);
   const [isDraggingMini, setIsDraggingMini] = useState(false);
 
-  /* ============ FLASH QUALITY BADGE ============ */
   const flashQualityBadge = useCallback((label) => {
     setQualityBadgeLabel(label);
     setQualityBadgeVisible(true);
@@ -481,7 +478,6 @@ export default function Watch() {
     qualityBadgeTimeout.current = setTimeout(() => setQualityBadgeVisible(false), 2000);
   }, []);
 
-  /* ============ QUALITY SELECTION ============ */
   const handleSelectQuality = useCallback((trackOrAuto) => {
     const player = shakaPlayerRef.current;
     if (!player) return;
@@ -497,18 +493,14 @@ export default function Watch() {
         setCurrentQualityLabel(label);
         flashQualityBadge(label);
       }
-    } catch (e) {
-      console.warn('Failed to select quality:', e);
-    }
+    } catch (e) { console.warn('Failed to select quality:', e); }
   }, [flashQualityBadge]);
 
-  /* ============ SPEED SELECTION ============ */
   const handleSelectSpeed = useCallback((speed) => {
     if (videoRef.current) videoRef.current.playbackRate = speed;
     setCurrentSpeed(speed);
   }, []);
 
-  /* ============ DATA LOADING ============ */
   useEffect(() => {
     if (!routeId || (currentVideo && String(currentVideo.id) === String(routeId))) return;
     loadVideoById(routeId);
@@ -529,19 +521,9 @@ export default function Watch() {
     setCurrentVideo(m);
     setLikes(m.likes || 0);
     setDislikes(m.dislikes || 0);
-    setLiked(false);
-    setDisliked(false);
-    setSubscribed(false);
-    setSaved(false);
-    setCurrentSpeed(1);
-    setIsPlaying(false);
-    setCurrentTime(0);
-    setDuration(0);
-    setBuffered(0);
-    setTracks([]);
-    setCurrentQualityLabel('Auto');
-    setQualityBadgeVisible(false);
-    setIsBuffering(true);
+    setLiked(false); setDisliked(false); setSubscribed(false); setSaved(false);
+    setCurrentSpeed(1); setIsPlaying(false); setCurrentTime(0); setDuration(0); setBuffered(0);
+    setTracks([]); setCurrentQualityLabel('Auto'); setQualityBadgeVisible(false); setIsBuffering(true);
     window.scrollTo(0, 0);
   }, [currentVideo?.id]);
 
@@ -603,58 +585,36 @@ export default function Watch() {
   const handleVolumeChange = (e) => {
     const v = parseFloat(e.target.value);
     if (!videoRef.current) return;
-    videoRef.current.volume = v;
-    setVolume(v);
+    videoRef.current.volume = v; setVolume(v);
     if (v === 0) videoRef.current.muted = true;
     else if (videoRef.current.muted) { videoRef.current.muted = false; setIsMuted(false); }
   };
   const toggleFullscreen = () => {
     try {
-      if (document.fullscreenElement || document.webkitFullscreenElement) {
-        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-        return;
-      }
+      if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
       if (videoRef.current?.webkitEnterFullscreen) { videoRef.current.webkitEnterFullscreen(); return; }
-      if (containerRef.current) {
-        (containerRef.current.requestFullscreen || containerRef.current.webkitRequestFullscreen).call(containerRef.current);
-      }
+      if (containerRef.current) { (containerRef.current.requestFullscreen || containerRef.current.webkitRequestFullscreen).call(containerRef.current); }
     } catch (e) { console.warn('Fullscreen blocked:', e); }
   };
 
   const flashControls = () => {
-    setShowControls(true);
-    clearTimeout(controlsTimeout.current);
+    setShowControls(true); clearTimeout(controlsTimeout.current);
     if (isPlaying) controlsTimeout.current = setTimeout(() => setShowControls(false), 3000);
   };
-  useEffect(() => {
-    const fn = () => flashControls();
-    window.addEventListener('mousemove', fn);
-    return () => window.removeEventListener('mousemove', fn);
-  }, [isPlaying]);
+  useEffect(() => { const fn = () => flashControls(); window.addEventListener('mousemove', fn); return () => window.removeEventListener('mousemove', fn); }, [isPlaying]);
 
   const handlePlayerTap = (e) => {
-    const now = Date.now();
-    const rect = containerRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const last = lastTapRef.current;
+    const now = Date.now(); const rect = containerRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left; const y = e.clientY - rect.top; const last = lastTapRef.current;
     if (now - last.time < 300 && Math.abs(x - last.x) < 60 && Math.abs(y - last.y) < 60) {
       const third = rect.width / 3;
-      if (x < third) {
-        if (videoRef.current) videoRef.current.currentTime = Math.max(0, videoRef.current.currentTime - 10);
-        setSeekOverlay('left'); setTimeout(() => setSeekOverlay(null), 600);
-      } else if (x > third * 2) {
-        if (videoRef.current) videoRef.current.currentTime = Math.min(duration, videoRef.current.currentTime + 10);
-        setSeekOverlay('right'); setTimeout(() => setSeekOverlay(null), 600);
-      } else {
-        if (!liked) { setLiked(true); setLikes(l => l + 1); }
-        setHeartBurst(true); setTimeout(() => setHeartBurst(false), 800);
-      }
+      if (x < third) { if (videoRef.current) videoRef.current.currentTime = Math.max(0, videoRef.current.currentTime - 10); setSeekOverlay('left'); setTimeout(() => setSeekOverlay(null), 600); }
+      else if (x > third * 2) { if (videoRef.current) videoRef.current.currentTime = Math.min(duration, videoRef.current.currentTime + 10); setSeekOverlay('right'); setTimeout(() => setSeekOverlay(null), 600); }
+      else { if (!liked) { setLiked(true); setLikes(l => l + 1); } setHeartBurst(true); setTimeout(() => setHeartBurst(false), 800); }
       lastTapRef.current = { time: 0, x: 0, y: 0 };
     } else {
       lastTapRef.current = { time: now, x, y };
-      if (showControls) { setShowControls(false); clearTimeout(controlsTimeout.current); }
-      else flashControls();
+      if (showControls) { setShowControls(false); clearTimeout(controlsTimeout.current); } else flashControls();
     }
   };
 
@@ -663,14 +623,12 @@ export default function Watch() {
 
   const handleLike = async () => {
     if (!currentVideo || String(currentVideo.id).startsWith('mock-')) return;
-    if (liked) { setLiked(false); setLikes(l => l - 1); }
-    else { setLiked(true); setLikes(l => l + 1); if (disliked) { setDisliked(false); setDislikes(d => d - 1); } }
+    if (liked) { setLiked(false); setLikes(l => l - 1); } else { setLiked(true); setLikes(l => l + 1); if (disliked) { setDisliked(false); setDislikes(d => d - 1); } }
     try { await fetch(`${BACKEND}/api/videos/${currentVideo.id}/like`, { method: 'POST', headers: authHeaders(), credentials: 'include' }); } catch (_) {}
   };
   const handleDislike = async () => {
     if (!currentVideo || String(currentVideo.id).startsWith('mock-')) return;
-    if (disliked) { setDisliked(false); setDislikes(d => d - 1); }
-    else { setDisliked(true); setDislikes(d => d + 1); if (liked) { setLiked(false); setLikes(l => l - 1); } }
+    if (disliked) { setDisliked(false); setDislikes(d => d - 1); } else { setDisliked(true); setDislikes(d => d + 1); if (liked) { setLiked(false); setLikes(l => l - 1); } }
   };
   const handleSubscribe = async () => {
     if (!currentVideo || String(currentVideo.id).startsWith('mock-')) return;
@@ -729,7 +687,6 @@ export default function Watch() {
 
       <div className={`flex flex-col lg:flex-row gap-6 ${theaterMode ? '' : 'px-4 lg:px-6'}`}>
         <div className={`flex-1 min-w-0 ${theaterMode ? 'w-full' : ''}`}>
-          {/* VIDEO PLAYER */}
           <div ref={containerRef}
             className={`relative bg-black w-full overflow-hidden group select-none ${showMiniPlayer && isMobile ? 'h-0 opacity-0 pointer-events-none' : 'aspect-video'} transition-all duration-300`}
             onClick={handlePlayerTap} onMouseMove={flashControls} onDoubleClick={(e) => e.preventDefault()}>
@@ -740,35 +697,19 @@ export default function Watch() {
               autoplay
               controls={false}
               adTagUrl={currentVideo?.adTagUrl || null}
-              onError={(err) => {
-                if (err) {
-                  console.error(err);
-                  setIsBuffering(false);
-                }
-              }}
+              onError={(err) => { if (err) { console.error(err); setIsBuffering(false); } }}
               onPlayerReady={(api) => {
                 videoRef.current = api.videoEl;
                 shakaPlayerRef.current = api.shakaPlayer;
-
-                try {
-                  const variantTracks = api.getVariantTracks();
-                  setTracks(variantTracks.filter(t => t.height));
-                } catch (e) {
-                  setTracks([]);
-                }
-
+                try { setTracks(api.getVariantTracks().filter(t => t.height)); } catch (e) { setTracks([]); }
                 const video = api.videoEl;
-
                 video.addEventListener("timeupdate", handleTimeUpdate);
                 video.addEventListener("progress", handleProgress);
                 video.addEventListener("loadedmetadata", handleLoadedMetadata);
-
                 video.addEventListener("play", () => setIsPlaying(true));
                 video.addEventListener("pause", () => setIsPlaying(false));
-
                 video.addEventListener("waiting", () => setIsBuffering(true));
                 video.addEventListener("canplay", () => setIsBuffering(false));
-
                 video.addEventListener("ended", () => setIsPlaying(false));
               }}
             />
@@ -788,7 +729,6 @@ export default function Watch() {
             <QualityBadge label={qualityBadgeLabel} visible={qualityBadgeVisible} />
             {showStats && <StatsPanel shakaPlayer={shakaPlayerRef.current} videoEl={videoRef.current} />}
 
-            {/* CONTROLS */}
             <div className={`absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent pt-20 pb-2.5 px-3 transition-opacity duration-200 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
               onClick={(e) => e.stopPropagation()}>
               <div ref={progressRef} className="relative w-full h-1 bg-white/20 rounded-full group/bar cursor-pointer hover:h-[6px] transition-all mb-2.5" onClick={handleProgressClick}>
@@ -826,10 +766,8 @@ export default function Watch() {
             </div>
           </div>
 
-          {/* SCROLL SENTINEL for mini player */}
           <div ref={scrollSentinelRef} className="h-px" />
 
-          {/* TITLE & ACTIONS */}
           <div className="mt-3">
             <h1 className="text-xl font-bold leading-tight">{currentVideo.title}</h1>
             <div className="flex flex-wrap items-center justify-between gap-3 mt-3">
@@ -839,8 +777,7 @@ export default function Watch() {
                   <p className="text-sm font-medium">{currentVideo.channelName}</p>
                   <p className="text-xs text-[#aaa]">{formatNumber(currentVideo.channelSubscribers)} subscribers</p>
                 </div>
-                <button onClick={handleSubscribe}
-                  className={`ml-2 px-4 py-2 rounded-full text-sm font-medium transition ${subscribed ? 'bg-[#272727] hover:bg-[#3a3a3a] text-[#f1f1f1]' : 'bg-white text-[#0f0f0f] hover:bg-gray-200'}`}>
+                <button onClick={handleSubscribe} className={`ml-2 px-4 py-2 rounded-full text-sm font-medium transition ${subscribed ? 'bg-[#272727] hover:bg-[#3a3a3a] text-[#f1f1f1]' : 'bg-white text-[#0f0f0f] hover:bg-gray-200'}`}>
                   {subscribed ? 'Subscribed' : 'Subscribe'}
                 </button>
               </div>
@@ -874,7 +811,6 @@ export default function Watch() {
           <CommentSection videoId={currentVideo.id} user={user} />
         </div>
 
-        {/* SIDEBAR */}
         {!theaterMode && (
           <div className="w-full lg:w-[402px] flex-shrink-0">
             <RecommendedSidebar videos={videos} currentId={currentVideo.id} onLoad={loadVideoById} onNavigate={navigate} />
@@ -882,33 +818,13 @@ export default function Watch() {
         )}
       </div>
 
-      {/* MINI PLAYER */}
       {showMiniPlayer && (
-        <MiniPlayer
-          video={currentVideo}
-          isMuted={isMuted}
-          onClose={hideMini}
-          onExpand={expandMini}
-          onDragStart={miniDragStart}
-          onDragMove={miniDragMove}
-          onDragEnd={() => setIsDraggingMini(false)}
-          isDragging={isDraggingMini}
-        />
+        <MiniPlayer video={currentVideo} isMuted={isMuted} onClose={hideMini} onExpand={expandMini} onDragStart={miniDragStart} onDragMove={miniDragMove} onDragEnd={() => setIsDraggingMini(false)} isDragging={isDraggingMini} />
       )}
 
-      {/* MODALS */}
       {showShare && <ShareModal video={currentVideo} onClose={() => setShowShare(false)} />}
       {showSettings && (
-        <SettingsMenu
-          tracks={tracks}
-          currentQuality={currentQualityLabel}
-          currentSpeed={currentSpeed}
-          showStats={showStats}
-          onClose={() => setShowSettings(false)}
-          onSelectQuality={handleSelectQuality}
-          onSelectSpeed={handleSelectSpeed}
-          onToggleStats={() => setShowStats(v => !v)}
-        />
+        <SettingsMenu tracks={tracks} currentQuality={currentQualityLabel} currentSpeed={currentSpeed} showStats={showStats} onClose={() => setShowSettings(false)} onSelectQuality={handleSelectQuality} onSelectSpeed={handleSelectSpeed} onToggleStats={() => setShowStats(v => !v)} />
       )}
       {toast && <Toast message={toast} onDone={() => setToast(null)} />}
     </div>
