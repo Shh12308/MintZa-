@@ -1,3 +1,4 @@
+// Watch.jsx
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import ShakaVideo from "../components/ShakaVideo";
 import { useUnifiedVideo } from "../context/UnifiedVideoContext";
@@ -314,7 +315,7 @@ function CommentSection({ videoId, user }) {
   const [showInput, setShowInput] = useState(false);
   const [localComments, setLocalComments] = useState([]);
   useEffect(() => {
-    if (!videoId) return;
+    if (!videoId || String(videoId).startsWith('mock-')) return; // Don't fetch comments for mock
     (async () => {
       try {
         const r = await fetch(`${BACKEND}/api/videos/${videoId}/comments`, { headers: authHeaders(), credentials: 'include' });
@@ -659,20 +660,31 @@ export default function Watch() {
     return () => window.removeEventListener('keydown', fn);
   }, [duration, isMuted, currentSpeed, handleSelectSpeed]);
 
-  if (videoError && !currentVideo) return (
-    <div className="min-h-screen bg-[#0f0f0f] text-white flex flex-col items-center justify-center p-8">
-      <ExclamationTriangleIcon className="w-16 h-16 text-red-500 mb-4" />
-      <h2 className="text-xl font-bold mb-2">Something went wrong</h2>
-      <p className="text-[#aaa] text-sm mb-6">Failed to load this video. Please try again.</p>
-      <button onClick={() => loadVideoById(routeId)} className="px-6 py-2.5 bg-[#3ea6ff] text-[#0f0f0f] rounded-full font-medium hover:bg-[#65b8ff] transition">Retry</button>
-    </div>
-  );
   if (videoLoading && !currentVideo) return (
     <div className="min-h-screen bg-[#0f0f0f] flex items-center justify-center">
       <div className="w-10 h-10 border-[3px] border-[#303030] border-t-white rounded-full animate-spin" />
     </div>
   );
-  if (!currentVideo) return null;
+
+  // FALLBACK MOCK VIDEO
+  // If currentVideo is null (backend failed/disconnected), it uses this HLS mock stream
+  const activeVideo = currentVideo || mapVideo({
+    id: 'mock-123',
+    title: 'Big Buck Bunny - Shaka Player Test (HLS Mock)',
+    views: 154320,
+    created_at: new Date(Date.now() - 86400000 * 3).toISOString(),
+    description: 'This is a mock video used to test the custom player, controls, and UI layout without needing a backend connection.\n\nYou can test features:\n- Play / Pause\n- Seeking & Progress Bar\n- Quality Switching (1080p, 720p, etc. - HLS)\n- Keyboard shortcuts (Space, K, F, M, Arrow keys)\n- Double tap to seek / Double tap center to like',
+    username: 'MintZa Dev',
+    avatar: '',
+    subscriber_count: 124000,
+    likes: 8900,
+    dislikes: 120,
+    duration: 596,
+    thumbnail_url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Big_buck_bunny_poster_big.jpg/800px-Big_buck_bunny_poster_big.jpg',
+    video_url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
+  });
+
+  if (!activeVideo) return null;
 
   const progress = duration ? (currentTime / duration) * 100 : 0;
 
@@ -692,11 +704,11 @@ export default function Watch() {
             onClick={handlePlayerTap} onMouseMove={flashControls} onDoubleClick={(e) => e.preventDefault()}>
 
             <ShakaVideo
-              src={currentVideo?.src}
-              subtitles={currentVideo?.subtitles || []}
+              src={activeVideo.src}
+              subtitles={activeVideo.subtitles || []}
               autoplay
               controls={false}
-              adTagUrl={currentVideo?.adTagUrl || null}
+              adTagUrl={activeVideo.adTagUrl || null}
               onError={(err) => { if (err) { console.error(err); setIsBuffering(false); } }}
               onPlayerReady={(api) => {
                 videoRef.current = api.videoEl;
@@ -729,7 +741,7 @@ export default function Watch() {
             <QualityBadge label={qualityBadgeLabel} visible={qualityBadgeVisible} />
             {showStats && <StatsPanel shakaPlayer={shakaPlayerRef.current} videoEl={videoRef.current} />}
 
-            <div className={`absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent pt-20 pb-2.5 px-3 transition-opacity duration-200 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+            <div className={`absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent pt-20 pb-2.5 px-3 transition-opacity duration-200 z-50 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
               onClick={(e) => e.stopPropagation()}>
               <div ref={progressRef} className="relative w-full h-1 bg-white/20 rounded-full group/bar cursor-pointer hover:h-[6px] transition-all mb-2.5" onClick={handleProgressClick}>
                 <div className="absolute h-full bg-white/30 rounded-full" style={{ width: `${buffered}%` }} />
@@ -769,13 +781,13 @@ export default function Watch() {
           <div ref={scrollSentinelRef} className="h-px" />
 
           <div className="mt-3">
-            <h1 className="text-xl font-bold leading-tight">{currentVideo.title}</h1>
+            <h1 className="text-xl font-bold leading-tight">{activeVideo.title}</h1>
             <div className="flex flex-wrap items-center justify-between gap-3 mt-3">
               <div className="flex items-center gap-3">
-                <img src={currentVideo.channelAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentVideo.channelName)}&background=717171&color=f1f1f1&size=80`} className="w-10 h-10 rounded-full cursor-pointer" alt="" />
+                <img src={activeVideo.channelAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(activeVideo.channelName)}&background=717171&color=f1f1f1&size=80`} className="w-10 h-10 rounded-full cursor-pointer" alt="" />
                 <div>
-                  <p className="text-sm font-medium">{currentVideo.channelName}</p>
-                  <p className="text-xs text-[#aaa]">{formatNumber(currentVideo.channelSubscribers)} subscribers</p>
+                  <p className="text-sm font-medium">{activeVideo.channelName}</p>
+                  <p className="text-xs text-[#aaa]">{formatNumber(activeVideo.channelSubscribers)} subscribers</p>
                 </div>
                 <button onClick={handleSubscribe} className={`ml-2 px-4 py-2 rounded-full text-sm font-medium transition ${subscribed ? 'bg-[#272727] hover:bg-[#3a3a3a] text-[#f1f1f1]' : 'bg-white text-[#0f0f0f] hover:bg-gray-200'}`}>
                   {subscribed ? 'Subscribed' : 'Subscribe'}
@@ -807,22 +819,22 @@ export default function Watch() {
             </div>
           </div>
 
-          <DescriptionBox video={currentVideo} />
-          <CommentSection videoId={currentVideo.id} user={user} />
+          <DescriptionBox video={activeVideo} />
+          <CommentSection videoId={activeVideo.id} user={user} />
         </div>
 
         {!theaterMode && (
           <div className="w-full lg:w-[402px] flex-shrink-0">
-            <RecommendedSidebar videos={videos} currentId={currentVideo.id} onLoad={loadVideoById} onNavigate={navigate} />
+            <RecommendedSidebar videos={videos} currentId={activeVideo.id} onLoad={loadVideoById} onNavigate={navigate} />
           </div>
         )}
       </div>
 
       {showMiniPlayer && (
-        <MiniPlayer video={currentVideo} isMuted={isMuted} onClose={hideMini} onExpand={expandMini} onDragStart={miniDragStart} onDragMove={miniDragMove} onDragEnd={() => setIsDraggingMini(false)} isDragging={isDraggingMini} />
+        <MiniPlayer video={activeVideo} isMuted={isMuted} onClose={hideMini} onExpand={expandMini} onDragStart={miniDragStart} onDragMove={miniDragMove} onDragEnd={() => setIsDraggingMini(false)} isDragging={isDraggingMini} />
       )}
 
-      {showShare && <ShareModal video={currentVideo} onClose={() => setShowShare(false)} />}
+      {showShare && <ShareModal video={activeVideo} onClose={() => setShowShare(false)} />}
       {showSettings && (
         <SettingsMenu tracks={tracks} currentQuality={currentQualityLabel} currentSpeed={currentSpeed} showStats={showStats} onClose={() => setShowSettings(false)} onSelectQuality={handleSelectQuality} onSelectSpeed={handleSelectSpeed} onToggleStats={() => setShowStats(v => !v)} />
       )}
