@@ -10,361 +10,42 @@ import {
 } from 'lucide-react';
 import { BACKEND } from '../utils/api';
 import { SearchBar, QuickSearchDropdown } from '../components/UnifiedSearch';
+
 // --- MOCK VIDEOS DATA ---
 const MOCK_VIDEOS = [
-  {
-    id: 'mock-001',
-    title: 'Building a Full Stack App in 30 Minutes',
-    thumbnail_url: 'https://picsum.photos/seed/fullstack/640/360.jpg',
-    duration: '28:45',
-    is_live: false,
-    username: 'CodeMaster',
-    userId: 'user-mock-1',
-    avatar: 'https://picsum.photos/seed/codemaster/80/80.jpg',
-    views: '142K',
-    created_at: new Date(Date.now() - 2 * 3600000).toISOString()
-  },
-  {
-    id: 'mock-002',
-    title: 'Top 10 Hidden Features in React 19',
-    thumbnail_url: 'https://picsum.photos/seed/react19/640/360.jpg',
-    duration: '15:22',
-    is_live: false,
-    username: 'DevInsider',
-    userId: 'user-mock-2',
-    avatar: 'https://picsum.photos/seed/devinsider/80/80.jpg',
-    views: '89K',
-    created_at: new Date(Date.now() - 5 * 3600000).toISOString()
-  },
-  {
-    id: 'mock-003',
-    title: 'Lofi Hip Hop Radio 🎵 Beats to Relax/Study To',
-    thumbnail_url: 'https://picsum.photos/seed/lofi/640/360.jpg',
-    duration: '0:00',
-    is_live: true,
-    username: 'LofiGirl',
-    userId: 'user-mock-3',
-    avatar: 'https://picsum.photos/seed/lofigirl/80/80.jpg',
-    views: '24K watching',
-    created_at: new Date(Date.now() - 7200000).toISOString()
-  },
-  {
-    id: 'mock-004',
-    title: 'I Survived 100 Days in Hardcore Minecraft',
-    thumbnail_url: 'https://picsum.photos/seed/minecraft/640/360.jpg',
-    duration: '45:10',
-    is_live: false,
-    username: 'GameLegend',
-    userId: 'user-mock-4',
-    avatar: 'https://picsum.photos/seed/gamelegend/80/80.jpg',
-    views: '1.2M',
-    created_at: new Date(Date.now() - 24 * 3600000).toISOString()
-  },
-  {
-    id: 'mock-005',
-    title: 'Making Perfect Sushi at Home - Beginner Guide',
-    thumbnail_url: 'https://picsum.photos/seed/sushi/640/360.jpg',
-    duration: '18:33',
-    is_live: false,
-    username: 'ChefKing',
-    userId: 'user-mock-5',
-    avatar: 'https://picsum.photos/seed/chefking/80/80.jpg',
-    views: '567K',
-    created_at: new Date(Date.now() - 48 * 3600000).toISOString()
-  },
-  {
-    id: 'mock-006',
-    title: 'Why AI Will Change Everything by 2026',
-    thumbnail_url: 'https://picsum.photos/seed/aifuture/640/360.jpg',
-    duration: '22:17',
-    is_live: false,
-    username: 'TechVision',
-    userId: 'user-mock-6',
-    avatar: 'https://picsum.photos/seed/techvision/80/80.jpg',
-    views: '2.1M',
-    created_at: new Date(Date.now() - 3 * 24 * 3600000).toISOString()
-  },
-  {
-    id: 'mock-007',
-    title: 'Morning Yoga Flow for Beginners - 20 Min',
-    thumbnail_url: 'https://picsum.photos/seed/yoga/640/360.jpg',
-    duration: '20:00',
-    is_live: false,
-    username: 'ZenLife',
-    userId: 'user-mock-7',
-    avatar: 'https://picsum.photos/seed/zenlife/80/80.jpg',
-    views: '340K',
-    created_at: new Date(Date.now() - 5 * 24 * 3600000).toISOString()
-  },
-  {
-    id: 'mock-008',
-    title: 'Epic Mountain Biking in the Alps - POV 4K',
-    thumbnail_url: 'https://picsum.photos/seed/bikealps/640/360.jpg',
-    duration: '12:48',
-    is_live: false,
-    username: 'ExtremeSports',
-    userId: 'user-mock-8',
-    avatar: 'https://picsum.photos/seed/extremesports/80/80.jpg',
-    views: '789K',
-    created_at: new Date(Date.now() - 7 * 24 * 3600000).toISOString()
-  },
-  {
-    id: 'mock-009',
-    title: 'How to Start a Podcast in 2025 - Complete Guide',
-    thumbnail_url: 'https://picsum.photos/seed/podcast/640/360.jpg',
-    duration: '35:21',
-    is_live: false,
-    username: 'PodcastPro',
-    userId: 'user-mock-9',
-    avatar: 'https://picsum.photos/seed/podcastpro/80/80.jpg',
-    views: '125K',
-    created_at: new Date(Date.now() - 10 * 24 * 3600000).toISOString()
-  },
-  {
-    id: 'mock-010',
-    title: 'Street Food Tour in Tokyo 🇯🇵 Night Edition',
-    thumbnail_url: 'https://picsum.photos/seed/tokyofood/640/360.jpg',
-    duration: '27:55',
-    is_live: false,
-    username: 'FoodExplorer',
-    userId: 'user-mock-10',
-    avatar: 'https://picsum.photos/seed/foodexplorer/80/80.jpg',
-    views: '3.4M',
-    created_at: new Date(Date.now() - 14 * 24 * 3600000).toISOString()
-  },
-  {
-    id: 'mock-011',
-    title: 'CSS Animations You Didn\'t Know Were Possible',
-    thumbnail_url: 'https://picsum.photos/seed/cssanim/640/360.jpg',
-    duration: '19:42',
-    is_live: false,
-    username: 'CSSWizard',
-    userId: 'user-mock-11',
-    avatar: 'https://picsum.photos/seed/csswizard/80/80.jpg',
-    views: '98K',
-    created_at: new Date(Date.now() - 1 * 3600000).toISOString()
-  },
-  {
-    id: 'mock-012',
-    title: 'Chill Electronic Music Mix - Deep House 2025',
-    thumbnail_url: 'https://picsum.photos/seed/deephouse/640/360.jpg',
-    duration: '1:02:30',
-    is_live: false,
-    username: 'MusicVibes',
-    userId: 'user-mock-12',
-    avatar: 'https://picsum.photos/seed/musicvibes/80/80.jpg',
-    views: '456K',
-    created_at: new Date(Date.now() - 6 * 24 * 3600000).toISOString()
-  },
-  {
-    id: 'mock-013',
-    title: 'Day in My Life as a Software Engineer in NYC',
-    thumbnail_url: 'https://picsum.photos/seed/nycdev/640/360.jpg',
-    duration: '14:18',
-    is_live: false,
-    username: 'TechLifestyle',
-    userId: 'user-mock-13',
-    avatar: 'https://picsum.photos/seed/techlifestyle/80/80.jpg',
-    views: '672K',
-    created_at: new Date(Date.now() - 4 * 24 * 3600000).toISOString()
-  },
-  {
-    id: 'mock-014',
-    title: 'GTA 6 - Everything We Know So Far',
-    thumbnail_url: 'https://picsum.photos/seed/gta6/640/360.jpg',
-    duration: '31:05',
-    is_live: false,
-    username: 'GamingNews',
-    userId: 'user-mock-14',
-    avatar: 'https://picsum.photos/seed/gamingnews/80/80.jpg',
-    views: '5.7M',
-    created_at: new Date(Date.now() - 2 * 24 * 3600000).toISOString()
-  },
-  {
-    id: 'mock-015',
-    title: '5-Minute Morning Routine That Changed My Life',
-    thumbnail_url: 'https://picsum.photos/seed/morning/640/360.jpg',
-    duration: '5:42',
-    is_live: false,
-    username: 'SelfImprove',
-    userId: 'user-mock-15',
-    avatar: 'https://picsum.photos/seed/selfimprove/80/80.jpg',
-    views: '2.8M',
-    created_at: new Date(Date.now() - 8 * 24 * 3600000).toISOString()
-  },
-  {
-    id: 'mock-016',
-    title: 'Live Coding: Building a Chat App with WebSockets',
-    thumbnail_url: 'https://picsum.photos/seed/websocket/640/360.jpg',
-    duration: '0:00',
-    is_live: true,
-    username: 'CodeLive',
-    userId: 'user-mock-16',
-    avatar: 'https://picsum.photos/seed/codelive/80/80.jpg',
-    views: '1.2K watching',
-    created_at: new Date(Date.now() - 1800000).toISOString()
-  },
-  {
-    id: 'mock-017',
-    title: 'Drone Footage: Iceland from Above - 8K',
-    thumbnail_url: 'https://picsum.photos/seed/iceland/640/360.jpg',
-    duration: '8:15',
-    is_live: false,
-    username: 'DroneWorld',
-    userId: 'user-mock-17',
-    avatar: 'https://picsum.photos/seed/droneworld/80/80.jpg',
-    views: '1.9M',
-    created_at: new Date(Date.now() - 12 * 24 * 3600000).toISOString()
-  },
-  {
-    id: 'mock-018',
-    title: 'Understanding Quantum Computing in 10 Minutes',
-    thumbnail_url: 'https://picsum.photos/seed/quantum/640/360.jpg',
-    duration: '10:33',
-    is_live: false,
-    username: 'ScienceExplained',
-    userId: 'user-mock-18',
-    avatar: 'https://picsum.photos/seed/scienceexplained/80/80.jpg',
-    views: '4.2M',
-    created_at: new Date(Date.now() - 20 * 24 * 3600000).toISOString()
-  },
-  {
-    id: 'mock-019',
-    title: 'Minimalist Apartment Tour - $800/Month in Berlin',
-    thumbnail_url: 'https://picsum.photos/seed/apartment/640/360.jpg',
-    duration: '16:28',
-    is_live: false,
-    username: 'LivingAbroad',
-    userId: 'user-mock-19',
-    avatar: 'https://picsum.photos/seed/livingabroad/80/80.jpg',
-    views: '890K',
-    created_at: new Date(Date.now() - 9 * 24 * 3600000).toISOString()
-  },
-  {
-    id: 'mock-020',
-    title: 'Ultimate Guide to Portrait Photography',
-    thumbnail_url: 'https://picsum.photos/seed/portrait/640/360.jpg',
-    duration: '42:11',
-    is_live: false,
-    username: 'PhotoPro',
-    userId: 'user-mock-20',
-    avatar: 'https://picsum.photos/seed/photopro/80/80.jpg',
-    views: '234K',
-    created_at: new Date(Date.now() - 15 * 24 * 3600000).toISOString()
-  }
+  { id: 'mock-001', title: 'Building a Full Stack App in 30 Minutes', thumbnail_url: 'https://picsum.photos/seed/fullstack/640/360.jpg', duration: '28:45', is_live: false, username: 'CodeMaster', userId: 'user-mock-1', avatar: 'https://picsum.photos/seed/codemaster/80/80.jpg', views: '142K', created_at: new Date(Date.now() - 2 * 3600000).toISOString() },
+  { id: 'mock-002', title: 'Top 10 Hidden Features in React 19', thumbnail_url: 'https://picsum.photos/seed/react19/640/360.jpg', duration: '15:22', is_live: false, username: 'DevInsider', userId: 'user-mock-2', avatar: 'https://picsum.photos/seed/devinsider/80/80.jpg', views: '89K', created_at: new Date(Date.now() - 5 * 3600000).toISOString() },
+  { id: 'mock-003', title: 'Lofi Hip Hop Radio 🎵 Beats to Relax/Study To', thumbnail_url: 'https://picsum.photos/seed/lofi/640/360.jpg', duration: '0:00', is_live: true, username: 'LofiGirl', userId: 'user-mock-3', avatar: 'https://picsum.photos/seed/lofigirl/80/80.jpg', views: '24K watching', created_at: new Date(Date.now() - 7200000).toISOString() },
+  { id: 'mock-004', title: 'I Survived 100 Days in Hardcore Minecraft', thumbnail_url: 'https://picsum.photos/seed/minecraft/640/360.jpg', duration: '45:10', is_live: false, username: 'GameLegend', userId: 'user-mock-4', avatar: 'https://picsum.photos/seed/gamelegend/80/80.jpg', views: '1.2M', created_at: new Date(Date.now() - 24 * 3600000).toISOString() },
+  { id: 'mock-005', title: 'Making Perfect Sushi at Home - Beginner Guide', thumbnail_url: 'https://picsum.photos/seed/sushi/640/360.jpg', duration: '18:33', is_live: false, username: 'ChefKing', userId: 'user-mock-5', avatar: 'https://picsum.photos/seed/chefking/80/80.jpg', views: '567K', created_at: new Date(Date.now() - 48 * 3600000).toISOString() },
+  { id: 'mock-006', title: 'Why AI Will Change Everything by 2026', thumbnail_url: 'https://picsum.photos/seed/aifuture/640/360.jpg', duration: '22:17', is_live: false, username: 'TechVision', userId: 'user-mock-6', avatar: 'https://picsum.photos/seed/techvision/80/80.jpg', views: '2.1M', created_at: new Date(Date.now() - 3 * 24 * 3600000).toISOString() },
+  { id: 'mock-007', title: 'Morning Yoga Flow for Beginners - 20 Min', thumbnail_url: 'https://picsum.photos/seed/yoga/640/360.jpg', duration: '20:00', is_live: false, username: 'ZenLife', userId: 'user-mock-7', avatar: 'https://picsum.photos/seed/zenlife/80/80.jpg', views: '340K', created_at: new Date(Date.now() - 5 * 24 * 3600000).toISOString() },
+  { id: 'mock-008', title: 'Epic Mountain Biking in the Alps - POV 4K', thumbnail_url: 'https://picsum.photos/seed/bikealps/640/360.jpg', duration: '12:48', is_live: false, username: 'ExtremeSports', userId: 'user-mock-8', avatar: 'https://picsum.photos/seed/extremesports/80/80.jpg', views: '789K', created_at: new Date(Date.now() - 7 * 24 * 3600000).toISOString() },
 ];
 
-// Mock videos filtered by category
 const getMockVideosByCategory = (category, page = 1, limit = 10) => {
   let filtered = [...MOCK_VIDEOS];
-  
-  // Filter out live videos for non-live categories
-  if (category !== 'Live' && category !== 'All' && category !== 'Recommended') {
-    filtered = filtered.filter(v => !v.is_live);
-  }
-  
-  // Category-specific filtering
-  switch (category) {
-    case 'Gaming':
-      filtered = filtered.filter(v => 
-        v.id === 'mock-004' || v.id === 'mock-014' || v.id === 'mock-016'
-      );
-      break;
-    case 'Music':
-      filtered = filtered.filter(v => 
-        v.id === 'mock-003' || v.id === 'mock-012'
-      );
-      break;
-    case 'Live':
-      filtered = filtered.filter(v => v.is_live);
-      break;
-    case 'Tech':
-      filtered = filtered.filter(v => 
-        v.id === 'mock-001' || v.id === 'mock-002' || v.id === 'mock-006' || 
-        v.id === 'mock-011' || v.id === 'mock-013' || v.id === 'mock-016'
-      );
-      break;
-    case 'Education':
-      filtered = filtered.filter(v => 
-        v.id === 'mock-001' || v.id === 'mock-002' || v.id === 'mock-009' || 
-        v.id === 'mock-011' || v.id === 'mock-018'
-      );
-      break;
-    case 'Sports':
-      filtered = filtered.filter(v => 
-        v.id === 'mock-008' || v.id === 'mock-015'
-      );
-      break;
-    case 'News':
-      filtered = filtered.filter(v => 
-        v.id === 'mock-006' || v.id === 'mock-014'
-      );
-      break;
-    case 'Shopping':
-      filtered = filtered.filter(v => 
-        v.id === 'mock-005' || v.id === 'mock-010' || v.id === 'mock-019'
-      );
-      break;
-    case 'Podcasts':
-      filtered = filtered.filter(v => 
-        v.id === 'mock-009' || v.id === 'mock-015'
-      );
-      break;
-    case 'Shorts':
-      // Simulate shorts with short duration videos
-      filtered = filtered.filter(v => {
-        const parts = v.duration.split(':');
-        const totalSeconds = parts.length === 3 
-          ? parseInt(parts[0]) * 3600 + parseInt(parts[1]) * 60 + parseInt(parts[2])
-          : parseInt(parts[0]) * 60 + parseInt(parts[1]);
-        return totalSeconds <= 60 && !v.is_live;
-      }).map(v => ({ ...v, duration: '0:' + v.duration.split(':')[1] }));
-      if (filtered.length === 0) {
-        // Add some mock shorts
-        filtered = [
-          { ...MOCK_VIDEOS[14], id: 'short-001', title: 'Quick Life Hack #1', duration: '0:45' },
-          { ...MOCK_VIDEOS[7], id: 'short-002', title: 'Insane Bike Trick', duration: '0:30' },
-          { ...MOCK_VIDEOS[4], id: 'short-003', title: '60 Second Sushi Roll', duration: '0:58' },
-        ];
-      }
-      break;
-    default: // 'All', 'Recommended'
-      break;
-  }
-  
-  // Pagination
+  if (category !== 'Live' && category !== 'All' && category !== 'Recommended') filtered = filtered.filter(v => !v.is_live);
   const start = (page - 1) * limit;
   const end = start + limit;
   return filtered.slice(start, end);
 };
 
-// Search mock videos
 const searchMockVideos = (query) => {
   if (!query) return [];
   const lowerQuery = query.toLowerCase();
-  return MOCK_VIDEOS.filter(v => 
-    v.title.toLowerCase().includes(lowerQuery) || 
-    v.username.toLowerCase().includes(lowerQuery)
-  );
+  return MOCK_VIDEOS.filter(v => v.title.toLowerCase().includes(lowerQuery) || v.username.toLowerCase().includes(lowerQuery));
 };
 
-// Mock users for search
 const MOCK_USERS = [
   { id: 'user-mock-1', username: 'CodeMaster', handle: '@codemaster', avatar: 'https://picsum.photos/seed/codemaster/80/80.jpg' },
   { id: 'user-mock-3', username: 'LofiGirl', handle: '@lofigirl', avatar: 'https://picsum.photos/seed/lofigirl/80/80.jpg' },
-  { id: 'user-mock-4', username: 'GameLegend', handle: '@gamelegend', avatar: 'https://picsum.photos/seed/gamelegend/80/80.jpg' },
-  { id: 'user-mock-6', username: 'TechVision', handle: '@techvision', avatar: 'https://picsum.photos/seed/techvision/80/80.jpg' },
-  { id: 'user-mock-10', username: 'FoodExplorer', handle: '@foodexplorer', avatar: 'https://picsum.photos/seed/foodexplorer/80/80.jpg' },
-  { id: 'user-mock-14', username: 'GamingNews', handle: '@gamingnews', avatar: 'https://picsum.photos/seed/gamingnews/80/80.jpg' },
 ];
 
 const searchMockUsers = (query) => {
   if (!query) return [];
   const lowerQuery = query.toLowerCase();
-  return MOCK_USERS.filter(u => 
-    u.username.toLowerCase().includes(lowerQuery) || 
-    u.handle.toLowerCase().includes(lowerQuery)
-  );
+  return MOCK_USERS.filter(u => u.username.toLowerCase().includes(lowerQuery) || u.handle.toLowerCase().includes(lowerQuery));
 };
 
 // --- UTILS ---
@@ -398,125 +79,91 @@ const getNotifIcon = (type) => {
 
 // --- SERVICES / API LAYER ---
 const getToken = () => localStorage.getItem('mintza_token');
-
-// Flag to use mock data
-const USE_MOCK_DATA = true; // Set to false to use real API
+const USE_MOCK_DATA = true; 
 
 const apiService = {
   getVideos: async (page = 1, category = 'Recommended', query = '', signal) => {
     if (signal?.aborted) return { data: [] };
-    
-    // Use mock data
     if (USE_MOCK_DATA) {
-      // Simulate network delay
       await new Promise(resolve => setTimeout(resolve, 300 + Math.random() * 500));
-      
-      if (query) {
-        const results = searchMockVideos(query);
-        return { data: results };
-      }
-      
-      const results = getMockVideosByCategory(category, page, 10);
-      return { data: results };
+      if (query) return { data: searchMockVideos(query) };
+      return { data: getMockVideosByCategory(category, page, 10) };
     }
-    
-    // Real API
     try {
       const params = new URLSearchParams();
-      if (query) params.append('q', query);
-      else params.append('filter', category);
-      params.append('page', page);
-      params.append('limit', 10);
-
+      if (query) params.append('q', query); else params.append('filter', category);
+      params.append('page', page); params.append('limit', 10);
       const res = await fetch(`${BACKEND}/api/videos?${params.toString()}`, { signal });
       if (!res.ok) throw new Error('API Error');
       return res.json();
     } catch (error) {
       if (error.name === 'AbortError' || signal?.aborted) return { data: [] };
       console.error("API Error fetching videos:", error);
-      // Fallback to mock on API error
-      if (query) {
-        return { data: searchMockVideos(query) };
-      }
+      if (query) return { data: searchMockVideos(query) };
       return { data: getMockVideosByCategory(category, page, 10) };
     }
   },
-
   searchUsers: async (query, signal) => {
     if (signal?.aborted) return { users: [] };
-    
-    // Use mock data
     if (USE_MOCK_DATA) {
       await new Promise(resolve => setTimeout(resolve, 200));
       return { users: searchMockUsers(query) };
     }
-    
-    // Real API
     try {
       const res = await fetch(`${BACKEND}/api/search?q=${encodeURIComponent(query)}`, { signal });
       if (!res.ok) throw new Error('Search failed');
       return res.json();
     } catch (e) {
       if (e.name === 'AbortError') return { users: [] };
-      // Fallback to mock
       return { users: searchMockUsers(query) };
     }
   },
-
   getCurrentUser: async () => {
     try {
       const token = getToken();
       if (!token) return null;
-      const res = await fetch(`${BACKEND}/api/users/me`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
+      const res = await fetch(`${BACKEND}/api/users/me`, { headers: { 'Authorization': `Bearer ${token}` } });
       if (!res.ok) return null;
       return res.json();
     } catch (e) { return null; }
   },
-
   hideVideo: async (videoId) => {
     try {
-      const token = getToken();
-      if (!token) return;
-      await fetch(`${BACKEND}/api/videos/${videoId}/hide`, { 
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
+      const token = getToken(); if (!token) return;
+      await fetch(`${BACKEND}/api/videos/${videoId}/hide`, { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
     } catch (e) { console.error("Hide error:", e); }
   },
-
   blockUser: async (userId) => {
     try {
-      const token = getToken();
-      if (!token) return;
-      await fetch(`${BACKEND}/users/${userId}/block`, { 
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
+      const token = getToken(); if (!token) return;
+      await fetch(`${BACKEND}/users/${userId}/block`, { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
     } catch (e) { console.error("Block error:", e); }
   },
-
   getNotifications: async () => {
     try {
       const token = getToken();
       if (!token) return { notifications: [], unreadCount: 0 };
-      const res = await fetch(`${BACKEND}/api/notifications?limit=10`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
+      const res = await fetch(`${BACKEND}/api/notifications?limit=20`, { headers: { 'Authorization': `Bearer ${token}` } });
       if (!res.ok) return { notifications: [], unreadCount: 0 };
       return res.json();
     } catch (e) { return { notifications: [], unreadCount: 0 }; }
   },
-
+  markNotificationRead: async (id) => {
+    try {
+      const token = getToken(); if (!token) return;
+      await fetch(`${BACKEND}/api/notifications/${id}/read`, { method: 'PUT', headers: { 'Authorization': `Bearer ${token}` } });
+    } catch (e) { console.error("MARK READ ERROR:", e); }
+  },
+  deleteNotification: async (id) => {
+    try {
+      const token = getToken(); if (!token) return;
+      await fetch(`${BACKEND}/api/notifications/${id}`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` } });
+    } catch (e) { console.error("DELETE ERROR:", e); }
+  },
   markNotificationsRead: async () => {
     try {
-      const token = getToken();
-      if (!token) return;
-      await fetch(`${BACKEND}/api/notifications/read-all`, { 
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
+      const token = getToken(); if (!token) return;
+      await fetch(`${BACKEND}/api/notifications/read-all`, { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
     } catch (e) { console.error("Mark read error:", e); }
   }
 };
@@ -527,13 +174,9 @@ const SkeletonCard = React.memo(() => {
   const widthMeta = useMemo(() => `${Math.floor(Math.random() * (60 - 30 + 1) + 30)}%`, []);
   return (
     <div className="video-card" style={{ pointerEvents: 'none' }}>
-      <div className="thumbnail-wrapper skeleton-loading">
-        <div className="skeleton-block skeleton-img"></div>
-      </div>
+      <div className="thumbnail-wrapper skeleton-loading"><div className="skeleton-block skeleton-img"></div></div>
       <div className="video-meta">
-        <div className="channel-avatar skeleton-avatar">
-           <div className="skeleton-block skeleton-circle"></div>
-        </div>
+        <div className="channel-avatar skeleton-avatar"><div className="skeleton-block skeleton-circle"></div></div>
         <div className="video-info">
           <div className="skeleton-block skeleton-title" style={{ width: widthTitle }}></div>
           <div className="skeleton-block skeleton-text" style={{ width: widthMeta }}></div>
@@ -579,9 +222,7 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
     <div className="video-card stagger-item" onClick={() => onClick(video)} >
       <div className="thumbnail-wrapper">
         <img src={video.thumbnail_url} alt={video.title} loading="lazy" className="thumbnail-img" onError={(e) => { e.target.src = 'https://picsum.photos/seed/error/640/360.jpg'; }} />
-        <div className="thumbnail-overlay">
-          <div className="play-overlay-btn"><PlayCircle size={28} /></div>
-        </div>
+        <div className="thumbnail-overlay"><div className="play-overlay-btn"><PlayCircle size={28} /></div></div>
         {video.is_live ? (
           <div className="live-badge"><span className="live-dot"></span> LIVE</div>
         ) : (
@@ -630,7 +271,7 @@ const UserCardItem = ({ user, onClick }) => (
 );
 
 // --- NOTIFICATION DROPDOWN ---
-const NotificationDropdown = ({ notifications, onNavigate }) => {
+const NotificationDropdown = ({ notifications, onNavigate, onViewAll }) => {
   if (notifications.length === 0) {
     return (
       <div className="glass-card p-8 text-center absolute right-0 top-12 w-80 z-50">
@@ -645,17 +286,14 @@ const NotificationDropdown = ({ notifications, onNavigate }) => {
       <div className="px-4 py-3 border-b border-[var(--border-color)] flex justify-between items-center bg-[var(--bg-tertiary)]">
         <span className="font-semibold text-sm">Notifications</span>
         <button 
-          onClick={async () => {
-            await apiService.markNotificationsRead();
-            onNavigate('/notifications'); 
-          }} 
+          onClick={async () => { await apiService.markNotificationsRead(); onViewAll(); }} 
           className="text-xs text-[var(--accent-color)] hover:text-[var(--accent-light)]"
         >
           Mark all read
         </button>
       </div>
       <div className="overflow-y-auto flex-1">
-        {notifications.map((notif) => (
+        {notifications.slice(0, 5).map((notif) => (
           <div 
             key={notif.id} 
             className="settings-row border-0 border-b border-[var(--border-color)] hover:bg-[var(--bg-hover)] px-4 py-3"
@@ -682,9 +320,196 @@ const NotificationDropdown = ({ notifications, onNavigate }) => {
         ))}
       </div>
       <div className="p-2 border-t border-[var(--border-color)] bg-[var(--bg-secondary)]">
-        <button onClick={() => onNavigate('/notifications')} className="w-full py-2 text-xs font-medium text-[var(--accent-color)] hover:bg-[var(--bg-hover)] rounded-lg transition-colors">
+        <button onClick={onViewAll} className="w-full py-2 text-xs font-medium text-[var(--accent-color)] hover:bg-[var(--bg-hover)] rounded-lg transition-colors">
           View All Notifications
         </button>
+      </div>
+    </div>
+  );
+};
+
+// --- NOTIFICATIONS SLIDE UP PANEL ---
+const NotificationsSlideUpPanel = ({ open, onClose }) => {
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  
+  const [selectedLogin, setSelectedLogin] = useState(null);
+  const [selectedUpdate, setSelectedUpdate] = useState(null);
+  const [selectedWarning, setSelectedWarning] = useState(null);
+
+  const fetchAll = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await apiService.getNotifications();
+      setNotifications(Array.isArray(data?.notifications) ? data.notifications : []);
+    } catch (e) {
+      setNotifications([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      fetchAll();
+      const interval = setInterval(fetchAll, 10000);
+      return () => clearInterval(interval);
+    }
+  }, [open, fetchAll]);
+
+  const markAsRead = async (id) => {
+    try {
+      await apiService.markNotificationRead(id);
+      setNotifications((prev = []) => prev.map((p) => (p.id === id ? { ...p, read: true } : p)));
+    } catch (e) { console.error(e); }
+  };
+
+  const deleteNotification = async (id) => {
+    try {
+      await apiService.deleteNotification(id);
+      setNotifications((prev = []) => prev.filter((p) => p.id !== id));
+    } catch (e) { console.error(e); }
+  };
+
+  const formatTime = (t) => {
+    if (!t) return "";
+    const diff = Date.now() - new Date(t).getTime();
+    const minutes = Math.floor(diff / 60000);
+    const hours = Math.floor(diff / 3600000);
+    const days = Math.floor(diff / 86400000);
+    if (minutes < 60) return `${minutes}m`;
+    if (hours < 24) return `${hours}h`;
+    return `${days}d`;
+  };
+
+  return (
+    <div className={`fixed inset-0 z-[2000] transition-opacity duration-300 ${open ? 'opacity-100 visible' : 'opacity-0 invisible'}`}>
+      {/* Overlay */}
+      <div className="absolute inset-0 bg-black/70" onClick={onClose}></div>
+      
+      {/* Slide-up Container */}
+      <div className={`absolute bottom-0 left-0 right-0 max-h-[90vh] bg-[var(--bg-primary)] rounded-t-3xl border-t border-[var(--border-color)] shadow-2xl flex flex-col transform transition-transform duration-300 ease-out ${open ? 'translate-y-0' : 'translate-y-full'}`}>
+        
+        {/* Header */}
+        <div className="flex items-center justify-between p-4 border-b border-[var(--border-color)] sticky top-0 bg-[var(--bg-primary)] z-10 rounded-t-3xl">
+          <div className="flex flex-col items-center absolute top-2 left-1/2 -translate-x-1/2">
+            <div className="w-10 h-1 bg-gray-600 rounded-full"></div>
+          </div>
+          <h2 className="text-lg font-bold text-[var(--text-primary)] mt-3">Notifications</h2>
+          <button onClick={onClose} className="icon-btn mt-3"><X size={20} /></button>
+        </div>
+
+        {/* Feed */}
+        <div className="overflow-y-auto p-4 space-y-3 flex-1">
+          {loading ? (
+            <div className="flex justify-center items-center h-40">
+              <div className="spinner"></div>
+            </div>
+          ) : notifications.length === 0 ? (
+            <div className="text-[var(--text-muted)] text-center mt-20 text-sm">
+              No notifications
+            </div>
+          ) : (
+            notifications.map((n) => (
+              <div
+                key={n.id}
+                className={`p-4 rounded-xl flex items-start gap-3 cursor-pointer transition-colors ${n.read ? "bg-[var(--bg-secondary)]" : "bg-[var(--bg-hover)]"}`}
+                onClick={() => {
+                  if (!n.read) markAsRead(n.id);
+                  if (n.type === "Login") setSelectedLogin(n);
+                  if (n.type === "App Update") setSelectedUpdate(n);
+                  if (n.type === "Warning") setSelectedWarning(n);
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  if (window.confirm("Delete notification?")) deleteNotification(n.id);
+                }}
+              >
+                <div className="text-xl">
+                  {n.type === "Login" && "🔐"}
+                  {n.type === "Warning" && "⚠️"}
+                  {n.type === "App Update" && "📢"}
+                  {!["Login", "Warning", "App Update"].includes(n.type) && "🔔"}
+                </div>
+
+                <div className="flex-1">
+                  <div className="text-sm font-semibold text-[var(--text-primary)]">
+                    {n.type === "Login" && "New login detected"}
+                    {n.type === "Warning" && `⚠️ Warning: ${n.reason}`}
+                    {n.type === "App Update" && `Update available — v${n.version}`}
+                    {!["Login", "Warning", "App Update"].includes(n.type) && n.text}
+                  </div>
+
+                  <div className="text-xs text-[var(--text-muted)] mt-1">
+                    {n.type === "Login" && `${n.device} • ${n.browser} • ${n.location || n.ip}`}
+                    {n.type === "Warning" && `${n.actionType} — ${n.issuedBy || "System"}`}
+                    {n.type === "App Update" && n.summary}
+                    {!["Login", "Warning", "App Update"].includes(n.type) && formatTimeAgo(n.time)}
+                  </div>
+                </div>
+
+                <div className="text-xs text-[var(--text-dim)]">
+                  {formatTime(n.time)}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* LOGIN MODAL */}
+        {selectedLogin && (
+          <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[3000] p-4" onClick={() => setSelectedLogin(null)}>
+            <div className="bg-[var(--bg-secondary)] p-6 w-full max-w-sm rounded-xl relative border border-[var(--border-color)]" onClick={e => e.stopPropagation()}>
+              <button className="absolute right-3 top-2 text-[var(--text-muted)] hover:text-white" onClick={() => setSelectedLogin(null)}>✕</button>
+              <h3 className="text-lg font-bold mb-3 text-[var(--text-primary)]">Login Details</h3>
+              <div className="space-y-1 text-sm text-[var(--text-secondary)]">
+                <div><b>IP:</b> {selectedLogin.ip}</div>
+                <div><b>Time:</b> {new Date(selectedLogin.time).toLocaleString()}</div>
+                <div><b>Device:</b> {selectedLogin.device}</div>
+                <div><b>Browser:</b> {selectedLogin.browser}</div>
+                <div><b>Location:</b> {selectedLogin.location || "Unknown"}</div>
+              </div>
+              <button onClick={() => setSelectedLogin(null)} className="bg-red-600 hover:bg-red-700 text-white w-full mt-4 py-2 rounded-lg transition-colors">
+                Close
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* WARNING MODAL */}
+        {selectedWarning && (
+          <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[3000] p-4" onClick={() => setSelectedWarning(null)}>
+            <div className="bg-[var(--bg-secondary)] p-6 w-full max-w-sm rounded-xl relative border border-[var(--border-color)]" onClick={e => e.stopPropagation()}>
+              <button className="absolute right-3 top-2 text-[var(--text-muted)] hover:text-white" onClick={() => setSelectedWarning(null)}>✕</button>
+              <h3 className="text-lg font-bold mb-3 text-[var(--text-primary)]">⚠️ Warning Details</h3>
+              <div className="space-y-2 text-sm text-[var(--text-secondary)]">
+                <div><b>Reason:</b> {selectedWarning.reason}</div>
+                <div><b>Issued:</b> {new Date(selectedWarning.time).toLocaleString()}</div>
+                <div><b>Category:</b> {selectedWarning.actionType}</div>
+                <div><b>Moderator:</b> {selectedWarning.issuedBy || "System"}</div>
+              </div>
+              <button onClick={() => setSelectedWarning(null)} className="bg-yellow-600 hover:bg-yellow-700 text-white w-full mt-4 py-2 rounded-lg transition-colors">
+                Acknowledge
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* UPDATE MODAL */}
+        {selectedUpdate && (
+          <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[3000] p-4" onClick={() => setSelectedUpdate(null)}>
+            <div className="bg-[var(--bg-secondary)] p-6 w-full max-w-sm rounded-xl relative border border-[var(--border-color)]" onClick={e => e.stopPropagation()}>
+              <button className="absolute right-3 top-2 text-[var(--text-muted)] hover:text-white" onClick={() => setSelectedUpdate(null)}>✕</button>
+              <h3 className="text-lg font-bold mb-3 text-[var(--text-primary)]">Update — v{selectedUpdate.version}</h3>
+              <pre className="text-sm whitespace-pre-wrap text-[var(--text-muted)] bg-[var(--bg-primary)] p-3 rounded-lg max-h-60 overflow-y-auto">
+                {selectedUpdate.changelog}
+              </pre>
+              <button onClick={() => setSelectedUpdate(null)} className="bg-gray-700 hover:bg-gray-600 text-white w-full mt-4 py-2 rounded-lg transition-colors">
+                Close
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -702,23 +527,20 @@ const MintZaHome = () => {
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
 
-  // Notification State
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifMenu, setShowNotifMenu] = useState(false);
+  const [showNotifPanel, setShowNotifPanel] = useState(false); // <-- New State for Slide Up
   const notifRef = useRef(null);
 
-  // Content State
   const [activeFilter, setActiveFilter] = useState("Recommended");
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
   const [isListening, setIsListening] = useState(false);
 
-  // UI State
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
-  // Refs
   const searchInputRef = useRef(null);
   const abortControllerRef = useRef(null);
   const observer = useRef();
@@ -755,7 +577,6 @@ const MintZaHome = () => {
     return () => clearInterval(interval);
   }, []);
 
-  // Close Notification Menu on Outside Click
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (notifRef.current && !notifRef.current.contains(event.target)) {
@@ -819,7 +640,6 @@ const MintZaHome = () => {
           if (data?.data?.length > 0) {
             setVideos(prev => reset ? data.data : [...prev, ...data.data]);
             pageRef.current = currentPage + 1;
-            // For mock data, limit pages
             if (USE_MOCK_DATA && currentPage >= 2) {
               setHasMore(false);
             }
@@ -842,7 +662,6 @@ const MintZaHome = () => {
     loadVideos(true);
   }, [debouncedSearchTerm, activeFilter, loadVideos]);
 
-  // --- INFINITE SCROLL ---
   const lastVideoRef = useCallback(node => {
     if (loading || !hasMore || debouncedSearchTerm) return;
     if (observer.current) observer.current.disconnect();
@@ -958,8 +777,8 @@ const MintZaHome = () => {
               <Menu size={24} />
             </button>
             <QuickSearchDropdown>
-  <SearchBar placeholder="Search" variant="default" />
-</QuickSearchDropdown>
+              <SearchBar placeholder="Search" variant="default" />
+            </QuickSearchDropdown>
           </div>
           <div className="header-right">
             <div className="relative" ref={notifRef}>
@@ -972,7 +791,14 @@ const MintZaHome = () => {
                 )}
               </button>
               {showNotifMenu && (
-                <NotificationDropdown notifications={notifications} onNavigate={handleNavigate} />
+                <NotificationDropdown 
+                  notifications={notifications} 
+                  onNavigate={handleNavigate} 
+                  onViewAll={() => {
+                    setShowNotifMenu(false);
+                    setShowNotifPanel(true); // Trigger slide up
+                  }}
+                />
               )}
             </div>
 
@@ -1074,6 +900,12 @@ const MintZaHome = () => {
           </div>
         </nav>
       </main>
+
+      {/* Render Slide Up Notifications Panel */}
+      <NotificationsSlideUpPanel 
+        open={showNotifPanel} 
+        onClose={() => setShowNotifPanel(false)} 
+      />
     </div>
   );
 };
