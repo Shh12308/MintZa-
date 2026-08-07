@@ -542,17 +542,21 @@ const PollCreator = ({ onSend, onClose }) => {
 const ForwardModal = ({ onClose, contacts, onForward }) => {
   const [sel, setSel] = useState([]);
   const [search, setSearch] = useState("");
-  const filtered = contacts.filter((c) =>
-    c.name.toLowerCase().includes(search.toLowerCase())
+  
+  const filtered = (contacts || []).filter((c) =>
+    (c.name || "").toLowerCase().includes(search.toLowerCase())
   );
+
   return (
     <div
       className="fixed inset-0 z-[110] flex items-center justify-center p-4 animate-fade-in"
       style={{ background: "rgba(0,0,0,0.7)" }}
+      onClick={onClose}
     >
       <div
         className="w-full max-w-md max-h-[80vh] rounded-2xl flex flex-col shadow-2xl animate-scale-in"
         style={{ background: T.bgDark, border: `1px solid ${T.border}` }}
+        onClick={(e) => e.stopPropagation()}
       >
         <div
           className="flex items-center justify-between p-4 border-b shrink-0"
@@ -578,7 +582,7 @@ const ForwardModal = ({ onClose, contacts, onForward }) => {
             />
             <input
               type="text"
-              placeholder="Search..."
+              placeholder="Search contacts..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full rounded-lg py-2.5 pl-9 pr-3 text-sm outline-none transition"
@@ -593,54 +597,59 @@ const ForwardModal = ({ onClose, contacts, onForward }) => {
           </div>
         </div>
         <div className="flex-1 overflow-y-auto px-3 pb-3">
-          {filtered.map((c) => (
-            <div
-              key={c.id}
-              onClick={() =>
-                setSel((p) =>
-                  p.includes(c.id)
-                    ? p.filter((x) => x !== c.id)
-                    : [...p, c.id]
-                )
-              }
-              className="flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-all"
-              style={{
-                background: sel.includes(c.id) ? T.accentGlow : "transparent",
-                border: sel.includes(c.id)
-                  ? `1px solid ${T.accentMid}40`
-                  : "1px solid transparent",
-              }}
-            >
-              <div className="flex items-center gap-3">
-                <img
-                  src={c.avatar}
-                  className="w-10 h-10 rounded-full object-cover"
-                  alt=""
-                />
-                <span
-                  className="text-sm font-medium"
-                  style={{ color: T.textPrimary }}
-                >
-                  {c.name}
-                </span>
-              </div>
-              {sel.includes(c.id) ? (
-                <CheckCircle2 size={20} style={{ color: T.accentMid }} />
-              ) : (
-                <div
-                  className="w-5 h-5 rounded-full"
-                  style={{ border: `1.5px solid ${T.textDim}` }}
-                />
-              )}
+          {filtered.length === 0 ? (
+            <div className="text-center py-10" style={{ color: T.textMuted }}>
+              <p className="text-sm">No contacts found</p>
             </div>
-          ))}
+          ) : (
+            filtered.map((c) => (
+              <div
+                key={c.id}
+                onClick={() =>
+                  setSel((p) =>
+                    p.includes(c.id)
+                      ? p.filter((x) => x !== c.id)
+                      : [...p, c.id]
+                  )
+                }
+                className="flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-all mb-1"
+                style={{
+                  background: sel.includes(c.id) ? T.accentGlow : "transparent",
+                  border: sel.includes(c.id)
+                    ? `1px solid ${T.accentMid}40`
+                    : "1px solid transparent",
+                }}
+              >
+                <div className="flex items-center gap-3">
+                  <img
+                    src={c.avatar}
+                    className="w-10 h-10 rounded-full object-cover bg-gray-600"
+                    alt=""
+                  />
+                  <span
+                    className="text-sm font-medium"
+                    style={{ color: T.textPrimary }}
+                  >
+                    {c.name}
+                  </span>
+                </div>
+                {sel.includes(c.id) ? (
+                  <CheckCircle2 size={20} style={{ color: T.accentMid }} />
+                ) : (
+                  <div
+                    className="w-5 h-5 rounded-full"
+                    style={{ border: `1.5px solid ${T.textDim}` }}
+                  />
+                )}
+              </div>
+            ))
+          )}
         </div>
         <div className="p-4 border-t shrink-0" style={{ borderColor: T.border }}>
           <button
             onClick={() => {
               if (sel.length) {
                 onForward(sel);
-                onClose();
               }
             }}
             disabled={sel.length === 0}
@@ -1093,6 +1102,7 @@ const ChatModule = ({
   const [recDur, setRecDur] = useState(0);
   const [recAud, setRecAud] = useState(false);
   const [audDur, setAudDur] = useState(0);
+  const [toastMsg, setToastMsg] = useState(null);
   const [restrictions, setRestrictions] = useState({
     canSendMedia: true,
     suspendedUntil: null,
@@ -1110,6 +1120,14 @@ const ChatModule = ({
   const [showJump, setShowJump] = useState(false);
   const [editingPhoto, setEditingPhoto] = useState(null);
   const [previewMedia, setPreviewMedia] = useState(null);
+
+  // Auto-hide toast after 3 seconds
+  useEffect(() => {
+    if (toastMsg) {
+      const timer = setTimeout(() => setToastMsg(null), 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [toastMsg]);
 
   const chat = useMemo(
     () => ({
@@ -1664,6 +1682,9 @@ const ChatModule = ({
   );
 
   // Socket connection
+  const isMountedRef = useRef(true);
+  useEffect(() => () => { isMountedRef.current = false; }, []);
+
   useEffect(() => {
     if (!realChatId || realChatId.startsWith("mock")) return;
     try {
@@ -1727,9 +1748,6 @@ const ChatModule = ({
       }
     };
   }, [realChatId, processQueue]);
-
-  const isMountedRef = useRef(true);
-  useEffect(() => () => { isMountedRef.current = false; }, []);
 
   // Fetch messages
   useEffect(() => {
@@ -2005,7 +2023,7 @@ const ChatModule = ({
       {/* Messages list */}
       <div ref={containerRef} className="flex-1 relative overflow-hidden">
         {VariableSizeList ? (
-          <List
+          <VariableSizeList
             ref={listRef}
             height={listHeight}
             width={containerRef.current?.offsetWidth || 400}
@@ -2017,7 +2035,7 @@ const ChatModule = ({
             style={{ overflow: "hidden" }}
           >
             {ChatRow}
-          </List>
+          </VariableSizeList>
         ) : (
           <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "16px 16px 100px" }}>
             {processedMessages.map((msg, i) => (
@@ -2286,7 +2304,6 @@ const ChatModule = ({
           }}
           onForward={() => {
             setMsgToForward(messages.find((m) => m.id === ctxMenu.id));
-            setContacts(contacts);
             setShowForward(true);
             setCtxMenu((p) => ({ ...p, v: false }));
           }}
@@ -2324,20 +2341,48 @@ const ChatModule = ({
         <ForwardModal
           onClose={() => { setShowForward(false); setMsgToForward(null); }}
           contacts={contacts}
-          onForward={(ids) => {
-            ids.forEach((id) => {
+          onForward={async (ids) => {
+            let successCount = 0;
+            for (const id of ids) {
               try {
-                api.post(`/api/chats/${id}/messages`, {
-                  type: "forward",
+                // Preserve the original message type and media so images, videos, etc. forward perfectly
+                await api.post(`/api/chats/${id}/messages`, {
+                  type: msgToForward.type || "text",
                   content: msgToForward.content,
-                  forwardedFrom: realChatId,
+                  media_url: msgToForward.media_url || null,
+                  forwarded: true,
                   originalMessageId: msgToForward.id,
                 });
-              } catch {}
-            });
-            showToast("Forwarded successfully", "success");
+                successCount++;
+              } catch (err) {
+                console.error("Failed to forward message:", err);
+              }
+            }
+            
+            // Close the modal
+            setShowForward(false);
+            setMsgToForward(null);
+            
+            // Show success toast
+            if (successCount > 0) {
+              setToastMsg(`Forwarded to ${successCount} chat${successCount !== 1 ? "s" : ""}`);
+            }
           }}
         />
+      )}
+
+      {/* Toast Notification */}
+      {toastMsg && (
+        <div
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[200] px-5 py-2.5 rounded-xl text-sm font-medium text-white shadow-2xl animate-fade-in"
+          style={{ 
+            background: T.bgCard, 
+            border: `1px solid ${T.border}`,
+            boxShadow: `0 4px 16px ${T.accentGlow}`
+          }}
+        >
+          {toastMsg}
+        </div>
       )}
 
       {/* Chat settings */}
