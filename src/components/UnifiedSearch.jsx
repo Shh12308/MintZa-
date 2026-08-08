@@ -1,6 +1,4 @@
-Here is the updated file with all mock data removed and fully connected to your backend:
 
-```jsx
 import React, { useState, useEffect, useCallback, useRef, useMemo, createContext, useContext } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
@@ -939,4 +937,4 @@ export const MobileSearchButton = () => {
     </button>
   );
 };
-```
+
