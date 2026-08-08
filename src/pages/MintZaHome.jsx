@@ -11,43 +11,6 @@ import {
 import { BACKEND } from '../utils/api';
 import { SearchBar, QuickSearchDropdown } from '../components/UnifiedSearch';
 
-// --- MOCK VIDEOS DATA ---
-const MOCK_VIDEOS = [
-  { id: 'mock-001', title: 'Building a Full Stack App in 30 Minutes', thumbnail_url: 'https://picsum.photos/seed/fullstack/640/360.jpg', duration: '28:45', is_live: false, username: 'CodeMaster', userId: 'user-mock-1', avatar: 'https://picsum.photos/seed/codemaster/80/80.jpg', views: '142K', created_at: new Date(Date.now() - 2 * 3600000).toISOString() },
-  { id: 'mock-002', title: 'Top 10 Hidden Features in React 19', thumbnail_url: 'https://picsum.photos/seed/react19/640/360.jpg', duration: '15:22', is_live: false, username: 'DevInsider', userId: 'user-mock-2', avatar: 'https://picsum.photos/seed/devinsider/80/80.jpg', views: '89K', created_at: new Date(Date.now() - 5 * 3600000).toISOString() },
-  { id: 'mock-003', title: 'Lofi Hip Hop Radio 🎵 Beats to Relax/Study To', thumbnail_url: 'https://picsum.photos/seed/lofi/640/360.jpg', duration: '0:00', is_live: true, username: 'LofiGirl', userId: 'user-mock-3', avatar: 'https://picsum.photos/seed/lofigirl/80/80.jpg', views: '24K watching', created_at: new Date(Date.now() - 7200000).toISOString() },
-  { id: 'mock-004', title: 'I Survived 100 Days in Hardcore Minecraft', thumbnail_url: 'https://picsum.photos/seed/minecraft/640/360.jpg', duration: '45:10', is_live: false, username: 'GameLegend', userId: 'user-mock-4', avatar: 'https://picsum.photos/seed/gamelegend/80/80.jpg', views: '1.2M', created_at: new Date(Date.now() - 24 * 3600000).toISOString() },
-  { id: 'mock-005', title: 'Making Perfect Sushi at Home - Beginner Guide', thumbnail_url: 'https://picsum.photos/seed/sushi/640/360.jpg', duration: '18:33', is_live: false, username: 'ChefKing', userId: 'user-mock-5', avatar: 'https://picsum.photos/seed/chefking/80/80.jpg', views: '567K', created_at: new Date(Date.now() - 48 * 3600000).toISOString() },
-  { id: 'mock-006', title: 'Why AI Will Change Everything by 2026', thumbnail_url: 'https://picsum.photos/seed/aifuture/640/360.jpg', duration: '22:17', is_live: false, username: 'TechVision', userId: 'user-mock-6', avatar: 'https://picsum.photos/seed/techvision/80/80.jpg', views: '2.1M', created_at: new Date(Date.now() - 3 * 24 * 3600000).toISOString() },
-  { id: 'mock-007', title: 'Morning Yoga Flow for Beginners - 20 Min', thumbnail_url: 'https://picsum.photos/seed/yoga/640/360.jpg', duration: '20:00', is_live: false, username: 'ZenLife', userId: 'user-mock-7', avatar: 'https://picsum.photos/seed/zenlife/80/80.jpg', views: '340K', created_at: new Date(Date.now() - 5 * 24 * 3600000).toISOString() },
-  { id: 'mock-008', title: 'Epic Mountain Biking in the Alps - POV 4K', thumbnail_url: 'https://picsum.photos/seed/bikealps/640/360.jpg', duration: '12:48', is_live: false, username: 'ExtremeSports', userId: 'user-mock-8', avatar: 'https://picsum.photos/seed/extremesports/80/80.jpg', views: '789K', created_at: new Date(Date.now() - 7 * 24 * 3600000).toISOString() },
-];
-
-const getMockVideosByCategory = (category, page = 1, limit = 10) => {
-  let filtered = [...MOCK_VIDEOS];
-  if (category !== 'Live' && category !== 'All' && category !== 'Recommended') filtered = filtered.filter(v => !v.is_live);
-  const start = (page - 1) * limit;
-  const end = start + limit;
-  return filtered.slice(start, end);
-};
-
-const searchMockVideos = (query) => {
-  if (!query) return [];
-  const lowerQuery = query.toLowerCase();
-  return MOCK_VIDEOS.filter(v => v.title.toLowerCase().includes(lowerQuery) || v.username.toLowerCase().includes(lowerQuery));
-};
-
-const MOCK_USERS = [
-  { id: 'user-mock-1', username: 'CodeMaster', handle: '@codemaster', avatar: 'https://picsum.photos/seed/codemaster/80/80.jpg' },
-  { id: 'user-mock-3', username: 'LofiGirl', handle: '@lofigirl', avatar: 'https://picsum.photos/seed/lofigirl/80/80.jpg' },
-];
-
-const searchMockUsers = (query) => {
-  if (!query) return [];
-  const lowerQuery = query.toLowerCase();
-  return MOCK_USERS.filter(u => u.username.toLowerCase().includes(lowerQuery) || u.handle.toLowerCase().includes(lowerQuery));
-};
-
 // --- UTILS ---
 const formatTimeAgo = (dateString) => {
   if (!dateString) return "Unknown time";
@@ -79,91 +42,125 @@ const getNotifIcon = (type) => {
 
 // --- SERVICES / API LAYER ---
 const getToken = () => localStorage.getItem('mintza_token');
-const USE_MOCK_DATA = true; 
 
 const apiService = {
   getVideos: async (page = 1, category = 'Recommended', query = '', signal) => {
     if (signal?.aborted) return { data: [] };
-    if (USE_MOCK_DATA) {
-      await new Promise(resolve => setTimeout(resolve, 300 + Math.random() * 500));
-      if (query) return { data: searchMockVideos(query) };
-      return { data: getMockVideosByCategory(category, page, 10) };
-    }
     try {
       const params = new URLSearchParams();
       if (query) params.append('q', query); else params.append('filter', category);
-      params.append('page', page); params.append('limit', 10);
-      const res = await fetch(`${BACKEND}/api/videos?${params.toString()}`, { signal });
+      params.append('page', page); 
+      params.append('limit', 10);
+      
+      const headers = {};
+      const token = getToken();
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      
+      const res = await fetch(`${BACKEND}/api/videos?${params.toString()}`, { signal, headers });
       if (!res.ok) throw new Error('API Error');
       return res.json();
     } catch (error) {
       if (error.name === 'AbortError' || signal?.aborted) return { data: [] };
       console.error("API Error fetching videos:", error);
-      if (query) return { data: searchMockVideos(query) };
-      return { data: getMockVideosByCategory(category, page, 10) };
+      return { data: [] };
     }
   },
+  
   searchUsers: async (query, signal) => {
     if (signal?.aborted) return { users: [] };
-    if (USE_MOCK_DATA) {
-      await new Promise(resolve => setTimeout(resolve, 200));
-      return { users: searchMockUsers(query) };
-    }
     try {
       const res = await fetch(`${BACKEND}/api/search?q=${encodeURIComponent(query)}`, { signal });
       if (!res.ok) throw new Error('Search failed');
       return res.json();
     } catch (e) {
       if (e.name === 'AbortError') return { users: [] };
-      return { users: searchMockUsers(query) };
+      console.error("Search users error:", e);
+      return { users: [] };
     }
   },
+  
   getCurrentUser: async () => {
     try {
       const token = getToken();
       if (!token) return null;
-      const res = await fetch(`${BACKEND}/api/users/me`, { headers: { 'Authorization': `Bearer ${token}` } });
+      const res = await fetch(`${BACKEND}/api/users/me`, { 
+        headers: { 'Authorization': `Bearer ${token}` } 
+      });
       if (!res.ok) return null;
       return res.json();
-    } catch (e) { return null; }
+    } catch (e) { 
+      console.error("Get current user error:", e);
+      return null; 
+    }
   },
+  
   hideVideo: async (videoId) => {
     try {
-      const token = getToken(); if (!token) return;
-      await fetch(`${BACKEND}/api/videos/${videoId}/hide`, { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
+      const token = getToken(); 
+      if (!token) return;
+      await fetch(`${BACKEND}/api/videos/${videoId}/hide`, { 
+        method: 'POST', 
+        headers: { 'Authorization': `Bearer ${token}` } 
+      });
     } catch (e) { console.error("Hide error:", e); }
   },
+  
   blockUser: async (userId) => {
     try {
-      const token = getToken(); if (!token) return;
-      await fetch(`${BACKEND}/users/${userId}/block`, { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
+      const token = getToken(); 
+      if (!token) return;
+      await fetch(`${BACKEND}/users/${userId}/block`, { 
+        method: 'POST', 
+        headers: { 'Authorization': `Bearer ${token}` } 
+      });
     } catch (e) { console.error("Block error:", e); }
   },
+  
   getNotifications: async () => {
     try {
       const token = getToken();
       if (!token) return { notifications: [], unreadCount: 0 };
-      const res = await fetch(`${BACKEND}/api/notifications?limit=20`, { headers: { 'Authorization': `Bearer ${token}` } });
+      const res = await fetch(`${BACKEND}/api/notifications?limit=20`, { 
+        headers: { 'Authorization': `Bearer ${token}` } 
+      });
       if (!res.ok) return { notifications: [], unreadCount: 0 };
       return res.json();
-    } catch (e) { return { notifications: [], unreadCount: 0 }; }
+    } catch (e) { 
+      console.error("Get notifications error:", e);
+      return { notifications: [], unreadCount: 0 }; 
+    }
   },
+  
   markNotificationRead: async (id) => {
     try {
-      const token = getToken(); if (!token) return;
-      await fetch(`${BACKEND}/api/notifications/${id}/read`, { method: 'PUT', headers: { 'Authorization': `Bearer ${token}` } });
+      const token = getToken(); 
+      if (!token) return;
+      await fetch(`${BACKEND}/api/notifications/${id}/read`, { 
+        method: 'PUT', 
+        headers: { 'Authorization': `Bearer ${token}` } 
+      });
     } catch (e) { console.error("MARK READ ERROR:", e); }
   },
+  
   deleteNotification: async (id) => {
     try {
-      const token = getToken(); if (!token) return;
-      await fetch(`${BACKEND}/api/notifications/${id}`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` } });
+      const token = getToken(); 
+      if (!token) return;
+      await fetch(`${BACKEND}/api/notifications/${id}`, { 
+        method: 'DELETE', 
+        headers: { 'Authorization': `Bearer ${token}` } 
+      });
     } catch (e) { console.error("DELETE ERROR:", e); }
   },
+  
   markNotificationsRead: async () => {
     try {
-      const token = getToken(); if (!token) return;
-      await fetch(`${BACKEND}/api/notifications/read-all`, { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
+      const token = getToken(); 
+      if (!token) return;
+      await fetch(`${BACKEND}/api/notifications/read-all`, { 
+        method: 'POST', 
+        headers: { 'Authorization': `Bearer ${token}` } 
+      });
     } catch (e) { console.error("Mark read error:", e); }
   }
 };
@@ -213,32 +210,48 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
       onRemoveVideo(video.id);
       try {
         if (action === 'dont_see') await apiService.hideVideo(video.id);
-        else if (action === 'block') await apiService.blockUser(video.userId);
+        else if (action === 'block') await apiService.blockUser(video.userId || video.user_id);
       } catch (error) { console.error("Action failed:", error); }
     }
   };
 
+  // Normalize field names from backend response
+  const thumbnailUrl = video.thumbnail_url || video.thumbnail;
+  const avatarUrl = video.avatar || video.profile_url;
+  const username = video.username || video.channelName;
+  const userId = video.userId || video.user_id;
+  const videoId = video.id || video._id;
+  const views = video.views;
+  const isLive = video.is_live;
+  const duration = video.duration;
+
   return (
     <div className="video-card stagger-item" onClick={() => onClick(video)} >
       <div className="thumbnail-wrapper">
-        <img src={video.thumbnail_url} alt={video.title} loading="lazy" className="thumbnail-img" onError={(e) => { e.target.src = 'https://picsum.photos/seed/error/640/360.jpg'; }} />
+        <img 
+          src={thumbnailUrl} 
+          alt={video.title} 
+          loading="lazy" 
+          className="thumbnail-img" 
+          onError={(e) => { e.target.src = 'https://picsum.photos/seed/error/640/360.jpg'; }} 
+        />
         <div className="thumbnail-overlay"><div className="play-overlay-btn"><PlayCircle size={28} /></div></div>
-        {video.is_live ? (
+        {isLive ? (
           <div className="live-badge"><span className="live-dot"></span> LIVE</div>
         ) : (
-          <span className="duration-badge">{video.duration}</span>
+          <span className="duration-badge">{duration}</span>
         )}
       </div>
       <div className="video-meta">
-        <button className="channel-avatar" onClick={(e) => { e.stopPropagation(); onUserClick(video.userId); }} type="button">
-          <img src={video.avatar} alt={video.username} />
+        <button className="channel-avatar" onClick={(e) => { e.stopPropagation(); onUserClick(userId); }} type="button">
+          <img src={avatarUrl} alt={username} />
         </button>
         <div className="video-info">
           <h3 className="video-title">{video.title}</h3>
-          <div className="channel-name" onClick={(e) => { e.stopPropagation(); onUserClick(video.userId); }}>
-            <span>{video.username}</span>
+          <div className="channel-name" onClick={(e) => { e.stopPropagation(); onUserClick(userId); }}>
+            <span>{username}</span>
           </div>
-          <div className="video-stats">{video.views} views • {timeAgo}</div>
+          <div className="video-stats">{views} views • {timeAgo}</div>
         </div>
         <div className="video-menu-container" ref={menuRef}>
           <button className="icon-btn" onClick={(e) => { e.stopPropagation(); setShowMenu(!showMenu); }} type="button">
@@ -262,7 +275,9 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
 
 const UserCardItem = ({ user, onClick }) => (
   <button className="user-card-item" onClick={() => onClick(user.id)} type="button">
-    <div className="channel-avatar user-card-avatar"><img src={user.avatar} alt={user.username} /></div>
+    <div className="channel-avatar user-card-avatar">
+      <img src={user.avatar || user.profile_url} alt={user.username} />
+    </div>
     <div className="video-info">
       <h4 className="video-title user-card-title">{user.username}</h4>
       <p className="video-stats user-card-handle">{user.handle}</p>
@@ -312,7 +327,7 @@ const NotificationDropdown = ({ notifications, onNavigate, onViewAll }) => {
                   <span className="font-bold text-[var(--text-primary)]">{notif.user}</span> {notif.text}
                 </span>
                 <span className="settings-row-sublabel text-[10px]">
-                  {formatTimeAgo(notif.time)}
+                  {formatTimeAgo(notif.time || notif.created_at)}
                 </span>
               </div>
             </div>
@@ -360,7 +375,7 @@ const NotificationsSlideUpPanel = ({ open, onClose }) => {
   const markAsRead = async (id) => {
     try {
       await apiService.markNotificationRead(id);
-      setNotifications((prev = []) => prev.map((p) => (p.id === id ? { ...p, read: true } : p)));
+      setNotifications((prev = []) => prev.map((p) => (p.id === id ? { ...p, read: true, is_read: true } : p)));
     } catch (e) { console.error(e); }
   };
 
@@ -410,49 +425,53 @@ const NotificationsSlideUpPanel = ({ open, onClose }) => {
               No notifications
             </div>
           ) : (
-            notifications.map((n) => (
-              <div
-                key={n.id}
-                className={`p-4 rounded-xl flex items-start gap-3 cursor-pointer transition-colors ${n.read ? "bg-[var(--bg-secondary)]" : "bg-[var(--bg-hover)]"}`}
-                onClick={() => {
-                  if (!n.read) markAsRead(n.id);
-                  if (n.type === "Login") setSelectedLogin(n);
-                  if (n.type === "App Update") setSelectedUpdate(n);
-                  if (n.type === "Warning") setSelectedWarning(n);
-                }}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  if (window.confirm("Delete notification?")) deleteNotification(n.id);
-                }}
-              >
-                <div className="text-xl">
-                  {n.type === "Login" && "🔐"}
-                  {n.type === "Warning" && "⚠️"}
-                  {n.type === "App Update" && "📢"}
-                  {!["Login", "Warning", "App Update"].includes(n.type) && "🔔"}
-                </div>
-
-                <div className="flex-1">
-                  <div className="text-sm font-semibold text-[var(--text-primary)]">
-                    {n.type === "Login" && "New login detected"}
-                    {n.type === "Warning" && `⚠️ Warning: ${n.reason}`}
-                    {n.type === "App Update" && `Update available — v${n.version}`}
-                    {!["Login", "Warning", "App Update"].includes(n.type) && n.text}
+            notifications.map((n) => {
+              const isRead = n.read || n.is_read;
+              const notifType = n.type;
+              return (
+                <div
+                  key={n.id}
+                  className={`p-4 rounded-xl flex items-start gap-3 cursor-pointer transition-colors ${isRead ? "bg-[var(--bg-secondary)]" : "bg-[var(--bg-hover)]"}`}
+                  onClick={() => {
+                    if (!isRead) markAsRead(n.id);
+                    if (notifType === "Login" || notifType === "login") setSelectedLogin(n);
+                    if (notifType === "App Update" || notifType === "app_update") setSelectedUpdate(n);
+                    if (notifType === "Warning" || notifType === "warning") setSelectedWarning(n);
+                  }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    if (window.confirm("Delete notification?")) deleteNotification(n.id);
+                  }}
+                >
+                  <div className="text-xl">
+                    {(notifType === "Login" || notifType === "login") && "🔐"}
+                    {(notifType === "Warning" || notifType === "warning") && "⚠️"}
+                    {(notifType === "App Update" || notifType === "app_update") && "📢"}
+                    {!["Login", "Warning", "App Update", "login", "warning", "app_update"].includes(notifType) && "🔔"}
                   </div>
 
-                  <div className="text-xs text-[var(--text-muted)] mt-1">
-                    {n.type === "Login" && `${n.device} • ${n.browser} • ${n.location || n.ip}`}
-                    {n.type === "Warning" && `${n.actionType} — ${n.issuedBy || "System"}`}
-                    {n.type === "App Update" && n.summary}
-                    {!["Login", "Warning", "App Update"].includes(n.type) && formatTimeAgo(n.time)}
+                  <div className="flex-1">
+                    <div className="text-sm font-semibold text-[var(--text-primary)]">
+                      {(notifType === "Login" || notifType === "login") && "New login detected"}
+                      {(notifType === "Warning" || notifType === "warning") && `⚠️ Warning: ${n.reason || n.message}`}
+                      {(notifType === "App Update" || notifType === "app_update") && `Update available — v${n.version}`}
+                      {!["Login", "Warning", "App Update", "login", "warning", "app_update"].includes(notifType) && (n.text || n.message)}
+                    </div>
+
+                    <div className="text-xs text-[var(--text-muted)] mt-1">
+                      {(notifType === "Login" || notifType === "login") && `${n.device || ''} • ${n.browser || ''} • ${n.location || n.ip || ''}`}
+                      {(notifType === "Warning" || notifType === "warning") && `${n.actionType || n.category || ''} — ${n.issuedBy || "System"}`}
+                      {(notifType === "App Update" || notifType === "app_update") && n.summary}
+                      {!["Login", "Warning", "App Update", "login", "warning", "app_update"].includes(notifType) && formatTimeAgo(n.time || n.created_at)}
+                    </div>
+                  </div>
+
+                  <div className="text-xs text-[var(--text-dim)]">
+                    {formatTime(n.time || n.created_at)}
                   </div>
                 </div>
-
-                <div className="text-xs text-[var(--text-dim)]">
-                  {formatTime(n.time)}
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
 
@@ -463,10 +482,10 @@ const NotificationsSlideUpPanel = ({ open, onClose }) => {
               <button className="absolute right-3 top-2 text-[var(--text-muted)] hover:text-white" onClick={() => setSelectedLogin(null)}>✕</button>
               <h3 className="text-lg font-bold mb-3 text-[var(--text-primary)]">Login Details</h3>
               <div className="space-y-1 text-sm text-[var(--text-secondary)]">
-                <div><b>IP:</b> {selectedLogin.ip}</div>
-                <div><b>Time:</b> {new Date(selectedLogin.time).toLocaleString()}</div>
-                <div><b>Device:</b> {selectedLogin.device}</div>
-                <div><b>Browser:</b> {selectedLogin.browser}</div>
+                <div><b>IP:</b> {selectedLogin.ip || 'N/A'}</div>
+                <div><b>Time:</b> {new Date(selectedLogin.time || selectedLogin.created_at).toLocaleString()}</div>
+                <div><b>Device:</b> {selectedLogin.device || 'N/A'}</div>
+                <div><b>Browser:</b> {selectedLogin.browser || selectedLogin.user_agent || 'N/A'}</div>
                 <div><b>Location:</b> {selectedLogin.location || "Unknown"}</div>
               </div>
               <button onClick={() => setSelectedLogin(null)} className="bg-red-600 hover:bg-red-700 text-white w-full mt-4 py-2 rounded-lg transition-colors">
@@ -483,9 +502,9 @@ const NotificationsSlideUpPanel = ({ open, onClose }) => {
               <button className="absolute right-3 top-2 text-[var(--text-muted)] hover:text-white" onClick={() => setSelectedWarning(null)}>✕</button>
               <h3 className="text-lg font-bold mb-3 text-[var(--text-primary)]">⚠️ Warning Details</h3>
               <div className="space-y-2 text-sm text-[var(--text-secondary)]">
-                <div><b>Reason:</b> {selectedWarning.reason}</div>
-                <div><b>Issued:</b> {new Date(selectedWarning.time).toLocaleString()}</div>
-                <div><b>Category:</b> {selectedWarning.actionType}</div>
+                <div><b>Reason:</b> {selectedWarning.reason || selectedWarning.message}</div>
+                <div><b>Issued:</b> {new Date(selectedWarning.time || selectedWarning.created_at).toLocaleString()}</div>
+                <div><b>Category:</b> {selectedWarning.actionType || selectedWarning.category || 'N/A'}</div>
                 <div><b>Moderator:</b> {selectedWarning.issuedBy || "System"}</div>
               </div>
               <button onClick={() => setSelectedWarning(null)} className="bg-yellow-600 hover:bg-yellow-700 text-white w-full mt-4 py-2 rounded-lg transition-colors">
@@ -502,7 +521,7 @@ const NotificationsSlideUpPanel = ({ open, onClose }) => {
               <button className="absolute right-3 top-2 text-[var(--text-muted)] hover:text-white" onClick={() => setSelectedUpdate(null)}>✕</button>
               <h3 className="text-lg font-bold mb-3 text-[var(--text-primary)]">Update — v{selectedUpdate.version}</h3>
               <pre className="text-sm whitespace-pre-wrap text-[var(--text-muted)] bg-[var(--bg-primary)] p-3 rounded-lg max-h-60 overflow-y-auto">
-                {selectedUpdate.changelog}
+                {selectedUpdate.changelog || selectedUpdate.summary || 'No changelog available'}
               </pre>
               <button onClick={() => setSelectedUpdate(null)} className="bg-gray-700 hover:bg-gray-600 text-white w-full mt-4 py-2 rounded-lg transition-colors">
                 Close
@@ -530,7 +549,7 @@ const MintZaHome = () => {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifMenu, setShowNotifMenu] = useState(false);
-  const [showNotifPanel, setShowNotifPanel] = useState(false); // <-- New State for Slide Up
+  const [showNotifPanel, setShowNotifPanel] = useState(false);
   const notifRef = useRef(null);
 
   const [activeFilter, setActiveFilter] = useState("Recommended");
@@ -640,7 +659,8 @@ const MintZaHome = () => {
           if (data?.data?.length > 0) {
             setVideos(prev => reset ? data.data : [...prev, ...data.data]);
             pageRef.current = currentPage + 1;
-            if (USE_MOCK_DATA && currentPage >= 2) {
+            // If backend returned fewer than requested, no more pages
+            if (data.data.length < 10) {
               setHasMore(false);
             }
           } else {
@@ -689,7 +709,7 @@ const MintZaHome = () => {
   }, [navigate, isMobileSidebarOpen, showNotifMenu]);
 
   const handleRemoveVideo = useCallback((videoId) => {
-    setVideos(prev => prev.filter(v => v.id !== videoId));
+    setVideos(prev => prev.filter(v => (v.id || v._id) !== videoId));
   }, []);
 
   const handleSearchSubmit = (e) => {
@@ -717,8 +737,15 @@ const MintZaHome = () => {
     try { recognition.start(); } catch (e) { console.error(e); setIsListening(false); }
   };
 
-  const handleVideoClick = useCallback((video) => { navigate(`/watch/${video.id}`); }, [navigate]);
-  const handleUserClick = useCallback((userId) => { navigate(`/viewprofile/${userId}`); }, [navigate]);
+  const handleVideoClick = useCallback((video) => { 
+    const videoId = video.id || video._id;
+    navigate(`/watch/${videoId}`); 
+  }, [navigate]);
+  
+  const handleUserClick = useCallback((userId) => { 
+    if (!userId) return;
+    navigate(`/viewprofile/${userId}`); 
+  }, [navigate]);
 
   // --- CONFIG ---
   const mainNav = useMemo(() => [
@@ -796,7 +823,7 @@ const MintZaHome = () => {
                   onNavigate={handleNavigate} 
                   onViewAll={() => {
                     setShowNotifMenu(false);
-                    setShowNotifPanel(true); // Trigger slide up
+                    setShowNotifPanel(true);
                   }}
                 />
               )}
@@ -861,19 +888,20 @@ const MintZaHome = () => {
             ) : videos.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-[var(--text-muted)]">
                 <Video size={48} className="mb-4 opacity-30" />
-                <p>No results found for "{debouncedSearchTerm}".</p>
+                <p>{debouncedSearchTerm ? `No results found for "${debouncedSearchTerm}".` : 'No videos available.'}</p>
               </div>
             ) : (
               videos.map((video, index) => {
+                const videoKey = video.id || video._id || index;
                 if (videos.length === index + 1) {
                   return (
-                    <div ref={lastVideoRef} key={video.id} style={{ width: '100%' }}>
+                    <div ref={lastVideoRef} key={videoKey} style={{ width: '100%' }}>
                       <VideoCardItem video={video} onClick={handleVideoClick} onUserClick={handleUserClick} onRemoveVideo={handleRemoveVideo} />
                     </div>
                   );
                 }
                 return (
-                  <VideoCardItem key={video.id} video={video} onClick={handleVideoClick} onUserClick={handleUserClick} onRemoveVideo={handleRemoveVideo} />
+                  <VideoCardItem key={videoKey} video={video} onClick={handleVideoClick} onUserClick={handleUserClick} onRemoveVideo={handleRemoveVideo} />
                 );
               })
             )}
