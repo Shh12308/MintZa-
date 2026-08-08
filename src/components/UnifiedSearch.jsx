@@ -1,3 +1,6 @@
+Here is the updated file with all mock data removed and fully connected to your backend:
+
+```jsx
 import React, { useState, useEffect, useCallback, useRef, useMemo, createContext, useContext } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
@@ -84,65 +87,29 @@ export const UnifiedSearchProvider = ({ children }) => {
 };
 
 /* ================================================================
-   API LAYER — Handles all search endpoints with mock fallback
+   API LAYER — Handles all search endpoints
    ================================================================ */
 const getAuthHeaders = () => {
   const token = localStorage.getItem('mintza_token');
   return { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
 };
 
-// --- Mock Data Pools ---
-const MOCK_VIDEOS = [
-  { id: 'sv-1', title: 'Building a Full Stack App in 30 Minutes', thumbnail_url: 'https://picsum.photos/seed/sv1/640/360.jpg', duration: '28:45', username: 'CodeMaster', userId: 'u-mock-1', avatar: 'https://i.pravatar.cc/150?img=1', views: 142000, created_at: new Date(Date.now() - 7200000).toISOString(), type: 'video' },
-  { id: 'sv-2', title: 'Top 10 Hidden Features in React 19', thumbnail_url: 'https://picsum.photos/seed/sv2/640/360.jpg', duration: '15:22', username: 'DevInsider', userId: 'u-mock-2', avatar: 'https://i.pravatar.cc/150?img=2', views: 89000, created_at: new Date(Date.now() - 18000000).toISOString(), type: 'video' },
-  { id: 'sv-3', title: 'Why AI Will Change Everything by 2026', thumbnail_url: 'https://picsum.photos/seed/sv3/640/360.jpg', duration: '22:17', username: 'TechVision', userId: 'u-mock-3', avatar: 'https://i.pravatar.cc/150?img=3', views: 2100000, created_at: new Date(Date.now() - 259200000).toISOString(), type: 'video' },
-  { id: 'sv-4', title: 'CSS Animations You Didn\'t Know Were Possible', thumbnail_url: 'https://picsum.photos/seed/sv4/640/360.jpg', duration: '19:42', username: 'CSSWizard', userId: 'u-mock-4', avatar: 'https://i.pravatar.cc/150?img=4', views: 98000, created_at: new Date(Date.now() - 3600000).toISOString(), type: 'video' },
-  { id: 'sv-5', title: 'How to Start a Podcast in 2025', thumbnail_url: 'https://picsum.photos/seed/sv5/640/360.jpg', duration: '35:21', username: 'PodcastPro', userId: 'u-mock-5', avatar: 'https://i.pravatar.cc/150?img=5', views: 125000, created_at: new Date(Date.now() - 864000000).toISOString(), type: 'video' },
-  { id: 'sv-6', title: 'GTA 6 - Everything We Know So Far', thumbnail_url: 'https://picsum.photos/seed/sv6/640/360.jpg', duration: '31:05', username: 'GamingNews', userId: 'u-mock-6', avatar: 'https://i.pravatar.cc/150?img=6', views: 5700000, created_at: new Date(Date.now() - 172800000).toISOString(), type: 'video' },
-  { id: 'sv-7', title: 'Drone Footage: Iceland from Above - 8K', thumbnail_url: 'https://picsum.photos/seed/sv7/640/360.jpg', duration: '8:15', username: 'DroneWorld', userId: 'u-mock-7', avatar: 'https://i.pravatar.cc/150?img=7', views: 1900000, created_at: new Date(Date.now() - 1036800000).toISOString(), type: 'video' },
-  { id: 'sv-8', title: 'Understanding Quantum Computing in 10 Minutes', thumbnail_url: 'https://picsum.photos/seed/sv8/640/360.jpg', duration: '10:33', username: 'ScienceExplained', userId: 'u-mock-8', avatar: 'https://i.pravatar.cc/150?img=8', views: 4200000, created_at: new Date(Date.now() - 1728000000).toISOString(), type: 'video' },
-];
-
-const MOCK_SHORTS = [
-  { id: 'ss-1', title: 'This sunset was absolutely unreal 🌅', video_url: 'https://media.w3.org/2010/05/sintel/trailer.mp4', thumbnail_url: 'https://picsum.photos/seed/ss1/360/640.jpg', username: 'sarah.creates', userId: 'u-ss-1', avatar: 'https://i.pravatar.cc/150?img=10', likes: 48200, views: 320000, created_at: new Date(Date.now() - 3600000).toISOString(), type: 'short' },
-  { id: 'ss-2', title: '60 second ramen that tastes like 3 hours 🍜', video_url: 'https://media.w3.org/2010/05/bunny/trailer.mp4', thumbnail_url: 'https://picsum.photos/seed/ss2/360/640.jpg', username: 'marcus.cooks', userId: 'u-ss-2', avatar: 'https://i.pravatar.cc/150?img=11', likes: 127400, views: 890000, created_at: new Date(Date.now() - 86400000).toISOString(), type: 'short' },
-  { id: 'ss-3', title: 'Learned this combo in 2 days 💃🔥', video_url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4', thumbnail_url: 'https://picsum.photos/seed/ss3/360/640.jpg', username: 'luna.dances', userId: 'u-ss-3', avatar: 'https://i.pravatar.cc/150?img=12', likes: 89300, views: 560000, created_at: new Date(Date.now() - 172800000).toISOString(), type: 'short' },
-  { id: 'ss-4', title: 'AI tool changed how I edit videos 🤯', video_url: 'https://www.w3schools.com/html/mov_bbb.mp4', thumbnail_url: 'https://picsum.photos/seed/ss4/360/640.jpg', username: 'jake.tech', userId: 'u-ss-4', avatar: 'https://i.pravatar.cc/150?img=13', likes: 156000, views: 1200000, created_at: new Date(Date.now() - 259200000).toISOString(), type: 'short' },
-];
-
-const MOCK_USERS = [
-  { id: 'u-mock-1', username: 'CodeMaster', handle: '@codemaster', avatar: 'https://i.pravatar.cc/150?img=1', bio: 'Full-stack dev | Building in public', followers: 45200, type: 'user' },
-  { id: 'u-mock-2', username: 'DevInsider', handle: '@devinsider', avatar: 'https://i.pravatar.cc/150?img=2', bio: 'Tech news & tutorials', followers: 128000, type: 'user' },
-  { id: 'u-mock-3', username: 'TechVision', handle: '@techvision', avatar: 'https://i.pravatar.cc/150?img=3', bio: 'AI & Future Tech', followers: 890000, type: 'user' },
-  { id: 'u-mock-4', username: 'CSSWizard', handle: '@csswizard', avatar: 'https://i.pravatar.cc/150?img=4', bio: 'CSS is awesome', followers: 67000, type: 'user' },
-  { id: 'u-mock-5', username: 'sarah.creates', handle: '@sarah.creates', avatar: 'https://i.pravatar.cc/150?img=10', bio: 'Content creator | Photographer', followers: 234000, type: 'user' },
-  { id: 'u-mock-6', username: 'GamingNews', handle: '@gamingnews', avatar: 'https://i.pravatar.cc/150?img=6', bio: 'Gaming news daily', followers: 1500000, type: 'user' },
-  { id: 'u-mock-7', username: 'DroneWorld', handle: '@droneworld', avatar: 'https://i.pravatar.cc/150?img=7', bio: 'Aerial photography', followers: 340000, type: 'user' },
-  { id: 'u-mock-8', username: 'marcus.cooks', handle: '@marcus.cooks', avatar: 'https://i.pravatar.cc/150?img=11', bio: 'Quick recipes | Food lover', followers: 567000, type: 'user' },
-];
-
-const MOCK_LIVESTREAMS = [
-  { id: 'ls-1', title: 'Live Coding: Building a Chat App', thumbnail: 'https://picsum.photos/seed/ls1/640/360.jpg', username: 'CodeLive', userId: 'u-ls-1', avatar: 'https://i.pravatar.cc/150?img=20', viewers: 1240, category: 'Tech', type: 'livestream' },
-  { id: 'ls-2', title: 'Lofi Hip Hop Radio 🎵 Beats to Relax', thumbnail: 'https://picsum.photos/seed/ls2/640/360.jpg', username: 'LofiGirl', userId: 'u-ls-2', avatar: 'https://i.pravatar.cc/150?img=21', viewers: 24500, category: 'Music', type: 'livestream' },
-  { id: 'ls-3', title: 'Ranked Grind to Diamond 💎', thumbnail: 'https://picsum.photos/seed/ls3/640/360.jpg', username: 'ProGamer', userId: 'u-ls-3', avatar: 'https://i.pravatar.cc/150?img=22', viewers: 8900, category: 'Gaming', type: 'livestream' },
-];
-
-const MOCK_MUSIC = [
-  { id: 'mu-1', title: 'Golden Hour', artist: 'JVKE', thumbnail_url: 'https://picsum.photos/seed/mu1/300/300.jpg', duration: '3:29', plays: 45000000, type: 'music' },
-  { id: 'mu-2', title: 'Espresso', artist: 'Sabrina Carpenter', thumbnail_url: 'https://picsum.photos/seed/mu2/300/300.jpg', duration: '2:55', plays: 89000000, type: 'music' },
-  { id: 'mu-3', title: 'Chill Electronic Mix - Deep House 2025', artist: 'MusicVibes', thumbnail_url: 'https://picsum.photos/seed/mu3/300/300.jpg', duration: '1:02:30', plays: 456000, type: 'music' },
-  { id: 'mu-4', title: 'Run Boy Run', artist: 'Woodkid', thumbnail_url: 'https://picsum.photos/seed/mu4/300/300.jpg', duration: '3:37', plays: 32000000, type: 'music' },
-];
-
 // --- Search Functions ---
-const filterByQuery = (items, query, fields) => {
-  if (!query) return [];
+const categorizeResults = (items, query) => {
   const q = query.toLowerCase();
-  return items.filter(item => fields.some(f => (item[f] || '').toLowerCase().includes(q)));
+  return {
+    videos: items.filter(i => !i.is_short && !i.is_live && (i.title || '').toLowerCase().includes(q)).map(v => ({ ...v, type: 'video' })),
+    shorts: items.filter(i => i.is_short && (i.title || '').toLowerCase().includes(q)).map(v => ({ ...v, type: 'short' })),
+    users: items.filter(i => i.username && (i.username || '').toLowerCase().includes(q)).map(u => ({ ...u, type: 'user' })),
+    livestreams: items.filter(i => i.is_live && (i.title || '').toLowerCase().includes(q)).map(l => ({ ...l, type: 'livestream' })),
+    music: [],
+  };
 };
 
 const searchAll = async (query, signal) => {
   if (!query || query.length < 1) return { videos: [], shorts: [], users: [], livestreams: [], music: [] };
+  
+  const emptyResult = { videos: [], shorts: [], users: [], livestreams: [], music: [] };
 
   // Try real API first
   try {
@@ -166,9 +133,10 @@ const searchAll = async (query, signal) => {
       if (Array.isArray(data.data)) {
         return categorizeResults(data.data, query);
       }
+      return emptyResult;
     }
   } catch (e) {
-    if (e.name === 'AbortError') return { videos: [], shorts: [], users: [], livestreams: [], music: [] };
+    if (e.name === 'AbortError') return emptyResult;
   }
 
   // Fallback: try individual endpoints
@@ -177,39 +145,21 @@ const searchAll = async (query, signal) => {
       fetch(`${BACKEND}/api/videos?q=${encodeURIComponent(query)}&limit=10`, { headers: getAuthHeaders(), signal, credentials: 'include' }),
       fetch(`${BACKEND}/api/users/search?q=${encodeURIComponent(query)}&limit=10`, { headers: getAuthHeaders(), signal, credentials: 'include' }),
     ]);
+    
     const vids = vidRes.status === 'fulfilled' && vidRes.value.ok ? await vidRes.value.json() : null;
     const usrs = userRes.status === 'fulfilled' && userRes.value.ok ? await userRes.value.json() : null;
-    if (vids?.data?.length || usrs?.users?.length) {
-      return {
-        videos: (vids?.data || []).filter(v => !v.is_short).map(v => ({ ...v, type: 'video' })),
-        shorts: (vids?.data || []).filter(v => v.is_short).map(v => ({ ...v, type: 'short' })),
-        users: (usrs?.users || []).map(u => ({ ...u, type: 'user' })),
-        livestreams: (vids?.data || []).filter(v => v.is_live).map(v => ({ ...v, type: 'livestream' })),
-        music: [],
-      };
-    }
-  } catch { /* fallback to mock */ }
-
-  // Final fallback: mock data
-  await new Promise(r => setTimeout(r, 200 + Math.random() * 300));
-  return {
-    videos: filterByQuery(MOCK_VIDEOS, query, ['title', 'username']),
-    shorts: filterByQuery(MOCK_SHORTS, query, ['title', 'username']),
-    users: filterByQuery(MOCK_USERS, query, ['username', 'handle', 'bio']),
-    livestreams: filterByQuery(MOCK_LIVESTREAMS, query, ['title', 'username', 'category']),
-    music: filterByQuery(MOCK_MUSIC, query, ['title', 'artist']),
-  };
-};
-
-const categorizeResults = (items, query) => {
-  const q = query.toLowerCase();
-  return {
-    videos: items.filter(i => !i.is_short && !i.is_live && (i.title || '').toLowerCase().includes(q)).map(v => ({ ...v, type: 'video' })),
-    shorts: items.filter(i => i.is_short && (i.title || '').toLowerCase().includes(q)).map(v => ({ ...v, type: 'short' })),
-    users: items.filter(i => i.username && (i.username || '').toLowerCase().includes(q)).map(u => ({ ...u, type: 'user' })),
-    livestreams: items.filter(i => i.is_live && (i.title || '').toLowerCase().includes(q)).map(l => ({ ...l, type: 'livestream' })),
-    music: [],
-  };
+    
+    return {
+      videos: (vids?.data || []).filter(v => !v.is_short && !v.is_live).map(v => ({ ...v, type: 'video' })),
+      shorts: (vids?.data || []).filter(v => v.is_short).map(v => ({ ...v, type: 'short' })),
+      users: (usrs?.users || []).map(u => ({ ...u, type: 'user' })),
+      livestreams: (vids?.data || []).filter(v => v.is_live).map(v => ({ ...v, type: 'livestream' })),
+      music: [],
+    };
+  } catch (e) {
+    if (e.name === 'AbortError') return emptyResult;
+    return emptyResult;
+  }
 };
 
 /* ================================================================
@@ -283,7 +233,7 @@ const timeAgo = (d) => {
 const VideoResultCard = ({ video, onClose }) => {
   const navigate = useNavigate();
   const goTo = () => { onClose(); navigate(`/watch/${video.id}`); };
-  const goToUser = (e) => { e.stopPropagation(); onClose(); navigate(`/viewprofile/${video.userId || video.username}`); };
+  const goToUser = (e) => { e.stopPropagation(); onClose(); navigate(`/viewprofile/${video.userId || video.user_id || video.username}`); };
 
   return (
     <button onClick={goTo} className="w-full flex gap-3 p-2 rounded-xl hover:bg-white/5 transition-colors text-left group" type="button">
@@ -294,7 +244,7 @@ const VideoResultCard = ({ video, onClose }) => {
       <div className="flex-1 min-w-0 py-0.5">
         <h4 className="text-sm font-medium text-white line-clamp-2 leading-snug group-hover:text-[#3ea6ff] transition-colors">{video.title}</h4>
         <div className="flex items-center gap-1.5 mt-2">
-          <img src={video.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(video.username)}&background=3a3a3a&color=f1f1f1&size=32`} className="w-5 h-5 rounded-full" alt="" onClick={goToUser} />
+          <img src={video.avatar || video.profile_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(video.username)}&background=3a3a3a&color=f1f1f1&size=32`} className="w-5 h-5 rounded-full" alt="" onClick={goToUser} />
           <span className="text-xs text-[#aaa] hover:text-white cursor-pointer transition-colors" onClick={goToUser}>{video.username}</span>
         </div>
         <p className="text-xs text-[#717171] mt-1">{formatCount(video.views)} views · {timeAgo(video.created_at)}</p>
@@ -307,7 +257,7 @@ const VideoResultCard = ({ video, onClose }) => {
 const ShortResultCard = ({ short, onClose }) => {
   const navigate = useNavigate();
   const goTo = () => { onClose(); navigate(`/shorts?video=${short.id}`); };
-  const goToUser = (e) => { e.stopPropagation(); onClose(); navigate(`/viewprofile/${short.userId || short.username}`); };
+  const goToUser = (e) => { e.stopPropagation(); onClose(); navigate(`/viewprofile/${short.userId || short.user_id || short.username}`); };
 
   return (
     <button onClick={goTo} className="flex flex-col w-[110px] sm:w-[120px] flex-shrink-0 group" type="button">
@@ -322,7 +272,7 @@ const ShortResultCard = ({ short, onClose }) => {
         </div>
       </div>
       <div className="flex items-center gap-1.5 mt-2 px-0.5">
-        <img src={short.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(short.username)}&background=3a3a3a&color=f1f1f1&size=24`} className="w-4 h-4 rounded-full" alt="" onClick={goToUser} />
+        <img src={short.avatar || short.profile_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(short.username)}&background=3a3a3a&color=f1f1f1&size=24`} className="w-4 h-4 rounded-full" alt="" onClick={goToUser} />
         <span className="text-[11px] text-[#aaa] truncate" onClick={goToUser}>{short.username}</span>
       </div>
       <p className="text-[10px] text-[#717171] px-0.5 mt-0.5">{formatCount(short.views || short.likes)} views</p>
@@ -360,7 +310,7 @@ const UserResultCard = ({ user, onClose }) => {
 const LivestreamResultCard = ({ stream, onClose }) => {
   const navigate = useNavigate();
   const goTo = () => { onClose(); navigate(`/live/${stream.id}`); };
-  const goToUser = (e) => { e.stopPropagation(); onClose(); navigate(`/viewprofile/${stream.userId || stream.username}`); };
+  const goToUser = (e) => { e.stopPropagation(); onClose(); navigate(`/viewprofile/${stream.userId || stream.user_id || stream.username}`); };
 
   return (
     <button onClick={goTo} className="w-full flex gap-3 p-2 rounded-xl hover:bg-white/5 transition-colors text-left group" type="button">
@@ -376,7 +326,7 @@ const LivestreamResultCard = ({ stream, onClose }) => {
       <div className="flex-1 min-w-0 py-0.5">
         <h4 className="text-sm font-medium text-white line-clamp-2 leading-snug group-hover:text-[#ff4444] transition-colors">{stream.title}</h4>
         <div className="flex items-center gap-1.5 mt-2">
-          <img src={stream.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(stream.username)}&background=3a3a3a&color=f1f1f1&size=32`} className="w-5 h-5 rounded-full" alt="" onClick={goToUser} />
+          <img src={stream.avatar || stream.profile_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(stream.username)}&background=3a3a3a&color=f1f1f1&size=32`} className="w-5 h-5 rounded-full" alt="" onClick={goToUser} />
           <span className="text-xs text-[#aaa] hover:text-white cursor-pointer transition-colors" onClick={goToUser}>{stream.username}</span>
         </div>
         {stream.category && <span className="inline-block mt-1.5 text-[10px] font-medium text-[#aaa] bg-[#272727] px-2 py-0.5 rounded">{stream.category}</span>}
@@ -393,7 +343,7 @@ const MusicResultCard = ({ track, onClose }) => {
   return (
     <button onClick={goTo} className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/5 transition-colors text-left group" type="button">
       <div className="w-12 h-12 rounded-lg overflow-hidden bg-white/5 flex-shrink-0 relative">
-        <img src={track.thumbnail_url || track.cover} alt="" className="w-full h-full object-cover" loading="lazy" />
+        <img src={track.thumbnail_url || track.cover || track.cover_url} alt="" className="w-full h-full object-cover" loading="lazy" />
         <div className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/40 transition-colors">
           <PlayCircle size={20} className="text-white opacity-0 group-hover:opacity-100 transition-opacity" />
         </div>
@@ -886,7 +836,7 @@ export const QuickSearchDropdown = ({ children }) => {
                 {users.slice(0, 2).map(u => (
                   <button key={`qu-${u.id}`} onClick={() => { setShowDropdown(false); }}
                     className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-white/5 transition-colors text-left" type="button">
-                    <img src={u.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.username)}&background=3a3a3a&color=f1f1f1&size=64`} className="w-9 h-9 rounded-full" alt="" />
+                    <img src={u.avatar || u.profile_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.username)}&background=3a3a3a&color=f1f1f1&size=64`} className="w-9 h-9 rounded-full" alt="" />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-white truncate">{u.username}</p>
                       <p className="text-xs text-[#717171]">{u.handle || '@' + u.username} · {formatCount(u.followers)} followers</p>
@@ -900,7 +850,7 @@ export const QuickSearchDropdown = ({ children }) => {
                   <button key={`qv-${v.id}`} onClick={() => { setShowDropdown(false); }}
                     className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-white/5 transition-colors text-left" type="button">
                     <div className="relative w-[100px] aspect-video rounded-lg overflow-hidden bg-white/5 flex-shrink-0">
-                      <img src={v.thumbnail_url} alt="" className="w-full h-full object-cover" loading="lazy" />
+                      <img src={v.thumbnail_url || v.thumbnail} alt="" className="w-full h-full object-cover" loading="lazy" />
                       <span className="absolute bottom-0.5 right-0.5 bg-black/80 text-[9px] px-1 py-0.5 rounded">{v.duration}</span>
                     </div>
                     <div className="flex-1 min-w-0">
@@ -916,7 +866,7 @@ export const QuickSearchDropdown = ({ children }) => {
                   <button key={`qs-${s.id}`} onClick={() => { setShowDropdown(false); }}
                     className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-white/5 transition-colors text-left" type="button">
                     <div className="relative w-[50px] aspect-[9/16] rounded-lg overflow-hidden bg-white/5 flex-shrink-0">
-                      <img src={s.thumbnail_url} alt="" className="w-full h-full object-cover" loading="lazy" />
+                      <img src={s.thumbnail_url || s.video_url} alt="" className="w-full h-full object-cover" loading="lazy" />
                       <span className="absolute top-0.5 left-0.5 bg-red-600 text-[7px] font-bold px-1 py-px rounded text-white">S</span>
                     </div>
                     <div className="flex-1 min-w-0">
@@ -932,7 +882,7 @@ export const QuickSearchDropdown = ({ children }) => {
                   <button key={`ql-${l.id}`} onClick={() => { setShowDropdown(false); }}
                     className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-white/5 transition-colors text-left" type="button">
                     <div className="relative w-[100px] aspect-video rounded-lg overflow-hidden bg-white/5 flex-shrink-0">
-                      <img src={l.thumbnail} alt="" className="w-full h-full object-cover" loading="lazy" />
+                      <img src={l.thumbnail || l.thumbnail_url} alt="" className="w-full h-full object-cover" loading="lazy" />
                       <span className="absolute top-1 left-1 bg-red-600 text-[8px] font-bold px-1 py-px rounded text-white flex items-center gap-0.5"><span className="w-1 h-1 bg-white rounded-full animate-pulse" />LIVE</span>
                     </div>
                     <div className="flex-1 min-w-0">
@@ -989,3 +939,4 @@ export const MobileSearchButton = () => {
     </button>
   );
 };
+```
