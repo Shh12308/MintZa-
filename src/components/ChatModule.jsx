@@ -4,7 +4,7 @@ import {
   Info, MessageSquare, Film, Check,
   Ban, Trash2, BarChart2, BarChart3, Plus, CircleDot,
   Search, Share, Pin, Edit2, Reply,
-  ChevronLeft, CheckCircle2, Camera as ScreenshotIcon, AlertTriangle,
+  ChevronLeft, CheckCircle2, Camera as CameraIcon,
   Play, Pause, Loader2, WifiOff, ArrowDown, XCircle,
   ChevronUp, ChevronDown, MoreHorizontal
 } from "lucide-react";
@@ -240,32 +240,6 @@ const UnreadBanner = ({ count }) => (
   </div>
 );
 
-const EliteAlertBanner = ({ alert, onDismiss }) => {
-  if (!alert) return null;
-  return (
-    <div
-      className="absolute top-3 left-3 right-3 z-40 flex items-center gap-3 p-3.5 rounded-xl text-white animate-fade-in"
-      style={{ background: `linear-gradient(135deg, ${T.red}, #E0245E)` }}
-    >
-      <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
-        <ScreenshotIcon size={16} />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-[13px] font-bold">Security Alert</p>
-        <p className="text-[11px] opacity-80 truncate">
-          {alert.message || "Someone took a screenshot."}
-        </p>
-      </div>
-      <button
-        onClick={onDismiss}
-        className="p-1 rounded-full hover:bg-white/20 transition shrink-0"
-      >
-        <X size={14} />
-      </button>
-    </div>
-  );
-};
-
 const SuspensionBanner = ({ restrictions, onDismiss }) => {
   if (!restrictions.suspendedUntil && !restrictions.isBanned) return null;
   const isPerm =
@@ -378,7 +352,7 @@ const SimpleEmojiPicker = ({ onSelect, onClose }) => {
 const AttachmentMenu = ({ onSelect, onClose }) => {
   const items = [
     { icon: ImageIcon, label: "Photo", color: "#4F46E5" },
-    { icon: ScreenshotIcon, label: "Camera", color: "#7C3AED" },
+    { icon: CameraIcon, label: "Camera", color: "#7C3AED" },
     { icon: Film, label: "GIF", color: "#EC4899" },
     { icon: BarChart3, label: "Poll", color: "#F59E0B" },
   ];
@@ -812,7 +786,6 @@ const MessageActionPopup = ({
   onForward,
   onPin,
   onReply,
-  onScreenshot,
 }) => {
   if (!message) return null;
   const own = message.fromSelf;
@@ -821,9 +794,6 @@ const MessageActionPopup = ({
       ? [{ icon: Edit2, label: "Edit", color: T.accentMid, action: onEdit }]
       : []),
     { icon: Reply, label: "Reply", color: "#3B82F6", action: onReply },
-    ...(!own
-      ? [{ icon: ScreenshotIcon, label: "Screenshot Alert", color: T.red, action: onScreenshot }]
-      : []),
     ...(isGroup
       ? [{ icon: Pin, label: message.isPinned ? "Unpin" : "Pin", color: T.yellow, action: onPin }]
       : []),
@@ -1083,7 +1053,6 @@ const ChatModule = ({
   const [currentUser, setCurrentUser] = useState(null);
   const [messages, setMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [eliteAlert, setEliteAlert] = useState(null);
   const [isConnected, setIsConnected] = useState(true);
   const [listHeight, setListHeight] = useState(400);
   const [hasMore, setHasMore] = useState(true);
@@ -1110,6 +1079,7 @@ const ChatModule = ({
     isBanned: false,
   });
   const [isMinor, setIsMinor] = useState(false);
+  const [isElite, setIsElite] = useState(false);
   const [realChatId, setRealChatId] = useState(propChatId);
   const [isTyping, setIsTyping] = useState(false);
   const [draftOk, setDraftOk] = useState(false);
@@ -1738,6 +1708,11 @@ const ChatModule = ({
           setMessages((p) => p.filter((m) => m.id !== messageId));
         }
       });
+      socket.on("screenshot", () => {
+        if (isMountedRef.current && isElite) {
+          setToastMsg("📸 The other participant took a screenshot!");
+        }
+      });
 
       socket.connect();
     } catch {}
@@ -1747,7 +1722,37 @@ const ChatModule = ({
         socketRef.current = null;
       }
     };
-  }, [realChatId, processQueue]);
+  }, [realChatId, processQueue, isElite]);
+
+  // Capacitor Native Screenshot Detection
+  useEffect(() => {
+    let screenshotListener;
+    const setupScreenshotDetection = async () => {
+      if (!isCapacitorNative()) return;
+      try {
+        // Dynamically import a native screenshot plugin (e.g., @capacitor-community/screenshot)
+        // Make sure to install the plugin in your native app project
+        const ScreenshotPlugin = await import("@capacitor-community/screenshot");
+        const Screenshot = ScreenshotPlugin.Screenshot || ScreenshotPlugin.default?.Screenshot;
+        if (Screenshot && Screenshot.addListener) {
+          screenshotListener = await Screenshot.addListener("screenshotTaken", () => {
+            if (socketRef.current?.connected) {
+              socketRef.current.emit("screenshot", { chatId: realChatId });
+            }
+          });
+        }
+      } catch (err) {
+        console.log("Screenshot detection plugin not found or failed to load.");
+      }
+    };
+    setupScreenshotDetection();
+
+    return () => {
+      if (screenshotListener && screenshotListener.remove) {
+        screenshotListener.remove();
+      }
+    };
+  }, [realChatId]);
 
   // Fetch messages
   useEffect(() => {
@@ -1781,7 +1786,12 @@ const ChatModule = ({
         } catch {}
         try {
           const me = await api.get("/api/users/me");
-          setIsMinor(me.isMinor || false);
+          if (me) {
+            setIsMinor(me.isMinor || false);
+            // Check if user has Elite role/subscription
+            setIsElite(me.subscription_plan === "elite" || me.role === "elite");
+            setCurrentUser(me);
+          }
         } catch {}
       } catch {
         setMessages([
@@ -2060,7 +2070,6 @@ const ChatModule = ({
         )}
 
         {/* Banners */}
-        <EliteAlertBanner alert={eliteAlert} onDismiss={() => setEliteAlert(null)} />
         <SuspensionBanner restrictions={restrictions} onDismiss={() => setRestrictions({ canSendMedia: true, suspendedUntil: null, warningCount: 0, isBanned: false })} />
       </div>
 
@@ -2328,10 +2337,6 @@ const ChatModule = ({
               setCtxMenu((p) => ({ ...p, v: false }));
               inputRef.current?.focus();
             }
-          }}
-          onScreenshot={() => {
-            setEliteAlert({ message: "A screenshot was detected in this chat." });
-            setCtxMenu((p) => ({ ...p, v: false }));
           }}
         />
       )}
