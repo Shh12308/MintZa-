@@ -1914,7 +1914,7 @@ const ChatModule = ({
   // Render
   if (isLoading) {
     return (
-      <div className="chat-layout" style={{ background: T.bgDark }}>
+      <div className="fullscreen-page" style={{ background: T.bgDark }}>
         <div className="chat-header">
           <button
             onClick={onBack}
@@ -1953,7 +1953,7 @@ const ChatModule = ({
   }
 
   return (
-    <div className="chat-layout" style={{ background: T.bgDark }}>
+    <div className="fullscreen-page" style={{ background: T.bgDark }}>
       {/* Header */}
       <div className="chat-header">
         <button
