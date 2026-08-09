@@ -245,17 +245,28 @@ export async function updateOrderStatus(id, data) {
   return res.json();
 }
 
-// ==================== TENOR GIFS ====================
+// ==================== GIPHY GIFS ====================
 
-export async function fetchTenorGifs(searchTerm, limit = 20) {
-  const apiKey = process.env.REACT_APP_TENOR_KEY || "LIVDSRZULELA";
-  if (!apiKey) return { results: [] };
+export async function fetchGiphyGifs(searchTerm, limit = 20) {
+  const apiKey = process.env.REACT_APP_GIPHY_KEY || "kMDqX78LQwjvOg4dzdFS1V3Sij8oSzkJ";
+
+  if (!apiKey) {
+    console.warn("REACT_APP_GIPHY_KEY is not configured");
+    return { data: [] };
+  }
 
   const url = searchTerm
-    ? `https://tenor.googleapis.com/v2/search?q=${encodeURIComponent(searchTerm)}&key=${apiKey}&limit=${limit}`
-    : `https://tenor.googleapis.com/v2/featured?key=${apiKey}&limit=${limit}`;
+    ? `https://api.giphy.com/v1/gifs/search?api_key=${apiKey}&q=${encodeURIComponent(
+        searchTerm
+      )}&limit=${limit}&rating=pg-13&lang=en`
+    : `https://api.giphy.com/v1/gifs/trending?api_key=${apiKey}&limit=${limit}&rating=pg-13`;
 
   const res = await fetch(url);
+
+  if (!res.ok) {
+    throw new Error(`Failed to fetch GIPHY GIFs: ${res.status}`);
+  }
+
   return res.json();
 }
 
