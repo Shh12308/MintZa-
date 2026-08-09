@@ -42,8 +42,8 @@ export default function Messages() {
         setLoading(true);
 
         // 1. Restrictions
-        const resRestrictions = await axios.get(`${BACKEND}/api/me/restrictions`);
-        const data = resRestrictions.data;
+        const resRestrictions = await axios.get(`${BACKEND}/api/me/restrictions`).catch(() => ({ data: {} }));
+        const data = resRestrictions.data || {};
         setRestrictions({
           isBanned: data.isBanned || false,
           suspendUntil: data.suspendUntil || null,
@@ -51,7 +51,7 @@ export default function Messages() {
         });
 
         // 2. Chats
-        const resChats = await axios.get(`${BACKEND}/api/chats`);
+        const resChats = await axios.get(`${BACKEND}/api/chats`).catch(() => ({ data: [] }));
         const rawChats = Array.isArray(resChats.data) ? resChats.data : resChats.data.chats || [];
 
         const enriched = rawChats.map(chat => ({
@@ -204,7 +204,7 @@ export default function Messages() {
 
   const viewProfile = (chat) => {
     if (chat.otherUserId) {
-      navigate(`/profile/${chat.otherUserId}`);
+      navigate(`/viewprofile/${chat.otherUserId}`);
     }
     closeContextMenu();
   };
@@ -476,7 +476,7 @@ export default function Messages() {
   };
 
   return (
-    <div className="relative h-screen w-full max-w-md mx-auto bg-[#09090b] text-white overflow-hidden flex flex-col font-sans">
+    <div className="relative h-[100dvh] w-full max-w-md mx-auto bg-[#09090b] text-white overflow-hidden flex flex-col font-sans">
 
       {/* SUSPENSION OVERLAY */}
       {(restrictions.isBanned || (restrictions.suspendUntil && new Date(restrictions.suspendUntil) > new Date())) && (
@@ -514,7 +514,7 @@ export default function Messages() {
       {/* VIEW: MESSAGE LIST */}
       {view === 'list' && !activeChat && (
         <>
-          <div className="px-4 pt-12 pb-2 bg-[#09090b] z-10 sticky top-0 border-b border-white/5">
+          <div className="px-4 pt-12 pb-2 bg-[#09090b] z-10 sticky top-0 border-b border-white/5 flex-shrink-0">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-3">
                 <h1 className="text-3xl font-bold tracking-tight">Chats</h1>
@@ -537,7 +537,7 @@ export default function Messages() {
               />
             </div>
             
-            {/* REQUESTS BUTTON - Reverted to standard navigation */}
+            {/* REQUESTS BUTTON */}
             <button
               onClick={() => navigate('/messagerequest')}
               className="w-full flex items-center justify-between bg-[#1e1e1e] p-3 rounded-2xl mb-2 hover:bg-[#252525] transition-colors border border-white/5"
@@ -552,7 +552,7 @@ export default function Messages() {
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-2 pb-20 custom-scroll">
+          <div className="flex-1 overflow-y-auto px-2 pb-2 custom-scroll">
             {loading ? (
               <div className="flex justify-center pt-20">
                 <Loader2 className="animate-spin text-gray-500" size={32} />
@@ -622,7 +622,7 @@ export default function Messages() {
       {/* VIEW: CREATE CHAT */}
       {view === 'create' && (
         <div className="flex-1 flex flex-col h-full bg-[#09090b]">
-          <div className="px-4 pt-12 pb-4 border-b border-white/5 flex items-center gap-3 bg-[#09090b]">
+          <div className="px-4 pt-12 pb-4 border-b border-white/5 flex items-center gap-3 bg-[#09090b] flex-shrink-0">
             <button onClick={() => setView('list')} className="p-1"><ChevronLeft size={24} /></button>
             <h1 className="text-xl font-bold">New Message</h1>
           </div>
@@ -633,17 +633,15 @@ export default function Messages() {
         </div>
       )}
 
-      {/* ACTIVE CHAT MODULE */}
+      {/* ACTIVE CHAT MODULE - ChatModule uses fixed positioning internally so it covers the whole screen */}
       {activeChat && (
-        <div className="absolute inset-0 z-20 bg-[#09090b]">
-          <ChatModule
-            chatId={activeChat.id}
-            chatName={activeChat.name || 'Chat'}
-            chatAvatar={activeChat.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(activeChat.name || 'Chat')}`}
-            chatType={activeChat.type || 'private'}
-            onBack={() => setActiveChat(null)}
-          />
-        </div>
+        <ChatModule
+          chatId={activeChat.id}
+          chatName={activeChat.name || 'Chat'}
+          chatAvatar={activeChat.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(activeChat.name || 'Chat')}`}
+          chatType={activeChat.type || 'private'}
+          onBack={() => setActiveChat(null)}
+        />
       )}
 
       {/* CONTEXT MENU */}
@@ -762,22 +760,24 @@ export default function Messages() {
       <ConfirmDialog />
 
       {/* BOTTOM NAV */}
-      <div className="absolute bottom-0 left-0 right-0 h-16 bg-[#09090b]/90 backdrop-blur-lg border-t border-white/5 flex justify-around items-center px-2 z-30">
-        <NavButton icon={Home} label="Home" active={false} onClick={() => navigate('/')} />
-        <NavButton icon={Search} label="Search" active={false} onClick={() => navigate('/explore')} />
-        <NavButton
-          icon={MessageSquare}
-          label="Chats"
-          active={view === 'list' && !activeChat}
-          onClick={() => { setView('list'); setActiveChat(null); }}
-          badge={totalUnread || null}
-        />
-        <NavButton icon={Grid3x3} label="Reels" active={false} onClick={() => navigate('/reels')} />
-        <div
-          className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 border-2 border-[#09090b] -mt-6 cursor-pointer hover:scale-110 transition-transform"
-          onClick={() => navigate('/profile')}
-        />
-      </div>
+      {!activeChat && (
+        <div className="flex-shrink-0 h-16 bg-[#09090b]/90 backdrop-blur-lg border-t border-white/5 flex justify-around items-center px-2 z-30">
+          <NavButton icon={Home} label="Home" active={false} onClick={() => navigate('/')} />
+          <NavButton icon={Search} label="Search" active={false} onClick={() => navigate('/explore')} />
+          <NavButton
+            icon={MessageSquare}
+            label="Chats"
+            active={view === 'list' && !activeChat}
+            onClick={() => { setView('list'); setActiveChat(null); }}
+            badge={totalUnread || null}
+          />
+          <NavButton icon={Grid3x3} label="Reels" active={false} onClick={() => navigate('/reels')} />
+          <div
+            className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 border-2 border-[#09090b] -mt-6 cursor-pointer hover:scale-110 transition-transform"
+            onClick={() => navigate('/profile')}
+          />
+        </div>
+      )}
 
       {/* INLINE KEYFRAMES */}
       <style>{`
