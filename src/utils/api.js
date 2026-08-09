@@ -248,7 +248,7 @@ export async function updateOrderStatus(id, data) {
 // ==================== TENOR GIFS ====================
 
 export async function fetchTenorGifs(searchTerm, limit = 20) {
-  const apiKey = process.env.REACT_APP_TENOR_KEY;
+  const apiKey = process.env.REACT_APP_TENOR_KEY || "LIVDSRZULELA";
   if (!apiKey) return { results: [] };
 
   const url = searchTerm
