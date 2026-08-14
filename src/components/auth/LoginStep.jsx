@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { BACKEND, BASE_INPUT_CLASS, BTN_PRIMARY, BTN_SECONDARY } from "../../utils";
+import { BACKEND, BASE_INPUT_CLASS, BTN_PRIMARY, BTN_SECONDARY } from "../../utils/api";
 import { GoogleIcon, GitHubIcon, DiscordIcon } from "../icons";
 
 const LoginStep = React.memo(function LoginStep({
