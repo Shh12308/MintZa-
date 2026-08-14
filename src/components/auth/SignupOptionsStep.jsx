@@ -1,5 +1,6 @@
 import React, { useCallback } from "react";
-import { BACKEND, BTN_PRIMARY, BTN_SECONDARY } from "../../utils/api";
+import { BACKEND } from "../../utils/api";
+import { BTN_PRIMARY, BTN_SECONDARY } from "../../utils";
 import { GoogleIcon, GitHubIcon } from "../icons";
 
 const SignupOptionsStep = React.memo(function SignupOptionsStep({
