@@ -1,5 +1,5 @@
 import React, { useCallback } from "react";
-import { API_BASE, BTN_PRIMARY, BTN_SECONDARY } from "../../utils";
+import { BACKEND, BTN_PRIMARY, BTN_SECONDARY } from "../../utils";
 import { GoogleIcon, GitHubIcon } from "../icons";
 
 const SignupOptionsStep = React.memo(function SignupOptionsStep({
@@ -7,7 +7,7 @@ const SignupOptionsStep = React.memo(function SignupOptionsStep({
   onGoToLogin,
 }) {
   const oauthLogin = useCallback((provider) => {
-    window.location.href = `${API_BASE}/api/auth/${provider}`;
+    window.location.href = `${BACKEND}/api/auth/${provider}`;
   }, []);
 
   return (
