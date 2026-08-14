@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { API_BASE, BASE_INPUT_CLASS, BTN_PRIMARY, BTN_SECONDARY } from "../../utils";
+import { BACKEND, BASE_INPUT_CLASS, BTN_PRIMARY, BTN_SECONDARY } from "../../utils";
 import { GoogleIcon, GitHubIcon, DiscordIcon } from "../icons";
 
 const LoginStep = React.memo(function LoginStep({
@@ -35,7 +35,7 @@ const LoginStep = React.memo(function LoginStep({
       setStatus("🔐 Verifying...");
 
       try {
-        const res = await fetch(`${API_BASE}/api/auth/login`, {
+        const res = await fetch(`${BACKEND}/api/auth/login`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email: identifier, password }),
@@ -59,7 +59,7 @@ const LoginStep = React.memo(function LoginStep({
 
   const oauthLogin = useCallback((provider) => {
     // External redirect — must use window.location
-    window.location.href = `${API_BASE}/api/auth/${provider}`;
+    window.location.href = `${BACKEND}/api/auth/${provider}`;
   }, []);
 
   return (
