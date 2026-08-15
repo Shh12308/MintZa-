@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 
-const API_BASE = "https://api.mintza.xyz";
+const API_BASE = "https://quick-production-b60d.up.railway.app";
 
 export default function LoginPage() {
   const [status, setStatus] = useState("");
