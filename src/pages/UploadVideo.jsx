@@ -422,7 +422,11 @@ export default function VideoUploadPage() {
       }
 
       // ── Phase 2: Upload video to S3 ──
+            // ── Phase 2: Upload video to S3 ──
       setUploadPhase("s3");
+
+      console.log(" presigned URL object:", videoPresigned);
+      console.log(" Uploading to URL:", videoPresigned.uploadUrl);
 
       await new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
@@ -449,12 +453,18 @@ export default function VideoUploadPage() {
         });
 
         xhr.addEventListener("load", () => {
-          if (xhr.status >= 200 && xhr.status < 300) resolve();
-          else reject(new Error(`S3 upload failed (HTTP ${xhr.status}). Check CORS.`));
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve();
+          } else {
+            // This will print the actual error from S3, CloudFront, or Vercel
+            console.error("Upload failed response body:", xhr.responseText);
+            reject(new Error(`Upload failed (HTTP ${xhr.status}). Response: ${xhr.responseText.substring(0, 100)}`));
+          }
         });
         xhr.addEventListener("error", () => reject(new Error("Network error during upload.")));
         xhr.addEventListener("abort", () => reject(new Error("Cancelled")));
 
+        // MUST be uploadUrl (Direct S3), not fileUrl (CloudFront)
         xhr.open("PUT", videoPresigned.uploadUrl);
         xhr.setRequestHeader("Content-Type", file.type);
         xhr.send(file);
