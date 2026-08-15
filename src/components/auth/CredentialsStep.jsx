@@ -73,7 +73,7 @@ const CredentialsStep = React.memo(function CredentialsStep({
           let res, data;
 
           if (isOAuth) {
-            res = await fetch(`${API_BASE}/api/user/profile`, {
+            res = await fetch(`${BACKEND}/api/user/profile`, {
               method: "PUT",
               headers: {
                 "Content-Type": "application/json",
@@ -89,7 +89,7 @@ const CredentialsStep = React.memo(function CredentialsStep({
             data = await res.json();
             if (!res.ok) throw new Error(data.error || "Profile update failed");
           } else {
-            res = await fetch(`${API_BASE}/api/auth/register`, {
+            res = await fetch(`${BACKEND}/api/auth/register`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
