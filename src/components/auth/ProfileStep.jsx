@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { BACKEND } from "../../utils/api";
 import { API_BASE, BTN_PRIMARY, fileToBase64 } from "../../utils";
 
 const ProfileStep = React.memo(function ProfileStep({
@@ -45,7 +46,7 @@ const ProfileStep = React.memo(function ProfileStep({
         let res, data;
 
         if (isOAuth) {
-          res = await fetch(`${API_BASE}/api/user/profile`, {
+          res = await fetch(`${BACKEND}/api/user/profile`, {
             method: "PUT",
             headers: {
               "Content-Type": "application/json",
@@ -61,7 +62,7 @@ const ProfileStep = React.memo(function ProfileStep({
           data = await res.json();
           if (!res.ok) throw new Error(data.error || "Profile update failed");
         } else {
-          res = await fetch(`${API_BASE}/api/auth/register`, {
+          res = await fetch(`${BACKEND}/api/auth/register`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
