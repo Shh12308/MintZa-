@@ -314,15 +314,17 @@ function CommentSection({ videoId, user }) {
   const [sort, setSort] = useState('top');
   const [showInput, setShowInput] = useState(false);
   const [localComments, setLocalComments] = useState([]);
+  
   useEffect(() => {
-    if (!videoId || String(videoId).startsWith('mock-')) return; // Don't fetch comments for mock
+    if (!videoId || String(videoId).startsWith('mock-')) return; 
     (async () => {
       try {
         const r = await fetch(`${BACKEND}/api/videos/${videoId}/comments`, { headers: authHeaders(), credentials: 'include' });
-        if (r.ok) { const d = await r.json(); setComments(Array.isArray(d.data) ? d.data : []); }
+        if (r.ok) { const d = await r.json(); setComments(Array.isArray(d.data) ? d.data : Array.isArray(d.comments) ? d.comments : []); }
       } catch (_) {}
     })();
   }, [videoId]);
+  
   const allComments = [...localComments, ...comments];
   const sorted = sort === 'newest' ? [...allComments].reverse() : allComments;
   const handleSubmit = (e) => {
@@ -362,10 +364,10 @@ function CommentSection({ videoId, user }) {
         {sorted.length === 0 && (<div className="text-center py-12"><ChatBubbleLeftRightIcon className="w-12 h-12 text-[#303030] mx-auto mb-3" /><p className="text-[#717171] text-sm">No comments yet. Be the first to comment!</p></div>)}
         {sorted.map((c) => (
           <div key={c.id} className="flex gap-3">
-            <img src={c.authorAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(c.authorName)}&background=717171&color=f1f1f1&size=80`} className="w-10 h-10 rounded-full flex-shrink-0" alt="" />
+            <img src={c.authorAvatar || c.profile_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(c.authorName || c.username)}&background=717171&color=f1f1f1&size=80`} className="w-10 h-10 rounded-full flex-shrink-0" alt="" />
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 text-[13px]"><span className="font-medium text-[#f1f1f1]">@{c.authorName}</span><span className="text-[#717171]">{c.timeAgo}</span></div>
-              <p className="text-sm text-[#e1e1e1] mt-0.5 whitespace-pre-wrap break-words">{c.text}</p>
+              <div className="flex items-center gap-2 text-[13px]"><span className="font-medium text-[#f1f1f1]">@{c.authorName || c.username}</span><span className="text-[#717171]">{c.timeAgo}</span></div>
+              <p className="text-sm text-[#e1e1e1] mt-0.5 whitespace-pre-wrap break-words">{c.text || c.content}</p>
               <div className="flex items-center gap-4 mt-1.5">
                 <button className="flex items-center gap-1 text-[#aaa] hover:text-[#f1f1f1] transition"><HeartIcon className="w-4 h-4" /><span className="text-xs">{c.likes || ''}</span></button>
                 <button className="text-xs text-[#aaa] hover:text-[#f1f1f1] font-medium transition">Reply</button>
@@ -510,7 +512,8 @@ export default function Watch() {
   useEffect(() => {
     (async () => {
       try {
-        const r = await fetch(`${BACKEND}/api/videos`, { credentials: 'include' }).catch(() => null);
+        // Make sure to include headers so backend knows if we are logged in
+        const r = await fetch(`${BACKEND}/api/videos`, { headers: authHeaders(), credentials: 'include' }).catch(() => null);
         if (r?.ok) { const d = await r.json(); setVideos((Array.isArray(d.data) ? d.data : []).map(mapVideo)); }
       } catch (_) {}
     })();
@@ -532,8 +535,8 @@ export default function Watch() {
     if (!currentVideo?.id || String(currentVideo.id).startsWith('mock-')) return;
     (async () => {
       try {
-        const r = await fetch(`${BACKEND}/api/videos/${currentVideo.id}/interaction`, { headers: authHeaders(), credentials: 'include' });
-        if (r.ok) { const d = await r.json(); setLiked(d.liked); setDisliked(d.disliked); setSubscribed(d.subscribed); }
+        const r = await fetch(`${BACKEND}/api/videos/${currentVideo.id}/reaction-status`, { headers: authHeaders(), credentials: 'include' });
+        if (r.ok) { const d = await r.json(); setLiked(d.liked); setDisliked(d.disliked); }
       } catch (_) {}
     })();
   }, [currentVideo?.id]);
@@ -622,20 +625,44 @@ export default function Watch() {
   const miniDragStart = (e) => { e.stopPropagation(); setIsDraggingMini(true); const t = e.touches ? e.touches[0] : e; miniDragRef.current = { x: t.clientX, y: t.clientY }; };
   const miniDragMove = (e) => { if (!isDraggingMini) return; const t = e.touches ? e.touches[0] : e; const dx = t.clientX - miniDragRef.current.x; const dy = t.clientY - miniDragRef.current.y; if (Math.abs(dy) > 60 || Math.abs(dx) > 100) hideMini(); };
 
+  // CONNECTED: Uses /react and sends the correct body structure required by backend
   const handleLike = async () => {
     if (!currentVideo || String(currentVideo.id).startsWith('mock-')) return;
-    if (liked) { setLiked(false); setLikes(l => l - 1); } else { setLiked(true); setLikes(l => l + 1); if (disliked) { setDisliked(false); setDislikes(d => d - 1); } }
-    try { await fetch(`${BACKEND}/api/videos/${currentVideo.id}/like`, { method: 'POST', headers: authHeaders(), credentials: 'include' }); } catch (_) {}
+    const newLiked = !liked;
+    if (newLiked) { setLiked(true); setLikes(l => l + 1); if (disliked) { setDisliked(false); setDislikes(d => d - 1); } }
+    else { setLiked(false); setLikes(l => l - 1); }
+    try { 
+      await fetch(`${BACKEND}/api/videos/${currentVideo.id}/react`, { 
+        method: 'POST', 
+        headers: authHeaders(), 
+        credentials: 'include',
+        body: JSON.stringify({ reaction: newLiked ? 'like' : 'none' })
+      }); 
+    } catch (_) {}
   };
+  
+  // CONNECTED: Uses /react and sends the correct body structure required by backend
   const handleDislike = async () => {
     if (!currentVideo || String(currentVideo.id).startsWith('mock-')) return;
-    if (disliked) { setDisliked(false); setDislikes(d => d - 1); } else { setDisliked(true); setDislikes(d => d + 1); if (liked) { setLiked(false); setLikes(l => l - 1); } }
+    const newDisliked = !disliked;
+    if (newDisliked) { setDisliked(true); setDislikes(d => d + 1); if (liked) { setLiked(false); setLikes(l => l - 1); } }
+    else { setDisliked(false); setDislikes(d => d - 1); }
+    try { 
+      await fetch(`${BACKEND}/api/videos/${currentVideo.id}/react`, { 
+        method: 'POST', 
+        headers: authHeaders(), 
+        credentials: 'include',
+        body: JSON.stringify({ reaction: newDisliked ? 'dislike' : 'none' })
+      }); 
+    } catch (_) {}
   };
+
   const handleSubscribe = async () => {
     if (!currentVideo || String(currentVideo.id).startsWith('mock-')) return;
     setSubscribed(s => !s);
-    try { await fetch(`${BACKEND}/api/channels/${currentVideo.username || currentVideo.channelName}/subscribe`, { method: 'POST', headers: authHeaders(), credentials: 'include' }); } catch (_) {}
+    // Note: Backend route for subscribe not present in provided file, leaving as visual UI state
   };
+  
   const handleSave = () => { setSaved(s => !s); setToast(saved ? 'Removed from Saved' : 'Saved to Watch later'); };
 
   useEffect(() => {
