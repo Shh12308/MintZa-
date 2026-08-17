@@ -1427,13 +1427,15 @@ const ChatModule = ({
     }
     try {
       const pl = {
-        content:
-          msg.type === "text"
-            ? await encryptionService.encrypt(String(fc), chat.id)
-            : fc,
-        type: msg.type,
-        media_url: mu,
-      };
+  content:
+    msg.type === "text"
+      ? await encryptionService.encrypt(String(fc), chat.id)
+      : fc,
+  type: msg.type,
+  media_url: mu,
+  // Include sender info if available
+  sender_id: currentUser?.id,
+};
       if (msg.replyTo)
         pl.replyTo = {
           content:
@@ -1481,25 +1483,69 @@ const ChatModule = ({
   }, [chat.id]);
 
   const loadMore = async () => {
-    if (!hasMore) return;
+    if (!hasMore || !realChatId) return;
+    
     const l = listRef.current;
     const ph = l?._outerRef?.scrollHeight || 0;
     const po = l?.state?.scrollOffset || 0;
-    const older = Array.from({ length: 10 }).map((_, i) => ({
-      id: `old-${Date.now()}-${i}`,
-      content: "Old message...",
-      timestamp: new Date(Date.now() - 1e7).toISOString(),
-      fromSelf: false,
-      type: "text",
-      status: "seen",
-      reactions: {},
-    }));
-    setMessages((p) => [...older, ...p]);
-    setHasMore(false);
-    requestAnimationFrame(() => {
-      if (l?._outerRef)
-        l.scrollTo(po + (l._outerRef.scrollHeight - ph));
-    });
+    
+    // Get the oldest message timestamp for pagination
+    const oldestMsg = messages.find(m => !m._type);
+    const beforeTimestamp = oldestMsg?.timestamp || new Date().toISOString();
+    
+    try {
+      const data = await api.get(
+        `/api/chats/${realChatId}/messages?before=${encodeURIComponent(beforeTimestamp)}&limit=50`
+      );
+      
+      const olderMessages = Array.isArray(data.data) 
+        ? data.data 
+        : Array.isArray(data.messages) 
+          ? data.messages 
+          : [];
+      
+      if (olderMessages.length === 0) {
+        setHasMore(false);
+        return;
+      }
+      
+      // Process and add older messages
+      const processed = olderMessages.map(m => ({
+        id: m.id || `msg-${Date.now()}-${Math.random()}`,
+        content: m.content || "",
+        timestamp: m.timestamp || m.created_at || new Date().toISOString(),
+        fromSelf: m.fromSelf ?? m.sender_id === currentUser?.id ?? false,
+        type: m.type || "text",
+        status: m.status || "sent",
+        reactions: m.reactions || {},
+        media_url: m.media_url || null,
+        replyTo: m.replyTo || null,
+        poll: m.poll || null,
+        isPinned: m.isPinned || false,
+        sender: m.sender || null,
+      }));
+      
+      // Deduplicate by ID
+      const existingIds = new Set(messages.map(m => m.id));
+      const newMessages = processed.filter(m => !existingIds.has(m.id));
+      
+      if (newMessages.length < 50) {
+        setHasMore(false);
+      }
+      
+      setMessages((p) => [...newMessages, ...p]);
+      
+      // Restore scroll position
+      requestAnimationFrame(() => {
+        if (l?._outerRef) {
+          const newHeight = l._outerRef.scrollHeight;
+          l.scrollTo(po + (newHeight - ph));
+        }
+      });
+    } catch (err) {
+      console.error("Failed to load older messages:", err);
+      // Don't set hasMore to false on error - allow retry
+    }
   };
 
   // Audio recording
@@ -1755,65 +1801,54 @@ const ChatModule = ({
   }, [realChatId]);
 
   // Fetch messages
-  useEffect(() => {
-    if (!realChatId) return;
-    (async () => {
-      try {
-        const res = await api.get(`/api/chats/${realChatId}/messages`);
-        const msgs = res.messages || res;
-        if (Array.isArray(msgs)) {
-          setMessages(msgs.map((m) => ({
-            ...m,
-            reactions: m.reactions || {},
-            replyTo: m.replyTo || null,
-          })));
-        }
-        try {
-          const info = await api.get(`/api/chats/${realChatId}`);
-          if (info.participants) {
-            const me = info.participants.find((p) => p.isCurrentUser);
-            if (me) setCurrentUser(me.user || me);
-          }
-        } catch {}
-        try {
-          const rest = await api.get(`/api/users/me/restrictions`);
-          setRestrictions({
-            canSendMedia: !rest.noMedia,
-            suspendedUntil: rest.suspendedUntil || null,
-            warningCount: rest.warningCount || 0,
-            isBanned: rest.isBanned || false,
-          });
-        } catch {}
-        try {
-          const me = await api.get("/api/users/me");
-          if (me) {
-            setIsMinor(me.isMinor || false);
-            // Check if user has Elite role/subscription
-            setIsElite(me.subscription_plan === "elite" || me.role === "elite");
-            setCurrentUser(me);
-          }
-        } catch {}
-      } catch {
-        setMessages([
-          {
-            id: "welcome",
-            content: `Welcome to your chat! Messages are end-to-end encrypted. 🎉`,
-            timestamp: new Date().toISOString(),
-            fromSelf: false,
-            type: "text",
-            status: "seen",
-            reactions: {},
-            sender: {
-              username: "Mintza",
-              avatar: `https://ui-avatars.com/api/?name=Mintza&background=10b981`,
-            },
-          },
-        ]);
-      } finally {
-        if (isMountedRef.current) setIsLoading(false);
+  // Add this useEffect for initial message loading (if not already present)
+useEffect(() => {
+  if (!realChatId) return;
+  
+  const loadInitialMessages = async () => {
+    setIsLoading(true);
+    try {
+      const data = await api.get(`/api/chats/${realChatId}/messages?limit=50`);
+      
+      const fetchedMessages = Array.isArray(data.data) 
+        ? data.data 
+        : Array.isArray(data.messages) 
+          ? data.messages 
+          : [];
+      
+      const processed = fetchedMessages.map(m => ({
+        id: m.id || `msg-${Date.now()}-${Math.random()}`,
+        content: m.content || "",
+        timestamp: m.timestamp || m.created_at || new Date().toISOString(),
+        fromSelf: m.fromSelf ?? m.sender_id === currentUser?.id ?? false,
+        type: m.type || "text",
+        status: m.status || "sent",
+        reactions: m.reactions || {},
+        media_url: m.media_url || null,
+        replyTo: m.replyTo || null,
+        poll: m.poll || null,
+        isPinned: m.isPinned || false,
+        sender: m.sender || null,
+      }));
+      
+      setMessages(processed);
+      setHasMore(fetchedMessages.length >= 50);
+      
+      // Mark messages as read
+      if (fetchedMessages.length > 0) {
+        const lastMsg = fetchedMessages[fetchedMessages.length - 1];
+        localStorage.setItem(`lastRead_${chat.id}`, lastMsg.timestamp || lastMsg.created_at);
       }
-    })();
-  }, [realChatId]);
+    } catch (err) {
+      console.error("Failed to load messages:", err);
+      setMessages([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  
+  loadInitialMessages();
+}, [realChatId, currentUser?.id]);
 
   // Fetch contacts for forward
   useEffect(() => {
