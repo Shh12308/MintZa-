@@ -18,11 +18,11 @@ import {
   ChartBarIcon,
 } from '@heroicons/react/24/solid';
 
-// ✅ FIX 1: Added 'Failed loading tracks' to silence the harmless Shaka UI warning(() => {
+// ✅ FIX 1: Added 'Failed loading tracks' to silence the harmless Shaka UI warning
+(() => {
   const o = console.error;
   const p = ['AbortError', 'NotAllowedError', 'Failed loading tracks'];
   console.error = function (...a) { 
-    // Check both strings and object .message properties
     const msg = a.map(x => typeof x === 'string' ? x : (x?.message || '')).join(' ');
     if (!p.some(q => msg.includes(q))) o.apply(console, a); 
   };
@@ -320,7 +320,7 @@ function CommentSection({ videoId, user }) {
   const [localComments, setLocalComments] = useState([]);
   
   useEffect(() => {
-    if (!videoId || String(videoId).startsWith('mock-')) return; 
+    if (!videoId) return; 
     (async () => {
       try {
         const r = await fetch(`${BACKEND}/api/videos/${videoId}/comments`, { headers: authHeaders(), credentials: 'include' });
@@ -535,7 +535,7 @@ export default function Watch() {
   }, [currentVideo?.id]);
 
   useEffect(() => {
-    if (!currentVideo?.id || String(currentVideo.id).startsWith('mock-')) return;
+    if (!currentVideo?.id) return;
     (async () => {
       try {
         const r = await fetch(`${BACKEND}/api/videos/${currentVideo.id}/reaction-status`, { headers: authHeaders(), credentials: 'include' });
@@ -550,7 +550,6 @@ export default function Watch() {
     return () => window.removeEventListener('resize', fn);
   }, []);
 
-  // ✅ FIX 2: Cleanup tracks listener properly
   useEffect(() => {
     return () => {
       if (shakaPlayerRef.current?._cleanupTracks) {
@@ -639,7 +638,7 @@ export default function Watch() {
   const miniDragEnd = () => setIsDraggingMini(false);
 
   const handleLike = async () => {
-    if (!currentVideo || String(currentVideo.id).startsWith('mock-')) return;
+    if (!currentVideo) return;
     const newLiked = !liked;
     if (newLiked) { setLiked(true); setLikes(l => l + 1); if (disliked) { setDisliked(false); setDislikes(d => d - 1); } }
     else { setLiked(false); setLikes(l => l - 1); }
@@ -652,7 +651,7 @@ export default function Watch() {
   };
   
   const handleDislike = async () => {
-    if (!currentVideo || String(currentVideo.id).startsWith('mock-')) return;
+    if (!currentVideo) return;
     const newDisliked = !disliked;
     if (newDisliked) { setDisliked(true); setDislikes(d => d + 1); if (liked) { setLiked(false); setLikes(l => l - 1); } }
     else { setDisliked(false); setDislikes(d => d - 1); }
@@ -665,7 +664,7 @@ export default function Watch() {
   };
 
   const handleSubscribe = async () => {
-    if (!currentVideo || String(currentVideo.id).startsWith('mock-')) return;
+    if (!currentVideo) return;
     setSubscribed(s => !s);
   };
   
@@ -699,24 +698,20 @@ export default function Watch() {
     </div>
   );
 
-  const activeVideo = currentVideo || mapVideo({
-    id: 'mock-123',
-    title: 'Big Buck Bunny - Shaka Player Test (HLS Mock)',
-    views: 154320,
-    created_at: new Date(Date.now() - 86400000 * 3).toISOString(),
-    description: 'This is a mock video used to test the custom player, controls, and UI layout without needing a backend connection.\n\nYou can test features:\n- Play / Pause\n- Seeking & Progress Bar\n- Quality Switching (1080p, 720p, etc. - HLS)\n- Keyboard shortcuts (Space, K, F, M, Arrow keys)\n- Double tap to seek / Double tap center to like',
-    username: 'MintZa Dev',
-    avatar: '',
-    subscriber_count: 124000,
-    likes: 8900,
-    dislikes: 120,
-    duration: 596,
-    thumbnail_url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Big_buck_bunny_poster_big.jpg/800px-Big_buck_bunny_poster_big.jpg',
-    video_url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
-  });
+  if (!currentVideo) {
+    return (
+      <div className="min-h-screen bg-[#0f0f0f] flex items-center justify-center">
+        <div className="text-center px-4">
+          <p className="text-[#aaa] text-lg mb-4">Video not found or unavailable.</p>
+          <button onClick={() => navigate('/')} className="px-6 py-2.5 bg-[#3ea6ff] text-[#0f0f0f] rounded-full font-medium hover:bg-[#65b8ff] transition">
+            Go Home
+          </button>
+        </div>
+      </div>
+    );
+  }
 
-  if (!activeVideo) return null;
-
+  const activeVideo = mapVideo(currentVideo);
   const progress = duration ? (currentTime / duration) * 100 : 0;
 
   return (
@@ -730,9 +725,6 @@ export default function Watch() {
 
       <div className={`flex flex-col lg:flex-row gap-6 ${theaterMode ? '' : 'px-4 lg:px-6'}`}>
         <div className={`flex-1 min-w-0 ${theaterMode ? 'w-full' : ''}`}>
-          
-          {/* ✅ FIX 3: Removed onClick/onMouseMove/onDoubleClick from here. 
-              They are now forwarded via props inside ShakaVideo to prevent Shaka from blocking them */}
           <div ref={containerRef}
             className={`relative bg-black w-full overflow-hidden group select-none ${showMiniPlayer && isMobile ? 'h-0 opacity-0 pointer-events-none' : 'aspect-video'} transition-all duration-300`}>
 
@@ -742,7 +734,6 @@ export default function Watch() {
               autoplay
               controls={false}
               adTagUrl={activeVideo.adTagUrl || null}
-              // ✅ FIX 4: Forward interactions through ShakaVideo so Shaka UI doesn't block them
               onContainerInteract={handlePlayerTap}
               onContainerMouseMove={flashControls}
               onAdStart={() => { setIsBuffering(false); }}
@@ -753,7 +744,6 @@ export default function Watch() {
                 videoRef.current = api.videoEl;
                 shakaPlayerRef.current = api.shakaPlayer;
                 
-                // ✅ FIX 5: Wait for 'trackschanged' event instead of calling getVariantTracks immediately
                 const handleTracksChanged = () => {
                   try {
                     const variantTracks = api.shakaPlayer.getVariantTracks().filter(t => t.height);
