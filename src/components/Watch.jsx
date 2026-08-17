@@ -18,11 +18,14 @@ import {
   ChartBarIcon,
 } from '@heroicons/react/24/solid';
 
-// ✅ FIX 1: Added 'Failed loading tracks' to silence the harmless Shaka UI warning
-(() => {
+// ✅ FIX 1: Added 'Failed loading tracks' to silence the harmless Shaka UI warning(() => {
   const o = console.error;
   const p = ['AbortError', 'NotAllowedError', 'Failed loading tracks'];
-  console.error = function (...a) { if (!a.some(x => typeof x === 'string' && p.some(q => x.includes(q)))) o.apply(console, a); };
+  console.error = function (...a) { 
+    // Check both strings and object .message properties
+    const msg = a.map(x => typeof x === 'string' ? x : (x?.message || '')).join(' ');
+    if (!p.some(q => msg.includes(q))) o.apply(console, a); 
+  };
 })();
 
 const formatNumber = (n) => {
