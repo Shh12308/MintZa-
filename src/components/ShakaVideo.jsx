@@ -12,6 +12,10 @@ const useImaScript = () => {
     script.src = "https://imasdk.googleapis.com/js/sdkloader/ima3.js";
     script.async = true;
     script.onload = () => setIsLoaded(true);
+    script.onerror = () => {
+      console.warn("IMA SDK failed to load, continuing without ads");
+      setIsLoaded(true); // Continue anyway - ads are optional
+    };
     document.body.appendChild(script);
   }, []);
   return isLoaded;
@@ -34,6 +38,7 @@ const ShakaVideo = forwardRef(function ShakaVideo(
   const playerRef = useRef(null);
   const uiRef = useRef(null);
   const isImaReady = useImaScript();
+  const isDestroyedRef = useRef(false);
 
   // Use refs for callbacks to prevent destroying the player on every parent render
   const onPlayerReadyRef = useRef(onPlayerReady);
@@ -49,6 +54,8 @@ const ShakaVideo = forwardRef(function ShakaVideo(
     const container = containerRef.current;
     if (!container || !isImaReady) return;
 
+    isDestroyedRef.current = false;
+
     shaka.polyfill.installAll();
 
     if (!shaka.Player.isBrowserSupported()) {
@@ -57,7 +64,6 @@ const ShakaVideo = forwardRef(function ShakaVideo(
     }
 
     // CREATE VIDEO ELEMENT PROGRAMMATICALLY
-    // This prevents React and Shaka UI from creating duplicate <video> tags
     const video = document.createElement("video");
     video.autoPlay = autoplay;
     video.playsInline = true;
@@ -70,49 +76,90 @@ const ShakaVideo = forwardRef(function ShakaVideo(
     container.appendChild(video);
     videoRef.current = video;
 
-    const player = new shaka.Player(video);
+    // ✅ FIX 1: Create player WITHOUT mediaElement, use attach() instead
+    const player = new shaka.Player();
     playerRef.current = player;
 
-    // Shaka UI Overlay (Required for IMA Ads integration)
-    const ui = new shaka.ui.Overlay(player, container, video);
-    uiRef.current = ui;
+    // Configure player BEFORE attaching
+    player.configure({
+      streaming: {
+        bufferingGoal: 30,
+        rebufferingGoal: 2,
+        bufferBehind: 30,
+      },
+      media: {
+        video: {
+          // Only show tracks with video
+        }
+      }
+    });
 
-    // Disable Shaka's default UI controls since Watch.jsx uses custom controls
-    ui.configure({
-      addBigPlayButton: false,
-      controlPanelElements: [],
+    // ✅ Use attach() method (v5-compatible)
+    player.attach(video).then(() => {
+      if (isDestroyedRef.current) return;
+
+      // Shaka UI Overlay (Required for IMA Ads integration)
+      const ui = new shaka.ui.Overlay(player, container, video);
+      uiRef.current = ui;
+
+      // Disable Shaka's default UI controls since Watch.jsx uses custom controls
+      ui.configure({
+        addBigPlayButton: false,
+        controlPanelElements: [],
+      });
+
+      // Set up the API and call onPlayerReady
+      const api = {
+        videoEl: video,
+        shakaPlayer: player,
+        play: () => video.play(),
+        pause: () => video.pause(),
+        load: (manifest) => player.load(manifest),
+        getVariantTracks: () => {
+          try {
+            return player.getVariantTracks() || [];
+          } catch (e) {
+            return [];
+          }
+        },
+        selectVariantTrack: (track, clearBuffer = true) => player.selectVariantTrack(track, clearBuffer),
+        enableAbr: () => player.configure({ streaming: { abr: { enabled: true } } }),
+        disableAbr: () => player.configure({ streaming: { abr: { enabled: false } } }),
+        getStats: () => {
+          try { return player.getStats(); } catch (e) { return null; }
+        },
+        getConfiguration: () => player.getConfiguration(),
+      };
+
+      onPlayerReadyRef.current(api);
+    }).catch((err) => {
+      console.error("Failed to attach player to video:", err);
+      onErrorRef.current(err);
     });
 
     player.addEventListener("error", (e) => {
-      console.error("Shaka Player Error:", e.detail);
-      onErrorRef.current(e.detail);
+      const detail = e.detail;
+      // Filter out non-critical errors
+      if (detail && detail.category !== shaka.util.Error.Category.TEXT) {
+        console.error("Shaka Player Error:", detail);
+        onErrorRef.current(detail);
+      }
     });
 
-    const api = {
-      videoEl: video,
-      shakaPlayer: player,
-      play: () => video.play(),
-      pause: () => video.pause(),
-      load: (manifest) => player.load(manifest),
-      getVariantTracks: () => (typeof player.getVariantTracks === "function" ? player.getVariantTracks() : []),
-      selectVariantTrack: (track, clearBuffer = true) => player.selectVariantTrack(track, clearBuffer),
-      enableAbr: () => player.configure({ streaming: { abr: { enabled: true } } }),
-      disableAbr: () => player.configure({ streaming: { abr: { enabled: false } } }),
-      getStats: () => (typeof player.getStats === "function" ? player.getStats() : null),
-      getConfiguration: () => player.getConfiguration(),
-    };
-
-    onPlayerReadyRef.current(api);
-
     return () => {
-      ui.destroy();
-      player.destroy();
+      isDestroyedRef.current = true;
+      if (uiRef.current) {
+        try { uiRef.current.destroy(); } catch (e) {}
+        uiRef.current = null;
+      }
+      if (playerRef.current) {
+        try { playerRef.current.destroy(); } catch (e) {}
+        playerRef.current = null;
+      }
       if (container.contains(video)) {
         container.removeChild(video);
       }
       videoRef.current = null;
-      playerRef.current = null;
-      uiRef.current = null;
     };
   }, [isImaReady, autoplay]); 
 
@@ -123,24 +170,47 @@ const ShakaVideo = forwardRef(function ShakaVideo(
 
     if (!player || !video || !src || !isImaReady) return;
 
-    player.configure({
-      ads: { tagUrl: adTagUrl || "" },
-    });
+    // ✅ FIX 2: Only configure ads if there's actually an ad tag URL
+    if (adTagUrl) {
+      player.configure({
+        ads: { 
+          tagUrl: adTagUrl,
+          // Add ad manager configuration
+        },
+      });
+    } else {
+      // Explicitly disable ads if no URL provided
+      player.configure({
+        ads: { tagUrl: "" },
+      });
+    }
 
     let cancelled = false;
 
     const loadVideo = async () => {
       try {
-        await player.unload();
+        // Unload previous content if any
+        const isLoaded = player.isLoaded();
+        if (isLoaded) {
+          await player.unload();
+        }
         if (cancelled) return;
 
+        // Load new content
         await player.load(src);
         if (cancelled) return;
 
         onErrorRef.current(null);
 
         if (autoplay) {
-          try { await video.play(); } catch (_) {}
+          try { 
+            await video.play(); 
+          } catch (playErr) {
+            // Autoplay blocked by browser is expected - not an error
+            if (playErr.name !== 'NotAllowedError') {
+              console.warn("Play failed:", playErr);
+            }
+          }
         }
       } catch (err) {
         if (cancelled) return;
@@ -150,12 +220,15 @@ const ShakaVideo = forwardRef(function ShakaVideo(
       }
     };
 
-    loadVideo();
+    // Small delay to ensure player is fully ready
+    const timeoutId = setTimeout(loadVideo, 100);
 
-    return () => { cancelled = true; };
+    return () => { 
+      cancelled = true; 
+      clearTimeout(timeoutId);
+    };
   }, [src, adTagUrl, autoplay, isImaReady]);
   
-  // Return EMPTY container - Shaka UI injects the video automatically
   return (
     <div 
       ref={containerRef} 
