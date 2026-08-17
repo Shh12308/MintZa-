@@ -18,9 +18,10 @@ import {
   ChartBarIcon,
 } from '@heroicons/react/24/solid';
 
+// ✅ FIX 1: Added 'Failed loading tracks' to silence the harmless Shaka UI warning
 (() => {
   const o = console.error;
-  const p = ['AbortError', 'NotAllowedError'];
+  const p = ['AbortError', 'NotAllowedError', 'Failed loading tracks'];
   console.error = function (...a) { if (!a.some(x => typeof x === 'string' && p.some(q => x.includes(q)))) o.apply(console, a); };
 })();
 
@@ -512,7 +513,6 @@ export default function Watch() {
   useEffect(() => {
     (async () => {
       try {
-        // Make sure to include headers so backend knows if we are logged in
         const r = await fetch(`${BACKEND}/api/videos`, { headers: authHeaders(), credentials: 'include' }).catch(() => null);
         if (r?.ok) { const d = await r.json(); setVideos((Array.isArray(d.data) ? d.data : []).map(mapVideo)); }
       } catch (_) {}
@@ -547,14 +547,14 @@ export default function Watch() {
     return () => window.removeEventListener('resize', fn);
   }, []);
 
-  // Add cleanup effect for the trackschanged listener
-useEffect(() => {
-  return () => {
-    if (shakaPlayerRef.current?._cleanupTracks) {
-      shakaPlayerRef.current._cleanupTracks();
-    }
-  };
-}, []);
+  // ✅ FIX 2: Cleanup tracks listener properly
+  useEffect(() => {
+    return () => {
+      if (shakaPlayerRef.current?._cleanupTracks) {
+        shakaPlayerRef.current._cleanupTracks();
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const sentinel = scrollSentinelRef.current;
@@ -633,8 +633,8 @@ useEffect(() => {
 
   const miniDragStart = (e) => { e.stopPropagation(); setIsDraggingMini(true); const t = e.touches ? e.touches[0] : e; miniDragRef.current = { x: t.clientX, y: t.clientY }; };
   const miniDragMove = (e) => { if (!isDraggingMini) return; const t = e.touches ? e.touches[0] : e; const dx = t.clientX - miniDragRef.current.x; const dy = t.clientY - miniDragRef.current.y; if (Math.abs(dy) > 60 || Math.abs(dx) > 100) hideMini(); };
+  const miniDragEnd = () => setIsDraggingMini(false);
 
-  // CONNECTED: Uses /react and sends the correct body structure required by backend
   const handleLike = async () => {
     if (!currentVideo || String(currentVideo.id).startsWith('mock-')) return;
     const newLiked = !liked;
@@ -642,15 +642,12 @@ useEffect(() => {
     else { setLiked(false); setLikes(l => l - 1); }
     try { 
       await fetch(`${BACKEND}/api/videos/${currentVideo.id}/react`, { 
-        method: 'POST', 
-        headers: authHeaders(), 
-        credentials: 'include',
+        method: 'POST', headers: authHeaders(), credentials: 'include',
         body: JSON.stringify({ reaction: newLiked ? 'like' : 'none' })
       }); 
     } catch (_) {}
   };
   
-  // CONNECTED: Uses /react and sends the correct body structure required by backend
   const handleDislike = async () => {
     if (!currentVideo || String(currentVideo.id).startsWith('mock-')) return;
     const newDisliked = !disliked;
@@ -658,9 +655,7 @@ useEffect(() => {
     else { setDisliked(false); setDislikes(d => d - 1); }
     try { 
       await fetch(`${BACKEND}/api/videos/${currentVideo.id}/react`, { 
-        method: 'POST', 
-        headers: authHeaders(), 
-        credentials: 'include',
+        method: 'POST', headers: authHeaders(), credentials: 'include',
         body: JSON.stringify({ reaction: newDisliked ? 'dislike' : 'none' })
       }); 
     } catch (_) {}
@@ -669,7 +664,6 @@ useEffect(() => {
   const handleSubscribe = async () => {
     if (!currentVideo || String(currentVideo.id).startsWith('mock-')) return;
     setSubscribed(s => !s);
-    // Note: Backend route for subscribe not present in provided file, leaving as visual UI state
   };
   
   const handleSave = () => { setSaved(s => !s); setToast(saved ? 'Removed from Saved' : 'Saved to Watch later'); };
@@ -702,8 +696,6 @@ useEffect(() => {
     </div>
   );
 
-  // FALLBACK MOCK VIDEO
-  // If currentVideo is null (backend failed/disconnected), it uses this HLS mock stream
   const activeVideo = currentVideo || mapVideo({
     id: 'mock-123',
     title: 'Big Buck Bunny - Shaka Player Test (HLS Mock)',
@@ -735,9 +727,11 @@ useEffect(() => {
 
       <div className={`flex flex-col lg:flex-row gap-6 ${theaterMode ? '' : 'px-4 lg:px-6'}`}>
         <div className={`flex-1 min-w-0 ${theaterMode ? 'w-full' : ''}`}>
+          
+          {/* ✅ FIX 3: Removed onClick/onMouseMove/onDoubleClick from here. 
+              They are now forwarded via props inside ShakaVideo to prevent Shaka from blocking them */}
           <div ref={containerRef}
-            className={`relative bg-black w-full overflow-hidden group select-none ${showMiniPlayer && isMobile ? 'h-0 opacity-0 pointer-events-none' : 'aspect-video'} transition-all duration-300`}
-            onClick={handlePlayerTap} onMouseMove={flashControls} onDoubleClick={(e) => e.preventDefault()}>
+            className={`relative bg-black w-full overflow-hidden group select-none ${showMiniPlayer && isMobile ? 'h-0 opacity-0 pointer-events-none' : 'aspect-video'} transition-all duration-300`}>
 
             <ShakaVideo
               src={activeVideo.src}
@@ -745,11 +739,32 @@ useEffect(() => {
               autoplay
               controls={false}
               adTagUrl={activeVideo.adTagUrl || null}
+              // ✅ FIX 4: Forward interactions through ShakaVideo so Shaka UI doesn't block them
+              onContainerInteract={handlePlayerTap}
+              onContainerMouseMove={flashControls}
+              onAdStart={() => { setIsBuffering(false); }}
+              onAdEnd={() => {}}
+              onAdError={() => {}}
               onError={(err) => { if (err) { console.error(err); setIsBuffering(false); } }}
               onPlayerReady={(api) => {
                 videoRef.current = api.videoEl;
                 shakaPlayerRef.current = api.shakaPlayer;
-                try { setTracks(api.getVariantTracks().filter(t => t.height)); } catch (e) { setTracks([]); }
+                
+                // ✅ FIX 5: Wait for 'trackschanged' event instead of calling getVariantTracks immediately
+                const handleTracksChanged = () => {
+                  try {
+                    const variantTracks = api.shakaPlayer.getVariantTracks().filter(t => t.height);
+                    if (variantTracks.length > 0) {
+                      setTracks(variantTracks);
+                    }
+                  } catch (e) {}
+                };
+                
+                api.shakaPlayer.addEventListener('trackschanged', handleTracksChanged);
+                shakaPlayerRef.current._cleanupTracks = () => {
+                  api.shakaPlayer.removeEventListener('trackschanged', handleTracksChanged);
+                };
+
                 const video = api.videoEl;
                 video.addEventListener("timeupdate", handleTimeUpdate);
                 video.addEventListener("progress", handleProgress);
@@ -866,13 +881,31 @@ useEffect(() => {
         )}
       </div>
 
-      {showMiniPlayer && (
-        <MiniPlayer video={activeVideo} isMuted={isMuted} onClose={hideMini} onExpand={expandMini} onDragStart={miniDragStart} onDragMove={miniDragMove} onDragEnd={() => setIsDraggingMini(false)} isDragging={isDraggingMini} />
+      {showMiniPlayer && isMobile && (
+        <MiniPlayer
+          video={activeVideo}
+          isMuted={isMuted}
+          onClose={hideMini}
+          onExpand={expandMini}
+          onDragStart={miniDragStart}
+          onDragMove={miniDragMove}
+          onDragEnd={miniDragEnd}
+          isDragging={isDraggingMini}
+        />
       )}
 
       {showShare && <ShareModal video={activeVideo} onClose={() => setShowShare(false)} />}
       {showSettings && (
-        <SettingsMenu tracks={tracks} currentQuality={currentQualityLabel} currentSpeed={currentSpeed} showStats={showStats} onClose={() => setShowSettings(false)} onSelectQuality={handleSelectQuality} onSelectSpeed={handleSelectSpeed} onToggleStats={() => setShowStats(v => !v)} />
+        <SettingsMenu
+          tracks={tracks}
+          currentQuality={currentQualityLabel}
+          currentSpeed={currentSpeed}
+          showStats={showStats}
+          onClose={() => setShowSettings(false)}
+          onSelectQuality={handleSelectQuality}
+          onSelectSpeed={handleSelectSpeed}
+          onToggleStats={() => setShowStats(v => !v)}
+        />
       )}
       {toast && <Toast message={toast} onDone={() => setToast(null)} />}
     </div>
