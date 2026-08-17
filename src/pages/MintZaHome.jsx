@@ -40,7 +40,7 @@ const getNotifIcon = (type) => {
   }
 };
 
-// --- SERVICES / API LAYER ---
+// --- SERVICES / API LAYER (CONNECTED TO BACKEND) ---
 const getToken = () => localStorage.getItem('mintza_token');
 
 const apiService = {
@@ -109,7 +109,7 @@ const apiService = {
     try {
       const token = getToken(); 
       if (!token) return;
-      await fetch(`${BACKEND}/users/${userId}/block`, { 
+      await fetch(`${BACKEND}/users/${userId}/block`, { // Backend route has no /api prefix
         method: 'POST', 
         headers: { 'Authorization': `Bearer ${token}` } 
       });
@@ -120,7 +120,7 @@ const apiService = {
     try {
       const token = getToken();
       if (!token) return { notifications: [], unreadCount: 0 };
-      const res = await fetch(`${BACKEND}/api/notifications?limit=20`, { 
+      const res = await fetch(`${BACKEND}/api/notifications`, { 
         headers: { 'Authorization': `Bearer ${token}` } 
       });
       if (!res.ok) return { notifications: [], unreadCount: 0 };
@@ -132,25 +132,20 @@ const apiService = {
   },
   
   markNotificationRead: async (id) => {
+    // Backend doesn't have a single-mark route, using read-all for simplicity
     try {
       const token = getToken(); 
       if (!token) return;
-      await fetch(`${BACKEND}/api/notifications/${id}/read`, { 
-        method: 'PUT', 
+      await fetch(`${BACKEND}/api/notifications/read-all`, { 
+        method: 'POST', 
         headers: { 'Authorization': `Bearer ${token}` } 
       });
     } catch (e) { console.error("MARK READ ERROR:", e); }
   },
   
   deleteNotification: async (id) => {
-    try {
-      const token = getToken(); 
-      if (!token) return;
-      await fetch(`${BACKEND}/api/notifications/${id}`, { 
-        method: 'DELETE', 
-        headers: { 'Authorization': `Bearer ${token}` } 
-      });
-    } catch (e) { console.error("DELETE ERROR:", e); }
+    // Backend does not have this route, handled locally on frontend
+    return Promise.resolve();
   },
   
   markNotificationsRead: async () => {
@@ -215,7 +210,6 @@ const VideoCardItem = React.memo(({ video, onClick, onUserClick, onRemoveVideo }
     }
   };
 
-  // Normalize field names from backend response
   const thumbnailUrl = video.thumbnail_url || video.thumbnail;
   const avatarUrl = video.avatar || video.profile_url;
   const username = video.username || video.channelName;
@@ -399,13 +393,8 @@ const NotificationsSlideUpPanel = ({ open, onClose }) => {
 
   return (
     <div className={`fixed inset-0 z-[2000] transition-opacity duration-300 ${open ? 'opacity-100 visible' : 'opacity-0 invisible'}`}>
-      {/* Overlay */}
       <div className="absolute inset-0 bg-black/70" onClick={onClose}></div>
-      
-      {/* Slide-up Container */}
       <div className={`absolute bottom-0 left-0 right-0 max-h-[90vh] bg-[var(--bg-primary)] rounded-t-3xl border-t border-[var(--border-color)] shadow-2xl flex flex-col transform transition-transform duration-300 ease-out ${open ? 'translate-y-0' : 'translate-y-full'}`}>
-        
-        {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-[var(--border-color)] sticky top-0 bg-[var(--bg-primary)] z-10 rounded-t-3xl">
           <div className="flex flex-col items-center absolute top-2 left-1/2 -translate-x-1/2">
             <div className="w-10 h-1 bg-gray-600 rounded-full"></div>
@@ -414,16 +403,13 @@ const NotificationsSlideUpPanel = ({ open, onClose }) => {
           <button onClick={onClose} className="icon-btn mt-3"><X size={20} /></button>
         </div>
 
-        {/* Feed */}
         <div className="overflow-y-auto p-4 space-y-3 flex-1">
           {loading ? (
             <div className="flex justify-center items-center h-40">
               <div className="spinner"></div>
             </div>
           ) : notifications.length === 0 ? (
-            <div className="text-[var(--text-muted)] text-center mt-20 text-sm">
-              No notifications
-            </div>
+            <div className="text-[var(--text-muted)] text-center mt-20 text-sm">No notifications</div>
           ) : (
             notifications.map((n) => {
               const isRead = n.read || n.is_read;
@@ -475,7 +461,6 @@ const NotificationsSlideUpPanel = ({ open, onClose }) => {
           )}
         </div>
 
-        {/* LOGIN MODAL */}
         {selectedLogin && (
           <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[3000] p-4" onClick={() => setSelectedLogin(null)}>
             <div className="bg-[var(--bg-secondary)] p-6 w-full max-w-sm rounded-xl relative border border-[var(--border-color)]" onClick={e => e.stopPropagation()}>
@@ -488,14 +473,11 @@ const NotificationsSlideUpPanel = ({ open, onClose }) => {
                 <div><b>Browser:</b> {selectedLogin.browser || selectedLogin.user_agent || 'N/A'}</div>
                 <div><b>Location:</b> {selectedLogin.location || "Unknown"}</div>
               </div>
-              <button onClick={() => setSelectedLogin(null)} className="bg-red-600 hover:bg-red-700 text-white w-full mt-4 py-2 rounded-lg transition-colors">
-                Close
-              </button>
+              <button onClick={() => setSelectedLogin(null)} className="bg-red-600 hover:bg-red-700 text-white w-full mt-4 py-2 rounded-lg transition-colors">Close</button>
             </div>
           </div>
         )}
 
-        {/* WARNING MODAL */}
         {selectedWarning && (
           <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[3000] p-4" onClick={() => setSelectedWarning(null)}>
             <div className="bg-[var(--bg-secondary)] p-6 w-full max-w-sm rounded-xl relative border border-[var(--border-color)]" onClick={e => e.stopPropagation()}>
@@ -507,14 +489,11 @@ const NotificationsSlideUpPanel = ({ open, onClose }) => {
                 <div><b>Category:</b> {selectedWarning.actionType || selectedWarning.category || 'N/A'}</div>
                 <div><b>Moderator:</b> {selectedWarning.issuedBy || "System"}</div>
               </div>
-              <button onClick={() => setSelectedWarning(null)} className="bg-yellow-600 hover:bg-yellow-700 text-white w-full mt-4 py-2 rounded-lg transition-colors">
-                Acknowledge
-              </button>
+              <button onClick={() => setSelectedWarning(null)} className="bg-yellow-600 hover:bg-yellow-700 text-white w-full mt-4 py-2 rounded-lg transition-colors">Acknowledge</button>
             </div>
           </div>
         )}
 
-        {/* UPDATE MODAL */}
         {selectedUpdate && (
           <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[3000] p-4" onClick={() => setSelectedUpdate(null)}>
             <div className="bg-[var(--bg-secondary)] p-6 w-full max-w-sm rounded-xl relative border border-[var(--border-color)]" onClick={e => e.stopPropagation()}>
@@ -523,9 +502,7 @@ const NotificationsSlideUpPanel = ({ open, onClose }) => {
               <pre className="text-sm whitespace-pre-wrap text-[var(--text-muted)] bg-[var(--bg-primary)] p-3 rounded-lg max-h-60 overflow-y-auto">
                 {selectedUpdate.changelog || selectedUpdate.summary || 'No changelog available'}
               </pre>
-              <button onClick={() => setSelectedUpdate(null)} className="bg-gray-700 hover:bg-gray-600 text-white w-full mt-4 py-2 rounded-lg transition-colors">
-                Close
-              </button>
+              <button onClick={() => setSelectedUpdate(null)} className="bg-gray-700 hover:bg-gray-600 text-white w-full mt-4 py-2 rounded-lg transition-colors">Close</button>
             </div>
           </div>
         )}
@@ -539,7 +516,6 @@ const MintZaHome = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // --- STATE ---
   const [videos, setVideos] = useState([]);
   const [users, setUsers] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
@@ -567,7 +543,6 @@ const MintZaHome = () => {
   const isLoadingRef = useRef(false);
   const pageRef = useRef(1);
 
-  // --- AUTH ---
   useEffect(() => {
     isMounted.current = true;
     const initAuth = async () => {
@@ -582,7 +557,6 @@ const MintZaHome = () => {
     return () => { isMounted.current = false; };
   }, []);
 
-  // --- NOTIFICATIONS LOGIC ---
   useEffect(() => {
     const fetchNotifs = async () => {
       const data = await apiService.getNotifications();
@@ -612,7 +586,6 @@ const MintZaHome = () => {
     };
   }, [showNotifMenu]);
 
-  // --- DEBOUNCE ---
   useEffect(() => {
     const handler = setTimeout(() => {
       if (isMounted.current) setDebouncedSearchTerm(searchTerm);
@@ -620,7 +593,6 @@ const MintZaHome = () => {
     return () => clearTimeout(handler);
   }, [searchTerm]);
 
-  // --- CORE DATA LOADING ---
   const loadVideos = useCallback(async (reset = false) => {
     if (isLoadingRef.current) return;
 
@@ -641,7 +613,6 @@ const MintZaHome = () => {
 
     try {
       const isSearch = !!debouncedSearchTerm;
-
       if (isSearch) {
         const [videosRes, usersRes] = await Promise.all([
           apiService.getVideos(1, 'Recommended', debouncedSearchTerm, abortControllerRef.current.signal),
@@ -659,7 +630,6 @@ const MintZaHome = () => {
           if (data?.data?.length > 0) {
             setVideos(prev => reset ? data.data : [...prev, ...data.data]);
             pageRef.current = currentPage + 1;
-            // If backend returned fewer than requested, no more pages
             if (data.data.length < 10) {
               setHasMore(false);
             }
@@ -695,7 +665,6 @@ const MintZaHome = () => {
     return () => { if (observer.current) observer.current.disconnect(); };
   }, []);
 
-  // --- HANDLERS ---
   const handleNavigate = useCallback((path, filter = null) => {
     if (filter) {
       setActiveFilter(filter);
@@ -747,7 +716,6 @@ const MintZaHome = () => {
     navigate(`/viewprofile/${userId}`); 
   }, [navigate]);
 
-  // --- CONFIG ---
   const mainNav = useMemo(() => [
     { name: 'Home', icon: Home, path: '/', filter: 'Recommended' },
     { name: 'Shorts', icon: Flame, path: '/shorts', filter: 'Shorts' },
@@ -929,7 +897,6 @@ const MintZaHome = () => {
         </nav>
       </main>
 
-      {/* Render Slide Up Notifications Panel */}
       <NotificationsSlideUpPanel 
         open={showNotifPanel} 
         onClose={() => setShowNotifPanel(false)} 
