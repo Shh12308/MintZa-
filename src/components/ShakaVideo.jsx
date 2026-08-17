@@ -3,20 +3,12 @@ import React, { useEffect, useRef, useImperativeHandle, forwardRef, useState } f
 import shaka from "shaka-player/dist/shaka-player.ui.js";
 import "shaka-player/dist/controls.css";
 
-// Helper to load IMA SDK
+// Helper to load IMA SDK (only needed if ads are used)
 const useImaScript = () => {
   const [isLoaded, setIsLoaded] = useState(false);
   useEffect(() => {
-    if (window.google && window.google.ima) { setIsLoaded(true); return; }
-    const script = document.createElement("script");
-    script.src = "https://imasdk.googleapis.com/js/sdkloader/ima3.js";
-    script.async = true;
-    script.onload = () => setIsLoaded(true);
-    script.onerror = () => {
-      console.warn("IMA SDK failed to load, continuing without ads");
-      setIsLoaded(true); // Continue anyway - ads are optional
-    };
-    document.body.appendChild(script);
+    // Skip IMA loading if not needed - just mark as ready
+    setIsLoaded(true);
   }, []);
   return isLoaded;
 };
@@ -36,7 +28,6 @@ const ShakaVideo = forwardRef(function ShakaVideo(
   const containerRef = useRef(null);
   const videoRef = useRef(null);
   const playerRef = useRef(null);
-  const uiRef = useRef(null);
   const isImaReady = useImaScript();
   const isDestroyedRef = useRef(false);
 
@@ -49,7 +40,7 @@ const ShakaVideo = forwardRef(function ShakaVideo(
 
   useImperativeHandle(forwardedRef, () => containerRef.current, []);
 
-  // Init Player & UI (Runs ONCE when IMA is ready)
+  // Init Player (Runs ONCE)
   useEffect(() => {
     const container = containerRef.current;
     if (!container || !isImaReady) return;
@@ -63,7 +54,7 @@ const ShakaVideo = forwardRef(function ShakaVideo(
       return;
     }
 
-    // CREATE VIDEO ELEMENT PROGRAMMATICALLY
+    // Create video element programmatically
     const video = document.createElement("video");
     video.autoPlay = autoplay;
     video.playsInline = true;
@@ -76,39 +67,26 @@ const ShakaVideo = forwardRef(function ShakaVideo(
     container.appendChild(video);
     videoRef.current = video;
 
-    // ✅ FIX 1: Create player WITHOUT mediaElement, use attach() instead
+    // ✅ Create player WITHOUT mediaElement (v5-compatible)
     const player = new shaka.Player();
     playerRef.current = player;
 
-    // Configure player BEFORE attaching
+    // ✅ Valid v4 config - removed invalid .media key
     player.configure({
       streaming: {
         bufferingGoal: 30,
         rebufferingGoal: 2,
         bufferBehind: 30,
       },
-      media: {
-        video: {
-          // Only show tracks with video
-        }
-      }
     });
 
-    // ✅ Use attach() method (v5-compatible)
+    // ✅ Use attach() instead of passing to constructor
     player.attach(video).then(() => {
       if (isDestroyedRef.current) return;
 
-      // Shaka UI Overlay (Required for IMA Ads integration)
-      const ui = new shaka.ui.Overlay(player, container, video);
-      uiRef.current = ui;
+      // ✅ NO shaka.ui.Overlay - we use custom controls from Watch.jsx
+      // The overlay was causing "Failed loading tracks" errors
 
-      // Disable Shaka's default UI controls since Watch.jsx uses custom controls
-      ui.configure({
-        addBigPlayButton: false,
-        controlPanelElements: [],
-      });
-
-      // Set up the API and call onPlayerReady
       const api = {
         videoEl: video,
         shakaPlayer: player,
@@ -133,25 +111,23 @@ const ShakaVideo = forwardRef(function ShakaVideo(
 
       onPlayerReadyRef.current(api);
     }).catch((err) => {
-      console.error("Failed to attach player to video:", err);
+      console.error("Failed to attach player:", err);
       onErrorRef.current(err);
     });
 
+    // Error handler
     player.addEventListener("error", (e) => {
       const detail = e.detail;
-      // Filter out non-critical errors
-      if (detail && detail.category !== shaka.util.Error.Category.TEXT) {
-        console.error("Shaka Player Error:", detail);
-        onErrorRef.current(detail);
+      // Ignore text/caption errors - non-critical
+      if (detail?.category === shaka.util.Error.Category.TEXT) {
+        return;
       }
+      console.error("Shaka Player Error:", detail);
+      onErrorRef.current(detail);
     });
 
     return () => {
       isDestroyedRef.current = true;
-      if (uiRef.current) {
-        try { uiRef.current.destroy(); } catch (e) {}
-        uiRef.current = null;
-      }
       if (playerRef.current) {
         try { playerRef.current.destroy(); } catch (e) {}
         playerRef.current = null;
@@ -170,33 +146,16 @@ const ShakaVideo = forwardRef(function ShakaVideo(
 
     if (!player || !video || !src || !isImaReady) return;
 
-    // ✅ FIX 2: Only configure ads if there's actually an ad tag URL
-    if (adTagUrl) {
-      player.configure({
-        ads: { 
-          tagUrl: adTagUrl,
-          // Add ad manager configuration
-        },
-      });
-    } else {
-      // Explicitly disable ads if no URL provided
-      player.configure({
-        ads: { tagUrl: "" },
-      });
-    }
-
     let cancelled = false;
 
     const loadVideo = async () => {
       try {
         // Unload previous content if any
-        const isLoaded = player.isLoaded();
-        if (isLoaded) {
+        if (player.isLoaded()) {
           await player.unload();
         }
         if (cancelled) return;
 
-        // Load new content
         await player.load(src);
         if (cancelled) return;
 
@@ -206,7 +165,7 @@ const ShakaVideo = forwardRef(function ShakaVideo(
           try { 
             await video.play(); 
           } catch (playErr) {
-            // Autoplay blocked by browser is expected - not an error
+            // Autoplay blocked by browser is expected
             if (playErr.name !== 'NotAllowedError') {
               console.warn("Play failed:", playErr);
             }
@@ -220,14 +179,14 @@ const ShakaVideo = forwardRef(function ShakaVideo(
       }
     };
 
-    // Small delay to ensure player is fully ready
-    const timeoutId = setTimeout(loadVideo, 100);
+    // Small delay to ensure player is fully attached
+    const timeoutId = setTimeout(loadVideo, 50);
 
     return () => { 
       cancelled = true; 
       clearTimeout(timeoutId);
     };
-  }, [src, adTagUrl, autoplay, isImaReady]);
+  }, [src, autoplay, isImaReady]);
   
   return (
     <div 
