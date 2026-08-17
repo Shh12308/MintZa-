@@ -547,6 +547,15 @@ export default function Watch() {
     return () => window.removeEventListener('resize', fn);
   }, []);
 
+  // Add cleanup effect for the trackschanged listener
+useEffect(() => {
+  return () => {
+    if (shakaPlayerRef.current?._cleanupTracks) {
+      shakaPlayerRef.current._cleanupTracks();
+    }
+  };
+}, []);
+
   useEffect(() => {
     const sentinel = scrollSentinelRef.current;
     if (!sentinel) return;
