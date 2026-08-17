@@ -97,14 +97,17 @@ const ShakaVideo = forwardRef(function ShakaVideo(
     const player = new shaka.Player();
     playerRef.current = player;
 
-    // 3. Valid v4 config
+        // 3. Valid v4.3+ config (abr is at root level, NOT inside streaming)
     const hasAds = adTagUrl && window.google?.ima;
     const config = {
       streaming: {
         bufferingGoal: 30,
         rebufferingGoal: 2,
         bufferBehind: 30,
-        abr: { enabled: true, defaultBandwidthEstimate: 5_000_000 },
+      },
+      abr: {
+        enabled: true,
+        defaultBandwidthEstimate: 5_000_000,
       },
     };
 
@@ -118,9 +121,21 @@ const ShakaVideo = forwardRef(function ShakaVideo(
     player.attach(video).then(() => {
       if (isDestroyedRef.current) return;
 
-      // 5. Create UI Overlay — REQUIRED for VAST ad rendering
+           // 5. Create UI Overlay — REQUIRED for VAST ad rendering
+      // Temporarily intercept console.error to suppress the harmless "Failed loading tracks" 
+      // warning that fires because the Overlay checks tracks before any manifest is loaded.
+      const origError = console.error;
+      console.error = (...args) => {
+        const msg = args.map(a => typeof a === 'string' ? a : (a?.message || '')).join(' ');
+        if (msg.includes('Failed loading tracks')) return; // silently ignore
+        origError.apply(console, args);
+      };
+
       const ui = new shaka.ui.Overlay(player, container, video);
       uiRef.current = ui;
+
+      // Restore console.error immediately after overlay initializes
+      setTimeout(() => { console.error = origError; }, 0);
 
       // 6. Disable ALL default UI controls (we use custom ones)
       ui.configure({
