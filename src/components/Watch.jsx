@@ -58,8 +58,9 @@ const mapVideo = (v) => ({
   channelName: v.username || v.channelName || 'Unknown',
   channelAvatar: v.avatar || v.profile_url || v.channelAvatar || '',
   channelSubscribers: v.subscriber_count || v.channelSubscribers || 0,
-  src: v.video_url || v.src || '',
-  thumbnail: v.thumbnail_url || v.thumbnail || '',
+  // ✅ Fall back to file_url if video_url is null (video still processing)
+  src: v.video_url || v.src || v.file_url || v.url || v.video || '',
+  thumbnail: v.thumbnail_url || v.thumbnail || v.poster || '',
   timeAgo: formatTimeAgo(v.created_at) || v.timeAgo || '',
   createdAt: v.created_at || v.createdAt || '',
   subtitles: v.auto_captions || v.subtitles || [],
