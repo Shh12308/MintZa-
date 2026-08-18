@@ -53,18 +53,33 @@ const formatTimeAgo = (d) => {
   if (diff < 2592000) return `${Math.floor(diff / 86400)}d ago`;
   return `${Math.floor(diff / 2592000)}mo ago`;
 };
-const mapVideo = (v) => ({
-  ...v,
-  channelName: v.username || v.channelName || 'Unknown',
-  channelAvatar: v.avatar || v.profile_url || v.channelAvatar || '',
-  channelSubscribers: v.subscriber_count || v.channelSubscribers || 0,
-  // ✅ Fall back to file_url if video_url is null (video still processing)
-  src: v.video_url || v.src || v.file_url || v.url || v.video || '',
-  thumbnail: v.thumbnail_url || v.thumbnail || v.poster || '',
-  timeAgo: formatTimeAgo(v.created_at) || v.timeAgo || '',
-  createdAt: v.created_at || v.createdAt || '',
-  subtitles: v.auto_captions || v.subtitles || [],
-});
+const mapVideo = (v) => {
+  const proxyUrl = (url) => {
+    if (!url) return '';
+    // If it's a CDN URL, proxy it through our backend
+    if (url.startsWith('https://cdn.mintza.xyz/') || url.startsWith('https://mintza.xyz/')) {
+      return `${BACKEND}/api/video-proxy?url=${encodeURIComponent(url)}`;
+    }
+    // If it's a raw S3 key, proxy it
+    if (!url.startsWith('http')) {
+      const cfDomain = process.env.AWS_CLOUDFRONT_DOMAIN || 'https://cdn.mintza.xyz';
+      return `${BACKEND}/api/video-proxy?url=${encodeURIComponent(`${cfDomain}/${url}`)}`;
+    }
+    return url;
+  };
+
+  return {
+    ...v,
+    channelName: v.username || v.channelName || 'Unknown',
+    channelAvatar: proxyUrl(v.avatar || v.profile_url || v.channelAvatar || ''),
+    channelSubscribers: v.subscriber_count || v.channelSubscribers || 0,
+    src: proxyUrl(v.video_url || v.src || v.file_url || v.url || v.video || ''),
+    thumbnail: v.thumbnail_url || v.thumbnail || v.poster || '', // ✅ Thumbnails DON'T need proxy (they use <img>)
+    timeAgo: formatTimeAgo(v.created_at) || v.timeAgo || '',
+    createdAt: v.created_at || v.createdAt || '',
+    subtitles: v.auto_captions || v.subtitles || [],
+  };
+};
 const authHeaders = () => {
   const t = localStorage.getItem('mintza_token');
   return { 'Content-Type': 'application/json', ...(t ? { Authorization: `Bearer ${t}` } : {}) };
