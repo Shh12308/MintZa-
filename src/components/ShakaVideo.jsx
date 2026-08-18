@@ -269,10 +269,19 @@ const ShakaVideo = forwardRef(function ShakaVideo(
             if (e.name !== "NotAllowedError") console.warn("Play failed:", e);
           }
         }
-      } catch (err) {
+      }  catch (err) {
         if (cancelled) return;
         if (err.code === shaka.util.Error.Code.LOAD_INTERRUPTED) return;
-        console.error("Shaka load failed:", err);
+        // ✅ Log full HTTP error details
+        if (err.code === 3016 && err.data) {
+          console.error("HTTP ERROR:", {
+            status: err.data[0],
+            url: err.data[1],
+            response: err.data[2]?.substring(0, 500)
+          });
+        } else {
+          console.error("Shaka load failed:", err);
+        }
         onErrorRef.current(err);
       }
     };
