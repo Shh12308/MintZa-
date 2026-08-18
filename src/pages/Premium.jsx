@@ -26,7 +26,7 @@ const Premium = () => {
   const navigate = useNavigate();
 
   const BACKEND_URL = 'https://quick-production-b60d.up.railway.app';
-  const authToken = localStorage.getItem("authToken");
+  const authToken = localStorage.getItem("mintza_token");
 
   useEffect(() => {
   window.scrollTo(0, 0);
