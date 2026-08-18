@@ -35,7 +35,7 @@ const Premium = () => {
   useEffect(() => {
     const checkAuthStatus = async () => {
       try {
-        const token = localStorage.getItem('authToken');
+        const token = localStorage.getItem('mintza_token');
         if (token) {
           const response = await fetch(`${BACKEND_URL}/api/auth/me`, {
             headers: {
