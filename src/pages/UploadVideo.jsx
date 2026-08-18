@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import {
   Upload, ArrowLeft, Image as ImageIcon, Loader2, CheckCircle, AlertCircle,
-Database, HardDrive, Camera, ImagePlus, X, Crop,
+  Database, HardDrive, Camera, ImagePlus, X, Crop,
   GripVertical
 } from "lucide-react";
 import { BACKEND } from "../utils/api";
@@ -55,7 +55,7 @@ export default function VideoUploadPage() {
   const [category, setCategory] = useState("general");
 
   // === THUMBNAIL STATES ===
-  const [thumbnailSource, setThumbnailSource] = useState(null); // null | 'frame' | 'upload'
+  const [thumbnailSource, setThumbnailSource] = useState(null);
   const [thumbnailPreviewUrl, setThumbnailPreviewUrl] = useState(null);
   const [captureMode, setCaptureMode] = useState(false);
   const [frameTime, setFrameTime] = useState(0);
@@ -97,7 +97,6 @@ export default function VideoUploadPage() {
       setFile(f);
       setPreviewUrl(URL.createObjectURL(f));
       setError(null);
-      // Reset thumbnail when video changes
       if (thumbnailPreviewUrl) URL.revokeObjectURL(thumbnailPreviewUrl);
       setThumbnailSource(null);
       setThumbnailPreviewUrl(null);
@@ -149,7 +148,6 @@ export default function VideoUploadPage() {
     const video = frameVideoRef.current;
     if (!video) return;
 
-    // Seek to exact time and wait
     video.currentTime = frameTime;
 
     await new Promise((resolve) => {
@@ -158,33 +156,35 @@ export default function VideoUploadPage() {
         resolve();
       };
       video.addEventListener("seeked", onSeeked);
-      // Fallback in case seeked doesn't fire (e.g. already at that time)
       setTimeout(resolve, 200);
     });
 
-    // Draw to canvas and export
-    const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth || 1280;
-    canvas.height = video.videoHeight || 720;
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth || 1280;
+      canvas.height = video.videoHeight || 720;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-    canvas.toBlob(
-      (blob) => {
-        if (blob) {
-          if (thumbnailPreviewUrl) URL.revokeObjectURL(thumbnailPreviewUrl);
-          setThumbnailPreviewUrl(URL.createObjectURL(blob));
-          setThumbnailSource("frame");
-          setCaptureMode(false);
-          setCropOffsetY(0);
-          setThumbImgDims(null);
-        } else {
-          setError("Failed to capture frame. Try again.");
-        }
-      },
-      "image/jpeg",
-      0.92
-    );
+      canvas.toBlob(
+        (blob) => {
+          if (blob) {
+            if (thumbnailPreviewUrl) URL.revokeObjectURL(thumbnailPreviewUrl);
+            setThumbnailPreviewUrl(URL.createObjectURL(blob));
+            setThumbnailSource("frame");
+            setCaptureMode(false);
+            setCropOffsetY(0);
+            setThumbImgDims(null);
+          } else {
+            setError("Failed to capture frame. Try again.");
+          }
+        },
+        "image/jpeg",
+        0.92
+      );
+    } catch (err) {
+      setError("Could not capture frame: " + err.message);
+    }
   };
 
   // ==========================================
@@ -275,7 +275,6 @@ export default function VideoUploadPage() {
     setIsDragging(false);
   }, []);
 
-  // Global drag listeners
   useEffect(() => {
     if (isDragging) {
       window.addEventListener("mousemove", handleDragMove);
@@ -297,49 +296,51 @@ export default function VideoUploadPage() {
   const getCroppedThumbnailBlob = async () => {
     return new Promise((resolve, reject) => {
       const img = new Image();
+      img.crossOrigin = "anonymous";
       img.onload = () => {
-        const OUTPUT_W = 1280;
-        const OUTPUT_H = 720;
-        const canvas = document.createElement("canvas");
-        canvas.width = OUTPUT_W;
-        canvas.height = OUTPUT_H;
-        const ctx = canvas.getContext("2d");
+        try {
+          const OUTPUT_W = 1280;
+          const OUTPUT_H = 720;
+          const canvas = document.createElement("canvas");
+          canvas.width = OUTPUT_W;
+          canvas.height = OUTPUT_H;
+          const ctx = canvas.getContext("2d");
 
-        const nw = img.naturalWidth;
-        const nh = img.naturalHeight;
-        const displayScale = OUTPUT_W / nw;
-        const srcDisplayH = nh * displayScale;
+          const nw = img.naturalWidth;
+          const nh = img.naturalHeight;
+          const displayScale = OUTPUT_W / nw;
+          const srcDisplayH = nh * displayScale;
 
-        if (srcDisplayH <= OUTPUT_H) {
-          // Image is wider/shorter than 16:9 — center vertically
-          ctx.fillStyle = "#000";
-          ctx.fillRect(0, 0, OUTPUT_W, OUTPUT_H);
-          const drawY = (OUTPUT_H - srcDisplayH) / 2;
-          ctx.drawImage(img, 0, 0, nw, nh, 0, drawY, OUTPUT_W, srcDisplayH);
-        } else {
-          // Image is taller than 16:9 — crop based on drag offset
-          const { displayHeight, containerHeight } = thumbImgDims || {};
-          if (displayHeight && containerHeight) {
-            const offsetRatio = -cropOffsetY / displayHeight;
-            const srcY = Math.max(0, offsetRatio * nh);
-            const srcH = (OUTPUT_H / srcDisplayH) * nh;
-            ctx.drawImage(img, 0, srcY, nw, Math.min(srcH, nh - srcY), 0, 0, OUTPUT_W, OUTPUT_H);
+          if (srcDisplayH <= OUTPUT_H) {
+            ctx.fillStyle = "#000";
+            ctx.fillRect(0, 0, OUTPUT_W, OUTPUT_H);
+            const drawY = (OUTPUT_H - srcDisplayH) / 2;
+            ctx.drawImage(img, 0, 0, nw, nh, 0, drawY, OUTPUT_W, srcDisplayH);
           } else {
-            // Fallback: center crop
-            const srcH = (OUTPUT_H / srcDisplayH) * nh;
-            const srcY = (nh - srcH) / 2;
-            ctx.drawImage(img, 0, srcY, nw, srcH, 0, 0, OUTPUT_W, OUTPUT_H);
+            const { displayHeight, containerHeight } = thumbImgDims || {};
+            if (displayHeight && containerHeight) {
+              const offsetRatio = -cropOffsetY / displayHeight;
+              const srcY = Math.max(0, offsetRatio * nh);
+              const srcH = (OUTPUT_H / srcDisplayH) * nh;
+              ctx.drawImage(img, 0, srcY, nw, Math.min(srcH, nh - srcY), 0, 0, OUTPUT_W, OUTPUT_H);
+            } else {
+              const srcH = (OUTPUT_H / srcDisplayH) * nh;
+              const srcY = (nh - srcH) / 2;
+              ctx.drawImage(img, 0, srcY, nw, srcH, 0, 0, OUTPUT_W, OUTPUT_H);
+            }
           }
-        }
 
-        canvas.toBlob(
-          (blob) => {
-            if (blob) resolve(blob);
-            else reject(new Error("Canvas toBlob failed"));
-          },
-          "image/jpeg",
-          0.92
-        );
+          canvas.toBlob(
+            (blob) => {
+              if (blob) resolve(blob);
+              else reject(new Error("Canvas toBlob failed"));
+            },
+            "image/jpeg",
+            0.92
+          );
+        } catch (err) {
+          reject(new Error("Failed to process thumbnail: " + err.message));
+        }
       };
       img.onerror = () => reject(new Error("Failed to load image for cropping"));
       img.src = thumbnailPreviewUrl;
@@ -404,7 +405,6 @@ export default function VideoUploadPage() {
       let croppedThumbBlob = null;
 
       if (thumbnailSource && thumbnailPreviewUrl) {
-        // Crop the thumbnail
         croppedThumbBlob = await getCroppedThumbnailBlob();
 
         const { data: thumbData } = await axios.get(
@@ -422,11 +422,10 @@ export default function VideoUploadPage() {
       }
 
       // ── Phase 2: Upload video to S3 ──
-            // ── Phase 2: Upload video to S3 ──
       setUploadPhase("s3");
 
-      console.log(" presigned URL object:", videoPresigned);
-      console.log(" Uploading to URL:", videoPresigned.uploadUrl);
+      console.log("Presigned URL object:", videoPresigned);
+      console.log("Uploading to URL:", videoPresigned.uploadUrl);
 
       await new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
@@ -456,15 +455,21 @@ export default function VideoUploadPage() {
           if (xhr.status >= 200 && xhr.status < 300) {
             resolve();
           } else {
-            // This will print the actual error from S3, CloudFront, or Vercel
             console.error("Upload failed response body:", xhr.responseText);
-            reject(new Error(`Upload failed (HTTP ${xhr.status}). Response: ${xhr.responseText.substring(0, 100)}`));
+            reject(new Error(`Upload failed (HTTP ${xhr.status}): ${xhr.responseText.substring(0, 200)}`));
           }
         });
-        xhr.addEventListener("error", () => reject(new Error("Network error during upload.")));
+
+        xhr.addEventListener("error", () => {
+          reject(new Error(
+            "Network error during upload. This is almost always a CORS issue — " +
+            "check your S3 bucket CORS configuration. The bucket must allow PUT " +
+            "from your origin (https://mint-za.vercel.app) and include 'Content-Type' in AllowedHeaders."
+          ));
+        });
+
         xhr.addEventListener("abort", () => reject(new Error("Cancelled")));
 
-        // MUST be uploadUrl (Direct S3), not fileUrl (CloudFront)
         xhr.open("PUT", videoPresigned.uploadUrl);
         xhr.setRequestHeader("Content-Type", file.type);
         xhr.send(file);
@@ -482,7 +487,7 @@ export default function VideoUploadPage() {
             if (xhr.status >= 200 && xhr.status < 300) resolve();
             else reject(new Error(`Thumbnail upload failed (HTTP ${xhr.status})`));
           });
-          xhr.addEventListener("error", () => reject(new Error("Thumbnail network error")));
+          xhr.addEventListener("error", () => reject(new Error("Thumbnail network error — check CORS settings")));
           xhr.send(croppedThumbBlob);
         });
       }
@@ -495,7 +500,6 @@ export default function VideoUploadPage() {
       const payload = {
         title: title.trim(),
         description: description.trim(),
-        
         s3Key: videoPresigned.key,
         fileUrl: videoPresigned.fileUrl,
         isShort: false,
@@ -538,7 +542,9 @@ export default function VideoUploadPage() {
         <h2 className="text-2xl font-bold mb-2">Video Uploaded!</h2>
         <p className="text-zinc-400 mb-8 text-center max-w-md">
           Your video has been uploaded to cloud storage and is now being processed.
-          {thumbnailSource ? " Your custom thumbnail will appear once processing completes." : " A default thumbnail will be generated."}
+          {thumbnailSource
+            ? " Your custom thumbnail will appear once processing completes."
+            : " A default thumbnail will be generated."}
         </p>
         <button
           onClick={() => navigate("/")}
@@ -561,7 +567,7 @@ export default function VideoUploadPage() {
     },
     s3: {
       label: "Uploading video to cloud storage",
-      sub: ` ${formatBytes(uploadedBytes)} / ${formatBytes(file?.size || 0)}  •  ${formatSpeed(uploadSpeed)}`,
+      sub: `${formatBytes(uploadedBytes)} / ${formatBytes(file?.size || 0)}  •  ${formatSpeed(uploadSpeed)}`,
       Icon: Upload,
       progress: uploadProgress,
     },
@@ -622,7 +628,6 @@ export default function VideoUploadPage() {
                 )}
               </>
             ) : captureMode ? (
-              /* Frame Capture Mode */
               <div className="w-full h-full flex flex-col bg-black">
                 <video
                   ref={frameVideoRef}
@@ -633,7 +638,6 @@ export default function VideoUploadPage() {
                   playsInline
                   preload="auto"
                 />
-                {/* Seek bar */}
                 <div className="px-3 py-2 bg-zinc-900 border-t border-zinc-800 space-y-1.5">
                   <input
                     type="range"
@@ -655,7 +659,6 @@ export default function VideoUploadPage() {
                 </div>
               </div>
             ) : (
-              /* Upload dropzone */
               <label className="cursor-pointer flex flex-col items-center justify-center w-full h-full text-zinc-500 hover:text-zinc-300 transition-colors">
                 <Upload className="w-12 h-12 mb-2" />
                 <span className="text-sm">Select Video File</span>
@@ -699,7 +702,6 @@ export default function VideoUploadPage() {
                 )}
               </div>
 
-              {/* --- Option Buttons (no thumbnail selected) --- */}
               {!thumbnailSource && !captureMode && (
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-3">
@@ -731,7 +733,6 @@ export default function VideoUploadPage() {
                 </div>
               )}
 
-              {/* --- Frame Capture Controls --- */}
               {captureMode && (
                 <div className="space-y-3">
                   <div className="flex items-center gap-2 text-xs text-zinc-400">
@@ -758,10 +759,8 @@ export default function VideoUploadPage() {
                 </div>
               )}
 
-              {/* --- Crop Editor (thumbnail selected) --- */}
               {thumbnailSource && !captureMode && thumbnailPreviewUrl && (
                 <div className="space-y-3">
-                  {/* 16:9 crop preview */}
                   <div
                     ref={cropContainerRef}
                     className="relative w-full rounded-lg overflow-hidden bg-black border border-zinc-700 select-none"
@@ -780,7 +779,6 @@ export default function VideoUploadPage() {
                       onLoad={handleThumbImageLoad}
                       draggable={false}
                     />
-                    {/* Drag hint overlay */}
                     {thumbImgDims && thumbImgDims.displayHeight > thumbImgDims.containerHeight && (
                       <div className="absolute inset-x-0 top-0 bottom-0 flex items-center justify-center pointer-events-none">
                         <div
@@ -794,13 +792,11 @@ export default function VideoUploadPage() {
                         </div>
                       </div>
                     )}
-                    {/* 16:9 badge */}
                     <div className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded text-[10px] font-medium bg-black/60 text-zinc-300">
                       16:9
                     </div>
                   </div>
 
-                  {/* Actions */}
                   <div className="flex gap-2">
                     <button
                       onClick={removeThumbnail}
@@ -812,7 +808,6 @@ export default function VideoUploadPage() {
                     <button
                       onClick={() => {
                         removeThumbnail();
-                        // Small delay so state clears before showing options
                         setTimeout(() => startFrameCapture(), 50);
                       }}
                       className="flex-1 py-2 text-xs rounded-lg border border-zinc-700 text-zinc-300 hover:bg-zinc-800 transition-colors"
@@ -834,7 +829,6 @@ export default function VideoUploadPage() {
                 </div>
               )}
 
-              {/* Hidden file input for thumbnail */}
               <input
                 ref={thumbInputRef}
                 type="file"
@@ -846,7 +840,6 @@ export default function VideoUploadPage() {
             </div>
           )}
 
-          {/* Info text */}
           <div className="text-xs text-zinc-500 p-3 bg-zinc-900/50 rounded-lg border border-zinc-800 flex gap-2">
             <ImageIcon className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
@@ -859,7 +852,6 @@ export default function VideoUploadPage() {
 
         {/* ========== RIGHT COLUMN: FORM ========== */}
         <div className="space-y-5">
-          {/* Upload progress */}
           {uploading && currentPhase && (
             <div className="bg-zinc-900 border border-blue-500/30 rounded-xl p-5 space-y-4">
               <div className="flex items-center gap-3">
@@ -904,7 +896,6 @@ export default function VideoUploadPage() {
             </div>
           )}
 
-          {/* Error */}
           {error && (
             <div className="bg-red-900/30 border border-red-800 text-red-400 text-sm p-3 rounded-lg flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -912,7 +903,6 @@ export default function VideoUploadPage() {
             </div>
           )}
 
-          {/* Title */}
           <div>
             <label className="block text-sm font-medium text-zinc-400 mb-1">
               Title <span className="text-red-400">*</span>
@@ -930,7 +920,6 @@ export default function VideoUploadPage() {
             </p>
           </div>
 
-          {/* Description */}
           <div>
             <label className="block text-sm font-medium text-zinc-400 mb-1">
               Description
@@ -946,7 +935,6 @@ export default function VideoUploadPage() {
             />
           </div>
 
-          {/* Category */}
           <div>
             <label className="block text-sm font-medium text-zinc-400 mb-1">
               Category
@@ -972,7 +960,6 @@ export default function VideoUploadPage() {
             </select>
           </div>
 
-          {/* Tags */}
           <div>
             <label className="block text-sm font-medium text-zinc-400 mb-1">
               Tags
@@ -1008,7 +995,6 @@ export default function VideoUploadPage() {
             <p className="text-xs text-zinc-600 mt-1">{tags.length}/15 tags</p>
           </div>
 
-          {/* Thumbnail summary in form */}
           {thumbnailSource && !uploading && (
             <div className="bg-blue-500/5 border border-blue-500/20 rounded-lg p-3 flex items-center gap-3">
               <div className="w-16 h-9 rounded overflow-hidden bg-zinc-800 shrink-0">
@@ -1032,7 +1018,6 @@ export default function VideoUploadPage() {
             </div>
           )}
 
-          {/* Upload button */}
           <button
             onClick={handleUpload}
             disabled={!canUpload}
