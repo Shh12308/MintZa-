@@ -242,7 +242,7 @@ const ShakaVideo = forwardRef(function ShakaVideo(
   }, [isImaReady, autoplay]);
 
   // ─── LOAD SOURCE ───
-  useEffect(() => {
+    useEffect(() => {
     const player = playerRef.current;
     const video = videoRef.current;
     if (!player || !video || !src || !isImaReady) return;
@@ -251,9 +251,13 @@ const ShakaVideo = forwardRef(function ShakaVideo(
 
     const loadVideo = async () => {
       try {
-        if (player.isLoaded()) await player.unload();
+        // ✅ Safe check - player might not be fully ready yet
+        if (typeof player.isLoaded === 'function' && player.isLoaded()) {
+          await player.unload();
+        }
         if (cancelled) return;
 
+        console.log("Shaka loading URL:", src);
         await player.load(src);
         if (cancelled) return;
 
@@ -276,6 +280,7 @@ const ShakaVideo = forwardRef(function ShakaVideo(
     const tid = setTimeout(loadVideo, 50);
     return () => { cancelled = true; clearTimeout(tid); };
   }, [src, autoplay, isImaReady]);
+
 
   return (
     <div
