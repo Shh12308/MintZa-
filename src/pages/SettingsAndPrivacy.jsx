@@ -15,7 +15,7 @@ import {
 import { BACKEND } from '../utils/api';
 
 const api = (() => {
-  const getToken = () => localStorage.getItem('mintza_token') || '';
+  const getToken = () => localStorage.getItem('mintza_token');
   const getBase = () => {
     if (!BACKEND) return null;
     try { return BACKEND.replace(/\/+$/, ''); } catch { return null; }
