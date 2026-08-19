@@ -1,8 +1,9 @@
 import { createFFmpeg, fetchFile } from "@ffmpeg/ffmpeg";
 
-export const ffmpeg = createFFmpeg({
-  log: true,
-  corePath: "https://unpkg.com/@ffmpeg/core@0.12.6/dist/ffmpeg-core.js",
+const ffmpeg = createFFmpeg({
+  // Single-threaded core — NO COOP/COEP headers needed
+  corePath: "https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js",
+  log: false,
 });
 
-export { fetchFile };
+export { ffmpeg, fetchFile };
