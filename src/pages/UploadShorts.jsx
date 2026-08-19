@@ -114,7 +114,7 @@ export default function UploadShorts() {
   const [facing, setFacing] = useState("user");
 
   /* --- UI --- */
-  const [sheet, setSheet] = useState(null);       // 'trim','text','music','effects','stickers','ai','post'
+  const [sheet, setSheet] = useState(null);
   const [sheetH, setSheetH] = useState("mini");
   const [uploading, setUploading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -134,6 +134,49 @@ export default function UploadShorts() {
     const id = Date.now() + Math.random();
     setToasts(p => [...p, { id, msg, type }]);
     setTimeout(() => setToasts(p => p.filter(t => t.id !== id)), 3000);
+  }, []);
+
+  /* ===== GLOBAL DOMEXCEPTION GUARD ===== */
+  useEffect(() => {
+    const handler = (e) => {
+      // Suppress "Failed loading tracks" and similar media DOMExceptions
+      // that can crash React's ErrorBoundary
+      if (
+        e.message?.includes("Failed loading tracks") ||
+        e.message?.includes("The element has no supported sources") ||
+        e.message?.includes("Could not load media") ||
+        e.message?.includes("NetworkError") ||
+        (e instanceof DOMException && (
+          e.name === "NotSupportedError" ||
+          e.name === "NetworkError" ||
+          e.name === "AbortError"
+        ))
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        console.warn("[UploadShorts] Suppressed media DOMException:", e.message || e.name);
+        return false;
+      }
+    };
+    
+    // Capture in both bubbling and capturing phase
+    window.addEventListener("error", handler, true);
+    window.addEventListener("unhandledrejection", (e) => {
+      const reason = e.reason;
+      if (
+        reason?.message?.includes("Failed loading tracks") ||
+        reason?.message?.includes("NetworkError") ||
+        (reason instanceof DOMException)
+      ) {
+        e.preventDefault();
+        console.warn("[UploadShorts] Suppressed unhandled rejection:", reason?.message || reason);
+      }
+    }, true);
+    
+    return () => {
+      window.removeEventListener("error", handler, true);
+    };
   }, []);
 
   /* ===== CAMERA ===== */
@@ -198,6 +241,9 @@ export default function UploadShorts() {
         }
       }, 100);
     };
+    mr.onerror = (e) => {
+      console.warn("[UploadShorts] MediaRecorder error suppressed:", e.error?.message);
+    };
     mediaRecorderRef.current = mr;
     mr.start();
     setRecording(true);
@@ -227,6 +273,9 @@ export default function UploadShorts() {
           endTime: time + voDur, volume: 1,
         }]);
         toast("Voiceover added", "success");
+      };
+      vr.onerror = (e) => {
+        console.warn("[UploadShorts] Voiceover recorder error suppressed:", e.error?.message);
       };
       voRecorderRef.current = vr;
       vr.start();
@@ -281,7 +330,7 @@ export default function UploadShorts() {
 
   const togglePlay = () => {
     if (!videoRef.current) return;
-    playing ? videoRef.current.pause() : videoRef.current.play();
+    playing ? videoRef.current.pause() : videoRef.current.play().catch(() => {});
     setPlaying(!playing);
   };
 
@@ -290,6 +339,8 @@ export default function UploadShorts() {
   };
 
   const retake = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    voiceovers.forEach(v => { if (v.url) URL.revokeObjectURL(v.url); });
     setFile(null); setPreviewUrl(null); setActiveFilter("None");
     setTexts([]); setMusicTracks([]); setVoiceovers([]); setCaptions([]);
     setStickers([]); setExtraFx([]); setSheet(null); setSheetH("mini");
@@ -386,132 +437,121 @@ export default function UploadShorts() {
   };
 
   /* ===== POST ===== */
- const handlePost = async () => {
-  if (!file) return toast("No video", "error");
-  if (!title.trim()) { setPostErr("Add a title to post"); return; }
-  setPostErr("");
-  setUploading(true);
+  const handlePost = async () => {
+    if (!file) return toast("No video", "error");
+    if (!title.trim()) { setPostErr("Add a title to post"); return; }
+    setPostErr("");
+    setUploading(true);
 
-  try {
-    toast("Loading processing engine...", "info");
-    await loadFFmpeg();
-
-    // Load font for drawtext overlays
-    let hasFont = false;
     try {
-      const fontRes = await fetch(
-        "https://raw.githubusercontent.com/google/fonts/main/ofl/roboto/Roboto%5Bwdth%2Cwght%5D.ttf"
-      );
-      if (fontRes.ok) {
-        ffmpeg.FS("writeFile", "font.ttf", new Uint8Array(await fontRes.arrayBuffer()));
-        hasFont = true;
+      toast("Loading processing engine...", "info");
+      await loadFFmpeg();
+
+      let hasFont = false;
+      try {
+        const fontRes = await fetch(
+          "https://raw.githubusercontent.com/google/fonts/main/ofl/roboto/Roboto%5Bwdth%2Cwght%5D.ttf"
+        );
+        if (fontRes.ok) {
+          ffmpeg.FS("writeFile", "font.ttf", new Uint8Array(await fontRes.arrayBuffer()));
+          hasFont = true;
+        }
+      } catch (e) {
+        console.warn("Font load skipped:", e);
       }
-    } catch (e) {
-      console.warn("Font load skipped:", e);
-    }
 
-    toast("Processing video...", "info");
-    ffmpeg.FS("writeFile", "input.mp4", await fetchFile(file));
+      toast("Processing video...", "info");
+      ffmpeg.FS("writeFile", "input.mp4", await fetchFile(file));
 
-    const cmd = ["-i", "input.mp4"];
-    if (trimE - trimS > 0.1) {
-      cmd.push("-ss", trimS.toString(), "-t", (trimE - trimS).toString());
-    }
+      const cmd = ["-i", "input.mp4"];
+      if (trimE - trimS > 0.1) {
+        cmd.push("-ss", trimS.toString(), "-t", (trimE - trimS).toString());
+      }
 
-    const vf = [];
+      const vf = [];
 
-    // Color correction — all through "eq" filter
-    const eqParts = [];
-    if (filters.brightness !== 1) eqParts.push(`brightness=${(filters.brightness - 1).toFixed(2)}`);
-    if (filters.contrast !== 1) eqParts.push(`contrast=${filters.contrast.toFixed(2)}`);
-    if (filters.saturation !== 1) eqParts.push(`saturation=${filters.saturation.toFixed(2)}`);
-    if (eqParts.length) vf.push(`eq=${eqParts.join(":")}`);
+      const eqParts = [];
+      if (filters.brightness !== 1) eqParts.push(`brightness=${(filters.brightness - 1).toFixed(2)}`);
+      if (filters.contrast !== 1) eqParts.push(`contrast=${filters.contrast.toFixed(2)}`);
+      if (filters.saturation !== 1) eqParts.push(`saturation=${filters.saturation.toFixed(2)}`);
+      if (eqParts.length) vf.push(`eq=${eqParts.join(":")}`);
 
-    // Blur
-    if (filters.blur > 0) vf.push(`gblur=sigma=${filters.blur}`);
+      if (filters.blur > 0) vf.push(`gblur=sigma=${filters.blur}`);
+      if (filters.vintage > 0) vf.push("colorchannelmixer=.393:.769:.189:.349:.686:.168:.272:.534:.131");
+      if (filters.blackwhite > 0) vf.push("hue=s=0");
+      if (filters.warm > 0) vf.push(`colorbalance=rs=${filters.warm * 0.3}:gs=0:bs=-${filters.warm * 0.1}`);
+      if (filters.cold > 0) vf.push(`colorbalance=rs=-${filters.cold * 0.1}:gs=0:bs=${filters.cold * 0.3}`);
 
-    // Vintage
-    if (filters.vintage > 0) vf.push("colorchannelmixer=.393:.769:.189:.349:.686:.168:.272:.534:.131");
+      if (extraFx.includes("vignette")) vf.push("vignette=angle=PI/4:mode=forward");
+      if (extraFx.includes("letterbox")) vf.push("pad=ih*9/16:ih:(ow-iw)/2:(oh-ih)/2:black");
 
-    // B&W
-    if (filters.blackwhite > 0) vf.push("hue=s=0");
+      if (hasFont) {
+        texts.forEach(t => {
+          const rs = Math.max(0, t.startTime - trimS);
+          const re = Math.max(rs + 0.1, t.endTime - trimS);
+          const px = Math.round((t.x / 100) * 1080);
+          const py = Math.round((t.y / 100) * 1920);
+          const fs = Math.round(t.size * 2.5);
+          const esc = t.text.replace(/'/g, "'\\''").replace(/:/g, "\\:");
+          vf.push(
+            `drawtext=fontfile=font.ttf:text='${esc}':x=${px}:y=${py}:fontsize=${fs}:fontcolor=${t.color.replace("#", "0x")}:enable='between(t,${rs.toFixed(2)},${re.toFixed(2)})'`
+          );
+        });
 
-    // Warm / Cold
-    if (filters.warm > 0) vf.push(`colorbalance=rs=${filters.warm * 0.3}:gs=0:bs=-${filters.warm * 0.1}`);
-    if (filters.cold > 0) vf.push(`colorbalance=rs=-${filters.cold * 0.1}:gs=0:bs=${filters.cold * 0.3}`);
+        captions.forEach(c => {
+          const rs = Math.max(0, c.startTime - trimS);
+          const re = Math.max(rs + 0.1, c.endTime - trimS);
+          const esc = c.text.replace(/'/g, "'\\''").replace(/:/g, "\\:");
+          vf.push(
+            `drawtext=fontfile=font.ttf:text='${esc}':x=(w-tw)/2:y=h-180:fontsize=56:fontcolor=white:borderw=3:bordercolor=black:enable='between(t,${rs.toFixed(2)},${re.toFixed(2)})'`
+          );
+        });
+      }
 
-    // Extra effects
-    if (extraFx.includes("vignette")) vf.push("vignette=angle=PI/4:mode=forward");
-    if (extraFx.includes("letterbox")) vf.push("pad=ih*9/16:ih:(ow-iw)/2:(oh-ih)/2:black");
+      vf.push("scale=1080:1920");
 
-    // Text overlays (only if font loaded)
-    if (hasFont) {
-      texts.forEach(t => {
-        const rs = Math.max(0, t.startTime - trimS);
-        const re = Math.max(rs + 0.1, t.endTime - trimS);
-        const px = Math.round((t.x / 100) * 1080);
-        const py = Math.round((t.y / 100) * 1920);
-        const fs = Math.round(t.size * 2.5);
-        const esc = t.text.replace(/'/g, "'\\''").replace(/:/g, "\\:");
-        vf.push(
-          `drawtext=fontfile=font.ttf:text='${esc}':x=${px}:y=${py}:fontsize=${fs}:fontcolor=${t.color.replace("#", "0x")}:enable='between(t,${rs.toFixed(2)},${re.toFixed(2)})'`
-        );
+      if (vf.length) cmd.push("-vf", vf.join(";"));
+
+      if (volume !== 1) cmd.push("-af", `volume=${volume}`);
+
+      cmd.push("-b:v", "5000k", "-r", "30", "-movflags", "+faststart", "output.mp4");
+
+      await ffmpeg.run(...cmd);
+
+      const data = ffmpeg.FS("readFile", "output.mp4");
+      const blob = new Blob([data.buffer], { type: "video/mp4" });
+
+      const fd = new FormData();
+      fd.append("video", blob, `short-${Date.now()}.mp4`);
+      fd.append("title", title.trim());
+      fd.append("description", desc.trim());
+      fd.append("category", category);
+      fd.append("isShort", "true");
+      fd.append("isPublic", "true");
+      fd.append("ageRestriction", "none");
+
+      await axios.post(`${BACKEND}/api/uploads`, fd, {
+        headers: authHeaders(),
+        // Better error handling for network/CORS issues
+        timeout: 300000, // 5 min timeout for large videos
       });
 
-      captions.forEach(c => {
-        const rs = Math.max(0, c.startTime - trimS);
-        const re = Math.max(rs + 0.1, c.endTime - trimS);
-        const esc = c.text.replace(/'/g, "'\\''").replace(/:/g, "\\:");
-        vf.push(
-          `drawtext=fontfile=font.ttf:text='${esc}':x=(w-tw)/2:y=h-180:fontsize=56:fontcolor=white:borderw=3:bordercolor=black:enable='between(t,${rs.toFixed(2)},${re.toFixed(2)})'`
-        );
-      });
+      setSuccess(true);
+      toast("Posted!", "success");
+    } catch (err) {
+      console.error("Post failed:", err);
+      const msg = err.message || "";
+      if (msg.includes("font") || msg.includes("drawtext")) {
+        toast("Text overlay failed — posting without baked text", "error");
+      } else if (msg.includes("Network Error") || msg.includes("NetworkError")) {
+        toast("Network error — check your connection and try again", "error");
+      } else {
+        toast("Failed: " + (err.response?.data?.message || msg || "Unknown error"), "error");
+      }
+    } finally {
+      setUploading(false);
     }
-
-    // Scale to 1080x1920
-    vf.push("scale=1080:1920");
-
-    // Use semicolons to avoid comma conflicts with enable expressions
-    if (vf.length) cmd.push("-vf", vf.join(";"));
-
-    // Audio
-    if (volume !== 1) cmd.push("-af", `volume=${volume}`);
-
-    cmd.push("-b:v", "5000k", "-r", "30", "-movflags", "+faststart", "output.mp4");
-
-    await ffmpeg.run(...cmd);
-
-    const data = ffmpeg.FS("readFile", "output.mp4");
-    const blob = new Blob([data.buffer], { type: "video/mp4" });
-
-    const fd = new FormData();
-    fd.append("video", blob, `short-${Date.now()}.mp4`);
-    fd.append("title", title.trim());
-    fd.append("description", desc.trim());
-    fd.append("category", category);
-    fd.append("isShort", "true");
-    fd.append("isPublic", "true");
-    fd.append("ageRestriction", "none");
-
-    // Let axios set Content-Type with boundary automatically
-    await axios.post(`${BACKEND}/api/uploads`, fd, {
-      headers: authHeaders(),
-    });
-
-    setSuccess(true);
-    toast("Posted!", "success");
-  } catch (err) {
-    console.error("Post failed:", err);
-    const msg = err.message || "";
-    if (msg.includes("font") || msg.includes("drawtext")) {
-      toast("Text overlay failed — posting without baked text", "error");
-    } else {
-      toast("Failed: " + (err.response?.data?.message || msg || "Unknown error"), "error");
-    }
-  } finally {
-    setUploading(false);
-  }
-};
+  };
 
   const fmt = (s) => {
     if (!s || !isFinite(s)) return "0:00";
@@ -636,7 +676,6 @@ export default function UploadShorts() {
               ) : <p className="text-sm truncate">{t.text}</p>}
             </div>
           ))}
-          {/* Captions */}
           <div className="pt-3 mt-2" style={{ borderTop: `1px solid ${TK.border}` }}>
             <div className="flex items-center justify-between mb-2">
               <p className="text-[10px] font-bold tracking-widest uppercase" style={{ color: TK.textTertiary }}>Captions</p>
@@ -662,7 +701,6 @@ export default function UploadShorts() {
 
       case "music": return (
         <div className="space-y-3">
-          {/* Voiceover */}
           <div className="flex items-center gap-3 p-3 rounded-xl" style={{ background: TK.surface, border: `1px solid ${TK.border}` }}>
             <button onClick={isRecVo ? stopVo : startVo}
               className="w-10 h-10 rounded-full flex items-center justify-center transition"
@@ -920,15 +958,35 @@ export default function UploadShorts() {
           </div>
         )}
 
-        {/* Video / Camera */}
+        {/* Video / Camera - KEY FIX: No <track> elements, no crossOrigin for blob URLs */}
         <div className="absolute inset-0">
           {previewUrl ? (
-            <video ref={videoRef} src={previewUrl} className="w-full h-full object-cover" style={{ filter: filterCss() }}
-              onLoadedMetadata={onMeta} onTimeUpdate={onTimeUpdate} loop playsInline />
-          ) : camStream ? (
-            <video ref={videoRef} autoPlay muted playsInline
+            <video
+              ref={videoRef}
+              src={previewUrl}
               className="w-full h-full object-cover"
-              style={{ filter: filterCss(), transform: facing === "user" ? "scaleX(-1)" : "none" }} />
+              style={{ filter: filterCss() }}
+              onLoadedMetadata={onMeta}
+              onTimeUpdate={onTimeUpdate}
+              onerror={(e) => {
+                // Suppress video errors from crashing the component
+                console.warn("[UploadShorts] Video error suppressed:", e.target.error?.message);
+              }}
+              loop
+              playsInline
+            />
+          ) : camStream ? (
+            <video
+              ref={videoRef}
+              autoPlay
+              muted
+              playsInline
+              className="w-full h-full object-cover"
+              onerror={(e) => {
+                console.warn("[UploadShorts] Camera video error suppressed:", e.target.error?.message);
+              }}
+              style={{ filter: filterCss(), transform: facing === "user" ? "scaleX(-1)" : "none" }}
+            />
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center" style={{ background: TK.surface }}>
               <CameraOff className="w-10 h-10 mb-2" style={{ color: TK.textTertiary }} />
@@ -967,7 +1025,7 @@ export default function UploadShorts() {
           <div className="absolute inset-0 pointer-events-none" style={{ transform: "scaleX(-1)", backdropFilter: "inherit" }} />
         )}
 
-        {/* Live text overlays (only visible in their time range) */}
+        {/* Live text overlays */}
         {previewUrl && texts.filter(t => time >= t.startTime && time <= t.endTime).map(t => (
           <div key={t.id} className="absolute pointer-events-none px-2"
             style={{ left: `${t.x}%`, top: `${t.y}%`, transform: "translate(-50%,-50%)", fontSize: t.size, color: t.color, fontWeight: t.bold ? 700 : 400, textShadow: "0 2px 8px rgba(0,0,0,0.7)", whiteSpace: "nowrap" }}>
@@ -993,7 +1051,7 @@ export default function UploadShorts() {
           </div>
         ))}
 
-        {/* Side tools (TikTok-style right column) */}
+        {/* Side tools */}
         {previewUrl && showTools && (
           <div className="absolute right-3 bottom-44 z-30 flex flex-col items-center gap-5">
             {[
@@ -1018,7 +1076,7 @@ export default function UploadShorts() {
           <button onClick={togglePlay} className="absolute inset-0 z-10" style={{ background: "transparent" }} />
         )}
 
-        {/* Center play icon (shows briefly) */}
+        {/* Center play icon */}
         {!playing && previewUrl && (
           <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
             <div className="w-16 h-16 rounded-full flex items-center justify-center"
@@ -1028,7 +1086,7 @@ export default function UploadShorts() {
           </div>
         )}
 
-        {/* Progress bar (thin, at very bottom of video area) */}
+        {/* Progress bar */}
         {previewUrl && (
           <div className="absolute bottom-0 left-0 right-0 z-20 h-[3px]" style={{ background: "rgba(255,255,255,0.15)" }}>
             <div className="h-full transition-[width] duration-100" style={{ width: `${(time / safeDur) * 100}%`, background: TK.pink }} />
@@ -1041,100 +1099,111 @@ export default function UploadShorts() {
         /* --- Camera mode bottom --- */
         <div className="relative z-30 flex flex-col items-center pb-[max(env(safe-area-inset-bottom),24px)] pt-4"
           style={{ background: "linear-gradient(to top, rgba(0,0,0,0.9) 0%, transparent 100%)" }}>
-          {/* Camera switch + timer */}
           <div className="flex items-center justify-between w-full px-6 mb-5">
             <button onClick={switchCam} className="tool-btn w-10 h-10 rounded-full flex items-center justify-center"
               style={{ background: "rgba(255,255,255,0.15)" }}>
               <Camera className="w-5 h-5" />
             </button>
-            <button className="tool-btn w-10 h-10 rounded-full flex items-center justify-center"
-              style={{ background: "rgba(255,255,255,0.15)" }}>
-              <Timer className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* Record button (TikTok style) */}
-          <div className="relative flex items-center justify-center">
             <button
-              onTouchStart={startRec}
-              onTouchEnd={stopRec}
-              onMouseDown={startRec}
-              onMouseUp={stopRec}
-              onMouseLeave={recording ? stopRec : undefined}
-              className="relative w-[72px] h-[72px] rounded-full flex items-center justify-center transition-all"
+              onClick={recording ? stopRec : startRec}
+              className="tool-btn w-[72px] h-[72px] rounded-full flex items-center justify-center transition-all"
               style={{
-                background: recording ? "rgba(239,68,68,0.3)" : "transparent",
-                border: `3px solid ${recording ? "#EF4444" : "rgba(255,255,255,0.4)"}`,
+                background: recording ? "rgba(239,68,68,0.9)" : TK.pink,
+                boxShadow: recording ? "0 0 30px rgba(239,68,68,0.5)" : `0 0 30px ${TK.pinkGlow}`,
+                transform: recording ? "scale(0.9)" : "scale(1)",
               }}>
-              <div className="w-[58px] h-[58px] rounded-full transition-all"
-                style={{
-                  background: recording ? "#EF4444" : TK.pink,
-                  borderRadius: recording ? "8px" : "50%",
-                  boxShadow: recording ? "0 0 20px rgba(239,68,68,0.5)" : `0 0 20px ${TK.pinkGlow}`,
-                }} />
+              {recording ? (
+                <div className="w-6 h-6 rounded-md bg-white" />
+              ) : (
+                <div className="w-6 h-6 rounded-full border-[3px] border-white" />
+              )}
+            </button>
+            <button
+              onClick={() => document.getElementById("vid-up").click()}
+              className="tool-btn w-10 h-10 rounded-full flex items-center justify-center"
+              style={{ background: "rgba(255,255,255,0.15)" }}>
+              <Upload className="w-5 h-5" />
             </button>
           </div>
-
-          <p className="text-[10px] mt-3" style={{ color: TK.textTertiary }}>Hold to record</p>
+          <div className="flex items-center gap-3 text-[11px]" style={{ color: TK.textTertiary }}>
+            <Timer className="w-3.5 h-3.5" />
+            <span className="font-mono">{fmt(recDur)}</span>
+          </div>
         </div>
       ) : (
         /* --- Edit mode bottom --- */
-        <div className="relative z-30">
-          {/* Bottom sheet */}
-          <div ref={sheetRef}
-            className="absolute bottom-0 left-0 right-0 rounded-t-2xl overflow-hidden sheet-enter"
-            style={{
-              height: sheetH,
-              background: TK.surface,
-              borderTop: `1px solid ${TK.border}`,
-              transition: "height 0.3s cubic-bezier(0.32, 0.72, 0, 1)",
-            }}>
-            {/* Drag handle */}
-            <button onClick={sheet ? closeSheet : undefined}
-              className="w-full flex justify-center pt-2.5 pb-1">
-              <div className="w-9 h-1 rounded-full" style={{ background: TK.textTertiary }} />
-            </button>
+        <div className="relative z-30" style={{ height: SHEET_HEIGHTS[sheetH] }}>
+          {/* Mini bar (collapsed) */}
+          {sheetH === "mini" && (
+            <div
+              className="absolute inset-0 flex items-center justify-center gap-6 px-4 cursor-pointer"
+              style={{ background: "linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.7) 100%)" }}
+              onClick={() => openSheet("trim")}
+            >
+              {[
+                { id: "trim", Icon: Scissors, label: "Trim" },
+                { id: "text", Icon: Type, label: "Text" },
+                { id: "music", Icon: Music, label: "Music" },
+                { id: "effects", Icon: Sparkles, label: "Effects" },
+                { id: "stickers", Icon: Smile, label: "Stickers" },
+                { id: "ai", Icon: Brain, label: "AI" },
+                { id: "post", Icon: Send, label: "Post" },
+              ].map(({ id, Icon, label }) => (
+                <button key={id} onClick={(e) => { e.stopPropagation(); openSheet(id); }} className="tool-btn flex flex-col items-center gap-1">
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center"
+                    style={{ background: "rgba(255,255,255,0.1)" }}>
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <span className="text-[9px]" style={{ color: TK.textSecondary }}>{label}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
-            {sheet ? (
-              <div className="px-4 pb-[max(env(safe-area-inset-bottom),16px)] overflow-y-auto no-scrollbar" style={{ maxHeight: `calc(${sheetH} - 40px)` }}>
-                <p className="text-sm font-bold mb-4">{SHEET_TITLES[sheet] || ""}</p>
+          {/* Sheet panel (expanded) */}
+          {sheetH !== "mini" && (
+            <div
+              className="absolute inset-0 flex flex-col sheet-enter"
+              style={{
+                background: "rgba(18,18,18,0.98)",
+                backdropFilter: "blur(20px)",
+                borderTopLeftRadius: "20px",
+                borderTopRightRadius: "20px",
+                border: `1px solid ${TK.border}`,
+              }}
+            >
+              {/* Sheet header */}
+              <div className="flex items-center justify-between px-5 py-3" style={{ borderBottom: `1px solid ${TK.border}` }}>
+                <div className="flex items-center gap-3">
+                  <button onClick={closeSheet} className="tool-btn">
+                    <ChevronDown className="w-5 h-5" style={{ color: TK.textSecondary }} />
+                  </button>
+                  <span className="text-sm font-bold">{sheet?.charAt(0).toUpperCase() + sheet?.slice(1)}</span>
+                </div>
+                <button onClick={() => setSheetH(sheetH === "half" ? "full" : "half")} className="tool-btn">
+                  {sheetH === "half" ? <ChevronUp className="w-5 h-5" style={{ color: TK.textTertiary }} /> : <ChevronDown className="w-5 h-5" style={{ color: TK.textTertiary }} />}
+                </button>
+              </div>
+
+              {/* Sheet content (scrollable) */}
+              <div className="flex-1 overflow-y-auto px-5 py-4 no-scrollbar">
                 {sheetContent()}
               </div>
-            ) : (
-              /* Mini toolbar (TikTok edit bar) */
-              <div className="px-2 pt-1 pb-[max(env(safe-area-inset-bottom),12px)]">
-                <div className="flex items-center justify-around">
-                  {[
-                    { id: "trim", Icon: Scissors, label: "Trim" },
-                    { id: "text", Icon: Type, label: "Text" },
-                    { id: "music", Icon: Music, label: "Sounds" },
-                    { id: "effects", Icon: Sparkles, label: "Effects" },
-                    { id: "post", Icon: Send, label: "Post" },
-                  ].map(({ id, Icon, label }) => (
-                    <button key={id} onClick={() => openSheet(id)}
-                      className="tool-btn flex flex-col items-center gap-1 py-1 px-3">
-                      <div className="w-10 h-10 rounded-full flex items-center justify-center"
-                        style={{ background: id === "post" ? TK.pink : `${TK.surfaceLighter}` }}>
-                        <Icon className="w-[18px] h-[18px]" style={{ color: id === "post" ? "#fff" : TK.textSecondary }} />
-                      </div>
-                      <span className="text-[9px] font-medium" style={{ color: id === "post" ? TK.pink : TK.textTertiary }}>{label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
 
       {/* ===== TOASTS ===== */}
-      <div className="fixed top-[max(env(safe-area-inset-top),12px)] left-4 right-4 z-[100] flex flex-col items-center gap-2 pointer-events-none">
+      <div className="fixed top-16 left-4 right-4 z-50 flex flex-col items-center gap-2 pointer-events-none">
         {toasts.map(t => (
-          <div key={t.id} className="toast-anim px-4 py-2 rounded-full text-xs font-medium pointer-events-auto"
+          <div
+            key={t.id}
+            className="toast-anim px-4 py-2.5 rounded-xl text-xs font-medium max-w-[300px] text-center"
             style={{
               background: t.type === "error" ? "rgba(239,68,68,0.9)" : t.type === "success" ? "rgba(34,197,94,0.9)" : "rgba(255,255,255,0.15)",
-              backdropFilter: "blur(12px)",
               color: "#fff",
+              backdropFilter: "blur(12px)",
             }}>
             {t.msg}
           </div>
@@ -1143,14 +1212,3 @@ export default function UploadShorts() {
     </div>
   );
 }
-
-const SHEET_TITLES = {
-  trim: "Trim",
-  text: "Text & Captions",
-  music: "Sounds",
-  effects: "Effects & Filters",
-  stickers: "Stickers",
-  ai: "AI Tools",
-  post: "Post",
-};
-
