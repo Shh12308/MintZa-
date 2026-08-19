@@ -12,13 +12,6 @@ import {
 } from "lucide-react";
 import { BACKEND } from "../utils/api";
 
-async function loadFFmpeg() {
-  if (!ffmpeg.isLoaded()) {
-    try { await ffmpeg.load(); }
-    catch (error) { console.error("FFmpeg load failed:", error); throw new Error("Processing engine unavailable."); }
-  }
-}
-
 /* ===== TIKTOK DESIGN TOKENS ===== */
 const TK = {
   pink: "#FE2C55",
