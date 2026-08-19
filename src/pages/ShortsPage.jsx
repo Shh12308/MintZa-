@@ -178,7 +178,7 @@ export default function ShortsPage() {
     const res = await axios.get(`${API_BASE}/api/videos/recommended`, { 
       headers: getAuthHeaders(), 
       timeout: 8000,
-      params: { isShort: true }  // ← ADD THIS
+      params: { is_short: true }  // ← ADD THIS
     });
     let f = res.data?.videos || res.data;
     
