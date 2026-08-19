@@ -89,27 +89,56 @@ export default function Library() {
   const activeTabData = tabs.find(t => t.id === activeTab);
   const ActiveIcon = activeTabData?.icon;
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      try {
-        let endpoint = `${BACKEND}/users/me/history`;
-        if (activeTab === "liked") endpoint = `${BACKEND}/users/me/liked`;
-        if (activeTab === "music") endpoint = `${BACKEND}/users/me/music`;
+useEffect(() => {
+  const fetchData = async () => {
+    setLoading(true);
+    setError(null);
+    
+    try {
+      let endpoint = `${BACKEND}/users/me/history`;
+      if (activeTab === "liked") endpoint = `${BACKEND}/users/me/liked`;
+      if (activeTab === "music") endpoint = `${BACKEND}/users/me/music`;
 
-        const res = await fetch(endpoint);
-        const json = await res.json();
+      const res = await fetch(endpoint, {
+        credentials: 'include', // if using cookies
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`, // if using tokens
+        }
+      });
 
-        setData(json.data || json || []);
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
       }
-    };
 
-    fetchData();
-  }, [activeTab]);
+      const json = await res.json();
+      
+      // Try multiple common response structures
+      let items = [];
+      if (Array.isArray(json)) {
+        items = json;
+      } else if (json.data && Array.isArray(json.data)) {
+        items = json.data;
+      } else if (json.data?.items && Array.isArray(json.data.items)) {
+        items = json.data.items;
+      } else if (json.data?.tracks && Array.isArray(json.data.tracks)) {
+        items = json.data.tracks;
+      } else if (json.items && Array.isArray(json.items)) {
+        items = json.items;
+      }
+      
+      setData(items);
+
+    } catch (err) {
+      console.error("Failed loading tracks:", err);
+      setError(err.message);
+      setData([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  fetchData();
+}, [activeTab]);
 
   return (
     <div className="min-h-screen bg-[#0e0e10] text-white p-6">
