@@ -129,94 +129,83 @@ export default function ViewProfilePage() {
   };
 
   const handleFollow = async () => {
-    const token = getToken();
-    if (!token) {
+  const token = getToken();
+  if (!token) { navigate("/login"); return; }
+  try {
+    setFollowLoading(true);
+    const res = await fetch(`${BACKEND}/api/users/${profile.username}/follow`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    if (res.ok) {
+      setProfile({
+        ...profile,
+        isFollowing: true,
+        followersCount: (profile.followersCount || 0) + 1,
+      });
+      if (!profile.isPrivate) {
+        const contentRes = await fetch(`${BACKEND}/api/users/${username}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (contentRes.ok) {
+          const data = await contentRes.json();
+          const user = data.user || data.data || data;
+          setVideos(user.videos || []);
+          setShorts(user.shorts || []);
+          setMusic(user.music || []);
+          setReposts(user.reposts || []);
+          setLikes(user.likes || []);
+        }
+      }
+    } else if (res.status === 401) {
+      localStorage.removeItem("mintza_token");
       navigate("/login");
-      return;
     }
-    try {
-      setFollowLoading(true);
-      const res = await fetch(`${BACKEND}/api/users/${profile.username}/follow`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      if (res.ok) {
-        setProfile({
-          ...profile,
-          isFollowing: true,
-          followersCount: (profile.followersCount || 0) + 1,
-        });
-        if (!profile.isPrivate) {
-          const contentRes = await fetch(`${BACKEND}/api/users/${username}`, {
-            headers: { Authorization: `Bearer ${token}` },
-          });
-          if (contentRes.ok) {
-            const data = await contentRes.json();
-            const user = data.user || data.data || data;
-            setVideos(user.videos || []);
-            setShorts(user.shorts || []);
-            setMusic(user.music || []);
-            setReposts(user.reposts || []);
-            setLikes(user.likes || []);
-          }
-        }
-      } else {
-        const data = await res.json().catch(() => ({}));
-        console.error("Follow failed:", res.status, data);
-        if (res.status === 401) {
-          localStorage.removeItem("mintza_token");
-          navigate("/login");
-        }
-      }
-    } catch (err) {
-      console.error("Follow error:", err);
-    } finally {
-      setFollowLoading(false);
-    }
-  };
+  } catch (err) {
+    console.error("Follow error:", err);
+  } finally {
+    setFollowLoading(false);
+  }
+};
 
-  const handleUnfollow = async () => {
-    const token = getToken();
-    if (!token) return;
-    try {
-      setFollowLoading(true);
-      const res = await fetch(`${BACKEND}/api/users/${profile.username}/unfollow`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+const handleUnfollow = async () => {
+  const token = getToken();
+  if (!token) return;
+  try {
+    setFollowLoading(true);
+    const res = await fetch(`${BACKEND}/api/users/${profile.username}/unfollow`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    if (res.ok) {
+      setProfile({
+        ...profile,
+        isFollowing: false,
+        followersCount: Math.max(0, (profile.followersCount || 1) - 1),
       });
-      if (res.ok) {
-        setProfile({
-          ...profile,
-          isFollowing: false,
-          followersCount: Math.max(0, (profile.followersCount || 1) - 1),
-        });
-        if (profile.isPrivate) {
-          setVideos([]);
-          setShorts([]);
-          setMusic([]);
-          setReposts([]);
-          setLikes([]);
-        }
-      } else {
-        const data = await res.json().catch(() => ({}));
-        console.error("Unfollow failed:", res.status, data);
-        if (res.status === 401) {
-          localStorage.removeItem("mintza_token");
-          navigate("/login");
-        }
+      if (profile.isPrivate) {
+        setVideos([]);
+        setShorts([]);
+        setMusic([]);
+        setReposts([]);
+        setLikes([]);
       }
-    } catch (err) {
-      console.error("Unfollow error:", err);
-    } finally {
-      setFollowLoading(false);
+    } else if (res.status === 401) {
+      localStorage.removeItem("mintza_token");
+      navigate("/login");
     }
-  };
+  } catch (err) {
+    console.error("Unfollow error:", err);
+  } finally {
+    setFollowLoading(false);
+  }
+};
 
   const openStories = (index = 0) => {
     setActiveStoryIndex(index);
