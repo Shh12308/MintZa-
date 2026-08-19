@@ -8,9 +8,7 @@ import {
   Trash2, Sparkles, Check, Camera, CameraOff, Volume2,
   Mic, Smile, Brain, Send, Hash, AtSign, ChevronDown,
   ChevronUp, MessageSquare, Wand2, ArrowLeft,
-  Timer,        // ← ADD THIS
-  RotateCcw,    // ← ADD THIS
-  Eye           // ← ADD THIS
+  Timer, RotateCcw, Eye
 } from "lucide-react";
 import { BACKEND } from "../utils/api";
 
