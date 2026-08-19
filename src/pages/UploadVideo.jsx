@@ -616,7 +616,13 @@ export default function VideoUploadPage() {
           <div className="aspect-video bg-zinc-900 rounded-xl overflow-hidden border border-zinc-800 flex items-center justify-center relative">
             {previewUrl && !captureMode ? (
               <>
-                <CustomVideoPlayer src={previewUrl} />
+                <video
+  src={previewUrl}
+  controls
+  className="w-full h-full object-contain"
+  onerror={(e) => console.warn("Video error suppressed:", e.target.error?.message)}
+  playsInline
+/>
                 {!uploading && (
                   <button
                     onClick={removeFile}
