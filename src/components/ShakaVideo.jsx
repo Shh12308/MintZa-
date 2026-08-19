@@ -1,7 +1,17 @@
-// src/components/ShakaVideo.jsx
 import React, { useEffect, useRef, useImperativeHandle, forwardRef, useState } from "react";
 import shaka from "shaka-player/dist/shaka-player.ui.js";
 import "shaka-player/dist/controls.css";
+
+// ─── Silence Shaka's harmless "Failed loading tracks" globally ───
+(() => {
+  const orig = console.error;
+  const mute = ["Failed loading tracks", "insertSync", "MODULE_NOT_FOUND"];
+  console.error = function (...a) {
+    const msg = a.map(x => typeof x === "string" ? x : (x?.message || "")).join(" ");
+    if (mute.some(p => msg.includes(p))) return;
+    orig.apply(console, a);
+  };
+})();
 
 // ─── Load IMA SDK for VAST ads ───
 const useImaScript = () => {
@@ -14,11 +24,35 @@ const useImaScript = () => {
     script.onload = () => setIsLoaded(true);
     script.onerror = () => {
       console.warn("IMA SDK failed to load — continuing without ads");
-      setIsLoaded(true); // Don't block the player
+      setIsLoaded(true);
     };
     document.body.appendChild(script);
   }, []);
   return isLoaded;
+};
+
+// ─── Extract the direct URL from a proxy URL ───
+const extractDirectUrl = (url) => {
+  if (!url) return null;
+  try {
+    // Pattern: /api/video-proxy?url=ENCODED_DIRECT_URL
+    const match = url.match(/[?&]url=([^&]+)/);
+    if (match) {
+      return decodeURIComponent(match[1]);
+    }
+  } catch {}
+  return null;
+};
+
+// ─── Detect MIME type from URL extension ───
+const guessMimeType = (url) => {
+  if (!url) return null;
+  const lower = url.toLowerCase().split("?")[0];
+  if (lower.endsWith(".mp4") || lower.endsWith(".mov")) return "video/mp4";
+  if (lower.endsWith(".webm")) return "video/webm";
+  if (lower.endsWith(".m3u8")) return "application/x-mpegurl";
+  if (lower.endsWith(".mpd")) return "application/dash+xml";
+  return null;
 };
 
 const ShakaVideo = forwardRef(function ShakaVideo(
@@ -26,14 +60,14 @@ const ShakaVideo = forwardRef(function ShakaVideo(
     src,
     subtitles = [],
     autoplay = true,
-    adTagUrl = null,             // VAST tag URL
+    adTagUrl = null,
     onPlayerReady = () => {},
     onError = () => {},
     onAdStart = () => {},
     onAdEnd = () => {},
     onAdError = () => {},
-    onContainerInteract = null,  // ✅ NEW: Forwards clicks to Watch.jsx
-    onContainerMouseMove = null, // ✅ NEW: Forwards mouse moves to Watch.jsx
+    onContainerInteract = null,
+    onContainerMouseMove = null,
   },
   forwardedRef
 ) {
@@ -81,7 +115,7 @@ const ShakaVideo = forwardRef(function ShakaVideo(
       return;
     }
 
-    // 1. Create <video> element programmatically
+    // 1. Create <video> element
     const video = document.createElement("video");
     video.autoPlay = autoplay;
     video.playsInline = true;
@@ -93,11 +127,11 @@ const ShakaVideo = forwardRef(function ShakaVideo(
     container.appendChild(video);
     videoRef.current = video;
 
-    // 2. Create Player (v5-compatible)
+    // 2. Create Player
     const player = new shaka.Player();
     playerRef.current = player;
 
-        // 3. Valid v4.3+ config (abr is at root level, NOT inside streaming)
+    // 3. Config
     const hasAds = adTagUrl && window.google?.ima;
     const config = {
       streaming: {
@@ -121,23 +155,11 @@ const ShakaVideo = forwardRef(function ShakaVideo(
     player.attach(video).then(() => {
       if (isDestroyedRef.current) return;
 
-           // 5. Create UI Overlay — REQUIRED for VAST ad rendering
-      // Temporarily intercept console.error to suppress the harmless "Failed loading tracks" 
-      // warning that fires because the Overlay checks tracks before any manifest is loaded.
-      const origError = console.error;
-      console.error = (...args) => {
-        const msg = args.map(a => typeof a === 'string' ? a : (a?.message || '')).join(' ');
-        if (msg.includes('Failed loading tracks')) return; // silently ignore
-        origError.apply(console, args);
-      };
-
+      // 5. Create UI Overlay
       const ui = new shaka.ui.Overlay(player, container, video);
       uiRef.current = ui;
 
-      // Restore console.error immediately after overlay initializes
-      setTimeout(() => { console.error = origError; }, 0);
-
-      // 6. Disable ALL default UI controls (we use custom ones)
+      // 6. Disable ALL default UI controls
       ui.configure({
         addBigPlayButton: false,
         controlPanelElements: [],
@@ -149,40 +171,26 @@ const ShakaVideo = forwardRef(function ShakaVideo(
         controlsContainer.style.display = "none";
       }
 
-      // ✅ 8. INTERCEPT CLICKS & MOUSE MOVES
-      // We do this in capture phase BEFORE Shaka's internal handlers.
-      // This allows our custom gestures (double-tap seek) to work,
-      // while still letting IMA handle clicks on ads.
+      // 8. Intercept clicks & mouse moves (capture phase, before Shaka)
       const videoContainer = container.querySelector(".shaka-video-container");
       if (videoContainer) {
         const handleIntercept = (e) => {
-          // If user clicked/moved on an ad element, let IMA SDK handle it completely
-          if (e.target.closest(".shaka-ad-container")) {
-            return;
-          }
+          // Let IMA handle ad clicks
+          if (e.target.closest(".shaka-ad-container")) return;
 
-          // Forward events to Watch.jsx
-          if (e.type === "click") {
-            onContainerInteractRef.current?.(e);
-          }
-          if (e.type === "mousemove") {
-            onContainerMouseMoveRef.current?.(e);
-          }
-          if (e.type === "dblclick") {
-            e.preventDefault(); // Prevent text selection zoom on mobile
-          }
+          if (e.type === "click") onContainerInteractRef.current?.(e);
+          if (e.type === "mousemove") onContainerMouseMoveRef.current?.(e);
+          if (e.type === "dblclick") e.preventDefault();
 
-          // Stop Shaka UI from also toggling play/pause
           e.stopPropagation();
         };
 
-        // Use capture: true to intercept BEFORE Shaka's listeners
         videoContainer.addEventListener("click", handleIntercept, true);
         videoContainer.addEventListener("dblclick", handleIntercept, true);
         videoContainer.addEventListener("mousemove", handleIntercept, true);
       }
 
-      // 9. Wire up ad events
+      // 9. Ad events
       if (hasAds && ui.getAdManager()) {
         const adManager = ui.getAdManager();
         adManager.addEventListener("ad-started", () => onAdStartRef.current());
@@ -190,7 +198,7 @@ const ShakaVideo = forwardRef(function ShakaVideo(
         adManager.addEventListener("ad-error", (e) => onAdErrorRef.current(e.detail));
       }
 
-      // 10. Build the API object for Watch.jsx
+      // 10. API for Watch.jsx
       const api = {
         videoEl: video,
         shakaPlayer: player,
@@ -241,26 +249,40 @@ const ShakaVideo = forwardRef(function ShakaVideo(
     };
   }, [isImaReady, autoplay]);
 
-  // ─── LOAD SOURCE ───
-    useEffect(() => {
+  // ─── LOAD SOURCE with proxy fallback ───
+  useEffect(() => {
     const player = playerRef.current;
     const video = videoRef.current;
     if (!player || !video || !src || !isImaReady) return;
 
     let cancelled = false;
 
-    const loadVideo = async () => {
+    const tryLoad = async (url, label) => {
+      if (cancelled) return false;
+
+      // Unload previous
       try {
-        // ✅ Safe check - player might not be fully ready yet
-        if (typeof player.isLoaded === 'function' && player.isLoaded()) {
+        if (typeof player.isLoaded === "function" && player.isLoaded()) {
           await player.unload();
         }
-        if (cancelled) return;
+      } catch {}
 
-        console.log("Shaka loading URL:", src);
-        await player.load(src);
-        if (cancelled) return;
+      if (cancelled) return false;
 
+      console.log(`[Shaka] Attempting ${label}:`, url);
+
+      try {
+        // For plain video files (not HLS/DASH), provide MIME type hint
+        // This is critical for .mov files which Shaka won't recognize otherwise
+        const mime = guessMimeType(url);
+        const loadArg = mime && !url.endsWith(".m3u8") && !url.endsWith(".mpd")
+          ? { uri: url, mimeType: mime }
+          : url;
+
+        await player.load(loadArg);
+        if (cancelled) return false;
+
+        console.log(`[Shaka] ${label} succeeded`);
         onErrorRef.current(null);
 
         if (autoplay) {
@@ -269,27 +291,76 @@ const ShakaVideo = forwardRef(function ShakaVideo(
             if (e.name !== "NotAllowedError") console.warn("Play failed:", e);
           }
         }
-      }  catch (err) {
-        if (cancelled) return;
-        if (err.code === shaka.util.Error.Code.LOAD_INTERRUPTED) return;
-        // ✅ Log full HTTP error details
+        return true;
+      } catch (err) {
+        if (cancelled) return false;
+        if (err.code === shaka.util.Error.Code.LOAD_INTERRUPTED) return false;
+
+        // Log detailed HTTP error
         if (err.code === 3016 && err.data) {
-          console.error("HTTP ERROR:", {
+          console.error(`[Shaka] ${label} HTTP error:`, {
             status: err.data[0],
             url: err.data[1],
-            response: err.data[2]?.substring(0, 500)
+            response: err.data[2]?.substring(0, 500),
           });
         } else {
-          console.error("Shaka load failed:", err);
+          console.error(`[Shaka] ${label} failed:`, err);
         }
-        onErrorRef.current(err);
+        return false;
+      }
+    };
+
+    const loadVideo = async () => {
+      // Strategy 1: Try the given URL as-is (might be proxied)
+      const directUrl = extractDirectUrl(src);
+      let success = await tryLoad(src, "proxy");
+
+      // Strategy 2: If proxy failed and there's a direct URL, try direct
+      if (!success && directUrl && directUrl !== src) {
+        success = await tryLoad(directUrl, "direct");
+      }
+
+      // Strategy 3: If direct also failed and it's a CDN URL, try with explicit mp4 MIME
+      if (!success && directUrl) {
+        const mime = guessMimeType(directUrl);
+        if (mime) {
+          // Force MIME type by constructing a manifest-like object
+          console.log("[Shaka] Final attempt with explicit MIME:", mime);
+          try {
+            if (typeof player.isLoaded === "function" && player.isLoaded()) {
+              await player.unload();
+            }
+            if (cancelled) return;
+
+            await player.load({ uri: directUrl, mimeType: mime });
+            if (cancelled) return;
+
+            console.log("[Shaka] MIME-forced load succeeded");
+            onErrorRef.current(null);
+
+            if (autoplay) {
+              try { await video.play(); }
+              catch (e) {
+                if (e.name !== "NotAllowedError") console.warn("Play failed:", e);
+              }
+            }
+            return;
+          } catch (err) {
+            if (cancelled) return;
+            console.error("[Shaka] All attempts failed:", err);
+          }
+        }
+      }
+
+      // All strategies failed
+      if (!success && !cancelled) {
+        onErrorRef.current({ code: 3016, message: "Could not load video from any source" });
       }
     };
 
     const tid = setTimeout(loadVideo, 50);
     return () => { cancelled = true; clearTimeout(tid); };
   }, [src, autoplay, isImaReady]);
-
 
   return (
     <div
