@@ -64,7 +64,6 @@ const LibraryCard = ({ item, type }) => {
             {item.creator_name}
           </p>
         </div>
-
         <button className="opacity-0 group-hover:opacity-100">
           <MoreHorizontal size={16} />
         </button>
@@ -85,60 +84,71 @@ export default function Library() {
     { id: "music", label: "Music", icon: Music },
   ];
 
-  // ✅ FIX: correct icon handling (MUST be here, not inside LibraryCard)
   const activeTabData = tabs.find(t => t.id === activeTab);
   const ActiveIcon = activeTabData?.icon;
 
-useEffect(() => {
-  const fetchData = async () => {
-    setLoading(true);
-    setError(null);
-    
-    try {
-      let endpoint = `${BACKEND}/users/me/history`;
-      if (activeTab === "liked") endpoint = `${BACKEND}/users/me/liked`;
-      if (activeTab === "music") endpoint = `${BACKEND}/users/me/music`;
+  useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true);
+      setError(null);
 
-      const res = await fetch(endpoint, {
-        credentials: 'include', // if using cookies
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`, // if using tokens
+      try {
+        let endpoint = `${BACKEND}/users/me/history`;
+        if (activeTab === "liked") endpoint = `${BACKEND}/users/me/liked`;
+        if (activeTab === "music") endpoint = `${BACKEND}/users/me/music`;
+
+        const token = localStorage.getItem('token');
+
+        const headers = {};
+        if (token) {
+          headers['Authorization'] = `Bearer ${token}`;
         }
-      });
 
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
+        const res = await fetch(endpoint, {
+          method: 'GET',
+          credentials: 'include',
+          headers,
+        });
+
+        if (res.status === 401 || res.status === 403) {
+          localStorage.removeItem('token');
+          window.location.href = '/login';
+          return;
+        }
+
+        if (!res.ok) {
+          const errorData = await res.json().catch(() => ({}));
+          throw new Error(errorData.message || `Server error: ${res.status}`);
+        }
+
+        const json = await res.json();
+
+        let items = [];
+        if (Array.isArray(json)) {
+          items = json;
+        } else if (json.data && Array.isArray(json.data)) {
+          items = json.data;
+        } else if (json.data?.items && Array.isArray(json.data.items)) {
+          items = json.data.items;
+        } else if (json.data?.tracks && Array.isArray(json.data.tracks)) {
+          items = json.data.tracks;
+        } else if (json.items && Array.isArray(json.items)) {
+          items = json.items;
+        }
+
+        setData(items);
+
+      } catch (err) {
+        console.error("Failed loading:", err);
+        setError(err.message);
+        setData([]);
+      } finally {
+        setLoading(false);
       }
+    };
 
-      const json = await res.json();
-      
-      // Try multiple common response structures
-      let items = [];
-      if (Array.isArray(json)) {
-        items = json;
-      } else if (json.data && Array.isArray(json.data)) {
-        items = json.data;
-      } else if (json.data?.items && Array.isArray(json.data.items)) {
-        items = json.data.items;
-      } else if (json.data?.tracks && Array.isArray(json.data.tracks)) {
-        items = json.data.tracks;
-      } else if (json.items && Array.isArray(json.items)) {
-        items = json.items;
-      }
-      
-      setData(items);
-
-    } catch (err) {
-      console.error("Failed loading tracks:", err);
-      setError(err.message);
-      setData([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  fetchData();
-}, [activeTab]);
+    fetchData();
+  }, [activeTab]);
 
   return (
     <div className="min-h-screen bg-[#0e0e10] text-white p-6">
@@ -162,7 +172,9 @@ useEffect(() => {
       </div>
 
       {error && (
-        <div className="text-red-500 mb-4">{error}</div>
+        <div className="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded-lg mb-4">
+          {error}
+        </div>
       )}
 
       {/* GRID */}
@@ -174,15 +186,12 @@ useEffect(() => {
           ))
         ) : data.length === 0 ? (
           <div className="col-span-full flex flex-col items-center justify-center py-20 text-[#adadb8]">
-            
             <div className="w-16 h-16 rounded-full bg-[#18181b] flex items-center justify-center mb-4">
               {ActiveIcon && <ActiveIcon size={32} />}
             </div>
-
             <p className="text-lg font-semibold">
               No {activeTabData?.label?.toLowerCase()} yet
             </p>
-
             <p className="text-sm mt-2">
               Start watching to populate this list
             </p>
