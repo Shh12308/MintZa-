@@ -97,7 +97,7 @@ export default function Library() {
         if (activeTab === "liked") endpoint = `${BACKEND}/users/me/liked`;
         if (activeTab === "music") endpoint = `${BACKEND}/users/me/music`;
 
-        const token = localStorage.getItem('token');
+        const token = localStorage.getItem('mintza_token');
 
         const headers = {};
         if (token) {
