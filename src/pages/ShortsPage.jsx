@@ -172,17 +172,28 @@ export default function ShortsPage() {
 
   /* ── Fetch videos ── */
   const fetchVideos = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await axios.get(`${API_BASE}/api/videos/recommended`, { headers: getAuthHeaders(), timeout: 8000 });
-      const f = res.data?.videos || res.data;
-      setVideos(Array.isArray(f) ? f : []);
-    } catch {
-      setVideos([]);
-    } finally {
-      if (isMountedRef.current) setLoading(false);
+  try {
+    setLoading(true);
+    // Fetch ONLY shorts, not regular videos
+    const res = await axios.get(`${API_BASE}/api/videos/recommended`, { 
+      headers: getAuthHeaders(), 
+      timeout: 8000,
+      params: { isShort: true }  // ← ADD THIS
+    });
+    let f = res.data?.videos || res.data;
+    
+    // Double-filter in case backend doesn't support the param
+    if (Array.isArray(f)) {
+      f = f.filter(v => v.isShort === true || v.is_short === true);
     }
-  }, []);
+    
+    setVideos(f);
+  } catch {
+    setVideos([]);
+  } finally {
+    if (isMountedRef.current) setLoading(false);
+  }
+}, []);
 
   /* ── Fetch friends & communities ── */
   const fetchSocialData = useCallback(async () => {
