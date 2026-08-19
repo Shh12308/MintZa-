@@ -1477,7 +1477,7 @@ export default function ShortsPage() {
         {[
           { icon: Home, label: "Home", path: "/shorts", active: true },
           { icon: Radio, label: "Discover", path: "/discover", active: false },
-          { icon: Upload, label: "", path: "/upload", active: false, isCenter: true },
+          { icon: Upload, label: "", path: "/uploads", active: false, isCenter: true },
           { icon: MessageSquare, label: "Inbox", path: "/inbox", active: false },
           { icon: User, label: "Profile", path: "/profile", active: false },
         ].map(item => (
