@@ -430,7 +430,7 @@ export default function UploadShorts() {
   };
 
   /* ===== POST ===== */
-  /* ===== POST ===== */
+/* ===== POST ===== */
 const handlePost = async () => {
   if (!file) return toast("No video", "error");
   if (!title.trim()) { setPostErr("Add a title to post"); return; }
@@ -440,7 +440,6 @@ const handlePost = async () => {
   let videoBlob = null;
 
   try {
-    // ── Try FFmpeg processing ──
     toast("Loading processing engine...", "info");
     await loadFFmpeg();
 
@@ -517,7 +516,6 @@ const handlePost = async () => {
     videoBlob = new Blob([data.buffer], { type: "video/mp4" });
 
   } catch (ffmpegErr) {
-    // ── FALLBACK: Upload original file as-is ──
     console.warn("[UploadShorts] FFmpeg failed, uploading original:", ffmpegErr.message);
 
     if (file instanceof Blob) {
@@ -530,7 +528,6 @@ const handlePost = async () => {
     }
   }
 
-  // ── Upload the blob (either processed or original) ──
   try {
     toast("Uploading...", "info");
 
@@ -562,91 +559,6 @@ const handlePost = async () => {
     setUploading(false);
   }
 };
-
-      const vf = [];
-
-      const eqParts = [];
-      if (filters.brightness !== 1) eqParts.push(`brightness=${(filters.brightness - 1).toFixed(2)}`);
-      if (filters.contrast !== 1) eqParts.push(`contrast=${filters.contrast.toFixed(2)}`);
-      if (filters.saturation !== 1) eqParts.push(`saturation=${filters.saturation.toFixed(2)}`);
-      if (eqParts.length) vf.push(`eq=${eqParts.join(":")}`);
-
-      if (filters.blur > 0) vf.push(`gblur=sigma=${filters.blur}`);
-      if (filters.vintage > 0) vf.push("colorchannelmixer=.393:.769:.189:.349:.686:.168:.272:.534:.131");
-      if (filters.blackwhite > 0) vf.push("hue=s=0");
-      if (filters.warm > 0) vf.push(`colorbalance=rs=${filters.warm * 0.3}:gs=0:bs=-${filters.warm * 0.1}`);
-      if (filters.cold > 0) vf.push(`colorbalance=rs=-${filters.cold * 0.1}:gs=0:bs=${filters.cold * 0.3}`);
-
-      if (extraFx.includes("vignette")) vf.push("vignette=angle=PI/4:mode=forward");
-      if (extraFx.includes("letterbox")) vf.push("pad=ih*9/16:ih:(ow-iw)/2:(oh-ih)/2:black");
-
-      if (hasFont) {
-        texts.forEach(t => {
-          const rs = Math.max(0, t.startTime - trimS);
-          const re = Math.max(rs + 0.1, t.endTime - trimS);
-          const px = Math.round((t.x / 100) * 1080);
-          const py = Math.round((t.y / 100) * 1920);
-          const fs = Math.round(t.size * 2.5);
-          const esc = t.text.replace(/'/g, "'\\''").replace(/:/g, "\\:");
-          vf.push(
-            `drawtext=fontfile=font.ttf:text='${esc}':x=${px}:y=${py}:fontsize=${fs}:fontcolor=${t.color.replace("#", "0x")}:enable='between(t,${rs.toFixed(2)},${re.toFixed(2)})'`
-          );
-        });
-
-        captions.forEach(c => {
-          const rs = Math.max(0, c.startTime - trimS);
-          const re = Math.max(rs + 0.1, c.endTime - trimS);
-          const esc = c.text.replace(/'/g, "'\\''").replace(/:/g, "\\:");
-          vf.push(
-            `drawtext=fontfile=font.ttf:text='${esc}':x=(w-tw)/2:y=h-180:fontsize=56:fontcolor=white:borderw=3:bordercolor=black:enable='between(t,${rs.toFixed(2)},${re.toFixed(2)})'`
-          );
-        });
-      }
-
-      vf.push("scale=1080:1920");
-
-      if (vf.length) cmd.push("-vf", vf.join(";"));
-
-      if (volume !== 1) cmd.push("-af", `volume=${volume}`);
-
-      cmd.push("-b:v", "5000k", "-r", "30", "-movflags", "+faststart", "output.mp4");
-
-      await ffmpeg.run(...cmd);
-
-      const data = ffmpeg.FS("readFile", "output.mp4");
-      const blob = new Blob([data.buffer], { type: "video/mp4" });
-
-      const fd = new FormData();
-      fd.append("video", blob, `short-${Date.now()}.mp4`);
-      fd.append("title", title.trim());
-      fd.append("description", desc.trim());
-      fd.append("category", category);
-      fd.append("isShort", "true");
-      fd.append("isPublic", "true");
-      fd.append("ageRestriction", "none");
-
-      await axios.post(`${BACKEND}/api/uploads`, fd, {
-        headers: authHeaders(),
-        // Better error handling for network/CORS issues
-        timeout: 300000, // 5 min timeout for large videos
-      });
-
-      setSuccess(true);
-      toast("Posted!", "success");
-    } catch (err) {
-      console.error("Post failed:", err);
-      const msg = err.message || "";
-      if (msg.includes("font") || msg.includes("drawtext")) {
-        toast("Text overlay failed — posting without baked text", "error");
-      } else if (msg.includes("Network Error") || msg.includes("NetworkError")) {
-        toast("Network error — check your connection and try again", "error");
-      } else {
-        toast("Failed: " + (err.response?.data?.message || msg || "Unknown error"), "error");
-      }
-    } finally {
-      setUploading(false);
-    }
-  };
 
   const fmt = (s) => {
     if (!s || !isFinite(s)) return "0:00";
