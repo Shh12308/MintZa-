@@ -54,27 +54,24 @@ const formatTimeAgo = (d) => {
   return `${Math.floor(diff / 2592000)}mo ago`;
 };
 const mapVideo = (v) => {
-  const proxyUrl = (url) => {
+  const buildUrl = (url) => {
     if (!url) return '';
-    // If it's a CDN URL, proxy it through our backend
-    if (url.startsWith('https://cdn.mintza.xyz/') || url.startsWith('https://mintza.xyz/')) {
-      return `${BACKEND}/api/video-proxy?url=${encodeURIComponent(url)}`;
+    // Already a full URL — use directly
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return url;
     }
-    // If it's a raw S3 key, proxy it
-    if (!url.startsWith('http')) {
-      const cfDomain = process.env.AWS_CLOUDFRONT_DOMAIN || 'https://cdn.mintza.xyz';
-      return `${BACKEND}/api/video-proxy?url=${encodeURIComponent(`${cfDomain}/${url}`)}`;
-    }
-    return url;
+    // Raw S3 key — construct full URL
+    const cfDomain = process.env.AWS_CLOUDFRONT_DOMAIN || 'https://cdn.mintza.xyz';
+    return `${cfDomain}/${url}`;
   };
 
   return {
     ...v,
     channelName: v.username || v.channelName || 'Unknown',
-    channelAvatar: proxyUrl(v.avatar || v.profile_url || v.channelAvatar || ''),
+    channelAvatar: buildUrl(v.avatar || v.profile_url || v.channelAvatar || ''),
     channelSubscribers: v.subscriber_count || v.channelSubscribers || 0,
-    src: proxyUrl(v.video_url || v.src || v.file_url || v.url || v.video || ''),
-    thumbnail: v.thumbnail_url || v.thumbnail || v.poster || '', // ✅ Thumbnails DON'T need proxy (they use <img>)
+    src: buildUrl(v.video_url || v.src || v.file_url || v.url || v.video || ''),
+    thumbnail: buildUrl(v.thumbnail_url || v.thumbnail || v.poster || ''),
     timeAgo: formatTimeAgo(v.created_at) || v.timeAgo || '',
     createdAt: v.created_at || v.createdAt || '',
     subtitles: v.auto_captions || v.subtitles || [],
