@@ -477,42 +477,43 @@ const SearchResults = ({ onClose }) => {
   }
 
   const renderSection = (title, items, CardComponent, icon) => {
-    if (items.length === 0) return null;
-    const SectionIcon = icon;
-    return (
-      <div className="mb-8">
-        <div className="flex items-center gap-2 mb-3">
-          <SectionIcon size={16} className="text-[#3ea6ff]" />
-          <h3 className="text-sm font-medium text-[#aaa]">{title}</h3>
-          <span className="text-xs text-[#717171]">({items.length})</span>
-        </div>
-        {title === 'Shorts' ? (
-          <div className="flex gap-3 overflow-x-auto pb-2 hide-scrollbar -mx-4 px-4">
-            {items.map(item => <ShortResultCard key={item.id} short={item} onClose={onClose} />)}
-          </div>
-        ) : (
-          <div className="space-y-1">
-            const propName =
-  title === 'Users'
-    ? 'user'
-    : title === 'Live'
-    ? 'stream'
-    : title === 'Music'
-    ? 'track'
-    : 'video';
-
-{items.map((item) => (
-  <CardComponent
-    key={item.id}
-    {...{ [propName]: item }}
-    onClose={onClose}
-  />
-))}
-          </div>
-        )}
+  if (items.length === 0) return null;
+  const SectionIcon = icon;
+  return (
+    <div className="mb-8">
+      <div className="flex items-center gap-2 mb-3">
+        <SectionIcon size={16} className="text-[#3ea6ff]" />
+        <h3 className="text-sm font-medium text-[#aaa]">{title}</h3>
+        <span className="text-xs text-[#717171]">({items.length})</span>
       </div>
-    );
-  };
+      {title === 'Shorts' ? (
+        <div className="flex gap-3 overflow-x-auto pb-2 hide-scrollbar -mx-4 px-4">
+          {items.map(item => <ShortResultCard key={item.id} short={item} onClose={onClose} />)}
+        </div>
+      ) : (
+        <div className="space-y-1">
+          {(() => {
+            const propName =
+              title === 'Users'
+                ? 'user'
+                : title === 'Live'
+                  ? 'stream'
+                  : title === 'Music'
+                    ? 'track'
+                    : 'video';
+            return items.map((item) => (
+              <CardComponent
+                key={item.id}
+                {...{ [propName]: item }}
+                onClose={onClose}
+              />
+            ));
+          })()}
+        </div>
+      )}
+    </div>
+  );
+};
 
   if (activeTab === 'all') {
     return (
