@@ -46,10 +46,7 @@ const CoinClicker = lazy(() => import("../pages/games/CoinClicker"));
 const CoinCatcher = lazy(() => import("../pages/games/CoinCatcher"));
 const MemoryMatch = lazy(() => import("../pages/games/MemoryMatch"));
 const WordScramble = lazy(() => import("../pages/games/WordScramble"));
-const CoinFlip = lazy(() => import("../pages/games/CoinFlip"));
-const Mines = lazy(() => import("../pages/games/Mines"));
-const Crash = lazy(() => import("../pages/games/Crash"));
-const Slots = lazy(() => import("../pages/games/Slots"));
+
 
 // Lazy-loaded Components
 const ChatModule = lazy(() => import("../components/ChatModule"));
