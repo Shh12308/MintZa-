@@ -1,7 +1,7 @@
-// src/pages/games/WordScramble.jsx
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { Coins, ArrowLeft, Lightbulb, SkipForward, Flame, Clock } from "lucide-react";
+import { Coins, ArrowLeft, Lightbulb, SkipForward, Flame } from "lucide-react";
+import { useGameBalance } from "../../context/GameContext";
 
 const WORDS = [
   { word: "PLANET", hint: "Earth is one" },
@@ -33,7 +33,6 @@ const WORDS = [
   { word: "WARRIOR", hint: "Fights in battles" },
   { word: "MONSTER", hint: "Scary creature" },
   { word: "TEMPLE", hint: "Place of worship" },
-  { word: "VOYAGE", hint: "Sea journey" },
   { word: "ZOMBIE", hint: "Undead creature" },
   { word: "SPHINX", hint: "Egyptian statue" },
   { word: "TREASURE", hint: "Hidden riches" },
@@ -41,16 +40,13 @@ const WORDS = [
   { word: "DUNGEON", hint: "Dark prison" },
   { word: "HARVEST", hint: "Gather crops" },
   { word: "PHANTOM", hint: "Ghost" },
-  { word: "CRYSTAL", hint: "Sparkling stone" },
   { word: "GLACIER", hint: "Ice river" },
   { word: "VOLCANO", hint: "Erupts lava" },
   { word: "ECLIPSE", hint: "Moon blocks sun" },
   { word: "TORNADO", hint: "Spinning wind" },
   { word: "HORIZON", hint: "Where sky meets earth" },
-  { word: "COMPASS", hint: "Navigation tool" },
   { word: "LANTERN", hint: "Portable light" },
   { word: "SAFARI", hint: "African wildlife trip" },
-  { word: "GLACIER", hint: "Slow-moving ice" },
   { word: "QUANTUM", hint: "Physics concept" },
   { word: "NEBULA", hint: "Space cloud" },
   { word: "METEOR", hint: "Shooting star" },
@@ -62,15 +58,15 @@ const scrambleWord = (word) => {
     const j = Math.floor(Math.random() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
-  // Make sure it's different from original
   if (arr.join("") === word && word.length > 2) {
     [arr[0], arr[1]] = [arr[1], arr[0]];
   }
   return arr.join("");
 };
 
-export default function WordScramble({ balance, onUpdateBalance }) {
+export default function WordScramble() {
   const navigate = useNavigate();
+  const { balance, addBalance } = useGameBalance();
   const [currentWord, setCurrentWord] = useState(null);
   const [guess, setGuess] = useState("");
   const [score, setScore] = useState(0);
@@ -82,6 +78,7 @@ export default function WordScramble({ balance, onUpdateBalance }) {
   const [message, setMessage] = useState(null);
   const [wordsCompleted, setWordsCompleted] = useState(0);
   const [usedWords, setUsedWords] = useState(new Set());
+  const [earnedSession, setEarnedSession] = useState(0);
   const inputRef = useRef(null);
 
   const getNextWord = () => {
@@ -96,7 +93,7 @@ export default function WordScramble({ balance, onUpdateBalance }) {
     setGuess("");
     setShowHint(false);
     setMessage(null);
-    inputRef.current?.focus();
+    setTimeout(() => inputRef.current?.focus(), 100);
   };
 
   useEffect(() => {
@@ -116,12 +113,20 @@ export default function WordScramble({ balance, onUpdateBalance }) {
       
       setScore((s) => s + points);
       setStreak((s) => s + 1);
-      setBestStreak((b) => Math.max(b, streak + 1));
+      const newBest = Math.max(bestStreak, streak + 1);
+      setBestStreak(newBest);
       setWordsCompleted((w) => w + 1);
       setHintsUsed(0);
+      setEarnedSession((e) => e + points);
       
       setMessage({ type: "success", text: `Correct! +${points} coins`, points });
-      localStorage.setItem("wordScramble_bestStreak", Math.max(bestStreak, streak + 1).toString());
+      localStorage.setItem("wordScramble_bestStreak", newBest.toString());
+
+      // Add to balance every 5 words
+      if ((wordsCompleted + 1) % 5 === 0) {
+        addBalance(points);
+        setEarnedSession(0);
+      }
 
       setTimeout(() => getNextWord(), 1200);
     } else {
@@ -142,12 +147,14 @@ export default function WordScramble({ balance, onUpdateBalance }) {
     getNextWord();
   };
 
-  // Save coins periodically
+  // Save any remaining earned coins on unmount
   useEffect(() => {
-    if (score > 0 && wordsCompleted % 5 === 0) {
-      onUpdateBalance?.(balance + score);
-    }
-  }, [wordsCompleted]);
+    return () => {
+      if (earnedSession > 0) {
+        addBalance(earnedSession);
+      }
+    };
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#0e0e10] text-white p-6">
@@ -173,7 +180,6 @@ export default function WordScramble({ balance, onUpdateBalance }) {
 
         {currentWord && (
           <div className="bg-[#18181b] rounded-2xl p-6 border border-[#2f2f35] mb-6">
-            {/* Scrambled Word */}
             <div className="flex justify-center gap-2 mb-6">
               {currentWord.scrambled.split("").map((letter, i) => (
                 <div
@@ -186,7 +192,6 @@ export default function WordScramble({ balance, onUpdateBalance }) {
               ))}
             </div>
 
-            {/* Hint */}
             {showHint && (
               <div className="text-center mb-4 p-3 bg-yellow-500/10 border border-yellow-500/30 rounded-xl">
                 <p className="text-sm text-yellow-400 flex items-center justify-center gap-1">
@@ -196,7 +201,6 @@ export default function WordScramble({ balance, onUpdateBalance }) {
               </div>
             )}
 
-            {/* Message */}
             {message && (
               <div className={`text-center mb-4 p-3 rounded-xl ${
                 message.type === "success"
@@ -207,7 +211,6 @@ export default function WordScramble({ balance, onUpdateBalance }) {
               </div>
             )}
 
-            {/* Input */}
             <form onSubmit={handleSubmit} className="flex gap-2 mb-4">
               <input
                 ref={inputRef}
@@ -227,7 +230,6 @@ export default function WordScramble({ balance, onUpdateBalance }) {
               </button>
             </form>
 
-            {/* Action Buttons */}
             <div className="flex gap-2">
               <button
                 onClick={handleHint}
@@ -246,7 +248,6 @@ export default function WordScramble({ balance, onUpdateBalance }) {
           </div>
         )}
 
-        {/* Stats */}
         <div className="grid grid-cols-3 gap-3 mb-6">
           <div className="bg-[#18181b] rounded-xl p-3 text-center">
             <div className="text-xs text-[#adadb8]">Words</div>
@@ -262,7 +263,6 @@ export default function WordScramble({ balance, onUpdateBalance }) {
           </div>
         </div>
 
-        {/* Scoring Info */}
         <div className="bg-[#18181b] rounded-xl p-4 text-sm text-[#adadb8]">
           <h3 className="font-bold text-white mb-2">How to Score</h3>
           <ul className="space-y-1">
