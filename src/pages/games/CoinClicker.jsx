@@ -1,10 +1,10 @@
-// src/pages/games/CoinClicker.jsx
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { 
   Coins, ArrowLeft, Zap, MousePointer, Clock, Star, 
-  Trophy, Flame, Crown, Sparkles, Gift, Rocket
+  Trophy, Flame, Crown, Sparkles, Rocket
 } from "lucide-react";
+import { useGameBalance } from "../../context/GameContext";
 
 const UPGRADES = [
   {
@@ -53,7 +53,7 @@ const UPGRADES = [
     effect: (level) => ({ clickMultiplier: Math.pow(3, level) }),
   },
   {
-    id: "lucky charm",
+    id: "lucky_charm",
     name: "Lucky Charm",
     desc: "Chance for 10× clicks",
     icon: Star,
@@ -79,14 +79,17 @@ const ACHIEVEMENTS = [
 ];
 
 const formatNumber = (n) => {
+  if (n == null || isNaN(n)) return "0";
   if (n < 1000) return Math.floor(n).toString();
   if (n < 1000000) return (n / 1000).toFixed(1) + "K";
   if (n < 1000000000) return (n / 1000000).toFixed(2) + "M";
   return (n / 1000000000).toFixed(2) + "B";
 };
 
-export default function CoinClicker({ balance, onUpdateBalance }) {
+export default function CoinClicker() {
   const navigate = useNavigate();
+  const { balance, addBalance } = useGameBalance();
+
   const [coins, setCoins] = useState(0);
   const [totalClicks, setTotalClicks] = useState(0);
   const [totalEarned, setTotalEarned] = useState(0);
@@ -106,24 +109,24 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
   const coinRef = useRef(null);
   const comboTimerRef = useRef(null);
 
-  // Load saved state
   useEffect(() => {
     const saved = localStorage.getItem("coinClicker_save");
     if (saved) {
-      const data = JSON.parse(saved);
-      setCoins(data.coins || 0);
-      setTotalClicks(data.totalClicks || 0);
-      setTotalEarned(data.totalEarned || 0);
-      setTotalUpgrades(data.totalUpgrades || 0);
-      setLuckyClicks(data.luckyClicks || 0);
-      setUpgradeLevels(data.upgradeLevels || {});
-      setPrestigeCount(data.prestigeCount || 0);
-      setPrestigeBonus(data.prestigeBonus || 1);
-      setUnlockedAchievements(new Set(data.unlockedAchievements || []));
+      try {
+        const data = JSON.parse(saved);
+        setCoins(data.coins || 0);
+        setTotalClicks(data.totalClicks || 0);
+        setTotalEarned(data.totalEarned || 0);
+        setTotalUpgrades(data.totalUpgrades || 0);
+        setLuckyClicks(data.luckyClicks || 0);
+        setUpgradeLevels(data.upgradeLevels || {});
+        setPrestigeCount(data.prestigeCount || 0);
+        setPrestigeBonus(data.prestigeBonus || 1);
+        setUnlockedAchievements(new Set(data.unlockedAchievements || []));
+      } catch (e) {}
     }
   }, []);
 
-  // Save state
   useEffect(() => {
     const saveData = {
       coins, totalClicks, totalEarned, totalUpgrades, luckyClicks,
@@ -133,7 +136,6 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
     localStorage.setItem("coinClicker_save", JSON.stringify(saveData));
   }, [coins, totalClicks, totalEarned, totalUpgrades, luckyClicks, upgradeLevels, prestigeCount, prestigeBonus, unlockedAchievements]);
 
-  // Calculate per second
   useEffect(() => {
     let ps = 0;
     for (const [id, level] of Object.entries(upgradeLevels)) {
@@ -148,7 +150,6 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
     setPerSecond(ps * prestigeBonus);
   }, [upgradeLevels, prestigeBonus]);
 
-  // Auto income
   useEffect(() => {
     if (perSecond <= 0) return;
     const interval = setInterval(() => {
@@ -159,7 +160,6 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
     return () => clearInterval(interval);
   }, [perSecond]);
 
-  // Check achievements
   const checkAchievements = useCallback((stats) => {
     for (const ach of ACHIEVEMENTS) {
       if (!unlockedAchievements.has(ach.id) && ach.check(stats)) {
@@ -169,16 +169,16 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
         if (ach.reward > 0) {
           setCoins((c) => c + ach.reward);
           setTotalEarned((t) => t + ach.reward);
+          addBalance(ach.reward);
         }
       }
     }
-  }, [unlockedAchievements]);
+  }, [unlockedAchievements, addBalance]);
 
   useEffect(() => {
     checkAchievements({ totalClicks, totalEarned, totalUpgrades, luckyClicks, perSecond, prestigeCount });
   }, [totalClicks, totalEarned, totalUpgrades, luckyClicks, perSecond, prestigeCount, checkAchievements]);
 
-  // Get click power
   const getClickPower = () => {
     let power = 1;
     let clickMultiplier = 1;
@@ -195,7 +195,6 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
     return Math.floor(power * clickMultiplier * prestigeBonus * (1 + combo * 0.1));
   };
 
-  // Handle click
   const handleClick = (e) => {
     const now = Date.now();
     const timeSinceLastClick = now - lastClickTime;
@@ -212,9 +211,7 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
 
     let earned = getClickPower();
     
-    // Lucky check
-    const luckyUpgrade = UPGRADES.find((u) => u.id === "lucky_touch");
-    const luckyLevel = upgradeLevels.lucky_touch || 0;
+    const luckyLevel = upgradeLevels.lucky_charm || 0;
     if (luckyLevel > 0) {
       const luckyChance = Math.min(0.5, luckyLevel * 0.1);
       if (Math.random() < luckyChance) {
@@ -227,7 +224,6 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
     setTotalEarned((t) => t + earned);
     setTotalClicks((t) => t + 1);
 
-    // Floating text
     const rect = coinRef.current?.getBoundingClientRect();
     if (rect) {
       const x = e.clientX - rect.left + (Math.random() - 0.5) * 60;
@@ -239,7 +235,6 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
       }, 1000);
     }
 
-    // Click particle effect
     const particleId = Date.now() + Math.random();
     setClickEffects((prev) => [...prev, { id: particleId, x: e.clientX, y: e.clientY }]);
     setTimeout(() => {
@@ -247,7 +242,6 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
     }, 600);
   };
 
-  // Buy upgrade
   const buyUpgrade = (upgrade) => {
     const level = upgradeLevels[upgrade.id] || 0;
     const cost = Math.floor(upgrade.baseCost * Math.pow(upgrade.costMultiplier, level));
@@ -259,13 +253,11 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
     setTotalUpgrades((t) => t + 1);
   };
 
-  // Prestige
   const handlePrestige = () => {
     if (totalEarned < 10000 * Math.pow(10, prestigeCount)) return;
 
-    const newBonus = prestigeBonus + 0.5;
     setPrestigeCount((p) => p + 1);
-    setPrestigeBonus(newBonus);
+    setPrestigeBonus((p) => p + 0.5);
     setCoins(0);
     setTotalClicks(0);
     setTotalEarned(0);
@@ -280,7 +272,6 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
 
   return (
     <div className="min-h-screen bg-[#0e0e10] text-white">
-      {/* Achievement Popup */}
       {newAchievement && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-gradient-to-r from-yellow-600 to-orange-600 px-6 py-3 rounded-xl shadow-2xl animate-bounce">
           <div className="flex items-center gap-3">
@@ -296,13 +287,8 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
         </div>
       )}
 
-      {/* Click particles */}
       {clickEffects.map((p) => (
-        <div
-          key={p.id}
-          className="fixed pointer-events-none z-40"
-          style={{ left: p.x, top: p.y }}
-        >
+        <div key={p.id} className="fixed pointer-events-none z-40" style={{ left: p.x, top: p.y }}>
           {[...Array(6)].map((_, i) => (
             <div
               key={i}
@@ -316,7 +302,6 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
         </div>
       ))}
 
-      {/* Header */}
       <div className="bg-[#18181b] border-b border-[#2f2f35] p-4">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
           <button onClick={() => navigate("/games")} className="flex items-center gap-2 text-[#adadb8] hover:text-white">
@@ -330,7 +315,7 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
             )}
             <div className="flex items-center gap-1 text-yellow-400 font-bold">
               <Coins className="w-5 h-5" />
-              {formatNumber(coins)}
+              {formatNumber(balance ?? 0)}
             </div>
           </div>
         </div>
@@ -339,9 +324,7 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
       <div className="max-w-4xl mx-auto p-4">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           
-          {/* Left: Click Area */}
           <div className="flex flex-col items-center">
-            {/* Stats */}
             <div className="grid grid-cols-3 gap-2 w-full mb-6">
               <div className="bg-[#18181b] rounded-xl p-3 text-center">
                 <div className="text-xs text-[#adadb8]">Per Click</div>
@@ -357,7 +340,6 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
               </div>
             </div>
 
-            {/* Combo indicator */}
             {combo > 2 && (
               <div className="mb-2 text-center animate-pulse">
                 <span className="text-sm font-black text-orange-400">
@@ -366,7 +348,6 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
               </div>
             )}
 
-            {/* Coin Button */}
             <div className="relative" ref={coinRef}>
               <button
                 onClick={handleClick}
@@ -375,7 +356,6 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
                 <Coins className="w-24 h-24 text-yellow-900" />
               </button>
 
-              {/* Floating texts */}
               {floatingTexts.map((ft) => (
                 <div
                   key={ft.id}
@@ -391,7 +371,6 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
 
             <p className="text-[#56565f] text-sm mt-4">Click the coin!</p>
 
-            {/* Prestige Button */}
             <button
               onClick={() => setShowPrestige(true)}
               className={`mt-4 px-6 py-2 rounded-lg text-sm font-bold border transition ${
@@ -405,7 +384,6 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
             </button>
           </div>
 
-          {/* Right: Upgrades */}
           <div>
             <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
               <Zap className="text-yellow-400" /> Upgrades
@@ -462,7 +440,6 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
           </div>
         </div>
 
-        {/* Achievements Section */}
         <div className="mt-8">
           <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
             <Trophy className="text-yellow-400" /> Achievements ({unlockedAchievements.size}/{ACHIEVEMENTS.length})
@@ -494,7 +471,6 @@ export default function CoinClicker({ balance, onUpdateBalance }) {
         </div>
       </div>
 
-      {/* Prestige Modal */}
       {showPrestige && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
           <div className="bg-[#18181b] rounded-2xl p-6 max-w-sm w-full border border-[#2f2f35]">
