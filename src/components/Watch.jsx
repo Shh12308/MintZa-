@@ -1,6 +1,6 @@
 // Watch.jsx
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import ShakaVideo from "../components/ShakaVideo";
+import HlsVideo from "../components/HlsVideo";
 import { useUnifiedVideo } from "../context/UnifiedVideoContext";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -17,16 +17,6 @@ import {
   ClipboardDocumentCheckIcon, CheckIcon, BellIcon,
   ChartBarIcon,
 } from '@heroicons/react/24/solid';
-
-// ✅ FIX 1: Added 'Failed loading tracks' to silence the harmless Shaka UI warning
-(() => {
-  const o = console.error;
-  const p = ['AbortError', 'NotAllowedError', 'Failed loading tracks'];
-  console.error = function (...a) { 
-    const msg = a.map(x => typeof x === 'string' ? x : (x?.message || '')).join(' ');
-    if (!p.some(q => msg.includes(q))) o.apply(console, a); 
-  };
-})();
 
 const formatNumber = (n) => {
   if (!n) return '0';
@@ -56,11 +46,9 @@ const formatTimeAgo = (d) => {
 const mapVideo = (v) => {
   const buildUrl = (url) => {
     if (!url) return '';
-    // Already a full URL — use directly
     if (url.startsWith('http://') || url.startsWith('https://')) {
       return url;
     }
-    // Raw S3 key — construct full URL
     const cfDomain = process.env.AWS_CLOUDFRONT_DOMAIN || 'https://cdn.mintza.xyz';
     return `${cfDomain}/${url}`;
   };
@@ -215,7 +203,7 @@ function SettingsMenu({ tracks, currentQuality, currentSpeed, showStats, onClose
                 </button>
               );
             })}
-            {qualities.length === 0 && <div className="px-4 py-4 text-xs text-[#717171] text-center">No adaptive qualities available.<br />Use HLS (.m3u8) or DASH (.mpd) for quality options.</div>}
+            {qualities.length === 0 && <div className="px-4 py-4 text-xs text-[#717171] text-center">No adaptive qualities available.<br />Use HLS (.m3u8) for quality options.</div>}
           </>
         )}
         {page === 'speed' && (
@@ -503,11 +491,12 @@ export default function Watch() {
     if (!player) return;
     try {
       if (trackOrAuto === 'auto') {
-        player.configure('streaming.abr.enabled', true);
+        // hls.js: -1 = auto ABR
+        player.selectVariantTrack(-1, true);
         setCurrentQualityLabel('Auto');
         flashQualityBadge('Auto');
       } else {
-        player.configure('streaming.abr.enabled', false);
+        // hls.js: pass the track object (has .id)
         player.selectVariantTrack(trackOrAuto, true);
         const label = `${trackOrAuto.height}p${trackOrAuto.frameRate > 30 ? ` (${Math.round(trackOrAuto.frameRate)}fps)` : ''}`;
         setCurrentQualityLabel(label);
@@ -561,14 +550,6 @@ export default function Watch() {
     const fn = () => setIsMobile(window.innerWidth < 1024);
     window.addEventListener('resize', fn);
     return () => window.removeEventListener('resize', fn);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (shakaPlayerRef.current?._cleanupTracks) {
-        shakaPlayerRef.current._cleanupTracks();
-      }
-    };
   }, []);
 
   useEffect(() => {
@@ -741,22 +722,19 @@ export default function Watch() {
           <div ref={containerRef}
             className={`relative bg-black w-full overflow-hidden group select-none ${showMiniPlayer && isMobile ? 'h-0 opacity-0 pointer-events-none' : 'aspect-video'} transition-all duration-300`}>
 
-            <ShakaVideo
+            <HlsVideo
               src={activeVideo.src}
               subtitles={activeVideo.subtitles || []}
               autoplay
               controls={false}
-              adTagUrl={activeVideo.adTagUrl || null}
               onContainerInteract={handlePlayerTap}
               onContainerMouseMove={flashControls}
-              onAdStart={() => { setIsBuffering(false); }}
-              onAdEnd={() => {}}
-              onAdError={() => {}}
               onError={(err) => { if (err) { console.error(err); setIsBuffering(false); } }}
               onPlayerReady={(api) => {
                 videoRef.current = api.videoEl;
                 shakaPlayerRef.current = api.shakaPlayer;
-                
+
+                // Pull tracks immediately (HLS manifest already parsed at this point)
                 const handleTracksChanged = () => {
                   try {
                     const variantTracks = api.shakaPlayer.getVariantTracks().filter(t => t.height);
@@ -765,11 +743,10 @@ export default function Watch() {
                     }
                   } catch (e) {}
                 };
-                
+
+                // Run once right away + listen for future quality switches
+                handleTracksChanged();
                 api.shakaPlayer.addEventListener('trackschanged', handleTracksChanged);
-                shakaPlayerRef.current._cleanupTracks = () => {
-                  api.shakaPlayer.removeEventListener('trackschanged', handleTracksChanged);
-                };
 
                 const video = api.videoEl;
                 video.addEventListener("timeupdate", handleTimeUpdate);
@@ -874,20 +851,23 @@ export default function Watch() {
                 </div>
               </div>
             </div>
-          </div>
 
-          <DescriptionBox video={activeVideo} />
-          <CommentSection videoId={activeVideo.id} user={user} />
+            <DescriptionBox video={activeVideo} />
+            <CommentSection videoId={activeVideo.id} user={user} />
+          </div>
         </div>
 
-        {!theaterMode && (
-          <div className="w-full lg:w-[402px] flex-shrink-0">
-            <RecommendedSidebar videos={videos} currentId={activeVideo.id} onLoad={loadVideoById} onNavigate={navigate} />
-          </div>
-        )}
+        <div className={`w-full lg:w-[402px] flex-shrink-0 ${theaterMode ? 'hidden' : ''}`}>
+          <RecommendedSidebar
+            videos={videos}
+            currentId={activeVideo.id}
+            onLoad={loadVideoById}
+            onNavigate={(path) => navigate(path)}
+          />
+        </div>
       </div>
 
-      {showMiniPlayer && isMobile && (
+      {showMiniPlayer && (
         <MiniPlayer
           video={activeVideo}
           isMuted={isMuted}
@@ -913,7 +893,8 @@ export default function Watch() {
           onToggleStats={() => setShowStats(v => !v)}
         />
       )}
-      {toast && <Toast message={toast} onDone={() => setToast(null)} />}
+
+      <Toast message={toast} onDone={() => setToast(null)} />
     </div>
   );
 }
