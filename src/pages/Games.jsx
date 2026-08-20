@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { 
   Coins, MousePointer, ArrowDown, Brain, Star, Trophy
 } from "lucide-react";
-import { useGameBalance } from "../../context/GameContext";
+import { useGameBalance } from "../context/GameContext";
 
 const GAMES = [
   {
