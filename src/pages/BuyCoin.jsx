@@ -10,6 +10,20 @@ const COIN_PACKAGES = [
   { id: 4, amount: 5000, price: 39.99, bonus: 1000 },
 ];
 
+// ✅ Centralized token helper - use this everywhere
+const getToken = () => {
+  return localStorage.getItem("token") || 
+         localStorage.getItem("mintza_token") ||
+         localStorage.getItem("access_token");
+};
+
+// ✅ Centralized auth headers helper
+const getAuthHeaders = () => {
+  const token = getToken();
+  if (!token) return {};
+  return { Authorization: `Bearer ${token}` };
+};
+
 export default function ShopPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -38,17 +52,33 @@ export default function ShopPage() {
   }, [successParam, cancelledParam, coinsParam]);
 
   const loadBalance = async () => {
+    const token = getToken();
+    if (!token) {
+      console.log("No token found, skipping balance load");
+      return;
+    }
+
     try {
-      const token = localStorage.getItem("token") || localStorage.getItem("mintza_token");
-      if (!token) return;
       const res = await fetch(`${BACKEND}/api/wallet/balance`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: getAuthHeaders(),
+        credentials: 'include',
       });
-      if (!res.ok) return;
+
+      if (res.status === 401 || res.status === 403) {
+        console.error("Auth failed for balance endpoint");
+        // Don't redirect here, just return silently
+        return;
+      }
+
+      if (!res.ok) {
+        console.error("Balance fetch failed:", res.status);
+        return;
+      }
+
       const data = await res.json();
-      setBalance(data.balance ?? 0);
+      setBalance(data.balance ?? data.data?.balance ?? 0);
     } catch (err) {
-      console.error("Failed to load balance", err);
+      console.error("Failed to load balance:", err);
     }
   };
 
@@ -56,23 +86,32 @@ export default function ShopPage() {
     loadBalance();
   }, []);
 
+  // ✅ Reload balance when coming back from successful payment
+  useEffect(() => {
+    if (showSuccess) {
+      loadBalance();
+    }
+  }, [showSuccess]);
+
   const handleBuyCoins = async (pkg) => {
+    const token = getToken();
+    
+    if (!token) {
+      setError("Please login to purchase coins");
+      return;
+    }
+
     setIsPurchasing(pkg.id);
     setError(null);
-    try {
-      const token = localStorage.getItem("token") || localStorage.getItem("mintza_token");
-      if (!token) {
-        setError("Please login to purchase coins");
-        setIsPurchasing(null);
-        return;
-      }
 
+    try {
       const res = await fetch(`${BACKEND}/api/wallet/purchase-coins`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          ...getAuthHeaders(),
         },
+        credentials: 'include',
         body: JSON.stringify({
           amount: pkg.amount,
           price: pkg.price,
@@ -80,16 +119,23 @@ export default function ShopPage() {
         }),
       });
 
+      // Handle auth errors
+      if (res.status === 401 || res.status === 403) {
+        setError("Session expired. Please login again.");
+        setIsPurchasing(null);
+        return;
+      }
+
       const data = await res.json();
 
       if (data.success && data.url) {
         window.location.href = data.url;
       } else {
-        setError(data.error || "Failed to create checkout session");
+        setError(data.error || data.message || "Failed to create checkout session");
         setIsPurchasing(null);
       }
     } catch (err) {
-      console.error(err);
+      console.error("Purchase error:", err);
       setError("Error connecting to payment service");
       setIsPurchasing(null);
     }
