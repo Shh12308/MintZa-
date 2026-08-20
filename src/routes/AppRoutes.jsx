@@ -41,7 +41,7 @@ const Messages = lazy(() => import("../pages/Messages"));
 const Livestreams = lazy(() => import("../pages/Livestreams"));
 
 // Lazy-loaded Games
-const GamesHub = lazy(() => import("../pages/games/Games"));
+const GamesHub = lazy(() => import("../pages/Games"));
 const CoinClicker = lazy(() => import("../pages/games/CoinClicker"));
 const CoinCatcher = lazy(() => import("../pages/games/CoinCatcher"));
 const MemoryMatch = lazy(() => import("../pages/games/MemoryMatch"));
