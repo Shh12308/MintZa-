@@ -4,9 +4,10 @@ import axios from "axios";
 import {
   Upload, ArrowLeft, Image as ImageIcon, Loader2, CheckCircle, AlertCircle,
   Database, HardDrive, Camera, ImagePlus, X, Crop,
-  GripVertical
+  GripVertical, Film
 } from "lucide-react";
 import { BACKEND } from "../utils/api";
+import { needsTranscode, transcodeToMp4 } from "../utils/transcode";
 import CustomVideoPlayer from "../components/CustomVideoPlayer";
 
 const getAuthHeaders = () => {
@@ -74,6 +75,10 @@ export default function VideoUploadPage() {
   const [uploadedBytes, setUploadedBytes] = useState(0);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
+
+  // === TRANSCODE STATES ===
+  const [transcoding, setTranscoding] = useState(false);
+  const [transcodeProgress, setTranscodeProgress] = useState(0);
 
   // === CLEANUP ===
   useEffect(() => {
@@ -390,13 +395,32 @@ export default function VideoUploadPage() {
     speedSamplesRef.current = [];
 
     try {
+      let fileToUpload = file;
+
+      // ── Phase 0: Transcode if needed (.mov, .avi, etc.) ──
+      if (needsTranscode(file)) {
+        setUploadPhase("transcode");
+        setTranscodeProgress(0);
+
+        fileToUpload = await transcodeToMp4(file, (ratio) => {
+          setTranscodeProgress(Math.round(ratio * 100));
+        });
+
+        console.log(`Transcoded: ${file.name} (${formatBytes(file.size)}) → ${fileToUpload.name} (${formatBytes(fileToUpload.size)})`);
+
+        // Update preview to the MP4 version
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        setPreviewUrl(URL.createObjectURL(fileToUpload));
+        setFile(fileToUpload);
+      }
+
       // ── Phase 1: Get presigned URL(s) ──
       setUploadPhase("presigned");
 
       const { data: videoPresigned } = await axios.get(
         `${BACKEND}/api/uploadv`,
         {
-          params: { filename: file.name, contentType: file.type, type: "video" },
+          params: { filename: fileToUpload.name, contentType: fileToUpload.type, type: "video" },
           headers: getAuthHeaders(),
         }
       );
@@ -423,9 +447,6 @@ export default function VideoUploadPage() {
 
       // ── Phase 2: Upload video to S3 ──
       setUploadPhase("s3");
-
-      console.log("Presigned URL object:", videoPresigned);
-      console.log("Uploading to URL:", videoPresigned.uploadUrl);
 
       await new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
@@ -471,8 +492,8 @@ export default function VideoUploadPage() {
         xhr.addEventListener("abort", () => reject(new Error("Cancelled")));
 
         xhr.open("PUT", videoPresigned.uploadUrl);
-        xhr.setRequestHeader("Content-Type", file.type);
-        xhr.send(file);
+        xhr.setRequestHeader("Content-Type", fileToUpload.type);
+        xhr.send(fileToUpload);
       });
 
       // ── Phase 3: Upload thumbnail to S3 (if set) ──
@@ -559,6 +580,12 @@ export default function VideoUploadPage() {
   // PHASE CONFIG
   // ==========================================
   const phaseConfig = {
+    transcode: {
+      label: "Converting to MP4...",
+      sub: `.${file?.name?.split('.').pop()?.toUpperCase()} files are auto-converted for playback`,
+      Icon: Film,
+      progress: transcodeProgress,
+    },
     presigned: {
       label: "Preparing upload...",
       sub: "Requesting secure upload URLs",
@@ -592,6 +619,7 @@ export default function VideoUploadPage() {
       : null;
 
   const canUpload = !uploading && file && title.trim();
+  const fileNeedsTranscode = file ? needsTranscode(file) : false;
 
   // ==========================================
   // RENDER
@@ -617,12 +645,11 @@ export default function VideoUploadPage() {
             {previewUrl && !captureMode ? (
               <>
                 <video
-  src={previewUrl}
-  controls
-  className="w-full h-full object-contain"
-  onerror={(e) => console.warn("Video error suppressed:", e.target.error?.message)}
-  playsInline
-/>
+                  src={previewUrl}
+                  controls
+                  className="w-full h-full object-contain"
+                  playsInline
+                />
                 {!uploading && (
                   <button
                     onClick={removeFile}
@@ -685,11 +712,25 @@ export default function VideoUploadPage() {
 
           {/* File info */}
           {file && (
-            <div className="text-xs text-zinc-400 bg-zinc-900/50 rounded-lg border border-zinc-800 p-3 space-y-0.5">
-              <p className="font-medium text-zinc-300 truncate">{file.name}</p>
+            <div className="text-xs text-zinc-400 bg-zinc-900/50 rounded-lg border border-zinc-800 p-3 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <p className="font-medium text-zinc-300 truncate pr-2">{file.name}</p>
+                {fileNeedsTranscode && (
+                  <span className="shrink-0 text-[10px] font-medium text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full flex items-center gap-1">
+                    <Film className="w-3 h-3" />
+                    Will convert to MP4
+                  </span>
+                )}
+              </div>
               <p>
                 {formatBytes(file.size)} • {file.type}
               </p>
+              {fileNeedsTranscode && (
+                <p className="text-amber-400/70 text-[11px] leading-relaxed">
+                  .{file.name.split('.').pop()} files don't play in all browsers. 
+                  Your video will be automatically converted to MP4 before upload — this may take a moment.
+                </p>
+              )}
             </div>
           )}
 
@@ -861,7 +902,7 @@ export default function VideoUploadPage() {
           {uploading && currentPhase && (
             <div className="bg-zinc-900 border border-blue-500/30 rounded-xl p-5 space-y-4">
               <div className="flex items-center gap-3">
-                <currentPhase.Icon className="w-5 h-5 text-blue-400 animate-pulse" />
+                <currentPhase.Icon className={`w-5 h-5 ${uploadPhase === 'transcode' ? 'text-amber-400' : 'text-blue-400'} animate-pulse`} />
                 <div>
                   <p className="text-sm font-semibold">{currentPhase.label}</p>
                   <p className="text-xs text-zinc-500">{currentPhase.sub}</p>
@@ -872,12 +913,15 @@ export default function VideoUploadPage() {
                 <>
                   <div className="w-full bg-zinc-800 rounded-full h-2 overflow-hidden">
                     <div
-                      className="h-full bg-blue-500 rounded-full transition-all duration-300 ease-out"
-                      style={{ width: `${uploadProgress}%` }}
+                      className={`h-full rounded-full transition-all duration-300 ease-out ${uploadPhase === 'transcode' ? 'bg-amber-500' : 'bg-blue-500'}`}
+                      style={{ width: `${currentPhase.progress}%` }}
                     />
                   </div>
                   <div className="flex items-center justify-between text-xs text-zinc-500">
-                    <span>{uploadProgress}%</span>
+                    <span>{currentPhase.progress}%</span>
+                    {uploadPhase === 'transcode' && (
+                      <span>Please don't close this tab</span>
+                    )}
                     {estimatedTimeRemaining !== null && estimatedTimeRemaining > 0 && (
                       <span>~{estimatedTimeRemaining}s remaining</span>
                     )}
@@ -1036,10 +1080,14 @@ export default function VideoUploadPage() {
               <Upload className="w-5 h-5" />
             )}
             {uploading
-              ? uploadPhase === "s3"
-                ? `Uploading... ${uploadProgress}%`
-                : "Processing..."
-              : "Upload Video"}
+              ? uploadPhase === "transcode"
+                ? `Converting... ${transcodeProgress}%`
+                : uploadPhase === "s3"
+                  ? `Uploading... ${uploadProgress}%`
+                  : "Processing..."
+              : fileNeedsTranscode
+                ? "Convert & Upload"
+                : "Upload Video"}
           </button>
 
           <p className="text-xs text-zinc-600 text-center">
