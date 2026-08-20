@@ -11,6 +11,13 @@ const Home = lazy(() => import("../pages/MintZaHome"));
 const NotFound = lazy(() => import("../pages/NotFound"));
 const UploadShorts = lazy(() => import("../pages/UploadShorts"));
 const CallBack = lazy(() => import("../pages/CallBack"));
+const Faith = lazy(() => import("../pages/Faith"));
+const FaithRead = lazy(() => import("../pages/FaithRead"));
+const FaithSearch = lazy(() => import("../pages/FaithSearch"));
+const FaithPrayers = lazy(() => import("../pages/FaithPrayers"));
+const FaithBookmarks = lazy(() => import("../pages/FaithBookmarks"));
+const FaithDevotional = lazy(() => import("../pages/FaithDevotional"));
+
 const AuthCallBack = lazy(() => import("../pages/AuthCallBack"));
 const Verification = lazy(() => import("../pages/Verification"));
 const Library = lazy(() => import("../pages/Library"));
@@ -160,6 +167,14 @@ function AppRoutes() {
         <Route path="/messagerequest" element={<MessageRequest />} />
         <Route path="/notifications" element={<Notifications />} />
 
+         <Route path="/faith" element={<Faith />} />
+<Route path="/faith/read" element={<FaithRead />} />
+<Route path="/faith/read/:book/:chapter" element={<FaithRead />} />
+<Route path="/faith/search" element={<FaithSearch />} />
+<Route path="/faith/prayers" element={<FaithPrayers />} />
+<Route path="/faith/bookmarks" element={<FaithBookmarks />} />
+<Route path="/faith/devotional" element={<FaithDevotional />} />
+         
         {/* Settings */}
         <Route path="/settings" element={<SettingsAndPrivacy />} />
 
