@@ -1,35 +1,18 @@
-// utils/transcode.js
 import { createFFmpeg, fetchFile } from '@ffmpeg/ffmpeg';
 
 const ffmpeg = createFFmpeg({
   log: false,
-  progress: ({ ratio }) => {
-    if (typeof onProgress === 'function') onProgress(ratio);
-  },
+  corePath: '/ffmpeg-core.js',   // ← ADD THIS
 });
 
 let loadPromise = null;
 let onProgress = null;
 
-// Formats that need transcoding
 const NEEDS_TRANSCODE = new Set(['mov', 'avi', 'wmv', 'flv', 'mkv', 'm4v', '3gp', 'mts', 'm2ts']);
 
 export function needsTranscode(file) {
   const ext = file.name.split('.').pop().toLowerCase();
   return NEEDS_TRANSCODE.has(ext);
-}
-
-export async function loadFFmpeg(onLoadProgress) {
-  if (ffmpeg.isLoaded()) return;
-  if (!loadPromise) {
-    loadPromise = ffmpeg.load();
-  }
-  try {
-    await loadPromise;
-  } catch (err) {
-    loadPromise = null;
-    throw err;
-  }
 }
 
 export async function transcodeToMp4(file, progressCallback) {
@@ -39,13 +22,18 @@ export async function transcodeToMp4(file, progressCallback) {
 
   onProgress = progressCallback;
 
-  // Load FFmpeg if not loaded
-  await loadFFmpeg();
+  if (!ffmpeg.isLoaded()) {
+    if (!loadPromise) loadPromise = ffmpeg.load();
+    try {
+      await loadPromise;
+    } catch (err) {
+      loadPromise = null;
+      throw err;
+    }
+  }
 
-  // Write input file to FFmpeg's virtual filesystem
   ffmpeg.FS('writeFile', inputName, await fetchFile(file));
 
-  // Run transcode
   await ffmpeg.run(
     '-i', inputName,
     '-c:v', 'libx264',
@@ -62,16 +50,13 @@ export async function transcodeToMp4(file, progressCallback) {
     outputName,
   );
 
-  // Read output
   const data = ffmpeg.FS('readFile', outputName);
 
-  // Cleanup virtual filesystem
   try { ffmpeg.FS('unlink', inputName); } catch (_) {}
   try { ffmpeg.FS('unlink', outputName); } catch (_) {}
 
   onProgress = null;
 
-  // Create new File object
   const mp4Blob = new Blob([data.buffer], { type: 'video/mp4' });
   const mp4Name = file.name.replace(/\.\w+$/, '.mp4');
   return new File([mp4Blob], mp4Name, {
