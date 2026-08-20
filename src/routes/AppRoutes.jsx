@@ -40,6 +40,17 @@ const BrowsePage = lazy(() => import("../pages/BrowsePage"));
 const Messages = lazy(() => import("../pages/Messages"));
 const Livestreams = lazy(() => import("../pages/Livestreams"));
 
+// Lazy-loaded Games
+const GamesHub = lazy(() => import("../pages/games/Games"));
+const CoinClicker = lazy(() => import("../pages/games/CoinClicker"));
+const CoinCatcher = lazy(() => import("../pages/games/CoinCatcher"));
+const MemoryMatch = lazy(() => import("../pages/games/MemoryMatch"));
+const WordScramble = lazy(() => import("../pages/games/WordScramble"));
+const CoinFlip = lazy(() => import("../pages/games/CoinFlip"));
+const Mines = lazy(() => import("../pages/games/Mines"));
+const Crash = lazy(() => import("../pages/games/Crash"));
+const Slots = lazy(() => import("../pages/games/Slots"));
+
 // Lazy-loaded Components
 const ChatModule = lazy(() => import("../components/ChatModule"));
 const MessageRequest = lazy(() => import("../components/MessageRequest"));
@@ -106,7 +117,7 @@ function AppRoutes() {
         <Route path="/auth/callback" element={<AuthCallBack />} />
         <Route path="/callback" element={<CallBack />} />
         <Route path="/verify" element={<Verification />} />
-         <Route path="/sound/:soundId" element={<SoundPage />} />
+        <Route path="/sound/:soundId" element={<SoundPage />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
 
         {/* Video Watch */}
@@ -154,6 +165,21 @@ function AppRoutes() {
 
         {/* Settings */}
         <Route path="/settings" element={<SettingsAndPrivacy />} />
+
+        {/* Games Hub */}
+        <Route path="/games" element={<GamesHub />} />
+
+        {/* Casual / All-Ages Games */}
+        <Route path="/games/clicker" element={<CoinClicker />} />
+        <Route path="/games/catcher" element={<CoinCatcher />} />
+        <Route path="/games/memory" element={<MemoryMatch />} />
+        <Route path="/games/wordscramble" element={<WordScramble />} />
+
+        {/* Luck / Coin Games */}
+        <Route path="/games/coinflip" element={<CoinFlip />} />
+        <Route path="/games/mines" element={<Mines />} />
+        <Route path="/games/crash" element={<Crash />} />
+        <Route path="/games/slots" element={<Slots />} />
 
         {/* 404 — Must be last */}
         <Route path="*" element={<NotFound />} />
