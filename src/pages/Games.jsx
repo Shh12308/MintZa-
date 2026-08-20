@@ -1,10 +1,9 @@
-// src/pages/Games.jsx
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { 
-  Coins, CircleDot, Bomb, TrendingUp, Gift, Dice1,
-  MousePointer, ArrowDown, Brain, Star, Trophy, Flame
+  Coins, MousePointer, ArrowDown, Brain, Star, Trophy
 } from "lucide-react";
+import { useGameBalance } from "../../context/GameContext";
 
 const GAMES = [
   {
@@ -51,32 +50,11 @@ const GAMES = [
     badge: "📝 WORD",
     badgeColor: "bg-blue-500",
   },
-  {
-    id: "coinflip",
-    name: "Coin Flip",
-    desc: "50/50 chance. Double your coins!",
-    icon: CircleDot,
-    color: "from-yellow-500 to-amber-500",
-    bg: "bg-yellow-500/10",
-    border: "border-yellow-500/30",
-    badge: "🎰 LUCK",
-    badgeColor: "bg-yellow-600",
-  },
-  {
-    id: "mines",
-    name: "Mines",
-    desc: "Avoid mines. Cash out anytime!",
-    icon: Bomb,
-    color: "from-red-500 to-pink-500",
-    bg: "bg-red-500/10",
-    border: "border-red-500/30",
-    badge: "💣 RISKY",
-    badgeColor: "bg-red-500",
-  },
 ];
 
-export default function GamesHub({ balance, onUpdateBalance }) {
+export default function GamesHub() {
   const navigate = useNavigate();
+  const { balance } = useGameBalance();
 
   return (
     <div className="min-h-screen bg-[#0e0e10] text-white p-6">
@@ -94,13 +72,13 @@ export default function GamesHub({ balance, onUpdateBalance }) {
             <div className="text-xs text-[#adadb8]">Balance</div>
             <div className="flex items-center gap-2 text-xl font-bold text-yellow-400">
               <Coins className="w-5 h-5" />
-              {balance.toLocaleString()}
+              {(balance ?? 0).toLocaleString()}
             </div>
           </div>
         </div>
 
         {/* Games Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
           {GAMES.map((game) => (
             <button
               key={game.id}
@@ -120,6 +98,11 @@ export default function GamesHub({ balance, onUpdateBalance }) {
               <p className="text-sm text-[#adadb8]">{game.desc}</p>
             </button>
           ))}
+        </div>
+
+        {/* Info */}
+        <div className="mt-8 text-center text-xs text-[#56565f]">
+          <p>All games are free to play. Coins earned are added to your balance.</p>
         </div>
       </div>
     </div>
