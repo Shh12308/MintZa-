@@ -1,7 +1,7 @@
-// src/pages/games/MemoryMatch.jsx
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { Coins, ArrowLeft, Clock, Zap, Star } from "lucide-react";
+import { Coins, ArrowLeft, Star } from "lucide-react";
+import { useGameBalance } from "../../context/GameContext";
 
 const EMOJI_SETS = {
   animals: ["🐱", "🐶", "🐰", "🦊", "🐻", "🐼", "🐨", "🦁"],
@@ -18,8 +18,9 @@ const GRID_SIZES = {
   expert: { pairs: 18, cols: 6, rows: 6 },
 };
 
-export default function MemoryMatch({ balance, onUpdateBalance }) {
+export default function MemoryMatch() {
   const navigate = useNavigate();
+  const { balance, addBalance } = useGameBalance();
   const [difficulty, setDifficulty] = useState(null);
   const [theme, setTheme] = useState("animals");
   const [cards, setCards] = useState([]);
@@ -34,6 +35,7 @@ export default function MemoryMatch({ balance, onUpdateBalance }) {
   const [showPreview, setShowPreview] = useState(false);
   const timerRef = useRef(null);
   const lockRef = useRef(false);
+  const comboRef = useRef(0);
 
   const startGame = (diff) => {
     setDifficulty(diff);
@@ -49,13 +51,13 @@ export default function MemoryMatch({ balance, onUpdateBalance }) {
     setMoves(0);
     setTimer(0);
     setCombo(0);
+    comboRef.current = 0;
     setScore(0);
     setGameComplete(false);
     setIsPlaying(false);
     setShowPreview(true);
     lockRef.current = true;
 
-    // Show all cards briefly
     setTimeout(() => {
       setShowPreview(false);
       lockRef.current = false;
@@ -84,7 +86,6 @@ export default function MemoryMatch({ balance, onUpdateBalance }) {
 
       const [first, second] = newFlipped;
       if (cards[first].emoji === cards[second].emoji) {
-        // Match!
         const newMatched = new Set(matched);
         newMatched.add(first);
         newMatched.add(second);
@@ -92,14 +93,14 @@ export default function MemoryMatch({ balance, onUpdateBalance }) {
         setFlipped([]);
         lockRef.current = false;
 
-        const newCombo = combo + 1;
+        comboRef.current += 1;
+        const newCombo = comboRef.current;
         setCombo(newCombo);
         const comboBonus = Math.floor(newCombo * 2);
         const movePoints = 10;
         const points = movePoints + comboBonus;
         setScore((s) => s + points);
 
-        // Check win
         if (newMatched.size === cards.length) {
           clearInterval(timerRef.current);
           const timeBonus = Math.max(0, 300 - timer * 2);
@@ -107,10 +108,10 @@ export default function MemoryMatch({ balance, onUpdateBalance }) {
           const finalScore = score + points + timeBonus + moveBonus;
           setScore(finalScore);
           setGameComplete(true);
-          onUpdateBalance?.(balance + finalScore);
+          addBalance(finalScore);
         }
       } else {
-        // No match
+        comboRef.current = 0;
         setCombo(0);
         setTimeout(() => {
           setFlipped([]);
@@ -120,16 +121,16 @@ export default function MemoryMatch({ balance, onUpdateBalance }) {
     }
   };
 
-  const getReward = () => {
-    if (!difficulty) return { coins: 0, stars: 0 };
-    const base = { easy: 50, medium: 100, hard: 200, expert: 400 };
-    const stars = moves <= cards.length ? 3 : moves <= cards.length * 1.5 ? 2 : 1;
-    return { coins: score, stars };
+  const getStars = () => {
+    if (!difficulty || !cards.length) return 0;
+    const pairCount = cards.length / 2;
+    if (moves <= pairCount) return 3;
+    if (moves <= pairCount * 1.5) return 2;
+    return 1;
   };
 
   const formatTime = (s) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, "0")}`;
 
-  // Theme Selection
   if (!difficulty) {
     return (
       <div className="min-h-screen bg-[#0e0e10] text-white p-6">
@@ -140,13 +141,12 @@ export default function MemoryMatch({ balance, onUpdateBalance }) {
             </button>
             <div className="flex items-center gap-2 text-yellow-400 font-bold">
               <Coins className="w-5 h-5" />
-              {balance.toLocaleString()}
+              {(balance ?? 0).toLocaleString()}
             </div>
           </div>
 
           <h1 className="text-2xl font-black text-center mb-8">Memory Match</h1>
 
-          {/* Theme Selection */}
           <div className="mb-8">
             <h3 className="text-sm font-bold text-[#adadb8] mb-3">Choose Theme</h3>
             <div className="grid grid-cols-5 gap-2">
@@ -167,7 +167,6 @@ export default function MemoryMatch({ balance, onUpdateBalance }) {
             </div>
           </div>
 
-          {/* Difficulty Selection */}
           <div className="space-y-3">
             {Object.entries(GRID_SIZES).map(([key, config]) => (
               <button
@@ -196,34 +195,30 @@ export default function MemoryMatch({ balance, onUpdateBalance }) {
   }
 
   const config = GRID_SIZES[difficulty];
-  const reward = getReward();
+  const stars = getStars();
 
   return (
     <div className="min-h-screen bg-[#0e0e10] text-white p-6">
       <div className="max-w-lg mx-auto">
-        {/* Header Stats */}
         <div className="flex items-center justify-between mb-4">
           <button onClick={() => { setDifficulty(null); clearInterval(timerRef.current); }} className="text-[#adadb8] hover:text-white">
             <ArrowLeft />
           </button>
           <div className="flex items-center gap-4 text-sm">
-            <div className="flex items-center gap-1">
-              <Clock className="w-4 h-4 text-[#adadb8]" />
-              <span>{formatTime(timer)}</span>
+            <div className="text-[#adadb8]">
+              {formatTime(timer)}
             </div>
-            <div className="flex items-center gap-1">
-              <Zap className="w-4 h-4 text-yellow-400" />
-              <span>{moves} moves</span>
+            <div className="text-yellow-400">
+              {moves} moves
             </div>
             {combo > 1 && (
-              <div className="flex items-center gap-1 text-orange-400">
+              <div className="text-orange-400">
                 🔥 {combo}×
               </div>
             )}
           </div>
         </div>
 
-        {/* Progress Bar */}
         <div className="mb-4">
           <div className="h-2 bg-[#18181b] rounded-full overflow-hidden">
             <div
@@ -232,11 +227,10 @@ export default function MemoryMatch({ balance, onUpdateBalance }) {
             />
           </div>
           <div className="text-xs text-[#adadb8] mt-1 text-center">
-            {matched.size / 2} / {config.pairs} pairs found
+            {matched.size / 2} / {config.pairs} pairs
           </div>
         </div>
 
-        {/* Card Grid */}
         <div
           className="grid gap-2 mb-6"
           style={{ gridTemplateColumns: `repeat(${config.cols}, 1fr)` }}
@@ -262,7 +256,6 @@ export default function MemoryMatch({ balance, onUpdateBalance }) {
           })}
         </div>
 
-        {/* Game Complete Modal */}
         {gameComplete && (
           <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
             <div className="bg-[#18181b] rounded-2xl p-6 max-w-sm w-full border border-[#2f2f35] text-center">
@@ -273,7 +266,7 @@ export default function MemoryMatch({ balance, onUpdateBalance }) {
                 {[...Array(3)].map((_, i) => (
                   <Star
                     key={i}
-                    className={`w-8 h-8 ${i < reward.stars ? "text-yellow-400 fill-yellow-400" : "text-[#2f2f35]"}`}
+                    className={`w-8 h-8 ${i < stars ? "text-yellow-400 fill-yellow-400" : "text-[#2f2f35]"}`}
                   />
                 ))}
               </div>
@@ -289,7 +282,7 @@ export default function MemoryMatch({ balance, onUpdateBalance }) {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[#adadb8]">Score</span>
-                  <span className="text-yellow-400 font-bold">{reward.coins} coins</span>
+                  <span className="text-yellow-400 font-bold">{score} coins</span>
                 </div>
               </div>
 
