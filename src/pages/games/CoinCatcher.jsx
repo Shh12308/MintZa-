@@ -1,7 +1,7 @@
-// src/pages/games/CoinCatcher.jsx
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { Coins, ArrowLeft, Heart, Zap, Shield, Magnet } from "lucide-react";
+import { Coins, ArrowLeft, Magnet } from "lucide-react";
+import { useGameBalance } from "../../context/GameContext";
 
 const ITEM_TYPES = {
   coin: { emoji: "🪙", points: 1, color: "yellow", size: 40 },
@@ -14,17 +14,16 @@ const ITEM_TYPES = {
   star: { emoji: "⭐", points: 5, color: "yellow", size: 38 },
 };
 
-export default function CoinCatcher({ balance, onUpdateBalance }) {
+export default function CoinCatcher() {
   const navigate = useNavigate();
+  const { balance, addBalance } = useGameBalance();
   const canvasRef = useRef(null);
-  const gameRef = useRef(null);
-  const [gameState, setGameState] = useState("menu"); // menu, playing, gameover
+  const [gameState, setGameState] = useState("menu");
   const [score, setScore] = useState(0);
   const [highScore, setHighScore] = useState(parseInt(localStorage.getItem("coinCatcher_highscore") || "0"));
   const [lives, setLives] = useState(3);
   const [level, setLevel] = useState(1);
   const [magnetActive, setMagnetActive] = useState(false);
-  const [shieldActive, setShieldActive] = useState(false);
   const [combo, setCombo] = useState(0);
   const [totalCoins, setTotalCoins] = useState(0);
   const [showLevelUp, setShowLevelUp] = useState(false);
@@ -87,11 +86,9 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
 
-    // Clear
     ctx.fillStyle = "#0e0e10";
     ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-    // Draw grid lines for depth
     ctx.strokeStyle = "#1a1a1e";
     ctx.lineWidth = 1;
     for (let y = 0; y < CANVAS_HEIGHT; y += 40) {
@@ -101,7 +98,6 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
       ctx.stroke();
     }
 
-    // Spawn items
     spawnTimerRef.current++;
     const spawnRate = Math.max(15, 40 - difficultyRef.current * 3);
     if (spawnTimerRef.current >= spawnRate) {
@@ -109,10 +105,8 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
       spawnTimerRef.current = 0;
     }
 
-    // Update and draw items
     const player = playerRef.current;
     itemsRef.current = itemsRef.current.filter((item) => {
-      // Magnet effect
       if (magnetRef.current && item.points > 0) {
         const dx = player.x - item.x;
         item.x += dx * 0.08;
@@ -120,23 +114,19 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
 
       item.y += item.speed;
 
-      // Draw item
       ctx.font = `${item.size}px serif`;
       ctx.textAlign = "center";
       ctx.fillText(item.emoji, item.x, item.y);
 
-      // Collision with player
       if (
         item.y + item.size / 2 > CANVAS_HEIGHT - 30 &&
         item.y - item.size / 2 < CANVAS_HEIGHT - 10 &&
         item.x > player.x - player.width / 2 - 10 &&
         item.x < player.x + player.width / 2 + 10
       ) {
-        // Caught!
         if (item.type === "bomb") {
           if (shieldRef.current) {
             shieldRef.current = false;
-            setShieldActive(false);
             addParticles(item.x, item.y, "#4488ff");
           } else {
             livesRef.current--;
@@ -166,7 +156,6 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
           }, 5000);
           addParticles(item.x, item.y, "#aa44ff");
         } else {
-          // Score item
           comboRef.current++;
           setCombo(comboRef.current);
           const comboMult = 1 + Math.floor(comboRef.current / 10) * 0.5;
@@ -175,7 +164,6 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
           setScore(Math.floor(scoreRef.current));
           setTotalCoins((t) => t + points);
 
-          // Level up every 100 points
           const newLevel = Math.floor(scoreRef.current / 100) + 1;
           if (newLevel > levelRef.current) {
             levelRef.current = newLevel;
@@ -190,7 +178,6 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
         return false;
       }
 
-      // Off screen
       if (item.y > CANVAS_HEIGHT + 50) {
         if (item.points > 0) {
           comboRef.current = 0;
@@ -202,7 +189,6 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
       return true;
     });
 
-    // Update and draw particles
     particlesRef.current = particlesRef.current.filter((p) => {
       p.x += p.vx;
       p.y += p.vy;
@@ -219,7 +205,6 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
       return p.life > 0;
     });
 
-    // Draw player (basket)
     const gradient = ctx.createLinearGradient(
       player.x - player.width / 2, CANVAS_HEIGHT - 30,
       player.x + player.width / 2, CANVAS_HEIGHT - 10
@@ -232,7 +217,6 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
     ctx.roundRect(player.x - player.width / 2, CANVAS_HEIGHT - 30, player.width, 20, 5);
     ctx.fill();
 
-    // Shield effect
     if (shieldRef.current) {
       ctx.strokeStyle = "rgba(68, 136, 255, 0.5)";
       ctx.lineWidth = 3;
@@ -241,7 +225,6 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
       ctx.stroke();
     }
 
-    // Magnet indicator
     if (magnetRef.current) {
       ctx.strokeStyle = "rgba(170, 68, 255, 0.3)";
       ctx.lineWidth = 2;
@@ -252,7 +235,6 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
       }
     }
 
-    // HUD
     ctx.fillStyle = "white";
     ctx.font = "bold 18px sans-serif";
     ctx.textAlign = "left";
@@ -262,14 +244,12 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
     ctx.fillStyle = "#adadb8";
     ctx.fillText(`Level ${levelRef.current}`, 10, 50);
 
-    // Lives
     ctx.textAlign = "right";
     ctx.font = "20px serif";
     let heartsStr = "";
     for (let i = 0; i < livesRef.current; i++) heartsStr += "❤️";
     ctx.fillText(heartsStr, CANVAS_WIDTH - 10, 30);
 
-    // Combo
     if (comboRef.current >= 5) {
       ctx.textAlign = "center";
       ctx.font = "bold 16px sans-serif";
@@ -277,7 +257,6 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
       ctx.fillText(`🔥 ${comboRef.current}x Combo!`, CANVAS_WIDTH / 2, 30);
     }
 
-    // Level up notification
     if (showLevelUp) {
       ctx.fillStyle = "rgba(0,0,0,0.5)";
       ctx.fillRect(0, CANVAS_HEIGHT / 2 - 40, CANVAS_WIDTH, 80);
@@ -290,9 +269,8 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
     if (gameState === "playing") {
       animFrameRef.current = requestAnimationFrame(gameLoop);
     }
-  }, [gameState, highScore, spawnItem]);
+  }, [gameState, highScore, spawnItem, showLevelUp, level]);
 
-  // Handle mouse/touch
   const handleMove = (clientX) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -318,7 +296,6 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
     };
   }, []);
 
-  // Start game
   const startGame = () => {
     scoreRef.current = 0;
     livesRef.current = 3;
@@ -336,26 +313,23 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
     setLevel(1);
     setCombo(0);
     setMagnetActive(false);
-    setShieldActive(false);
     setTotalCoins(0);
     setGameState("playing");
 
     animFrameRef.current = requestAnimationFrame(gameLoop);
   };
 
-  // Cleanup
   useEffect(() => {
     return () => {
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
   }, []);
 
-  // Save coins when game ends
   useEffect(() => {
     if (gameState === "gameover" && totalCoins > 0) {
-      onUpdateBalance?.(balance + totalCoins);
+      addBalance(totalCoins);
     }
-  }, [gameState, totalCoins]);
+  }, [gameState, totalCoins, addBalance]);
 
   return (
     <div className="min-h-screen bg-[#0e0e10] text-white flex flex-col items-center p-4">
@@ -366,7 +340,7 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
           </button>
           <div className="flex items-center gap-2 text-yellow-400 font-bold">
             <Coins className="w-5 h-5" />
-            {balance.toLocaleString()}
+            {(balance ?? 0).toLocaleString()}
           </div>
         </div>
 
@@ -382,7 +356,6 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
             style={{ aspectRatio: `${CANVAS_WIDTH}/${CANVAS_HEIGHT}` }}
           />
 
-          {/* Menu Overlay */}
           {gameState === "menu" && (
             <div className="absolute inset-0 bg-black/80 rounded-xl flex flex-col items-center justify-center">
               <div className="text-6xl mb-4">🪙</div>
@@ -406,7 +379,6 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
             </div>
           )}
 
-          {/* Game Over Overlay */}
           {gameState === "gameover" && (
             <div className="absolute inset-0 bg-black/80 rounded-xl flex flex-col items-center justify-center">
               <div className="text-5xl mb-4">💀</div>
@@ -427,16 +399,10 @@ export default function CoinCatcher({ balance, onUpdateBalance }) {
           )}
         </div>
 
-        {/* Active Powerups */}
         <div className="flex gap-3 mt-4 justify-center">
           {magnetActive && (
             <div className="flex items-center gap-1 bg-purple-500/20 text-purple-400 px-3 py-1 rounded-full text-sm">
               <Magnet className="w-4 h-4" /> Magnet Active
-            </div>
-          )}
-          {shieldActive && (
-            <div className="flex items-center gap-1 bg-blue-500/20 text-blue-400 px-3 py-1 rounded-full text-sm">
-              <Shield className="w-4 h-4" /> Shield Active
             </div>
           )}
         </div>
