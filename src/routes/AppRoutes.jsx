@@ -175,12 +175,7 @@ function AppRoutes() {
         <Route path="/games/memory" element={<MemoryMatch />} />
         <Route path="/games/wordscramble" element={<WordScramble />} />
 
-        {/* Luck / Coin Games */}
-        <Route path="/games/coinflip" element={<CoinFlip />} />
-        <Route path="/games/mines" element={<Mines />} />
-        <Route path="/games/crash" element={<Crash />} />
-        <Route path="/games/slots" element={<Slots />} />
-
+       
         {/* 404 — Must be last */}
         <Route path="*" element={<NotFound />} />
       </Routes>
