@@ -43,28 +43,41 @@ const formatTimeAgo = (d) => {
   if (diff < 2592000) return `${Math.floor(diff / 86400)}d ago`;
   return `${Math.floor(diff / 2592000)}mo ago`;
 };
-const mapVideo = (v) => {
-  const buildUrl = (url) => {
-    if (!url) return '';
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      return url;
-    }
-    const cfDomain = process.env.AWS_CLOUDFRONT_DOMAIN || 'https://cdn.mintza.xyz';
-    return `${cfDomain}/${url}`;
-  };
 
+// ✅ FIXED: Add proxy for video URLs to fix CORS
+const buildUrl = (url, useProxy = false) => {
+  if (!url) return '';
+  
+  // Don't proxy non-http URLs or data URLs
+  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    const cfDomain = process.env.AWS_CLOUDFRONT_DOMAIN || 'https://cdn.mintza.xyz';
+    const fullUrl = `${cfDomain}/${url}`;
+    return useProxy ? `${BACKEND}/api/hls-proxy?url=${encodeURIComponent(fullUrl)}` : fullUrl;
+  }
+  
+  // Use proxy for external URLs if requested
+  if (useProxy) {
+    return `${BACKEND}/api/hls-proxy?url=${encodeURIComponent(url)}`;
+  }
+  
+  return url;
+};
+
+const mapVideo = (v) => {
   return {
     ...v,
     channelName: v.username || v.channelName || 'Unknown',
     channelAvatar: buildUrl(v.avatar || v.profile_url || v.channelAvatar || ''),
     channelSubscribers: v.subscriber_count || v.channelSubscribers || 0,
-    src: buildUrl(v.video_url || v.src || v.file_url || v.url || v.video || ''),
+    // ✅ FIXED: Use proxy for video source to fix CORS Error 4
+    src: buildUrl(v.video_url || v.src || v.file_url || v.url || v.video || '', true),
     thumbnail: buildUrl(v.thumbnail_url || v.thumbnail || v.poster || ''),
     timeAgo: formatTimeAgo(v.created_at) || v.timeAgo || '',
     createdAt: v.created_at || v.createdAt || '',
     subtitles: v.auto_captions || v.subtitles || [],
   };
 };
+
 const authHeaders = () => {
   const t = localStorage.getItem('mintza_token');
   return { 'Content-Type': 'application/json', ...(t ? { Authorization: `Bearer ${t}` } : {}) };
@@ -491,12 +504,10 @@ export default function Watch() {
     if (!player) return;
     try {
       if (trackOrAuto === 'auto') {
-        // hls.js: -1 = auto ABR
         player.selectVariantTrack(-1, true);
         setCurrentQualityLabel('Auto');
         flashQualityBadge('Auto');
       } else {
-        // hls.js: pass the track object (has .id)
         player.selectVariantTrack(trackOrAuto, true);
         const label = `${trackOrAuto.height}p${trackOrAuto.frameRate > 30 ? ` (${Math.round(trackOrAuto.frameRate)}fps)` : ''}`;
         setCurrentQualityLabel(label);
@@ -729,12 +740,25 @@ export default function Watch() {
               controls={false}
               onContainerInteract={handlePlayerTap}
               onContainerMouseMove={flashControls}
-              onError={(err) => { if (err) { console.error(err); setIsBuffering(false); } }}
+              onError={(err) => { 
+                if (err) { 
+                  console.error('HLS Error:', err);
+                  setIsBuffering(false);
+                  // ✅ Fallback: try direct URL if proxy fails
+                  if (activeVideo.src.includes('/api/hls-proxy')) {
+                    const directUrl = buildUrl(currentVideo.video_url || currentVideo.src || currentVideo.file_url || currentVideo.url || currentVideo.video || '', false);
+                    if (directUrl && directUrl !== activeVideo.src) {
+                      console.log('Proxy failed, trying direct URL...');
+                      const m = { ...activeVideo, src: directUrl };
+                      setCurrentVideo(m);
+                    }
+                  }
+                } 
+              }}
               onPlayerReady={(api) => {
                 videoRef.current = api.videoEl;
                 shakaPlayerRef.current = api.shakaPlayer;
 
-                // Pull tracks immediately (HLS manifest already parsed at this point)
                 const handleTracksChanged = () => {
                   try {
                     const variantTracks = api.shakaPlayer.getVariantTracks().filter(t => t.height);
@@ -744,7 +768,6 @@ export default function Watch() {
                   } catch (e) {}
                 };
 
-                // Run once right away + listen for future quality switches
                 handleTracksChanged();
                 api.shakaPlayer.addEventListener('trackschanged', handleTracksChanged);
 
@@ -893,7 +916,6 @@ export default function Watch() {
           onToggleStats={() => setShowStats(v => !v)}
         />
       )}
-
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
   );
