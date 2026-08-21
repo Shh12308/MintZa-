@@ -159,7 +159,7 @@ function AppRoutes() {
         <Route path="/shop" element={<BrowsePage />} />
         <Route path="/createproduct" element={<CreateProduct />} />
         <Route path="/orders" element={<Orders />} />
-        <Route path="/prem" element={<Premium />} />
+        <Route path="/premium" element={<Premium />} />
 
         {/* Social & Messaging */}
         <Route path="/chat" element={<ChatModule />} />
