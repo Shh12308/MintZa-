@@ -2,7 +2,7 @@ import { createFFmpeg, fetchFile } from '@ffmpeg/ffmpeg';
 
 const ffmpeg = createFFmpeg({
   log: false,
-  corePath: '/ffmpeg-core.js',   // ← ADD THIS
+  corePath: window.location.origin + '/ffmpeg-core.js',
 });
 
 let loadPromise = null;
