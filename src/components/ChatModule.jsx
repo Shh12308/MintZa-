@@ -52,7 +52,7 @@ try { GifPicker = require("./GifPicker").default; } catch { GifPicker = () => nu
    API HELPER
    ───────────────────────────────────────────── */
 const getAuthHeaders = () => {
-  const token = localStorage.getItem("token") || localStorage.getItem("mintza_token");
+  const token = localStorage.getItem("mintza_token") || localStorage.getItem("mintza_token");
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 const api = {
