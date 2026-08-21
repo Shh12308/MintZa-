@@ -1,4 +1,4 @@
-// Watch.jsx
+// Watch.jsx - Updated with proper error handling
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import HlsVideo from "../components/HlsVideo";
 import { useUnifiedVideo } from "../context/UnifiedVideoContext";
@@ -44,33 +44,28 @@ const formatTimeAgo = (d) => {
   return `${Math.floor(diff / 2592000)}mo ago`;
 };
 
-// ✅ FIXED: Add proxy for video URLs to fix CORS
 const buildUrl = (url, useProxy = false) => {
   if (!url) return '';
-  
-  // Don't proxy non-http URLs or data URLs
   if (!url.startsWith('http://') && !url.startsWith('https://')) {
-    const cfDomain = process.env.AWS_CLOUDFRONT_DOMAIN || 'https://cdn.mintza.xyz';
+    const cfDomain = 'https://cdn.mintza.xyz';
     const fullUrl = `${cfDomain}/${url}`;
     return useProxy ? `${BACKEND}/api/hls-proxy?url=${encodeURIComponent(fullUrl)}` : fullUrl;
   }
-  
-  // Use proxy for external URLs if requested
   if (useProxy) {
     return `${BACKEND}/api/hls-proxy?url=${encodeURIComponent(url)}`;
   }
-  
   return url;
 };
 
 const mapVideo = (v) => {
+  const rawVideoUrl = v.video_url || v.src || v.file_url || v.url || v.video || '';
   return {
     ...v,
     channelName: v.username || v.channelName || 'Unknown',
     channelAvatar: buildUrl(v.avatar || v.profile_url || v.channelAvatar || ''),
     channelSubscribers: v.subscriber_count || v.channelSubscribers || 0,
-    // ✅ FIXED: Use proxy for video source to fix CORS Error 4
-    src: buildUrl(v.video_url || v.src || v.file_url || v.url || v.video || '', true),
+    src: buildUrl(rawVideoUrl, true),
+    rawSrc: rawVideoUrl, // Keep raw URL for debugging
     thumbnail: buildUrl(v.thumbnail_url || v.thumbnail || v.poster || ''),
     timeAgo: formatTimeAgo(v.created_at) || v.timeAgo || '',
     createdAt: v.created_at || v.createdAt || '',
@@ -216,7 +211,7 @@ function SettingsMenu({ tracks, currentQuality, currentSpeed, showStats, onClose
                 </button>
               );
             })}
-            {qualities.length === 0 && <div className="px-4 py-4 text-xs text-[#717171] text-center">No adaptive qualities available.<br />Use HLS (.m3u8) for quality options.</div>}
+            {qualities.length === 0 && <div className="px-4 py-4 text-xs text-[#717171] text-center">No adaptive qualities available.</div>}
           </>
         )}
         {page === 'speed' && (
@@ -249,13 +244,10 @@ function StatsPanel({ shakaPlayer, videoEl }) {
           resolution: s.width && s.height ? `${s.width}×${s.height}` : 'N/A',
           currentQuality: activeHeight,
           bandwidth: s.bandwidthEstimate ? `${(s.bandwidthEstimate / 1e6).toFixed(2)} Mbps` : 'N/A',
-          streamBandwidth: s.streamBandwidth ? `${(s.streamBandwidth / 1e6).toFixed(2)} Mbps` : 'N/A',
           bufferHealth: typeof s.bufferLength === 'number' ? `${s.bufferLength.toFixed(1)}s` : 'N/A',
           volume: `${Math.round(videoEl.volume * 100)}%`,
           droppedFrames: s.droppedFrames ?? 0,
-          decodedFrames: s.decodedFrames ?? 0,
           currentTime: formatTime(videoEl.currentTime),
-          loadLatency: s.loadLatencyMs ? `${s.loadLatencyMs.toFixed(0)}ms` : 'N/A',
         });
       } catch (e) {}
     }, 500);
@@ -269,15 +261,12 @@ function StatsPanel({ shakaPlayer, videoEl }) {
     <div className="absolute top-4 left-4 z-40 bg-black/85 backdrop-blur-sm text-[11px] font-mono p-3 rounded-lg pointer-events-none space-y-[3px] leading-relaxed min-w-[220px] border border-white/10">
       <div className="text-white/40 text-[9px] uppercase tracking-widest mb-1.5 font-sans font-bold">Stats for nerds</div>
       <Row label="Resolution" value={stats.resolution} />
-      <Row label="Current quality" value={stats.currentQuality} />
+      <Row label="Quality" value={stats.currentQuality} />
       <Row label="Bandwidth" value={stats.bandwidth} />
-      <Row label="Stream bitrate" value={stats.streamBandwidth} />
-      <Row label="Buffer health" value={stats.bufferHealth} />
+      <Row label="Buffer" value={stats.bufferHealth} />
       <Row label="Volume" value={stats.volume} />
-      <Row label="Dropped frames" value={String(stats.droppedFrames)} />
-      <Row label="Decoded frames" value={String(stats.decodedFrames)} />
-      <Row label="Current time" value={stats.currentTime} />
-      <Row label="Load latency" value={stats.loadLatency} />
+      <Row label="Dropped" value={String(stats.droppedFrames)} />
+      <Row label="Time" value={stats.currentTime} />
     </div>
   );
 }
@@ -379,7 +368,7 @@ function CommentSection({ videoId, user }) {
         </div>
       </div>
       <div className="space-y-5">
-        {sorted.length === 0 && (<div className="text-center py-12"><ChatBubbleLeftRightIcon className="w-12 h-12 text-[#303030] mx-auto mb-3" /><p className="text-[#717171] text-sm">No comments yet. Be the first to comment!</p></div>)}
+        {sorted.length === 0 && (<div className="text-center py-12"><ChatBubbleLeftRightIcon className="w-12 h-12 text-[#303030] mx-auto mb-3" /><p className="text-[#717171] text-sm">No comments yet.</p></div>)}
         {sorted.map((c) => (
           <div key={c.id} className="flex gap-3">
             <img src={c.authorAvatar || c.profile_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(c.authorName || c.username)}&background=717171&color=f1f1f1&size=80`} className="w-10 h-10 rounded-full flex-shrink-0" alt="" />
@@ -443,7 +432,7 @@ function MiniPlayer({ video, isMuted, onClose, onExpand, onDragStart, onDragMove
 export default function Watch() {
   const navigate = useNavigate();
   const { id: routeId } = useParams();
-  const { currentVideo, setCurrentVideo, isMiniPlayer, setIsMiniPlayer, loadVideoById, videoLoading, videoError } = useUnifiedVideo();
+  const { currentVideo, setCurrentVideo, isMiniPlayer, setIsMiniPlayer, loadVideoById, videoLoading } = useUnifiedVideo();
   const { user } = useAuth() || {};
 
   const videoRef = useRef(null);
@@ -453,9 +442,9 @@ export default function Watch() {
   const scrollSentinelRef = useRef(null);
   const lastTapRef = useRef({ time: 0, x: 0, y: 0 });
   const miniDragRef = useRef({ x: 0, y: 0 });
-
   const shakaPlayerRef = useRef(null);
   const qualityBadgeTimeout = useRef(null);
+  const errorShownRef = useRef(false);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -466,6 +455,8 @@ export default function Watch() {
   const [isBuffering, setIsBuffering] = useState(false);
   const [theaterMode, setTheaterMode] = useState(false);
   const [buffered, setBuffered] = useState(0);
+  const [videoError, setVideoError] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const [tracks, setTracks] = useState([]);
   const [currentQualityLabel, setCurrentQualityLabel] = useState('Auto');
@@ -509,7 +500,7 @@ export default function Watch() {
         flashQualityBadge('Auto');
       } else {
         player.selectVariantTrack(trackOrAuto, true);
-        const label = `${trackOrAuto.height}p${trackOrAuto.frameRate > 30 ? ` (${Math.round(trackOrAuto.frameRate)}fps)` : ''}`;
+        const label = `${trackOrAuto.height}p`;
         setCurrentQualityLabel(label);
         flashQualityBadge(label);
       }
@@ -535,6 +526,7 @@ export default function Watch() {
     })();
   }, []);
 
+  // Reset state when video changes
   useEffect(() => {
     if (!currentVideo) return;
     const m = mapVideo(currentVideo);
@@ -543,7 +535,20 @@ export default function Watch() {
     setDislikes(m.dislikes || 0);
     setLiked(false); setDisliked(false); setSubscribed(false); setSaved(false);
     setCurrentSpeed(1); setIsPlaying(false); setCurrentTime(0); setDuration(0); setBuffered(0);
-    setTracks([]); setCurrentQualityLabel('Auto'); setQualityBadgeVisible(false); setIsBuffering(true);
+    setTracks([]); setCurrentQualityLabel('Auto'); setQualityBadgeVisible(false);
+    setVideoError(false); setErrorMsg(''); errorShownRef.current = false;
+    
+    // Check if video URL exists
+    const rawUrl = currentVideo.video_url || currentVideo.src || currentVideo.file_url || currentVideo.url || currentVideo.video;
+    if (!rawUrl) {
+      setVideoError(true);
+      setErrorMsg('No video URL found in database');
+      console.error('[Watch] No video_url for video:', currentVideo.id);
+    } else {
+      console.log('[Watch] Video URL:', rawUrl);
+      setIsBuffering(true);
+    }
+    
     window.scrollTo(0, 0);
   }, [currentVideo?.id]);
 
@@ -647,12 +652,7 @@ export default function Watch() {
     const newLiked = !liked;
     if (newLiked) { setLiked(true); setLikes(l => l + 1); if (disliked) { setDisliked(false); setDislikes(d => d - 1); } }
     else { setLiked(false); setLikes(l => l - 1); }
-    try { 
-      await fetch(`${BACKEND}/api/videos/${currentVideo.id}/react`, { 
-        method: 'POST', headers: authHeaders(), credentials: 'include',
-        body: JSON.stringify({ reaction: newLiked ? 'like' : 'none' })
-      }); 
-    } catch (_) {}
+    try { await fetch(`${BACKEND}/api/videos/${currentVideo.id}/react`, { method: 'POST', headers: authHeaders(), credentials: 'include', body: JSON.stringify({ reaction: newLiked ? 'like' : 'none' }) }); } catch (_) {}
   };
   
   const handleDislike = async () => {
@@ -660,19 +660,10 @@ export default function Watch() {
     const newDisliked = !disliked;
     if (newDisliked) { setDisliked(true); setDislikes(d => d + 1); if (liked) { setLiked(false); setLikes(l => l - 1); } }
     else { setDisliked(false); setDislikes(d => d - 1); }
-    try { 
-      await fetch(`${BACKEND}/api/videos/${currentVideo.id}/react`, { 
-        method: 'POST', headers: authHeaders(), credentials: 'include',
-        body: JSON.stringify({ reaction: newDisliked ? 'dislike' : 'none' })
-      }); 
-    } catch (_) {}
+    try { await fetch(`${BACKEND}/api/videos/${currentVideo.id}/react`, { method: 'POST', headers: authHeaders(), credentials: 'include', body: JSON.stringify({ reaction: newDisliked ? 'dislike' : 'none' }) }); } catch (_) {}
   };
 
-  const handleSubscribe = async () => {
-    if (!currentVideo) return;
-    setSubscribed(s => !s);
-  };
-  
+  const handleSubscribe = async () => { if (!currentVideo) return; setSubscribed(s => !s); };
   const handleSave = () => { setSaved(s => !s); setToast(saved ? 'Removed from Saved' : 'Saved to Watch later'); };
 
   useEffect(() => {
@@ -682,20 +673,13 @@ export default function Watch() {
         case ' ': case 'k': e.preventDefault(); togglePlay(); break;
         case 'arrowleft': e.preventDefault(); if (videoRef.current) videoRef.current.currentTime = Math.max(0, videoRef.current.currentTime - 5); break;
         case 'arrowright': e.preventDefault(); if (videoRef.current) videoRef.current.currentTime = Math.min(duration, videoRef.current.currentTime + 5); break;
-        case 'j': if (videoRef.current) videoRef.current.currentTime = Math.max(0, videoRef.current.currentTime - 10); break;
-        case 'l': if (videoRef.current) videoRef.current.currentTime = Math.min(duration, videoRef.current.currentTime + 10); break;
         case 'm': toggleMute(); break;
         case 'f': toggleFullscreen(); break;
-        case 't': setTheaterMode(v => !v); break;
-        case 'i': setIsMiniPlayer(v => !v); break;
-        case 'u': setShowStats(v => !v); break;
-        case '>': handleSelectSpeed(Math.min(2, currentSpeed + 0.25)); break;
-        case '<': handleSelectSpeed(Math.max(0.25, currentSpeed - 0.25)); break;
       }
     };
     window.addEventListener('keydown', fn);
     return () => window.removeEventListener('keydown', fn);
-  }, [duration, isMuted, currentSpeed, handleSelectSpeed]);
+  }, [duration, isMuted]);
 
   if (videoLoading && !currentVideo) return (
     <div className="min-h-screen bg-[#0f0f0f] flex items-center justify-center">
@@ -708,9 +692,7 @@ export default function Watch() {
       <div className="min-h-screen bg-[#0f0f0f] flex items-center justify-center">
         <div className="text-center px-4">
           <p className="text-[#aaa] text-lg mb-4">Video not found or unavailable.</p>
-          <button onClick={() => navigate('/')} className="px-6 py-2.5 bg-[#3ea6ff] text-[#0f0f0f] rounded-full font-medium hover:bg-[#65b8ff] transition">
-            Go Home
-          </button>
+          <button onClick={() => navigate('/')} className="px-6 py-2.5 bg-[#3ea6ff] text-[#0f0f0f] rounded-full font-medium hover:bg-[#65b8ff] transition">Go Home</button>
         </div>
       </div>
     );
@@ -718,6 +700,7 @@ export default function Watch() {
 
   const activeVideo = mapVideo(currentVideo);
   const progress = duration ? (currentTime / duration) * 100 : 0;
+  const hasNoVideoUrl = !activeVideo.rawSrc;
 
   return (
     <div className={`bg-[#0f0f0f] min-h-screen text-[#f1f1f1] ${theaterMode ? '' : 'max-w-[1800px] mx-auto'} transition-all duration-300`}>
@@ -733,106 +716,131 @@ export default function Watch() {
           <div ref={containerRef}
             className={`relative bg-black w-full overflow-hidden group select-none ${showMiniPlayer && isMobile ? 'h-0 opacity-0 pointer-events-none' : 'aspect-video'} transition-all duration-300`}>
 
-            <HlsVideo
-              src={activeVideo.src}
-              subtitles={activeVideo.subtitles || []}
-              autoplay
-              controls={false}
-              onContainerInteract={handlePlayerTap}
-              onContainerMouseMove={flashControls}
-              onError={(err) => { 
-                if (err) { 
-                  console.error('HLS Error:', err);
-                  setIsBuffering(false);
-                  // ✅ Fallback: try direct URL if proxy fails
-                  if (activeVideo.src.includes('/api/hls-proxy')) {
-                    const directUrl = buildUrl(currentVideo.video_url || currentVideo.src || currentVideo.file_url || currentVideo.url || currentVideo.video || '', false);
-                    if (directUrl && directUrl !== activeVideo.src) {
-                      console.log('Proxy failed, trying direct URL...');
-                      const m = { ...activeVideo, src: directUrl };
-                      setCurrentVideo(m);
-                    }
+            {/* Don't even try to load if no URL */}
+            {!hasNoVideoUrl && (
+              <HlsVideo
+                key={activeVideo.src} // Force re-mount on URL change
+                src={activeVideo.src}
+                subtitles={activeVideo.subtitles || []}
+                autoplay
+                controls={false}
+                onContainerInteract={handlePlayerTap}
+                onContainerMouseMove={flashControls}
+                onError={(err) => { 
+                  // Only show error once per video
+                  if (!errorShownRef.current) {
+                    errorShownRef.current = true;
+                    console.error('[Watch] Video failed to load:', err);
+                    setIsBuffering(false);
+                    setVideoError(true);
+                    setErrorMsg(err?.message || 'Failed to load video. The file may not exist.');
                   }
-                } 
-              }}
-              onPlayerReady={(api) => {
-                videoRef.current = api.videoEl;
-                shakaPlayerRef.current = api.shakaPlayer;
+                }}
+                onPlayerReady={(api) => {
+                  videoRef.current = api.videoEl;
+                  shakaPlayerRef.current = api.shakaPlayer;
+                  setVideoError(false);
+                  setIsBuffering(false);
 
-                const handleTracksChanged = () => {
-                  try {
-                    const variantTracks = api.shakaPlayer.getVariantTracks().filter(t => t.height);
-                    if (variantTracks.length > 0) {
-                      setTracks(variantTracks);
-                    }
-                  } catch (e) {}
-                };
+                  const handleTracksChanged = () => {
+                    try {
+                      const variantTracks = api.shakaPlayer.getVariantTracks().filter(t => t.height);
+                      if (variantTracks.length > 0) setTracks(variantTracks);
+                    } catch (e) {}
+                  };
+                  handleTracksChanged();
+                  api.shakaPlayer.addEventListener('trackschanged', handleTracksChanged);
 
-                handleTracksChanged();
-                api.shakaPlayer.addEventListener('trackschanged', handleTracksChanged);
+                  const video = api.videoEl;
+                  video.addEventListener("timeupdate", handleTimeUpdate);
+                  video.addEventListener("progress", handleProgress);
+                  video.addEventListener("loadedmetadata", handleLoadedMetadata);
+                  video.addEventListener("play", () => setIsPlaying(true));
+                  video.addEventListener("pause", () => setIsPlaying(false));
+                  video.addEventListener("waiting", () => setIsBuffering(true));
+                  video.addEventListener("canplay", () => setIsBuffering(false));
+                  video.addEventListener("ended", () => setIsPlaying(false));
+                }}
+              />
+            )}
 
-                const video = api.videoEl;
-                video.addEventListener("timeupdate", handleTimeUpdate);
-                video.addEventListener("progress", handleProgress);
-                video.addEventListener("loadedmetadata", handleLoadedMetadata);
-                video.addEventListener("play", () => setIsPlaying(true));
-                video.addEventListener("pause", () => setIsPlaying(false));
-                video.addEventListener("waiting", () => setIsBuffering(true));
-                video.addEventListener("canplay", () => setIsBuffering(false));
-                video.addEventListener("ended", () => setIsPlaying(false));
-              }}
-            />
+            {/* Video Error State */}
+            {videoError && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/95 z-20">
+                <ExclamationTriangleIcon className="w-16 h-16 text-yellow-500 mb-4" />
+                <p className="text-white text-lg font-medium mb-2">Video Unavailable</p>
+                <p className="text-gray-400 text-sm mb-2 max-w-xs text-center px-4">
+                  {hasNoVideoUrl ? 'This video has no source file.' : errorMsg}
+                </p>
+                {/* Debug info - remove in production */}
+                {process.env.NODE_ENV === 'development' && activeVideo.rawSrc && (
+                  <p className="text-gray-600 text-[10px] font-mono max-w-sm text-center px-4 mb-4 break-all">
+                    URL: {activeVideo.rawSrc}
+                  </p>
+                )}
+                <button onClick={() => navigate('/')} className="px-6 py-2.5 bg-white text-black rounded-full font-medium hover:bg-gray-200 transition">
+                  Go Home
+                </button>
+              </div>
+            )}
 
-            {isBuffering && (
+            {/* Loading spinner */}
+            {isBuffering && !videoError && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
                 <div className="w-12 h-12 border-[3px] border-white/20 border-t-white rounded-full animate-spin" />
               </div>
             )}
-            {!isPlaying && !isBuffering && (
+            
+            {/* Play button overlay */}
+            {!isPlaying && !isBuffering && !videoError && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
                 <div className="bg-black/50 p-4 rounded-full backdrop-blur-sm"><PlayIcon className="w-14 h-14 text-white ml-1" /></div>
               </div>
             )}
+            
             <SeekOverlay direction={seekOverlay} visible={!!seekOverlay} />
             <HeartBurst visible={heartBurst} />
             <QualityBadge label={qualityBadgeLabel} visible={qualityBadgeVisible} />
             {showStats && <StatsPanel shakaPlayer={shakaPlayerRef.current} videoEl={videoRef.current} />}
 
-            <div className={`absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent pt-20 pb-2.5 px-3 transition-opacity duration-200 z-50 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-              onClick={(e) => e.stopPropagation()}>
-              <div ref={progressRef} className="relative w-full h-1 bg-white/20 rounded-full group/bar cursor-pointer hover:h-[6px] transition-all mb-2.5" onClick={handleProgressClick}>
-                <div className="absolute h-full bg-white/30 rounded-full" style={{ width: `${buffered}%` }} />
-                <div className="absolute h-full bg-red-600 rounded-full" style={{ width: `${progress}%` }}>
-                  <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-red-600 rounded-full opacity-0 group-hover/bar:opacity-100 transition-opacity shadow" />
+            {/* Controls */}
+            {!videoError && (
+              <div className={`absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent pt-20 pb-2.5 px-3 transition-opacity duration-200 z-50 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+                onClick={(e) => e.stopPropagation()}>
+                <div ref={progressRef} className="relative w-full h-1 bg-white/20 rounded-full group/bar cursor-pointer hover:h-[6px] transition-all mb-2.5" onClick={handleProgressClick}>
+                  <div className="absolute h-full bg-white/30 rounded-full" style={{ width: `${buffered}%` }} />
+                  <div className="absolute h-full bg-red-600 rounded-full" style={{ width: `${progress}%` }}>
+                    <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-red-600 rounded-full opacity-0 group-hover/bar:opacity-100 transition-opacity shadow" />
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1 sm:gap-2">
-                  <button onClick={togglePlay} className="p-1.5 hover:bg-white/10 rounded-full transition">
-                    {isPlaying ? <PauseIcon className="w-5 h-5" /> : <PlayIcon className="w-5 h-5" />}
-                  </button>
-                  <button onClick={() => { if (videoRef.current) videoRef.current.currentTime = Math.max(0, videoRef.current.currentTime - 10); }} className="p-1.5 hover:bg-white/10 rounded-full transition hidden sm:block"><BackwardIcon className="w-5 h-5" /></button>
-                  <button onClick={() => { if (videoRef.current) videoRef.current.currentTime = Math.min(duration, videoRef.current.currentTime + 10); }} className="p-1.5 hover:bg-white/10 rounded-full transition hidden sm:block"><ForwardIcon className="w-5 h-5" /></button>
-                  <div className="flex items-center group/vol">
-                    <button onClick={toggleMute} className="p-1.5 hover:bg-white/10 rounded-full transition">
-                      {isMuted || volume === 0 ? <SpeakerXMarkIcon className="w-5 h-5" /> : <SpeakerWaveIcon className="w-5 h-5" />}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1 sm:gap-2">
+                    <button onClick={togglePlay} className="p-1.5 hover:bg-white/10 rounded-full transition">
+                      {isPlaying ? <PauseIcon className="w-5 h-5" /> : <PlayIcon className="w-5 h-5" />}
                     </button>
-                    <input type="range" min="0" max="1" step="0.05" value={isMuted ? 0 : volume} onChange={handleVolumeChange}
-                      className="w-0 group-hover/vol:w-[72px] transition-all duration-200 overflow-hidden accent-white h-1 cursor-pointer appearance-none bg-white/30 rounded-full [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:rounded-full" />
+                    <button onClick={() => { if (videoRef.current) videoRef.current.currentTime = Math.max(0, videoRef.current.currentTime - 10); }} className="p-1.5 hover:bg-white/10 rounded-full transition hidden sm:block"><BackwardIcon className="w-5 h-5" /></button>
+                    <button onClick={() => { if (videoRef.current) videoRef.current.currentTime = Math.min(duration, videoRef.current.currentTime + 10); }} className="p-1.5 hover:bg-white/10 rounded-full transition hidden sm:block"><ForwardIcon className="w-5 h-5" /></button>
+                    <div className="flex items-center group/vol">
+                      <button onClick={toggleMute} className="p-1.5 hover:bg-white/10 rounded-full transition">
+                        {isMuted || volume === 0 ? <SpeakerXMarkIcon className="w-5 h-5" /> : <SpeakerWaveIcon className="w-5 h-5" />}
+                      </button>
+                      <input type="range" min="0" max="1" step="0.05" value={isMuted ? 0 : volume} onChange={handleVolumeChange}
+                        className="w-0 group-hover/vol:w-[72px] transition-all duration-200 overflow-hidden accent-white h-1 cursor-pointer appearance-none bg-white/30 rounded-full [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:rounded-full" />
+                    </div>
+                    <div className="flex items-center gap-1.5 ml-1">
+                      <span className="text-[13px] text-white/90 font-medium tabular-nums">{formatTime(currentTime)}</span>
+                      <span className="text-[13px] text-white/50">/</span>
+                      <span className="text-[13px] text-white/50 tabular-nums">{formatTime(duration)}</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5 ml-1">
-                    <span className="text-[13px] text-white/90 font-medium tabular-nums">{formatTime(currentTime)}</span>
-                    <span className="text-[13px] text-white/50">/</span>
-                    <span className="text-[13px] text-white/50 tabular-nums">{formatTime(duration)}</span>
+                  <div className="flex items-center gap-0.5 sm:gap-1">
+                    <button onClick={() => setShowSettings(true)} className="p-1.5 hover:bg-white/10 rounded-full transition"><Cog6ToothIcon className="w-5 h-5" /></button>
+                    <button onClick={toggleFullscreen} className="p-1.5 hover:bg-white/10 rounded-full transition"><ArrowsPointingOutIcon className="w-5 h-5" /></button>
+                    <button onClick={() => setIsMiniPlayer(v => !v)} className="p-1.5 hover:bg-white/10 rounded-full transition hidden sm:block"><RectangleStackIcon className="w-5 h-5" /></button>
                   </div>
-                </div>
-                <div className="flex items-center gap-0.5 sm:gap-1">
-                  <button onClick={() => setShowSettings(true)} className="p-1.5 hover:bg-white/10 rounded-full transition"><Cog6ToothIcon className="w-5 h-5" /></button>
-                  <button onClick={toggleFullscreen} className="p-1.5 hover:bg-white/10 rounded-full transition"><ArrowsPointingOutIcon className="w-5 h-5" /></button>
-                  <button onClick={() => setIsMiniPlayer(v => !v)} className="p-1.5 hover:bg-white/10 rounded-full transition hidden sm:block"><RectangleStackIcon className="w-5 h-5" /></button>
                 </div>
               </div>
-            </div>
+            )}
           </div>
 
           <div ref={scrollSentinelRef} className="h-px" />
@@ -881,40 +889,17 @@ export default function Watch() {
         </div>
 
         <div className={`w-full lg:w-[402px] flex-shrink-0 ${theaterMode ? 'hidden' : ''}`}>
-          <RecommendedSidebar
-            videos={videos}
-            currentId={activeVideo.id}
-            onLoad={loadVideoById}
-            onNavigate={(path) => navigate(path)}
-          />
+          <RecommendedSidebar videos={videos} currentId={activeVideo.id} onLoad={loadVideoById} onNavigate={(path) => navigate(path)} />
         </div>
       </div>
 
-      {showMiniPlayer && (
-        <MiniPlayer
-          video={activeVideo}
-          isMuted={isMuted}
-          onClose={hideMini}
-          onExpand={expandMini}
-          onDragStart={miniDragStart}
-          onDragMove={miniDragMove}
-          onDragEnd={miniDragEnd}
-          isDragging={isDraggingMini}
-        />
+      {showMiniPlayer && !videoError && (
+        <MiniPlayer video={activeVideo} isMuted={isMuted} onClose={hideMini} onExpand={expandMini} onDragStart={miniDragStart} onDragMove={miniDragMove} onDragEnd={miniDragEnd} isDragging={isDraggingMini} />
       )}
 
       {showShare && <ShareModal video={activeVideo} onClose={() => setShowShare(false)} />}
       {showSettings && (
-        <SettingsMenu
-          tracks={tracks}
-          currentQuality={currentQualityLabel}
-          currentSpeed={currentSpeed}
-          showStats={showStats}
-          onClose={() => setShowSettings(false)}
-          onSelectQuality={handleSelectQuality}
-          onSelectSpeed={handleSelectSpeed}
-          onToggleStats={() => setShowStats(v => !v)}
-        />
+        <SettingsMenu tracks={tracks} currentQuality={currentQualityLabel} currentSpeed={currentSpeed} showStats={showStats} onClose={() => setShowSettings(false)} onSelectQuality={handleSelectQuality} onSelectSpeed={handleSelectSpeed} onToggleStats={() => setShowStats(v => !v)} />
       )}
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
