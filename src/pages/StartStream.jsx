@@ -58,10 +58,7 @@ const streamFormSchema = z.object({
 
   autoRecord: z.boolean(),
 
-  thumbnailFile: z
-    .instanceof(File)
-    .nullable()
-    .optional(),
+  thumbnailFile: z.instanceof(File).nullable().optional(),
 
   agreed: z.literal(true, {
     errorMap: () => ({
@@ -122,6 +119,8 @@ const useStreamData = (streamId) => {
   const [topGifters, setTopGifters] = useState([]);
   const [recentDonations, setRecentDonations] = useState([]);
   const [joinRequests, setJoinRequests] = useState([]);
+  const [chatMode, setChatMode] = useState(null);
+  const [chatError, setChatError] = useState(null);
 
   useEffect(() => {
     if (!streamId) {
@@ -130,6 +129,8 @@ const useStreamData = (streamId) => {
       setTopGifters([]);
       setRecentDonations([]);
       setJoinRequests([]);
+      setChatMode(null);
+      setChatError(null);
       return undefined;
     }
 
@@ -138,10 +139,7 @@ const useStreamData = (streamId) => {
     };
 
     const handleChatMessage = (message) => {
-      setMessages((previous) => [
-        ...previous.slice(-99),
-        message,
-      ]);
+      setMessages((previous) => [...previous.slice(-99), message]);
     };
 
     const handleTopGifters = (gifters) => {
@@ -162,9 +160,93 @@ const useStreamData = (streamId) => {
         ) {
           return previous;
         }
-
         return [...previous, request];
       });
+    };
+
+    const handleChatModeUpdated = (mode) => {
+      setChatMode(mode);
+    };
+
+    const handleChatError = (err) => {
+      setChatError(err.message);
+      setTimeout(() => setChatError(null), 3000);
+    };
+
+    const handleSuperChat = (superChatMsg) => {
+      setMessages((previous) => [
+        ...previous.slice(-99),
+        {
+          ...superChatMsg,
+          type: "super_chat",
+          text: superChatMsg.message,
+          username: superChatMsg.username,
+          avatar: superChatMsg.avatar,
+          userId: superChatMsg.userId,
+          timestamp: superChatMsg.timestamp,
+        },
+      ]);
+    };
+
+    const handleGiftSent = (giftMsg) => {
+      setMessages((previous) => [
+        ...previous.slice(-99),
+        {
+          id: `gift-${giftMsg.timestamp}-${giftMsg.userId}`,
+          userId: giftMsg.userId,
+          username: giftMsg.username,
+          type: "gift",
+          gift: giftMsg.gift,
+          amount: giftMsg.amount,
+          text: `sent ${giftMsg.gift?.icon || "🎁"} ${giftMsg.gift?.name || "a gift"}`,
+          timestamp: giftMsg.timestamp,
+        },
+      ]);
+    };
+
+    const handleMessageDeleted = (data) => {
+      setMessages((previous) =>
+        previous.filter((msg) => msg.id !== data.messageId)
+      );
+    };
+
+    const handleUserTimedOut = (data) => {
+      setMessages((previous) =>
+        previous.filter((msg) => msg.userId !== data.userId)
+      );
+    };
+
+    const handleUserBanned = (data) => {
+      setMessages((previous) =>
+        previous.filter((msg) => msg.userId !== data.userId)
+      );
+    };
+
+    const handlePollStarted = (poll) => {
+      // Could store active polls in state if needed
+      console.log("Poll started:", poll);
+    };
+
+    const handlePollUpdated = (data) => {
+      console.log("Poll updated:", data);
+    };
+
+    const handlePollEnded = (data) => {
+      console.log("Poll ended:", data);
+    };
+
+    const handleRaidReceived = (raidData) => {
+      setMessages((previous) => [
+        ...previous.slice(-99),
+        {
+          id: `raid-${raidData.fromStreamId}-${Date.now()}`,
+          userId: raidData.raiderId,
+          username: raidData.raiderUsername,
+          type: "raid",
+          text: ` raided with ${raidData.viewerCount} viewers!`,
+          timestamp: Date.now(),
+        },
+      ]);
     };
 
     socket.on("viewer-count", handleViewerCount);
@@ -172,6 +254,17 @@ const useStreamData = (streamId) => {
     socket.on("top-gifters", handleTopGifters);
     socket.on("recent-donations", handleRecentDonations);
     socket.on("join-request", handleJoinRequest);
+    socket.on("chat-mode-updated", handleChatModeUpdated);
+    socket.on("chat-error", handleChatError);
+    socket.on("super-chat", handleSuperChat);
+    socket.on("gift-sent", handleGiftSent);
+    socket.on("message-deleted", handleMessageDeleted);
+    socket.on("user-timed-out", handleUserTimedOut);
+    socket.on("user-banned", handleUserBanned);
+    socket.on("poll-started", handlePollStarted);
+    socket.on("poll-updated", handlePollUpdated);
+    socket.on("poll-ended", handlePollEnded);
+    socket.on("raid-received", handleRaidReceived);
 
     return () => {
       socket.off("viewer-count", handleViewerCount);
@@ -179,6 +272,17 @@ const useStreamData = (streamId) => {
       socket.off("top-gifters", handleTopGifters);
       socket.off("recent-donations", handleRecentDonations);
       socket.off("join-request", handleJoinRequest);
+      socket.off("chat-mode-updated", handleChatModeUpdated);
+      socket.off("chat-error", handleChatError);
+      socket.off("super-chat", handleSuperChat);
+      socket.off("gift-sent", handleGiftSent);
+      socket.off("message-deleted", handleMessageDeleted);
+      socket.off("user-timed-out", handleUserTimedOut);
+      socket.off("user-banned", handleUserBanned);
+      socket.off("poll-started", handlePollStarted);
+      socket.off("poll-updated", handlePollUpdated);
+      socket.off("poll-ended", handlePollEnded);
+      socket.off("raid-received", handleRaidReceived);
     };
   }, [streamId]);
 
@@ -194,6 +298,8 @@ const useStreamData = (streamId) => {
     joinRequests,
     setJoinRequests,
     clearJoinRequests,
+    chatMode,
+    chatError,
   };
 };
 
@@ -293,12 +399,10 @@ const useAgoraClient = () => {
       }
 
       try {
-        // Prevent duplicate joins.
         if (client.connectionState !== "DISCONNECTED") {
           await client.leave();
         }
 
-        // Close any tracks left over from a previous session.
         const previousTracks = localTracksRef.current;
 
         previousTracks.videoTrack?.close();
@@ -314,12 +418,7 @@ const useAgoraClient = () => {
           audioTrack: null,
         });
 
-        await client.join(
-          appId,
-          channel,
-          token || null,
-          uid ?? null
-        );
+        await client.join(appId, channel, token || null, uid ?? null);
 
         const [audioTrack, videoTrack] =
           await AgoraRTC.createMicrophoneAndCameraTracks(
@@ -339,19 +438,12 @@ const useAgoraClient = () => {
           videoTrack,
         });
 
-        await client.publish([
-          audioTrack,
-          videoTrack,
-        ]);
+        await client.publish([audioTrack, videoTrack]);
 
         setJoined(true);
       } catch (error) {
-        console.error(
-          "Failed to join Agora channel:",
-          error
-        );
+        console.error("Failed to join Agora channel:", error);
 
-        // Clean up partially-created tracks if joining fails.
         localTracksRef.current.videoTrack?.close();
         localTracksRef.current.audioTrack?.close();
 
@@ -394,12 +486,8 @@ const useAgoraClient = () => {
         try {
           await tracks.videoTrack.stop();
         } catch (error) {
-          console.warn(
-            "Failed to stop video track:",
-            error
-          );
+          console.warn("Failed to stop video track:", error);
         }
-
         tracks.videoTrack.close();
       }
 
@@ -407,12 +495,8 @@ const useAgoraClient = () => {
         try {
           await tracks.audioTrack.stop();
         } catch (error) {
-          console.warn(
-            "Failed to stop audio track:",
-            error
-          );
+          console.warn("Failed to stop audio track:", error);
         }
-
         tracks.audioTrack.close();
       }
 
@@ -426,20 +510,14 @@ const useAgoraClient = () => {
         audioTrack: null,
       });
 
-      if (
-        client &&
-        client.connectionState !== "DISCONNECTED"
-      ) {
+      if (client && client.connectionState !== "DISCONNECTED") {
         await client.leave();
       }
 
       setJoined(false);
       setRemoteUsers([]);
     } catch (error) {
-      console.error(
-        "Failed to leave Agora channel:",
-        error
-      );
+      console.error("Failed to leave Agora channel:", error);
 
       setJoined(false);
       setRemoteUsers([]);
@@ -454,6 +532,28 @@ const useAgoraClient = () => {
     const enabled = track.enabled;
     track.setEnabled(!enabled);
 
+    // Update state to trigger re-render
+    setLocalTracks((prev) => ({
+      ...prev,
+      audioTrack: localTracksRef.current.audioTrack,
+    }));
+
+    return !enabled;
+  }, []);
+
+  const toggleCamera = useCallback(() => {
+    const track = localTracksRef.current.videoTrack;
+
+    if (!track) return false;
+
+    const enabled = track.enabled;
+    track.setEnabled(!enabled);
+
+    setLocalTracks((prev) => ({
+      ...prev,
+      videoTrack: localTracksRef.current.videoTrack,
+    }));
+
     return !enabled;
   }, []);
 
@@ -465,6 +565,7 @@ const useAgoraClient = () => {
     joinChannel,
     leaveChannel,
     toggleMicrophone,
+    toggleCamera,
   };
 };
 
@@ -473,8 +574,7 @@ const useAgoraClient = () => {
 // -----------------------------------------------------------------------------
 
 const useDebounce = (value, delay) => {
-  const [debouncedValue, setDebouncedValue] =
-    useState(value);
+  const [debouncedValue, setDebouncedValue] = useState(value);
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -537,14 +637,13 @@ export default function StreamerLive() {
   // UI state
   // ---------------------------------------------------------------------------
 
-  const [showSettings, setShowSettings] =
-    useState(false);
-
-  const [isFullscreen, setIsFullscreen] =
-    useState(false);
-
+  const [showSettings, setShowSettings] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [volume, setVolume] = useState(100);
   const [isMuted, setIsMuted] = useState(false);
+  const [showGiftPanel, setShowGiftPanel] = useState(false);
+  const [showJoinRequests, setShowJoinRequests] = useState(false);
+  const [showRemoteUsers, setShowRemoteUsers] = useState(false);
 
   // ---------------------------------------------------------------------------
   // Refs
@@ -552,6 +651,7 @@ export default function StreamerLive() {
 
   const videoContainerRef = useRef(null);
   const chatContainerRef = useRef(null);
+  const chatInputRef = useRef(null);
 
   // ---------------------------------------------------------------------------
   // Hooks
@@ -565,6 +665,8 @@ export default function StreamerLive() {
     joinRequests,
     setJoinRequests,
     clearJoinRequests,
+    chatMode,
+    chatError,
   } = useStreamData(stream?.stream_id || null);
 
   const {
@@ -573,15 +675,12 @@ export default function StreamerLive() {
     remoteUsers,
     joinChannel,
     leaveChannel,
+    toggleMicrophone,
+    toggleCamera,
   } = useAgoraClient();
 
-  const debouncedChat = useDebounce(
-    chat,
-    DEBOUNCE_DELAY
-  );
+  const debouncedChat = useDebounce(chat, DEBOUNCE_DELAY);
 
-  // Keep this value available without causing unnecessary
-  // socket events on every keystroke.
   useEffect(() => {
     void debouncedChat;
   }, [debouncedChat]);
@@ -618,11 +717,7 @@ export default function StreamerLive() {
 
   const handleInputChange = useCallback(
     (event) => {
-      const {
-        name,
-        value,
-        type,
-      } = event.target;
+      const { name, value, type } = event.target;
 
       const nextValue =
         type === "checkbox"
@@ -649,8 +744,7 @@ export default function StreamerLive() {
   );
 
   const validateForm = useCallback(() => {
-    const result =
-      streamFormSchema.safeParse(formData);
+    const result = streamFormSchema.safeParse(formData);
 
     if (result.success) {
       setFormErrors({});
@@ -673,17 +767,11 @@ export default function StreamerLive() {
 
   // ---------------------------------------------------------------------------
   // Start stream
-  //
-  // IMPORTANT:
-  // There is intentionally NO creator/musician role check here.
-  // Any authenticated user who accepts the terms can create a stream.
   // ---------------------------------------------------------------------------
 
   const startStream = useCallback(async () => {
     if (!token) {
-      setStreamError(
-        "You must be logged in to start a stream."
-      );
+      setStreamError("You must be logged in to start a stream.");
       return;
     }
 
@@ -695,19 +783,12 @@ export default function StreamerLive() {
     setStreamError(null);
 
     try {
-      // -----------------------------------------------------------------------
       // Upload thumbnail
-      // -----------------------------------------------------------------------
-
       let thumbnail = "";
 
       if (formData.thumbnailFile) {
         const uploadFormData = new FormData();
-
-        uploadFormData.append(
-          "file",
-          formData.thumbnailFile
-        );
+        uploadFormData.append("file", formData.thumbnailFile);
 
         const uploadResponse = await fetch(
           `${BACKEND}/api/upload/thumbnail`,
@@ -721,25 +802,15 @@ export default function StreamerLive() {
         );
 
         if (!uploadResponse.ok) {
-          const errorText =
-            await uploadResponse.text();
-
-          throw new Error(
-            errorText ||
-              "Failed to upload thumbnail"
-          );
+          const errorText = await uploadResponse.text();
+          throw new Error(errorText || "Failed to upload thumbnail");
         }
 
-        const uploadData =
-          await uploadResponse.json();
-
+        const uploadData = await uploadResponse.json();
         thumbnail = uploadData.url || "";
       }
 
-      // -----------------------------------------------------------------------
       // Create stream
-      // -----------------------------------------------------------------------
-
       const streamResponse = await fetch(
         `${BACKEND}/api/livestreams/create`,
         {
@@ -764,17 +835,11 @@ export default function StreamerLive() {
       );
 
       if (!streamResponse.ok) {
-        let message =
-          "Failed to create stream";
+        let message = "Failed to create stream";
 
         try {
-          const errorData =
-            await streamResponse.json();
-
-          message =
-            errorData.message ||
-            errorData.error ||
-            message;
+          const errorData = await streamResponse.json();
+          message = errorData.message || errorData.error || message;
         } catch {
           // Ignore JSON parsing errors.
         }
@@ -782,8 +847,7 @@ export default function StreamerLive() {
         throw new Error(message);
       }
 
-      const streamData =
-        await streamResponse.json();
+      const streamData = await streamResponse.json();
 
       if (!streamData?.stream_id) {
         throw new Error(
@@ -793,10 +857,7 @@ export default function StreamerLive() {
 
       setStream(streamData);
 
-      // -----------------------------------------------------------------------
       // Get Agora token
-      // -----------------------------------------------------------------------
-
       const tokenResponse = await fetch(
         `${BACKEND}/api/agora/token`,
         {
@@ -812,17 +873,11 @@ export default function StreamerLive() {
       );
 
       if (!tokenResponse.ok) {
-        let message =
-          "Failed to get Agora token";
+        let message = "Failed to get Agora token";
 
         try {
-          const errorData =
-            await tokenResponse.json();
-
-          message =
-            errorData.message ||
-            errorData.error ||
-            message;
+          const errorData = await tokenResponse.json();
+          message = errorData.message || errorData.error || message;
         } catch {
           // Ignore JSON parsing errors.
         }
@@ -830,14 +885,8 @@ export default function StreamerLive() {
         throw new Error(message);
       }
 
-      const agoraData =
-        await tokenResponse.json();
-
-      const {
-        appId,
-        token: agoraToken,
-        uid,
-      } = agoraData;
+      const agoraData = await tokenResponse.json();
+      const { appId, token: agoraToken, uid } = agoraData;
 
       if (!appId) {
         throw new Error(
@@ -845,30 +894,17 @@ export default function StreamerLive() {
         );
       }
 
-      // -----------------------------------------------------------------------
       // Join Agora and publish camera/microphone
-      // -----------------------------------------------------------------------
+      await joinChannel(streamData.stream_id, agoraToken, appId, uid);
 
-      await joinChannel(
-        streamData.stream_id,
-        agoraToken,
-        appId,
-        uid
-      );
-
-      // -----------------------------------------------------------------------
       // Notify socket server
-      // -----------------------------------------------------------------------
+      socket.emit("join-stream", streamData.stream_id);
 
-      socket.emit(
-        "join-stream",
-        streamData.stream_id
-      );
+      // Request initial data
+      socket.emit("get-top-gifters", { streamId: streamData.stream_id });
+      socket.emit("get-recent-donations", { streamId: streamData.stream_id });
     } catch (error) {
-      console.error(
-        "Failed to start stream:",
-        error
-      );
+      console.error("Failed to start stream:", error);
 
       setStream(null);
 
@@ -880,12 +916,7 @@ export default function StreamerLive() {
     } finally {
       setIsSubmitting(false);
     }
-  }, [
-    formData,
-    token,
-    validateForm,
-    joinChannel,
-  ]);
+  }, [formData, token, validateForm, joinChannel]);
 
   // ---------------------------------------------------------------------------
   // End stream
@@ -922,22 +953,17 @@ export default function StreamerLive() {
       await leaveChannel();
 
       if (streamId) {
-        socket.emit(
-          "leave-stream",
-          streamId
-        );
+        socket.emit("leave-stream", streamId);
       }
 
       setStream(null);
       clearJoinRequests();
       setStreamError(null);
+      setShowGiftPanel(false);
+      setShowJoinRequests(false);
+      setShowRemoteUsers(false);
     }
-  }, [
-    stream,
-    token,
-    leaveChannel,
-    clearJoinRequests,
-  ]);
+  }, [stream, token, leaveChannel, clearJoinRequests]);
 
   // ---------------------------------------------------------------------------
   // Chat
@@ -955,11 +981,11 @@ export default function StreamerLive() {
         ...previous,
         chat: `Message must be less than ${MAX_MESSAGE_LENGTH} characters`,
       }));
-
       return;
     }
 
-    socket.emit("chat-message", {
+    // ✅ FIXED: Use "stream-chat-message" to match backend
+    socket.emit("stream-chat-message", {
       streamId: stream.stream_id,
       text: message,
     });
@@ -971,6 +997,16 @@ export default function StreamerLive() {
       chat: "",
     }));
   }, [chat, stream]);
+
+  const handleChatKeyDown = useCallback(
+    (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        sendMessage();
+      }
+    },
+    [sendMessage]
+  );
 
   // ---------------------------------------------------------------------------
   // Gifts
@@ -998,13 +1034,30 @@ export default function StreamerLive() {
 
       window.setTimeout(() => {
         setGiftsFlying((previous) =>
-          previous.filter(
-            (item) => item.id !== id
-          )
+          previous.filter((item) => item.id !== id)
         );
       }, GIFT_ANIMATION_DURATION);
     },
     [volume]
+  );
+
+  const sendGift = useCallback(
+    (gift) => {
+      if (!stream) return;
+
+      // Animate locally
+      animateGift(gift);
+
+      // Send to backend
+      socket.emit("send-gift", {
+        streamId: stream.stream_id,
+        giftId: gifts.findIndex((g) => g.type === gift.type) + 1,
+        amount: gift.price,
+      });
+
+      setShowGiftPanel(false);
+    },
+    [stream, animateGift]
   );
 
   // ---------------------------------------------------------------------------
@@ -1023,10 +1076,7 @@ export default function StreamerLive() {
       });
 
       setJoinRequests((previous) =>
-        previous.filter(
-          (item) =>
-            item.userId !== request.userId
-        )
+        previous.filter((item) => item.userId !== request.userId)
       );
     },
     [stream, setJoinRequests]
@@ -1044,13 +1094,27 @@ export default function StreamerLive() {
       });
 
       setJoinRequests((previous) =>
-        previous.filter(
-          (item) =>
-            item.userId !== request.userId
-        )
+        previous.filter((item) => item.userId !== request.userId)
       );
     },
     [stream, setJoinRequests]
+  );
+
+  // ---------------------------------------------------------------------------
+  // Chat mode controls (Streamer only)
+  // ---------------------------------------------------------------------------
+
+  const updateChatMode = useCallback(
+    (mode, extra = {}) => {
+      if (!stream) return;
+
+      socket.emit("update-chat-mode", {
+        streamId: stream.stream_id,
+        mode,
+        ...extra,
+      });
+    },
+    [stream]
   );
 
   // ---------------------------------------------------------------------------
@@ -1058,8 +1122,7 @@ export default function StreamerLive() {
   // ---------------------------------------------------------------------------
 
   const toggleFullscreen = useCallback(async () => {
-    const element =
-      videoContainerRef.current;
+    const element = videoContainerRef.current;
 
     if (!element) {
       return;
@@ -1072,18 +1135,13 @@ export default function StreamerLive() {
         await document.exitFullscreen();
       }
     } catch (error) {
-      console.error(
-        "Fullscreen error:",
-        error
-      );
+      console.error("Fullscreen error:", error);
     }
   }, []);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
-      setIsFullscreen(
-        Boolean(document.fullscreenElement)
-      );
+      setIsFullscreen(Boolean(document.fullscreenElement));
     };
 
     document.addEventListener(
@@ -1107,8 +1165,7 @@ export default function StreamerLive() {
     () =>
       [...messages].sort(
         (a, b) =>
-          Number(a.timestamp || 0) -
-          Number(b.timestamp || 0)
+          Number(a.timestamp || 0) - Number(b.timestamp || 0)
       ),
     [messages]
   );
@@ -1136,8 +1193,8 @@ export default function StreamerLive() {
           </h1>
 
           <p className="text-gray-400">
-            You need to be authenticated before
-            starting a livestream.
+            You need to be authenticated before starting a
+            livestream.
           </p>
         </div>
       </div>
@@ -1162,6 +1219,22 @@ export default function StreamerLive() {
 
           {stream && (
             <div className="flex items-center gap-3">
+              {/* Join Requests Badge */}
+              {joinRequests.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShowJoinRequests((prev) => !prev)
+                  }
+                  className="relative rounded-lg bg-yellow-600 px-3 py-2 text-sm font-medium transition-colors hover:bg-yellow-700"
+                >
+                  👥 Join Requests
+                  <span className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold">
+                    {joinRequests.length}
+                  </span>
+                </button>
+              )}
+
               <span className="flex items-center gap-2">
                 <span className="h-3 w-3 animate-pulse rounded-full bg-red-500" />
                 {viewers.toLocaleString()} viewers
@@ -1207,9 +1280,7 @@ export default function StreamerLive() {
               <button
                 type="button"
                 onClick={() =>
-                  setShowSettings(
-                    (previous) => !previous
-                  )
+                  setShowSettings((previous) => !previous)
                 }
                 className="rounded-lg p-2 transition-colors hover:bg-gray-800"
                 aria-label="Settings"
@@ -1264,9 +1335,8 @@ export default function StreamerLive() {
               </h2>
 
               <p className="mb-6 text-sm text-gray-400">
-                All authenticated users can go live.
-                Choose your settings and start
-                streaming.
+                All authenticated users can go live. Choose
+                your settings and start streaming.
               </p>
 
               {streamError && (
@@ -1331,30 +1401,11 @@ export default function StreamerLive() {
                       onChange={handleInputChange}
                       className="w-full rounded-lg border border-gray-700 bg-gray-800 p-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
-                      <option value="gaming">
-                        Gaming
-                      </option>
-                      <option value="music">
-                        Music
-                      </option>
-                      <option value="art">
-                        Art
-                      </option>
-                      <option value="education">
-                        Education
-                      </option>
-                      <option value="entertainment">
-                        Entertainment
-                      </option>
-                      <option value="sports">
-                        Sports
-                      </option>
-                      <option value="tech">
-                        Tech
-                      </option>
-                      <option value="general">
-                        General
-                      </option>
+                      {CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -1373,15 +1424,11 @@ export default function StreamerLive() {
                       onChange={handleInputChange}
                       className="w-full rounded-lg border border-gray-700 bg-gray-800 p-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
-                      <option value="public">
-                        Public
-                      </option>
-                      <option value="private">
-                        Private
-                      </option>
-                      <option value="unlisted">
-                        Unlisted
-                      </option>
+                      {PRIVACY_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt.charAt(0).toUpperCase() + opt.slice(1)}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -1514,10 +1561,7 @@ export default function StreamerLive() {
                 {/* Go Live */}
                 <button
                   type="submit"
-                  disabled={
-                    isSubmitting ||
-                    !formData.agreed
-                  }
+                  disabled={isSubmitting || !formData.agreed}
                   className="w-full rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 py-3 font-bold text-white transition-all hover:from-blue-700 hover:to-purple-700 disabled:cursor-not-allowed disabled:from-gray-600 disabled:to-gray-700"
                 >
                   {isSubmitting ? (
@@ -1535,7 +1579,6 @@ export default function StreamerLive() {
                           stroke="currentColor"
                           strokeWidth="4"
                         />
-
                         <path
                           className="opacity-75"
                           fill="currentColor"
@@ -1564,12 +1607,9 @@ export default function StreamerLive() {
                 ref={videoContainerRef}
                 className="relative overflow-hidden rounded-xl bg-gray-900"
               >
-                {joined &&
-                localTracks.videoTrack ? (
+                {joined && localTracks.videoTrack ? (
                   <AgoraVideoPlayer
-                    videoTrack={
-                      localTracks.videoTrack
-                    }
+                    videoTrack={localTracks.videoTrack}
                     className="aspect-video w-full"
                   />
                 ) : (
@@ -1581,29 +1621,29 @@ export default function StreamerLive() {
                 {/* Live indicator */}
                 <div className="absolute left-4 top-4 flex items-center gap-2 rounded-full bg-red-600/90 px-3 py-1">
                   <span className="h-2 w-2 animate-pulse rounded-full bg-white" />
-                  <span className="text-sm font-medium">
-                    LIVE
-                  </span>
+                  <span className="text-sm font-medium">LIVE</span>
                   <span className="text-sm">
                     {viewers.toLocaleString()}
                   </span>
                 </div>
 
+                {/* Chat mode indicator */}
+                {chatMode?.mode && chatMode.mode !== "normal" && (
+                  <div className="absolute left-4 top-14 rounded-full bg-yellow-600/90 px-3 py-1 text-xs font-medium">
+                    {chatMode.mode === "slow" && `⏱️ Slow Mode (${chatMode.interval}s)`}
+                    {chatMode.mode === "followers_only" && "🔒 Followers Only"}
+                    {chatMode.mode === "subscribers_only" && "⭐ Subscribers Only"}
+                    {chatMode.mode === "emote_only" && "😊 Emote Only"}
+                  </div>
+                )}
+
                 {/* Volume */}
                 <div className="absolute bottom-4 left-4 flex items-center gap-2 rounded-lg bg-black/50 px-3 py-2">
                   <button
                     type="button"
-                    onClick={() =>
-                      setIsMuted(
-                        (previous) => !previous
-                      )
-                    }
+                    onClick={() => setIsMuted((prev) => !prev)}
                     className="text-white transition-colors hover:text-gray-300"
-                    aria-label={
-                      isMuted
-                        ? "Unmute"
-                        : "Mute"
-                    }
+                    aria-label={isMuted ? "Unmute" : "Mute"}
                   >
                     {isMuted ? "🔇" : "🔊"}
                   </button>
@@ -1612,19 +1652,11 @@ export default function StreamerLive() {
                     type="range"
                     min="0"
                     max="100"
-                    value={
-                      isMuted ? 0 : volume
-                    }
+                    value={isMuted ? 0 : volume}
                     onChange={(event) => {
-                      const nextVolume =
-                        Number(
-                          event.target.value
-                        );
-
+                      const nextVolume = Number(event.target.value);
                       setVolume(nextVolume);
-                      setIsMuted(
-                        nextVolume === 0
-                      );
+                      setIsMuted(nextVolume === 0);
                     }}
                     className="h-1 w-20 cursor-pointer appearance-none rounded-lg bg-gray-600"
                   />
@@ -1634,14 +1666,89 @@ export default function StreamerLive() {
                   </span>
                 </div>
 
-                {/* Remote participants */}
-                {remoteUsers.length > 0 && (
-                  <div className="absolute right-4 top-4 rounded-lg bg-black/60 px-3 py-2 text-xs">
-                    {remoteUsers.length} guest
-                    {remoteUsers.length === 1
-                      ? ""
-                      : "s"}{" "}
-                    connected
+                {/* Mic + Camera Controls */}
+                <div className="absolute bottom-4 right-4 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={toggleMicrophone}
+                    className={`rounded-lg p-2 transition-colors ${
+                      localTracks.audioTrack?.enabled
+                        ? "bg-green-600/80 hover:bg-green-600"
+                        : "bg-red-600/80 hover:bg-red-600"
+                    }`}
+                    aria-label={
+                      localTracks.audioTrack?.enabled
+                        ? "Mute microphone"
+                        : "Unmute microphone"
+                    }
+                  >
+                    {localTracks.audioTrack?.enabled ? (
+                      <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+                      </svg>
+                    ) : (
+                      <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                      </svg>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={toggleCamera}
+                    className={`rounded-lg p-2 transition-colors ${
+                      localTracks.videoTrack?.enabled
+                        ? "bg-blue-600/80 hover:bg-blue-600"
+                        : "bg-red-600/80 hover:bg-red-600"
+                    }`}
+                    aria-label={
+                      localTracks.videoTrack?.enabled
+                        ? "Turn off camera"
+                        : "Turn on camera"
+                    }
+                  >
+                    {localTracks.videoTrack?.enabled ? (
+                      <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                      </svg>
+                    ) : (
+                      <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                      </svg>
+                    )}
+                  </button>
+
+                  {remoteUsers.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShowRemoteUsers((prev) => !prev)
+                      }
+                      className="rounded-lg bg-purple-600/80 p-2 transition-colors hover:bg-purple-600"
+                      aria-label="View guests"
+                    >
+                      <span className="text-sm font-medium">
+                        {remoteUsers.length}
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Remote participants overlay */}
+                {showRemoteUsers && remoteUsers.length > 0 && (
+                  <div className="absolute bottom-16 right-4 flex gap-2">
+                    {remoteUsers.map((user) => (
+                      <div
+                        key={user.uid}
+                        className="h-24 w-32 overflow-hidden rounded-lg border-2 border-purple-500 bg-black"
+                      >
+                        <AgoraVideoPlayer
+                          videoTrack={user.videoTrack}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    ))}
                   </div>
                 )}
 
@@ -1656,9 +1763,7 @@ export default function StreamerLive() {
                       animation: `float ${GIFT_ANIMATION_DURATION}ms ease-out forwards`,
                     }}
                   >
-                    <span className="text-4xl">
-                      {gift.icon}
-                    </span>
+                    <span className="text-4xl">{gift.icon}</span>
                   </div>
                 ))}
               </div>
@@ -1670,20 +1775,12 @@ export default function StreamerLive() {
                 </h3>
 
                 <div className="flex items-center gap-4 text-sm text-gray-400">
-                  <span>
-                    {stream.category}
-                  </span>
-
+                  <span>{stream.category}</span>
                   <span>•</span>
-
-                  <span>
-                    {stream.privacy}
-                  </span>
-
+                  <span>{stream.privacy}</span>
                   {stream.created_at && (
                     <>
                       <span>•</span>
-
                       <span>
                         {new Date(
                           stream.created_at
@@ -1693,24 +1790,81 @@ export default function StreamerLive() {
                   )}
                 </div>
 
-                {Array.isArray(
-                  stream.tags
-                ) &&
+                {Array.isArray(stream.tags) &&
                   stream.tags.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-2">
-                      {stream.tags.map(
-                        (tag) => (
-                          <span
-                            key={tag}
-                            className="rounded-full bg-gray-800 px-2 py-1 text-xs"
-                          >
-                            #{tag}
-                          </span>
-                        )
-                      )}
+                      {stream.tags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-full bg-gray-800 px-2 py-1 text-xs"
+                        >
+                          #{tag}
+                        </span>
+                      ))}
                     </div>
                   )}
               </div>
+
+              {/* Join Requests Panel */}
+              {showJoinRequests && joinRequests.length > 0 && (
+                <div className="rounded-xl bg-gray-900 p-4">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h3 className="font-bold">Join Requests</h3>
+                    <button
+                      type="button"
+                      onClick={() => setShowJoinRequests(false)}
+                      className="text-gray-400 hover:text-white"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {joinRequests.map((request) => (
+                      <div
+                        key={request.userId}
+                        className="flex items-center justify-between rounded-lg bg-gray-800 p-3"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="h-10 w-10 overflow-hidden rounded-full bg-gray-700">
+                            {request.profileUrl ? (
+                              <img
+                                src={request.profileUrl}
+                                alt={request.username}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center text-sm font-bold">
+                                {request.username?.[0]?.toUpperCase() || "?"}
+                              </div>
+                            )}
+                          </div>
+                          <span className="font-medium">
+                            {request.username || "Unknown User"}
+                          </span>
+                        </div>
+
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => acceptJoin(request)}
+                            className="rounded-lg bg-green-600 px-3 py-1 text-sm font-medium transition-colors hover:bg-green-700"
+                          >
+                            Accept
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => rejectJoin(request)}
+                            className="rounded-lg bg-red-600 px-3 py-1 text-sm font-medium transition-colors hover:bg-red-700"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Sidebar */}
@@ -1728,89 +1882,137 @@ export default function StreamerLive() {
                   ref={chatContainerRef}
                   className="h-64 space-y-2 overflow-y-auto p-4"
                 >
-                  {sortedMessages.length ===
-                  0 ? (
+                  {sortedMessages.length === 0 ? (
                     <p className="text-center text-gray-500">
-                      No messages yet. Be the
-                      first!
+                      No messages yet. Be the first!
                     </p>
                   ) : (
-                    sortedMessages.map(
-                      (message, index) => (
-                        <div
-                          key={
-                            message.id ||
-                            `${message.timestamp}-${index}`
-                          }
-                          className="flex items-start gap-2"
-                        >
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-700">
+                    sortedMessages.map((message, index) => (
+                      <div
+                        key={
+                          message.id ||
+                          `${message.timestamp}-${index}`
+                        }
+                        className={`flex items-start gap-2 ${
+                          message.type === "super_chat"
+                            ? "rounded-lg bg-gradient-to-r from-yellow-900/30 to-orange-900/30 p-2"
+                            : message.type === "gift"
+                            ? "rounded-lg bg-purple-900/30 p-2"
+                            : message.type === "raid"
+                            ? "rounded-lg bg-blue-900/30 p-2 text-blue-300"
+                            : ""
+                        }`}
+                      >
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-700">
+                          {message.avatar ? (
+                            <img
+                              src={message.avatar}
+                              alt={message.username}
+                              className="h-full w-full rounded-full object-cover"
+                            />
+                          ) : (
                             <span className="text-xs font-bold">
-                              {(
-                                message.user ||
-                                "?"
-                              )
-                                .charAt(0)
-                                .toUpperCase()}
+                              {message.username?.[0]?.toUpperCase() || "?"}
                             </span>
-                          </div>
-
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-medium">
-                                {message.user ||
-                                  "User"}
-                              </span>
-
-                              {message.timestamp && (
-                                <span className="text-xs text-gray-500">
-                                  {new Date(
-                                    message.timestamp
-                                  ).toLocaleTimeString()}
-                                </span>
-                              )}
-                            </div>
-
-                            <p className="break-words text-sm text-gray-300">
-                              {message.text}
-                            </p>
-                          </div>
+                          )}
                         </div>
-                      )
-                    )
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`text-sm font-semibold ${
+                                message.role === "admin" ||
+                                message.role === "moderator"
+                                  ? "text-red-400"
+                                  : message.type === "super_chat"
+                                  ? "text-yellow-400"
+                                  : "text-blue-400"
+                              }`}
+                            >
+                              {message.username || "Unknown"}
+                            </span>
+
+                            {message.role === "admin" && (
+                              <span className="rounded bg-red-600 px-1 text-[10px]">
+                                ADMIN
+                              </span>
+                            )}
+
+                            {message.role === "moderator" && (
+                              <span className="rounded bg-green-600 px-1 text-[10px]">
+                                MOD
+                              </span>
+                            )}
+
+                            {message.type === "super_chat" && (
+                              <span className="rounded-full bg-yellow-600 px-2 text-[10px] font-bold">
+                                ${message.amount}
+                              </span>
+                            )}
+
+                            {message.type === "gift" && (
+                              <span className="rounded-full bg-purple-600 px-2 text-[10px] font-bold">
+                                {message.gift?.icon} ${message.amount}
+                              </span>
+                            )}
+                          </div>
+
+                          <p className="break-words text-sm text-gray-300">
+                            {message.text}
+                          </p>
+                        </div>
+                      </div>
+                    ))
                   )}
                 </div>
 
-                <div className="border-t border-gray-800 p-4">
+                {/* Chat error */}
+                {chatError && (
+                  <div className="border-t border-red-800 bg-red-900/30 px-4 py-2 text-sm text-red-300">
+                    {chatError}
+                  </div>
+                )}
+
+                {/* Chat input */}
+                <div className="border-t border-gray-800 p-3">
                   <div className="flex gap-2">
                     <input
+                      ref={chatInputRef}
                       type="text"
                       value={chat}
-                      onChange={(event) =>
-                        setChat(
-                          event.target.value
-                        )
+                      onChange={(e) => setChat(e.target.value)}
+                      onKeyDown={handleChatKeyDown}
+                      placeholder={
+                        chatMode?.mode === "emote_only"
+                          ? "Emotes only..."
+                          : chatMode?.mode === "slow"
+                          ? `Slow mode (${chatMode.interval}s)...`
+                          : chatMode?.mode === "followers_only"
+                          ? "Followers only..."
+                          : chatMode?.mode === "subscribers_only"
+                          ? "Subscribers only..."
+                          : "Send a message..."
                       }
-                      onKeyDown={(event) => {
-                        if (
-                          event.key ===
-                          "Enter"
-                        ) {
-                          sendMessage();
-                        }
-                      }}
-                      placeholder="Type a message..."
-                      maxLength={
-                        MAX_MESSAGE_LENGTH
-                      }
-                      className="flex-1 rounded-lg bg-gray-800 p-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      maxLength={MAX_MESSAGE_LENGTH}
+                      className="flex-1 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShowGiftPanel((prev) => !prev)
+                      }
+                      className="rounded-lg bg-purple-600 px-3 py-2 text-sm transition-colors hover:bg-purple-700"
+                      title="Send gift"
+                    >
+                      🎁
+                    </button>
 
                     <button
                       type="button"
                       onClick={sendMessage}
                       disabled={!chat.trim()}
-                      className="rounded-lg bg-blue-600 px-4 py-2 font-medium transition-colors hover:bg-blue-700 disabled:bg-gray-700"
+                      className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium transition-colors hover:bg-blue-700 disabled:opacity-50"
                     >
                       Send
                     </button>
@@ -1824,171 +2026,206 @@ export default function StreamerLive() {
                 </div>
               </div>
 
-              {/* Join requests */}
-              {joinRequests.length > 0 && (
+              {/* Gift Panel */}
+              {showGiftPanel && (
                 <div className="rounded-xl bg-gray-900 p-4">
-                  <h3 className="mb-3 flex items-center gap-2 font-bold">
-                    👥 Join Requests (
-                    {joinRequests.length})
-                  </h3>
+                  <div className="mb-3 flex items-center justify-between">
+                    <h3 className="font-bold">Send Gift</h3>
+                    <button
+                      type="button"
+                      onClick={() => setShowGiftPanel(false)}
+                      className="text-gray-400 hover:text-white"
+                    >
+                      ✕
+                    </button>
+                  </div>
 
-                  <div className="max-h-48 space-y-2 overflow-y-auto">
-                    {joinRequests.map(
-                      (request) => (
-                        <div
-                          key={request.userId}
-                          className="flex items-center justify-between rounded-lg bg-gray-800 p-2"
-                        >
-                          <div className="flex min-w-0 items-center gap-2">
-                            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-700">
-                              <span className="text-xs">
-                                {(
-                                  request.username ||
-                                  "?"
-                                )
-                                  .charAt(0)
-                                  .toUpperCase()}
-                              </span>
-                            </div>
-
-                            <span className="truncate text-sm">
-                              {request.username ||
-                                "User"}
-                            </span>
-                          </div>
-
-                          <div className="flex gap-1">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                acceptJoin(
-                                  request
-                                )
-                              }
-                              className="rounded bg-green-600 px-2 py-1 text-xs transition-colors hover:bg-green-700"
-                            >
-                              Accept
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                rejectJoin(
-                                  request
-                                )
-                              }
-                              className="rounded bg-red-600 px-2 py-1 text-xs transition-colors hover:bg-red-700"
-                            >
-                              Reject
-                            </button>
-                          </div>
-                        </div>
-                      )
-                    )}
+                  <div className="grid grid-cols-3 gap-2">
+                    {gifts.map((gift) => (
+                      <button
+                        key={gift.type}
+                        type="button"
+                        onClick={() => sendGift(gift)}
+                        className="flex flex-col items-center gap-1 rounded-lg bg-gray-800 p-3 transition-colors hover:bg-gray-700"
+                      >
+                        <span className="text-2xl">{gift.icon}</span>
+                        <span className="text-xs">{gift.name}</span>
+                        <span className="text-xs text-yellow-400">
+                          {gift.price} coins
+                        </span>
+                      </button>
+                    ))}
                   </div>
                 </div>
               )}
 
-              {/* Stats */}
-              <div className="grid grid-cols-2 gap-4">
+              {/* Top Gifters */}
+              {topGifters.length > 0 && (
                 <div className="rounded-xl bg-gray-900 p-4">
-                  <h3 className="mb-2 text-sm font-bold">
+                  <h3 className="mb-3 flex items-center gap-2 font-bold">
+                    <span>🏆</span>
                     Top Gifters
                   </h3>
 
-                  {topGifters.length ===
-                  0 ? (
-                    <p className="text-xs text-gray-500">
-                      No gifts yet
-                    </p>
-                  ) : (
-                    <div className="space-y-1">
-                      {topGifters
-                        .slice(0, 3)
-                        .map(
-                          (gifter, index) => (
-                            <div
-                              key={
-                                gifter.userId ||
-                                index
-                              }
-                              className="flex items-center justify-between gap-2"
-                            >
-                              <span className="truncate text-xs">
-                                {
-                                  gifter.username
-                                }
-                              </span>
+                  <div className="space-y-2">
+                    {topGifters.map((gifter, index) => (
+                      <div
+                        key={gifter.username || index}
+                        className="flex items-center gap-3"
+                      >
+                        <span className="w-6 text-center text-sm">
+                          {index === 0
+                            ? "🥇"
+                            : index === 1
+                            ? "🥈"
+                            : index === 2
+                            ? "🥉"
+                            : `#${index + 1}`}
+                        </span>
 
-                              <span className="text-xs font-bold">
-                                $
-                                {Number(
-                                  gifter.amount ||
-                                    0
-                                )}
-                              </span>
+                        <div className="h-8 w-8 overflow-hidden rounded-full bg-gray-700">
+                          {gifter.profile_url ? (
+                            <img
+                              src={gifter.profile_url}
+                              alt={gifter.username}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-xs font-bold">
+                              {gifter.username?.[0]?.toUpperCase() || "?"}
                             </div>
-                          )
-                        )}
-                    </div>
-                  )}
-                </div>
+                          )}
+                        </div>
 
+                        <span className="flex-1 text-sm">
+                          {gifter.username}
+                        </span>
+
+                        <span className="text-sm text-yellow-400">
+                          ${Number(gifter.total_gifted || gifter.total || 0).toLocaleString()}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Recent Donations */}
+              {recentDonations.length > 0 && (
                 <div className="rounded-xl bg-gray-900 p-4">
-                  <h3 className="mb-2 text-sm font-bold">
+                  <h3 className="mb-3 flex items-center gap-2 font-bold">
+                    <span>💎</span>
                     Recent Donations
                   </h3>
 
-                  {recentDonations.length ===
-                  0 ? (
-                    <p className="text-xs text-gray-500">
-                      No donations yet
-                    </p>
-                  ) : (
-                    <div className="space-y-1">
-                      {recentDonations
-                        .slice(0, 3)
-                        .map(
-                          (donation, index) => (
-                            <div
-                              key={
-                                donation.id ||
-                                index
-                              }
-                              className="flex items-center justify-between gap-2"
-                            >
-                              <span className="truncate text-xs">
-                                {
-                                  donation.username
-                                }
-                              </span>
+                  <div className="space-y-2">
+                    {recentDonations.map((donation, index) => (
+                      <div
+                        key={donation.id || index}
+                        className="rounded-lg bg-gray-800 p-2"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium">
+                            {donation.username}
+                          </span>
+                          <span className="text-sm font-bold text-yellow-400">
+                            ${Number(donation.amount || 0).toLocaleString()}
+                          </span>
+                        </div>
 
-                              <span className="text-xs font-bold">
-                                $
-                                {Number(
-                                  donation.amount ||
-                                    0
-                                )}
-                              </span>
-                            </div>
-                          )
+                        {donation.message && (
+                          <p className="mt-1 text-xs text-gray-400">
+                            {donation.message}
+                          </p>
                         )}
+                      </div>
+                    ))}
+                  </div>
+
+                  {totalEarnings > 0 && (
+                    <div className="mt-3 border-t border-gray-700 pt-3 text-center">
+                      <span className="text-sm text-gray-400">
+                        Total:{" "}
+                      </span>
+                      <span className="text-lg font-bold text-green-400">
+                        ${totalEarnings.toLocaleString()}
+                      </span>
                     </div>
                   )}
                 </div>
-              </div>
+              )}
 
-              {/* Earnings */}
-              <div className="rounded-xl border border-purple-500/30 bg-gradient-to-r from-purple-900/50 to-blue-900/50 p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">
-                    Total Earnings
-                  </span>
+              {/* Chat Mode Controls (Streamer) */}
+              <div className="rounded-xl bg-gray-900 p-4">
+                <h3 className="mb-3 flex items-center gap-2 font-bold">
+                  <span>⚙️</span>
+                  Chat Controls
+                </h3>
 
-                  <span className="text-xl font-bold">
-                    $
-                    {totalEarnings.toFixed(2)}
-                  </span>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => updateChatMode("normal")}
+                    className={`rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                      !chatMode?.mode || chatMode.mode === "normal"
+                        ? "bg-blue-600"
+                        : "bg-gray-800 hover:bg-gray-700"
+                    }`}
+                  >
+                    Normal
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateChatMode("slow", { interval: 10 })
+                    }
+                    className={`rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                      chatMode?.mode === "slow"
+                        ? "bg-blue-600"
+                        : "bg-gray-800 hover:bg-gray-700"
+                    }`}
+                  >
+                    ⏱️ Slow
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateChatMode("followers_only", { minDays: 0 })
+                    }
+                    className={`rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                      chatMode?.mode === "followers_only"
+                        ? "bg-blue-600"
+                        : "bg-gray-800 hover:bg-gray-700"
+                    }`}
+                  >
+                    🔒 Followers
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => updateChatMode("subscribers_only")}
+                    className={`rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                      chatMode?.mode === "subscribers_only"
+                        ? "bg-blue-600"
+                        : "bg-gray-800 hover:bg-gray-700"
+                    }`}
+                  >
+                    ⭐ Subs Only
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => updateChatMode("emote_only")}
+                    className={`rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                      chatMode?.mode === "emote_only"
+                        ? "bg-blue-600"
+                        : "bg-gray-800 hover:bg-gray-700"
+                    }`}
+                  >
+                    😊 Emote Only
+                  </button>
                 </div>
               </div>
             </div>
@@ -1997,95 +2234,107 @@ export default function StreamerLive() {
       </main>
 
       {/* ------------------------------------------------------------------ */}
-      {/* Settings modal                                                     */}
+      {/* Settings Modal                                                     */}
       {/* ------------------------------------------------------------------ */}
 
       {showSettings && stream && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
           <div className="w-full max-w-md rounded-xl bg-gray-900 p-6">
-            <h3 className="mb-4 text-xl font-bold">
-              Stream Settings
-            </h3>
-
-            <div className="space-y-4">
-              <div>
-                <label className="mb-2 block text-sm font-medium">
-                  Stream Quality
-                </label>
-
-                <select className="w-full rounded-lg bg-gray-800 p-2">
-                  <option>
-                    1080p 60fps
-                  </option>
-                  <option>
-                    720p 60fps
-                  </option>
-                  <option>
-                    720p 30fps
-                  </option>
-                  <option>
-                    480p 30fps
-                  </option>
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-2 block text-sm font-medium">
-                  Audio Bitrate
-                </label>
-
-                <select className="w-full rounded-lg bg-gray-800 p-2">
-                  <option>
-                    128 kbps
-                  </option>
-                  <option>
-                    96 kbps
-                  </option>
-                  <option>
-                    64 kbps
-                  </option>
-                </select>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">
-                  Save VOD
-                </span>
-
-                <button
-                  type="button"
-                  className="relative inline-flex h-6 w-11 items-center rounded-full bg-blue-600"
-                  aria-label="Save VOD enabled"
-                >
-                  <span className="inline-block h-4 w-4 translate-x-6 transform rounded-full bg-white transition" />
-                </button>
-              </div>
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-xl font-bold">Stream Settings</h2>
+              <button
+                type="button"
+                onClick={() => setShowSettings(false)}
+                className="text-gray-400 hover:text-white"
+              >
+                ✕
+              </button>
             </div>
 
-            <div className="mt-6 flex gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  setShowSettings(false)
-                }
-                className="flex-1 rounded-lg bg-gray-800 py-2 font-medium transition-colors hover:bg-gray-700"
-              >
-                Cancel
-              </button>
+            <div className="space-y-4">
+              <div className="rounded-lg bg-gray-800 p-4">
+                <h3 className="mb-2 text-sm font-medium text-gray-400">
+                  Stream ID
+                </h3>
+                <p className="font-mono text-sm break-all">
+                  {stream.stream_id}
+                </p>
+              </div>
+
+              <div className="rounded-lg bg-gray-800 p-4">
+                <h3 className="mb-2 text-sm font-medium text-gray-400">
+                  Stream Key
+                </h3>
+                <p className="font-mono text-sm break-all">
+                  {stream.stream_key || "N/A"}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="rounded-lg bg-gray-800 p-4">
+                  <h3 className="mb-1 text-sm font-medium text-gray-400">
+                    Viewers
+                  </h3>
+                  <p className="text-2xl font-bold">
+                    {viewers.toLocaleString()}
+                  </p>
+                </div>
+
+                <div className="rounded-lg bg-gray-800 p-4">
+                  <h3 className="mb-1 text-sm font-medium text-gray-400">
+                    Earnings
+                  </h3>
+                  <p className="text-2xl font-bold text-green-400">
+                    ${totalEarnings.toLocaleString()}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-lg bg-gray-800 p-4">
+                <h3 className="mb-2 text-sm font-medium text-gray-400">
+                  Remote Guests
+                </h3>
+                <p className="text-sm">
+                  {remoteUsers.length} guest
+                  {remoteUsers.length === 1 ? "" : "s"} connected
+                </p>
+              </div>
 
               <button
                 type="button"
-                onClick={() =>
-                  setShowSettings(false)
-                }
-                className="flex-1 rounded-lg bg-blue-600 py-2 font-medium transition-colors hover:bg-blue-700"
+                onClick={() => {
+                  setShowSettings(false);
+                  endStream();
+                }}
+                className="w-full rounded-lg bg-red-600 py-3 font-medium transition-colors hover:bg-red-700"
               >
-                Save
+                End Stream
               </button>
             </div>
           </div>
         </div>
       )}
+
+      {/* ------------------------------------------------------------------ */}
+      {/* Float Animation Keyframes (injected once)                          */}
+      {/* ------------------------------------------------------------------ */}
+
+      <style>{`
+        @keyframes float {
+          0% {
+            transform: translateY(0) scale(0.5);
+            opacity: 1;
+          }
+          50% {
+            transform: translateY(-100px) scale(1.2);
+            opacity: 0.8;
+          }
+          100% {
+            transform: translateY(-200px) scale(0.3);
+            opacity: 0;
+          }
+        }
+      `}</style>
     </div>
   );
 }
