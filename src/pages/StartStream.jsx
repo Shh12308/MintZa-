@@ -497,7 +497,7 @@ export default function StreamerLive() {
   // ---------------------------------------------------------------------------
 
   const token = useMemo(
-    () => localStorage.getItem("token"),
+    () => localStorage.getItem("mintza_token"),
     []
   );
 
