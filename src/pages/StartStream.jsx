@@ -210,62 +210,7 @@ export default function StreamerLive() {
 
   const debouncedChat = useDebounce(chat, DEBOUNCE_DELAY);
 
-  // Effects
-  // ✅ FIXED: Robust Role Check
-  useEffect(() => {
-    const checkRole = async () => {
-      try {
-        // Check if API_BASE is valid (in case import failed)
-        if (!BACKEND) {
-          throw new Error("BACKEND is not defined. Check utils/api file.");
-        }
-
-        const response = await fetch(`${BACKEND}/api/auth/me`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-
-        if (!response.ok) throw new Error("Failed to fetch user data");
-
-        const data = await response.json();
-        
-        // DEBUG: Log data to console to inspect structure
-        console.log("DEBUG Auth Response:", data);
-
-        // Safely extract user data. Handle nested { user: { ... } } or flat { ... } responses
-        const user = data?.user || data; 
-
-        // Safely extract role and convert to lowercase string
-        const role = user?.role ? user.role.toString().toLowerCase() : null;
-
-        if (!role) {
-          throw new Error("User role is missing in database response");
-        }
-
-        // Check for specific roles
-        const authorized = role === "musician" || role === "content_creator";
-        
-        setIsCreator(authorized);
-
-        if (!authorized) {
-          console.warn(`Access Denied. Current role: ${role}`);
-        }
-
-      } catch (error) {
-        console.error("Role check failed:", error);
-        setStreamError(error.message || "Failed to verify user role");
-        setIsCreator(false);
-      }
-    };
-
-    if (token) {
-      checkRole();
-    } else {
-      // No token found
-      setIsCreator(false);
-      setStreamError("You must be logged in.");
-    }
-  }, [token]);
-
+ 
   useEffect(() => {
     if (chatContainerRef.current) {
       chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
