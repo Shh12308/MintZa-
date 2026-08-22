@@ -4,11 +4,10 @@ import axios from "axios";
 import {
   Upload, ArrowLeft, Image as ImageIcon, Loader2, CheckCircle, AlertCircle,
   Database, HardDrive, Camera, ImagePlus, X, Crop,
-  GripVertical, Film
+  GripVertical, Film, AlertTriangle
 } from "lucide-react";
 import { BACKEND } from "../utils/api";
 import { needsTranscode, transcodeToMp4 } from "../utils/transcode";
-import CustomVideoPlayer from "../components/CustomVideoPlayer";
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem("mintza_token");
@@ -48,6 +47,7 @@ export default function VideoUploadPage() {
 
   // === VIDEO STATES ===
   const [file, setFile] = useState(null);
+  const [originalFile, setOriginalFile] = useState(null); // Track original for reference
   const [previewUrl, setPreviewUrl] = useState(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -75,6 +75,7 @@ export default function VideoUploadPage() {
   const [uploadedBytes, setUploadedBytes] = useState(0);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
+  const [transcodeLog, setTranscodeLog] = useState("");
 
   // === TRANSCODE STATES ===
   const [transcoding, setTranscoding] = useState(false);
@@ -100,6 +101,7 @@ export default function VideoUploadPage() {
       }
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setFile(f);
+      setOriginalFile(f); // Keep original for reference
       setPreviewUrl(URL.createObjectURL(f));
       setError(null);
       if (thumbnailPreviewUrl) URL.revokeObjectURL(thumbnailPreviewUrl);
@@ -116,6 +118,7 @@ export default function VideoUploadPage() {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     if (thumbnailPreviewUrl) URL.revokeObjectURL(thumbnailPreviewUrl);
     setFile(null);
+    setOriginalFile(null);
     setPreviewUrl(null);
     setThumbnailSource(null);
     setThumbnailPreviewUrl(null);
@@ -392,38 +395,83 @@ export default function VideoUploadPage() {
     setUploadProgress(0);
     setUploadSpeed(0);
     setUploadedBytes(0);
+    setTranscodeLog("");
     speedSamplesRef.current = [];
 
     try {
       let fileToUpload = file;
+      let finalFilename = file.name;
 
       // ── Phase 0: Transcode if needed (.mov, .avi, etc.) ──
       if (needsTranscode(file)) {
         setUploadPhase("transcode");
         setTranscodeProgress(0);
+        setTranscodeLog("Loading FFmpeg...");
 
-        fileToUpload = await transcodeToMp4(file, (ratio) => {
-          setTranscodeProgress(Math.round(ratio * 100));
-        });
+        console.log(`[Upload] Starting transcode: ${file.name} (${formatBytes(file.size)})`);
+        
+        try {
+          const transcodedFile = await transcodeToMp4(file, (ratio) => {
+            const pct = Math.round(ratio * 100);
+            setTranscodeProgress(pct);
+            if (pct % 10 === 0) {
+              setTranscodeLog(`Converting... ${pct}%`);
+            }
+          });
 
-        console.log(`Transcoded: ${file.name} (${formatBytes(file.size)}) → ${fileToUpload.name} (${formatBytes(fileToUpload.size)})`);
+          console.log(`[Upload] Transcode complete:`, {
+            original: { name: file.name, size: file.size },
+            result: { name: transcodedFile.name, size: transcodedFile.size },
+          });
 
-        // Update preview to the MP4 version
-        if (previewUrl) URL.revokeObjectURL(previewUrl);
-        setPreviewUrl(URL.createObjectURL(fileToUpload));
-        setFile(fileToUpload);
+          // ✅ CRITICAL: Use the transcoded file
+          fileToUpload = transcodedFile;
+          finalFilename = transcodedFile.name;
+
+          // Update preview
+          if (previewUrl) URL.revokeObjectURL(previewUrl);
+          const newPreviewUrl = URL.createObjectURL(transcodedFile);
+          setPreviewUrl(newPreviewUrl);
+          setFile(transcodedFile);
+
+          setTranscodeLog(`Done! ${formatBytes(file.size)} → ${formatBytes(transcodedFile.size)}`);
+          
+          // Small delay to let UI update
+          await new Promise(r => setTimeout(r, 500));
+          
+        } catch (transcodeErr) {
+          console.error("[Upload] Transcode FAILED:", transcodeErr);
+          setTranscodeLog(`Failed: ${transcodeErr.message}`);
+          
+          // ⚠️ DON'T continue with .mov file - it won't play
+          throw new Error(
+            `Failed to convert ${file.name.split('.').pop().toUpperCase()} to MP4. ` +
+            `This format cannot be played in browsers. ` +
+            `Please convert your video to MP4 using a desktop tool and try again.\n\n` +
+            `Error: ${transcodeErr.message}`
+          );
+        }
       }
 
       // ── Phase 1: Get presigned URL(s) ──
       setUploadPhase("presigned");
 
+      console.log(`[Upload] Requesting presigned URL for: ${finalFilename}`);
+
       const { data: videoPresigned } = await axios.get(
         `${BACKEND}/api/uploadv`,
         {
-          params: { filename: fileToUpload.name, contentType: fileToUpload.type, type: "video" },
+          params: { 
+            filename: finalFilename,  // ✅ Use the MP4 filename
+            contentType: "video/mp4",    // ✅ Always use video/mp4 for the actual upload
+            type: "video" 
+          },
           headers: getAuthHeaders(),
         }
       );
+
+      console.log(`[Upload] Presigned URL key: ${videoPresigned.key}`);
+      console.log(`[Upload] Presigned fileUrl: ${videoPresigned.fileUrl}`);
 
       let thumbnailPresigned = null;
       let croppedThumbBlob = null;
@@ -474,25 +522,24 @@ export default function VideoUploadPage() {
 
         xhr.addEventListener("load", () => {
           if (xhr.status >= 200 && xhr.status < 300) {
+            console.log(`[Upload] S3 upload successful: ${videoPresigned.fileUrl}`);
             resolve();
           } else {
-            console.error("Upload failed response body:", xhr.responseText);
+            console.error("[Upload] S3 upload failed:", xhr.status, xhr.responseText);
             reject(new Error(`Upload failed (HTTP ${xhr.status}): ${xhr.responseText.substring(0, 200)}`));
           }
         });
 
         xhr.addEventListener("error", () => {
           reject(new Error(
-            "Network error during upload. This is almost always a CORS issue — " +
-            "check your S3 bucket CORS configuration. The bucket must allow PUT " +
-            "from your origin (https://mint-za.vercel.app) and include 'Content-Type' in AllowedHeaders."
+            "Network error during upload. Check your S3 bucket CORS configuration."
           ));
         });
 
         xhr.addEventListener("abort", () => reject(new Error("Cancelled")));
 
         xhr.open("PUT", videoPresigned.uploadUrl);
-        xhr.setRequestHeader("Content-Type", fileToUpload.type);
+        xhr.setRequestHeader("Content-Type", "video/mp4"); // ✅ Always MP4
         xhr.send(fileToUpload);
       });
 
@@ -508,7 +555,7 @@ export default function VideoUploadPage() {
             if (xhr.status >= 200 && xhr.status < 300) resolve();
             else reject(new Error(`Thumbnail upload failed (HTTP ${xhr.status})`));
           });
-          xhr.addEventListener("error", () => reject(new Error("Thumbnail network error — check CORS settings")));
+          xhr.addEventListener("error", () => reject(new Error("Thumbnail network error")));
           xhr.send(croppedThumbBlob);
         });
       }
@@ -522,7 +569,7 @@ export default function VideoUploadPage() {
         title: title.trim(),
         description: description.trim(),
         s3Key: videoPresigned.key,
-        fileUrl: videoPresigned.fileUrl,
+        fileUrl: videoPresigned.fileUrl, // ✅ This should now be .mp4
         isShort: false,
         isPublic: true,
         ageRestriction: "none",
@@ -533,13 +580,15 @@ export default function VideoUploadPage() {
         payload.thumbnailKey = thumbnailPresigned.key;
       }
 
+      console.log("[Upload] Saving to database:", payload);
+
       await axios.post(`${BACKEND}/api/uploadv`, payload, {
         headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
       });
 
       setSuccess(true);
     } catch (err) {
-      console.error("Upload error:", err.response || err);
+      console.error("[Upload] Error:", err.response || err);
       if (err.message === "Cancelled") {
         setError(null);
       } else {
@@ -582,7 +631,7 @@ export default function VideoUploadPage() {
   const phaseConfig = {
     transcode: {
       label: "Converting to MP4...",
-      sub: `.${file?.name?.split('.').pop()?.toUpperCase()} files are auto-converted for playback`,
+      sub: transcodeLog || `.${originalFile?.name?.split('.').pop()?.toUpperCase()} files are auto-converted for playback`,
       Icon: Film,
       progress: transcodeProgress,
     },
@@ -714,11 +763,13 @@ export default function VideoUploadPage() {
           {file && (
             <div className="text-xs text-zinc-400 bg-zinc-900/50 rounded-lg border border-zinc-800 p-3 space-y-1.5">
               <div className="flex items-center justify-between">
-                <p className="font-medium text-zinc-300 truncate pr-2">{file.name}</p>
+                <p className="font-medium text-zinc-300 truncate pr-2">
+                  {fileNeedsTranscode ? `${file.name} → ${file.name.replace(/\.\w+$/, '.mp4')}` : file.name}
+                </p>
                 {fileNeedsTranscode && (
                   <span className="shrink-0 text-[10px] font-medium text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full flex items-center gap-1">
                     <Film className="w-3 h-3" />
-                    Will convert to MP4
+                    Will convert
                   </span>
                 )}
               </div>
@@ -727,8 +778,8 @@ export default function VideoUploadPage() {
               </p>
               {fileNeedsTranscode && (
                 <p className="text-amber-400/70 text-[11px] leading-relaxed">
-                  .{file.name.split('.').pop()} files don't play in all browsers. 
-                  Your video will be automatically converted to MP4 before upload — this may take a moment.
+                  .{originalFile?.name?.split('.').pop()} files don't play in browsers. 
+                  Will be converted to MP4 before upload.
                 </p>
               )}
             </div>
@@ -891,8 +942,8 @@ export default function VideoUploadPage() {
             <ImageIcon className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
               {thumbnailSource
-                ? "Your custom thumbnail will be used. You can change it later in Studio."
-                : "If no thumbnail is set, one will be generated automatically after processing."}
+                ? "Your custom thumbnail will be used."
+                : "If no thumbnail is set, one will be generated automatically."}
             </span>
           </div>
         </div>
@@ -903,9 +954,9 @@ export default function VideoUploadPage() {
             <div className="bg-zinc-900 border border-blue-500/30 rounded-xl p-5 space-y-4">
               <div className="flex items-center gap-3">
                 <currentPhase.Icon className={`w-5 h-5 ${uploadPhase === 'transcode' ? 'text-amber-400' : 'text-blue-400'} animate-pulse`} />
-                <div>
+                <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold">{currentPhase.label}</p>
-                  <p className="text-xs text-zinc-500">{currentPhase.sub}</p>
+                  <p className="text-xs text-zinc-500 truncate">{currentPhase.sub}</p>
                 </div>
               </div>
 
@@ -920,7 +971,10 @@ export default function VideoUploadPage() {
                   <div className="flex items-center justify-between text-xs text-zinc-500">
                     <span>{currentPhase.progress}%</span>
                     {uploadPhase === 'transcode' && (
-                      <span>Please don't close this tab</span>
+                      <span className="flex items-center gap-1">
+                        <AlertTriangle className="w-3 h-3" />
+                        Don't close this tab
+                      </span>
                     )}
                     {estimatedTimeRemaining !== null && estimatedTimeRemaining > 0 && (
                       <span>~{estimatedTimeRemaining}s remaining</span>
@@ -949,7 +1003,7 @@ export default function VideoUploadPage() {
           {error && (
             <div className="bg-red-900/30 border border-red-800 text-red-400 text-sm p-3 rounded-lg flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{error}</span>
+              <span className="whitespace-pre-wrap break-words">{error}</span>
             </div>
           )}
 
