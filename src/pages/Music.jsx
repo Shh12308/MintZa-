@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useMusicPlayer } from "../context/MusicPlayerContext";
+import { BACKEND } from "../utils/api";
 import NowPlaying from "../components/NowPlaying";
 import {
   Search,
@@ -29,6 +30,9 @@ import {
   RefreshCw,
   AlertCircle,
 } from "lucide-react";
+
+// Debug: Verify BACKEND is loaded
+console.log("🎵 Music.jsx loaded, BACKEND =", BACKEND);
 
 const formatTime = (seconds) => {
   if (!seconds || Number.isNaN(Number(seconds))) {
