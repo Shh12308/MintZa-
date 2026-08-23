@@ -97,7 +97,7 @@ export default function Livestreams() {
   // --- DATA FETCHING ---
   const fetchUserRole = async () => {
     try {
-      const token = localStorage.getItem("token");
+      const token = localStorage.getItem("mintza_token");
       const res = await fetch(`${BACKEND}/api/auth/me`, {
         headers: { Authorization: `Bearer ${token}` }
       });
