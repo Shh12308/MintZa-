@@ -26,6 +26,8 @@ import {
   Film,
   Radio,
   Upload,
+  RefreshCw,
+  AlertCircle,
 } from "lucide-react";
 
 const formatTime = (seconds) => {
@@ -117,6 +119,9 @@ export default function Music() {
     favorites = [],
     addToFavorites,
     removeFromFavorites,
+    loading,
+    error,
+    fetchTracks,
   } = useMusicPlayer();
 
   const displayTracks = Array.isArray(tracks) ? tracks : [];
@@ -238,7 +243,10 @@ export default function Music() {
     <div
       className={`min-h-screen bg-gray-900 text-white ${bottomPadding}`}
     >
-      {/* HEADER */}
+      {/* =========================
+          HEADER
+      ========================= */}
+
       <div className="sticky top-0 z-30 bg-gray-900/90 backdrop-blur-md border-b border-gray-800 p-6 pb-4">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
@@ -313,7 +321,10 @@ export default function Music() {
           </div>
         </div>
 
-        {/* SEARCH */}
+        {/* =========================
+            SEARCH
+        ========================= */}
+
         {showSearch && (
           <div className="relative mb-4 animate-in fade-in slide-in-from-top-2 duration-300">
             <input
@@ -339,7 +350,10 @@ export default function Music() {
           </div>
         )}
 
-        {/* FILTER / SORT */}
+        {/* =========================
+            FILTER / SORT
+        ========================= */}
+
         {(showFilter || showSort) && (
           <div className="flex flex-wrap gap-4 mb-2 animate-in fade-in slide-in-from-top-4 duration-300">
             {showFilter && (
@@ -351,7 +365,7 @@ export default function Music() {
                 <option value="all">All Genres</option>
                 <option value="electronic">Electronic</option>
                 <option value="pop">Pop</option>
-                <option value="hiphop">Hip Hop</option>
+                <option value="hip-hop">Hip Hop</option>
                 <option value="rock">Rock</option>
                 <option value="jazz">Jazz</option>
                 <option value="classical">Classical</option>
@@ -370,7 +384,7 @@ export default function Music() {
                 >
                   <option value="title">Title</option>
                   <option value="artist">Artist</option>
-                  <option value="year">Year</option>
+                  <option value="createdat">Date Added</option>
                   <option value="duration">Duration</option>
                 </select>
 
@@ -388,18 +402,58 @@ export default function Music() {
         )}
       </div>
 
-      {/* TRACKS */}
+      {/* =========================
+          TRACKS CONTENT
+      ========================= */}
+
       <div className="p-6">
-        {processedTracks.length === 0 ? (
+        {/* LOADING STATE */}
+        {loading ? (
           <div className="flex flex-col items-center justify-center mt-20 text-gray-500">
-            <MusicIcon size={48} className="mb-4 opacity-50" />
-            <p className="text-lg font-medium mb-1">No tracks found</p>
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mb-4" />
+            <p className="text-lg font-medium">Loading tracks...</p>
+            <p className="text-sm text-gray-600 mt-1">
+              Fetching from server
+            </p>
+          </div>
+        ) : error ? (
+          /* ERROR STATE */
+          <div className="flex flex-col items-center justify-center mt-20 text-gray-500">
+            <AlertCircle
+              size={48}
+              className="mb-4 text-red-400"
+            />
+            <p className="text-lg font-medium text-red-400 mb-2">
+              Failed to load tracks
+            </p>
+            <p className="text-sm text-gray-600 mb-4 text-center max-w-md">
+              {error}
+            </p>
+            <button
+              type="button"
+              onClick={fetchTracks}
+              className="flex items-center gap-2 px-4 py-2 text-sm bg-blue-600 hover:bg-blue-500 rounded-lg transition"
+            >
+              <RefreshCw size={16} />
+              Try Again
+            </button>
+          </div>
+        ) : processedTracks.length === 0 ? (
+          /* EMPTY STATE */
+          <div className="flex flex-col items-center justify-center mt-20 text-gray-500">
+            <MusicIcon
+              size={48}
+              className="mb-4 opacity-50"
+            />
+            <p className="text-lg font-medium mb-1">
+              No tracks found
+            </p>
             <p className="text-sm text-gray-600 text-center">
               {searchQuery || filterGenre !== "all"
                 ? "Try adjusting your search or filters."
                 : "No music has been uploaded yet."}
             </p>
-            {(searchQuery || filterGenre !== "all") && (
+            {searchQuery || filterGenre !== "all" ? (
               <button
                 type="button"
                 onClick={() => {
@@ -410,9 +464,18 @@ export default function Music() {
               >
                 Clear filters
               </button>
+            ) : (
+              <Link
+                to="/uploadm"
+                className="mt-4 flex items-center gap-2 px-4 py-2 text-sm bg-blue-600 hover:bg-blue-500 rounded-lg transition"
+              >
+                <Upload size={16} />
+                Upload Your First Track
+              </Link>
             )}
           </div>
         ) : (
+          /* TRACKS GRID / LIST */
           <div
             className={
               viewMode === "grid"
@@ -421,7 +484,8 @@ export default function Music() {
             }
           >
             {processedTracks.map((track, index) => {
-              const isCurrentTrack = currentTrack?.id === track.id;
+              const isCurrentTrack =
+                currentTrack?.id === track.id;
               const isFavorite = favorites.includes(track.id);
 
               return (
@@ -444,130 +508,211 @@ export default function Music() {
                 >
                   {viewMode === "grid" ? (
                     <>
-                      {/* COVER */}
+                      {/* =========================
+                          GRID VIEW
+                      ========================= */}
+
                       <div className="relative">
                         {track.cover || track.thumbnail ? (
                           <img
-                            src={track.cover || track.thumbnail}
-                            alt={track.title || "Track artwork"}
+                            src={
+                              track.cover || track.thumbnail
+                            }
+                            alt={
+                              track.title || "Track artwork"
+                            }
                             className="w-full aspect-square object-cover rounded-lg mb-3 bg-gray-700"
                           />
                         ) : (
                           <div className="w-full aspect-square rounded-lg mb-3 bg-gray-700 flex items-center justify-center">
-                            <MusicIcon size={48} className="text-gray-600" />
+                            <MusicIcon
+                              size={48}
+                              className="text-gray-600"
+                            />
                           </div>
                         )}
 
+                        {/* NOW PLAYING INDICATOR */}
                         {isCurrentTrack && playing && (
                           <div className="absolute top-2 left-2 bg-blue-600 rounded-full p-1.5 shadow-lg">
                             <div className="flex gap-0.5 items-end h-3">
                               <span
                                 className="w-0.5 bg-white rounded-full animate-pulse"
-                                style={{ height: "60%" }}
+                                style={{
+                                  height: "60%",
+                                }}
                               />
                               <span
                                 className="w-0.5 bg-white rounded-full animate-pulse"
-                                style={{ height: "100%", animationDelay: "150ms" }}
+                                style={{
+                                  height: "100%",
+                                  animationDelay:
+                                    "150ms",
+                                }}
                               />
                               <span
                                 className="w-0.5 bg-white rounded-full animate-pulse"
-                                style={{ height: "40%", animationDelay: "300ms" }}
+                                style={{
+                                  height: "40%",
+                                  animationDelay:
+                                    "300ms",
+                                }}
                               />
                             </div>
                           </div>
                         )}
 
+                        {/* GENRE BADGE */}
                         {track.genre && (
                           <span className="absolute top-2 right-2 text-[10px] uppercase tracking-wider bg-black/60 backdrop-blur-sm text-gray-300 px-1.5 py-0.5 rounded">
                             {track.genre}
                           </span>
                         )}
 
+                        {/* EXPLICIT BADGE */}
+                        {track.explicit && (
+                          <span className="absolute bottom-2 left-2 text-[10px] bg-gray-900/80 text-gray-300 px-1.5 py-0.5 rounded font-bold">
+                            E
+                          </span>
+                        )}
+
+                        {/* PLAY HOVER OVERLAY */}
                         <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition bg-blue-600 rounded-full p-2 shadow-lg">
-                          <Play size={16} fill="white" className="ml-0.5" />
+                          <Play
+                            size={16}
+                            fill="white"
+                            className="ml-0.5"
+                          />
                         </div>
                       </div>
 
                       <h3
                         className={`font-semibold truncate ${
-                          isCurrentTrack ? "text-blue-400" : ""
+                          isCurrentTrack
+                            ? "text-blue-400"
+                            : ""
                         }`}
                       >
-                        {track.title || "Untitled Track"}
+                        {track.title ||
+                          "Untitled Track"}
                       </h3>
 
                       <p className="text-sm text-gray-400 truncate">
-                        {track.artist || "Unknown Artist"}
+                        {track.artist ||
+                          "Unknown Artist"}
                       </p>
 
                       <div className="flex items-center justify-between mt-2">
                         <span className="text-xs text-gray-500 font-mono">
                           {formatTime(track.duration)}
                         </span>
-                        {track.year && (
-                          <span className="text-xs text-gray-600">
-                            {track.year}
-                          </span>
-                        )}
+
+                        <div className="flex items-center gap-2">
+                          {track.plays > 0 && (
+                            <span className="text-xs text-gray-600">
+                              {track.plays >= 1000000
+                                ? `${(track.plays / 1000000).toFixed(1)}M`
+                                : track.plays >= 1000
+                                ? `${(track.plays / 1000).toFixed(1)}K`
+                                : track.plays} plays
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </>
                   ) : (
                     <>
-                      {/* LIST VIEW */}
+                      {/* =========================
+                          LIST VIEW
+                      ========================= */}
+
                       <div className="flex items-center gap-4 min-w-0">
                         <span
                           className={`w-6 text-center text-sm font-mono ${
-                            isCurrentTrack ? "text-blue-400" : "text-gray-600"
+                            isCurrentTrack
+                              ? "text-blue-400"
+                              : "text-gray-600"
                           }`}
                         >
-                          {isCurrentTrack && playing ? (
+                          {isCurrentTrack &&
+                          playing ? (
                             <div className="flex gap-0.5 items-end justify-center h-4">
                               <span
                                 className="w-0.5 bg-blue-400 rounded-full animate-pulse"
-                                style={{ height: "60%" }}
+                                style={{
+                                  height: "60%",
+                                }}
                               />
                               <span
                                 className="w-0.5 bg-blue-400 rounded-full animate-pulse"
-                                style={{ height: "100%", animationDelay: "150ms" }}
+                                style={{
+                                  height: "100%",
+                                  animationDelay:
+                                    "150ms",
+                                }}
                               />
                               <span
                                 className="w-0.5 bg-blue-400 rounded-full animate-pulse"
-                                style={{ height: "40%", animationDelay: "300ms" }}
+                                style={{
+                                  height: "40%",
+                                  animationDelay:
+                                    "300ms",
+                                }}
                               />
                             </div>
                           ) : (
-                            String(index + 1).padStart(2, "0")
+                            String(index + 1).padStart(
+                              2,
+                              "0"
+                            )
                           )}
                         </span>
 
                         <div className="relative w-12 h-12 shrink-0">
-                          {track.cover || track.thumbnail ? (
+                          {track.cover ||
+                          track.thumbnail ? (
                             <img
-                              src={track.cover || track.thumbnail}
-                              alt={track.title || "Track artwork"}
+                              src={
+                                track.cover ||
+                                track.thumbnail
+                              }
+                              alt={
+                                track.title ||
+                                "Track artwork"
+                              }
                               className="w-full h-full object-cover rounded bg-gray-700"
                             />
                           ) : (
                             <div className="w-full h-full rounded bg-gray-700 flex items-center justify-center">
-                              <MusicIcon size={20} className="text-gray-600" />
+                              <MusicIcon
+                                size={20}
+                                className="text-gray-600"
+                              />
                             </div>
                           )}
 
                           <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition rounded">
-                            <Play size={14} fill="white" />
+                            <Play
+                              size={14}
+                              fill="white"
+                            />
                           </div>
                         </div>
 
                         <div className="min-w-0">
                           <h3
                             className={`font-semibold group-hover:text-blue-400 transition truncate ${
-                              isCurrentTrack ? "text-blue-400" : ""
+                              isCurrentTrack
+                                ? "text-blue-400"
+                                : ""
                             }`}
                           >
-                            {track.title || "Untitled Track"}
+                            {track.title ||
+                              "Untitled Track"}
                           </h3>
                           <p className="text-sm text-gray-400 truncate">
-                            {track.artist || "Unknown Artist"}
+                            {track.artist ||
+                              "Unknown Artist"}
                           </p>
                         </div>
                       </div>
@@ -578,9 +723,10 @@ export default function Music() {
                             {track.genre}
                           </span>
                         )}
-                        {track.year && (
-                          <span className="text-xs text-gray-600 hidden md:inline">
-                            {track.year}
+
+                        {track.explicit && (
+                          <span className="text-[10px] bg-gray-800 text-gray-400 px-1 py-0.5 rounded font-bold hidden sm:inline">
+                            E
                           </span>
                         )}
 
@@ -589,8 +735,12 @@ export default function Music() {
                           onClick={(e) => {
                             e.stopPropagation();
                             isFavorite
-                              ? removeFromFavorites(track.id)
-                              : addToFavorites(track.id);
+                              ? removeFromFavorites(
+                                  track.id
+                                )
+                              : addToFavorites(
+                                  track.id
+                                );
                           }}
                           className="p-1.5 hover:bg-gray-700 rounded-full transition"
                         >
@@ -601,7 +751,11 @@ export default function Music() {
                                 ? "text-red-500 fill-red-500"
                                 : "text-gray-400"
                             }
-                            fill={isFavorite ? "currentColor" : "none"}
+                            fill={
+                              isFavorite
+                                ? "currentColor"
+                                : "none"
+                            }
                           />
                         </button>
 
@@ -618,7 +772,10 @@ export default function Music() {
         )}
       </div>
 
-      {/* MINI PLAYER */}
+      {/* =========================
+          MINI PLAYER
+      ========================= */}
+
       {showMini && (
         <div className="fixed bottom-[60px] left-0 right-0 bg-gray-850 border-t border-gray-800 p-3 z-40 animate-in slide-in-from-bottom-4 duration-300">
           <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
@@ -627,24 +784,33 @@ export default function Music() {
               className="flex items-center gap-3 w-1/4 min-w-max cursor-pointer"
               onClick={() => setShowFull(true)}
             >
-              {currentTrack.cover || currentTrack.thumbnail ? (
+              {currentTrack.cover ||
+              currentTrack.thumbnail ? (
                 <img
-                  src={currentTrack.cover || currentTrack.thumbnail}
+                  src={
+                    currentTrack.cover ||
+                    currentTrack.thumbnail
+                  }
                   alt="cover"
                   className="w-12 h-12 rounded shadow-md bg-gray-700 object-cover"
                 />
               ) : (
                 <div className="w-12 h-12 rounded shadow-md bg-gray-700 flex items-center justify-center">
-                  <MusicIcon size={20} className="text-gray-500" />
+                  <MusicIcon
+                    size={20}
+                    className="text-gray-500"
+                  />
                 </div>
               )}
 
               <div className="hidden sm:block">
                 <h4 className="text-sm font-bold hover:underline truncate w-32">
-                  {currentTrack.title || "Untitled Track"}
+                  {currentTrack.title ||
+                    "Untitled Track"}
                 </h4>
                 <p className="text-xs text-gray-400 truncate w-32">
-                  {currentTrack.artist || "Unknown Artist"}
+                  {currentTrack.artist ||
+                    "Unknown Artist"}
                 </p>
               </div>
             </div>
@@ -654,14 +820,20 @@ export default function Music() {
               <div className="flex items-center gap-4 mb-1">
                 <button
                   type="button"
-                  onClick={() => setShuffle(!shuffle)}
+                  onClick={() =>
+                    setShuffle(!shuffle)
+                  }
                   className={`text-gray-400 hover:text-white ${
                     shuffle ? "text-blue-500" : ""
                   }`}
                 >
                   <Shuffle
                     size={18}
-                    fill={shuffle ? "currentColor" : "none"}
+                    fill={
+                      shuffle
+                        ? "currentColor"
+                        : "none"
+                    }
                   />
                 </button>
 
@@ -670,7 +842,10 @@ export default function Music() {
                   onClick={prevTrack}
                   className="text-gray-300 hover:text-white"
                 >
-                  <SkipBack size={20} fill="currentColor" />
+                  <SkipBack
+                    size={20}
+                    fill="currentColor"
+                  />
                 </button>
 
                 <button
@@ -679,9 +854,16 @@ export default function Music() {
                   className="p-2 rounded-full bg-white text-black hover:scale-105 transition shadow-lg"
                 >
                   {playing ? (
-                    <Pause size={18} fill="currentColor" />
+                    <Pause
+                      size={18}
+                      fill="currentColor"
+                    />
                   ) : (
-                    <Play size={18} className="ml-0.5" fill="currentColor" />
+                    <Play
+                      size={18}
+                      className="ml-0.5"
+                      fill="currentColor"
+                    />
                   )}
                 </button>
 
@@ -690,7 +872,10 @@ export default function Music() {
                   onClick={nextTrack}
                   className="text-gray-300 hover:text-white"
                 >
-                  <SkipForward size={20} fill="currentColor" />
+                  <SkipForward
+                    size={20}
+                    fill="currentColor"
+                  />
                 </button>
 
                 <button
@@ -705,15 +890,24 @@ export default function Music() {
                     )
                   }
                   className={`text-gray-400 hover:text-white ${
-                    repeat !== "none" ? "text-blue-500" : ""
+                    repeat !== "none"
+                      ? "text-blue-500"
+                      : ""
                   }`}
                 >
                   {repeat === "one" ? (
-                    <Repeat1 size={18} fill="currentColor" />
+                    <Repeat1
+                      size={18}
+                      fill="currentColor"
+                    />
                   ) : (
                     <Repeat
                       size={18}
-                      fill={repeat === "all" ? "currentColor" : "none"}
+                      fill={
+                        repeat === "all"
+                          ? "currentColor"
+                          : "none"
+                      }
                     />
                   )}
                 </button>
@@ -727,7 +921,9 @@ export default function Music() {
                   min={0}
                   max={duration || 100}
                   value={progress || 0}
-                  onChange={(e) => seek(Number(e.target.value))}
+                  onChange={(e) =>
+                    seek(Number(e.target.value))
+                  }
                   className="flex-1 h-1 bg-gray-700 rounded-full appearance-none cursor-pointer accent-blue-500"
                 />
                 <span>{formatTime(duration)}</span>
@@ -739,21 +935,31 @@ export default function Music() {
               <button
                 type="button"
                 onClick={() => {
-                  favorites.includes(currentTrack.id)
-                    ? removeFromFavorites(currentTrack.id)
-                    : addToFavorites(currentTrack.id);
+                  favorites.includes(
+                    currentTrack.id
+                  )
+                    ? removeFromFavorites(
+                        currentTrack.id
+                      )
+                    : addToFavorites(
+                        currentTrack.id
+                      );
                 }}
                 className="hidden md:block text-gray-400 hover:text-white"
               >
                 <Heart
                   size={20}
                   className={
-                    favorites.includes(currentTrack.id)
+                    favorites.includes(
+                      currentTrack.id
+                    )
                       ? "text-red-500 fill-red-500"
                       : ""
                   }
                   fill={
-                    favorites.includes(currentTrack.id)
+                    favorites.includes(
+                      currentTrack.id
+                    )
                       ? "currentColor"
                       : "none"
                   }
@@ -781,7 +987,11 @@ export default function Music() {
                   max={1}
                   step={0.05}
                   value={volume}
-                  onChange={(e) => changeVolume(Number(e.target.value))}
+                  onChange={(e) =>
+                    changeVolume(
+                      Number(e.target.value)
+                    )
+                  }
                   className="flex-1 h-1 bg-gray-700 rounded-full appearance-none cursor-pointer"
                 />
               </div>
