@@ -31,7 +31,7 @@ export const MusicPlayerProvider = ({ children }) => {
   
   // Get auth token
   const getToken = () => {
-    return localStorage.getItem("token") || sessionStorage.getItem("token");
+    return localStorage.getItem("mintza_token") || sessionStorage.getItem("token");
   };
 
   // ==========================================
