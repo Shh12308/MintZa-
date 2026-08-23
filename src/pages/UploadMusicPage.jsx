@@ -16,7 +16,43 @@ import {
 import { BACKEND } from "../utils/api";
 
 const MAX_AUDIO_SIZE = 100 * 1024 * 1024;
-const MAX_TAGS = 15;
+
+const ALLOWED_AUDIO_EXTENSIONS = [
+  "mp3",
+  "wav",
+  "m4a",
+  "aac",
+  "flac",
+  "ogg",
+  "oga",
+  "opus",
+  "webm",
+];
+
+const AUDIO_ACCEPT = [
+  ".mp3",
+  ".wav",
+  ".m4a",
+  ".aac",
+  ".flac",
+  ".ogg",
+  ".oga",
+  ".opus",
+  ".webm",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/wav",
+  "audio/x-wav",
+  "audio/wave",
+  "audio/vnd.wave",
+  "audio/mp4",
+  "audio/x-m4a",
+  "audio/aac",
+  "audio/flac",
+  "audio/ogg",
+  "audio/opus",
+  "audio/webm",
+].join(",");
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem("mintza_token");
@@ -52,9 +88,10 @@ export default function MusicUploadPage() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
 
-  /*
-   * Fetch logged-in user
-   */
+  /* =========================
+     GET CURRENT USER
+  ========================= */
+
   useEffect(() => {
     let cancelled = false;
 
@@ -65,10 +102,8 @@ export default function MusicUploadPage() {
       const headers = getAuthHeaders();
 
       if (!headers.Authorization) {
-        if (!cancelled) {
-          setError("You must be logged in to upload music.");
-          setLoadingUser(false);
-        }
+        setError("You must be logged in to upload music.");
+        setLoadingUser(false);
         return;
       }
 
@@ -80,8 +115,7 @@ export default function MusicUploadPage() {
             headers,
           });
         } catch (err) {
-          // Only try the alternative endpoint when the first endpoint
-          // actually does not exist.
+          // Only try the second route if the first route doesn't exist.
           if (err.response?.status !== 404) {
             throw err;
           }
@@ -96,12 +130,12 @@ export default function MusicUploadPage() {
         const currentUser = response.data?.user ?? response.data;
 
         if (!currentUser) {
-          throw new Error("User profile was not returned by the server.");
+          throw new Error("User profile was not returned.");
         }
 
         setUser(currentUser);
       } catch (err) {
-        console.error("Failed to fetch user profile:", err);
+        console.error("Failed to fetch user:", err);
 
         if (!cancelled) {
           if (
@@ -130,9 +164,10 @@ export default function MusicUploadPage() {
     };
   }, []);
 
-  /*
-   * Clean up cover preview URL
-   */
+  /* =========================
+     COVER PREVIEW CLEANUP
+  ========================= */
+
   useEffect(() => {
     return () => {
       if (coverPreview) {
@@ -141,9 +176,10 @@ export default function MusicUploadPage() {
     };
   }, [coverPreview]);
 
-  /*
-   * Audio selection
-   */
+  /* =========================
+     AUDIO FILE
+  ========================= */
+
   const handleAudioSelect = (e) => {
     const file = e.target.files?.[0];
 
@@ -151,31 +187,49 @@ export default function MusicUploadPage() {
 
     setError(null);
 
-    if (!file.type.startsWith("audio/")) {
+    const extension = file.name
+      .split(".")
+      .pop()
+      ?.toLowerCase();
+
+    // Do NOT rely only on file.type.
+    // WAV/M4A/FLAC can have inconsistent browser MIME types.
+    if (
+      !extension ||
+      !ALLOWED_AUDIO_EXTENSIONS.includes(extension)
+    ) {
       setAudioFile(null);
-      setError("Please select a valid audio file.");
+
+      setError(
+        "Unsupported audio format. Please upload MP3, WAV, M4A, AAC, FLAC, OGG, OPUS, or WebM."
+      );
+
       e.target.value = "";
       return;
     }
 
     if (file.size > MAX_AUDIO_SIZE) {
       setAudioFile(null);
+
       setError("Maximum audio file size is 100MB.");
+
       e.target.value = "";
       return;
     }
 
     setAudioFile(file);
 
+    // Automatically use filename as title.
     if (!title.trim()) {
       const filename = file.name.replace(/\.[^/.]+$/, "");
       setTitle(filename);
     }
   };
 
-  /*
-   * Cover selection
-   */
+  /* =========================
+     COVER
+  ========================= */
+
   const handleCoverSelect = (e) => {
     const file = e.target.files?.[0];
 
@@ -186,7 +240,9 @@ export default function MusicUploadPage() {
     if (!file.type.startsWith("image/")) {
       setCoverFile(null);
       setCoverPreview(null);
+
       setError("Please select a valid image file.");
+
       e.target.value = "";
       return;
     }
@@ -197,9 +253,10 @@ export default function MusicUploadPage() {
     setCoverPreview(previewUrl);
   };
 
-  /*
-   * Tags
-   */
+  /* =========================
+     TAGS
+  ========================= */
+
   const addTag = (e) => {
     if (e.key !== "Enter") return;
 
@@ -209,28 +266,29 @@ export default function MusicUploadPage() {
 
     if (!newTag) return;
 
-    if (tags.length >= MAX_TAGS) {
-      setError(`You can add a maximum of ${MAX_TAGS} tags.`);
+    if (tags.length >= 15) {
+      setError("You can add a maximum of 15 tags.");
       return;
     }
 
     if (!tags.includes(newTag)) {
-      setTags((currentTags) => [...currentTags, newTag]);
+      setTags((current) => [...current, newTag]);
     }
 
     setTagInput("");
     setError(null);
   };
 
-  const removeTag = (tagToRemove) => {
-    setTags((currentTags) =>
-      currentTags.filter((tag) => tag !== tagToRemove)
+  const removeTag = (tag) => {
+    setTags((current) =>
+      current.filter((item) => item !== tag)
     );
   };
 
-  /*
-   * Upload
-   */
+  /* =========================
+     UPLOAD
+  ========================= */
+
   const handleUpload = async () => {
     setError(null);
 
@@ -245,7 +303,7 @@ export default function MusicUploadPage() {
     }
 
     if (!title.trim()) {
-      setError("Title is required.");
+      setError("Audio title is required.");
       return;
     }
 
@@ -279,34 +337,61 @@ export default function MusicUploadPage() {
     setUploading(true);
 
     try {
-      await axios.post(`${BACKEND}/api/uploadm`, formData, {
-        headers: {
-          ...getAuthHeaders(),
-          // Do NOT manually set Content-Type here.
-          // Axios/browser adds the multipart boundary automatically.
-        },
-      });
+      /*
+       * IMPORTANT:
+       * Do not manually set Content-Type.
+       * Axios/browser automatically adds the multipart boundary.
+       */
+      await axios.post(
+        `${BACKEND}/api/uploadm`,
+        formData,
+        {
+          headers: {
+            ...getAuthHeaders(),
+          },
 
+          // Allows the upload to work with large audio files.
+          maxContentLength: Infinity,
+          maxBodyLength: Infinity,
+
+          onUploadProgress: (progressEvent) => {
+            if (!progressEvent.total) return;
+
+            const percent = Math.round(
+              (progressEvent.loaded * 100) /
+                progressEvent.total
+            );
+
+            console.log(`Upload progress: ${percent}%`);
+          },
+        }
+      );
+
+      setUploading(false);
       setSuccess(true);
     } catch (err) {
-      console.error("Upload error:", err);
+      console.error(
+        "Music upload failed:",
+        err.response?.data || err
+      );
 
-      const message =
+      const serverError =
         err.response?.data?.error ||
-        err.response?.data?.message ||
-        (err.response?.status === 401
-          ? "Your session has expired. Please login again."
-          : err.message) ||
-        "Upload failed. Please try again.";
+        err.response?.data?.message;
 
-      setError(message);
+      setError(
+        serverError ||
+          "Upload failed. Please check the file and try again."
+      );
+
       setUploading(false);
     }
   };
 
-  /*
-   * Loading state
-   */
+  /* =========================
+     LOADING
+  ========================= */
+
   if (loadingUser) {
     return (
       <div className="min-h-screen bg-[#0f0f0f] text-white flex items-center justify-center">
@@ -315,9 +400,10 @@ export default function MusicUploadPage() {
     );
   }
 
-  /*
-   * Success state
-   */
+  /* =========================
+     SUCCESS
+  ========================= */
+
   if (success) {
     return (
       <div className="min-h-screen bg-[#0f0f0f] text-white flex flex-col items-center justify-center p-6">
@@ -332,6 +418,7 @@ export default function MusicUploadPage() {
         </p>
 
         <button
+          type="button"
           onClick={() => navigate("/")}
           className="bg-blue-600 hover:bg-blue-700 px-8 py-3 rounded-full font-semibold transition-colors"
         >
@@ -348,11 +435,19 @@ export default function MusicUploadPage() {
       ? user.username
       : "";
 
+  /* =========================
+     PAGE
+  ========================= */
+
   return (
     <div className="min-h-screen bg-[#0f0f0f] text-white">
       {uploading && (
-        <UploadProgress onClose={() => setUploading(false)} />
+        <UploadProgress
+          onClose={() => setUploading(false)}
+        />
       )}
+
+      {/* HEADER */}
 
       <header className="sticky top-0 bg-[#0f0f0f]/95 backdrop-blur-md border-b border-white/5 z-40 px-4 py-3 flex items-center gap-4">
         <button
@@ -370,15 +465,19 @@ export default function MusicUploadPage() {
       </header>
 
       <main className="max-w-4xl mx-auto p-4 md:p-8 grid grid-cols-1 md:grid-cols-3 gap-8">
-        {/* LEFT COLUMN */}
+        {/* =========================
+            LEFT
+        ========================= */}
+
         <div className="space-y-4 flex flex-col items-center">
-          {/* Cover */}
+          {/* COVER PREVIEW */}
+
           <div className="w-48 h-48 aspect-square bg-zinc-900 rounded-lg overflow-hidden border border-zinc-800 relative shadow-lg">
             {coverPreview ? (
               <img
                 src={coverPreview}
                 className="w-full h-full object-cover"
-                alt="Selected cover artwork"
+                alt="Cover artwork"
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-zinc-800 to-zinc-900">
@@ -386,6 +485,8 @@ export default function MusicUploadPage() {
               </div>
             )}
           </div>
+
+          {/* COVER BUTTON */}
 
           <label
             className={`text-sm flex items-center gap-1 ${
@@ -396,7 +497,9 @@ export default function MusicUploadPage() {
           >
             <ImageIcon className="w-4 h-4" />
 
-            {coverFile ? "Change Cover Art" : "Add Cover Art"}
+            {coverFile
+              ? "Change Cover Art"
+              : "Add Cover Art"}
 
             <input
               ref={coverInputRef}
@@ -408,15 +511,19 @@ export default function MusicUploadPage() {
             />
           </label>
 
-          {/* Audio */}
+          {/* AUDIO */}
+
           <div className="w-full mt-4">
             <label className="block text-sm font-medium text-zinc-400 mb-1">
-              Audio File <span className="text-red-400">*</span>
+              Audio File{" "}
+              <span className="text-red-400">*</span>
             </label>
 
             <button
               type="button"
-              onClick={() => audioInputRef.current?.click()}
+              onClick={() =>
+                audioInputRef.current?.click()
+              }
               className="w-full bg-zinc-800 border border-dashed border-zinc-600 rounded-lg px-4 py-8 text-center hover:border-blue-500 transition-colors disabled:opacity-50"
               disabled={uploading}
             >
@@ -428,30 +535,50 @@ export default function MusicUploadPage() {
                     {audioFile.name}
                   </span>
 
-                  <span className="text-xs text-zinc-500 mt-1 block">
-                    {(audioFile.size / (1024 * 1024)).toFixed(1)} MB
+                  <span className="text-xs text-zinc-500 block mt-1">
+                    {(
+                      audioFile.size /
+                      (1024 * 1024)
+                    ).toFixed(1)}{" "}
+                    MB
                   </span>
                 </>
               ) : (
-                <span className="text-sm text-zinc-400">
-                  Select MP3, WAV or another audio file
-                </span>
+                <>
+                  <span className="text-sm text-zinc-400 block">
+                    Select Audio File
+                  </span>
+
+                  <span className="text-xs text-zinc-600 block mt-2">
+                    MP3 • WAV • M4A • AAC • FLAC • OGG •
+                    OPUS • WebM
+                  </span>
+                </>
               )}
             </button>
 
             <input
               ref={audioInputRef}
               type="file"
-              accept="audio/*"
+              accept={AUDIO_ACCEPT}
               onChange={handleAudioSelect}
               className="hidden"
               disabled={uploading}
             />
+
+            <p className="text-xs text-zinc-600 mt-2">
+              Maximum file size: 100MB
+            </p>
           </div>
         </div>
 
-        {/* RIGHT COLUMN */}
+        {/* =========================
+            RIGHT
+        ========================= */}
+
         <div className="md:col-span-2 space-y-5">
+          {/* ERROR */}
+
           {error && (
             <div className="bg-red-900/30 border border-red-800 text-red-400 text-sm p-3 rounded-lg flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -459,17 +586,21 @@ export default function MusicUploadPage() {
             </div>
           )}
 
-          {/* Title / Artist */}
+          {/* TITLE / ARTIST */}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-zinc-400 mb-1">
-                Title <span className="text-red-400">*</span>
+                Title{" "}
+                <span className="text-red-400">*</span>
               </label>
 
               <input
                 type="text"
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) =>
+                  setTitle(e.target.value)
+                }
                 placeholder="Song Title"
                 maxLength={200}
                 className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500"
@@ -503,7 +634,8 @@ export default function MusicUploadPage() {
             </div>
           </div>
 
-          {/* Album / Genre */}
+          {/* ALBUM / GENRE */}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-zinc-400 mb-1">
@@ -513,7 +645,9 @@ export default function MusicUploadPage() {
               <input
                 type="text"
                 value={album}
-                onChange={(e) => setAlbum(e.target.value)}
+                onChange={(e) =>
+                  setAlbum(e.target.value)
+                }
                 placeholder="Album Name (Optional)"
                 maxLength={200}
                 className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500"
@@ -528,11 +662,15 @@ export default function MusicUploadPage() {
 
               <select
                 value={genre}
-                onChange={(e) => setGenre(e.target.value)}
+                onChange={(e) =>
+                  setGenre(e.target.value)
+                }
                 className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500 appearance-none"
                 disabled={uploading}
               >
-                <option value="">Select Genre</option>
+                <option value="">
+                  Select Genre
+                </option>
 
                 {[
                   "Pop",
@@ -548,7 +686,6 @@ export default function MusicUploadPage() {
                   <option
                     key={g}
                     value={g.toLowerCase()}
-                    className="bg-zinc-900"
                   >
                     {g}
                   </option>
@@ -557,7 +694,8 @@ export default function MusicUploadPage() {
             </div>
           </div>
 
-          {/* Tags */}
+          {/* TAGS */}
+
           <div>
             <label className="block text-sm font-medium text-zinc-400 mb-1">
               Tags
@@ -566,16 +704,20 @@ export default function MusicUploadPage() {
             <input
               type="text"
               value={tagInput}
-              onChange={(e) => setTagInput(e.target.value)}
+              onChange={(e) =>
+                setTagInput(e.target.value)
+              }
               onKeyDown={addTag}
               placeholder={
-                tags.length >= MAX_TAGS
+                tags.length >= 15
                   ? "Maximum tags reached"
                   : "Press Enter to add"
               }
               maxLength={50}
               className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500"
-              disabled={uploading || tags.length >= MAX_TAGS}
+              disabled={
+                uploading || tags.length >= 15
+              }
             />
 
             {tags.length > 0 && (
@@ -590,9 +732,8 @@ export default function MusicUploadPage() {
                     <button
                       type="button"
                       onClick={() => removeTag(tag)}
-                      className="text-zinc-500 hover:text-red-400 transition-colors"
+                      className="text-zinc-500 hover:text-red-400"
                       disabled={uploading}
-                      aria-label={`Remove ${tag} tag`}
                     >
                       ×
                     </button>
@@ -602,17 +743,20 @@ export default function MusicUploadPage() {
             )}
 
             <p className="text-xs text-zinc-600 mt-1">
-              {tags.length}/{MAX_TAGS} tags
+              {tags.length}/15 tags
             </p>
           </div>
 
-          {/* Explicit */}
+          {/* EXPLICIT */}
+
           <div className="flex items-center gap-2 mt-2">
             <input
               type="checkbox"
               id="explicit"
               checked={explicit}
-              onChange={(e) => setExplicit(e.target.checked)}
+              onChange={(e) =>
+                setExplicit(e.target.checked)
+              }
               className="w-4 h-4 rounded bg-zinc-900 border border-zinc-700 text-blue-600 focus:ring-blue-500"
               disabled={uploading}
             />
@@ -625,7 +769,8 @@ export default function MusicUploadPage() {
             </label>
           </div>
 
-          {/* Submit */}
+          {/* UPLOAD BUTTON */}
+
           <button
             type="button"
             onClick={handleUpload}
@@ -643,7 +788,9 @@ export default function MusicUploadPage() {
               <Upload className="w-5 h-5" />
             )}
 
-            {uploading ? "Uploading..." : "Publish Track"}
+            {uploading
+              ? "Uploading..."
+              : "Publish Track"}
           </button>
         </div>
       </main>
