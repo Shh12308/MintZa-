@@ -419,7 +419,7 @@ export default function MusicUploadPage() {
 
         <button
           type="button"
-          onClick={() => navigate("/")}
+          onClick={() => navigate("/music")}
           className="bg-blue-600 hover:bg-blue-700 px-8 py-3 rounded-full font-semibold transition-colors"
         >
           Go to Home Feed
