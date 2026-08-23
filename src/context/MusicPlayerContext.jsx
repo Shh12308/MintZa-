@@ -1,6 +1,8 @@
 // context/MusicPlayerContext.jsx
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
-import { useAuth } from "./AuthContext"; // Adjust if needed
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
+
+// Import BACKEND from your api utils
+import { BACKEND } from "../utils/api";
 
 const MusicPlayerContext = createContext(null);
 
@@ -20,62 +22,118 @@ export const MusicPlayerProvider = ({ children }) => {
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(0.8);
   const [shuffle, setShuffle] = useState(false);
-  const [repeat, setRepeat] = useState("none"); // none, all, one
+  const [repeat, setRepeat] = useState("none");
   const [showFull, setShowFull] = useState(false);
   const [favorites, setFavorites] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  
-  // Audio element
-  const audioRef = React.useRef(null);
-  
-  // Get auth token
-  const getToken = () => {
-    return localStorage.getItem("mintza_token") || sessionStorage.getItem("mintza_token");
+
+  const audioRef = useRef(null);
+
+  // ==========================================
+  // GET BACKEND URL - MULTIPLE FALLBACKS
+  // ==========================================
+  const getBackendUrl = () => {
+    // Try BACKEND import first
+    if (BACKEND) {
+      console.log("Using BACKEND from import:", BACKEND);
+      return BACKEND;
+    }
+
+    // Try env variables
+    const envUrl = import.meta.env?.VITE_BACKEND_URL 
+      || import.meta.env?.VITE_API_URL
+      || import.meta.env?.REACT_APP_BACKEND_URL
+      || import.meta.env?.REACT_APP_API_URL;
+
+    if (envUrl) {
+      console.log("Using BACKEND from env:", envUrl);
+      return envUrl;
+    }
+
+    // Try window (for some build setups)
+    if (window.__ENV__?.BACKEND_URL) {
+      console.log("Using BACKEND from window.__ENV__:", window.__ENV__.BACKEND_URL);
+      return window.__ENV__.BACKEND_URL;
+    }
+
+    console.error("❌ NO BACKEND URL FOUND");
+    console.error("Available env vars:", {
+      VITE_BACKEND_URL: import.meta.env?.VITE_BACKEND_URL,
+      VITE_API_URL: import.meta.env?.VITE_API_URL,
+    });
+
+    return null;
   };
 
   // ==========================================
-  // FETCH TRACKS FROM API
+  // GET AUTH TOKEN
+  // ==========================================
+  const getToken = () => {
+    return localStorage.getItem("mintza_token") 
+      || sessionStorage.getItem("mintza_token")
+      || localStorage.getItem("token")
+      || sessionStorage.getItem("token");
+  };
+
+  const getAuthHeaders = () => {
+    const token = getToken();
+    if (!token) return {};
+    return { Authorization: `Bearer ${token}` };
+  };
+
+  // ==========================================
+  // FETCH TRACKS
   // ==========================================
   const fetchTracks = useCallback(async () => {
-    const token = getToken();
-    if (!token) {
-      console.log("No auth token, skipping track fetch");
+    const backendUrl = getBackendUrl();
+    
+    if (!backendUrl) {
+      setError("Backend URL not configured. Check VITE_BACKEND_URL in .env");
+      setLoading(false);
       return;
     }
 
+    const url = `${backendUrl.replace(/\/+$/, "")}/api/music`;
+    
+    console.log("🎵 Fetching tracks from:", url);
     setLoading(true);
     setError(null);
 
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL || "https://your-api.vercel.app"}/api/music`, {
+      const response = await fetch(url, {
         method: "GET",
         headers: {
-          "Authorization": `Bearer ${token}`,
+          ...getAuthHeaders(),
           "Content-Type": "application/json",
         },
       });
 
+      console.log("Response status:", response.status);
+
       if (!response.ok) {
-        throw new Error(`Failed to fetch tracks: ${response.status}`);
+        const text = await response.text().catch(() => "");
+        throw new Error(`Server returned ${response.status}: ${text}`);
       }
 
       const data = await response.json();
       
-      // Handle different response formats
       const trackList = Array.isArray(data) ? data : (data.tracks || data.data || []);
       
-      console.log(`Fetched ${trackList.length} tracks`);
+      console.log(`✅ Fetched ${trackList.length} tracks`);
       setTracks(trackList);
+      setError(null);
+
     } catch (err) {
-      console.error("Fetch tracks error:", err);
-      setError(err.message);
+      console.error("❌ Fetch tracks error:", err);
+      setError(err.message || "Failed to fetch tracks");
+      setTracks([]);
     } finally {
       setLoading(false);
     }
   }, []);
 
-  // Fetch tracks on mount
+  // Fetch on mount
   useEffect(() => {
     fetchTracks();
   }, [fetchTracks]);
@@ -84,23 +142,22 @@ export const MusicPlayerProvider = ({ children }) => {
   // FETCH FAVORITES
   // ==========================================
   const fetchFavorites = useCallback(async () => {
+    const backendUrl = getBackendUrl();
     const token = getToken();
-    if (!token) return;
+    if (!backendUrl || !token) return;
 
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL || "https://your-api.vercel.app"}/api/music/favorites`, {
-        headers: {
-          "Authorization": `Bearer ${token}`,
-        },
+      const response = await fetch(`${backendUrl.replace(/\/+$/, "")}/api/music/favorites`, {
+        headers: getAuthHeaders(),
       });
 
       if (response.ok) {
         const data = await response.json();
-        const favIds = Array.isArray(data) ? data.map(f => f.track_id || f.id) : (data.favorites || []);
+        const favIds = Array.isArray(data) ? data : (data.favorites || []);
         setFavorites(favIds);
       }
     } catch (err) {
-      console.error("Fetch favorites error:", err);
+      console.error("Fetch favorites error:", err.message);
     }
   }, []);
 
@@ -109,67 +166,69 @@ export const MusicPlayerProvider = ({ children }) => {
   }, [fetchFavorites]);
 
   // ==========================================
-  // AUDIO CONTROLS
+  // AUDIO ELEMENT
   // ==========================================
   useEffect(() => {
     if (!audioRef.current) {
       audioRef.current = new Audio();
+      audioRef.current.volume = 0.8;
     }
 
     const audio = audioRef.current;
 
-    const handleTimeUpdate = () => {
-      setProgress(audio.currentTime);
-    };
-
-    const handleLoadedMetadata = () => {
-      setDuration(audio.duration);
-    };
-
-    const handleEnded = () => {
+    const onTimeUpdate = () => setProgress(audio.currentTime);
+    const onLoadedMetadata = () => setDuration(audio.duration);
+    const onEnded = () => {
       if (repeat === "one") {
         audio.currentTime = 0;
-        audio.play();
+        audio.play().catch(console.error);
       } else if (repeat === "all") {
         nextTrack();
       } else {
-        // Check if there's a next track
-        const currentIndex = tracks.findIndex(t => t.id === currentTrack?.id);
-        if (currentIndex < tracks.length - 1) {
+        const idx = tracks.findIndex(t => t.id === currentTrack?.id);
+        if (idx < tracks.length - 1) {
           nextTrack();
         } else {
           setPlaying(false);
         }
       }
     };
+    const onError = () => setPlaying(false);
 
-    audio.addEventListener("timeupdate", handleTimeUpdate);
-    audio.addEventListener("loadedmetadata", handleLoadedMetadata);
-    audio.addEventListener("ended", handleEnded);
+    audio.addEventListener("timeupdate", onTimeUpdate);
+    audio.addEventListener("loadedmetadata", onLoadedMetadata);
+    audio.addEventListener("ended", onEnded);
+    audio.addEventListener("error", onError);
 
     return () => {
-      audio.removeEventListener("timeupdate", handleTimeUpdate);
-      audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
-      audio.removeEventListener("ended", handleEnded);
+      audio.removeEventListener("timeupdate", onTimeUpdate);
+      audio.removeEventListener("loadedmetadata", onLoadedMetadata);
+      audio.removeEventListener("ended", onEnded);
+      audio.removeEventListener("error", onError);
     };
   }, [currentTrack, repeat, tracks]); // eslint-disable-line
 
   // ==========================================
-  // PLAYER FUNCTIONS
+  // PLAYER CONTROLS
   // ==========================================
-  const handleTrackSelect = useCallback((track, index) => {
-    if (!track?.audio_url && !track?.url) {
-      console.error("Track has no audio URL:", track);
+  const handleTrackSelect = useCallback((track) => {
+    const src = track.audio_url || track.url;
+    if (!src) {
+      console.error("No audio URL:", track.title);
       return;
     }
 
+    console.log("▶️ Playing:", track.title);
     setCurrentTrack(track);
     setPlaying(true);
     setProgress(0);
 
     if (audioRef.current) {
-      audioRef.current.src = track.audio_url || track.url;
-      audioRef.current.play().catch(console.error);
+      audioRef.current.src = src;
+      audioRef.current.play().catch(err => {
+        console.error("Play failed:", err);
+        setPlaying(false);
+      });
     }
   }, []);
 
@@ -194,59 +253,52 @@ export const MusicPlayerProvider = ({ children }) => {
 
   const changeVolume = useCallback((vol) => {
     setVolume(vol);
-    if (audioRef.current) {
-      audioRef.current.volume = vol;
-    }
+    if (audioRef.current) audioRef.current.volume = vol;
   }, []);
 
   const nextTrack = useCallback(() => {
     if (!currentTrack || tracks.length === 0) return;
 
-    const currentIndex = tracks.findIndex(t => t.id === currentTrack.id);
-    let nextIndex;
+    const idx = tracks.findIndex(t => t.id === currentTrack.id);
+    let nextIdx;
 
     if (shuffle) {
-      nextIndex = Math.floor(Math.random() * tracks.length);
-      // Avoid playing same track
+      nextIdx = Math.floor(Math.random() * tracks.length);
       if (tracks.length > 1) {
-        while (nextIndex === currentIndex) {
-          nextIndex = Math.floor(Math.random() * tracks.length);
-        }
+        while (nextIdx === idx) nextIdx = Math.floor(Math.random() * tracks.length);
       }
     } else {
-      nextIndex = (currentIndex + 1) % tracks.length;
+      nextIdx = (idx + 1) % tracks.length;
     }
 
-    handleTrackSelect(tracks[nextIndex], nextIndex);
+    handleTrackSelect(tracks[nextIdx]);
   }, [currentTrack, tracks, shuffle, handleTrackSelect]);
 
   const prevTrack = useCallback(() => {
     if (!currentTrack || tracks.length === 0) return;
 
-    // If more than 3 seconds in, restart current track
     if (audioRef.current && audioRef.current.currentTime > 3) {
       audioRef.current.currentTime = 0;
       return;
     }
 
-    const currentIndex = tracks.findIndex(t => t.id === currentTrack.id);
-    const prevIndex = currentIndex <= 0 ? tracks.length - 1 : currentIndex - 1;
-
-    handleTrackSelect(tracks[prevIndex], prevIndex);
+    const idx = tracks.findIndex(t => t.id === currentTrack.id);
+    const prevIdx = idx <= 0 ? tracks.length - 1 : idx - 1;
+    handleTrackSelect(tracks[prevIdx]);
   }, [currentTrack, tracks, handleTrackSelect]);
 
   // ==========================================
   // FAVORITES
   // ==========================================
   const addToFavorites = useCallback(async (trackId) => {
-    const token = getToken();
-    if (!token) return;
+    const backendUrl = getBackendUrl();
+    if (!backendUrl || !getToken()) return;
 
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL || "https://your-api.vercel.app"}/api/music/favorites`, {
+      const response = await fetch(`${backendUrl.replace(/\/+$/, "")}/api/music/favorites`, {
         method: "POST",
         headers: {
-          "Authorization": `Bearer ${token}`,
+          ...getAuthHeaders(),
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ track_id: trackId }),
@@ -261,15 +313,13 @@ export const MusicPlayerProvider = ({ children }) => {
   }, []);
 
   const removeFromFavorites = useCallback(async (trackId) => {
-    const token = getToken();
-    if (!token) return;
+    const backendUrl = getBackendUrl();
+    if (!backendUrl || !getToken()) return;
 
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL || "https://your-api.vercel.app"}/api/music/favorites/${trackId}`, {
+      const response = await fetch(`${backendUrl.replace(/\/+$/, "")}/api/music/favorites/${trackId}`, {
         method: "DELETE",
-        headers: {
-          "Authorization": `Bearer ${token}`,
-        },
+        headers: getAuthHeaders(),
       });
 
       if (response.ok) {
@@ -283,35 +333,33 @@ export const MusicPlayerProvider = ({ children }) => {
   // ==========================================
   // CONTEXT VALUE
   // ==========================================
-  const value = {
-    tracks,
-    currentTrack,
-    playing,
-    progress,
-    duration,
-    seek,
-    volume,
-    changeVolume,
-    shuffle,
-    setShuffle,
-    repeat,
-    setRepeat,
-    handleTrackSelect,
-    nextTrack,
-    prevTrack,
-    togglePlay,
-    showFull,
-    setShowFull,
-    favorites,
-    addToFavorites,
-    removeFromFavorites,
-    loading,
-    error,
-    fetchTracks, // Expose for manual refresh
-  };
-
   return (
-    <MusicPlayerContext.Provider value={value}>
+    <MusicPlayerContext.Provider value={{
+      tracks,
+      currentTrack,
+      playing,
+      progress,
+      duration,
+      seek,
+      volume,
+      changeVolume,
+      shuffle,
+      setShuffle,
+      repeat,
+      setRepeat,
+      handleTrackSelect,
+      nextTrack,
+      prevTrack,
+      togglePlay,
+      showFull,
+      setShowFull,
+      favorites,
+      addToFavorites,
+      removeFromFavorites,
+      loading,
+      error,
+      fetchTracks,
+    }}>
       {children}
     </MusicPlayerContext.Provider>
   );
