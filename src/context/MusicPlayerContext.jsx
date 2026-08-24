@@ -299,147 +299,6 @@ export const MusicPlayerProvider = ({ children }) => {
     fetchFavorites();
   }, [fetchFavorites]);
 
-  // ==========================================
-  // AUDIO ELEMENT
-  // ==========================================
-
-  useEffect(() => {
-    if (!audioRef.current) {
-      audioRef.current = new Audio();
-      audioRef.current.volume = volume;
-    }
-
-    const audio = audioRef.current;
-
-    const onTimeUpdate = () => {
-      setProgress(audio.currentTime || 0);
-    };
-
-    const onLoadedMetadata = () => {
-      const loadedDuration = Number(audio.duration);
-
-      if (
-        Number.isFinite(loadedDuration) &&
-        loadedDuration > 0
-      ) {
-        setDuration(loadedDuration);
-      }
-    };
-
-    const onEnded = () => {
-      if (repeat === "one") {
-        audio.currentTime = 0;
-
-        audio.play().catch((err) => {
-          console.error(
-            "Repeat play failed:",
-            err
-          );
-        });
-
-        return;
-      }
-
-      if (repeat === "all") {
-        nextTrack();
-        return;
-      }
-
-      const currentIndex = tracks.findIndex(
-        (track) =>
-          track.id === currentTrack?.id
-      );
-
-      if (
-        currentIndex !== -1 &&
-        currentIndex < tracks.length - 1
-      ) {
-        nextTrack();
-      } else {
-        setPlaying(false);
-        setProgress(0);
-      }
-    };
-
-    const onPlay = () => {
-      setPlaying(true);
-    };
-
-    const onPause = () => {
-      setPlaying(false);
-    };
-
-    const onError = (event) => {
-      console.error(
-        "❌ Audio error:",
-        event
-      );
-
-      setPlaying(false);
-    };
-
-    audio.addEventListener(
-      "timeupdate",
-      onTimeUpdate
-    );
-
-    audio.addEventListener(
-      "loadedmetadata",
-      onLoadedMetadata
-    );
-
-    audio.addEventListener(
-      "ended",
-      onEnded
-    );
-
-    audio.addEventListener(
-      "play",
-      onPlay
-    );
-
-    audio.addEventListener(
-      "pause",
-      onPause
-    );
-
-    audio.addEventListener(
-      "error",
-      onError
-    );
-
-    return () => {
-      audio.removeEventListener(
-        "timeupdate",
-        onTimeUpdate
-      );
-
-      audio.removeEventListener(
-        "loadedmetadata",
-        onLoadedMetadata
-      );
-
-      audio.removeEventListener(
-        "ended",
-        onEnded
-      );
-
-      audio.removeEventListener(
-        "play",
-        onPlay
-      );
-
-      audio.removeEventListener(
-        "pause",
-        onPause
-      );
-
-      audio.removeEventListener(
-        "error",
-        onError
-      );
-    };
-  }, [currentTrack, repeat, tracks, nextTrack, volume]);
 
   // ==========================================
   // PLAY TRACK
@@ -772,6 +631,149 @@ export const MusicPlayerProvider = ({ children }) => {
       getAuthHeaders,
     ]
   );
+
+    // ==========================================
+  // AUDIO ELEMENT
+  // ==========================================
+
+  useEffect(() => {
+    if (!audioRef.current) {
+      audioRef.current = new Audio();
+      audioRef.current.volume = volume;
+    }
+
+    const audio = audioRef.current;
+
+    const onTimeUpdate = () => {
+      setProgress(audio.currentTime || 0);
+    };
+
+    const onLoadedMetadata = () => {
+      const loadedDuration = Number(audio.duration);
+
+      if (
+        Number.isFinite(loadedDuration) &&
+        loadedDuration > 0
+      ) {
+        setDuration(loadedDuration);
+      }
+    };
+
+    const onEnded = () => {
+      if (repeat === "one") {
+        audio.currentTime = 0;
+
+        audio.play().catch((err) => {
+          console.error(
+            "Repeat play failed:",
+            err
+          );
+        });
+
+        return;
+      }
+
+      if (repeat === "all") {
+        nextTrack();
+        return;
+      }
+
+      const currentIndex = tracks.findIndex(
+        (track) =>
+          track.id === currentTrack?.id
+      );
+
+      if (
+        currentIndex !== -1 &&
+        currentIndex < tracks.length - 1
+      ) {
+        nextTrack();
+      } else {
+        setPlaying(false);
+        setProgress(0);
+      }
+    };
+
+    const onPlay = () => {
+      setPlaying(true);
+    };
+
+    const onPause = () => {
+      setPlaying(false);
+    };
+
+    const onError = (event) => {
+      console.error(
+        "❌ Audio error:",
+        event
+      );
+
+      setPlaying(false);
+    };
+
+    audio.addEventListener(
+      "timeupdate",
+      onTimeUpdate
+    );
+
+    audio.addEventListener(
+      "loadedmetadata",
+      onLoadedMetadata
+    );
+
+    audio.addEventListener(
+      "ended",
+      onEnded
+    );
+
+    audio.addEventListener(
+      "play",
+      onPlay
+    );
+
+    audio.addEventListener(
+      "pause",
+      onPause
+    );
+
+    audio.addEventListener(
+      "error",
+      onError
+    );
+
+    return () => {
+      audio.removeEventListener(
+        "timeupdate",
+        onTimeUpdate
+      );
+
+      audio.removeEventListener(
+        "loadedmetadata",
+        onLoadedMetadata
+      );
+
+      audio.removeEventListener(
+        "ended",
+        onEnded
+      );
+
+      audio.removeEventListener(
+        "play",
+        onPlay
+      );
+
+      audio.removeEventListener(
+        "pause",
+        onPause
+      );
+
+      audio.removeEventListener(
+        "error",
+        onError
+      );
+    };
+  }, [currentTrack, repeat, tracks, nextTrack, volume]);
+
 
   // ==========================================
   // REMOVE FAVORITE
