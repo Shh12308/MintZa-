@@ -86,57 +86,56 @@ export const MusicPlayerProvider = ({ children }) => {
   // FETCH TRACKS
   // ==========================================
   const fetchTracks = useCallback(async () => {
-    const backendUrl = getBackendUrl();
+  const baseUrl = getBackendUrl();
+  const url = `${baseUrl.replace(/\/+$/, "")}/api/music`;
+
+  console.log("🎵 Fetching from:", url);
+  setLoading(true);
+  setError(null);
+
+  try {
+    const token = getToken();
+    console.log("🎵 Token exists:", !!token);
     
-    if (!backendUrl) {
-      setError("Backend URL not configured. Check VITE_BACKEND_URL in .env");
-      setLoading(false);
-      return;
+    const headers = {
+      "Content-Type": "application/json",
+    };
+    
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
     }
 
-    const url = `${backendUrl.replace(/\/+$/, "")}/api/music`;
-    
-    console.log("🎵 Fetching tracks from:", url);
-    setLoading(true);
+    const response = await fetch(url, {
+      method: "GET",
+      headers,
+    });
+
+    console.log("🎵 Response:", response.status);
+
+    if (response.status === 401) {
+      throw new Error("Authentication required - please log in");
+    }
+
+    if (!response.ok) {
+      const text = await response.text().catch(() => "");
+      throw new Error(`${response.status}: ${text.substring(0, 200)}`);
+    }
+
+    const data = await response.json();
+    const trackList = Array.isArray(data) ? data : (data.tracks || data.data || []);
+
+    console.log(`✅ Got ${trackList.length} tracks`);
+    setTracks(trackList);
     setError(null);
 
-    try {
-      const response = await fetch(url, {
-        method: "GET",
-        headers: {
-          ...getAuthHeaders(),
-          "Content-Type": "application/json",
-        },
-      });
-
-      console.log("Response status:", response.status);
-
-      if (!response.ok) {
-        const text = await response.text().catch(() => "");
-        throw new Error(`Server returned ${response.status}: ${text}`);
-      }
-
-      const data = await response.json();
-      
-      const trackList = Array.isArray(data) ? data : (data.tracks || data.data || []);
-      
-      console.log(`✅ Fetched ${trackList.length} tracks`);
-      setTracks(trackList);
-      setError(null);
-
-    } catch (err) {
-      console.error("❌ Fetch tracks error:", err);
-      setError(err.message || "Failed to fetch tracks");
-      setTracks([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  // Fetch on mount
-  useEffect(() => {
-    fetchTracks();
-  }, [fetchTracks]);
+  } catch (err) {
+    console.error("❌ Fetch error:", err);
+    setError(err.message);
+    setTracks([]);
+  } finally {
+    setLoading(false);
+  }
+}, []);
 
   // ==========================================
   // FETCH FAVORITES
