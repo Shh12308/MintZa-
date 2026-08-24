@@ -60,7 +60,10 @@ export const MusicPlayerProvider = ({ children }) => {
       return envUrl;
     }
 
-    if (typeof window !== "undefined" && window.__ENV__?.BACKEND_URL) {
+    if (
+      typeof window !== "undefined" &&
+      window.__ENV__?.BACKEND_URL
+    ) {
       return window.__ENV__.BACKEND_URL;
     }
 
@@ -95,6 +98,26 @@ export const MusicPlayerProvider = ({ children }) => {
   }, [getToken]);
 
   // ==========================================
+  // BUILD MUSIC PROXY URL
+  // ==========================================
+
+  const getMusicProxyUrl = useCallback(
+    (trackId) => {
+      const backendUrl = getBackendUrl();
+
+      if (!backendUrl || !trackId) {
+        return null;
+      }
+
+      return `${backendUrl.replace(
+        /\/+$/,
+        ""
+      )}/api/music/audio/${encodeURIComponent(trackId)}`;
+    },
+    [getBackendUrl]
+  );
+
+  // ==========================================
   // FETCH TRACKS
   // ==========================================
 
@@ -107,7 +130,10 @@ export const MusicPlayerProvider = ({ children }) => {
       return;
     }
 
-    const url = `${backendUrl.replace(/\/+$/, "")}/api/music`;
+    const url = `${backendUrl.replace(
+      /\/+$/,
+      ""
+    )}/api/music`;
 
     console.log("🎵 Fetching music from:", url);
 
@@ -117,7 +143,10 @@ export const MusicPlayerProvider = ({ children }) => {
     try {
       const token = getToken();
 
-      console.log("🎵 Auth token exists:", !!token);
+      console.log(
+        "🎵 Auth token exists:",
+        !!token
+      );
 
       const headers = {
         "Content-Type": "application/json",
@@ -132,7 +161,10 @@ export const MusicPlayerProvider = ({ children }) => {
         headers,
       });
 
-      console.log("🎵 Music response:", response.status);
+      console.log(
+        "🎵 Music response:",
+        response.status
+      );
 
       if (response.status === 401) {
         throw new Error(
@@ -141,66 +173,128 @@ export const MusicPlayerProvider = ({ children }) => {
       }
 
       if (!response.ok) {
-        const text = await response.text().catch(() => "");
+        const text = await response
+          .text()
+          .catch(() => "");
 
         throw new Error(
-          `${response.status}: ${text.substring(0, 300)}`
+          `${response.status}: ${text.substring(
+            0,
+            300
+          )}`
         );
       }
 
       const data = await response.json();
 
-      console.log("🎵 Raw music API response:", data);
+      console.log(
+        "🎵 Raw music API response:",
+        data
+      );
 
       const rawTracks = Array.isArray(data)
         ? data
-        : data?.tracks || data?.data || [];
+        : data?.tracks ||
+          data?.data ||
+          [];
 
       // ==========================================
       // NORMALIZE BACKEND TRACK DATA
       // ==========================================
 
-      const trackList = rawTracks.map((track) => ({
-        ...track,
+      const trackList = rawTracks.map(
+        (track) => {
+          const proxyUrl =
+            getMusicProxyUrl(track.id);
 
-        // Backend currently sends file_url
-        audio_url:
-          track.audio_url ||
-          track.file_url ||
-          track.url ||
-          null,
+          const originalAudioUrl =
+            track.audio_url ||
+            track.file_url ||
+            track.url ||
+            null;
 
-        // Backend currently sends cover_url
-        cover:
-          track.cover_url ||
-          track.cover ||
-          track.thumbnail ||
-          null,
+          return {
+            ...track,
 
-        // Backend sends is_explicit
-        explicit:
-          track.explicit ??
-          track.is_explicit ??
-          false,
+            // ======================================
+            // IMPORTANT:
+            // ALWAYS PLAY THROUGH YOUR PROXY
+            // ======================================
 
-        // Normalize created date
-        createdat:
-          track.createdat ||
-          track.created_at ||
-          null,
+            audio_url:
+              proxyUrl ||
+              originalAudioUrl,
 
-        // Make sure duration is numeric
-        duration: Number(track.duration) || 0,
+            url:
+              proxyUrl ||
+              originalAudioUrl,
 
-        // Make sure plays is numeric
-        plays: Number(track.plays) || 0,
+            // Keep old URL only for debugging/reference.
+            // The player will NOT use this.
+            original_audio_url:
+              originalAudioUrl,
 
-        // Make sure listens is numeric
-        listens: Number(track.listens) || 0,
+            // ======================================
+            // COVER
+            // ======================================
 
-        // Make sure likes is numeric
-        likes: Number(track.likes) || 0,
-      }));
+            cover:
+              track.cover_url ||
+              track.cover ||
+              track.thumbnail ||
+              null,
+
+            thumbnail:
+              track.thumbnail ||
+              track.cover_url ||
+              track.cover ||
+              null,
+
+            // ======================================
+            // EXPLICIT
+            // ======================================
+
+            explicit:
+              track.explicit ??
+              track.is_explicit ??
+              false,
+
+            // ======================================
+            // CREATED DATE
+            // ======================================
+
+            createdat:
+              track.createdat ||
+              track.created_at ||
+              null,
+
+            created_at:
+              track.created_at ||
+              track.createdat ||
+              null,
+
+            // ======================================
+            // NUMBERS
+            // ======================================
+
+            duration:
+              Number(track.duration) || 0,
+
+            plays:
+              Number(
+                track.plays ??
+                track.play_count ??
+                0
+              ) || 0,
+
+            listens:
+              Number(track.listens) || 0,
+
+            likes:
+              Number(track.likes) || 0,
+          };
+        }
+      );
 
       console.log(
         `✅ Got ${trackList.length} music tracks`
@@ -211,10 +305,20 @@ export const MusicPlayerProvider = ({ children }) => {
         trackList
       );
 
+      // Debug the actual URLs being used.
+      trackList.forEach((track) => {
+        console.log(
+          `🎵 Track ${track.id}: ${track.audio_url}`
+        );
+      });
+
       setTracks(trackList);
       setError(null);
     } catch (err) {
-      console.error("❌ Fetch music error:", err);
+      console.error(
+        "❌ Fetch music error:",
+        err
+      );
 
       setError(
         err?.message ||
@@ -225,67 +329,78 @@ export const MusicPlayerProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  }, [getBackendUrl, getToken]);
+  }, [
+    getBackendUrl,
+    getToken,
+    getMusicProxyUrl,
+  ]);
 
   // ==========================================
   // FETCH FAVORITES
   // ==========================================
 
-  const fetchFavorites = useCallback(async () => {
-    const backendUrl = getBackendUrl();
-    const token = getToken();
+  const fetchFavorites = useCallback(
+    async () => {
+      const backendUrl =
+        getBackendUrl();
 
-    if (!backendUrl || !token) {
-      return;
-    }
+      const token = getToken();
 
-    const url = `${backendUrl.replace(
-      /\/+$/,
-      ""
-    )}/api/music/favorites`;
-
-    try {
-      console.log(
-        "❤️ Fetching favorites from:",
-        url
-      );
-
-      const response = await fetch(url, {
-        method: "GET",
-        headers: getAuthHeaders(),
-      });
-
-      console.log(
-        "❤️ Favorites response:",
-        response.status
-      );
-
-      if (!response.ok) {
+      if (!backendUrl || !token) {
         return;
       }
 
-      const data = await response.json();
+      const url = `${backendUrl.replace(
+        /\/+$/,
+        ""
+      )}/api/music/favorites`;
 
-      const favIds = Array.isArray(data)
-        ? data
-        : data?.favorites || [];
+      try {
+        console.log(
+          "❤️ Fetching favorites from:",
+          url
+        );
 
-      setFavorites(favIds);
+        const response = await fetch(url, {
+          method: "GET",
+          headers: getAuthHeaders(),
+        });
 
-      console.log(
-        `❤️ Got ${favIds.length} favorites`
-      );
-    } catch (err) {
-      console.error(
-        "❌ Fetch favorites error:",
-        err?.message
-      );
-    }
-  }, [
-    getBackendUrl,
-    getToken,
-    getAuthHeaders,
-  ]);
+        console.log(
+          "❤️ Favorites response:",
+          response.status
+        );
+
+        if (!response.ok) {
+          return;
+        }
+
+        const data =
+          await response.json();
+
+        const favIds =
+          Array.isArray(data)
+            ? data
+            : data?.favorites || [];
+
+        setFavorites(favIds);
+
+        console.log(
+          `❤️ Got ${favIds.length} favorites`
+        );
+      } catch (err) {
+        console.error(
+          "❌ Fetch favorites error:",
+          err?.message
+        );
+      }
+    },
+    [
+      getBackendUrl,
+      getToken,
+      getAuthHeaders,
+    ]
+  );
 
   // ==========================================
   // INITIAL DATA LOAD
@@ -299,354 +414,638 @@ export const MusicPlayerProvider = ({ children }) => {
     fetchFavorites();
   }, [fetchFavorites]);
 
-
   // ==========================================
   // PLAY TRACK
   // ==========================================
 
-  const handleTrackSelect = useCallback(async (track) => {
-  const src = track.audio_url || track.file_url || track.url;
+  const handleTrackSelect = useCallback(
+    async (track) => {
+      if (!track) {
+        console.error(
+          "❌ No track supplied"
+        );
+        return;
+      }
 
-  if (!src) {
-    console.error("❌ No audio URL:", track);
-    setError("This track has no audio URL");
-    return;
-  }
+      // ======================================
+      // ALWAYS USE PROXY
+      // ======================================
 
-  console.log("▶️ Playing:", track.title);
-  console.log("🎵 Audio URL:", src);
+      const proxyUrl =
+        getMusicProxyUrl(track.id);
 
-  const audio = audioRef.current;
+      const fallbackUrl =
+        track.audio_url ||
+        track.file_url ||
+        track.url;
 
-  if (!audio) {
-    console.error("❌ Audio element does not exist");
-    return;
-  }
+      const src =
+        proxyUrl || fallbackUrl;
 
-  try {
-    // Stop current playback
-    audio.pause();
+      if (!src) {
+        console.error(
+          "❌ No audio URL:",
+          track
+        );
 
-    // Reset old source
-    audio.removeAttribute("src");
-    audio.load();
+        setError(
+          "This track has no audio URL"
+        );
 
-    // Set new source
-    audio.src = src;
-    audio.volume = volume;
-    audio.preload = "auto";
+        return;
+      }
 
-    setCurrentTrack(track);
-    setProgress(0);
-    setDuration(Number(track.duration) || 0);
-    setPlaying(false);
-    setError(null);
+      console.log(
+        "▶️ Playing:",
+        track.title
+      );
 
-    // Wait until browser has loaded enough information
-    await new Promise((resolve, reject) => {
-      const onLoaded = () => {
-        cleanup();
-        resolve();
-      };
+      console.log(
+        "🎵 Proxy Audio URL:",
+        src
+      );
 
-      const onError = () => {
-        cleanup();
-        reject(new Error("Browser could not load/decode this audio file"));
-      };
+      // Safety check to make sure the old domain
+      // is not accidentally being used.
+      if (
+        src.includes(
+          "cdn.mintza.xyz"
+        )
+      ) {
+        console.warn(
+          "⚠️ OLD CDN URL DETECTED:",
+          src
+        );
+      }
 
-      const cleanup = () => {
-        audio.removeEventListener("loadedmetadata", onLoaded);
-        audio.removeEventListener("error", onError);
-      };
+      const audio =
+        audioRef.current;
 
-      audio.addEventListener("loadedmetadata", onLoaded, { once: true });
-      audio.addEventListener("error", onError, { once: true });
+      if (!audio) {
+        console.error(
+          "❌ Audio element does not exist"
+        );
 
-      audio.load();
-    });
+        return;
+      }
 
-    console.log("✅ Audio metadata loaded");
-    console.log("🎵 Duration:", audio.duration);
-    console.log("🎵 Ready state:", audio.readyState);
+      try {
+        // ====================================
+        // STOP CURRENT PLAYBACK
+        // ====================================
 
-    await audio.play();
+        audio.pause();
 
-    console.log("✅ Playback started");
-    setPlaying(true);
+        // ====================================
+        // RESET OLD SOURCE
+        // ====================================
 
-  } catch (err) {
-    console.error("❌ Play failed:", err);
-    console.error("❌ Audio URL:", src);
-    console.error("❌ Audio error:", audio.error);
+        audio.removeAttribute("src");
 
-    setPlaying(false);
+        audio.load();
 
-    setError(
-      "Unable to play this audio file. The file may be invalid, unavailable, or encoded in an unsupported format."
-    );
-  }
-}, [volume]);
-  
+        // ====================================
+        // SET NEW SOURCE
+        // ====================================
+
+        audio.src = src;
+
+        audio.volume = volume;
+
+        audio.preload = "auto";
+
+        setCurrentTrack({
+          ...track,
+
+          audio_url: src,
+          url: src,
+        });
+
+        setProgress(0);
+
+        setDuration(
+          Number(track.duration) || 0
+        );
+
+        setPlaying(false);
+
+        setError(null);
+
+        // ====================================
+        // LOAD METADATA
+        // ====================================
+
+        await new Promise(
+          (resolve, reject) => {
+            let finished = false;
+
+            const cleanup = () => {
+              audio.removeEventListener(
+                "loadedmetadata",
+                onLoaded
+              );
+
+              audio.removeEventListener(
+                "error",
+                onError
+              );
+
+              audio.removeEventListener(
+                "abort",
+                onAbort
+              );
+            };
+
+            const finish = (
+              callback
+            ) => {
+              if (finished) return;
+
+              finished = true;
+
+              cleanup();
+
+              callback();
+            };
+
+            const onLoaded = () => {
+              finish(resolve);
+            };
+
+            const onError = () => {
+              finish(() => {
+                reject(
+                  new Error(
+                    "Browser could not load/decode this audio file"
+                  )
+                );
+              });
+            };
+
+            const onAbort = () => {
+              finish(() => {
+                reject(
+                  new Error(
+                    "Audio loading was aborted"
+                  )
+                );
+              });
+            };
+
+            audio.addEventListener(
+              "loadedmetadata",
+              onLoaded,
+              { once: true }
+            );
+
+            audio.addEventListener(
+              "error",
+              onError,
+              { once: true }
+            );
+
+            audio.addEventListener(
+              "abort",
+              onAbort,
+              { once: true }
+            );
+
+            audio.load();
+          }
+        );
+
+        console.log(
+          "✅ Audio metadata loaded"
+        );
+
+        console.log(
+          "🎵 Duration:",
+          audio.duration
+        );
+
+        console.log(
+          "🎵 Ready state:",
+          audio.readyState
+        );
+
+        console.log(
+          "🎵 Network state:",
+          audio.networkState
+        );
+
+        // ====================================
+        // PLAY
+        // ====================================
+
+        await audio.play();
+
+        console.log(
+          "✅ Playback started"
+        );
+
+        setPlaying(true);
+      } catch (err) {
+        console.error(
+          "❌ Play failed:",
+          err
+        );
+
+        console.error(
+          "❌ Audio URL:",
+          src
+        );
+
+        console.error(
+          "❌ Audio error:",
+          audio.error
+        );
+
+        if (audio.error) {
+          console.error(
+            "❌ MediaError code:",
+            audio.error.code
+          );
+
+          console.error(
+            "❌ MediaError message:",
+            audio.error.message
+          );
+        }
+
+        setPlaying(false);
+
+        setError(
+          "Unable to play this audio file. The file may be invalid, unavailable, or encoded in an unsupported format."
+        );
+      }
+    },
+    [
+      volume,
+      getMusicProxyUrl,
+    ]
+  );
+
   // ==========================================
   // TOGGLE PLAY / PAUSE
   // ==========================================
 
-  const togglePlay = useCallback(() => {
-    if (!audioRef.current || !currentTrack) {
-      return;
-    }
+  const togglePlay =
+    useCallback(() => {
+      if (
+        !audioRef.current ||
+        !currentTrack
+      ) {
+        return;
+      }
 
-    const audio = audioRef.current;
+      const audio =
+        audioRef.current;
 
-    if (playing) {
-      audio.pause();
-      setPlaying(false);
-    } else {
-      audio
-        .play()
-        .then(() => {
-          setPlaying(true);
-        })
-        .catch((err) => {
-          console.error(
-            "❌ Resume playback failed:",
-            err
-          );
+      if (playing) {
+        audio.pause();
 
-          setPlaying(false);
-        });
-    }
-  }, [playing, currentTrack]);
+        setPlaying(false);
+      } else {
+        audio
+          .play()
+          .then(() => {
+            setPlaying(true);
+          })
+          .catch((err) => {
+            console.error(
+              "❌ Resume playback failed:",
+              err
+            );
+
+            console.error(
+              "❌ Current audio source:",
+              audio.src
+            );
+
+            console.error(
+              "❌ Audio error:",
+              audio.error
+            );
+
+            setPlaying(false);
+          });
+      }
+    }, [
+      playing,
+      currentTrack,
+    ]);
 
   // ==========================================
   // SEEK
   // ==========================================
 
-  const seek = useCallback((time) => {
-    if (!audioRef.current) {
-      return;
-    }
+  const seek = useCallback(
+    (time) => {
+      if (!audioRef.current) {
+        return;
+      }
 
-    const newTime = Number(time);
+      const newTime =
+        Number(time);
 
-    if (!Number.isFinite(newTime)) {
-      return;
-    }
+      if (
+        !Number.isFinite(newTime)
+      ) {
+        return;
+      }
 
-    audioRef.current.currentTime = newTime;
-    setProgress(newTime);
-  }, []);
+      if (
+        Number.isFinite(
+          audioRef.current.duration
+        )
+      ) {
+        const safeTime = Math.max(
+          0,
+          Math.min(
+            newTime,
+            audioRef.current
+              .duration
+          )
+        );
+
+        audioRef.current.currentTime =
+          safeTime;
+
+        setProgress(safeTime);
+
+        return;
+      }
+
+      audioRef.current.currentTime =
+        newTime;
+
+      setProgress(newTime);
+    },
+    []
+  );
 
   // ==========================================
   // VOLUME
   // ==========================================
 
-  const changeVolume = useCallback((vol) => {
-    const newVolume = Math.max(
-      0,
-      Math.min(1, Number(vol))
-    );
+  const changeVolume =
+    useCallback((vol) => {
+      const newVolume =
+        Math.max(
+          0,
+          Math.min(
+            1,
+            Number(vol)
+          )
+        );
 
-    setVolume(newVolume);
+      setVolume(newVolume);
 
-    if (audioRef.current) {
-      audioRef.current.volume = newVolume;
-    }
-  }, []);
+      if (audioRef.current) {
+        audioRef.current.volume =
+          newVolume;
+      }
+    }, []);
 
   // ==========================================
   // NEXT TRACK
   // ==========================================
 
-  const nextTrack = useCallback(() => {
-    if (
-      !currentTrack ||
-      tracks.length === 0
-    ) {
-      return;
-    }
+  const nextTrack =
+    useCallback(() => {
+      if (
+        !currentTrack ||
+        tracks.length === 0
+      ) {
+        return;
+      }
 
-    const currentIndex = tracks.findIndex(
-      (track) =>
-        track.id === currentTrack.id
-    );
+      const currentIndex =
+        tracks.findIndex(
+          (track) =>
+            track.id ===
+            currentTrack.id
+        );
 
-    if (currentIndex === -1) {
-      return;
-    }
+      if (currentIndex === -1) {
+        return;
+      }
 
-    let nextIndex;
+      let nextIndex;
 
-    if (shuffle) {
-      nextIndex = Math.floor(
-        Math.random() * tracks.length
-      );
-
-      if (tracks.length > 1) {
-        while (
-          nextIndex === currentIndex
-        ) {
-          nextIndex = Math.floor(
+      if (shuffle) {
+        nextIndex =
+          Math.floor(
             Math.random() *
               tracks.length
           );
-        }
-      }
-    } else {
-      nextIndex =
-        (currentIndex + 1) %
-        tracks.length;
-    }
 
-    handleTrackSelect(
-      tracks[nextIndex]
-    );
-  }, [
-    currentTrack,
-    tracks,
-    shuffle,
-    handleTrackSelect,
-  ]);
+        if (tracks.length > 1) {
+          while (
+            nextIndex ===
+            currentIndex
+          ) {
+            nextIndex =
+              Math.floor(
+                Math.random() *
+                  tracks.length
+              );
+          }
+        }
+      } else {
+        nextIndex =
+          (currentIndex + 1) %
+          tracks.length;
+      }
+
+      handleTrackSelect(
+        tracks[nextIndex]
+      );
+    }, [
+      currentTrack,
+      tracks,
+      shuffle,
+      handleTrackSelect,
+    ]);
 
   // ==========================================
   // PREVIOUS TRACK
   // ==========================================
 
-  const prevTrack = useCallback(() => {
-    if (
-      !currentTrack ||
-      tracks.length === 0
-    ) {
-      return;
-    }
+  const prevTrack =
+    useCallback(() => {
+      if (
+        !currentTrack ||
+        tracks.length === 0
+      ) {
+        return;
+      }
 
-    if (
-      audioRef.current &&
-      audioRef.current.currentTime > 3
-    ) {
-      audioRef.current.currentTime = 0;
-      setProgress(0);
-      return;
-    }
+      if (
+        audioRef.current &&
+        audioRef.current
+          .currentTime > 3
+      ) {
+        audioRef.current.currentTime =
+          0;
 
-    const currentIndex = tracks.findIndex(
-      (track) =>
-        track.id === currentTrack.id
-    );
+        setProgress(0);
 
-    if (currentIndex === -1) {
-      return;
-    }
+        return;
+      }
 
-    const previousIndex =
-      currentIndex <= 0
-        ? tracks.length - 1
-        : currentIndex - 1;
+      const currentIndex =
+        tracks.findIndex(
+          (track) =>
+            track.id ===
+            currentTrack.id
+        );
 
-    handleTrackSelect(
-      tracks[previousIndex]
-    );
-  }, [
-    currentTrack,
-    tracks,
-    handleTrackSelect,
-  ]);
+      if (currentIndex === -1) {
+        return;
+      }
+
+      const previousIndex =
+        currentIndex <= 0
+          ? tracks.length - 1
+          : currentIndex - 1;
+
+      handleTrackSelect(
+        tracks[previousIndex]
+      );
+    }, [
+      currentTrack,
+      tracks,
+      handleTrackSelect,
+    ]);
 
   // ==========================================
   // ADD FAVORITE
   // ==========================================
 
-  const addToFavorites = useCallback(
-    async (trackId) => {
-      const backendUrl =
-        getBackendUrl();
-      const token = getToken();
+  const addToFavorites =
+    useCallback(
+      async (trackId) => {
+        const backendUrl =
+          getBackendUrl();
 
-      if (!backendUrl || !token) {
-        console.error(
-          "❌ Cannot add favorite: not authenticated"
-        );
-        return;
-      }
+        const token =
+          getToken();
 
-      const url = `${backendUrl.replace(
-        /\/+$/,
-        ""
-      )}/api/music/favorites`;
-
-      try {
-        const response = await fetch(
-          url,
-          {
-            method: "POST",
-            headers: {
-              ...getAuthHeaders(),
-              "Content-Type":
-                "application/json",
-            },
-            body: JSON.stringify({
-              track_id: trackId,
-            }),
-          }
-        );
-
-        if (response.ok) {
-          setFavorites((prev) => {
-            if (prev.includes(trackId)) {
-              return prev;
-            }
-
-            return [...prev, trackId];
-          });
-
-          console.log(
-            "❤️ Added favorite:",
-            trackId
-          );
-        } else {
+        if (
+          !backendUrl ||
+          !token
+        ) {
           console.error(
-            "❌ Add favorite failed:",
-            response.status
+            "❌ Cannot add favorite: not authenticated"
+          );
+
+          return;
+        }
+
+        const url =
+          `${backendUrl.replace(
+            /\/+$/,
+            ""
+          )}/api/music/favorites`;
+
+        try {
+          const response =
+            await fetch(url, {
+              method: "POST",
+
+              headers: {
+                ...getAuthHeaders(),
+
+                "Content-Type":
+                  "application/json",
+              },
+
+              body: JSON.stringify({
+                track_id: trackId,
+              }),
+            });
+
+          if (response.ok) {
+            setFavorites(
+              (prev) => {
+                if (
+                  prev.includes(
+                    trackId
+                  )
+                ) {
+                  return prev;
+                }
+
+                return [
+                  ...prev,
+                  trackId,
+                ];
+              }
+            );
+
+            console.log(
+              "❤️ Added favorite:",
+              trackId
+            );
+          } else {
+            console.error(
+              "❌ Add favorite failed:",
+              response.status
+            );
+          }
+        } catch (err) {
+          console.error(
+            "❌ Add favorite error:",
+            err
           );
         }
-      } catch (err) {
-        console.error(
-          "❌ Add favorite error:",
-          err
-        );
-      }
-    },
-    [
-      getBackendUrl,
-      getToken,
-      getAuthHeaders,
-    ]
-  );
+      },
+      [
+        getBackendUrl,
+        getToken,
+        getAuthHeaders,
+      ]
+    );
 
-    // ==========================================
+  // ==========================================
   // AUDIO ELEMENT
   // ==========================================
 
   useEffect(() => {
     if (!audioRef.current) {
-      audioRef.current = new Audio();
-      audioRef.current.volume = volume;
+      audioRef.current =
+        new Audio();
+
+      audioRef.current.volume =
+        volume;
+
+      audioRef.current.preload =
+        "auto";
     }
 
-    const audio = audioRef.current;
+    const audio =
+      audioRef.current;
 
     const onTimeUpdate = () => {
-      setProgress(audio.currentTime || 0);
+      setProgress(
+        audio.currentTime || 0
+      );
     };
 
     const onLoadedMetadata = () => {
-      const loadedDuration = Number(audio.duration);
+      const loadedDuration =
+        Number(audio.duration);
 
       if (
-        Number.isFinite(loadedDuration) &&
+        Number.isFinite(
+          loadedDuration
+        ) &&
         loadedDuration > 0
       ) {
-        setDuration(loadedDuration);
+        setDuration(
+          loadedDuration
+        );
       }
     };
 
@@ -654,33 +1053,40 @@ export const MusicPlayerProvider = ({ children }) => {
       if (repeat === "one") {
         audio.currentTime = 0;
 
-        audio.play().catch((err) => {
-          console.error(
-            "Repeat play failed:",
-            err
-          );
-        });
+        audio
+          .play()
+          .catch((err) => {
+            console.error(
+              "Repeat play failed:",
+              err
+            );
+          });
 
         return;
       }
 
       if (repeat === "all") {
         nextTrack();
+
         return;
       }
 
-      const currentIndex = tracks.findIndex(
-        (track) =>
-          track.id === currentTrack?.id
-      );
+      const currentIndex =
+        tracks.findIndex(
+          (track) =>
+            track.id ===
+            currentTrack?.id
+        );
 
       if (
         currentIndex !== -1 &&
-        currentIndex < tracks.length - 1
+        currentIndex <
+          tracks.length - 1
       ) {
         nextTrack();
       } else {
         setPlaying(false);
+
         setProgress(0);
       }
     };
@@ -697,6 +1103,16 @@ export const MusicPlayerProvider = ({ children }) => {
       console.error(
         "❌ Audio error:",
         event
+      );
+
+      console.error(
+        "❌ Audio source:",
+        audio.src
+      );
+
+      console.error(
+        "❌ MediaError:",
+        audio.error
       );
 
       setPlaying(false);
@@ -763,8 +1179,13 @@ export const MusicPlayerProvider = ({ children }) => {
         onError
       );
     };
-  }, [currentTrack, repeat, tracks, nextTrack, volume]);
-
+  }, [
+    currentTrack,
+    repeat,
+    tracks,
+    nextTrack,
+    volume,
+  ]);
 
   // ==========================================
   // REMOVE FAVORITE
@@ -775,33 +1196,45 @@ export const MusicPlayerProvider = ({ children }) => {
       async (trackId) => {
         const backendUrl =
           getBackendUrl();
-        const token = getToken();
 
-        if (!backendUrl || !token) {
+        const token =
+          getToken();
+
+        if (
+          !backendUrl ||
+          !token
+        ) {
           console.error(
             "❌ Cannot remove favorite: not authenticated"
           );
+
           return;
         }
 
-        const url = `${backendUrl.replace(
-          /\/+$/,
-          ""
-        )}/api/music/favorites/${trackId}`;
+        const url =
+          `${backendUrl.replace(
+            /\/+$/,
+            ""
+          )}/api/music/favorites/${encodeURIComponent(
+            trackId
+          )}`;
 
         try {
           const response =
             await fetch(url, {
               method: "DELETE",
+
               headers:
                 getAuthHeaders(),
             });
 
           if (response.ok) {
-            setFavorites((prev) =>
-              prev.filter(
-                (id) => id !== trackId
-              )
+            setFavorites(
+              (prev) =>
+                prev.filter(
+                  (id) =>
+                    id !== trackId
+                )
             );
 
             console.log(
@@ -836,7 +1269,12 @@ export const MusicPlayerProvider = ({ children }) => {
     return () => {
       if (audioRef.current) {
         audioRef.current.pause();
-        audioRef.current.src = "";
+
+        audioRef.current.removeAttribute(
+          "src"
+        );
+
+        audioRef.current.load();
       }
     };
   }, []);
@@ -849,35 +1287,49 @@ export const MusicPlayerProvider = ({ children }) => {
     <MusicPlayerContext.Provider
       value={{
         tracks,
+
         currentTrack,
+
         playing,
+
         progress,
+
         duration,
 
         seek,
 
         volume,
+
         changeVolume,
 
         shuffle,
+
         setShuffle,
 
         repeat,
+
         setRepeat,
 
         handleTrackSelect,
+
         nextTrack,
+
         prevTrack,
+
         togglePlay,
 
         showFull,
+
         setShowFull,
 
         favorites,
+
         addToFavorites,
+
         removeFromFavorites,
 
         loading,
+
         error,
 
         fetchTracks,
