@@ -304,98 +304,89 @@ export const MusicPlayerProvider = ({ children }) => {
   // PLAY TRACK
   // ==========================================
 
-  const handleTrackSelect = useCallback(
-    (track) => {
-      if (!track) {
-        console.error(
-          "❌ No track supplied"
-        );
-        return;
-      }
+  const handleTrackSelect = useCallback(async (track) => {
+  const src = track.audio_url || track.file_url || track.url;
 
-      // Backend sends file_url.
-      // Normalization above also creates audio_url.
-      const src =
-        track.audio_url ||
-        track.file_url ||
-        track.url;
+  if (!src) {
+    console.error("❌ No audio URL:", track);
+    setError("This track has no audio URL");
+    return;
+  }
 
-      if (!src) {
-        console.error(
-          "❌ No playable audio URL:",
-          track
-        );
+  console.log("▶️ Playing:", track.title);
+  console.log("🎵 Audio URL:", src);
 
-        setError(
-          `No audio file found for "${track.title || "this track"}"`
-        );
+  const audio = audioRef.current;
 
-        return;
-      }
+  if (!audio) {
+    console.error("❌ Audio element does not exist");
+    return;
+  }
 
-      console.log(
-        "▶️ Playing:",
-        track.title
-      );
+  try {
+    // Stop current playback
+    audio.pause();
 
-      console.log(
-        "🎵 Audio URL:",
-        src
-      );
+    // Reset old source
+    audio.removeAttribute("src");
+    audio.load();
 
-      setCurrentTrack(track);
-      setProgress(0);
+    // Set new source
+    audio.src = src;
+    audio.volume = volume;
+    audio.preload = "auto";
 
-      // Use duration from API if available
-      if (
-        track.duration &&
-        Number(track.duration) > 0
-      ) {
-        setDuration(Number(track.duration));
-      } else {
-        setDuration(0);
-      }
+    setCurrentTrack(track);
+    setProgress(0);
+    setDuration(Number(track.duration) || 0);
+    setPlaying(false);
+    setError(null);
 
-      if (!audioRef.current) {
-        audioRef.current = new Audio();
-      }
+    // Wait until browser has loaded enough information
+    await new Promise((resolve, reject) => {
+      const onLoaded = () => {
+        cleanup();
+        resolve();
+      };
 
-      const audio = audioRef.current;
+      const onError = () => {
+        cleanup();
+        reject(new Error("Browser could not load/decode this audio file"));
+      };
 
-      // Stop previous track
-      audio.pause();
+      const cleanup = () => {
+        audio.removeEventListener("loadedmetadata", onLoaded);
+        audio.removeEventListener("error", onError);
+      };
 
-      // Set new source
-      audio.src = src;
-      audio.volume = volume;
-      audio.currentTime = 0;
+      audio.addEventListener("loadedmetadata", onLoaded, { once: true });
+      audio.addEventListener("error", onError, { once: true });
 
-      // Load the new MP3
       audio.load();
+    });
 
-      // Start playback
-      audio
-        .play()
-        .then(() => {
-          console.log(
-            "✅ Playback started:",
-            track.title
-          );
+    console.log("✅ Audio metadata loaded");
+    console.log("🎵 Duration:", audio.duration);
+    console.log("🎵 Ready state:", audio.readyState);
 
-          setPlaying(true);
-        })
-        .catch((err) => {
-          console.error(
-            "❌ Play failed:",
-            err
-          );
+    await audio.play();
 
-          setPlaying(false);
-        });
-    },
-    [volume]
-  );
+    console.log("✅ Playback started");
+    setPlaying(true);
 
+  } catch (err) {
+    console.error("❌ Play failed:", err);
+    console.error("❌ Audio URL:", src);
+    console.error("❌ Audio error:", audio.error);
+
+    setPlaying(false);
+
+    setError(
+      "Unable to play this audio file. The file may be invalid, unavailable, or encoded in an unsupported format."
+    );
+  }
+}, [volume]);
+  
   // ==========================================
   // TOGGLE PLAY / PAUSE
   // ==========================================
