@@ -8,7 +8,7 @@ export default function MessageButton({
   userId, 
   username,
   size = 'md',
-  variant = 'default' // 'default', 'compact', 'profile', 'icon'
+  variant = 'default'
 }) {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
@@ -22,32 +22,38 @@ export default function MessageButton({
     e?.stopPropagation();
     if (loading) return;
 
+    // Ensure userId is a number
+    const numericUserId = parseInt(userId);
+    if (!numericUserId || isNaN(numericUserId)) {
+      console.error('Invalid user ID for chat');
+      return;
+    }
+
     setLoading(true);
     try {
-      // Create or get existing chat
       const res = await axios.post(
         `${BACKEND}/api/chats/direct`,
-        { userId },
+        { userId: numericUserId },
         { headers: getAuthHeaders() }
       );
 
-      // Navigate to messages and open the chat
       navigate('/messages', { 
         state: { 
           openChat: {
             id: res.data.id,
-            name: res.data.name,
+            name: res.data.name || username,
             avatar: res.data.avatar,
             type: res.data.type,
-            otherUserId: userId
+            otherUserId: numericUserId
           }
         }
       });
       
     } catch (err) {
       console.error('Create chat error:', err);
-      const errorMsg = err.response?.data?.error || 'Failed to start conversation';
-      alert(errorMsg);
+      if (err.response?.data?.error) {
+        alert(err.response.data.error);
+      }
     } finally {
       setLoading(false);
     }
@@ -98,7 +104,7 @@ export default function MessageButton({
     );
   }
 
-  // Profile variant (larger)
+  // Profile variant
   if (variant === 'profile') {
     return (
       <button
