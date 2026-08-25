@@ -1,6 +1,6 @@
-// Watch.jsx - Updated with proper error handling
+// Watch.jsx - Complete Vidstack implementation
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import HlsVideo from "../components/HlsVideo";
+import VidstackPlayer from "../components/VidstackPlayer";
 import { useUnifiedVideo } from "../context/UnifiedVideoContext";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -26,6 +26,7 @@ const formatNumber = (n) => {
   if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
   return n.toString();
 };
+
 const formatTime = (s) => {
   if (isNaN(s) || s == null) return '0:00';
   if (s >= 3600) {
@@ -34,6 +35,7 @@ const formatTime = (s) => {
   }
   return `${Math.floor(s / 60)}:${Math.floor(s % 60).toString().padStart(2, '0')}`;
 };
+
 const formatTimeAgo = (d) => {
   if (!d) return '';
   const diff = (Date.now() - new Date(d)) / 1000;
@@ -42,6 +44,12 @@ const formatTimeAgo = (d) => {
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
   if (diff < 2592000) return `${Math.floor(diff / 86400)}d ago`;
   return `${Math.floor(diff / 2592000)}mo ago`;
+};
+
+const isHlsStream = (url) => {
+  if (!url) return false;
+  const lower = url.toLowerCase();
+  return lower.includes('.m3u8') || lower.includes('/hls/') || lower.includes('format=m3u8');
 };
 
 const buildUrl = (url, useProxy = false) => {
@@ -59,13 +67,15 @@ const buildUrl = (url, useProxy = false) => {
 
 const mapVideo = (v) => {
   const rawVideoUrl = v.video_url || v.src || v.file_url || v.url || v.video || '';
+  const isHls = isHlsStream(rawVideoUrl);
   return {
     ...v,
     channelName: v.username || v.channelName || 'Unknown',
     channelAvatar: buildUrl(v.avatar || v.profile_url || v.channelAvatar || ''),
     channelSubscribers: v.subscriber_count || v.channelSubscribers || 0,
-    src: buildUrl(rawVideoUrl, true),
-    rawSrc: rawVideoUrl, // Keep raw URL for debugging
+    src: buildUrl(rawVideoUrl, isHls),
+    rawSrc: rawVideoUrl,
+    isHls: isHls,
     thumbnail: buildUrl(v.thumbnail_url || v.thumbnail || v.poster || ''),
     timeAgo: formatTimeAgo(v.created_at) || v.timeAgo || '',
     createdAt: v.created_at || v.createdAt || '',
@@ -158,7 +168,7 @@ function MoreMenu({ onClose, onToast }) {
       <div className="absolute inset-0" />
       <div className="absolute right-4 top-full mt-1 w-60 bg-[#272727] rounded-xl py-2 shadow-2xl border border-[#404040]/50 animate-[fadeIn_0.15s_ease]" onClick={(e) => e.stopPropagation()}>
         {items.map((item, i) => (
-          <button key={i} onClick={() => { item.action?.(); onClose(); }}
+          <button key={i} onClick={() => { if (item.action) item.action(); onClose(); }}
             className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-[#f1f1f1] hover:bg-[#3a3a3a] transition">
             <item.icon className="w-5 h-5 text-[#aaa]" />
             {item.label}
@@ -169,7 +179,7 @@ function MoreMenu({ onClose, onToast }) {
   );
 }
 
-function SettingsMenu({ tracks, currentQuality, currentSpeed, showStats, onClose, onSelectQuality, onSelectSpeed, onToggleStats }) {
+function SettingsMenu({ tracks, currentQuality, currentSpeed, showStats, isNativeVideo, onClose, onSelectQuality, onSelectSpeed, onToggleStats }) {
   const [page, setPage] = useState('main');
   const speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
   const qualities = [...new Map(tracks.map(t => [t.height, t])).values()].sort((a, b) => b.height - a.height);
@@ -181,13 +191,15 @@ function SettingsMenu({ tracks, currentQuality, currentSpeed, showStats, onClose
       <div className="absolute right-2 bottom-16 w-60 bg-[#272727] rounded-xl py-2 shadow-2xl border border-[#404040]/50 animate-[fadeIn_0.15s_ease] overflow-hidden" onClick={(e) => e.stopPropagation()}>
         {page === 'main' && (
           <>
-            <button onClick={() => setPage('quality')} className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-[#f1f1f1] hover:bg-[#3a3a3a] transition">
-              <span>Quality</span>
-              <span className="flex items-center gap-2"><span className="text-[#aaa] text-xs">{currentQuality}</span><ChevronLeftIcon className="w-4 h-4 rotate-180 text-[#aaa]" /></span>
-            </button>
+            {!isNativeVideo && (
+              <button onClick={() => setPage('quality')} className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-[#f1f1f1] hover:bg-[#3a3a3a] transition">
+                <span>Quality</span>
+                <span className="flex items-center gap-2"><span className="text-[#aaa] text-xs">{currentQuality}</span><ChevronLeftIcon className="w-4 h-4 rotate-180 text-[#aaa]" /></span>
+              </button>
+            )}
             <button onClick={() => setPage('speed')} className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-[#f1f1f1] hover:bg-[#3a3a3a] transition">
               <span>Playback speed</span>
-              <span className="flex items-center gap-2"><span className="text-[#aaa] text-xs">{currentSpeed === 1 ? 'Normal' : `${currentSpeed}x`}</span><ChevronLeftIcon className="w-4 h-4 rotate-180 text-[#aaa]" /></span>
+              <span className="flex items-center gap-2"><span className="text-[#aaa] text-xs">{currentSpeed === 1 ? 'Normal' : currentSpeed + 'x'}</span><ChevronLeftIcon className="w-4 h-4 rotate-180 text-[#aaa]" /></span>
             </button>
             <button onClick={() => { onToggleStats(); onClose(); }} className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-[#f1f1f1] hover:bg-[#3a3a3a] transition">
               <span className="flex items-center gap-2"><ChartBarIcon className="w-4 h-4 text-[#aaa]" />Stats for nerds</span>
@@ -200,13 +212,13 @@ function SettingsMenu({ tracks, currentQuality, currentSpeed, showStats, onClose
             <button onClick={() => setPage('main')} className="w-full flex items-center gap-2 px-3 py-2 text-sm text-[#f1f1f1] hover:bg-[#3a3a3a] transition border-b border-[#404040] mb-1">
               <ChevronLeftIcon className="w-4 h-4" /><span className="font-medium">Quality</span>
             </button>
-            <button onClick={() => handleSelectQuality('auto')} className={`w-full px-4 py-2 text-sm hover:bg-[#3a3a3a] transition ${currentQuality === 'Auto' ? 'text-[#3ea6ff] font-medium' : 'text-[#f1f1f1]'}`}>
+            <button onClick={() => handleSelectQuality('auto')} className={'w-full px-4 py-2 text-sm hover:bg-[#3a3a3a] transition ' + (currentQuality === 'Auto' ? 'text-[#3ea6ff] font-medium' : 'text-[#f1f1f1]')}>
               <span className="flex items-center justify-between"><span>Auto</span>{currentQuality === 'Auto' && <CheckIcon className="w-4 h-4" />}</span>
             </button>
             {qualities.map((t) => {
-              const label = `${t.height}p${t.frameRate > 30 ? ` (${Math.round(t.frameRate)}fps)` : ''}`;
+              const label = t.height + 'p' + (t.frameRate > 30 ? ' (' + Math.round(t.frameRate) + 'fps)' : '');
               return (
-                <button key={t.height} onClick={() => handleSelectQuality(t)} className={`w-full px-4 py-2 text-sm hover:bg-[#3a3a3a] transition ${currentQuality === label ? 'text-[#3ea6ff] font-medium' : 'text-[#f1f1f1]'}`}>
+                <button key={t.height} onClick={() => handleSelectQuality(t)} className={'w-full px-4 py-2 text-sm hover:bg-[#3a3a3a] transition ' + (currentQuality === label ? 'text-[#3ea6ff] font-medium' : 'text-[#f1f1f1]')}>
                   <span className="flex items-center justify-between"><span>{label}</span>{currentQuality === label && <CheckIcon className="w-4 h-4" />}</span>
                 </button>
               );
@@ -220,8 +232,8 @@ function SettingsMenu({ tracks, currentQuality, currentSpeed, showStats, onClose
               <ChevronLeftIcon className="w-4 h-4" /><span className="font-medium">Playback speed</span>
             </button>
             {speeds.map((s) => (
-              <button key={s} onClick={() => handleSelectSpeed(s)} className={`w-full px-4 py-2 text-sm hover:bg-[#3a3a3a] transition ${currentSpeed === s ? 'text-[#3ea6ff] font-medium' : 'text-[#f1f1f1]'}`}>
-                <span className="flex items-center justify-between"><span>{s === 1 ? 'Normal' : `${s}x`}</span>{currentSpeed === s && <CheckIcon className="w-4 h-4" />}</span>
+              <button key={s} onClick={() => handleSelectSpeed(s)} className={'w-full px-4 py-2 text-sm hover:bg-[#3a3a3a] transition ' + (currentSpeed === s ? 'text-[#3ea6ff] font-medium' : 'text-[#f1f1f1]')}>
+                <span className="flex items-center justify-between"><span>{s === 1 ? 'Normal' : s + 'x'}</span>{currentSpeed === s && <CheckIcon className="w-4 h-4" />}</span>
               </button>
             ))}
           </>
@@ -231,28 +243,26 @@ function SettingsMenu({ tracks, currentQuality, currentSpeed, showStats, onClose
   );
 }
 
-function StatsPanel({ shakaPlayer, videoEl }) {
+function StatsPanel({ videoEl, isNativeVideo }) {
   const [stats, setStats] = useState(null);
   useEffect(() => {
     const interval = setInterval(() => {
-      if (!shakaPlayer || !videoEl) return;
+      if (!videoEl) return;
       try {
-        const s = shakaPlayer.getStats();
-        let activeHeight = 'N/A';
-        try { const vTracks = shakaPlayer.getVariantTracks(); const active = vTracks.find(t => t.active); if (active) activeHeight = `${active.height}p`; } catch (e) {}
+        const vq = videoEl.getVideoPlaybackQuality ? videoEl.getVideoPlaybackQuality() : {};
         setStats({
-          resolution: s.width && s.height ? `${s.width}×${s.height}` : 'N/A',
-          currentQuality: activeHeight,
-          bandwidth: s.bandwidthEstimate ? `${(s.bandwidthEstimate / 1e6).toFixed(2)} Mbps` : 'N/A',
-          bufferHealth: typeof s.bufferLength === 'number' ? `${s.bufferLength.toFixed(1)}s` : 'N/A',
-          volume: `${Math.round(videoEl.volume * 100)}%`,
-          droppedFrames: s.droppedFrames ?? 0,
+          resolution: videoEl.videoWidth && videoEl.videoHeight ? videoEl.videoWidth + '×' + videoEl.videoHeight : 'N/A',
+          currentQuality: videoEl.videoHeight ? videoEl.videoHeight + 'p' : 'N/A',
+          bandwidth: isNativeVideo ? 'Direct' : 'N/A',
+          bufferHealth: videoEl.buffered && videoEl.buffered.length > 0 ? (videoEl.buffered.end(videoEl.buffered.length - 1) - videoEl.currentTime).toFixed(1) + 's' : '0s',
+          volume: Math.round(videoEl.volume * 100) + '%',
+          droppedFrames: vq.droppedVideoFrames || 0,
           currentTime: formatTime(videoEl.currentTime),
         });
       } catch (e) {}
     }, 500);
     return () => clearInterval(interval);
-  }, [shakaPlayer, videoEl]);
+  }, [videoEl, isNativeVideo]);
   if (!stats) return null;
   const Row = ({ label, value }) => (
     <div className="flex justify-between gap-4"><span className="text-white/50">{label}</span><span className="text-white/90">{value}</span></div>
@@ -274,7 +284,7 @@ function StatsPanel({ shakaPlayer, videoEl }) {
 function SeekOverlay({ direction, visible }) {
   if (!visible) return null;
   return (
-    <div className={`absolute top-1/2 -translate-y-1/2 ${direction === 'left' ? 'left-8' : 'right-8'} z-30 flex flex-col items-center gap-1 pointer-events-none animate-[fadeIn_0.15s_ease]`}>
+    <div className={'absolute top-1/2 -translate-y-1/2 ' + (direction === 'left' ? 'left-8' : 'right-8') + ' z-30 flex flex-col items-center gap-1 pointer-events-none animate-[fadeIn_0.15s_ease]'}>
       <div className="bg-black/60 p-2.5 rounded-full">
         {direction === 'left' ? <BackwardIcon className="w-6 h-6 text-white" /> : <ForwardIcon className="w-6 h-6 text-white" />}
       </div>
@@ -303,7 +313,7 @@ function DescriptionBox({ video }) {
   const [descOpen, setDescOpen] = useState(false);
   return (
     <div onClick={() => setDescOpen(v => !v)}
-      className={`relative mt-4 bg-[#272727] hover:bg-[#303030] p-3 rounded-xl cursor-pointer transition-colors ${descOpen ? '' : 'max-h-[80px] overflow-hidden'}`}>
+      className={'relative mt-4 bg-[#272727] hover:bg-[#303030] p-3 rounded-xl cursor-pointer transition-colors ' + (descOpen ? '' : 'max-h-[80px] overflow-hidden')}>
       <div className="flex gap-2 text-sm text-[#aaa] font-medium mb-1">
         <span>{formatNumber(video.views)} views</span><span>•</span>
         <span>{video.createdAt ? new Date(video.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : ''}</span>
@@ -326,7 +336,7 @@ function CommentSection({ videoId, user }) {
     if (!videoId) return; 
     (async () => {
       try {
-        const r = await fetch(`${BACKEND}/api/videos/${videoId}/comments`, { headers: authHeaders(), credentials: 'include' });
+        const r = await fetch(BACKEND + '/api/videos/' + videoId + '/comments', { headers: authHeaders(), credentials: 'include' });
         if (r.ok) { const d = await r.json(); setComments(Array.isArray(d.data) ? d.data : Array.isArray(d.comments) ? d.comments : []); }
       } catch (_) {}
     })();
@@ -337,7 +347,7 @@ function CommentSection({ videoId, user }) {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!newComment.trim()) return;
-    setLocalComments(prev => [{ id: Date.now(), authorAvatar: user?.avatar, authorName: user?.username || 'You', timeAgo: 'Just now', text: newComment, likes: 0 }, ...prev]);
+    setLocalComments(prev => [{ id: Date.now(), authorAvatar: user && user.avatar, authorName: (user && user.username) || 'You', timeAgo: 'Just now', text: newComment, likes: 0 }, ...prev]);
     setNewComment('');
   };
   return (
@@ -349,7 +359,7 @@ function CommentSection({ videoId, user }) {
         </button>
       </div>
       <div className="flex gap-3 mb-8">
-        <img src={user?.avatar || `https://ui-avatars.com/api/?name=Me&background=717171&color=f1f1f1&size=80`} className="w-10 h-10 rounded-full flex-shrink-0 cursor-pointer" alt="" />
+        <img src={(user && user.avatar) || 'https://ui-avatars.com/api/?name=Me&background=717171&color=f1f1f1&size=80'} className="w-10 h-10 rounded-full flex-shrink-0 cursor-pointer" alt="" />
         <div className="flex-1">
           {!showInput ? (
             <input type="text" placeholder="Add a comment..." className="w-full bg-transparent border-b border-[#303030] focus:border-[#f1f1f1] pb-1.5 text-sm outline-none transition-colors placeholder:text-[#717171]" onFocus={() => setShowInput(true)} />
@@ -371,7 +381,7 @@ function CommentSection({ videoId, user }) {
         {sorted.length === 0 && (<div className="text-center py-12"><ChatBubbleLeftRightIcon className="w-12 h-12 text-[#303030] mx-auto mb-3" /><p className="text-[#717171] text-sm">No comments yet.</p></div>)}
         {sorted.map((c) => (
           <div key={c.id} className="flex gap-3">
-            <img src={c.authorAvatar || c.profile_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(c.authorName || c.username)}&background=717171&color=f1f1f1&size=80`} className="w-10 h-10 rounded-full flex-shrink-0" alt="" />
+            <img src={c.authorAvatar || c.profile_url || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(c.authorName || c.username || 'U') + '&background=717171&color=f1f1f1&size=80'} className="w-10 h-10 rounded-full flex-shrink-0" alt="" />
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 text-[13px]"><span className="font-medium text-[#f1f1f1]">@{c.authorName || c.username}</span><span className="text-[#717171]">{c.timeAgo}</span></div>
               <p className="text-sm text-[#e1e1e1] mt-0.5 whitespace-pre-wrap break-words">{c.text || c.content}</p>
@@ -396,7 +406,7 @@ function RecommendedSidebar({ videos, currentId, onLoad, onNavigate }) {
   return (
     <div className="space-y-2">
       {videos.filter(v => String(v.id) !== String(currentId)).slice(0, 15).map((video) => (
-        <div key={video.id} onClick={() => { onLoad(video.id); onNavigate(`/watch/${video.id}`); }} className="flex gap-2 cursor-pointer group rounded-xl p-1 -m-1 hover:bg-[#272727] transition-colors">
+        <div key={video.id} onClick={() => { onLoad(video.id); onNavigate('/watch/' + video.id); }} className="flex gap-2 cursor-pointer group rounded-xl p-1 -m-1 hover:bg-[#272727] transition-colors">
           <div className="relative w-[168px] h-[94px] flex-shrink-0 rounded-lg overflow-hidden bg-[#1a1a1a]">
             <img src={video.thumbnail} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" loading="lazy" alt="" />
             <span className="absolute bottom-1 right-1 bg-black/80 text-[11px] px-1.5 py-0.5 rounded font-medium">{formatTime(video.duration)}</span>
@@ -433,7 +443,8 @@ export default function Watch() {
   const navigate = useNavigate();
   const { id: routeId } = useParams();
   const { currentVideo, setCurrentVideo, isMiniPlayer, setIsMiniPlayer, loadVideoById, videoLoading } = useUnifiedVideo();
-  const { user } = useAuth() || {};
+  const auth = useAuth();
+  const user = auth && auth.user;
 
   const videoRef = useRef(null);
   const containerRef = useRef(null);
@@ -442,7 +453,7 @@ export default function Watch() {
   const scrollSentinelRef = useRef(null);
   const lastTapRef = useRef({ time: 0, x: 0, y: 0 });
   const miniDragRef = useRef({ x: 0, y: 0 });
-  const shakaPlayerRef = useRef(null);
+  const playerApiRef = useRef(null);
   const qualityBadgeTimeout = useRef(null);
   const errorShownRef = useRef(false);
 
@@ -457,6 +468,7 @@ export default function Watch() {
   const [buffered, setBuffered] = useState(0);
   const [videoError, setVideoError] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [isNativeVideo, setIsNativeVideo] = useState(true);
 
   const [tracks, setTracks] = useState([]);
   const [currentQualityLabel, setCurrentQualityLabel] = useState('Auto');
@@ -490,71 +502,24 @@ export default function Watch() {
     qualityBadgeTimeout.current = setTimeout(() => setQualityBadgeVisible(false), 2000);
   }, []);
 
-// In Watch.jsx - Update handleSelectQuality for Vidstack
-const handleSelectQuality = useCallback((trackOrAuto) => {
-  const player = shakaPlayerRef.current?.vidstackPlayer;
-  if (!player) return;
-  
-  try {
-    if (trackOrAuto === 'auto') {
-      player.qualities.autoSelect();
-      setCurrentQualityLabel('Auto');
-      flashQualityBadge('Auto');
-    } else {
-      const quality = player.qualities.getSelected();
-      if (quality) {
-        quality.select(trackOrAuto.height, true);
-        const label = `${trackOrAuto.height}p`;
+  const handleSelectQuality = useCallback((trackOrAuto) => {
+    const api = playerApiRef.current;
+    if (!api) return;
+    try {
+      if (trackOrAuto === 'auto') {
+        api.shakaPlayer.selectVariantTrack('auto', true);
+        setCurrentQualityLabel('Auto');
+        flashQualityBadge('Auto');
+      } else {
+        api.shakaPlayer.selectVariantTrack(trackOrAuto, true);
+        const label = trackOrAuto.height + 'p';
         setCurrentQualityLabel(label);
         flashQualityBadge(label);
       }
+    } catch (e) {
+      console.warn('Failed to select quality:', e);
     }
-  } catch (e) {
-    console.warn('Failed to select quality:', e);
-  }
-}, [flashQualityBadge]);
-
-// Update tracks changed listener
-onPlayerReady={(api) => {
-  videoRef.current = api.videoEl;
-  shakaPlayerRef.current = api;
-  setIsNativeVideo(api.isNative);
-  setVideoError(false);
-  setIsBuffering(false);
-
-  // Listen for quality changes
-  const player = api.vidstackPlayer;
-  if (player) {
-    const updateTracks = () => {
-      const qualities = player.qualities;
-      if (qualities) {
-        setTracks(qualities.map(q => ({
-          height: q.height,
-          width: q.width,
-          bitrate: q.bitrate,
-          frameRate: q.frameRate,
-          active: q.selected,
-        })));
-      }
-    };
-    updateTracks();
-    player.listen('quality-change', updateTracks);
-    player.listen('qualities-change', updateTracks);
-  }
-
-  // Video events
-  const video = api.videoEl;
-  if (video) {
-    video.addEventListener("timeupdate", handleTimeUpdate);
-    video.addEventListener("progress", handleProgress);
-    video.addEventListener("loadedmetadata", handleLoadedMetadata);
-    video.addEventListener("play", () => setIsPlaying(true));
-    video.addEventListener("pause", () => setIsPlaying(false));
-    video.addEventListener("waiting", () => setIsBuffering(true));
-    video.addEventListener("canplay", () => setIsBuffering(false));
-    video.addEventListener("ended", () => setIsPlaying(false));
-  }
-}}
+  }, [flashQualityBadge]);
 
   const handleSelectSpeed = useCallback((speed) => {
     if (videoRef.current) videoRef.current.playbackRate = speed;
@@ -569,13 +534,12 @@ onPlayerReady={(api) => {
   useEffect(() => {
     (async () => {
       try {
-        const r = await fetch(`${BACKEND}/api/videos`, { headers: authHeaders(), credentials: 'include' }).catch(() => null);
-        if (r?.ok) { const d = await r.json(); setVideos((Array.isArray(d.data) ? d.data : []).map(mapVideo)); }
+        const r = await fetch(BACKEND + '/api/videos', { headers: authHeaders(), credentials: 'include' }).catch(() => null);
+        if (r && r.ok) { const d = await r.json(); setVideos((Array.isArray(d.data) ? d.data : []).map(mapVideo)); }
       } catch (_) {}
     })();
   }, []);
 
-  // Reset state when video changes
   useEffect(() => {
     if (!currentVideo) return;
     const m = mapVideo(currentVideo);
@@ -586,30 +550,29 @@ onPlayerReady={(api) => {
     setCurrentSpeed(1); setIsPlaying(false); setCurrentTime(0); setDuration(0); setBuffered(0);
     setTracks([]); setCurrentQualityLabel('Auto'); setQualityBadgeVisible(false);
     setVideoError(false); setErrorMsg(''); errorShownRef.current = false;
+    setIsNativeVideo(!m.isHls);
+    playerApiRef.current = null;
     
-    // Check if video URL exists
     const rawUrl = currentVideo.video_url || currentVideo.src || currentVideo.file_url || currentVideo.url || currentVideo.video;
     if (!rawUrl) {
       setVideoError(true);
       setErrorMsg('No video URL found in database');
-      console.error('[Watch] No video_url for video:', currentVideo.id);
     } else {
-      console.log('[Watch] Video URL:', rawUrl);
+      console.log('[Watch] Video URL:', rawUrl, '| Type:', m.isHls ? 'HLS' : 'Native');
       setIsBuffering(true);
     }
-    
     window.scrollTo(0, 0);
-  }, [currentVideo?.id]);
+  }, [currentVideo && currentVideo.id]);
 
   useEffect(() => {
-    if (!currentVideo?.id) return;
+    if (!currentVideo || !currentVideo.id) return;
     (async () => {
       try {
-        const r = await fetch(`${BACKEND}/api/videos/${currentVideo.id}/reaction-status`, { headers: authHeaders(), credentials: 'include' });
+        const r = await fetch(BACKEND + '/api/videos/' + currentVideo.id + '/reaction-status', { headers: authHeaders(), credentials: 'include' });
         if (r.ok) { const d = await r.json(); setLiked(d.liked); setDisliked(d.disliked); }
       } catch (_) {}
     })();
-  }, [currentVideo?.id]);
+  }, [currentVideo && currentVideo.id]);
 
   useEffect(() => {
     const fn = () => setIsMobile(window.innerWidth < 1024);
@@ -623,7 +586,7 @@ onPlayerReady={(api) => {
     const obs = new IntersectionObserver(([e]) => setScrollMini(!e.isIntersecting), { rootMargin: '0px 0px -150px 0px' });
     obs.observe(sentinel);
     return () => obs.disconnect();
-  }, [currentVideo?.id]);
+  }, [currentVideo && currentVideo.id]);
 
   const showMiniPlayer = (isMiniPlayer || scrollMini) && currentVideo;
   const hideMini = () => { setIsMiniPlayer(false); setScrollMini(false); };
@@ -634,6 +597,7 @@ onPlayerReady={(api) => {
     if (videoRef.current.paused) videoRef.current.play().catch(() => setIsPlaying(false));
     else videoRef.current.pause();
   };
+
   const handleTimeUpdate = () => { if (videoRef.current) setCurrentTime(videoRef.current.currentTime); };
   const handleProgress = () => {
     if (!videoRef.current) return;
@@ -666,7 +630,7 @@ onPlayerReady={(api) => {
   const toggleFullscreen = () => {
     try {
       if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
-      if (videoRef.current?.webkitEnterFullscreen) { videoRef.current.webkitEnterFullscreen(); return; }
+      if (videoRef.current && videoRef.current.webkitEnterFullscreen) { videoRef.current.webkitEnterFullscreen(); return; }
       if (containerRef.current) { (containerRef.current.requestFullscreen || containerRef.current.webkitRequestFullscreen).call(containerRef.current); }
     } catch (e) { console.warn('Fullscreen blocked:', e); }
   };
@@ -675,9 +639,11 @@ onPlayerReady={(api) => {
     setShowControls(true); clearTimeout(controlsTimeout.current);
     if (isPlaying) controlsTimeout.current = setTimeout(() => setShowControls(false), 3000);
   };
+
   useEffect(() => { const fn = () => flashControls(); window.addEventListener('mousemove', fn); return () => window.removeEventListener('mousemove', fn); }, [isPlaying]);
 
   const handlePlayerTap = (e) => {
+    if (!containerRef.current) return;
     const now = Date.now(); const rect = containerRef.current.getBoundingClientRect();
     const x = e.clientX - rect.left; const y = e.clientY - rect.top; const last = lastTapRef.current;
     if (now - last.time < 300 && Math.abs(x - last.x) < 60 && Math.abs(y - last.y) < 60) {
@@ -701,7 +667,7 @@ onPlayerReady={(api) => {
     const newLiked = !liked;
     if (newLiked) { setLiked(true); setLikes(l => l + 1); if (disliked) { setDisliked(false); setDislikes(d => d - 1); } }
     else { setLiked(false); setLikes(l => l - 1); }
-    try { await fetch(`${BACKEND}/api/videos/${currentVideo.id}/react`, { method: 'POST', headers: authHeaders(), credentials: 'include', body: JSON.stringify({ reaction: newLiked ? 'like' : 'none' }) }); } catch (_) {}
+    try { await fetch(BACKEND + '/api/videos/' + currentVideo.id + '/react', { method: 'POST', headers: authHeaders(), credentials: 'include', body: JSON.stringify({ reaction: newLiked ? 'like' : 'none' }) }); } catch (_) {}
   };
   
   const handleDislike = async () => {
@@ -709,7 +675,7 @@ onPlayerReady={(api) => {
     const newDisliked = !disliked;
     if (newDisliked) { setDisliked(true); setDislikes(d => d + 1); if (liked) { setLiked(false); setLikes(l => l - 1); } }
     else { setDisliked(false); setDislikes(d => d - 1); }
-    try { await fetch(`${BACKEND}/api/videos/${currentVideo.id}/react`, { method: 'POST', headers: authHeaders(), credentials: 'include', body: JSON.stringify({ reaction: newDisliked ? 'dislike' : 'none' }) }); } catch (_) {}
+    try { await fetch(BACKEND + '/api/videos/' + currentVideo.id + '/react', { method: 'POST', headers: authHeaders(), credentials: 'include', body: JSON.stringify({ reaction: newDisliked ? 'dislike' : 'none' }) }); } catch (_) {}
   };
 
   const handleSubscribe = async () => { if (!currentVideo) return; setSubscribed(s => !s); };
@@ -752,7 +718,7 @@ onPlayerReady={(api) => {
   const hasNoVideoUrl = !activeVideo.rawSrc;
 
   return (
-    <div className={`bg-[#0f0f0f] min-h-screen text-[#f1f1f1] ${theaterMode ? '' : 'max-w-[1800px] mx-auto'} transition-all duration-300`}>
+    <div className={'bg-[#0f0f0f] min-h-screen text-[#f1f1f1] ' + (theaterMode ? '' : 'max-w-[1800px] mx-auto') + ' transition-all duration-300'}>
       <header className="flex items-center gap-3 px-4 py-3 sticky top-0 bg-[#0f0f0f] z-50 lg:static lg:bg-transparent">
         <button onClick={() => navigate(-1)} className="p-2 hover:bg-[#272727] rounded-full transition"><ArrowLeftIcon className="w-5 h-5" /></button>
         <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate('/')}>
@@ -760,45 +726,46 @@ onPlayerReady={(api) => {
         </div>
       </header>
 
-      <div className={`flex flex-col lg:flex-row gap-6 ${theaterMode ? '' : 'px-4 lg:px-6'}`}>
-        <div className={`flex-1 min-w-0 ${theaterMode ? 'w-full' : ''}`}>
+      <div className={'flex flex-col lg:flex-row gap-6 ' + (theaterMode ? '' : 'px-4 lg:px-6')}>
+        <div className={'flex-1 min-w-0 ' + (theaterMode ? 'w-full' : '')}>
           <div ref={containerRef}
-            className={`relative bg-black w-full overflow-hidden group select-none ${showMiniPlayer && isMobile ? 'h-0 opacity-0 pointer-events-none' : 'aspect-video'} transition-all duration-300`}>
+            className={'relative bg-black w-full overflow-hidden group select-none ' + (showMiniPlayer && isMobile ? 'h-0 opacity-0 pointer-events-none' : 'aspect-video') + ' transition-all duration-300'}>
 
-            {/* Don't even try to load if no URL */}
             {!hasNoVideoUrl && (
-              <HlsVideo
-                key={activeVideo.src} // Force re-mount on URL change
+              <VidstackPlayer
+                key={activeVideo.src}
                 src={activeVideo.src}
+                poster={activeVideo.thumbnail}
                 subtitles={activeVideo.subtitles || []}
                 autoplay
-                controls={false}
                 onContainerInteract={handlePlayerTap}
                 onContainerMouseMove={flashControls}
                 onError={(err) => { 
-                  // Only show error once per video
                   if (!errorShownRef.current) {
                     errorShownRef.current = true;
                     console.error('[Watch] Video failed to load:', err);
                     setIsBuffering(false);
                     setVideoError(true);
-                    setErrorMsg(err?.message || 'Failed to load video. The file may not exist.');
+                    setErrorMsg(err && err.message ? err.message : 'Failed to load video.');
                   }
                 }}
                 onPlayerReady={(api) => {
                   videoRef.current = api.videoEl;
-                  shakaPlayerRef.current = api.shakaPlayer;
+                  playerApiRef.current = api;
+                  setIsNativeVideo(api.isNative);
                   setVideoError(false);
                   setIsBuffering(false);
 
-                  const handleTracksChanged = () => {
-                    try {
-                      const variantTracks = api.shakaPlayer.getVariantTracks().filter(t => t.height);
-                      if (variantTracks.length > 0) setTracks(variantTracks);
-                    } catch (e) {}
-                  };
-                  handleTracksChanged();
-                  api.shakaPlayer.addEventListener('trackschanged', handleTracksChanged);
+                  if (!api.isNative && api.shakaPlayer) {
+                    const handleTracksChanged = () => {
+                      try {
+                        const variantTracks = api.shakaPlayer.getVariantTracks().filter(t => t.height);
+                        if (variantTracks.length > 0) setTracks(variantTracks);
+                      } catch (e) {}
+                    };
+                    handleTracksChanged();
+                    api.shakaPlayer.addEventListener('trackschanged', handleTracksChanged);
+                  }
 
                   const video = api.videoEl;
                   video.addEventListener("timeupdate", handleTimeUpdate);
@@ -808,12 +775,12 @@ onPlayerReady={(api) => {
                   video.addEventListener("pause", () => setIsPlaying(false));
                   video.addEventListener("waiting", () => setIsBuffering(true));
                   video.addEventListener("canplay", () => setIsBuffering(false));
+                  video.addEventListener("playing", () => setIsBuffering(false));
                   video.addEventListener("ended", () => setIsPlaying(false));
                 }}
               />
             )}
 
-            {/* Video Error State */}
             {videoError && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/95 z-20">
                 <ExclamationTriangleIcon className="w-16 h-16 text-yellow-500 mb-4" />
@@ -821,26 +788,18 @@ onPlayerReady={(api) => {
                 <p className="text-gray-400 text-sm mb-2 max-w-xs text-center px-4">
                   {hasNoVideoUrl ? 'This video has no source file.' : errorMsg}
                 </p>
-                {/* Debug info - remove in production */}
-                {process.env.NODE_ENV === 'development' && activeVideo.rawSrc && (
-                  <p className="text-gray-600 text-[10px] font-mono max-w-sm text-center px-4 mb-4 break-all">
-                    URL: {activeVideo.rawSrc}
-                  </p>
-                )}
                 <button onClick={() => navigate('/')} className="px-6 py-2.5 bg-white text-black rounded-full font-medium hover:bg-gray-200 transition">
                   Go Home
                 </button>
               </div>
             )}
 
-            {/* Loading spinner */}
             {isBuffering && !videoError && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
                 <div className="w-12 h-12 border-[3px] border-white/20 border-t-white rounded-full animate-spin" />
               </div>
             )}
             
-            {/* Play button overlay */}
             {!isPlaying && !isBuffering && !videoError && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
                 <div className="bg-black/50 p-4 rounded-full backdrop-blur-sm"><PlayIcon className="w-14 h-14 text-white ml-1" /></div>
@@ -850,15 +809,14 @@ onPlayerReady={(api) => {
             <SeekOverlay direction={seekOverlay} visible={!!seekOverlay} />
             <HeartBurst visible={heartBurst} />
             <QualityBadge label={qualityBadgeLabel} visible={qualityBadgeVisible} />
-            {showStats && <StatsPanel shakaPlayer={shakaPlayerRef.current} videoEl={videoRef.current} />}
+            {showStats && <StatsPanel videoEl={videoRef.current} isNativeVideo={isNativeVideo} />}
 
-            {/* Controls */}
             {!videoError && (
-              <div className={`absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent pt-20 pb-2.5 px-3 transition-opacity duration-200 z-50 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+              <div className={'absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent pt-20 pb-2.5 px-3 transition-opacity duration-200 z-50 ' + (showControls ? 'opacity-100' : 'opacity-0 pointer-events-none')}
                 onClick={(e) => e.stopPropagation()}>
                 <div ref={progressRef} className="relative w-full h-1 bg-white/20 rounded-full group/bar cursor-pointer hover:h-[6px] transition-all mb-2.5" onClick={handleProgressClick}>
-                  <div className="absolute h-full bg-white/30 rounded-full" style={{ width: `${buffered}%` }} />
-                  <div className="absolute h-full bg-red-600 rounded-full" style={{ width: `${progress}%` }}>
+                  <div className="absolute h-full bg-white/30 rounded-full" style={{ width: buffered + '%' }} />
+                  <div className="absolute h-full bg-red-600 rounded-full" style={{ width: progress + '%' }}>
                     <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-red-600 rounded-full opacity-0 group-hover/bar:opacity-100 transition-opacity shadow" />
                   </div>
                 </div>
@@ -898,57 +856,52 @@ onPlayerReady={(api) => {
             <h1 className="text-xl font-bold leading-tight">{activeVideo.title}</h1>
             <div className="flex flex-wrap items-center justify-between gap-3 mt-3">
               <div className="flex items-center gap-3">
-                <img src={activeVideo.channelAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(activeVideo.channelName)}&background=717171&color=f1f1f1&size=80`} className="w-10 h-10 rounded-full cursor-pointer" alt="" />
+                <img src={activeVideo.channelAvatar || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(activeVideo.channelName) + '&background=717171&color=f1f1f1&size=80'} className="w-10 h-10 rounded-full cursor-pointer" alt="" />
                 <div>
                   <p className="text-sm font-medium">{activeVideo.channelName}</p>
                   <p className="text-xs text-[#aaa]">{formatNumber(activeVideo.channelSubscribers)} subscribers</p>
                 </div>
-                <button onClick={handleSubscribe} className={`ml-2 px-4 py-2 rounded-full text-sm font-medium transition ${subscribed ? 'bg-[#272727] hover:bg-[#3a3a3a] text-[#f1f1f1]' : 'bg-white text-[#0f0f0f] hover:bg-gray-200'}`}>
+                <button onClick={handleSubscribe} className={'ml-2 px-4 py-2 rounded-full text-sm font-medium transition ' + (subscribed ? 'bg-[#272727] hover:bg-[#3a3a3a] text-[#f1f1f1]' : 'bg-white text-[#0f0f0f] hover:bg-gray-200')}>
                   {subscribed ? 'Subscribed' : 'Subscribe'}
                 </button>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 <div className="flex items-center bg-[#272727] rounded-full overflow-hidden">
-                  <button onClick={handleLike} className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium transition ${liked ? 'text-[#3ea6ff]' : 'hover:bg-[#3a3a3a]'}`}>
+                  <button onClick={handleLike} className={'flex items-center gap-1.5 px-4 py-2 text-sm font-medium transition ' + (liked ? 'text-[#3ea6ff]' : 'hover:bg-[#3a3a3a]')}>
                     <HeartIcon className="w-5 h-5" />{formatNumber(likes)}
                   </button>
                   <div className="w-px h-6 bg-[#404040]" />
-                  <button onClick={handleDislike} className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium transition ${disliked ? 'text-[#3ea6ff]' : 'hover:bg-[#3a3a3a]'}`}>
+                  <button onClick={handleDislike} className={'flex items-center gap-1.5 px-4 py-2 text-sm font-medium transition ' + (disliked ? 'text-[#3ea6ff]' : 'hover:bg-[#3a3a3a]')}>
                     <HandThumbDownIcon className="w-5 h-5" />{formatNumber(dislikes)}
                   </button>
                 </div>
                 <button onClick={() => setShowShare(true)} className="flex items-center gap-1.5 px-4 py-2 bg-[#272727] hover:bg-[#3a3a3a] rounded-full text-sm font-medium transition">
                   <ShareIcon className="w-5 h-5" />Share
                 </button>
-                <button onClick={handleSave} className={`flex items-center gap-1.5 p-2 rounded-full transition ${saved ? 'bg-[#3ea6ff]/20 text-[#3ea6ff]' : 'bg-[#272727] hover:bg-[#3a3a3a]'}`}>
-                  <BookmarkIcon className="w-5 h-5" />
+                <button onClick={() => setShowMore(true)} className="p-2 bg-[#272727] hover:bg-[#3a3a3a] rounded-full transition">
+                  <EllipsisHorizontalIcon className="w-5 h-5" />
                 </button>
-                <div className="relative">
-                  <button onClick={() => setShowMore(v => !v)} className="flex items-center p-2 bg-[#272727] hover:bg-[#3a3a3a] rounded-full transition">
-                    <EllipsisHorizontalIcon className="w-5 h-5" />
-                  </button>
-                  {showMore && <MoreMenu onClose={() => setShowMore(false)} onToast={setToast} />}
-                </div>
               </div>
             </div>
-
-            <DescriptionBox video={activeVideo} />
-            <CommentSection videoId={activeVideo.id} user={user} />
           </div>
+
+          <DescriptionBox video={activeVideo} />
+          <CommentSection videoId={activeVideo.id} user={user} />
         </div>
 
-        <div className={`w-full lg:w-[402px] flex-shrink-0 ${theaterMode ? 'hidden' : ''}`}>
-          <RecommendedSidebar videos={videos} currentId={activeVideo.id} onLoad={loadVideoById} onNavigate={(path) => navigate(path)} />
+        <div className={'lg:w-[402px] flex-shrink-0 ' + (theaterMode ? 'hidden' : '')}>
+          <RecommendedSidebar videos={videos} currentId={activeVideo.id} onLoad={loadVideoById} onNavigate={navigate} />
         </div>
       </div>
 
-      {showMiniPlayer && !videoError && (
+      {showMiniPlayer && (
         <MiniPlayer video={activeVideo} isMuted={isMuted} onClose={hideMini} onExpand={expandMini} onDragStart={miniDragStart} onDragMove={miniDragMove} onDragEnd={miniDragEnd} isDragging={isDraggingMini} />
       )}
 
       {showShare && <ShareModal video={activeVideo} onClose={() => setShowShare(false)} />}
+      {showMore && <MoreMenu onClose={() => setShowMore(false)} onToast={setToast} />}
       {showSettings && (
-        <SettingsMenu tracks={tracks} currentQuality={currentQualityLabel} currentSpeed={currentSpeed} showStats={showStats} onClose={() => setShowSettings(false)} onSelectQuality={handleSelectQuality} onSelectSpeed={handleSelectSpeed} onToggleStats={() => setShowStats(v => !v)} />
+        <SettingsMenu tracks={tracks} currentQuality={currentQualityLabel} currentSpeed={currentSpeed} showStats={showStats} isNativeVideo={isNativeVideo} onClose={() => setShowSettings(false)} onSelectQuality={handleSelectQuality} onSelectSpeed={handleSelectSpeed} onToggleStats={() => setShowStats(s => !s)} />
       )}
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
