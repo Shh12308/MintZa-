@@ -110,12 +110,91 @@ export const MusicPlayerProvider = ({ children }) => {
       }
 
       return `${backendUrl.replace(
-        /\/+$/,
-        ""
+        /\/+$/
       )}/api/music/audio/${encodeURIComponent(trackId)}`;
     },
     [getBackendUrl]
   );
+
+  // ==========================================
+  // AUDIO FOCUS: PAUSE ALL OTHER MEDIA
+  // ==========================================
+
+  const pauseAllOtherMedia = useCallback(() => {
+    try {
+      // Pause all audio/video elements on the page
+      const mediaElements = document.querySelectorAll("audio, video");
+
+      mediaElements.forEach((el) => {
+        if (el === audioRef.current) return;
+        if (el.closest("iframe")) return;
+
+        if (!el.paused && el.readyState >= 2) {
+          console.log("🔇 Pausing external media:", el.src || el.currentSrc);
+          el.pause();
+        }
+      });
+
+      // Try to pause YouTube iframes via postMessage
+      try {
+        const iframes = document.querySelectorAll("iframe");
+        iframes.forEach((iframe) => {
+          const src = iframe.src || "";
+
+          if (src.includes("youtube.com") || src.includes("youtu.be")) {
+            try {
+              iframe.contentWindow.postMessage(
+                '{"event":"command","func":"pauseVideo","args":""}',
+                "*"
+              );
+              console.log("🔇 Sent pause to YouTube iframe");
+            } catch (e) {
+              // Cross-origin — can't control
+            }
+          }
+
+          if (src.includes("spotify.com") || src.includes("open.spotify.com")) {
+            try {
+              iframe.contentWindow.postMessage(
+                { type: "SPOTIFY_COMMAND", payload: { command: "toggle" } },
+                "*"
+              );
+              console.log("🔇 Sent pause to Spotify iframe");
+            } catch (e) {
+              // Cross-origin — can't control
+            }
+          }
+        });
+      } catch (e) {
+        // Ignore iframe errors
+      }
+    } catch (e) {
+      console.error("Error pausing other media:", e);
+    }
+  }, []);
+
+  // ==========================================
+  // AUDIO FOCUS: CHECK IF OTHER MEDIA PLAYING
+  // ==========================================
+
+  const isOtherMediaPlaying = useCallback(() => {
+    try {
+      const mediaElements = document.querySelectorAll("audio, video");
+
+      for (const el of mediaElements) {
+        if (el === audioRef.current) continue;
+        if (el.closest("iframe")) continue;
+
+        if (!el.paused && el.currentTime > 0 && el.readyState >= 2) {
+          return true;
+        }
+      }
+    } catch (e) {
+      // Ignore
+    }
+
+    return false;
+  }, []);
 
   // ==========================================
   // FETCH TRACKS
@@ -131,8 +210,7 @@ export const MusicPlayerProvider = ({ children }) => {
     }
 
     const url = `${backendUrl.replace(
-      /\/+$/,
-      ""
+      /\/+$/
     )}/api/music`;
 
     console.log("🎵 Fetching music from:", url);
@@ -216,11 +294,6 @@ export const MusicPlayerProvider = ({ children }) => {
           return {
             ...track,
 
-            // ======================================
-            // IMPORTANT:
-            // ALWAYS PLAY THROUGH YOUR PROXY
-            // ======================================
-
             audio_url:
               proxyUrl ||
               originalAudioUrl,
@@ -229,14 +302,8 @@ export const MusicPlayerProvider = ({ children }) => {
               proxyUrl ||
               originalAudioUrl,
 
-            // Keep old URL only for debugging/reference.
-            // The player will NOT use this.
             original_audio_url:
               originalAudioUrl,
-
-            // ======================================
-            // COVER
-            // ======================================
 
             cover:
               track.cover_url ||
@@ -250,18 +317,10 @@ export const MusicPlayerProvider = ({ children }) => {
               track.cover ||
               null,
 
-            // ======================================
-            // EXPLICIT
-            // ======================================
-
             explicit:
               track.explicit ??
               track.is_explicit ??
               false,
-
-            // ======================================
-            // CREATED DATE
-            // ======================================
 
             createdat:
               track.createdat ||
@@ -272,10 +331,6 @@ export const MusicPlayerProvider = ({ children }) => {
               track.created_at ||
               track.createdat ||
               null,
-
-            // ======================================
-            // NUMBERS
-            // ======================================
 
             duration:
               Number(track.duration) || 0,
@@ -299,18 +354,6 @@ export const MusicPlayerProvider = ({ children }) => {
       console.log(
         `✅ Got ${trackList.length} music tracks`
       );
-
-      console.log(
-        "🎵 Normalized tracks:",
-        trackList
-      );
-
-      // Debug the actual URLs being used.
-      trackList.forEach((track) => {
-        console.log(
-          `🎵 Track ${track.id}: ${track.audio_url}`
-        );
-      });
 
       setTracks(trackList);
       setError(null);
@@ -351,8 +394,7 @@ export const MusicPlayerProvider = ({ children }) => {
       }
 
       const url = `${backendUrl.replace(
-        /\/+$/,
-        ""
+        /\/+$/
       )}/api/music/favorites`;
 
       try {
@@ -427,10 +469,6 @@ export const MusicPlayerProvider = ({ children }) => {
         return;
       }
 
-      // ======================================
-      // ALWAYS USE PROXY
-      // ======================================
-
       const proxyUrl =
         getMusicProxyUrl(track.id);
 
@@ -465,8 +503,6 @@ export const MusicPlayerProvider = ({ children }) => {
         src
       );
 
-      // Safety check to make sure the old domain
-      // is not accidentally being used.
       if (
         src.includes(
           "cdn.mintza.xyz"
@@ -594,18 +630,15 @@ export const MusicPlayerProvider = ({ children }) => {
           )}KB`
         );
 
-        // Validate blob
         if (blob.size === 0) {
           throw new Error(
             "Received empty audio file from server"
           );
         }
 
-        // Determine correct MIME type if not provided
         let mimeType = blob.type;
 
         if (!mimeType || mimeType === "") {
-          // Try to detect from URL or default to common audio types
           if (src.includes(".mp3"))
             mimeType = "audio/mpeg";
           else if (src.includes(".wav"))
@@ -616,7 +649,7 @@ export const MusicPlayerProvider = ({ children }) => {
             mimeType = "audio/mp4";
           else if (src.includes(".flac"))
             mimeType = "audio/flac";
-          else mimeType = "audio/mpeg"; // Default fallback
+          else mimeType = "audio/mpeg";
         }
 
         const blobUrl = URL.createObjectURL(
@@ -634,7 +667,7 @@ export const MusicPlayerProvider = ({ children }) => {
         // ====================================
 
         audio.src = blobUrl;
-        audio._blobUrl = blobUrl; // Store for cleanup
+        audio._blobUrl = blobUrl;
         audio.volume = volume;
         audio.preload = "auto";
 
@@ -744,7 +777,6 @@ export const MusicPlayerProvider = ({ children }) => {
 
             audio.load();
 
-            // Timeout fallback - if no event fires in 15 seconds
             setTimeout(() => {
               if (
                 !finished &&
@@ -782,14 +814,11 @@ export const MusicPlayerProvider = ({ children }) => {
           audio.readyState
         );
 
-        console.log(
-          "🎵 Network state:",
-          audio.networkState
-        );
+        // ====================================
+        // PAUSE OTHER MEDIA THEN PLAY
+        // ====================================
 
-        // ====================================
-        // PLAY
-        // ====================================
+        pauseAllOtherMedia();
 
         await audio.play();
 
@@ -828,7 +857,6 @@ export const MusicPlayerProvider = ({ children }) => {
 
         setPlaying(false);
 
-        // Provide user-friendly error messages
         let userMessage =
           "Unable to play this audio file.";
 
@@ -868,7 +896,7 @@ export const MusicPlayerProvider = ({ children }) => {
         setError(userMessage);
       }
     },
-    [volume, getMusicProxyUrl, getToken]
+    [volume, getMusicProxyUrl, getToken, pauseAllOtherMedia]
   );
 
   // ==========================================
@@ -892,6 +920,9 @@ export const MusicPlayerProvider = ({ children }) => {
 
         setPlaying(false);
       } else {
+        // Pause other media before resuming
+        pauseAllOtherMedia();
+
         audio
           .play()
           .then(() => {
@@ -919,6 +950,7 @@ export const MusicPlayerProvider = ({ children }) => {
     }, [
       playing,
       currentTrack,
+      pauseAllOtherMedia,
     ]);
 
   // ==========================================
@@ -1131,8 +1163,7 @@ export const MusicPlayerProvider = ({ children }) => {
 
         const url =
           `${backendUrl.replace(
-            /\/+$/,
-            ""
+            /\/+$/
           )}/api/music/favorites`;
 
         try {
@@ -1183,6 +1214,79 @@ export const MusicPlayerProvider = ({ children }) => {
         } catch (err) {
           console.error(
             "❌ Add favorite error:",
+            err
+          );
+        }
+      },
+      [
+        getBackendUrl,
+        getToken,
+        getAuthHeaders,
+      ]
+    );
+
+  // ==========================================
+  // REMOVE FAVORITE
+  // ==========================================
+
+  const removeFromFavorites =
+    useCallback(
+      async (trackId) => {
+        const backendUrl =
+          getBackendUrl();
+
+        const token =
+          getToken();
+
+        if (
+          !backendUrl ||
+          !token
+        ) {
+          console.error(
+            "❌ Cannot remove favorite: not authenticated"
+          );
+
+          return;
+        }
+
+        const url =
+          `${backendUrl.replace(
+            /\/+$/
+          )}/api/music/favorites/${encodeURIComponent(
+            trackId
+          )}`;
+
+        try {
+          const response =
+            await fetch(url, {
+              method: "DELETE",
+
+              headers:
+                getAuthHeaders(),
+            });
+
+          if (response.ok) {
+            setFavorites(
+              (prev) =>
+                prev.filter(
+                  (id) =>
+                    id !== trackId
+                )
+            );
+
+            console.log(
+              "💔 Removed favorite:",
+              trackId
+            );
+          } else {
+            console.error(
+              "❌ Remove favorite failed:",
+              response.status
+            );
+          }
+        } catch (err) {
+          console.error(
+            "❌ Remove favorite error:",
             err
           );
         }
@@ -1374,78 +1478,183 @@ export const MusicPlayerProvider = ({ children }) => {
   ]);
 
   // ==========================================
-  // REMOVE FAVORITE
+  // AUDIO FOCUS: MONITOR FOR COMPETING MEDIA
   // ==========================================
 
-  const removeFromFavorites =
-    useCallback(
-      async (trackId) => {
-        const backendUrl =
-          getBackendUrl();
+  useEffect(() => {
+    const monitorInterval = setInterval(() => {
+      if (!playing) return;
+      if (!audioRef.current) return;
 
-        const token =
-          getToken();
+      if (isOtherMediaPlaying()) {
+        console.log("🎵 Competing media detected — pausing our music");
+        audioRef.current.pause();
+        setPlaying(false);
+      }
+    }, 500);
 
-        if (
-          !backendUrl ||
-          !token
-        ) {
-          console.error(
-            "❌ Cannot remove favorite: not authenticated"
-          );
+    return () => clearInterval(monitorInterval);
+  }, [playing, isOtherMediaPlaying]);
 
-          return;
-        }
+  // ==========================================
+  // AUDIO FOCUS: PAUSE OTHERS WHEN WE PLAY
+  // ==========================================
 
-        const url =
-          `${backendUrl.replace(
-            /\/+$/,
-            ""
-          )}/api/music/favorites/${encodeURIComponent(
-            trackId
-          )}`;
+  useEffect(() => {
+    if (playing) {
+      pauseAllOtherMedia();
+    }
+  }, [playing, pauseAllOtherMedia]);
 
-        try {
-          const response =
-            await fetch(url, {
-              method: "DELETE",
+  // ==========================================
+  // AUDIO FOCUS: INTERCEPT NEW MEDIA ELEMENTS
+  // ==========================================
 
-              headers:
-                getAuthHeaders(),
-            });
+  useEffect(() => {
+    const observer = new MutationObserver((mutations) => {
+      if (!playing) return;
 
-          if (response.ok) {
-            setFavorites(
-              (prev) =>
-                prev.filter(
-                  (id) =>
-                    id !== trackId
-                )
-            );
+      for (const mutation of mutations) {
+        for (const node of mutation.addedNodes) {
+          if (node.nodeType !== Node.ELEMENT_NODE) continue;
 
-            console.log(
-              "💔 Removed favorite:",
-              trackId
-            );
-          } else {
-            console.error(
-              "❌ Remove favorite failed:",
-              response.status
-            );
+          const mediaElements =
+            node.tagName === "AUDIO" || node.tagName === "VIDEO"
+              ? [node]
+              : node.querySelectorAll
+              ? Array.from(node.querySelectorAll("audio, video"))
+              : [];
+
+          mediaElements.forEach((el) => {
+            if (el === audioRef.current) return;
+
+            setTimeout(() => {
+              if (!el.paused) {
+                console.log("🔇 Pausing newly added media:", el.src);
+                el.pause();
+              }
+            }, 100);
+          });
+
+          if (node.tagName === "IFRAME") {
+            setTimeout(() => pauseAllOtherMedia(), 500);
           }
-        } catch (err) {
-          console.error(
-            "❌ Remove favorite error:",
-            err
-          );
+
+          const childIframes = node.querySelectorAll
+            ? node.querySelectorAll("iframe")
+            : [];
+          if (childIframes.length > 0) {
+            setTimeout(() => pauseAllOtherMedia(), 500);
+          }
         }
-      },
-      [
-        getBackendUrl,
-        getToken,
-        getAuthHeaders,
-      ]
-    );
+      }
+    });
+
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+    });
+
+    return () => observer.disconnect();
+  }, [playing, pauseAllOtherMedia]);
+
+  // ==========================================
+  // AUDIO FOCUS: CAPACITOR APP STATE
+  // ==========================================
+
+  useEffect(() => {
+    let cleanup = null;
+
+    const setupCapacitor = async () => {
+      try {
+        const { App } = await import("@capacitor/app");
+
+        const listener = await App.addListener(
+          "appStateChange",
+          ({ isActive }) => {
+            if (!isActive) {
+              // App went to background — keep playing like Spotify
+              console.log("📱 App backgrounded — music continues");
+            } else {
+              // App came to foreground — check for competing media
+              if (playing && isOtherMediaPlaying()) {
+                console.log(
+                  "📱 App foregrounded — competing media found, pausing music"
+                );
+                if (audioRef.current) {
+                  audioRef.current.pause();
+                  setPlaying(false);
+                }
+              }
+            }
+          }
+        );
+
+        cleanup = () => listener.remove();
+      } catch (e) {
+        // Not in Capacitor — that's fine
+      }
+    };
+
+    setupCapacitor();
+
+    return () => {
+      if (cleanup) cleanup();
+    };
+  }, [playing, isOtherMediaPlaying]);
+
+  // ==========================================
+  // AUDIO FOCUS: VISIBILITY CHANGE (BROWSER)
+  // ==========================================
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible" && playing) {
+        if (isOtherMediaPlaying()) {
+          console.log(
+            "👁️ Tab visible — competing media found, pausing music"
+          );
+          if (audioRef.current) {
+            audioRef.current.pause();
+            setPlaying(false);
+          }
+        }
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener(
+        "visibilitychange",
+        handleVisibilityChange
+      );
+    };
+  }, [playing, isOtherMediaPlaying]);
+
+  // ==========================================
+  // AUDIO FOCUS: WINDOW FOCUS (BROWSER)
+  // ==========================================
+
+  useEffect(() => {
+    const handleFocus = () => {
+      if (playing && isOtherMediaPlaying()) {
+        console.log(
+          "🔍 Window focused — competing media found, pausing music"
+        );
+        if (audioRef.current) {
+          audioRef.current.pause();
+          setPlaying(false);
+        }
+      }
+    };
+
+    window.addEventListener("focus", handleFocus);
+
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [playing, isOtherMediaPlaying]);
 
   // ==========================================
   // CLEANUP AUDIO WHEN PROVIDER UNMOUNTS
@@ -1456,7 +1665,6 @@ export const MusicPlayerProvider = ({ children }) => {
       if (audioRef.current) {
         audioRef.current.pause();
 
-        // Revoke blob URL if exists
         if (audioRef.current._blobUrl) {
           URL.revokeObjectURL(
             audioRef.current._blobUrl
@@ -1528,6 +1736,10 @@ export const MusicPlayerProvider = ({ children }) => {
         error,
 
         fetchTracks,
+
+        pauseAllOtherMedia,
+
+        isOtherMediaPlaying,
       }}
     >
       {children}
