@@ -1,6 +1,6 @@
 // Watch.jsx - Complete Vidstack implementation
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import VidstackPlayer from "../components/VidstackPlayer";
+import VidstackPlayer from "./VidstackPlayer";
 import { useUnifiedVideo } from "../context/UnifiedVideoContext";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
