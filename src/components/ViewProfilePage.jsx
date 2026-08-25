@@ -42,7 +42,6 @@ export default function ViewProfilePage() {
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState("videos");
-  const [followLoading, setFollowLoading] = useState(false);
 
   const [videos, setVideos] = useState([]);
   const [shorts, setShorts] = useState([]);
@@ -131,93 +130,44 @@ export default function ViewProfilePage() {
     }
   };
 
-  const handleFollow = async () => {
-    const token = getToken();
-    if (!token) {
-      navigate("/login");
-      return;
+  const handleFollowChange = (isFollowing) => {
+    setProfile((prev) => ({
+      ...prev,
+      isFollowing: isFollowing,
+      followersCount: (prev.followersCount || 0) + (isFollowing ? 1 : -1),
+    }));
+
+    // If following a public account, refetch content
+    if (isFollowing && !profile.isPrivate) {
+      fetchContent();
     }
-    try {
-      setFollowLoading(true);
-      const res = await fetch(`${BACKEND}/api/users/${profile.username}/follow`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      if (res.ok) {
-        setProfile({
-          ...profile,
-          isFollowing: true,
-          followersCount: (profile.followersCount || 0) + 1,
-        });
-        if (!profile.isPrivate) {
-          const contentRes = await fetch(`${BACKEND}/api/users/${username}`, {
-            headers: { Authorization: `Bearer ${token}` },
-          });
-          if (contentRes.ok) {
-            const data = await contentRes.json();
-            const user = data.user || data.data || data;
-            setVideos(user.videos || []);
-            setShorts(user.shorts || []);
-            setMusic(user.music || []);
-            setReposts(user.reposts || []);
-            setLikes(user.likes || []);
-          }
-        }
-      } else {
-        const data = await res.json().catch(() => ({}));
-        console.error("Follow failed:", res.status, data);
-        if (res.status === 401) {
-          localStorage.removeItem("mintza_token");
-          navigate("/login");
-        }
-      }
-    } catch (err) {
-      console.error("Follow error:", err);
-    } finally {
-      setFollowLoading(false);
+
+    // If unfollowing a private account, clear content
+    if (!isFollowing && profile.isPrivate) {
+      setVideos([]);
+      setShorts([]);
+      setMusic([]);
+      setReposts([]);
+      setLikes([]);
     }
   };
 
-  const handleUnfollow = async () => {
-    const token = getToken();
-    if (!token) return;
+  const fetchContent = async () => {
     try {
-      setFollowLoading(true);
-      const res = await fetch(`${BACKEND}/api/users/${profile.username}/unfollow`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+      const res = await fetch(`${BACKEND}/api/users/${username}`, {
+        headers: getAuthHeaders(),
       });
       if (res.ok) {
-        setProfile({
-          ...profile,
-          isFollowing: false,
-          followersCount: Math.max(0, (profile.followersCount || 1) - 1),
-        });
-        if (profile.isPrivate) {
-          setVideos([]);
-          setShorts([]);
-          setMusic([]);
-          setReposts([]);
-          setLikes([]);
-        }
-      } else {
-        const data = await res.json().catch(() => ({}));
-        console.error("Unfollow failed:", res.status, data);
-        if (res.status === 401) {
-          localStorage.removeItem("mintza_token");
-          navigate("/login");
-        }
+        const data = await res.json();
+        const user = data.user || data.data || data;
+        setVideos(user.videos || []);
+        setShorts(user.shorts || []);
+        setMusic(user.music || []);
+        setReposts(user.reposts || []);
+        setLikes(user.likes || []);
       }
     } catch (err) {
-      console.error("Unfollow error:", err);
-    } finally {
-      setFollowLoading(false);
+      console.error("Fetch content error:", err);
     }
   };
 
@@ -271,6 +221,47 @@ export default function ViewProfilePage() {
     navigator.clipboard.writeText(`${window.location.origin}/${username}`);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleSendMessage = async () => {
+    if (!profile?.id) return;
+    
+    const token = getToken();
+    if (!token) {
+      navigate("/login");
+      return;
+    }
+
+    try {
+      const res = await fetch(`${BACKEND}/api/chats/direct`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({ userId: profile.id }),
+      });
+
+      const data = await res.json();
+      
+      if (res.ok) {
+        navigate('/messages', {
+          state: {
+            openChat: {
+              id: data.id,
+              name: profile.username,
+              avatar: profile.profile_url || profile.profilePicture || profile.avatar,
+              type: data.type,
+              otherUserId: profile.id,
+            },
+          },
+        });
+      } else {
+        console.error("Failed to create chat:", data);
+      }
+    } catch (err) {
+      console.error("Send message error:", err);
+    }
   };
 
   if (error) {
@@ -458,13 +449,13 @@ export default function ViewProfilePage() {
 
   return (
     <div className="min-h-screen bg-black text-white pb-20">
-      {/* Sticky Header */}
+      {/* ═══════ STICKY HEADER ═══════ */}
       <header className="sticky top-0 z-20 bg-black/80 backdrop-blur-md border-b border-gray-800">
-        <div className="container mx-auto px-4 py-3 flex justify-between items-center">
-          <div className="flex items-center gap-4">
+        <div className="max-w-5xl mx-auto px-4 py-3 flex justify-between items-center">
+          <div className="flex items-center gap-3">
             <button
               onClick={() => navigate(-1)}
-              className="p-2 hover:bg-gray-800 rounded-full md:hidden"
+              className="p-2 hover:bg-gray-800 rounded-full transition-colors"
             >
               <ChevronLeft className="w-6 h-6" />
             </button>
@@ -476,53 +467,23 @@ export default function ViewProfilePage() {
                 <Verified className="w-5 h-5 text-blue-400" />
               )}
             </div>
-            {profile.followersCount != null && (
-              <span className="text-sm text-gray-400 hidden sm:block">
-                {formatCount(profile.followersCount)} followers
-              </span>
-            )}
           </div>
 
-          {/* Action Buttons - Add this after the user info section */}
-<div className="flex items-center gap-3 px-4 py-4">
-  {profileUser.id !== currentUser.id && (
-    <>
-      <FollowButton
-        userId={profileUser.id}
-        variant="profile"
-        onFollowChange={(isFollowing) => {
-          // Update follower count locally
-          setProfileUser(prev => ({
-            ...prev,
-            followers_count: prev.followers_count + (isFollowing ? 1 : -1)
-          }));
-        }}
-      />
-      <MessageButton
-        userId={profileUser.id}
-        username={profileUser.username}
-        variant="profile"
-      />
-    </>
-  )}
-</div>
-
-
-          <div className="flex items-center gap-2">
-            <button className="p-2 hover:bg-gray-800 rounded-full">
-              <Search className="w-5 h-5" />
+          <div className="flex items-center gap-1">
+            <button className="p-2 hover:bg-gray-800 rounded-full transition-colors">
+              <Search className="w-5 h-5 text-gray-400" />
             </button>
-            <button className="p-2 hover:bg-gray-800 rounded-full">
-              <Bell className="w-5 h-5" />
+            <button className="p-2 hover:bg-gray-800 rounded-full transition-colors">
+              <Bell className="w-5 h-5 text-gray-400" />
             </button>
-            <button className="p-2 hover:bg-gray-800 rounded-full">
-              <MoreVertical className="w-5 h-5" />
+            <button className="p-2 hover:bg-gray-800 rounded-full transition-colors">
+              <MoreVertical className="w-5 h-5 text-gray-400" />
             </button>
           </div>
         </div>
       </header>
 
-      {/* Cover Photo */}
+      {/* ═══════ COVER PHOTO ═══════ */}
       <div className="h-48 md:h-64 bg-gray-800 w-full">
         {profile.coverPhoto || profile.cover_url ? (
           <img
@@ -538,11 +499,12 @@ export default function ViewProfilePage() {
         )}
       </div>
 
-      {/* Profile Info Container */}
-      <div className="container mx-auto px-4 py-6">
+      {/* ═══════ PROFILE INFO ═══════ */}
+      <div className="max-w-5xl mx-auto px-4">
         <div className="flex flex-col md:flex-row gap-6">
-          {/* Profile Picture and Basic Info */}
-          <div className="flex flex-col items-center md:items-start flex-shrink-0">
+          {/* Left Column - Avatar & Info */}
+          <div className="flex flex-col items-center md:items-start flex-shrink-0 w-full md:w-auto">
+            {/* Avatar */}
             <div className="relative -mt-16 mb-4">
               <div
                 onClick={() => stories.length > 0 && openStories()}
@@ -570,6 +532,7 @@ export default function ViewProfilePage() {
               </div>
             </div>
 
+            {/* Name & Badges */}
             <div className="text-center md:text-left w-full">
               <h1 className="text-2xl font-bold flex flex-col sm:flex-row items-center gap-2 justify-center md:justify-start">
                 {profile.display_name || profile.displayName || profile.username}
@@ -594,12 +557,14 @@ export default function ViewProfilePage() {
                 @{profile.username}
               </p>
 
+              {/* Bio */}
               {profile.bio && (
                 <p className="text-sm text-gray-200 max-w-lg whitespace-pre-wrap mb-3">
                   {profile.bio}
                 </p>
               )}
 
+              {/* Location & Website */}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-400 justify-center md:justify-start mb-4">
                 {profile.location && (
                   <span className="flex items-center gap-1 hover:text-white transition">
@@ -624,77 +589,55 @@ export default function ViewProfilePage() {
                 )}
               </div>
 
-              {/* Follower Counts */}
-              <div className="flex gap-6 mb-6 justify-center md:justify-start">
-                <div className="flex items-center gap-1 text-gray-400 text-sm">
-                  <span className="text-white font-bold text-lg">
-                    {profile.followingCount || 0}
-                  </span>
-                  <span>Following</span>
-                </div>
+              {/* ═══════ FOLLOWERS / FOLLOWING COUNTS ═══════ */}
+              <div className="flex items-center justify-center md:justify-start gap-6 mb-5">
                 <button
-                  onClick={() => navigate(`/${profile.username}/followers`)}
-                  className="flex items-center gap-1 hover:text-white text-gray-400 transition text-sm"
+                  onClick={() => navigate(`/following/${profile.id || profile.user_id}`)}
+                  className="text-center hover:opacity-80 transition-opacity group"
                 >
-                  <span className="text-white font-bold text-lg">
-                    {profile.followersCount || 0}
-                  </span>
-                  <span>Followers</span>
+                  <p className="text-lg font-bold text-white group-hover:text-blue-400 transition-colors">
+                    {profile.followingCount || profile.following_count || 0}
+                  </p>
+                  <p className="text-xs text-gray-500">Following</p>
+                </button>
+
+                <div className="w-px h-8 bg-gray-800" />
+
+                <button
+                  onClick={() => navigate(`/followers/${profile.id || profile.user_id}`)}
+                  className="text-center hover:opacity-80 transition-opacity group"
+                >
+                  <p className="text-lg font-bold text-white group-hover:text-blue-400 transition-colors">
+                    {profile.followersCount || profile.followers_count || 0}
+                  </p>
+                  <p className="text-xs text-gray-500">Followers</p>
                 </button>
               </div>
 
-              {/* Action Buttons */}
+              {/* ═══════ ACTION BUTTONS ═══════ */}
               <div className="flex gap-2 justify-center md:justify-start w-full max-w-md">
                 {isOwner ? (
                   <button
                     onClick={() => navigate("/settings/edit-profile")}
-                    className="flex-1 bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded-lg font-semibold transition text-sm border border-gray-700"
+                    className="flex-1 bg-gray-800 hover:bg-gray-700 px-4 py-2.5 rounded-xl font-semibold transition text-sm border border-gray-700"
                   >
                     Edit Profile
                   </button>
                 ) : (
                   <>
-                    {profile.isFollowing ? (
-                      <button
-                        onClick={handleUnfollow}
-                        disabled={followLoading}
-                        className="flex-1 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2 rounded-lg font-semibold transition text-sm border border-gray-700"
-                      >
-                        {followLoading ? (
-                          <span className="flex items-center justify-center gap-2">
-                            <span className="animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-gray-400"></span>
-                            Unfollowing...
-                          </span>
-                        ) : (
-                          "Following"
-                        )}
-                      </button>
-                    ) : (
-                      <button
-                        onClick={handleFollow}
-                        disabled={followLoading}
-                        className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2 rounded-lg font-semibold transition text-sm"
-                      >
-                        {followLoading ? (
-                          <span className="flex items-center justify-center gap-2">
-                            <span className="animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-white"></span>
-                            Following...
-                          </span>
-                        ) : (
-                          "Follow"
-                        )}
-                      </button>
-                    )}
-                    <Link
-                      to={`/chat?to=${profile.username}`}
-                      className="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded-lg transition text-sm border border-gray-700 inline-flex items-center justify-center"
-                      title="Message"
-                    >
-                      <MessageSquare className="w-5 h-5" />
-                    </Link>
+                    <FollowButton
+                      userId={profile.id || profile.user_id}
+                      variant="profile"
+                      onFollowChange={handleFollowChange}
+                    />
+                    <MessageButton
+                      userId={profile.id || profile.user_id}
+                      username={profile.username}
+                      variant="profile"
+                    />
                     <button
                       onClick={copyProfileLink}
-                      className="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded-lg transition text-sm border border-gray-700 inline-flex items-center justify-center"
+                      className="px-4 py-3 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 transition-colors"
                       title="Share Profile"
                     >
                       <Share className="w-5 h-5" />
@@ -705,51 +648,30 @@ export default function ViewProfilePage() {
             </div>
           </div>
 
-          {/* Stats Grid */}
-          <div className="flex-1 w-full">
-            <div className="grid grid-cols-3 gap-3 mb-6">
-              <div className="bg-gray-900 border border-gray-800 rounded-xl p-3 text-center hover:border-gray-700 transition">
-                <div className="text-xl font-bold text-white">
+          {/* Right Column - Stats Grid */}
+          <div className="flex-1 w-full mt-6 md:mt-0">
+            <div className="grid grid-cols-3 gap-3">
+              <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 text-center hover:border-gray-700 transition">
+                <div className="text-2xl font-bold text-white">
                   {videos.length}
                 </div>
-                <div className="text-gray-400 text-xs uppercase tracking-wider font-bold">
+                <div className="text-gray-400 text-xs uppercase tracking-wider font-bold mt-1">
                   Videos
                 </div>
               </div>
-              <div className="bg-gray-900 border border-gray-800 rounded-xl p-3 text-center hover:border-gray-700 transition">
-                <div className="text-xl font-bold text-white">
+              <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 text-center hover:border-gray-700 transition">
+                <div className="text-2xl font-bold text-white">
                   {shorts.length}
                 </div>
-
-              {/* Followers/Following Counts - Add this in the stats section */}
-<div className="flex items-center justify-center gap-8 px-4 py-3">
-  <button 
-    onClick={() => navigate(`/followers/${profileUser.id}`)}
-    className="text-center hover:opacity-80 transition-opacity"
-  >
-    <p className="text-xl font-bold text-white">{profileUser.followers_count || 0}</p>
-    <p className="text-xs text-gray-500">Followers</p>
-  </button>
-  
-  <div className="w-px h-10 bg-white/10" />
-  
-  <button 
-    onClick={() => navigate(`/following/${profileUser.id}`)}
-    className="text-center hover:opacity-80 transition-opacity"
-  >
-    <p className="text-xl font-bold text-white">{profileUser.following_count || 0}</p>
-    <p className="text-xs text-gray-500">Following</p>
-  </button>
-</div>
-                <div className="text-gray-400 text-xs uppercase tracking-wider font-bold">
+                <div className="text-gray-400 text-xs uppercase tracking-wider font-bold mt-1">
                   Shorts
                 </div>
               </div>
-              <div className="bg-gray-900 border border-gray-800 rounded-xl p-3 text-center hover:border-gray-700 transition">
-                <div className="text-xl font-bold text-white">
+              <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 text-center hover:border-gray-700 transition">
+                <div className="text-2xl font-bold text-white">
                   {music.length}
                 </div>
-                <div className="text-gray-400 text-xs uppercase tracking-wider font-bold">
+                <div className="text-gray-400 text-xs uppercase tracking-wider font-bold mt-1">
                   Music
                 </div>
               </div>
@@ -757,7 +679,7 @@ export default function ViewProfilePage() {
           </div>
         </div>
 
-        {/* Stories Tray */}
+        {/* ═══════ STORIES TRAY ═══════ */}
         {stories.length > 0 && (
           <div className="mt-8 border-t border-gray-800 pt-6">
             <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
@@ -801,7 +723,7 @@ export default function ViewProfilePage() {
           </div>
         )}
 
-        {/* Highlights */}
+        {/* ═══════ HIGHLIGHTS ═══════ */}
         {highlights.length > 0 && (
           <div className="mt-8 border-t border-gray-800 pt-6">
             <h2 className="text-lg font-bold mb-4">Highlights</h2>
@@ -830,9 +752,9 @@ export default function ViewProfilePage() {
           </div>
         )}
 
-        {/* Tabs */}
-        <div className="mt-8 border-b border-gray-800 sticky top-16 bg-black z-10">
-          <div className="flex gap-8 overflow-x-auto no-scrollbar">
+        {/* ═══════ CONTENT TABS ═══════ */}
+        <div className="mt-8 border-b border-gray-800 sticky top-[57px] bg-black z-10">
+          <div className="flex gap-6 md:gap-8 overflow-x-auto no-scrollbar">
             {[
               { id: "videos", label: "Videos", icon: Grid },
               { id: "shorts", label: "Shorts", icon: Play },
@@ -850,14 +772,14 @@ export default function ViewProfilePage() {
                 }`}
               >
                 <tab.icon className="w-5 h-5" />
-                <span className="font-semibold">{tab.label}</span>
+                <span className="font-semibold text-sm">{tab.label}</span>
               </button>
             ))}
           </div>
         </div>
 
-        {/* Content Grid */}
-        <div className="mt-6">
+        {/* ═══════ CONTENT GRID ═══════ */}
+        <div className="mt-6 pb-8">
           {canViewPrivate ? (
             getContentForTab().length > 0 ? (
               <div className="columns-2 sm:columns-3 lg:columns-4 xl:columns-5 gap-4 space-y-4">
@@ -914,28 +836,24 @@ export default function ViewProfilePage() {
         </div>
       </div>
 
-      {/* Story Viewer Modal */}
+      {/* ═══════ STORY VIEWER MODAL ═══════ */}
       {showStoryViewer && stories[activeStoryIndex] && (
         <div className="fixed inset-0 bg-black z-50 flex flex-col">
-          {/* Progress Bar */}
+          {/* Progress Bars */}
           <div className="flex gap-1 p-4 absolute top-0 left-0 right-0 z-20">
             {stories.map((_, index) => (
               <div
                 key={index}
-                className={`h-1 flex-1 rounded-full overflow-hidden bg-gray-700 ${
-                  index < activeStoryIndex
-                    ? "bg-white"
-                    : index === activeStoryIndex
-                    ? ""
-                    : ""
-                }`}
+                className={`h-1 flex-1 rounded-full overflow-hidden bg-gray-700`}
               >
-                {index === activeStoryIndex && (
+                {index < activeStoryIndex ? (
+                  <div className="h-full bg-white w-full" />
+                ) : index === activeStoryIndex ? (
                   <div
                     className="h-full bg-white animate-[width_5s_linear_forwards]"
                     style={{ width: "100%" }}
-                  ></div>
-                )}
+                  />
+                ) : null}
               </div>
             ))}
           </div>
@@ -951,6 +869,7 @@ export default function ViewProfilePage() {
               className="max-h-full max-w-full object-contain"
             />
 
+            {/* Story Header */}
             <div className="absolute top-12 left-4 flex items-center gap-3 z-20">
               <img
                 src={
@@ -983,6 +902,7 @@ export default function ViewProfilePage() {
               </div>
             </div>
 
+            {/* Navigation Areas */}
             <button
               onClick={prevStory}
               className="absolute left-0 top-0 bottom-0 w-1/3 z-10"
@@ -994,6 +914,7 @@ export default function ViewProfilePage() {
               disabled={activeStoryIndex === stories.length - 1}
             />
 
+            {/* Close Button */}
             <button
               onClick={() => {
                 setShowStoryViewer(false);
@@ -1020,7 +941,7 @@ export default function ViewProfilePage() {
         </div>
       )}
 
-      {/* Toast Notification */}
+      {/* ═══════ TOAST NOTIFICATION ═══════ */}
       {copied && (
         <div className="fixed bottom-8 left-1/2 -translate-x-1/2 bg-white text-black px-6 py-3 rounded-full shadow-2xl flex items-center gap-2 z-50 animate-bounce">
           <Copy className="w-4 h-4" />
