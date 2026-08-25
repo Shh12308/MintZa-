@@ -8,9 +8,10 @@ export default function FollowButton({
   size = 'md', 
   showText = true,
   onFollowChange,
-  variant = 'default' // 'default', 'compact', 'profile'
+  variant = 'default'
 }) {
   const [following, setFollowing] = useState(false);
+  const [requested, setRequested] = useState(false);
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
 
@@ -19,15 +20,24 @@ export default function FollowButton({
     return token ? { Authorization: `Bearer ${token}` } : {};
   };
 
+  // Ensure userId is a number
+  const numericUserId = parseInt(userId);
+
   // Fetch initial follow status
   useEffect(() => {
     const fetchFollowStatus = async () => {
+      if (!numericUserId || isNaN(numericUserId)) {
+        setInitialLoading(false);
+        return;
+      }
+
       try {
         const res = await axios.get(
-          `${BACKEND}/api/users/${userId}/follow-status`,
+          `${BACKEND}/api/users/${numericUserId}/follow-status`,
           { headers: getAuthHeaders() }
         );
-        setFollowing(res.data.following);
+        setFollowing(res.data.following || false);
+        setRequested(res.data.requested || false);
       } catch (err) {
         console.error('Failed to fetch follow status:', err);
       } finally {
@@ -35,43 +45,51 @@ export default function FollowButton({
       }
     };
 
-    if (userId) {
-      fetchFollowStatus();
-    }
-  }, [userId]);
+    fetchFollowStatus();
+  }, [numericUserId]);
 
   const handleFollowToggle = async (e) => {
     e?.stopPropagation();
-    if (loading || initialLoading) return;
+    if (loading || initialLoading || !numericUserId) return;
 
     setLoading(true);
     try {
       if (following) {
         await axios.delete(
-          `${BACKEND}/api/users/${userId}/follow`,
+          `${BACKEND}/api/users/${numericUserId}/follow`,
           { headers: getAuthHeaders() }
         );
         setFollowing(false);
+        setRequested(false);
         onFollowChange?.(false);
       } else {
-        await axios.post(
-          `${BACKEND}/api/users/${userId}/follow`,
+        const res = await axios.post(
+          `${BACKEND}/api/users/${numericUserId}/follow`,
           {},
           { headers: getAuthHeaders() }
         );
-        setFollowing(true);
-        onFollowChange?.(true);
+        // For private accounts, res.data.requested will be true
+        if (res.data.requested) {
+          setRequested(true);
+          setFollowing(false);
+          onFollowChange?.(false, true); // (following, requested)
+        } else {
+          setFollowing(true);
+          setRequested(false);
+          onFollowChange?.(true, false);
+        }
       }
     } catch (err) {
       console.error('Follow toggle error:', err);
-      const errorMsg = err.response?.data?.error || 'Failed to update follow status';
-      alert(errorMsg);
+      if (err.response?.data?.error) {
+        alert(err.response.data.error);
+      }
     } finally {
       setLoading(false);
     }
   };
 
-  if (initialLoading) {
+  if (initialLoading || !numericUserId) {
     return (
       <div className={`${getSizeClasses(size)} flex items-center justify-center`}>
         <Loader2 size={getIconSize(size)} className="animate-spin text-gray-500" />
@@ -79,7 +97,18 @@ export default function FollowButton({
     );
   }
 
-  // Compact variant for lists
+  // Determine button state
+  const isFollowing = following;
+  const isRequested = requested && !following;
+
+  // Get button text
+  const getButtonText = () => {
+    if (isRequested) return 'Requested';
+    if (isFollowing) return 'Following';
+    return 'Follow';
+  };
+
+  // Compact variant
   if (variant === 'compact') {
     return (
       <button
@@ -87,43 +116,54 @@ export default function FollowButton({
         disabled={loading}
         className={`
           flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 active:scale-95
-          ${following 
-            ? 'bg-white/5 border border-white/10 text-gray-400 hover:bg-white/10 hover:text-gray-300' 
-            : 'bg-blue-500 text-white hover:bg-blue-600'
+          ${isRequested 
+            ? 'bg-gray-500/20 border border-gray-500/30 text-gray-400 cursor-default' 
+            : isFollowing 
+              ? 'bg-white/5 border border-white/10 text-gray-400 hover:bg-white/10 hover:text-gray-300' 
+              : 'bg-blue-500 text-white hover:bg-blue-600'
           }
           ${loading ? 'opacity-50 cursor-not-allowed' : ''}
         `}
       >
         {loading ? (
           <Loader2 size={12} className="animate-spin" />
-        ) : following ? (
+        ) : isRequested ? (
+          <Loader2 size={12} className="text-gray-500" />
+        ) : isFollowing ? (
           <UserCheck size={12} />
         ) : (
           <UserPlus size={12} />
         )}
-        {showText && (following ? 'Following' : 'Follow')}
+        {showText && getButtonText()}
       </button>
     );
   }
 
-  // Profile variant (larger)
+  // Profile variant
   if (variant === 'profile') {
     return (
       <button
         onClick={handleFollowToggle}
-        disabled={loading}
+        disabled={loading || isRequested}
         className={`
           flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-bold transition-all duration-200 active:scale-[0.98]
-          ${following 
-            ? 'bg-white/5 border border-white/10 text-white hover:bg-white/10' 
-            : 'bg-blue-500 text-white hover:bg-blue-600 shadow-lg shadow-blue-500/20'
+          ${isRequested 
+            ? 'bg-gray-500/20 border border-gray-500/30 text-gray-400 cursor-default' 
+            : isFollowing 
+              ? 'bg-white/5 border border-white/10 text-white hover:bg-white/10' 
+              : 'bg-blue-500 text-white hover:bg-blue-600 shadow-lg shadow-blue-500/20'
           }
           ${loading ? 'opacity-50 cursor-not-allowed' : ''}
         `}
       >
         {loading ? (
           <Loader2 size={18} className="animate-spin" />
-        ) : following ? (
+        ) : isRequested ? (
+          <>
+            <Loader2 size={18} className="text-gray-500" />
+            Requested
+          </>
+        ) : isFollowing ? (
           <>
             <UserCheck size={18} />
             Following
@@ -142,24 +182,28 @@ export default function FollowButton({
   return (
     <button
       onClick={handleFollowToggle}
-      disabled={loading}
+      disabled={loading || isRequested}
       className={`
         flex items-center justify-center gap-2 ${getSizeClasses(size)} rounded-full font-semibold transition-all duration-200 active:scale-95
-        ${following 
-          ? 'bg-white/5 border border-white/10 text-gray-300 hover:bg-white/10 hover:text-white' 
-          : 'bg-blue-500 text-white hover:bg-blue-600 shadow-lg shadow-blue-500/20'
+        ${isRequested 
+          ? 'bg-gray-500/20 border border-gray-500/30 text-gray-400 cursor-default' 
+          : isFollowing 
+            ? 'bg-white/5 border border-white/10 text-gray-300 hover:bg-white/10 hover:text-white' 
+            : 'bg-blue-500 text-white hover:bg-blue-600 shadow-lg shadow-blue-500/20'
         }
         ${loading ? 'opacity-50 cursor-not-allowed' : ''}
       `}
     >
       {loading ? (
         <Loader2 size={getIconSize(size)} className="animate-spin" />
-      ) : following ? (
+      ) : isRequested ? (
+        <Loader2 size={getIconSize(size)} className="text-gray-500" />
+      ) : isFollowing ? (
         <UserCheck size={getIconSize(size)} />
       ) : (
         <UserPlus size={getIconSize(size)} />
       )}
-      {showText && <span className={size === 'sm' ? 'text-xs' : 'text-sm'}>{following ? 'Following' : 'Follow'}</span>}
+      {showText && <span className={size === 'sm' ? 'text-xs' : 'text-sm'}>{getButtonText()}</span>}
     </button>
   );
 }
