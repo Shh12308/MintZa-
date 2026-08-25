@@ -1,5 +1,8 @@
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useEffect, useState, useRef } from "react";
+import FollowButton from '../components/FollowButton';
+import MessageButton from '../components/MessageButton';
+
 import { BACKEND } from "../utils/api";
 import {
   Play,
@@ -480,6 +483,31 @@ export default function ViewProfilePage() {
             )}
           </div>
 
+          {/* Action Buttons - Add this after the user info section */}
+<div className="flex items-center gap-3 px-4 py-4">
+  {profileUser.id !== currentUser.id && (
+    <>
+      <FollowButton
+        userId={profileUser.id}
+        variant="profile"
+        onFollowChange={(isFollowing) => {
+          // Update follower count locally
+          setProfileUser(prev => ({
+            ...prev,
+            followers_count: prev.followers_count + (isFollowing ? 1 : -1)
+          }));
+        }}
+      />
+      <MessageButton
+        userId={profileUser.id}
+        username={profileUser.username}
+        variant="profile"
+      />
+    </>
+  )}
+</div>
+
+
           <div className="flex items-center gap-2">
             <button className="p-2 hover:bg-gray-800 rounded-full">
               <Search className="w-5 h-5" />
@@ -692,6 +720,27 @@ export default function ViewProfilePage() {
                 <div className="text-xl font-bold text-white">
                   {shorts.length}
                 </div>
+
+              {/* Followers/Following Counts - Add this in the stats section */}
+<div className="flex items-center justify-center gap-8 px-4 py-3">
+  <button 
+    onClick={() => navigate(`/followers/${profileUser.id}`)}
+    className="text-center hover:opacity-80 transition-opacity"
+  >
+    <p className="text-xl font-bold text-white">{profileUser.followers_count || 0}</p>
+    <p className="text-xs text-gray-500">Followers</p>
+  </button>
+  
+  <div className="w-px h-10 bg-white/10" />
+  
+  <button 
+    onClick={() => navigate(`/following/${profileUser.id}`)}
+    className="text-center hover:opacity-80 transition-opacity"
+  >
+    <p className="text-xl font-bold text-white">{profileUser.following_count || 0}</p>
+    <p className="text-xs text-gray-500">Following</p>
+  </button>
+</div>
                 <div className="text-gray-400 text-xs uppercase tracking-wider font-bold">
                   Shorts
                 </div>
