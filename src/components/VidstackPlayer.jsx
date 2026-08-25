@@ -1,9 +1,6 @@
 // components/VidstackPlayer.jsx
-import React, { useRef, useEffect, useCallback, useState } from 'react';
+import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { MediaPlayer, MediaProvider, Poster, Track } from '@vidstack/react';
-
-// REMOVED: import 'vidstack/styles/base.css';
-// Not needed since we use custom controls
 
 export default function VidstackPlayer({ 
   src, 
@@ -18,8 +15,103 @@ export default function VidstackPlayer({
   ...props 
 }) {
   const playerRef = useRef(null);
+  const nativeVideoRef = useRef(null);
   const [hasError, setHasError] = useState(false);
+  const [useNative, setUseNative] = useState(false);
 
+  // Determine if we should use native video (MP4, WebM, etc.)
+  useEffect(() => {
+    if (!src) {
+      setUseNative(false);
+      return;
+    }
+    const lower = src.toLowerCase();
+    const isDirectVideo = /\.(mp4|webm|ogg|mov)(\?|$)/i.test(lower) || 
+                          (!lower.includes('.m3u8') && !lower.includes('/hls/'));
+    setUseNative(isDirectVideo);
+  }, [src]);
+
+  // Reset error state when src changes
+  useEffect(() => {
+    setHasError(false);
+  }, [src]);
+
+  // ==================== NATIVE VIDEO HANDLER ====================
+  const setupNativeVideo = useCallback(() => {
+    const video = nativeVideoRef.current;
+    if (!video || !src) return;
+
+    // Remove old listeners
+    video.removeEventListener('loadedmetadata', handleNativeReady);
+    video.removeEventListener('error', handleNativeError);
+
+    video.src = src;
+    video.load();
+
+    function handleNativeReady() {
+      video.removeEventListener('loadedmetadata', handleNativeReady);
+      video.removeEventListener('error', handleNativeError);
+
+      const api = {
+        videoEl: video,
+        vidstackPlayer: null,
+        isNative: true,
+        shakaPlayer: {
+          getVariantTracks: () => [],
+          selectVariantTrack: () => {},
+          getStats: () => {
+            const vq = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : {};
+            return {
+              width: video.videoWidth || 0,
+              height: video.videoHeight || 0,
+              bandwidthEstimate: 0,
+              bufferLength: 0,
+              droppedFrames: vq.droppedVideoFrames || 0,
+            };
+          },
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          configure: () => {},
+          destroy: () => {},
+        },
+      };
+
+      if (onPlayerReady) onPlayerReady(api);
+    }
+
+    function handleNativeError() {
+      video.removeEventListener('loadedmetadata', handleNativeReady);
+      video.removeEventListener('error', handleNativeError);
+
+      if (!hasError) {
+        setHasError(true);
+        const err = video.error;
+        if (onError) {
+          onError({
+            code: err ? err.code : 4,
+            message: err ? err.message : 'Failed to load video',
+            native: true,
+            mediaError: err,
+          });
+        }
+      }
+    }
+
+    video.addEventListener('loadedmetadata', handleNativeReady);
+    video.addEventListener('error', handleNativeError);
+
+    if (autoplay) {
+      video.play().catch(function() {});
+    }
+  }, [src, autoplay, onPlayerReady, onError, hasError]);
+
+  useEffect(() => {
+    if (useNative) {
+      setupNativeVideo();
+    }
+  }, [useNative, setupNativeVideo]);
+
+  // ==================== VIDSTACK (HLS) HANDLER ====================
   const handleProviderChange = useCallback((provider) => {
     if (!provider || hasError) return;
     
@@ -36,8 +128,7 @@ export default function VidstackPlayer({
       const api = {
         videoEl: videoEl,
         vidstackPlayer: player,
-        isNative: !(src && (src.includes('.m3u8') || src.includes('/hls/'))),
-        
+        isNative: false,
         shakaPlayer: {
           getVariantTracks: () => {
             if (!player.qualities || !player.qualities.length) return [];
@@ -93,7 +184,7 @@ export default function VidstackPlayer({
     checkReady();
   }, [src, hasError, onPlayerReady]);
 
-  const handleError = useCallback((detail, nativeEvent) => {
+  const handleVidstackError = useCallback((detail, nativeEvent) => {
     console.error('[VidstackPlayer] Error:', detail, nativeEvent);
     setHasError(true);
     if (onError) {
@@ -102,6 +193,7 @@ export default function VidstackPlayer({
         message: (detail && detail.message) ? detail.message : ((nativeEvent && nativeEvent.message) ? nativeEvent.message : 'Playback error'),
         native: false,
         vidstackDetail: detail,
+        mediaError: nativeEvent,
       });
     }
   }, [onError]);
@@ -114,10 +206,33 @@ export default function VidstackPlayer({
     if (onContainerMouseMove) onContainerMouseMove(e);
   }, [onContainerMouseMove]);
 
-  useEffect(() => {
-    setHasError(false);
-  }, [src]);
+  // ==================== RENDER ====================
+  // For native video (MP4, WebM, etc.) - use plain <video>
+  if (useNative) {
+    return (
+      <div 
+        className={'w-full h-full bg-black outline-none ' + (className || '')}
+        onClick={handleClick}
+        onMouseMove={handleMouseMove}
+      >
+        {poster && !src && (
+          <img 
+            src={poster} 
+            alt="" 
+            className="w-full h-full object-contain"
+          />
+        )}
+        <video
+          ref={nativeVideoRef}
+          className="w-full h-full object-contain bg-black"
+          playsInline
+          preload="metadata"
+        />
+      </div>
+    );
+  }
 
+  // For HLS streams - use Vidstack
   return (
     <MediaPlayer
       ref={playerRef}
@@ -128,8 +243,8 @@ export default function VidstackPlayer({
       crossOrigin
       load="eager"
       onProviderChange={handleProviderChange}
-      onProviderError={handleError}
-      onError={handleError}
+      onProviderError={handleVidstackError}
+      onError={handleVidstackError}
       onClick={handleClick}
       onMouseMove={handleMouseMove}
       className={'w-full h-full bg-black outline-none ' + (className || '')}
