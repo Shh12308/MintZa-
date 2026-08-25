@@ -1,147 +1,107 @@
-// HlsVideo.jsx - Updated to handle both HLS and native video
-import React, { useRef, useEffect, useState } from 'react';
+// HlsVideo.jsx - Vidstack implementation
+import React, { useRef, useEffect } from 'react';
+import {
+  MediaPlayer,
+  MediaProvider,
+  Poster,
+  Track,
+  useMediaState,
+  useMediaRemote,
+} from '@vidstack/react';
+import '@vidstack/react/player/styles/base.css';
 
+// You can still use your custom UI - Vidstack gives you state
 export default function HlsVideo({ 
   src, 
   subtitles = [], 
-  autoplay = false, 
-  controls = true,
+  autoplay = false,
+  onPlayerReady,
+  onError,
   onContainerInteract,
   onContainerMouseMove,
-  onError,
-  onPlayerReady,
   ...props 
 }) {
-  const videoRef = useRef(null);
-  const shakaPlayerRef = useRef(null);
-  const [isNative, setIsNative] = useState(false);
+  const playerRef = useRef(null);
 
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !src) return;
-
-    // Detect if we need HLS or can use native playback
-    const needsHls = src.toLowerCase().includes('.m3u8') || 
-                     src.toLowerCase().includes('/hls/');
-
-    if (!needsHls) {
-      // Direct MP4/WebM - use native video element
-      setIsNative(true);
-      video.src = src;
+  const handleReady = (player) => {
+    playerRef.current = player;
+    
+    // Expose a compatible API for your existing code
+    const api = {
+      videoEl: player.el?.querySelector('video'),
+      shakaPlayer: null, // Vidstack has its own quality management
+      vidstackPlayer: player,
+      isNative: !src.includes('.m3u8'),
       
-      video.addEventListener('loadedmetadata', () => {
-        onPlayerReady?.({ videoEl: video, shakaPlayer: null, isNative: true });
-      });
-      
-      video.addEventListener('error', (e) => {
-        const error = video.error;
-        onError?.({
-          code: error?.code,
-          message: error?.message || `Native error: ${error?.code}`,
-          native: true
-        });
-      });
-      
-      if (autoplay) {
-        video.play().catch(() => {});
-      }
-      return;
-    }
-
-    // HLS stream - use Shaka Player
-    setIsNative(false);
-    let shaka = null;
-
-    const initPlayer = async () => {
-      try {
-        // Dynamically import shaka
-        shaka = await import('shaka-player');
-        shaka.polyfill.installAll();
-        
-        if (!shaka.Player.isBrowserSupported()) {
-          onError?.({ code: 4, message: 'Browser not supported for HLS', native: false });
-          return;
+      // Compatibility methods
+      getVariantTracks: () => {
+        // Map Vidstack qualities to Shaka-like format
+        return player.qualities.map(q => ({
+          height: q.height,
+          width: q.width,
+          bitrate: q.bitrate,
+          frameRate: q.frameRate,
+          active: q.selected,
+          id: q.id,
+        }));
+      },
+      selectVariantTrack: (trackOrAuto, clearBuffer) => {
+        if (trackOrAuto === 'auto') {
+          player.qualities.autoSelect();
+        } else {
+          const quality = player.qualities.getSelected();
+          if (quality) quality.select(trackOrAuto.height, true);
         }
-
-        const player = new shaka.Player();
-        await player.attach(video);
-        shakaPlayerRef.current = player;
-
-        // Configure player
-        player.configure({
-          streaming: {
-            bufferingGoal: 30,
-            rebufferingGoal: 2,
-            bufferBehind: 30,
-          },
-          abr: {
-            enabled: true,
-            defaultBandwidthEstimate: 5000000,
-          }
-        });
-
-        player.addEventListener('error', (event) => {
-          const detail = event.detail;
-          onError?.({
-            code: detail.code || 4,
-            message: detail.message || 'Shaka player error',
-            native: false,
-            shakaDetail: detail
-          });
-        });
-
-        await player.load(src);
-        
-        onPlayerReady?.({ videoEl: video, shakaPlayer: player, isNative: false });
-
-        if (autoplay) {
-          video.play().catch(() => {});
-        }
-      } catch (err) {
-        console.error('[HlsVideo] Failed to initialize:', err);
-        onError?.({
-          code: err.code || 4,
-          message: err.message || 'Failed to load stream',
-          native: false
-        });
-      }
+      },
+      getStats: () => ({
+        width: player.el?.querySelector('video')?.videoWidth || 0,
+        height: player.el?.querySelector('video')?.videoHeight || 0,
+        bandwidthEstimate: player.network?.bandwidthEstimate || 0,
+        bufferLength: player.bufferedEnd - player.currentTime,
+        droppedFrames: player.el?.querySelector('video')?.getVideoPlaybackQuality()?.droppedVideoFrames || 0,
+      })
     };
+    
+    onPlayerReady?.(api);
+  };
 
-    initPlayer();
-
-    return () => {
-      if (shakaPlayerRef.current) {
-        shakaPlayerRef.current.destroy();
-        shakaPlayerRef.current = null;
-      }
-    };
-  }, [src]);
-
-  // Add subtitle tracks when available
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video || isNative || subtitles.length === 0) return;
-
-    subtitles.forEach((sub, i) => {
-      if (sub.url) {
-        const track = document.createElement('track');
-        track.kind = 'subtitles';
-        track.label = sub.label || `Track ${i + 1}`;
-        track.srclang = sub.language || 'en';
-        track.src = sub.url;
-        video.appendChild(track);
-      }
+  const handleError = (detail) => {
+    console.error('[Vidstack] Error:', detail);
+    onError?.({
+      code: detail.code || 4,
+      message: detail.message || 'Playback error',
+      native: false,
+      vidstackDetail: detail,
     });
-  }, [subtitles, isNative]);
+  };
 
   return (
-    <video
-      ref={videoRef}
-      className="w-full h-full object-contain bg-black"
+    <MediaPlayer
+      ref={playerRef}
+      src={src}
+      autoplay={autoplay}
       playsInline
+      onReady={handleReady}
+      onError={handleError}
+      crossOrigin
       onClick={onContainerInteract}
       onMouseMove={onContainerMouseMove}
-      {...props}
-    />
+      className="w-full h-full bg-black"
+    >
+      <MediaProvider>
+        <Poster className="absolute inset-0 block h-full w-full object-cover opacity-0 transition-opacity data-[visible]:opacity-100" />
+        {subtitles.map((sub, i) => (
+          <Track
+            key={i}
+            src={sub.url}
+            kind="subtitles"
+            label={sub.label || `Track ${i + 1}`}
+            lang={sub.language || 'en'}
+            default={sub.default || false}
+          />
+        ))}
+      </MediaProvider>
+      {/* Your custom controls will be rendered outside this component */}
+    </MediaPlayer>
   );
 }
