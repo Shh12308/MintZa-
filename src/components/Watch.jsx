@@ -490,22 +490,71 @@ export default function Watch() {
     qualityBadgeTimeout.current = setTimeout(() => setQualityBadgeVisible(false), 2000);
   }, []);
 
-  const handleSelectQuality = useCallback((trackOrAuto) => {
-    const player = shakaPlayerRef.current;
-    if (!player) return;
-    try {
-      if (trackOrAuto === 'auto') {
-        player.selectVariantTrack(-1, true);
-        setCurrentQualityLabel('Auto');
-        flashQualityBadge('Auto');
-      } else {
-        player.selectVariantTrack(trackOrAuto, true);
+// In Watch.jsx - Update handleSelectQuality for Vidstack
+const handleSelectQuality = useCallback((trackOrAuto) => {
+  const player = shakaPlayerRef.current?.vidstackPlayer;
+  if (!player) return;
+  
+  try {
+    if (trackOrAuto === 'auto') {
+      player.qualities.autoSelect();
+      setCurrentQualityLabel('Auto');
+      flashQualityBadge('Auto');
+    } else {
+      const quality = player.qualities.getSelected();
+      if (quality) {
+        quality.select(trackOrAuto.height, true);
         const label = `${trackOrAuto.height}p`;
         setCurrentQualityLabel(label);
         flashQualityBadge(label);
       }
-    } catch (e) { console.warn('Failed to select quality:', e); }
-  }, [flashQualityBadge]);
+    }
+  } catch (e) {
+    console.warn('Failed to select quality:', e);
+  }
+}, [flashQualityBadge]);
+
+// Update tracks changed listener
+onPlayerReady={(api) => {
+  videoRef.current = api.videoEl;
+  shakaPlayerRef.current = api;
+  setIsNativeVideo(api.isNative);
+  setVideoError(false);
+  setIsBuffering(false);
+
+  // Listen for quality changes
+  const player = api.vidstackPlayer;
+  if (player) {
+    const updateTracks = () => {
+      const qualities = player.qualities;
+      if (qualities) {
+        setTracks(qualities.map(q => ({
+          height: q.height,
+          width: q.width,
+          bitrate: q.bitrate,
+          frameRate: q.frameRate,
+          active: q.selected,
+        })));
+      }
+    };
+    updateTracks();
+    player.listen('quality-change', updateTracks);
+    player.listen('qualities-change', updateTracks);
+  }
+
+  // Video events
+  const video = api.videoEl;
+  if (video) {
+    video.addEventListener("timeupdate", handleTimeUpdate);
+    video.addEventListener("progress", handleProgress);
+    video.addEventListener("loadedmetadata", handleLoadedMetadata);
+    video.addEventListener("play", () => setIsPlaying(true));
+    video.addEventListener("pause", () => setIsPlaying(false));
+    video.addEventListener("waiting", () => setIsBuffering(true));
+    video.addEventListener("canplay", () => setIsBuffering(false));
+    video.addEventListener("ended", () => setIsPlaying(false));
+  }
+}}
 
   const handleSelectSpeed = useCallback((speed) => {
     if (videoRef.current) videoRef.current.playbackRate = speed;
