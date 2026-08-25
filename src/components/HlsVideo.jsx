@@ -1,107 +1,156 @@
-// HlsVideo.jsx - Vidstack implementation
-import React, { useRef, useEffect } from 'react';
-import {
-  MediaPlayer,
-  MediaProvider,
-  Poster,
-  Track,
-  useMediaState,
-  useMediaRemote,
-} from '@vidstack/react';
-import '@vidstack/react/player/styles/base.css';
+// components/VidstackPlayer.jsx
+import React, { useRef, useEffect, useCallback, useState } from 'react';
+import { MediaPlayer, MediaProvider, Poster, Track } from '@vidstack/react';
+import 'vidstack/styles/base.css';
 
-// You can still use your custom UI - Vidstack gives you state
-export default function HlsVideo({ 
+export default function VidstackPlayer({ 
   src, 
+  poster,
   subtitles = [], 
   autoplay = false,
   onPlayerReady,
   onError,
   onContainerInteract,
   onContainerMouseMove,
+  className = '',
   ...props 
 }) {
   const playerRef = useRef(null);
+  const [hasError, setHasError] = useState(false);
 
-  const handleReady = (player) => {
-    playerRef.current = player;
+  const handleProviderChange = useCallback((provider) => {
+    if (!provider || hasError) return;
     
-    // Expose a compatible API for your existing code
-    const api = {
-      videoEl: player.el?.querySelector('video'),
-      shakaPlayer: null, // Vidstack has its own quality management
-      vidstackPlayer: player,
-      isNative: !src.includes('.m3u8'),
+    const checkReady = () => {
+      const player = playerRef.current;
+      if (!player) return;
       
-      // Compatibility methods
-      getVariantTracks: () => {
-        // Map Vidstack qualities to Shaka-like format
-        return player.qualities.map(q => ({
-          height: q.height,
-          width: q.width,
-          bitrate: q.bitrate,
-          frameRate: q.frameRate,
-          active: q.selected,
-          id: q.id,
-        }));
-      },
-      selectVariantTrack: (trackOrAuto, clearBuffer) => {
-        if (trackOrAuto === 'auto') {
-          player.qualities.autoSelect();
-        } else {
-          const quality = player.qualities.getSelected();
-          if (quality) quality.select(trackOrAuto.height, true);
-        }
-      },
-      getStats: () => ({
-        width: player.el?.querySelector('video')?.videoWidth || 0,
-        height: player.el?.querySelector('video')?.videoHeight || 0,
-        bandwidthEstimate: player.network?.bandwidthEstimate || 0,
-        bufferLength: player.bufferedEnd - player.currentTime,
-        droppedFrames: player.el?.querySelector('video')?.getVideoPlaybackQuality()?.droppedVideoFrames || 0,
-      })
+      const videoEl = player.el?.querySelector('video');
+      if (!videoEl) {
+        requestAnimationFrame(checkReady);
+        return;
+      }
+      
+      // Create Shaka-compatible API
+      const api = {
+        videoEl,
+        vidstackPlayer: player,
+        isNative: !(src && (src.includes('.m3u8') || src.includes('/hls/'))),
+        
+        shakaPlayer: {
+          getVariantTracks: () => {
+            if (!player.qualities || !player.qualities.length) return [];
+            return player.qualities.map(q => ({
+              id: q.id,
+              height: q.height,
+              width: q.width,
+              bitrate: q.bitrate,
+              frameRate: q.frameRate,
+              bandwidth: q.bitrate,
+              active: q.selected,
+              language: 'und',
+              contentType: '',
+            }));
+          },
+          selectVariantTrack: (trackOrAuto, clearBuffer) => {
+            if (trackOrAuto === 'auto' || trackOrAuto === -1) {
+              player.qualities.autoSelect();
+            } else {
+              const height = typeof trackOrAuto === 'object' ? trackOrAuto.height : trackOrAuto;
+              const quality = player.qualities.find(q => q.height === height);
+              if (quality) {
+                quality.select(clearBuffer !== false);
+              }
+            }
+          },
+          getStats: () => {
+            const vq = videoEl.getVideoPlaybackQuality ? videoEl.getVideoPlaybackQuality() : {};
+            return {
+              width: videoEl.videoWidth || 0,
+              height: videoEl.videoHeight || 0,
+              bandwidthEstimate: 0,
+              bufferLength: player.bufferedEnd ? player.bufferedEnd - player.currentTime : 0,
+              droppedFrames: vq.droppedVideoFrames || 0,
+            };
+          },
+          addEventListener: (event, handler) => {
+            if (event === 'trackschanged') {
+              player.listen('quality-change', handler);
+            }
+          },
+          removeEventListener: () => {},
+          configure: () => {},
+          destroy: () => {},
+        },
+      };
+      
+      onPlayerReady && onPlayerReady(api);
     };
     
-    onPlayerReady?.(api);
-  };
+    checkReady();
+  }, [src, hasError, onPlayerReady]);
 
-  const handleError = (detail) => {
-    console.error('[Vidstack] Error:', detail);
-    onError?.({
-      code: detail.code || 4,
-      message: detail.message || 'Playback error',
+  const handleError = useCallback((detail, nativeEvent) => {
+    console.error('[VidstackPlayer] Error:', detail, nativeEvent);
+    setHasError(true);
+    onError && onError({
+      code: detail && detail.code ? detail.code : 4,
+      message: detail && detail.message ? detail.message : (nativeEvent && nativeEvent.message ? nativeEvent.message : 'Playback error'),
       native: false,
       vidstackDetail: detail,
     });
-  };
+  }, [onError]);
+
+  const handleClick = useCallback((e) => {
+    onContainerInteract && onContainerInteract(e);
+  }, [onContainerInteract]);
+
+  const handleMouseMove = useCallback((e) => {
+    onContainerMouseMove && onContainerMouseMove(e);
+  }, [onContainerMouseMove]);
+
+  // Reset error state when src changes
+  useEffect(() => {
+    setHasError(false);
+  }, [src]);
 
   return (
     <MediaPlayer
       ref={playerRef}
       src={src}
+      poster={poster}
       autoplay={autoplay}
       playsInline
-      onReady={handleReady}
-      onError={handleError}
       crossOrigin
-      onClick={onContainerInteract}
-      onMouseMove={onContainerMouseMove}
-      className="w-full h-full bg-black"
+      load="eager"
+      onProviderChange={handleProviderChange}
+      onProviderError={handleError}
+      onError={handleError}
+      onClick={handleClick}
+      onMouseMove={handleMouseMove}
+      className={'w-full h-full bg-black outline-none ' + (className || '')}
     >
       <MediaProvider>
-        <Poster className="absolute inset-0 block h-full w-full object-cover opacity-0 transition-opacity data-[visible]:opacity-100" />
-        {subtitles.map((sub, i) => (
-          <Track
-            key={i}
-            src={sub.url}
-            kind="subtitles"
-            label={sub.label || `Track ${i + 1}`}
-            lang={sub.language || 'en'}
-            default={sub.default || false}
+        {poster && (
+          <Poster
+            className="absolute inset-0 block h-full w-full object-cover opacity-0 transition-opacity data-[visible]:opacity-100 pointer-events-none"
+            src={poster}
+            alt=""
           />
+        )}
+        {subtitles.map((sub, i) => (
+          sub.url && (
+            <Track
+              key={i}
+              src={sub.url}
+              kind="subtitles"
+              label={sub.label || 'Track ' + (i + 1)}
+              lang={sub.language || 'en'}
+              default={sub.default || false}
+            />
+          )
         ))}
       </MediaProvider>
-      {/* Your custom controls will be rendered outside this component */}
     </MediaPlayer>
   );
 }
