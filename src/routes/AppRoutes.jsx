@@ -33,6 +33,9 @@ const CreatorDashboard = lazy(() => import("../pages/CreatorDashboard"));
 const MusicUploadPage = lazy(() => import("../pages/UploadMusicPage"));
 const CreateProduct = lazy(() => import("../pages/CreateProduct"));
 const ApplyPage = lazy(() => import("../pages/Apply"));
+import FollowersList from './pages/FollowersList';
+import FollowingList from './pages/FollowingList';
+
 const ExplorePage = lazy(() => import("../pages/ExplorePage"));
 const Premium = lazy(() => import("../pages/Premium"));
 const ViewProfilePage = lazy(() => import("../components/ViewProfilePage"));
@@ -166,6 +169,9 @@ function AppRoutes() {
         <Route path="/messages" element={<Messages />} />
         <Route path="/messagerequest" element={<MessageRequest />} />
         <Route path="/notifications" element={<Notifications />} />
+
+         <Route path="/followers/:userId" element={<FollowersList />} />
+<Route path="/following/:userId" element={<FollowingList />} />
 
          <Route path="/faith" element={<Faith />} />
 <Route path="/faith/read" element={<FaithRead />} />
