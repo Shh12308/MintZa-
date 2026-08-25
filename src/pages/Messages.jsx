@@ -634,30 +634,97 @@ const location = useLocation();
         </>
       )}
 
-      {/* VIEW: CREATE CHAT */}
-      {view === 'create' && (
-        <div className="flex-1 flex flex-col h-full bg-[#09090b]">
-          <div className="px-4 pt-12 pb-4 border-b border-white/5 flex items-center gap-3 bg-[#09090b] flex-shrink-0">
-            <button onClick={() => setView('list')} className="p-1"><ChevronLeft size={24} /></button>
-            <h1 className="text-xl font-bold">New Message</h1>
+      {/* VIEW: CREATE CHAT - Replace the existing create view */}
+{view === 'create' && (
+  <div className="flex-1 flex flex-col h-full bg-[#09090b]">
+    <div className="px-4 pt-12 pb-4 border-b border-white/5 flex items-center gap-3 bg-[#09090b] flex-shrink-0">
+      <button onClick={() => setView('list')} className="p-1">
+        <ChevronLeft size={24} />
+      </button>
+      <h1 className="text-xl font-bold">New Message</h1>
+    </div>
+    
+    <div className="p-4 flex-shrink-0">
+      <UserSearch 
+        placeholder="Search for users to message..."
+        onSelect={async (user) => {
+          try {
+            const getAuthHeaders = () => {
+              const token = localStorage.getItem("mintza_token");
+              return token ? { Authorization: `Bearer ${token}` } : {};
+            };
+            
+            const res = await axios.post(
+              `${BACKEND}/api/chats/direct`,
+              { userId: user.id },
+              { headers: getAuthHeaders() }
+            );
+            
+            setActiveChat({
+              id: res.data.id,
+              name: user.username,
+              avatar: user.profile_url,
+              type: 'private',
+              otherUserId: user.id
+            });
+          } catch (err) {
+            console.error('Failed to create chat:', err);
+          }
+        }}
+        showActions={false}
+        autoFocus
+      />
+    </div>
+    
+    {/* Recent followed users - Quick access */}
+    <div className="flex-1 overflow-y-auto px-4 pb-4">
+      <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Suggested</p>
+      <div className="space-y-1">
+        {suggestedUsers.map(user => (
+          <div
+            key={user.id}
+            className="flex items-center gap-3 p-3 rounded-2xl hover:bg-white/5 transition-colors cursor-pointer"
+            onClick={async () => {
+              try {
+                const getAuthHeaders = () => {
+                  const token = localStorage.getItem("mintza_token");
+                  return token ? { Authorization: `Bearer ${token}` } : {};
+                };
+                
+                const res = await axios.post(
+                  `${BACKEND}/api/chats/direct`,
+                  { userId: user.id },
+                  { headers: getAuthHeaders() }
+                );
+                
+                setActiveChat({
+                  id: res.data.id,
+                  name: user.username,
+                  avatar: user.profile_url,
+                  type: 'private',
+                  otherUserId: user.id
+                });
+              } catch (err) {
+                console.error('Failed to create chat:', err);
+              }
+            }}
+          >
+            <img
+              src={user.profile_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.username)}&background=1e1e1e&color=999`}
+              className="w-12 h-12 rounded-full object-cover bg-gray-800"
+              alt={user.username}
+            />
+            <div className="flex-1 min-w-0">
+              <p className="font-semibold text-white truncate">{user.username}</p>
+              <p className="text-xs text-gray-500 truncate">{user.bio || 'Start a conversation'}</p>
+            </div>
+            <MessageSquare size={20} className="text-gray-500" />
           </div>
-          <div className="flex-1 flex flex-col items-center justify-center p-6 text-gray-400">
-            <UserPlus size={48} className="mb-4 opacity-20" />
-            <p>User selection UI</p>
-          </div>
-        </div>
-      )}
-
-      {/* ACTIVE CHAT MODULE - ChatModule uses fixed positioning internally so it covers the whole screen */}
-      {activeChat && (
-        <ChatModule
-          chatId={activeChat.id}
-          chatName={activeChat.name || 'Chat'}
-          chatAvatar={activeChat.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(activeChat.name || 'Chat')}`}
-          chatType={activeChat.type || 'private'}
-          onBack={() => setActiveChat(null)}
-        />
-      )}
+        ))}
+      </div>
+    </div>
+  </div>
+)}
 
       {/* CONTEXT MENU */}
       {contextMenu && !confirmAction && (
