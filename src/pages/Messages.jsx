@@ -117,6 +117,21 @@ export default function Messages() {
     return () => clearInterval(timer);
   }, [restrictions]);
 
+  // Add this useEffect after the other useEffects
+useEffect(() => {
+  // Check if we need to open a specific chat (from navigation state)
+  if (location.state?.openChat) {
+    const chatToOpen = location.state.openChat;
+    setActiveChat(chatToOpen);
+    // Clear the state to prevent reopening on refresh
+    window.history.replaceState({}, document.title);
+  }
+}, [location.state]);
+
+
+// And in the component:
+const location = useLocation();
+
   // --- HANDLERS ---
   const handleChatClick = (chat) => {
     if (chat.accountUnavailable) return;
