@@ -415,7 +415,7 @@ export const MusicPlayerProvider = ({ children }) => {
   }, [fetchFavorites]);
 
   // ==========================================
-  // PLAY TRACK
+  // PLAY TRACK (WITH AUTH - BLOB APPROACH)
   // ==========================================
 
   const handleTrackSelect = useCallback(
@@ -497,22 +497,23 @@ export const MusicPlayerProvider = ({ children }) => {
         audio.pause();
 
         // ====================================
+        // CLEANUP OLD BLOB URL
+        // ====================================
+
+        if (audio._blobUrl) {
+          URL.revokeObjectURL(
+            audio._blobUrl
+          );
+          audio._blobUrl = null;
+        }
+
+        // ====================================
         // RESET OLD SOURCE
         // ====================================
 
         audio.removeAttribute("src");
 
         audio.load();
-
-        // ====================================
-        // SET NEW SOURCE
-        // ====================================
-
-        audio.src = src;
-
-        audio.volume = volume;
-
-        audio.preload = "auto";
 
         setCurrentTrack({
           ...track,
@@ -532,7 +533,113 @@ export const MusicPlayerProvider = ({ children }) => {
         setError(null);
 
         // ====================================
-        // LOAD METADATA
+        // FETCH AUDIO WITH AUTH HEADERS
+        // ====================================
+
+        const token = getToken();
+
+        const fetchHeaders = {};
+
+        if (token) {
+          fetchHeaders[
+            "Authorization"
+          ] = `Bearer ${token}`;
+        }
+
+        console.log(
+          "🎵 Fetching audio with auth headers...",
+          !!token
+        );
+
+        const response = await fetch(
+          src,
+          {
+            method: "GET",
+            headers: fetchHeaders,
+          }
+        );
+
+        console.log(
+          "🎵 Audio fetch response:",
+          response.status,
+          response.statusText
+        );
+
+        if (!response.ok) {
+          const errorText =
+            await response
+              .text()
+              .catch(() => "");
+
+          throw new Error(
+            `Audio fetch failed (${response.status}): ${errorText.substring(
+              0,
+              200
+            )}`
+          );
+        }
+
+        // ====================================
+        // CREATE BLOB URL
+        // ====================================
+
+        const blob =
+          await response.blob();
+
+        console.log(
+          "✅ Audio blob created:",
+          blob.type || "unknown type",
+          `${(blob.size / 1024).toFixed(
+            1
+          )}KB`
+        );
+
+        // Validate blob
+        if (blob.size === 0) {
+          throw new Error(
+            "Received empty audio file from server"
+          );
+        }
+
+        // Determine correct MIME type if not provided
+        let mimeType = blob.type;
+
+        if (!mimeType || mimeType === "") {
+          // Try to detect from URL or default to common audio types
+          if (src.includes(".mp3"))
+            mimeType = "audio/mpeg";
+          else if (src.includes(".wav"))
+            mimeType = "audio/wav";
+          else if (src.includes(".ogg"))
+            mimeType = "audio/ogg";
+          else if (src.includes(".m4a"))
+            mimeType = "audio/mp4";
+          else if (src.includes(".flac"))
+            mimeType = "audio/flac";
+          else mimeType = "audio/mpeg"; // Default fallback
+        }
+
+        const blobUrl = URL.createObjectURL(
+          new Blob([blob], { type: mimeType })
+        );
+
+        console.log(
+          "✅ Blob URL created:",
+          blobUrl.substring(0, 50) +
+            "..."
+        );
+
+        // ====================================
+        // SET SOURCE AND LOAD
+        // ====================================
+
+        audio.src = blobUrl;
+        audio._blobUrl = blobUrl; // Store for cleanup
+        audio.volume = volume;
+        audio.preload = "auto";
+
+        // ====================================
+        // WAIT FOR METADATA
         // ====================================
 
         await new Promise(
@@ -554,6 +661,11 @@ export const MusicPlayerProvider = ({ children }) => {
                 "abort",
                 onAbort
               );
+
+              audio.removeEventListener(
+                "canplaythrough",
+                onCanPlay
+              );
             };
 
             const finish = (
@@ -569,32 +681,52 @@ export const MusicPlayerProvider = ({ children }) => {
             };
 
             const onLoaded = () => {
+              console.log(
+                "✅ loadedmetadata fired"
+              );
+              finish(resolve);
+            };
+
+            const onCanPlay = () => {
+              console.log(
+                "✅ canplaythrough fired"
+              );
               finish(resolve);
             };
 
             const onError = () => {
-              finish(() => {
+              console.error(
+                "❌ Error during audio load:",
+                audio.error
+              );
+              finish(() =>
                 reject(
                   new Error(
-                    "Browser could not load/decode this audio file"
+                    `Browser could not decode audio (code: ${audio.error?.code}, type: ${mimeType})`
                   )
-                );
-              });
+                )
+              );
             };
 
             const onAbort = () => {
-              finish(() => {
+              finish(() =>
                 reject(
                   new Error(
                     "Audio loading was aborted"
                   )
-                );
-              });
+                )
+              );
             };
 
             audio.addEventListener(
               "loadedmetadata",
               onLoaded,
+              { once: true }
+            );
+
+            audio.addEventListener(
+              "canplaythrough",
+              onCanPlay,
               { once: true }
             );
 
@@ -611,6 +743,28 @@ export const MusicPlayerProvider = ({ children }) => {
             );
 
             audio.load();
+
+            // Timeout fallback - if no event fires in 15 seconds
+            setTimeout(() => {
+              if (
+                !finished &&
+                audio.readyState >= 2
+              ) {
+                console.log(
+                  "⚠️ Using timeout fallback - audio ready state:",
+                  audio.readyState
+                );
+                finish(resolve);
+              } else if (!finished) {
+                finish(() =>
+                  reject(
+                    new Error(
+                      "Audio loading timed out"
+                    )
+                  )
+                );
+              }
+            }, 15000);
           }
         );
 
@@ -674,15 +828,47 @@ export const MusicPlayerProvider = ({ children }) => {
 
         setPlaying(false);
 
-        setError(
-          "Unable to play this audio file. The file may be invalid, unavailable, or encoded in an unsupported format."
-        );
+        // Provide user-friendly error messages
+        let userMessage =
+          "Unable to play this audio file.";
+
+        if (
+          err.message?.includes("401") ||
+          err.message?.includes("403")
+        ) {
+          userMessage =
+            "Authentication required. Please log in again.";
+        } else if (
+          err.message?.includes("404")
+        ) {
+          userMessage =
+            "Audio file not found on server.";
+        } else if (
+          err.message?.includes("decode")
+        ) {
+          userMessage =
+            "Audio format not supported by your browser.";
+        } else if (
+          err.message?.includes("timed out")
+        ) {
+          userMessage =
+            "Audio loading timed out. Check your connection.";
+        } else if (
+          err.message?.includes("empty")
+        ) {
+          userMessage =
+            "Server returned an empty audio file.";
+        } else if (
+          err.message?.includes("500")
+        ) {
+          userMessage =
+            "Server error occurred. Please try again later.";
+        }
+
+        setError(userMessage);
       }
     },
-    [
-      volume,
-      getMusicProxyUrl,
-    ]
+    [volume, getMusicProxyUrl, getToken]
   );
 
   // ==========================================
@@ -1269,6 +1455,15 @@ export const MusicPlayerProvider = ({ children }) => {
     return () => {
       if (audioRef.current) {
         audioRef.current.pause();
+
+        // Revoke blob URL if exists
+        if (audioRef.current._blobUrl) {
+          URL.revokeObjectURL(
+            audioRef.current._blobUrl
+          );
+          audioRef.current._blobUrl =
+            null;
+        }
 
         audioRef.current.removeAttribute(
           "src"
