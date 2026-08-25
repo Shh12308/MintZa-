@@ -1,7 +1,9 @@
 // components/VidstackPlayer.jsx
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { MediaPlayer, MediaProvider, Poster, Track } from '@vidstack/react';
-import 'vidstack/styles/base.css';
+
+// REMOVED: import 'vidstack/styles/base.css';
+// Not needed since we use custom controls
 
 export default function VidstackPlayer({ 
   src, 
@@ -25,15 +27,14 @@ export default function VidstackPlayer({
       const player = playerRef.current;
       if (!player) return;
       
-      const videoEl = player.el?.querySelector('video');
+      const videoEl = player.el ? player.el.querySelector('video') : null;
       if (!videoEl) {
         requestAnimationFrame(checkReady);
         return;
       }
       
-      // Create Shaka-compatible API
       const api = {
-        videoEl,
+        videoEl: videoEl,
         vidstackPlayer: player,
         isNative: !(src && (src.includes('.m3u8') || src.includes('/hls/'))),
         
@@ -54,11 +55,13 @@ export default function VidstackPlayer({
           },
           selectVariantTrack: (trackOrAuto, clearBuffer) => {
             if (trackOrAuto === 'auto' || trackOrAuto === -1) {
-              player.qualities.autoSelect();
+              if (player.qualities && player.qualities.autoSelect) {
+                player.qualities.autoSelect();
+              }
             } else {
               const height = typeof trackOrAuto === 'object' ? trackOrAuto.height : trackOrAuto;
-              const quality = player.qualities.find(q => q.height === height);
-              if (quality) {
+              const quality = player.qualities ? player.qualities.find(q => q.height === height) : null;
+              if (quality && quality.select) {
                 quality.select(clearBuffer !== false);
               }
             }
@@ -74,7 +77,7 @@ export default function VidstackPlayer({
             };
           },
           addEventListener: (event, handler) => {
-            if (event === 'trackschanged') {
+            if (event === 'trackschanged' && player.listen) {
               player.listen('quality-change', handler);
             }
           },
@@ -84,7 +87,7 @@ export default function VidstackPlayer({
         },
       };
       
-      onPlayerReady && onPlayerReady(api);
+      if (onPlayerReady) onPlayerReady(api);
     };
     
     checkReady();
@@ -93,23 +96,24 @@ export default function VidstackPlayer({
   const handleError = useCallback((detail, nativeEvent) => {
     console.error('[VidstackPlayer] Error:', detail, nativeEvent);
     setHasError(true);
-    onError && onError({
-      code: detail && detail.code ? detail.code : 4,
-      message: detail && detail.message ? detail.message : (nativeEvent && nativeEvent.message ? nativeEvent.message : 'Playback error'),
-      native: false,
-      vidstackDetail: detail,
-    });
+    if (onError) {
+      onError({
+        code: (detail && detail.code) ? detail.code : 4,
+        message: (detail && detail.message) ? detail.message : ((nativeEvent && nativeEvent.message) ? nativeEvent.message : 'Playback error'),
+        native: false,
+        vidstackDetail: detail,
+      });
+    }
   }, [onError]);
 
   const handleClick = useCallback((e) => {
-    onContainerInteract && onContainerInteract(e);
+    if (onContainerInteract) onContainerInteract(e);
   }, [onContainerInteract]);
 
   const handleMouseMove = useCallback((e) => {
-    onContainerMouseMove && onContainerMouseMove(e);
+    if (onContainerMouseMove) onContainerMouseMove(e);
   }, [onContainerMouseMove]);
 
-  // Reset error state when src changes
   useEffect(() => {
     setHasError(false);
   }, [src]);
