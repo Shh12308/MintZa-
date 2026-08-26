@@ -1,44 +1,86 @@
+// utils/transcode.js
 import { FFmpeg } from '@ffmpeg/ffmpeg';
-import { fetchFile, toBlobURL } from '@ffmpeg/util';
 
 let ffmpeg = null;
 let loadPromise = null;
+let loadError = null;
 
-const CORE_BASE = 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';
-
-const NEEDS_TRANSCODE = new Set(['mov', 'avi', 'wmv', 'flv', 'mkv', 'm4v', '3gp', 'mts', 'm2ts']);
+const NEEDS_TRANSCODE = new Set(['mov', 'avi', 'wmv', 'flv', 'mkv', 'm4v', '3gp', 'mts', 'm2ts', 'ts']);
 
 export function needsTranscode(file) {
-  const ext = file.name.split('.').pop().toLowerCase();
+  if (!file) return false;
+  const ext = file.name.split('.').pop()?.toLowerCase() || '';
   return NEEDS_TRANSCODE.has(ext);
 }
 
 async function ensureLoaded(progressCallback) {
-  if (ffmpeg && ffmpeg.loaded) return;
+  // If already loaded successfully, return it
+  if (ffmpeg && ffmpeg.loaded) return ffmpeg;
 
-  if (!ffmpeg) {
-    ffmpeg = new FFmpeg();
-    ffmpeg.on('progress', ({ progress }) => {
-      if (progressCallback) progressCallback(Math.max(0, Math.min(1, progress)));
-    });
+  // If previously failed, don't retry
+  if (loadError) {
+    throw new Error(loadError);
   }
 
-  if (!loadPromise) {
-    loadPromise = (async () => {
-      try {
-        const baseURL = CORE_BASE;
-        await ffmpeg.load({
-          coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
-          wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
-        });
-      } catch (err) {
-        loadPromise = null;
-        throw err;
+  // If currently loading, wait for it
+  if (loadPromise) return loadPromise;
+
+  loadPromise = (async () => {
+    try {
+      console.log('[Transcode] Loading FFmpeg WASM...');
+      
+      ffmpeg = new FFmpeg();
+      
+      ffmpeg.on('progress', ({ progress }) => {
+        const pct = Math.max(0, Math.min(1, progress));
+        console.log('[Transcode] Progress:', Math.round(pct * 100) + '%');
+        if (progressCallback) progressCallback(pct);
+      });
+
+      // Try multiple CDN sources for reliability
+      const sources = [
+        {
+          coreURL: 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.js',
+          wasmURL: 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.wasm',
+        },
+        {
+          coreURL: 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.js',
+          wasmURL: 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.wasm',
+        },
+        {
+          coreURL: 'https://cdnjs.cloudflare.com/ajax/libs/ffmpeg-core@0.12.6/ffmpeg-core.js',
+          wasmURL: 'https://cdnjs.cloudflare.com/ajax/libs/ffmpeg-core@0.12.6/ffmpeg-core.wasm',
+        },
+      ];
+
+      for (const source of sources) {
+        try {
+          console.log('[Transcode] Trying CDN:', source.coreURL?.substring(0, 40) + '...');
+          await ffmpeg.load({
+            coreURL: source.coreURL,
+            wasmURL: source.wasmURL,
+          });
+          console.log('[Transcode] FFmpeg loaded successfully!');
+          loadError = null;
+          return ffmpeg;
+        } catch (err) {
+          console.warn('[Transcode] CDN failed:', source.coreURL?.substring(0, 40) + '...', err.message);
+          continue;
+        }
       }
-    })();
-  }
 
-  await loadPromise;
+      throw new Error(
+        'Could not load video converter. Please refresh the page and try again. If the issue persists, convert your video to MP4 before uploading using a tool like HandBrake (free) or VLC.'
+      );
+    } catch (err) {
+      console.error('[Transcode] Load error:', err);
+      loadError = err.message;
+      loadPromise = null;
+      throw err;
+    }
+  })();
+
+  return loadPromise;
 }
 
 export async function transcodeToMp4(file, progressCallback) {
@@ -48,7 +90,7 @@ export async function transcodeToMp4(file, progressCallback) {
   const inputName = `input.${ext}`;
   const outputName = 'output.mp4';
 
-  await ffmpeg.writeFile(inputName, await fetchFile(file));
+  await ffmpeg.writeFile(inputName, file);
 
   await ffmpeg.exec([
     '-i', inputName,
@@ -68,6 +110,7 @@ export async function transcodeToMp4(file, progressCallback) {
 
   const data = await ffmpeg.readFile(outputName);
 
+  // Cleanup
   try { await ffmpeg.deleteFile(inputName); } catch (_) {}
   try { await ffmpeg.deleteFile(outputName); } catch (_) {}
 
