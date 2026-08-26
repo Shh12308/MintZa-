@@ -833,7 +833,7 @@ export default function ShortsPage() {
         <Video size={48} className="mb-4" style={{ color: "var(--text-muted)" }} />
         <h2 className="text-xl font-bold mb-2" style={{ color: "var(--text-primary)" }}>No Videos Found</h2>
         <p className="text-sm" style={{ color: "var(--text-muted)" }}>No videos available right now.</p>
-        <button onClick={() => navigate("/upload")} className="mt-6 px-6 py-2.5 font-semibold text-white transition-all hover:scale-105 active:scale-95" style={{ background: "var(--accent-gradient)", borderRadius: "var(--radius-full)", boxShadow: "var(--shadow-glow)", border: "none", cursor: "pointer" }}>Upload First Video</button>
+        <button onClick={() => navigate("/uploads")} className="mt-6 px-6 py-2.5 font-semibold text-white transition-all hover:scale-105 active:scale-95" style={{ background: "var(--accent-gradient)", borderRadius: "var(--radius-full)", boxShadow: "var(--shadow-glow)", border: "none", cursor: "pointer" }}>Upload First Video</button>
       </div>
     );
   }
