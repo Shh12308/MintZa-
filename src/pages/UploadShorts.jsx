@@ -628,16 +628,23 @@ export default function UploadShorts() {
 
       setSuccess(true);
       toast("Posted!", "success");
-    } catch (err) {
-      console.error("Post failed:", err);
-      const msg = err.message || "";
-      if (msg.includes("font") || msg.includes("drawtext")) {
-        toast("Text overlay failed — try posting without text overlays", "error");
-      } else if (msg.includes("writeFile") || msg.includes("deleteFile")) {
-        toast("File operation failed — try a shorter or smaller video", "error");
-      } else {
-        toast("Failed: " + (err.response?.data?.message || msg || "Unknown error"), "error");
-      }
+    } } catch (err) {
+  console.error("POST /api/uploads FAILED");
+  console.error("status:", err.response?.status);
+  console.error("data:", err.response?.data);
+  console.error("url:", err.config?.url);
+  console.error("method:", err.config?.method);
+  console.error("full error:", err);
+
+  toast(
+    "Failed: " +
+      (err.response?.data?.error ||
+       err.response?.data?.message ||
+       err.message ||
+       "Unknown error"),
+    "error"
+  );
+}
     } finally {
       setUploading(false);
     }
