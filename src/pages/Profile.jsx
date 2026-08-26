@@ -4,100 +4,103 @@ import {
   Play, Grid, Music, LogOut, Verified, Search, MapPin,
   Users, Eye, ExternalLink, Mail, Camera, Pencil, Heart, Clock,
   MoreHorizontal, Volume2, Disc3, X, Minimize, Pause,
-  SkipBack, SkipForward, Shuffle, Repeat, Repeat1, VolumeX, Volume1 
+  SkipBack, SkipForward, Shuffle, Repeat, Repeat1, VolumeX, Volume1
 } from "lucide-react";
 import { useMusicPlayer } from "../context/MusicPlayerContext";
 import { BACKEND } from "../utils/api";
 
 // ==========================================
-// API HELPER FUNCTIONS
+// API LAYER — single source of truth
 // ==========================================
 const getToken = () => localStorage.getItem("mintza_token");
 
-const authHeaders = () => ({
-  'Authorization': `Bearer ${getToken()}`,
-  'Content-Type': 'application/json'
-});
+async function api(path, { method = "GET", body, isForm = false } = {}) {
+  const headers = { Authorization: `Bearer ${getToken()}` };
+  if (!isForm) headers["Content-Type"] = "application/json";
 
-const fetchProfile = async () => {
-  const res = await fetch(`${BACKEND}/api/users/profile`, {
-    headers: authHeaders()
+  const res = await fetch(`${BACKEND}${path}`, {
+    method,
+    headers,
+    body: isForm ? body : body ? JSON.stringify(body) : undefined,
   });
-  if (!res.ok) throw new Error("Failed to fetch profile");
-  return res.json();
-};
 
-const updateProfileData = async (data) => {
-  const res = await fetch(`${BACKEND}/api/users/profile`, {
-    method: 'PUT',
-    headers: authHeaders(),
-    body: JSON.stringify(data)
-  });
-  if (!res.ok) throw new Error("Failed to update profile");
-  return res.json();
-};
-
-const uploadProfilePicture = async (file) => {
-  const formData = new FormData();
-  formData.append('profile_pic', file);
-  const res = await fetch(`${BACKEND}/api/users/profile/pic`, {
-    method: 'POST',
-    headers: { 'Authorization': `Bearer ${getToken()}` },
-    body: formData
-  });
-  if (!res.ok) throw new Error("Failed to upload profile picture");
-  return res.json();
-};
-
-const uploadCoverPicture = async (file) => {
-  const formData = new FormData();
-  formData.append('cover_photo', file);
-  const res = await fetch(`${BACKEND}/api/users/cover`, {
-    method: 'POST',
-    headers: { 'Authorization': `Bearer ${getToken()}` },
-    body: formData
-  });
-  if (!res.ok) throw new Error("Failed to upload cover photo");
-  return res.json();
-};
-
-const fetchMyVideos = async () => {
-  const res = await fetch(`${BACKEND}/api/users/my/videos`, {
-    headers: authHeaders()
-  });
-  if (!res.ok) throw new Error("Failed to fetch videos");
-  return res.json();
-};
-
-const fetchMyShorts = async () => {
-  const res = await fetch(`${BACKEND}/api/users/my/shorts`, {
-    headers: authHeaders()
-  });
-  if (!res.ok) throw new Error("Failed to fetch shorts");
-  return res.json();
-};
-
-const logoutUser = async () => {
-  try {
-    await fetch(`${BACKEND}/api/auth/logout`, {
-      method: 'POST',
-      headers: authHeaders()
-    });
-  } catch (err) {
-    console.error("Logout error:", err);
+  if (res.status === 401) {
+    const err = new Error("Session expired — please log in again.");
+    err.status = 401;
+    throw err;
   }
+  if (!res.ok) {
+    let message = `Request failed (${res.status})`;
+    try { const d = await res.json(); if (d.error) message = d.error; } catch {}
+    const err = new Error(message);
+    err.status = res.status;
+    throw err;
+  }
+  return res.json();
+}
+
+const fetchProfile       = () => api("/api/users/profile");
+const updateProfile      = (data) => api("/api/users/profile", { method: "PUT", body: data });
+const fetchMyVideos      = () => api("/api/users/my/videos");
+const fetchMyShorts      = () => api("/api/users/my/shorts");
+const uploadProfilePicture = (file) => {
+  const fd = new FormData(); fd.append("profile_pic", file);
+  return api("/api/users/profile/pic", { method: "POST", body: fd, isForm: true });
+};
+const uploadCoverPicture = (file) => {
+  const fd = new FormData(); fd.append("cover_photo", file);
+  return api("/api/users/cover", { method: "POST", body: fd, isForm: true });
+};
+const logoutUser = async () => {
+  try { await api("/api/auth/logout", { method: "POST" }); } catch {}
   localStorage.removeItem("mintza_token");
 };
 
 // ==========================================
-// 1. NOW PLAYING COMPONENT
+// SHARED HELPERS
+// ==========================================
+const formatNumber = (num) => {
+  const n = Number(num) || 0;
+  if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, "") + "M";
+  if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, "") + "K";
+  return String(n);
+};
+
+// DB stores duration as INTEGER seconds
+const formatDuration = (seconds) => {
+  const s = Number(seconds);
+  if (!Number.isFinite(s) || s <= 0) return "0:00";
+  return `${Math.floor(s / 60)}:${Math.floor(s % 60).toString().padStart(2, "0")}`;
+};
+
+// Backend row → shape this page uses
+const normalizeProfile = (d, videoCount = 0) => ({
+  id: d.id,
+  username: d.username,
+  displayName: d.display_name || d.displayName || d.username,
+  email: d.email,
+  bio: d.bio || "",
+  location: d.location || "",
+  website: d.website || "",
+  is_verified: !!d.is_verified,
+  profilePicture: d.profile_url || null,
+  coverPhoto: d.cover_url || null,
+  stats: {
+    subscribers: Number(d.subscribers_count) || 0,
+    totalViews: Number(d.total_views) || 0,
+    videoCount,
+  },
+  role: d.role || "user",
+});
+
+// ==========================================
+// 1. NOW PLAYING
 // ==========================================
 function NowPlaying() {
   const {
     currentTrack, playing, togglePlay, nextTrack, prevTrack,
     progress, duration, seek, shuffle, setShuffle, repeat, setRepeat,
-    volume, changeVolume, favorites, addToFavorites, removeFromFavorites,
-    setShowFull
+    volume, changeVolume, favorites, addToFavorites, removeFromFavorites, setShowFull
   } = useMusicPlayer();
 
   const [touchStartY, setTouchStartY] = useState(null);
@@ -107,51 +110,33 @@ function NowPlaying() {
 
   const handleTouchStart = (e) => setTouchStartY(e.touches[0].clientY);
   const handleTouchMove = (e) => setTouchEndY(e.touches[0].clientY);
-  
   const handleTouchEnd = () => {
     if (touchStartY === null || touchEndY === null) return;
     const diff = touchStartY - touchEndY;
     if (diff > 50) nextTrack();
     else if (diff < -50) prevTrack();
-    setTouchStartY(null);
-    setTouchEndY(null);
+    setTouchStartY(null); setTouchEndY(null);
   };
 
-  const formatTime = (seconds) => {
-    if (!seconds || isNaN(seconds)) return "0:00";
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
+  const cover = currentTrack.cover || currentTrack.thumbnail_url || currentTrack.thumbnail;
+  const isFav = favorites.includes(currentTrack.id);
 
   return (
-    <div
-      className="fixed inset-0 bg-black flex flex-col items-center justify-between text-white z-50"
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
-    >
-      <div
-        className="absolute inset-0 bg-cover bg-center blur-3xl opacity-40 scale-110"
-        style={{ backgroundImage: `url(${currentTrack.cover || currentTrack.thumbnail_url || currentTrack.thumbnail})` }}
-      />
+    <div className="fixed inset-0 bg-black flex flex-col items-center justify-between text-white z-50"
+      onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}>
+      <div className="absolute inset-0 bg-cover bg-center blur-3xl opacity-40 scale-110"
+        style={{ backgroundImage: `url(${cover})` }} />
 
-      <button
-        className="absolute top-6 left-4 z-10 p-2 bg-gray-800/80 backdrop-blur rounded-full hover:bg-gray-700 transition"
-        onClick={() => setShowFull(false)}
-      >
+      <button className="absolute top-6 left-4 z-10 p-2 bg-gray-800/80 backdrop-blur rounded-full hover:bg-gray-700 transition"
+        onClick={() => setShowFull(false)}>
         <Minimize size={24} />
       </button>
 
       <div className="z-10 w-full h-full flex flex-col p-6 max-w-lg mx-auto">
         <div className="h-12"></div>
-
         <div className="flex-1 flex items-center justify-center w-full px-4">
-          <img
-            src={currentTrack.cover || currentTrack.thumbnail_url || currentTrack.thumbnail}
-            alt={currentTrack.title}
-            className="w-full aspect-square object-cover rounded-2xl shadow-2xl bg-gray-800"
-          />
+          <img src={cover} alt={currentTrack.title}
+            className="w-full aspect-square object-cover rounded-2xl shadow-2xl bg-gray-800" />
         </div>
 
         <div className="text-center mt-6 mb-4 px-4">
@@ -160,21 +145,18 @@ function NowPlaying() {
         </div>
 
         <div className="w-full mb-6 px-2">
-          <input
-            type="range"
-            value={progress}
-            max={duration || 100}
+          <input type="range" value={progress} max={duration || 100}
             onChange={(e) => seek(Number(e.target.value))}
-            className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-white"
-          />
+            className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-white" />
           <div className="flex justify-between text-xs text-gray-400 mt-2 font-mono">
-             <span>{formatTime(progress)}</span>
-             <span>{formatTime(duration)}</span>
+            <span>{formatDuration(progress)}</span>
+            <span>{formatDuration(duration)}</span>
           </div>
         </div>
 
         <div className="w-full flex items-center justify-between px-4 mb-8">
-          <button onClick={() => setShuffle(!shuffle)} className={`p-3 rounded-full transition ${shuffle ? "text-blue-500" : "text-gray-400 hover:text-white"}`}>
+          <button onClick={() => setShuffle(!shuffle)}
+            className={`p-3 rounded-full transition ${shuffle ? "text-blue-500" : "text-gray-400 hover:text-white"}`}>
             <Shuffle size={24} fill={shuffle ? "currentColor" : "none"} />
           </button>
           <button onClick={prevTrack} className="p-3 text-gray-300 hover:text-white">
@@ -186,40 +168,28 @@ function NowPlaying() {
           <button onClick={nextTrack} className="p-3 text-gray-300 hover:text-white">
             <SkipForward size={28} fill="currentColor" />
           </button>
-          <button onClick={() => setRepeat(repeat === "none" ? "all" : repeat === "all" ? "one" : "none")} className={`p-3 rounded-full transition ${repeat !== "none" ? "text-blue-500" : "text-gray-400 hover:text-white"}`}>
+          <button onClick={() => setRepeat(repeat === "none" ? "all" : repeat === "all" ? "one" : "none")}
+            className={`p-3 rounded-full transition ${repeat !== "none" ? "text-blue-500" : "text-gray-400 hover:text-white"}`}>
             {repeat === "one" ? <Repeat1 size={24} fill="currentColor" /> : <Repeat size={24} fill={repeat === "all" ? "currentColor" : "none"} />}
           </button>
         </div>
 
         <div className="w-full flex items-center justify-between px-4 pb-4">
-          <button
-            onClick={() => {
-              if (favorites.includes(currentTrack.id)) removeFromFavorites(currentTrack.id);
-              else addToFavorites(currentTrack.id);
-            }}
-            className={`transition ${favorites.includes(currentTrack.id) ? "text-red-500" : "text-gray-400"}`}
-          >
-            <Heart size={24} fill={favorites.includes(currentTrack.id) ? "currentColor" : "none"} />
+          <button onClick={() => (isFav ? removeFromFavorites(currentTrack.id) : addToFavorites(currentTrack.id))}
+            className={`transition ${isFav ? "text-red-500" : "text-gray-400"}`}>
+            <Heart size={24} fill={isFav ? "currentColor" : "none"} />
           </button>
 
           <div className="flex items-center gap-2 w-1/3">
-            <button onClick={() => changeVolume(0)} className="text-gray-400">
+            <button onClick={() => changeVolume(volume === 0 ? 0.8 : 0)} className="text-gray-400">
               {volume === 0 ? <VolumeX size={20} /> : volume < 0.5 ? <Volume1 size={20} /> : <Volume2 size={20} />}
             </button>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={volume}
+            <input type="range" min={0} max={1} step={0.05} value={volume}
               onChange={(e) => changeVolume(Number(e.target.value))}
-              className="flex-1 h-1 bg-gray-600 rounded-full appearance-none cursor-pointer"
-            />
+              className="flex-1 h-1 bg-gray-600 rounded-full appearance-none cursor-pointer" />
           </div>
 
-          <button className="text-gray-400">
-            <MoreHorizontal size={24} />
-          </button>
+          <button className="text-gray-400"><MoreHorizontal size={24} /></button>
         </div>
       </div>
     </div>
@@ -227,32 +197,46 @@ function NowPlaying() {
 }
 
 // ==========================================
-// 2. EDIT PROFILE COMPONENT
+// 2. EDIT PROFILE MODAL (now with error handling)
 // ==========================================
 function EditProfileModal({ isOpen, onClose, profile, onSave, onUploadProfilePic, onUploadCoverPhoto, uploadingProfilePic, uploadingCoverPhoto }) {
   const [formData, setFormData] = useState({ displayName: "", bio: "", location: "", website: "" });
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(null);
   const profilePicRef = useRef(null);
   const coverPhotoRef = useRef(null);
 
   useEffect(() => {
-    if (profile) setFormData({ 
-      displayName: profile.displayName || profile.username || "", 
-      bio: profile.bio || "", 
-      location: profile.location || "", 
-      website: profile.website || "" 
-    });
+    if (isOpen && profile) {
+      setFormData({
+        displayName: profile.displayName || profile.username || "",
+        bio: profile.bio || "",
+        location: profile.location || "",
+        website: profile.website || "",
+      });
+      setSaveError(null);
+    }
   }, [profile, isOpen]);
 
   const handleChange = (e) => setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
 
   const handleSave = async () => {
-    await onSave(formData);
-    if (profilePicRef.current?.files[0]) await onUploadProfilePic(profilePicRef.current.files[0]);
-    if (coverPhotoRef.current?.files[0]) await onUploadCoverPhoto(coverPhotoRef.current.files[0]);
-    onClose();
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await onSave(formData);
+      if (profilePicRef.current?.files[0]) await onUploadProfilePic(profilePicRef.current.files[0]);
+      if (coverPhotoRef.current?.files[0]) await onUploadCoverPhoto(coverPhotoRef.current.files[0]);
+      onClose();
+    } catch (err) {
+      setSaveError(err?.message || "Something went wrong. Please try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (!isOpen) return null;
+  const busy = saving || uploadingProfilePic || uploadingCoverPhoto;
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-40 p-4 overflow-y-auto">
@@ -261,9 +245,14 @@ function EditProfileModal({ isOpen, onClose, profile, onSave, onUploadProfilePic
           <h2 className="text-xl font-bold">Edit Profile</h2>
           <button onClick={onClose} className="p-1 hover:bg-gray-800 rounded-full"><X className="w-6 h-6" /></button>
         </div>
+        {saveError && (
+          <div className="mx-6 mt-4 bg-red-500/10 border border-red-500/40 text-red-400 text-sm rounded-lg px-4 py-2">
+            {saveError}
+          </div>
+        )}
         <div className="p-6 space-y-6">
           <div className="relative w-full h-32 md:h-48 bg-gray-800 rounded-lg overflow-hidden group">
-            <img src={profile.coverPhoto || profile.cover_url || "/default-cover.jpg"} alt="Cover" className="w-full h-full object-cover" />
+            <img src={profile.coverPhoto || "/default-cover.jpg"} alt="Cover" className="w-full h-full object-cover" />
             <label htmlFor="cover-upload" className="absolute inset-0 bg-black bg-opacity-40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
               <div className="bg-white text-black px-4 py-2 rounded-full flex items-center gap-2 font-medium text-sm">
                 <Camera className="w-4 h-4" /> {uploadingCoverPhoto ? "Uploading..." : "Edit Cover"}
@@ -274,7 +263,7 @@ function EditProfileModal({ isOpen, onClose, profile, onSave, onUploadProfilePic
           <div className="relative flex justify-start -mt-12 md:-mt-16 pl-4">
             <div className="relative w-24 h-24 md:w-32 md:h-32">
               <div className="w-full h-full rounded-full p-1 bg-black">
-                <img src={profile.profilePicture || profile.profile_url || "/default-avatar.png"} alt="Profile" className="w-full h-full rounded-full object-cover" />
+                <img src={profile.profilePicture || "/default-avatar.png"} alt="Profile" className="w-full h-full rounded-full object-cover" />
               </div>
               <label htmlFor="profile-upload" className="absolute bottom-1 right-1 bg-blue-600 hover:bg-blue-700 text-white p-2 rounded-full cursor-pointer shadow-lg transition-transform hover:scale-110">
                 <Camera className="w-4 h-4" />
@@ -285,28 +274,33 @@ function EditProfileModal({ isOpen, onClose, profile, onSave, onUploadProfilePic
           <div className="space-y-4 pt-2">
             <div>
               <label className="block text-sm font-medium text-gray-400 mb-1">Name</label>
-              <input type="text" name="displayName" value={formData.displayName} onChange={handleChange} className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 focus:outline-none focus:border-blue-500 text-white" />
+              <input type="text" name="displayName" value={formData.displayName} onChange={handleChange}
+                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 focus:outline-none focus:border-blue-500 text-white" />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-400 mb-1">Bio</label>
-              <textarea name="bio" value={formData.bio} onChange={handleChange} rows={3} className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 focus:outline-none focus:border-blue-500 resize-none text-white" />
+              <textarea name="bio" value={formData.bio} onChange={handleChange} rows={3}
+                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 focus:outline-none focus:border-blue-500 resize-none text-white" />
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-1 flex items-center gap-2"><MapPin className="w-4 h-4" /> Location</label>
-                <input type="text" name="location" value={formData.location} onChange={handleChange} className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 focus:outline-none focus:border-blue-500 text-white" />
+                <input type="text" name="location" value={formData.location} onChange={handleChange}
+                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 focus:outline-none focus:border-blue-500 text-white" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-1 flex items-center gap-2"><ExternalLink className="w-4 h-4" /> Website</label>
-                <input type="text" name="website" value={formData.website} onChange={handleChange} className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 focus:outline-none focus:border-blue-500 text-white" />
+                <input type="text" name="website" value={formData.website} onChange={handleChange}
+                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 focus:outline-none focus:border-blue-500 text-white" />
               </div>
             </div>
           </div>
         </div>
         <div className="p-4 border-t border-gray-800 flex justify-end gap-3">
           <button onClick={onClose} className="px-6 py-2 rounded-lg hover:bg-gray-800 transition-colors font-medium text-gray-300">Cancel</button>
-          <button onClick={handleSave} disabled={uploadingProfilePic || uploadingCoverPhoto} className="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-900 text-white px-6 py-2 rounded-lg flex items-center gap-2 transition-colors font-medium">
-            {uploadingProfilePic || uploadingCoverPhoto ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : null} Save
+          <button onClick={handleSave} disabled={busy}
+            className="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-900 text-white px-6 py-2 rounded-lg flex items-center gap-2 transition-colors font-medium">
+            {busy ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : null} Save
           </button>
         </div>
       </div>
@@ -315,18 +309,10 @@ function EditProfileModal({ isOpen, onClose, profile, onSave, onUploadProfilePic
 }
 
 // ==========================================
-// 3. TIKTOK SHORTS GRID
+// 3. SHORTS GRID
 // ==========================================
 const ShortsGrid = ({ shorts, onPlay }) => {
-  const formatViews = (n) => { 
-    if (!n) return "0"; 
-    if (n >= 1000000) return (n / 1000000).toFixed(1) + "M"; 
-    if (n >= 1000) return (n / 1000).toFixed(1) + "K"; 
-    return n.toString(); 
-  };
-  
   if (!shorts.length) return null;
-  
   return (
     <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 md:gap-3">
       {shorts.map((item) => (
@@ -343,19 +329,19 @@ const ShortsGrid = ({ shorts, onPlay }) => {
               <p className="text-white text-[10px] md:text-xs font-semibold leading-tight line-clamp-2 drop-shadow-lg">{item.title}</p>
               <div className="flex items-center gap-1 mt-1.5">
                 <Play size={10} className="text-white/70" fill="currentColor" />
-                <span className="text-white/70 text-[10px] font-medium">{formatViews(item.views)}</span>
+                <span className="text-white/70 text-[10px] font-medium">{formatNumber(item.views)}</span>
               </div>
             </div>
             <div className="absolute right-1.5 bottom-14 flex flex-col items-center gap-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
               <div className="flex flex-col items-center gap-0.5">
                 <Heart size={16} className="text-white drop-shadow" />
-                <span className="text-white text-[8px] font-bold drop-shadow">{formatViews(Math.floor((item.views || 0) * 0.08))}</span>
+                <span className="text-white text-[8px] font-bold drop-shadow">{formatNumber(item.likes)}</span>
               </div>
               <div className="flex flex-col items-center gap-0.5">
                 <div className="w-5 h-6 rounded-sm bg-gradient-to-b from-blue-400 to-purple-500 flex items-center justify-center">
                   <Disc3 size={12} className="text-white" />
                 </div>
-                <span className="text-white text-[8px] font-bold drop-shadow">{formatViews(Math.floor((item.views || 0) * 0.03))}</span>
+                <span className="text-white text-[8px] font-bold drop-shadow">{formatNumber(Math.floor((item.views || 0) * 0.03))}</span>
               </div>
             </div>
           </div>
@@ -366,17 +352,10 @@ const ShortsGrid = ({ shorts, onPlay }) => {
 };
 
 // ==========================================
-// 4. SPOTIFY MUSIC COMPONENTS
+// 4. MUSIC COMPONENTS
 // ==========================================
 const MusicList = ({ tracks, onPlay, currentTrackId }) => {
   const [hoveredId, setHoveredId] = useState(null);
-  const formatViews = (n) => { 
-    if (!n) return "0"; 
-    if (n >= 1000000) return (n / 1000000).toFixed(1) + "M"; 
-    if (n >= 1000) return (n / 1000).toFixed(1) + "K"; 
-    return n?.toString() || "0"; 
-  };
-
   return (
     <div>
       <div className="grid grid-cols-[40px_1fr_1fr_80px_40px] md:grid-cols-[40px_1fr_1fr_120px_60px] items-center gap-4 px-4 py-2 border-b border-white/10 text-gray-500 text-xs uppercase tracking-wider font-semibold select-none mb-2">
@@ -387,44 +366,37 @@ const MusicList = ({ tracks, onPlay, currentTrackId }) => {
           const isHovered = hoveredId === track.id;
           const isPlaying = currentTrackId === track.id;
           return (
-            <div
-              key={track.id}
+            <div key={track.id}
               className={`group grid grid-cols-[40px_1fr_1fr_80px_40px] md:grid-cols-[40px_1fr_1fr_120px_60px] items-center gap-4 px-4 py-2.5 rounded-lg cursor-pointer transition-all duration-150 ${isPlaying ? "bg-white/10" : isHovered ? "bg-white/5" : "hover:bg-white/5"}`}
-              onMouseEnter={() => setHoveredId(track.id)}
-              onMouseLeave={() => setHoveredId(null)}
-              onClick={() => onPlay(track)}
-            >
+              onMouseEnter={() => setHoveredId(track.id)} onMouseLeave={() => setHoveredId(null)}
+              onClick={() => onPlay(track)}>
               <div className="flex items-center justify-center">
                 {isHovered || isPlaying ? (
-                  <div className={`flex items-center justify-center transition-transform ${isPlaying ? "scale-100" : "scale-90 group-hover:scale-100"}`}>
-                    {isPlaying ? (
-                      <div className="flex items-end gap-[2px] h-4">
-                        <span className="w-[3px] bg-[#1DB954] rounded-full animate-bounce" style={{ height: "60%", animationDelay: "0ms" }}></span>
-                        <span className="w-[3px] bg-[#1DB954] rounded-full animate-bounce" style={{ height: "100%", animationDelay: "150ms" }}></span>
-                        <span className="w-[3px] bg-[#1DB954] rounded-full animate-bounce" style={{ height: "40%", animationDelay: "300ms" }}></span>
-                        <span className="w-[3px] bg-[#1DB954] rounded-full animate-bounce" style={{ height: "80%", animationDelay: "100ms" }}></span>
-                      </div>
-                    ) : (
-                      <Play size={16} className="text-white" fill="currentColor" />
-                    )}
-                  </div>
-                ) : (
-                  <span className="text-gray-500 text-sm font-medium">{index + 1}</span>
-                )}
+                  isPlaying ? (
+                    <div className="flex items-end gap-[2px] h-4">
+                      <span className="w-[3px] bg-[#1DB954] rounded-full animate-bounce" style={{ height: "60%", animationDelay: "0ms" }}></span>
+                      <span className="w-[3px] bg-[#1DB954] rounded-full animate-bounce" style={{ height: "100%", animationDelay: "150ms" }}></span>
+                      <span className="w-[3px] bg-[#1DB954] rounded-full animate-bounce" style={{ height: "40%", animationDelay: "300ms" }}></span>
+                      <span className="w-[3px] bg-[#1DB954] rounded-full animate-bounce" style={{ height: "80%", animationDelay: "100ms" }}></span>
+                    </div>
+                  ) : <Play size={16} className="text-white" fill="currentColor" />
+                ) : <span className="text-gray-500 text-sm font-medium">{index + 1}</span>}
               </div>
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded flex-shrink-0 overflow-hidden bg-gray-800 shadow-md shadow-black/40">
-                  <img src={track.thumbnail_url || track.thumbnail || track.cover} alt={track.title} className="w-full h-full object-cover" />
+                  <img src={track.thumbnail_url || track.cover} alt={track.title} className="w-full h-full object-cover" />
                 </div>
                 <div className="min-w-0">
                   <p className={`text-sm font-medium truncate ${isPlaying ? "text-[#1DB954]" : "text-white"}`}>{track.title}</p>
                   <p className="text-xs text-gray-500 truncate">{track.artist || track.artist_name || "You"}</p>
                 </div>
               </div>
-              <div className="hidden sm:block text-xs text-gray-500 truncate">{track.created_at ? new Date(track.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : ""}</div>
-              <div className="text-right text-xs text-gray-500 font-mono">{track.duration || "--:--"}</div>
+              <div className="hidden sm:block text-xs text-gray-500 truncate">
+                {track.created_at ? new Date(track.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : ""}
+              </div>
+              <div className="text-right text-xs text-gray-500 font-mono">{formatDuration(track.duration)}</div>
               <div className="flex items-center justify-end gap-1">
-                <span className="text-xs text-gray-600 hidden md:inline">{formatViews(track.views)}</span>
+                <span className="text-xs text-gray-600 hidden md:inline">{formatNumber(track.views)}</span>
                 <button onClick={(e) => e.stopPropagation()} className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-white transition-all p-1"><MoreHorizontal size={16} /></button>
               </div>
             </div>
@@ -438,7 +410,7 @@ const MusicList = ({ tracks, onPlay, currentTrackId }) => {
 const MusicFeaturedCard = ({ track, onPlay, isPlaying }) => (
   <div className={`group bg-white/5 hover:bg-white/10 rounded-lg p-4 cursor-pointer transition-all duration-300 ${isPlaying ? 'ring-1 ring-[#1DB954]' : ''}`} onClick={() => onPlay(track)}>
     <div className="relative aspect-square rounded-md overflow-hidden mb-4 shadow-xl shadow-black/40">
-      <img src={track.thumbnail_url || track.thumbnail || track.cover} alt={track.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+      <img src={track.thumbnail_url || track.cover} alt={track.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
       <div className={`absolute bottom-2 right-2 w-12 h-12 rounded-full bg-[#1DB954] flex items-center justify-center shadow-lg shadow-black/40 transition-all duration-300 hover:scale-105 hover:bg-[#1ed760] ${isPlaying ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100'}`}>
         <Play className="text-black ml-0.5" size={22} fill="currentColor" />
       </div>
@@ -448,30 +420,16 @@ const MusicFeaturedCard = ({ track, onPlay, isPlaying }) => (
   </div>
 );
 
-const formatNumber = (num) => { 
-  if (!num) return "0"; 
-  if (num >= 1000000) return (num / 1000000).toFixed(1) + "M"; 
-  if (num >= 1000) return (num / 1000).toFixed(1) + "K"; 
-  return num.toString(); 
-};
-
 // ==========================================
-// 5. MAIN PROFILE PAGE COMPONENT
+// 5. MAIN PROFILE PAGE
 // ==========================================
 export default function MyProfilePage() {
   const navigate = useNavigate();
-  const {
-    tracks,
-    playTrack,
-    currentTrack,
-    showFull
-  } = useMusicPlayer();
+  const { tracks, playTrack, currentTrack, showFull } = useMusicPlayer();
 
-  // Backend data state
   const [profile, setProfile] = useState(null);
   const [videos, setVideos] = useState([]);
   const [shorts, setShorts] = useState([]);
-  
   const [activeTab, setActiveTab] = useState("videos");
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -482,213 +440,95 @@ export default function MyProfilePage() {
   const [uploadingCoverPhoto, setUploadingCoverPhoto] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  // Check for token on mount
   useEffect(() => {
-    const token = getToken();
-    if (!token) {
-      navigate("/login");
-      return;
-    }
+    if (!getToken()) navigate("/login");
   }, [navigate]);
 
-  // Fetch all data from backend on mount
+  // Fetch everything from the backend
   useEffect(() => {
-    const fetchAllData = async () => {
-      const token = getToken();
-      if (!token) return;
-
+    let cancelled = false;
+    (async () => {
       try {
         setIsLoading(true);
         setError(null);
-        
-        const [profileRes, videosRes, shortsRes] = await Promise.all([
-          fetch(`${BACKEND}/api/users/profile`, {
-            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
-          }),
-          fetch(`${BACKEND}/api/users/my/videos`, {
-            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
-          }),
-          fetch(`${BACKEND}/api/users/my/shorts`, {
-            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
-          })
+        const [profileData, videosData, shortsData] = await Promise.all([
+          fetchProfile(),
+          fetchMyVideos().catch(() => []),
+          fetchMyShorts().catch(() => []),
         ]);
-
-        // Handle 401 unauthorized
-        if (profileRes.status === 401 || videosRes.status === 401 || shortsRes.status === 401) {
+        if (cancelled) return;
+        const vidList = Array.isArray(videosData) ? videosData : [];
+        setProfile(normalizeProfile(profileData, vidList.length));
+        setVideos(vidList);
+        setShorts(Array.isArray(shortsData) ? shortsData : []);
+      } catch (err) {
+        if (cancelled) return;
+        if (err.status === 401) {
           localStorage.removeItem("mintza_token");
           navigate("/login");
           return;
         }
-
-        const profileData = await profileRes.json();
-        const videosData = videosRes.ok ? await videosRes.json() : [];
-        const shortsData = shortsRes.ok ? await shortsRes.json() : [];
-
-        // Normalize profile data from backend
-        const normalizedProfile = {
-          id: profileData.id,
-          username: profileData.username,
-          displayName: profileData.display_name || profileData.displayName || profileData.username,
-          email: profileData.email,
-          bio: profileData.bio || "",
-          location: profileData.location || "",
-          website: profileData.website || "",
-          is_verified: profileData.is_verified || false,
-          profilePicture: profileData.profile_url || profileData.profilePicture || null,
-          coverPhoto: profileData.cover_url || profileData.coverPhoto || null,
-          stats: {
-            subscribers: profileData.subscribers_count || profileData.stats?.subscribers || 0,
-            totalViews: profileData.total_views || profileData.stats?.totalViews || 0,
-            videoCount: Array.isArray(videosData) ? videosData.length : 0
-          },
-          role: profileData.role || "user"
-        };
-
-        setProfile(normalizedProfile);
-        setVideos(Array.isArray(videosData) ? videosData : []);
-        setShorts(Array.isArray(shortsData) ? shortsData : []);
-      } catch (err) {
-        console.error("Failed to load profile data:", err);
+        console.error("Failed to load profile:", err);
         setError("Failed to load profile. Please try again.");
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
-    };
-
-    fetchAllData();
+    })();
+    return () => { cancelled = true; };
   }, [navigate]);
 
-  // Save profile to backend
-  const handleSaveProfile = async (data) => { 
-    const token = getToken();
+  const handleSaveProfile = async (data) => {
     try {
-      const res = await fetch(`${BACKEND}/api/users/profile`, {
-        method: 'PUT',
-        headers: { 
-          'Authorization': `Bearer ${token}`, 
-          'Content-Type': 'application/json' 
-        },
-        body: JSON.stringify({
-          display_name: data.displayName,
-          bio: data.bio,
-          location: data.location,
-          website: data.website
-        })
-      });
-      
-      if (res.status === 401) {
-        localStorage.removeItem("mintza_token");
-        navigate("/login");
-        return;
-      }
-      
-      if (!res.ok) throw new Error("Failed to save profile");
-      
-      setProfile((prev) => ({ 
-        ...prev, 
-        displayName: data.displayName,
+      await updateProfile({
+        display_name: data.displayName,
         bio: data.bio,
         location: data.location,
-        website: data.website
-      }));
-    } catch (err) {
-      console.error("Failed to save profile:", err);
-    }
-  };
-  
-  // Upload profile picture to backend (S3)
-  const handleUploadProfilePic = async (file) => { 
-    const token = getToken();
-    setUploadingProfilePic(true); 
-    try {
-      const formData = new FormData();
-      formData.append('profile_pic', file);
-      
-      const res = await fetch(`${BACKEND}/api/users/profile/pic`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` },
-        body: formData
+        website: data.website,
       });
-
-      if (res.status === 401) {
-        localStorage.removeItem("mintza_token");
-        navigate("/login");
-        return;
-      }
-      
-      if (!res.ok) throw new Error("Failed to upload profile picture");
-      
-      const response = await res.json();
-      const newUrl = response.profile_url || response.url;
-      setProfile(prev => ({ ...prev, profilePicture: newUrl }));
+      setProfile((prev) => (prev ? { ...prev, ...data } : prev));
     } catch (err) {
-      console.error("Failed to upload profile picture:", err);
-      // Fallback to local preview if upload fails
-      setProfile(prev => ({ ...prev, profilePicture: URL.createObjectURL(file) }));
-    } finally {
-      setUploadingProfilePic(false); 
+      if (err.status === 401) { localStorage.removeItem("mintza_token"); navigate("/login"); return; }
+      throw err; // modal displays it
     }
   };
-  
-  // Upload cover photo to backend (S3)
-  const handleUploadCoverPhoto = async (file) => { 
-    const token = getToken();
-    setUploadingCoverPhoto(true); 
+
+  const handleUploadProfilePic = async (file) => {
+    setUploadingProfilePic(true);
     try {
-      const formData = new FormData();
-      formData.append('cover_photo', file);
-      
-      const res = await fetch(`${BACKEND}/api/users/cover`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` },
-        body: formData
-      });
-
-      if (res.status === 401) {
-        localStorage.removeItem("mintza_token");
-        navigate("/login");
-        return;
-      }
-      
-      if (!res.ok) throw new Error("Failed to upload cover photo");
-      
-      const response = await res.json();
-      const newUrl = response.cover_url || response.url;
-      setProfile(prev => ({ ...prev, coverPhoto: newUrl }));
+      const res = await uploadProfilePicture(file);
+      const url = res.profile_url || res.url;
+      if (url) setProfile((prev) => (prev ? { ...prev, profilePicture: url } : prev));
     } catch (err) {
-      console.error("Failed to upload cover photo:", err);
-      setProfile(prev => ({ ...prev, coverPhoto: URL.createObjectURL(file) }));
+      if (err.status === 401) { localStorage.removeItem("mintza_token"); navigate("/login"); return; }
+      throw err;
     } finally {
-      setUploadingCoverPhoto(false); 
+      setUploadingProfilePic(false);
     }
   };
 
-  // Handle logout
+  const handleUploadCoverPhoto = async (file) => {
+    setUploadingCoverPhoto(true);
+    try {
+      const res = await uploadCoverPicture(file);
+      const url = res.cover_url || res.url;
+      if (url) setProfile((prev) => (prev ? { ...prev, coverPhoto: url } : prev));
+    } catch (err) {
+      if (err.status === 401) { localStorage.removeItem("mintza_token"); navigate("/login"); return; }
+      throw err;
+    } finally {
+      setUploadingCoverPhoto(false);
+    }
+  };
+
   const handleLogout = async () => {
     if (loggingOut) return;
     setLoggingOut(true);
-    
-    try {
-      await fetch(`${BACKEND}/api/auth/logout`, {
-        method: 'POST',
-        headers: { 
-          'Authorization': `Bearer ${getToken()}`, 
-          'Content-Type': 'application/json' 
-        }
-      });
-    } catch (err) {
-      console.error("Logout error:", err);
-    }
-    
-    localStorage.removeItem("mintza_token");
+    await logoutUser();
     navigate("/login");
   };
 
-  const handlePlayMusic = (track) => {
-    playTrack(track);
-  };
+  const handlePlayMusic = (track) => playTrack(track);
 
-  // Loading state
   if (isLoading) {
     return (
       <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center">
@@ -698,17 +538,11 @@ export default function MyProfilePage() {
     );
   }
 
-  // Error state
   if (error && !profile) {
     return (
       <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center p-4">
         <p className="text-red-400 mb-4">{error}</p>
-        <button 
-          onClick={() => window.location.reload()} 
-          className="px-6 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg transition"
-        >
-          Retry
-        </button>
+        <button onClick={() => window.location.reload()} className="px-6 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg transition">Retry</button>
       </div>
     );
   }
@@ -738,17 +572,9 @@ export default function MyProfilePage() {
               <input type="text" placeholder="Search..." className="bg-[#27272a] text-white placeholder-white/40 rounded-full pl-4 pr-10 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none w-64 border border-white/10" />
               <Search className="absolute right-3 top-2.5 text-white/40 w-4 h-4" />
             </div>
-            <button 
-              onClick={handleLogout} 
-              disabled={loggingOut}
-              className="text-gray-400 hover:text-white p-2 rounded-full hover:bg-white/10 transition disabled:opacity-50" 
-              title="Logout"
-            >
-              {loggingOut ? (
-                <div className="w-5 h-5 border-2 border-gray-400/30 border-t-gray-400 rounded-full animate-spin" />
-              ) : (
-                <LogOut size={20} />
-              )}
+            <button onClick={handleLogout} disabled={loggingOut}
+              className="text-gray-400 hover:text-white p-2 rounded-full hover:bg-white/10 transition disabled:opacity-50" title="Logout">
+              {loggingOut ? <div className="w-5 h-5 border-2 border-gray-400/30 border-t-gray-400 rounded-full animate-spin" /> : <LogOut size={20} />}
             </button>
           </div>
         </div>
@@ -818,11 +644,7 @@ export default function MyProfilePage() {
                 <span className="text-gray-500">views</span>
               </div>
             </div>
-            {profile.bio && (
-              <p className="mt-3 text-gray-300 text-sm leading-relaxed max-w-2xl">
-                {profile.bio.split("\n")[0]}
-              </p>
-            )}
+            {profile.bio && <p className="mt-3 text-gray-300 text-sm leading-relaxed max-w-2xl">{profile.bio.split("\n")[0]}</p>}
           </div>
         </div>
       </div>
@@ -833,13 +655,12 @@ export default function MyProfilePage() {
           {tabs.map((tab) => {
             const Icon = tab.icon;
             return (
-              <button key={tab.key} onClick={() => setActiveTab(tab.key)} className={`flex items-center gap-2 pb-3 px-4 border-b-2 transition-all text-sm font-medium tracking-wide whitespace-nowrap ${activeTab === tab.key ? "border-white text-white" : "border-transparent text-gray-500 hover:text-gray-300"}`}>
+              <button key={tab.key} onClick={() => setActiveTab(tab.key)}
+                className={`flex items-center gap-2 pb-3 px-4 border-b-2 transition-all text-sm font-medium tracking-wide whitespace-nowrap ${activeTab === tab.key ? "border-white text-white" : "border-transparent text-gray-500 hover:text-gray-300"}`}>
                 {Icon && <Icon size={16} />}
                 {tab.label}
                 {tab.count !== null && (
-                  <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeTab === tab.key ? "bg-white/20 text-white" : "bg-white/5 text-gray-600"}`}>
-                    {tab.count}
-                  </span>
+                  <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeTab === tab.key ? "bg-white/20 text-white" : "bg-white/5 text-gray-600"}`}>{tab.count}</span>
                 )}
               </button>
             );
@@ -847,9 +668,8 @@ export default function MyProfilePage() {
         </div>
       </div>
 
-      {/* CONTENT AREA */}
+      {/* CONTENT */}
       <div className="container mx-auto px-4 py-8 pb-20">
-        {/* SHORTS TAB */}
         {isShortsTab && (
           <>
             <div className="flex items-center gap-3 mb-6">
@@ -861,71 +681,48 @@ export default function MyProfilePage() {
                 <p className="text-gray-500 text-xs">{shorts.length} shorts</p>
               </div>
             </div>
-            {shorts.length > 0 ? (
-              <ShortsGrid shorts={shorts} onPlay={(id) => navigate(`/shorts/${id}`)} />
-            ) : (
-              <EmptyState message="No shorts uploaded yet" icon={<Play size={48} className="text-gray-600" />} />
-            )}
+            {shorts.length > 0 ? <ShortsGrid shorts={shorts} onPlay={(id) => navigate(`/shorts/${id}`)} />
+              : <EmptyState message="No shorts uploaded yet" icon={<Play size={48} className="text-gray-600" />} />}
           </>
         )}
 
-        {/* MUSIC TAB */}
         {isMusicTab && (
           <>
             <div className="flex flex-col md:flex-row items-center md:items-end gap-6 mb-10">
               <div className="w-44 h-44 md:w-52 md:h-52 rounded-lg overflow-hidden bg-gray-800 shadow-2xl shadow-black/60 flex-shrink-0">
                 {tracks.length > 0 ? (
-                  <img src={tracks[0].thumbnail_url || tracks[0].thumbnail || tracks[0].cover} alt="Playlist" className="w-full h-full object-cover" />
+                  <img src={tracks[0].thumbnail_url || tracks[0].cover} alt="Playlist" className="w-full h-full object-cover" />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-gray-600">
-                    <Music size={48} />
-                  </div>
+                  <div className="w-full h-full flex items-center justify-center text-gray-600"><Music size={48} /></div>
                 )}
               </div>
               <div className="text-center md:text-left">
                 <p className="text-xs font-bold uppercase tracking-widest text-gray-400">Playlist</p>
                 <h2 className="text-3xl md:text-5xl font-black text-white mt-2 leading-tight">My Music</h2>
-                <p className="text-gray-400 text-sm mt-3">
-                  {tracks.length} tracks · {formatNumber(tracks.reduce((a, b) => a + (b.views || 0), 0))} total plays
-                </p>
+                <p className="text-gray-400 text-sm mt-3">{tracks.length} tracks · {formatNumber(tracks.reduce((a, b) => a + (b.views || 0), 0))} total plays</p>
               </div>
             </div>
-            
             <div className="flex items-center gap-4 mb-6">
-              <button 
-                onClick={() => tracks.length && handlePlayMusic(tracks[0])} 
-                className="w-14 h-14 rounded-full bg-[#1DB954] flex items-center justify-center shadow-lg shadow-[#1DB954]/30 hover:scale-105 hover:bg-[#1ed760] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
-                disabled={!tracks.length}
-              >
+              <button onClick={() => tracks.length && handlePlayMusic(tracks[0])} disabled={!tracks.length}
+                className="w-14 h-14 rounded-full bg-[#1DB954] flex items-center justify-center shadow-lg shadow-[#1DB954]/30 hover:scale-105 hover:bg-[#1ed760] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100">
                 <Play className="text-black ml-1" size={24} fill="currentColor" />
               </button>
             </div>
-
             {tracks.length > 0 && (
               <div className="mb-8">
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                   {tracks.slice(0, 5).map((track) => (
-                    <MusicFeaturedCard 
-                      key={track.id} 
-                      track={track} 
-                      onPlay={handlePlayMusic} 
-                      isPlaying={currentTrack?.id === track.id} 
-                    />
+                    <MusicFeaturedCard key={track.id} track={track} onPlay={handlePlayMusic} isPlaying={currentTrack?.id === track.id} />
                   ))}
                 </div>
               </div>
             )}
-
             <div className="border-t border-white/10 my-6"></div>
-            {tracks.length > 0 ? (
-              <MusicList tracks={tracks} onPlay={handlePlayMusic} currentTrackId={currentTrack?.id} />
-            ) : (
-              <EmptyState message="No music uploaded yet" icon={<Music size={48} className="text-gray-600" />} />
-            )}
+            {tracks.length > 0 ? <MusicList tracks={tracks} onPlay={handlePlayMusic} currentTrackId={currentTrack?.id} />
+              : <EmptyState message="No music uploaded yet" icon={<Music size={48} className="text-gray-600" />} />}
           </>
         )}
 
-        {/* ABOUT TAB */}
         {activeTab === "about" && (
           <div className="max-w-2xl space-y-8">
             <div>
@@ -959,7 +756,6 @@ export default function MyProfilePage() {
           </div>
         )}
 
-        {/* VIDEOS TAB */}
         {activeTab === "videos" && (
           <>
             {videos.length > 0 ? (
@@ -973,8 +769,8 @@ export default function MyProfilePage() {
                           <Play className="text-white ml-1" size={24} fill="currentColor" />
                         </div>
                       </div>
-                      {item.duration && (
-                        <div className="absolute bottom-2 right-2 bg-black/80 backdrop-blur-sm text-white text-xs font-medium px-1.5 py-0.5 rounded">{item.duration}</div>
+                      {item.duration > 0 && (
+                        <div className="absolute bottom-2 right-2 bg-black/80 backdrop-blur-sm text-white text-xs font-medium px-1.5 py-0.5 rounded">{formatDuration(item.duration)}</div>
                       )}
                       {item.views > 0 && (
                         <div className="absolute top-2 left-2 bg-black/60 backdrop-blur-sm text-white text-xs font-bold px-1.5 py-0.5 rounded">{item.views.toLocaleString()} views</div>
@@ -986,14 +782,11 @@ export default function MyProfilePage() {
                   </div>
                 ))}
               </div>
-            ) : (
-              <EmptyState message="No videos uploaded yet" icon={<Grid size={48} className="text-gray-600" />} />
-            )}
+            ) : <EmptyState message="No videos uploaded yet" icon={<Grid size={48} className="text-gray-600" />} />}
           </>
         )}
       </div>
 
-      {/* EDIT PROFILE MODAL */}
       <EditProfileModal
         isOpen={showEditProfile}
         onClose={() => setShowEditProfile(false)}
@@ -1005,14 +798,13 @@ export default function MyProfilePage() {
         uploadingCoverPhoto={uploadingCoverPhoto}
       />
 
-      {/* NOW PLAYING MODAL */}
       {showFull && currentTrack && <NowPlaying />}
     </div>
   );
 }
 
 // ==========================================
-// 6. EMPTY STATE COMPONENT
+// 6. EMPTY STATE
 // ==========================================
 function EmptyState({ message, icon }) {
   return (
