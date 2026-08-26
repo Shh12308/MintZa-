@@ -614,7 +614,7 @@ export default function UploadShorts() {
       fd.append("title", title.trim());
       fd.append("description", desc.trim());
       fd.append("category", category);
-      fd.append("isShort", "true");
+      fd.append("is_short", "true");
       fd.append("isPublic", "true");
       fd.append("ageRestriction", "none");
 
