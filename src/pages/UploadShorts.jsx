@@ -618,7 +618,7 @@ export default function UploadShorts() {
       fd.append("isPublic", "true");
       fd.append("ageRestriction", "none");
 
-      await axios.post(`${BACKEND}/api/uploads`, fd, {
+            await axios.post(`${BACKEND}/api/uploads`, fd, {
         headers: authHeaders(),
       });
 
@@ -628,26 +628,27 @@ export default function UploadShorts() {
 
       setSuccess(true);
       toast("Posted!", "success");
-    } } catch (err) {
-  console.error("POST /api/uploads FAILED");
-  console.error("status:", err.response?.status);
-  console.error("data:", err.response?.data);
-  console.error("url:", err.config?.url);
-  console.error("method:", err.config?.method);
-  console.error("full error:", err);
 
-  toast(
-    "Failed: " +
-      (err.response?.data?.error ||
-       err.response?.data?.message ||
-       err.message ||
-       "Unknown error"),
-    "error"
-  );
-}
+    } catch (err) {
+      console.error("POST /api/uploads FAILED");
+      console.error("status:", err.response?.status);
+      console.error("data:", err.response?.data);
+      console.error("url:", err.config?.url);
+      console.error("method:", err.config?.method);
+      console.error("full error:", err);
+
+      toast(
+        "Failed: " +
+          (err.response?.data?.error ||
+            err.response?.data?.message ||
+            err.message ||
+            "Unknown error"),
+        "error"
+      );
     } finally {
       setUploading(false);
     }
+    
   };
 
   const fmt = (s) => {
