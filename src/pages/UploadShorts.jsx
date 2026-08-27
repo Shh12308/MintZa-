@@ -11,7 +11,7 @@ import {
   ChevronUp, MessageSquare, Wand2, ArrowLeft,
   Timer, RotateCcw, Eye
 } from "lucide-react";
-import { BACKEND, authHeaders } from "../utils/api";
+import { BACKEND } from "../utils/api";
 
 /* ===== TIKTOK DESIGN TOKENS ===== */
 const TK = {
@@ -120,6 +120,11 @@ export default function UploadShorts() {
   const [toasts, setToasts] = useState([]);
   const [showTools, setShowTools] = useState(true);
 
+  const getAuthHeaders = () => {
+  const token = localStorage.getItem("mintza_token");
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
+  
   const safeDur = dur && isFinite(dur) ? dur : 1;
 
   const toast = useCallback((msg, type = "info") => {
