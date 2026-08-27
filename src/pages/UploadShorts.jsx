@@ -637,22 +637,27 @@ const authHeaders = () => {
       toast("Posted!", "success");
 
     } catch (err) {
-      console.error("POST /api/uploads FAILED");
-      console.error("status:", err.response?.status);
-      console.error("data:", err.response?.data);
-      console.error("url:", err.config?.url);
-      console.error("method:", err.config?.method);
-      console.error("full error:", err);
+  console.error("POST /api/uploads FAILED");
+  console.error("status:", err.response?.status);
+  console.error("data:", err.response?.data);
 
-      toast(
-        "Failed: " +
-          (err.response?.data?.error ||
-            err.response?.data?.message ||
-            err.message ||
-            "Unknown error"),
-        "error"
-      );
-    } finally {
+  // Handle "User not found" - clear stale token
+  if (err.response?.data?.error === "User not found." || err.response?.status === 404) {
+    localStorage.removeItem("mintza_token");
+    toast("Session expired. Please log in again.", "error");
+    setTimeout(() => navigate("/login"), 1500);
+    return;
+  }
+
+  toast(
+    "Failed: " +
+      (err.response?.data?.error ||
+        err.response?.data?.message ||
+        err.message ||
+        "Unknown error"),
+    "error"
+  );
+} finally {
       setUploading(false);
     }
     
