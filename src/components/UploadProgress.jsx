@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { BACKEND } from "../utils/api";
-import { useSocket } from "../hooks/useSocket";
+import { useSocketEvent } from "../hooks/useSocket";
 import { X, Shield, FileImage, UploadCloud } from "lucide-react";
 
 export default function UploadProgress({ file, onClose, onComplete }) {
