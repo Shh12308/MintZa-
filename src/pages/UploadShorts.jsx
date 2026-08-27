@@ -129,14 +129,7 @@ if (!token) {
   navigate("/login");
   return;
 }
-// cheap pre-flight so you never waste a render on a dead session
-try {
-  await axios.get(`${BACKEND}/api/auth/me`, { headers: authHeaders() });
-} catch {
-  toast("Session expired — log in again", "error");
-  navigate("/login");
-  return;
-}
+  };
 
   const toast = useCallback((msg, type = "info") => {
     const id = Date.now() + Math.random();
