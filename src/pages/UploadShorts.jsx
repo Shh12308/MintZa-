@@ -122,13 +122,16 @@ export default function UploadShorts() {
 
   const safeDur = dur && isFinite(dur) ? dur : 1;
 
-  const authHeaders = () => {
+const authHeaders = () => {
     const token = localStorage.getItem("mintza_token");
-if (!token) {
-  toast("Please log in to post", "error");
-  navigate("/login");
-  return;
-}
+    if (!token) {
+      toast("Please log in to post", "error");
+      navigate("/login");
+      return {}; // Return empty object to prevent undefined
+    }
+    return {
+      Authorization: `Bearer ${token}`,
+    };
   };
 
   const toast = useCallback((msg, type = "info") => {
