@@ -123,9 +123,20 @@ export default function UploadShorts() {
   const safeDur = dur && isFinite(dur) ? dur : 1;
 
   const authHeaders = () => {
-    const t = localStorage.getItem("mintza_token");
-    return t ? { Authorization: `Bearer ${t}` } : {};
-  };
+    const token = localStorage.getItem("mintza_token");
+if (!token) {
+  toast("Please log in to post", "error");
+  navigate("/login");
+  return;
+}
+// cheap pre-flight so you never waste a render on a dead session
+try {
+  await axios.get(`${BACKEND}/api/auth/me`, { headers: authHeaders() });
+} catch {
+  toast("Session expired — log in again", "error");
+  navigate("/login");
+  return;
+}
 
   const toast = useCallback((msg, type = "info") => {
     const id = Date.now() + Math.random();
