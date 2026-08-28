@@ -33,8 +33,8 @@ const CreatorDashboard = lazy(() => import("../pages/CreatorDashboard"));
 const MusicUploadPage = lazy(() => import("../pages/UploadMusicPage"));
 const CreateProduct = lazy(() => import("../pages/CreateProduct"));
 const ApplyPage = lazy(() => import("../pages/Apply"));
-import FollowersList from '../pages/FollowersList';
-import FollowingList from '../pages/FollowingList';
+const FollowersList = lazy(() => import("../pages/FollowersList"));
+const FollowingList = lazy(() => import("../pages/FollowingList"));
 
 const ExplorePage = lazy(() => import("../pages/ExplorePage"));
 const Premium = lazy(() => import("../pages/Premium"));
