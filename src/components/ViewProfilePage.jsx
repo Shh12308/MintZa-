@@ -1,5 +1,5 @@
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import FollowButton from '../components/FollowButton';
 import MessageButton from '../components/MessageButton';
 
@@ -41,6 +41,7 @@ export default function ViewProfilePage() {
 
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("videos");
 
   const [videos, setVideos] = useState([]);
@@ -62,50 +63,79 @@ export default function ViewProfilePage() {
   const isBlocked = profile?.blockedByViewer || profile?.viewerBlockedUser;
   const canViewPrivate = isOwner || profile?.isPrivate === false || profile?.isFollowing;
 
-  useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        setError(null);
-        const token = getToken();
-        const headers = token ? { Authorization: `Bearer ${token}` } : {};
-        const res = await fetch(`${BACKEND}/api/users/${username}`, { headers });
-        const data = await res.json();
+  // Fetch profile data
+  const fetchProfile = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const token = getToken();
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await fetch(`${BACKEND}/api/users/${username}`, { headers });
+      const data = await res.json();
 
-        if (!res.ok) {
-          setError(data.error || "User not found");
-          return;
-        }
+      console.log("Profile API response:", data);
 
-        const user = data.user || data.data || data;
-        if (!user || !user.username) {
-          setError("Invalid response from server");
-          return;
-        }
-
-        if (user.isSelf === undefined) {
-          user.isSelf = false;
-        }
-
-        setProfile(user);
-        setStories(user.stories || data.stories || []);
-        setHighlights(user.highlights || data.highlights || []);
-
-        if (!user.isPrivate || user.isSelf || user.isFollowing) {
-          setVideos(user.videos || []);
-          setShorts(user.shorts || []);
-          setMusic(user.music || []);
-          setReposts(user.reposts || []);
-          setLikes(user.likes || []);
-        }
-      } catch (err) {
-        console.error("Error fetching profile:", err);
-        setError("Failed to load profile");
+      if (!res.ok) {
+        setError(data.error || "User not found");
+        return;
       }
-    };
 
+      // Backend returns: { user: {...}, stories: [...], videos: [...], ... }
+      const user = data.user || data.data || data;
+      
+      if (!user || !user.username) {
+        setError("Invalid response from server");
+        return;
+      }
+
+      // Set isSelf if not provided by backend
+      if (user.isSelf === undefined) {
+        const tokenData = JSON.parse(localStorage.getItem("mintza_user") || "{}");
+        user.isSelf = tokenData.id === user.id || tokenData.username === user.username;
+      }
+
+      setProfile(user);
+      
+      // FIX: Always use data.* for content arrays (they're at root level, NOT inside user object)
+      setStories(data.stories || []);
+      setHighlights(data.highlights || []);
+
+      const canSeeContent = !user.isPrivate || user.isSelf || user.isFollowing;
+      
+      if (canSeeContent) {
+        console.log("Setting content:", {
+          videos: data.videos?.length,
+          shorts: data.shorts?.length,
+          music: data.music?.length,
+          reposts: data.reposts?.length,
+          likes: data.likes?.length
+        });
+        
+        setVideos(data.videos || []);
+        setShorts(data.shorts || []);
+        setMusic(data.music || []);
+        setReposts(data.reposts || []);
+        setLikes(data.likes || []);
+      } else {
+        setVideos([]);
+        setShorts([]);
+        setMusic([]);
+        setReposts([]);
+        setLikes([]);
+      }
+    } catch (err) {
+      console.error("Error fetching profile:", err);
+      setError("Failed to load profile");
+    } finally {
+      setLoading(false);
+    }
+  }, [username]);
+
+  useEffect(() => {
     fetchProfile();
-  }, [username, navigate]);
+  }, [fetchProfile]);
 
+  // Story auto-advance
   useEffect(() => {
     if (activeStoryIndex !== null && stories[activeStoryIndex]) {
       storyTimer.current = setTimeout(() => {
@@ -138,8 +168,8 @@ export default function ViewProfilePage() {
     }));
 
     // If following a public account, refetch content
-    if (isFollowing && !profile.isPrivate) {
-      fetchContent();
+    if (isFollowing && profile.isPrivate) {
+      fetchProfile();
     }
 
     // If unfollowing a private account, clear content
@@ -149,25 +179,6 @@ export default function ViewProfilePage() {
       setMusic([]);
       setReposts([]);
       setLikes([]);
-    }
-  };
-
-  const fetchContent = async () => {
-    try {
-      const res = await fetch(`${BACKEND}/api/users/${username}`, {
-        headers: getAuthHeaders(),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const user = data.user || data.data || data;
-        setVideos(user.videos || []);
-        setShorts(user.shorts || []);
-        setMusic(user.music || []);
-        setReposts(user.reposts || []);
-        setLikes(user.likes || []);
-      }
-    } catch (err) {
-      console.error("Fetch content error:", err);
     }
   };
 
@@ -223,47 +234,7 @@ export default function ViewProfilePage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleSendMessage = async () => {
-    if (!profile?.id) return;
-    
-    const token = getToken();
-    if (!token) {
-      navigate("/login");
-      return;
-    }
-
-    try {
-      const res = await fetch(`${BACKEND}/api/chats/direct`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...getAuthHeaders(),
-        },
-        body: JSON.stringify({ userId: profile.id }),
-      });
-
-      const data = await res.json();
-      
-      if (res.ok) {
-        navigate('/messages', {
-          state: {
-            openChat: {
-              id: data.id,
-              name: profile.username,
-              avatar: profile.profile_url || profile.profilePicture || profile.avatar,
-              type: data.type,
-              otherUserId: profile.id,
-            },
-          },
-        });
-      } else {
-        console.error("Failed to create chat:", data);
-      }
-    } catch (err) {
-      console.error("Send message error:", err);
-    }
-  };
-
+  // Error state
   if (error) {
     return (
       <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center text-center px-4">
@@ -279,6 +250,7 @@ export default function ViewProfilePage() {
     );
   }
 
+  // Banned state
   if (isBanned) {
     return (
       <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center text-center px-4">
@@ -290,6 +262,7 @@ export default function ViewProfilePage() {
     );
   }
 
+  // Blocked state
   if (isBlocked) {
     return (
       <div className="flex flex-col items-center justify-center h-screen bg-black text-white">
@@ -302,7 +275,8 @@ export default function ViewProfilePage() {
     );
   }
 
-  if (!profile) {
+  // Loading state
+  if (loading || !profile) {
     return (
       <div className="flex justify-center items-center h-screen bg-black">
         <div className="text-white text-center">
@@ -321,39 +295,35 @@ export default function ViewProfilePage() {
 
   const getContentForTab = () => {
     switch (activeTab) {
-      case "videos":
-        return videos;
-      case "shorts":
-        return shorts;
-      case "music":
-        return music;
-      case "reposts":
-        return sortedReposts;
-      case "likes":
-        return likes;
-      default:
-        return [];
+      case "videos": return videos;
+      case "shorts": return shorts;
+      case "music": return music;
+      case "reposts": return sortedReposts;
+      case "likes": return likes;
+      default: return [];
     }
   };
 
   const renderContentItem = (item, index) => {
     const isRepost = activeTab === "reposts";
+    const isMusic = activeTab === "music";
     const originalVideo = isRepost ? item.originalVideo : item;
 
-    if (!originalVideo) return null;
+    if (!originalVideo && !isMusic) return null;
 
     const thumbnail =
-      originalVideo.thumbnail_url ||
-      originalVideo.thumbnail ||
-      originalVideo.poster;
-    const itemTitle = originalVideo.title || "Untitled";
-    const itemViews = originalVideo.views || 0;
-    const itemDuration = originalVideo.duration || "";
-    const itemDate = originalVideo.created_at || originalVideo.createdAt;
-    const itemId = originalVideo.id || originalVideo._id || index;
+      originalVideo?.thumbnail_url ||
+      originalVideo?.thumbnail ||
+      item.thumbnail ||
+      item.poster;
+    const itemTitle = originalVideo?.title || item.title || "Untitled";
+    const itemViews = originalVideo?.views || item.views || 0;
+    const itemDuration = originalVideo?.duration || item.duration || "";
+    const itemDate = originalVideo?.created_at || originalVideo?.createdAt || item.createdAt;
+    const itemId = originalVideo?.id || item.id || item._id || index;
     const isShort =
-      originalVideo.is_short ||
-      originalVideo.isShort ||
+      originalVideo?.is_short ||
+      originalVideo?.isShort ||
       activeTab === "shorts";
 
     return (
@@ -362,16 +332,20 @@ export default function ViewProfilePage() {
           className={`bg-gray-800 rounded-lg overflow-hidden cursor-pointer relative ${
             isShort ? "aspect-[9/16]" : "aspect-video"
           }`}
-          onClick={() =>
+          onClick={() => {
+            if (isMusic) {
+              // Handle music click - could open player
+              return;
+            }
             navigate(
               isShort
                 ? `/shorts/${itemId}`
                 : `/watch/${itemId}`
-            )
-          }
+            );
+          }}
         >
           <img
-            src={thumbnail}
+            src={thumbnail || `https://picsum.photos/seed/${itemId}/640/360`}
             alt={itemTitle}
             className="w-full h-full object-cover"
             onError={(e) => {
@@ -403,18 +377,33 @@ export default function ViewProfilePage() {
               Short
             </div>
           )}
+
+          {isMusic && (
+            <div className="absolute top-2 left-2 bg-purple-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded uppercase flex items-center gap-1">
+              <Music className="w-3 h-3" />
+              Music
+            </div>
+          )}
         </div>
 
         {isRepost && (
-          <div className="absolute top-2 left-2 bg-blue-600 text-white text-xs px-2 py-1 rounded flex items-center gap-1">
+          <div className="absolute top-2 left-2 bg-blue-600 text-white text-xs px-2 py-1 rounded flex items-center gap-1 z-10">
             <Repeat className="w-3 h-3" />
             Repost
           </div>
         )}
 
         {isRepost && item.pinned && (
-          <div className="absolute top-2 right-2 bg-yellow-500 text-black text-xs px-2 py-1 rounded font-bold">
+          <div className="absolute top-2 right-2 bg-yellow-500 text-black text-xs px-2 py-1 rounded font-bold z-10">
             📌 Pinned
+          </div>
+        )}
+
+        {isRepost && originalVideo?.originalUser && (
+          <div className="mt-1 px-1">
+            <p className="text-xs text-gray-500">
+              From @{originalVideo.originalUser.username || originalVideo.originalUser.displayName}
+            </p>
           </div>
         )}
 
@@ -446,6 +435,15 @@ export default function ViewProfilePage() {
     if (n >= 1000) return (n / 1000).toFixed(1) + "K";
     return n.toString();
   };
+
+  // Hide likes tab for non-owners
+  const visibleTabs = [
+    { id: "videos", label: "Videos", icon: Grid },
+    { id: "shorts", label: "Shorts", icon: Play },
+    { id: "music", label: "Music", icon: Music },
+    { id: "reposts", label: "Reposted", icon: Repeat },
+    ...(isOwner ? [{ id: "likes", label: "Liked", icon: Heart }] : []),
+  ];
 
   return (
     <div className="min-h-screen bg-black text-white pb-20">
@@ -755,13 +753,7 @@ export default function ViewProfilePage() {
         {/* ═══════ CONTENT TABS ═══════ */}
         <div className="mt-8 border-b border-gray-800 sticky top-[57px] bg-black z-10">
           <div className="flex gap-6 md:gap-8 overflow-x-auto no-scrollbar">
-            {[
-              { id: "videos", label: "Videos", icon: Grid },
-              { id: "shorts", label: "Shorts", icon: Play },
-              { id: "music", label: "Music", icon: Music },
-              { id: "reposts", label: "Reposted", icon: Repeat },
-              { id: "likes", label: "Liked", icon: Heart },
-            ].map((tab) => (
+            {visibleTabs.map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
