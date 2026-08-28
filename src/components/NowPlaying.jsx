@@ -19,22 +19,22 @@ import {
   Clock,
   Share2,
   ListMusic,
-  Radio,
 } from "lucide-react";
 
 const AD_CONFIG = {
   SONGS_BEFORE_AD: 7,
   AD_DURATION: 15,
-  AD_COOLDOWN: 0,
   PREMIUM_ROLES: ["premium", "admin", "creator"],
 };
 
 const SAMPLE_ADS = [
   {
     id: 1,
-    imageUrl: "https://images.unsplash.com/photo-1614680376593-902f74cf0d41?w=800&q=80",
+    imageUrl:
+      "https://images.unsplash.com/photo-1614680376593-902f74cf0d41?w=1000&q=90",
     title: "Upgrade to Premium",
-    description: "Enjoy ad-free music, offline downloads, and unlimited skips",
+    description:
+      "Enjoy ad-free music, offline downloads, and unlimited skips.",
     ctaText: "Get Premium",
     ctaLink: "/subscribe",
     advertiser: "Mint Music",
@@ -42,9 +42,11 @@ const SAMPLE_ADS = [
   },
   {
     id: 2,
-    imageUrl: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=800&q=80",
+    imageUrl:
+      "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=1000&q=90",
     title: "Discover New Artists",
-    description: "Explore curated playlists from emerging artists worldwide",
+    description:
+      "Explore curated playlists from emerging artists worldwide.",
     ctaText: "Explore Now",
     ctaLink: "/explore",
     advertiser: "Mint Music",
@@ -52,23 +54,15 @@ const SAMPLE_ADS = [
   },
   {
     id: 3,
-    imageUrl: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&q=80",
+    imageUrl:
+      "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=1000&q=90",
     title: "Share Your Music",
-    description: "Upload your tracks and build your audience on Mint",
+    description:
+      "Upload your tracks and build your audience on Mint.",
     ctaText: "Start Creating",
     ctaLink: "/upload",
     advertiser: "Mint Music",
     brandColor: "#E11D48",
-  },
-  {
-    id: 4,
-    imageUrl: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=800&q=80",
-    title: "High Quality Audio",
-    description: "Upgrade for lossless, Hi-Res audio on every track",
-    ctaText: "Learn More",
-    ctaLink: "/subscribe",
-    advertiser: "Mint Music",
-    brandColor: "#0EA5E9",
   },
 ];
 
@@ -94,10 +88,9 @@ export default function NowPlaying() {
     setShowFull,
   } = useMusicPlayer();
 
-  const touchStartY = useRef(null);
-  const touchCurrentY = useRef(null);
-  const dragOffsetY = useRef(0);
-  const containerRef = useRef(null);
+  // --------------------------------------------------
+  // UI STATE
+  // --------------------------------------------------
 
   const [userSubscription, setUserSubscription] = useState(null);
   const [isLoadingSubscription, setIsLoadingSubscription] = useState(true);
@@ -109,24 +102,32 @@ export default function NowPlaying() {
   const [currentAd, setCurrentAd] = useState(null);
   const [adSkippable, setAdSkippable] = useState(false);
   const [adProgress, setAdProgress] = useState(0);
+
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragY, setDragY] = useState(0);
+
+  // --------------------------------------------------
+  // REFS
+  // --------------------------------------------------
+
+  const touchStartY = useRef(null);
+  const touchCurrentY = useRef(null);
+
   const adTimerRef = useRef(null);
   const prevTrackIdRef = useRef(null);
   const wasPlayingBeforeAd = useRef(false);
   const songsSinceLastAdRef = useRef(0);
 
-  // Swipe state for drag-to-dismiss
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragY, setDragY] = useState(0);
-
-  // ==========================================
-  // FETCHING & ADS LOGIC
-  // ==========================================
+  // --------------------------------------------------
+  // SUBSCRIPTION
+  // --------------------------------------------------
 
   const fetchUserSubscription = useCallback(async () => {
     try {
       const token =
         localStorage.getItem("mintza_token") ||
         localStorage.getItem("token");
+
       if (!token) {
         setIsPremium(false);
         setIsLoadingSubscription(false);
@@ -145,8 +146,12 @@ export default function NowPlaying() {
       if (!response.ok) {
         if (response.status === 401 || response.status === 403) {
           setIsPremium(false);
-          setUserSubscription({ plan: "free", role: "user" });
+          setUserSubscription({
+            plan: "free",
+            role: "user",
+          });
         }
+
         setIsLoadingSubscription(false);
         return;
       }
@@ -154,46 +159,67 @@ export default function NowPlaying() {
       const data = await response.json();
       const user = data.user || data;
 
+      const plan = user.subscription_plan || "free";
+      const role = user.role || "user";
+      const expires = user.subscription_expires || null;
+
       setUserSubscription({
-        plan: user.subscription_plan || "free",
-        role: user.role || "user",
-        expires: user.subscription_expires || null,
+        plan,
+        role,
+        expires,
       });
 
       const hasPremiumRole = AD_CONFIG.PREMIUM_ROLES.includes(
-        (user.role || "").toLowerCase()
+        role.toLowerCase()
       );
-      const hasPremiumPlan =
-        (user.subscription_plan || "").toLowerCase() !== "free";
-      const notExpired = user.subscription_expires
-        ? new Date(user.subscription_expires) > new Date()
+
+      const hasPremiumPlan = plan.toLowerCase() !== "free";
+
+      const notExpired = expires
+        ? new Date(expires) > new Date()
         : false;
 
-      setIsPremium(hasPremiumRole || (hasPremiumPlan && notExpired));
-    } catch (err) {
-      console.error("Failed to fetch subscription:", err);
+      setIsPremium(
+        hasPremiumRole || (hasPremiumPlan && notExpired)
+      );
+    } catch (error) {
+      console.error("Failed to fetch subscription:", error);
       setIsPremium(false);
     } finally {
       setIsLoadingSubscription(false);
     }
   }, []);
 
+  // --------------------------------------------------
+  // ADS
+  // --------------------------------------------------
+
   const fetchAds = useCallback(async () => {
     try {
       const token =
         localStorage.getItem("mintza_token") ||
         localStorage.getItem("token");
+
       const response = await fetch(`${BACKEND}/api/ads/music`, {
         method: "GET",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: token
+          ? {
+              Authorization: `Bearer ${token}`,
+            }
+          : {},
       });
+
       if (response.ok) {
         const data = await response.json();
-        if (data.ads && data.ads.length > 0) return data.ads;
+
+        if (data.ads?.length) {
+          return data.ads;
+        }
       }
-    } catch (err) {
-      console.error("Failed to fetch ads, using fallback:", err);
+    } catch (error) {
+      console.error("Failed to fetch ads:", error);
     }
+
     return null;
   }, []);
 
@@ -203,7 +229,9 @@ export default function NowPlaying() {
         const token =
           localStorage.getItem("mintza_token") ||
           localStorage.getItem("token");
+
         if (!token) return;
+
         await fetch(`${BACKEND}/api/ads/impression`, {
           method: "POST",
           headers: {
@@ -216,8 +244,8 @@ export default function NowPlaying() {
             trackId: currentTrack?.id,
           }),
         });
-      } catch (err) {
-        console.error("Failed to report ad impression:", err);
+      } catch (error) {
+        console.error("Failed to report ad impression:", error);
       }
     },
     [currentTrack]
@@ -229,7 +257,9 @@ export default function NowPlaying() {
         const token =
           localStorage.getItem("mintza_token") ||
           localStorage.getItem("token");
+
         if (!token) return;
+
         await fetch(`${BACKEND}/api/ads/click`, {
           method: "POST",
           headers: {
@@ -242,8 +272,8 @@ export default function NowPlaying() {
             trackId: currentTrack?.id,
           }),
         });
-      } catch (err) {
-        console.error("Failed to report ad click:", err);
+      } catch (error) {
+        console.error("Failed to report ad click:", error);
       }
     },
     [currentTrack]
@@ -251,27 +281,46 @@ export default function NowPlaying() {
 
   const triggerAd = useCallback(async () => {
     wasPlayingBeforeAd.current = playing;
-    if (playing) togglePlay();
+
+    if (playing) {
+      togglePlay();
+    }
 
     const backendAds = await fetchAds();
-    let selectedAd =
-      backendAds && backendAds.length > 0
-        ? backendAds[Math.floor(Math.random() * backendAds.length)]
-        : SAMPLE_ADS[Math.floor(Math.random() * SAMPLE_ADS.length)];
+
+    const selectedAd =
+      backendAds?.length > 0
+        ? backendAds[
+            Math.floor(Math.random() * backendAds.length)
+          ]
+        : SAMPLE_ADS[
+            Math.floor(Math.random() * SAMPLE_ADS.length)
+          ];
 
     setCurrentAd(selectedAd);
     setShowAd(true);
+
     reportAdImpression(selectedAd.id);
-  }, [playing, togglePlay, fetchAds, reportAdImpression]);
+  }, [
+    playing,
+    togglePlay,
+    fetchAds,
+    reportAdImpression,
+  ]);
 
   const closeAd = useCallback(() => {
-    if (adTimerRef.current) clearInterval(adTimerRef.current);
+    if (adTimerRef.current) {
+      clearInterval(adTimerRef.current);
+    }
+
     setShowAd(false);
-    setSongsSinceLastAd(0);
-    songsSinceLastAdRef.current = 0;
+    setCurrentAd(null);
+    setAdCountdown(AD_CONFIG.AD_DURATION);
     setAdSkippable(false);
     setAdProgress(0);
-    setCurrentAd(null);
+
+    setSongsSinceLastAd(0);
+    songsSinceLastAdRef.current = 0;
 
     if (wasPlayingBeforeAd.current) {
       togglePlay();
@@ -279,22 +328,25 @@ export default function NowPlaying() {
     }
   }, [togglePlay]);
 
-  // ==========================================
-  // HANDLERS
-  // ==========================================
+  // --------------------------------------------------
+  // PLAYER CONTROLS
+  // --------------------------------------------------
 
   const handleTogglePlay = useCallback(() => {
     if (showAd) return;
     togglePlay();
   }, [showAd, togglePlay]);
+
   const handleNextTrack = useCallback(() => {
     if (showAd) return;
     nextTrack();
   }, [showAd, nextTrack]);
+
   const handlePrevTrack = useCallback(() => {
     if (showAd) return;
     prevTrack();
   }, [showAd, prevTrack]);
+
   const handleSeek = useCallback(
     (value) => {
       if (showAd) return;
@@ -303,26 +355,40 @@ export default function NowPlaying() {
     [showAd, seek]
   );
 
-  // Swipe down to dismiss
-  const handleTouchStart = useCallback((e) => {
-    if (showAd) return;
-    touchStartY.current = e.touches[0].clientY;
-    touchCurrentY.current = e.touches[0].clientY;
-    setIsDragging(false);
-  }, [showAd]);
+  // --------------------------------------------------
+  // SWIPE DOWN
+  // --------------------------------------------------
+
+  const handleTouchStart = useCallback(
+    (event) => {
+      if (showAd) return;
+
+      touchStartY.current = event.touches[0].clientY;
+      touchCurrentY.current = event.touches[0].clientY;
+
+      setIsDragging(false);
+    },
+    [showAd]
+  );
 
   const handleTouchMove = useCallback(
-    (e) => {
-      if (showAd || touchStartY.current === null) return;
-      const currentY = e.touches[0].clientY;
+    (event) => {
+      if (
+        showAd ||
+        touchStartY.current === null
+      ) {
+        return;
+      }
+
+      const currentY = event.touches[0].clientY;
+
       touchCurrentY.current = currentY;
+
       const diff = currentY - touchStartY.current;
 
       if (diff > 10) {
         setIsDragging(true);
-        // Dampen the drag for a smooth feel
-        const dampened = diff * 0.4;
-        setDragY(dampened);
+        setDragY(diff * 0.4);
       }
     },
     [showAd]
@@ -332,7 +398,9 @@ export default function NowPlaying() {
     if (showAd) return;
 
     if (isDragging) {
-      const diff = touchCurrentY.current - touchStartY.current;
+      const diff =
+        touchCurrentY.current - touchStartY.current;
+
       if (diff > 120) {
         setShowFull(false);
       }
@@ -340,40 +408,64 @@ export default function NowPlaying() {
 
     setDragY(0);
     setIsDragging(false);
+
     touchStartY.current = null;
     touchCurrentY.current = null;
   }, [showAd, isDragging, setShowFull]);
 
+  // --------------------------------------------------
+  // AD CTA
+  // --------------------------------------------------
+
   const handleAdCtaClick = useCallback(() => {
-    if (currentAd?.id) reportAdClick(currentAd.id);
+    if (currentAd?.id) {
+      reportAdClick(currentAd.id);
+    }
+
     if (currentAd?.ctaLink) {
       closeAd();
       window.open(currentAd.ctaLink, "_blank");
     }
-  }, [currentAd, closeAd, reportAdClick]);
+  }, [
+    currentAd,
+    closeAd,
+    reportAdClick,
+  ]);
 
-  // ==========================================
-  // CAPACITOR / PWA: NATIVE MEDIA SESSION
-  // ==========================================
+  // --------------------------------------------------
+  // MEDIA SESSION
+  // --------------------------------------------------
 
   useEffect(() => {
-    if (!currentTrack || !("mediaSession" in navigator)) return;
+    if (
+      !currentTrack ||
+      !("mediaSession" in navigator)
+    ) {
+      return;
+    }
 
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: currentTrack.title || "Unknown Title",
-      artist: currentTrack.artist || "Unknown Artist",
-      album: currentTrack.album || "Mint Music",
-      artwork: [
-        {
-          src:
-            currentTrack.cover ||
-            currentTrack.thumbnail ||
-            "https://picsum.photos/512",
-          sizes: "512x512",
-          type: "image/jpeg",
-        },
-      ],
-    });
+    navigator.mediaSession.metadata =
+      new MediaMetadata({
+        title:
+          currentTrack.title ||
+          "Unknown Title",
+        artist:
+          currentTrack.artist ||
+          "Unknown Artist",
+        album:
+          currentTrack.album ||
+          "Mint Music",
+        artwork: [
+          {
+            src:
+              currentTrack.cover ||
+              currentTrack.thumbnail ||
+              "https://picsum.photos/512",
+            sizes: "512x512",
+            type: "image/jpeg",
+          },
+        ],
+      });
 
     const actions = [
       ["play", handleTogglePlay],
@@ -384,27 +476,46 @@ export default function NowPlaying() {
 
     actions.forEach(([action, handler]) => {
       try {
-        navigator.mediaSession.setActionHandler(action, handler);
-      } catch (e) {
-        console.warn(`MediaSession action ${action} not supported`);
+        navigator.mediaSession.setActionHandler(
+          action,
+          handler
+        );
+      } catch {
+        // Unsupported Media Session action
       }
     });
 
     try {
-      navigator.mediaSession.setActionHandler("seekto", (details) => {
-        seek(details.seekTime);
-      });
-    } catch (e) {}
+      navigator.mediaSession.setActionHandler(
+        "seekto",
+        (details) => {
+          seek(details.seekTime);
+        }
+      );
+    } catch {
+      // Unsupported
+    }
 
     return () => {
       actions.forEach(([action]) => {
         try {
-          navigator.mediaSession.setActionHandler(action, null);
-        } catch (e) {}
+          navigator.mediaSession.setActionHandler(
+            action,
+            null
+          );
+        } catch {
+          // noop
+        }
       });
+
       try {
-        navigator.mediaSession.setActionHandler("seekto", null);
-      } catch (e) {}
+        navigator.mediaSession.setActionHandler(
+          "seekto",
+          null
+        );
+      } catch {
+        // noop
+      }
     };
   }, [
     currentTrack,
@@ -415,28 +526,39 @@ export default function NowPlaying() {
   ]);
 
   useEffect(() => {
-    if ("mediaSession" in navigator && duration > 0) {
+    if (
+      "mediaSession" in navigator &&
+      duration > 0
+    ) {
       try {
         navigator.mediaSession.setPositionState({
           duration: Math.max(0, duration),
-          playbackRate: 1.0,
-          position: Math.max(0, progress),
+          playbackRate: 1,
+          position: Math.min(
+            Math.max(0, progress),
+            duration
+          ),
         });
-      } catch (e) {}
+      } catch {
+        // noop
+      }
     }
   }, [progress, duration]);
 
-  // ==========================================
-  // STANDARD EFFECTS
-  // ==========================================
+  // --------------------------------------------------
+  // SONG COUNT / ADS
+  // --------------------------------------------------
 
   useEffect(() => {
     if (!currentTrack) return;
+
     if (
       prevTrackIdRef.current !== null &&
       prevTrackIdRef.current !== currentTrack.id
     ) {
-      const newCount = songsSinceLastAdRef.current + 1;
+      const newCount =
+        songsSinceLastAdRef.current + 1;
+
       songsSinceLastAdRef.current = newCount;
       setSongsSinceLastAd(newCount);
 
@@ -448,383 +570,542 @@ export default function NowPlaying() {
         triggerAd();
       }
     }
+
     prevTrackIdRef.current = currentTrack.id;
-  }, [currentTrack?.id, isPremium, isLoadingSubscription, triggerAd]);
+  }, [
+    currentTrack?.id,
+    isPremium,
+    isLoadingSubscription,
+    triggerAd,
+  ]);
 
   useEffect(() => {
     fetchUserSubscription();
   }, [fetchUserSubscription]);
 
+  // --------------------------------------------------
+  // AD TIMER
+  // --------------------------------------------------
+
   useEffect(() => {
     if (!showAd) return;
+
     setAdCountdown(AD_CONFIG.AD_DURATION);
     setAdSkippable(false);
     setAdProgress(0);
 
     adTimerRef.current = setInterval(() => {
-      setAdCountdown((prev) => {
-        const newCount = prev - 1;
+      setAdCountdown((previous) => {
+        const next = previous - 1;
+
         setAdProgress(
-          ((AD_CONFIG.AD_DURATION - newCount) / AD_CONFIG.AD_DURATION) * 100
+          ((AD_CONFIG.AD_DURATION - next) /
+            AD_CONFIG.AD_DURATION) *
+            100
         );
-        if (newCount <= 0) {
+
+        if (next <= 0) {
           clearInterval(adTimerRef.current);
           closeAd();
           return 0;
         }
-        if (newCount <= 5) setAdSkippable(true);
-        return newCount;
+
+        if (next <= 5) {
+          setAdSkippable(true);
+        }
+
+        return next;
       });
     }, 1000);
 
     return () => {
-      if (adTimerRef.current) clearInterval(adTimerRef.current);
+      if (adTimerRef.current) {
+        clearInterval(adTimerRef.current);
+      }
     };
   }, [showAd, closeAd]);
 
-  // Prevent body scroll when open
+  // --------------------------------------------------
+  // BODY LOCK
+  // --------------------------------------------------
+
   useEffect(() => {
     document.body.style.overflow = "hidden";
+
     return () => {
       document.body.style.overflow = "";
     };
   }, []);
 
-  // ==========================================
-  // RENDER PREP
-  // ==========================================
+  // --------------------------------------------------
+  // HELPERS
+  // --------------------------------------------------
 
   if (!currentTrack) return null;
 
   const formatTime = (seconds) => {
-    if (!seconds || isNaN(seconds)) return "0:00";
+    if (!seconds || Number.isNaN(seconds)) {
+      return "0:00";
+    }
+
     const mins = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, "0")}`;
+
+    return `${mins}:${secs
+      .toString()
+      .padStart(2, "0")}`;
   };
 
   const formatAdTime = (seconds) => {
     if (seconds <= 0) return "0s";
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return m > 0 ? `${m}:${s.toString().padStart(2, "0")}` : `${s}s`;
+
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+
+    return mins > 0
+      ? `${mins}:${secs
+          .toString()
+          .padStart(2, "0")}`
+      : `${secs}s`;
   };
 
-  const isFavorited = favorites.includes(currentTrack.id);
-  const progressPercent = duration > 0 ? (progress / duration) * 100 : 0;
+  const isFavorited = favorites.includes(
+    currentTrack.id
+  );
 
-  // ==========================================
-  // SPOTIFY-STYLE FULL PAGE AD
-  // ==========================================
+  const progressPercent =
+    duration > 0
+      ? Math.min(
+          100,
+          Math.max(
+            0,
+            (progress / duration) * 100
+          )
+        )
+      : 0;
+
+  const albumArt =
+    currentTrack.cover ||
+    currentTrack.thumbnail;
+
+  // ==================================================
+  // AD SCREEN
+  // ==================================================
 
   if (showAd && currentAd) {
     return (
       <div className="fixed inset-0 z-[100] bg-black text-white overflow-hidden select-none">
-        {/* Background image with heavy overlay */}
+        {/* Blurred artwork background */}
         <div className="absolute inset-0">
           <img
             src={currentAd.imageUrl}
             alt=""
-            className="w-full h-full object-cover scale-110 blur-2xl opacity-30"
+            className="w-full h-full object-cover scale-125 blur-[80px] opacity-30"
           />
-          <div className="absolute inset-0 bg-black/70" />
+
+          <div className="absolute inset-0 bg-black/75" />
+
+          <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/70 to-black" />
         </div>
 
-        {/* Top bar */}
+        {/* Progress */}
+        <div className="absolute top-0 left-0 right-0 z-30 h-[3px] bg-white/10">
+          <div
+            className="h-full transition-[width] duration-1000 linear"
+            style={{
+              width: `${adProgress}%`,
+              backgroundColor:
+                currentAd.brandColor ||
+                "#1DB954",
+            }}
+          />
+        </div>
+
+        {/* Header */}
         <div
-          className="relative z-10 flex items-center justify-between px-5 pt-[max(1rem,env(safe-area-inset-top))]"
-          style={{ paddingBottom: "1rem" }}
+          className="relative z-10 flex items-center justify-between px-5 pt-[max(1.25rem,env(safe-area-inset-top))]"
         >
           <div className="flex items-center gap-2">
-            <div
+            <span
               className="w-2 h-2 rounded-full"
-              style={{ backgroundColor: currentAd.brandColor || "#1DB954" }}
+              style={{
+                backgroundColor:
+                  currentAd.brandColor ||
+                  "#1DB954",
+              }}
             />
-            <span className="text-xs font-medium text-gray-400 uppercase tracking-widest">
-              {currentAd.advertiser || "Sponsored"}
+
+            <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">
+              {currentAd.advertiser ||
+                "Sponsored"}
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md rounded-full px-3 py-1.5">
-              <Clock size={12} className="text-gray-300" />
-              <span className="text-xs font-mono text-white">
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 backdrop-blur-xl">
+              <Clock
+                size={12}
+                className="text-white/60"
+              />
+
+              <span className="text-xs font-mono">
                 {formatAdTime(adCountdown)}
               </span>
             </div>
 
-            {adSkippable ? (
+            {adSkippable && (
               <button
                 onClick={closeAd}
-                className="flex items-center gap-1.5 bg-white/10 backdrop-blur-md hover:bg-white/20 rounded-full px-3 py-1.5 transition active:scale-95"
+                className="rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-black transition active:scale-95"
               >
-                <X size={14} />
-                <span className="text-xs font-medium">Skip</span>
+                Skip
               </button>
-            ) : null}
+            )}
           </div>
         </div>
 
-        {/* Progress bar at very top */}
-        <div className="absolute top-0 left-0 right-0 z-20 h-[3px] bg-white/10">
-          <div
-            className="h-full rounded-r-full transition-all duration-1000 ease-linear"
-            style={{
-              width: `${adProgress}%`,
-              backgroundColor: currentAd.brandColor || "#1DB954",
-            }}
-          />
-        </div>
+        {/* Content */}
+        <div className="relative z-10 flex h-full flex-col items-center justify-center px-7 pb-20">
+          <div className="w-full max-w-[360px]">
+            <div className="aspect-square overflow-hidden rounded-2xl shadow-2xl">
+              <img
+                src={currentAd.imageUrl}
+                alt={currentAd.title}
+                className="w-full h-full object-cover"
+              />
+            </div>
 
-        {/* Ad content - vertically centered */}
-        <div className="relative z-10 flex flex-col items-center justify-center h-full px-8 -mt-8">
-          {/* Ad image */}
-          <div className="w-full max-w-[340px] aspect-square rounded-2xl overflow-hidden shadow-2xl mb-8">
-            <img
-              src={currentAd.imageUrl}
-              alt={currentAd.title}
-              className="w-full h-full object-cover"
-            />
-          </div>
+            <div className="mt-8">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-white/40">
+                Sponsored
+              </p>
 
-          {/* Ad text */}
-          <div className="w-full max-w-[340px] text-center mb-8">
-            <h2 className="text-2xl font-extrabold mb-3 leading-tight">
-              {currentAd.title}
-            </h2>
-            <p className="text-base text-gray-400 leading-relaxed">
-              {currentAd.description}
-            </p>
-          </div>
+              <h2 className="text-3xl font-black tracking-tight">
+                {currentAd.title}
+              </h2>
 
-          {/* CTA Button */}
-          <button
-            onClick={handleAdCtaClick}
-            className="w-full max-w-[340px] py-4 rounded-full font-bold text-base transition-all active:scale-[0.97]"
-            style={{
-              backgroundColor: currentAd.brandColor || "#1DB954",
-              color: "#000",
-            }}
-          >
-            {currentAd.ctaText || "Learn More"}
-          </button>
+              <p className="mt-3 text-base leading-relaxed text-white/55">
+                {currentAd.description}
+              </p>
+            </div>
 
-          {/* Skip hint */}
-          {!adSkippable ? (
-            <p className="mt-6 text-xs text-gray-600">
-              You can skip in {adCountdown}s
-            </p>
-          ) : (
-            <button
-              onClick={closeAd}
-              className="mt-6 text-sm text-gray-400 hover:text-white transition"
-            >
-              Skip ad ›
-            </button>
-          )}
-        </div>
-
-        {/* Bottom premium CTA */}
-        <div
-          className="absolute bottom-0 left-0 right-0 z-10 text-center pb-[max(2rem,env(safe-area-inset-bottom))]"
-        >
-          <p className="text-[11px] text-gray-600">
-            {AD_CONFIG.SONGS_BEFORE_AD} songs between ads ·{" "}
             <button
               onClick={handleAdCtaClick}
-              className="underline underline-offset-2 hover:text-gray-400 transition"
-              style={{ color: currentAd.brandColor || "#1DB954" }}
+              className="mt-7 w-full rounded-full py-4 text-sm font-bold transition active:scale-[0.98]"
+              style={{
+                backgroundColor:
+                  currentAd.brandColor ||
+                  "#1DB954",
+                color: "#000",
+              }}
             >
-              Go ad-free
+              {currentAd.ctaText ||
+                "Learn More"}
             </button>
-          </p>
+
+            {!adSkippable && (
+              <p className="mt-5 text-center text-xs text-white/30">
+                Skip available in{" "}
+                {adCountdown}s
+              </p>
+            )}
+          </div>
         </div>
 
-        <style>{`
-          @keyframes ad-fade-in {
-            from { opacity: 0; transform: scale(1.02); }
-            to { opacity: 1; transform: scale(1); }
-          }
-          .fixed.z-\\[100\\] {
-            animation: ad-fade-in 0.4s ease-out;
-          }
-        `}</style>
+        <div className="absolute bottom-0 left-0 right-0 z-20 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center">
+          <button
+            onClick={handleAdCtaClick}
+            className="text-[11px] text-white/30 underline underline-offset-4"
+          >
+            Go ad-free with Premium
+          </button>
+        </div>
       </div>
     );
   }
 
-  // ==========================================
-  // SPOTIFY-STYLE NOW PLAYING
-  // ==========================================
+  // ==================================================
+  // NOW PLAYING
+  // ==================================================
 
   return (
     <div
-      ref={containerRef}
-      className="fixed inset-0 z-50 text-white overflow-hidden select-none"
+      className="fixed inset-0 z-50 overflow-hidden bg-black text-white select-none"
       style={{
-        transform: isDragging ? `translateY(${dragY}px)` : "translateY(0)",
-        transition: isDragging ? "none" : "transform 0.3s ease-out",
-        willChange: isDragging ? "transform" : "auto",
+        transform: `translateY(${dragY}px)`,
+        transition: isDragging
+          ? "none"
+          : "transform 280ms cubic-bezier(.22,.61,.36,1)",
       }}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
     >
-      {/* Background - extracted colors from album art with heavy blur */}
-      <div className="absolute inset-0 bg-black">
+      {/* =================================================
+          BACKGROUND
+      ================================================= */}
+
+      <div className="absolute inset-0 overflow-hidden">
         <img
-          src={currentTrack.cover || currentTrack.thumbnail}
+          src={albumArt}
           alt=""
-          className="w-full h-full object-cover scale-150 blur-[100px] opacity-50"
+          className="absolute inset-0 h-full w-full scale-[1.25] object-cover blur-[100px] opacity-40"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/60 to-black/95" />
+
+        <div className="absolute inset-0 bg-black/65" />
+
+        <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-black/45 to-black/95" />
       </div>
 
-      {/* Content */}
-      <div className="relative z-10 flex flex-col h-full max-w-lg mx-auto">
-        {/* ===== TOP BAR ===== */}
-        <div
-          className="flex items-center justify-between px-4 shrink-0"
-          style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
+      {/* =================================================
+          PLAYER
+      ================================================= */}
+
+      <div className="relative z-10 mx-auto flex h-full w-full max-w-[520px] flex-col px-5">
+        {/* TOP BAR */}
+
+        <header
+          className="flex shrink-0 items-center justify-between"
+          style={{
+            paddingTop:
+              "max(0.75rem, env(safe-area-inset-top))",
+          }}
         >
           <button
             onClick={() => setShowFull(false)}
-            className="p-2 -ml-2 active:scale-90 transition-transform"
+            aria-label="Close player"
+            className="flex h-11 w-11 items-center justify-center rounded-full transition hover:bg-white/10 active:scale-90"
           >
-            <ChevronDown size={28} strokeWidth={1.5} />
+            <ChevronDown
+              size={27}
+              strokeWidth={1.8}
+            />
           </button>
 
-          <div className="text-center">
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">
+          <div className="min-w-0 px-4 text-center">
+            <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-white/40">
               Playing from
             </p>
-            <p className="text-xs font-semibold text-white mt-0.5 truncate max-w-[200px]">
-              {currentTrack.album || "Mint Music"}
+
+            <p className="mt-1 truncate text-xs font-semibold text-white/90">
+              {currentTrack.album ||
+                "Mint Music"}
             </p>
           </div>
 
-          <button className="p-2 -mr-2 active:scale-90 transition-transform">
-            <MoreHorizontal size={24} strokeWidth={1.5} />
-          </button>
-        </div>
-
-        {/* ===== ALBUM ART ===== */}
-        <div className="flex-1 flex items-center justify-center px-10 min-h-0">
-          <div className="w-full aspect-square max-w-[360px] rounded-lg overflow-hidden shadow-[0_8px_60px_rgba(0,0,0,0.6)]">
-            <img
-              src={currentTrack.cover || currentTrack.thumbnail}
-              alt={currentTrack.title || "Album art"}
-              className="w-full h-full object-cover bg-gray-800"
-              draggable={false}
+          <button
+            aria-label="More options"
+            className="flex h-11 w-11 items-center justify-center rounded-full transition hover:bg-white/10 active:scale-90"
+          >
+            <MoreHorizontal
+              size={25}
+              strokeWidth={1.8}
             />
-          </div>
-        </div>
+          </button>
+        </header>
 
-        {/* ===== TRACK INFO ===== */}
-        <div className="shrink-0 px-6 mb-4">
-          <div className="flex items-start justify-between gap-4">
+        {/* =================================================
+            ARTWORK
+        ================================================= */}
+
+        <main className="flex min-h-0 flex-1 items-center justify-center py-6">
+          <div className="relative w-full max-w-[390px]">
+            <div
+              className={`overflow-hidden rounded-xl shadow-[0_30px_80px_rgba(0,0,0,0.55)] transition-transform duration-500 ${
+                playing
+                  ? "scale-100"
+                  : "scale-[0.985]"
+              }`}
+            >
+              <div className="aspect-square">
+                <img
+                  src={albumArt}
+                  alt={
+                    currentTrack.title ||
+                    "Album artwork"
+                  }
+                  draggable={false}
+                  className="h-full w-full object-cover bg-neutral-900"
+                />
+              </div>
+            </div>
+          </div>
+        </main>
+
+        {/* =================================================
+            TRACK INFO
+        ================================================= */}
+
+        <section className="shrink-0">
+          <div className="flex items-center gap-4">
             <div className="min-w-0 flex-1">
-              <h2 className="text-2xl font-extrabold truncate leading-tight">
-                {currentTrack.title || "Untitled Track"}
-              </h2>
-              <p className="text-base text-gray-400 mt-1 truncate">
-                {currentTrack.artist || "Unknown Artist"}
+              <h1 className="truncate text-[22px] font-bold leading-tight tracking-[-0.025em]">
+                {currentTrack.title ||
+                  "Untitled Track"}
+              </h1>
+
+              <p className="mt-1 truncate text-[15px] font-medium text-white/55">
+                {currentTrack.artist ||
+                  "Unknown Artist"}
               </p>
             </div>
 
             <button
               onClick={() => {
                 if (isFavorited) {
-                  removeFromFavorites(currentTrack.id);
+                  removeFromFavorites(
+                    currentTrack.id
+                  );
                 } else {
-                  addToFavorites(currentTrack.id);
+                  addToFavorites(
+                    currentTrack.id
+                  );
                 }
               }}
-              className="p-1.5 -mt-0.5 shrink-0 active:scale-90 transition-transform"
+              aria-label={
+                isFavorited
+                  ? "Remove from favorites"
+                  : "Add to favorites"
+              }
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition active:scale-90"
             >
               <Heart
                 size={24}
+                strokeWidth={1.8}
+                fill={
+                  isFavorited
+                    ? "#1DB954"
+                    : "none"
+                }
                 className={
                   isFavorited
                     ? "text-[#1DB954]"
-                    : "text-gray-400 hover:text-white"
+                    : "text-white/70"
                 }
-                fill={isFavorited ? "currentColor" : "none"}
               />
             </button>
           </div>
-        </div>
+        </section>
 
-        {/* ===== PROGRESS BAR ===== */}
-        <div className="shrink-0 px-6 mb-4">
-          <div className="relative w-full h-1 bg-white/20 rounded-full group">
-            {/* Buffered indicator could go here */}
+        {/* =================================================
+            PROGRESS
+        ================================================= */}
+
+        <section className="mt-6 shrink-0">
+          <div className="group relative h-4 flex items-center">
+            <div className="absolute left-0 right-0 h-1 rounded-full bg-white/20" />
+
             <div
-              className="absolute left-0 top-0 h-full bg-white rounded-full group-hover:bg-[#1DB954] transition-colors"
-              style={{ width: `${progressPercent}%` }}
+              className="absolute left-0 h-1 rounded-full bg-white transition-[width] duration-75"
+              style={{
+                width: `${progressPercent}%`,
+              }}
             />
-            {/* Draggable thumb */}
+
             <input
+              aria-label="Track progress"
               type="range"
-              value={progress}
+              min={0}
               max={duration || 100}
-              onChange={(e) => handleSeek(Number(e.target.value))}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+              step={0.1}
+              value={progress}
+              onChange={(event) =>
+                handleSeek(
+                  Number(event.target.value)
+                )
+              }
+              className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
             />
-            {/* Thumb dot - visible on hover/touch */}
-            <div
-              className="absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 bg-white rounded-full shadow-lg opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity pointer-events-none"
-              style={{ left: `calc(${progressPercent}% - 7px)` }}
-            />
-          </div>
-          <div className="flex justify-between mt-2">
-            <span className="text-[11px] text-gray-400 font-mono tabular-nums">
-              {formatTime(progress)}
-            </span>
-            <span className="text-[11px] text-gray-400 font-mono tabular-nums">
-              -{formatTime(duration - progress)}
-            </span>
-          </div>
-        </div>
 
-        {/* ===== MAIN CONTROLS ===== */}
-        <div className="shrink-0 flex items-center justify-between px-8 mb-4">
+            <div
+              className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 rounded-full bg-white opacity-0 shadow transition-opacity group-hover:opacity-100"
+              style={{
+                left: `${progressPercent}%`,
+              }}
+            />
+          </div>
+
+          <div className="mt-1 flex justify-between text-[10px] font-medium tabular-nums text-white/45">
+            <span>{formatTime(progress)}</span>
+
+            <span>
+              -{formatTime(
+                Math.max(
+                  0,
+                  duration - progress
+                )
+              )}
+            </span>
+          </div>
+        </section>
+
+        {/* =================================================
+            CONTROLS
+        ================================================= */}
+
+        <section className="mt-5 flex shrink-0 items-center justify-between px-1">
           <button
-            onClick={() => setShuffle(!shuffle)}
-            className={`p-2 -ml-2 transition-colors active:scale-90 ${
-              shuffle ? "text-[#1DB954]" : "text-gray-400 hover:text-white"
+            onClick={() =>
+              setShuffle(!shuffle)
+            }
+            aria-label="Shuffle"
+            className={`flex h-11 w-11 items-center justify-center rounded-full transition active:scale-90 ${
+              shuffle
+                ? "text-[#1DB954]"
+                : "text-white/60"
             }`}
           >
             <Shuffle
-              size={20}
-              fill={shuffle ? "currentColor" : "none"}
-              strokeWidth={shuffle ? 0 : 1.5}
+              size={21}
+              strokeWidth={1.8}
             />
           </button>
 
           <button
             onClick={handlePrevTrack}
-            className="p-2 text-white active:scale-90 transition-transform"
+            aria-label="Previous track"
+            className="flex h-12 w-12 items-center justify-center rounded-full text-white transition active:scale-90"
           >
-            <SkipBack size={28} fill="currentColor" strokeWidth={0} />
+            <SkipBack
+              size={30}
+              fill="currentColor"
+              strokeWidth={0}
+            />
           </button>
 
           <button
             onClick={handleTogglePlay}
-            className="w-16 h-16 rounded-full bg-white flex items-center justify-center hover:scale-105 active:scale-95 transition-transform shadow-xl"
+            aria-label={
+              playing ? "Pause" : "Play"
+            }
+            className="flex h-[68px] w-[68px] items-center justify-center rounded-full bg-white text-black shadow-[0_8px_35px_rgba(0,0,0,0.4)] transition hover:scale-[1.04] active:scale-95"
           >
             {playing ? (
-              <Pause size={28} fill="#000" className="ml-0" />
+              <Pause
+                size={30}
+                fill="currentColor"
+                strokeWidth={0}
+              />
             ) : (
-              <Play size={28} fill="#000" className="ml-1" />
+              <Play
+                size={31}
+                fill="currentColor"
+                strokeWidth={0}
+                className="ml-1"
+              />
             )}
           </button>
 
           <button
             onClick={handleNextTrack}
-            className="p-2 text-white active:scale-90 transition-transform"
+            aria-label="Next track"
+            className="flex h-12 w-12 items-center justify-center rounded-full text-white transition active:scale-90"
           >
-            <SkipForward size={28} fill="currentColor" strokeWidth={0} />
+            <SkipForward
+              size={30}
+              fill="currentColor"
+              strokeWidth={0}
+            />
           </button>
 
           <button
@@ -837,123 +1118,184 @@ export default function NowPlaying() {
                   : "none"
               )
             }
-            className={`p-2 -mr-2 transition-colors active:scale-90 ${
+            aria-label="Repeat"
+            className={`flex h-11 w-11 items-center justify-center rounded-full transition active:scale-90 ${
               repeat !== "none"
                 ? "text-[#1DB954]"
-                : "text-gray-400 hover:text-white"
+                : "text-white/60"
             }`}
           >
             {repeat === "one" ? (
               <Repeat1
-                size={20}
-                fill="currentColor"
-                strokeWidth={0}
+                size={21}
+                strokeWidth={1.8}
               />
             ) : (
               <Repeat
-                size={20}
-                fill={repeat === "all" ? "currentColor" : "none"}
-                strokeWidth={repeat === "all" ? 0 : 1.5}
+                size={21}
+                strokeWidth={1.8}
               />
             )}
           </button>
-        </div>
+        </section>
 
-        {/* ===== BOTTOM ROW ===== */}
-        <div
-          className="shrink-0 flex items-center justify-between px-6"
+        {/* =================================================
+            BOTTOM ACTIONS
+        ================================================= */}
+
+        <footer
+          className="mt-5 flex shrink-0 items-center justify-between"
           style={{
-            paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))",
+            paddingBottom:
+              "max(1.1rem, env(safe-area-inset-bottom))",
           }}
         >
-          <button className="p-2 text-gray-400 hover:text-white transition active:scale-90">
-            <ListMusic size={20} strokeWidth={1.5} />
+          <button
+            aria-label="Queue"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-white/55 transition hover:bg-white/10 hover:text-white active:scale-90"
+          >
+            <ListMusic
+              size={20}
+              strokeWidth={1.7}
+            />
           </button>
 
-          <div className="flex items-center gap-2 w-32">
+          <div className="flex w-36 items-center gap-2">
             <button
-              onClick={() => changeVolume(0)}
-              className="text-gray-400 hover:text-white transition"
+              onClick={() =>
+                changeVolume(
+                  volume === 0 ? 0.75 : 0
+                )
+              }
+              aria-label="Mute"
+              className="text-white/55 transition hover:text-white"
             >
               {volume === 0 ? (
-                <VolumeX size={16} strokeWidth={1.5} />
+                <VolumeX
+                  size={17}
+                  strokeWidth={1.7}
+                />
               ) : volume < 0.5 ? (
-                <Volume1 size={16} strokeWidth={1.5} />
+                <Volume1
+                  size={17}
+                  strokeWidth={1.7}
+                />
               ) : (
-                <Volume2 size={16} strokeWidth={1.5} />
+                <Volume2
+                  size={17}
+                  strokeWidth={1.7}
+                />
               )}
             </button>
-            <div className="relative flex-1 h-1 bg-white/20 rounded-full group">
+
+            <div className="group relative flex h-4 flex-1 items-center">
+              <div className="absolute left-0 right-0 h-1 rounded-full bg-white/20" />
+
               <div
-                className="absolute left-0 top-0 h-full bg-white rounded-full group-hover:bg-[#1DB954] transition-colors"
-                style={{ width: `${volume * 100}%` }}
+                className="absolute left-0 h-1 rounded-full bg-white transition-[width]"
+                style={{
+                  width: `${volume * 100}%`,
+                }}
               />
+
               <input
+                aria-label="Volume"
                 type="range"
                 min={0}
                 max={1}
                 step={0.01}
                 value={volume}
-                onChange={(e) => changeVolume(Number(e.target.value))}
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                onChange={(event) =>
+                  changeVolume(
+                    Number(event.target.value)
+                  )
+                }
+                className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
               />
+
               <div
-                className="absolute top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full shadow opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity pointer-events-none"
-                style={{ left: `calc(${volume * 100}% - 6px)` }}
+                className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 rounded-full bg-white opacity-0 shadow transition-opacity group-hover:opacity-100"
+                style={{
+                  left: `${volume * 100}%`,
+                }}
               />
             </div>
           </div>
 
-          <button className="p-2 text-gray-400 hover:text-white transition active:scale-90">
-            <Share2 size={18} strokeWidth={1.5} />
+          <button
+            aria-label="Share"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-white/55 transition hover:bg-white/10 hover:text-white active:scale-90"
+          >
+            <Share2
+              size={18}
+              strokeWidth={1.7}
+            />
           </button>
-        </div>
+        </footer>
 
-        {/* Premium badge */}
-        {!isLoadingSubscription && !isPremium && (
-          <div className="absolute bottom-[max(4.5rem,calc(env(safe-area-inset-bottom)+3.5rem))] left-1/2 -translate-x-1/2">
-            <span className="text-[10px] text-gray-600 font-mono">
-              {Math.max(0, AD_CONFIG.SONGS_BEFORE_AD - songsSinceLastAd)} songs
-              until ad
-            </span>
-          </div>
-        )}
+        {/* =================================================
+            AD COUNTER
+        ================================================= */}
+
+        {!isLoadingSubscription &&
+          !isPremium && (
+            <div className="pointer-events-none absolute bottom-[max(4.4rem,calc(env(safe-area-inset-bottom)+3.2rem))] left-1/2 -translate-x-1/2 whitespace-nowrap">
+              <span className="text-[9px] font-medium tracking-wide text-white/20">
+                {Math.max(
+                  0,
+                  AD_CONFIG.SONGS_BEFORE_AD -
+                    songsSinceLastAd
+                )}{" "}
+                songs until ad
+              </span>
+            </div>
+          )}
       </div>
 
+      {/* =================================================
+          RANGE INPUT STYLING
+      ================================================= */}
+
       <style>{`
-        /* Hide default range inputs */
         input[type="range"] {
           -webkit-appearance: none;
           appearance: none;
           background: transparent;
         }
+
         input[type="range"]::-webkit-slider-thumb {
           -webkit-appearance: none;
           appearance: none;
           width: 0;
           height: 0;
+          border: 0;
           background: transparent;
-          border: none;
-          cursor: pointer;
         }
+
         input[type="range"]::-moz-range-thumb {
           width: 0;
           height: 0;
+          border: 0;
           background: transparent;
-          border: none;
-          cursor: pointer;
         }
+
+        input[type="range"]::-webkit-slider-runnable-track {
+          background: transparent;
+        }
+
+        input[type="range"]::-moz-range-track {
+          background: transparent;
+          border: 0;
+        }
+
         input[type="range"]:focus {
           outline: none;
         }
-        input[type="range"]::-webkit-slider-runnable-track {
-          background: transparent;
-          height: 0;
-        }
-        input[type="range"]::-moz-range-track {
-          background: transparent;
-          height: 0;
-          border: none;
+
+        @media (min-width: 768px) {
+          .now-playing-desktop {
+            max-width: 520px;
+          }
         }
       `}</style>
     </div>
