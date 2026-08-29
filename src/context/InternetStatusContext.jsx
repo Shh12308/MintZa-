@@ -2,7 +2,7 @@ import React, { createContext, useState, useEffect } from "react";
 
 export const InternetStatusContext = createContext();
 
-const PING_URL = "https://api.mintza.xyz/api/health";
+const PING_URL = "https://quick-production-b60d.up.railway.app/api/health";
 
 export const InternetStatusProvider = ({ children }) => {
   const [online, setOnline] = useState(navigator.onLine);
