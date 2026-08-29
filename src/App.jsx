@@ -3,6 +3,7 @@ import { BrowserRouter } from "react-router-dom";
 import "./styles/global.css";
 
 import ErrorBoundary from "./components/ErrorBoundary";
+import { InternetStatusContext } from "./context/InternetStatusContext";
 import LoadingSpinner from "./components/LoadingSpinner";
 import BackgroundGlow from "./components/BackgroundGlow";
 import { MusicPlayerProvider } from "./context/MusicPlayerContext";
@@ -15,6 +16,7 @@ const AppRoutes = React.lazy(() => import("./routes/AppRoutes"));
 
 function App() {
   return (
+   <InternetStatusContext>
     <MusicPlayerProvider>
       <UnifiedVideoProvider>
         <GameProvider>
@@ -30,6 +32,7 @@ function App() {
         </GameProvider>
       </UnifiedVideoProvider>
     </MusicPlayerProvider>
+   </InternetStatusContext>
   );
 }
 
