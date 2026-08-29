@@ -5,20 +5,31 @@ import "./styles/global.css";
 import ErrorBoundary from "./components/ErrorBoundary";
 import LoadingSpinner from "./components/LoadingSpinner";
 import BackgroundGlow from "./components/BackgroundGlow";
+import { MusicPlayerProvider } from "./context/MusicPlayerContext";
+import { GameProvider } from "./context/GameContext";
+
+// IMPORT FROM THE CONTEXT FILE, NOT Watch.jsx
+import { UnifiedVideoProvider } from "./context/UnifiedVideoContext";
 
 const AppRoutes = React.lazy(() => import("./routes/AppRoutes"));
 
 function App() {
   return (
-    <BrowserRouter>
-      <ErrorBoundary>
-        <BackgroundGlow />
+    <MusicPlayerProvider>
+      <UnifiedVideoProvider>
+        <GameProvider>
+          <ErrorBoundary>
+            <BrowserRouter>
+              <BackgroundGlow />
 
-        <Suspense fallback={<LoadingSpinner />}>
-          <AppRoutes />
-        </Suspense>
-      </ErrorBoundary>
-    </BrowserRouter>
+              <Suspense fallback={<LoadingSpinner />}>
+                <AppRoutes />
+              </Suspense>
+            </BrowserRouter>
+          </ErrorBoundary>
+        </GameProvider>
+      </UnifiedVideoProvider>
+    </MusicPlayerProvider>
   );
 }
 
