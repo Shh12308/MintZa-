@@ -143,6 +143,7 @@ function AppRoutes() {
 
         {/* Browse & Discover */}
         <Route path="/explore" element={<ExplorePage />} />
+         <Route path="/shorts/:id" element={<ShortsPage />} />
         <Route path="/shorts" element={<ShortsPage />} />
         <Route path="/music" element={<Music />} />
         <Route path="/kids" element={<KidsBrowse />} />
