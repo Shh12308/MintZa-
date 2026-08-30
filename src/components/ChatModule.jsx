@@ -27,59 +27,82 @@ const CheckCheck = ({ size = 16, ...props }) => (
   </svg>
 );
 
-/* ── Defensive fallbacks for missing dependencies ── */
-let io;
-try { 
-  const m = require("socket.io-client"); 
-  io = m.io || m.default?.io || m.default; 
-} catch { 
-  io = () => ({ 
-    on: () => {}, 
-    emit: () => {}, 
-    connect: () => {}, 
-    disconnect: () => {}, 
-    connected: false,
-    leave: () => {}
-  }); 
-}
-let DOMPurify;
-try { DOMPurify = require("dompurify"); } catch { DOMPurify = { sanitize: (s) => s, addHook: () => {} }; }
-let VariableSizeList;
-try { VariableSizeList = require("react-window").VariableSizeList; } catch { VariableSizeList = null; }
-let BACKEND;
-try { 
-  const m = require("../utils/api"); 
-  BACKEND = m.BACKEND || m.default?.BACKEND || "https://quick-production-b60d.up.railway.app"; 
-} catch { 
-  BACKEND = "https://quick-production-b60d.up.railway.app"; 
-}
+/* ── Defensive fallbacks for missing dependencies (IIFE pattern — no TDZ risk) ── */
+const io = (() => {
+  try {
+    const m = require("socket.io-client");
+    return m.io || m.default?.io || m.default;
+  } catch {
+    return () => ({
+      on: () => {},
+      emit: () => {},
+      connect: () => {},
+      disconnect: () => {},
+      connected: false,
+      leave: () => {},
+    });
+  }
+})();
 
-let CallModal;
-try { CallModal = require("./CallModal").default; } catch { CallModal = () => null; }
-let MessageBubble;
-try { MessageBubble = require("./MessageBubble").default; } catch { 
-  MessageBubble = ({ msg }) => (
-    <div style={{ 
-      padding: 10, 
-      color: "#F2F3F5", 
-      fontSize: 14, 
-      maxWidth: 300, 
-      wordBreak: "break-word",
-      background: msg?.fromSelf ? "#4F46E5" : "#2F3136",
-      borderRadius: 16,
-      borderBottomRightRadius: msg?.fromSelf ? 4 : 16,
-      borderBottomLeftRadius: msg?.fromSelf ? 16 : 4,
-    }}>
-      {msg?.content || "Message"}
-    </div>
-  ); 
-}
-let MediaPreview;
-try { MediaPreview = require("./MediaPreview").default; } catch { MediaPreview = () => null; }
-let PhotoEditor;
-try { PhotoEditor = require("./PhotoEditor").default; } catch { PhotoEditor = () => null; }
-let GifPicker;
-try { GifPicker = require("./GifPicker").default; } catch { GifPicker = () => null; }
+const DOMPurify = (() => {
+  try { return require("dompurify"); }
+  catch { return { sanitize: (s) => s, addHook: () => {} }; }
+})();
+
+const VariableSizeList = (() => {
+  try { return require("react-window").VariableSizeList; }
+  catch { return null; }
+})();
+
+const BACKEND = (() => {
+  try {
+    const m = require("../utils/api");
+    return m.BACKEND || m.default?.BACKEND || "https://quick-production-b60d.up.railway.app";
+  } catch {
+    return "https://quick-production-b60d.up.railway.app";
+  }
+})();
+
+const CallModal = (() => {
+  try { return require("./CallModal").default; }
+  catch { return () => null; }
+})();
+
+const MessageBubble = (() => {
+  try { return require("./MessageBubble").default; }
+  catch {
+    return ({ msg }) => (
+      <div style={{
+        padding: 10,
+        color: "#F2F3F5",
+        fontSize: 14,
+        maxWidth: 300,
+        wordBreak: "break-word",
+        background: msg?.fromSelf ? "#4F46E5" : "#2F3136",
+        borderRadius: 16,
+        borderBottomRightRadius: msg?.fromSelf ? 4 : 16,
+        borderBottomLeftRadius: msg?.fromSelf ? 16 : 4,
+      }}>
+        {msg?.content || "Message"}
+      </div>
+    );
+  }
+})();
+
+const MediaPreview = (() => {
+  try { return require("./MediaPreview").default; }
+  catch { return () => null; }
+})();
+
+const PhotoEditor = (() => {
+  try { return require("./PhotoEditor").default; }
+  catch { return () => null; }
+})();
+
+const GifPicker = (() => {
+  try { return require("./GifPicker").default; }
+  catch { return () => null; }
+})();
 
 /* ─────────────────────────────────────────────
    API HELPER
@@ -237,7 +260,7 @@ const T = {
 };
 
 /* ─────────────────────────────────────────────
-   SUB-COMPONENTS (unchanged - keep as is)
+   SUB-COMPONENTS
    ───────────────────────────────────────────── */
 const DateSeparator = ({ label }) => (
   <div className="flex items-center justify-center w-full py-3 px-4">
@@ -536,7 +559,7 @@ const MessageActionPopup = ({ message, isGroup, position, onClose, onReact, onDe
 /* ═══════════════════════════════════════════════
    VIRTUAL LIST ROW
    ═══════════════════════════════════════════════ */
-const ChatRow = ({ index, style, data }) => {
+const ChatRow = React.memo(({ index, style, data }) => {
   const rowRef = useRef(null);
   const lpTimer = useRef(null);
   const msg = data.messages[index];
@@ -602,10 +625,12 @@ const ChatRow = ({ index, style, data }) => {
       </div>
     </div>
   );
-};
+});
+
+ChatRow.displayName = "ChatRow";
 
 /* ═══════════════════════════════════════════════
-   MAIN CHAT MODULE - WITH FIXES
+   MAIN CHAT MODULE
    ═══════════════════════════════════════════════ */
 const MAX_REC = 5 * 60 * 1000;
 
@@ -634,6 +659,8 @@ const ChatModule = ({
   const unreadRef = useRef(-1);
   const prevCountRef = useRef(0);
   const typingStopRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const camInputRef = useRef(null);
 
   const [ctxMenu, setCtxMenu] = useState({ v: false, id: "", x: 0, y: 0 });
   const [replyingTo, setReplyingTo] = useState(null);
@@ -674,6 +701,7 @@ const ChatModule = ({
   const [editingPhoto, setEditingPhoto] = useState(null);
   const [previewMedia, setPreviewMedia] = useState(null);
   const [sendingMessage, setSendingMessage] = useState(false);
+  const [editingMsg, setEditingMsg] = useState(null);
 
   // Auto-hide toast after 3 seconds
   useEffect(() => {
@@ -692,17 +720,16 @@ const ChatModule = ({
   }), [realChatId, propChatName, propChatAvatar, propChatType]);
 
   // ═══════════════════════════════════════════
-  // FETCH CURRENT USER - NEW
+  // FETCH CURRENT USER
   // ═══════════════════════════════════════════
   useEffect(() => {
     const fetchUser = async () => {
       try {
-        // Try multiple possible endpoints
         let userData = null;
         try { userData = await api.get('/api/users/me'); } catch {}
         if (!userData?.id) try { userData = await api.get('/api/auth/me'); } catch {}
         if (!userData?.id) try { userData = await api.get('/api/me'); } catch {}
-        
+
         if (userData?.id) {
           setCurrentUser({
             id: userData.id,
@@ -711,7 +738,6 @@ const ChatModule = ({
             role: userData.role,
           });
         } else {
-          // Try to get from token
           const token = localStorage.getItem("mintza_token");
           if (token) {
             try {
@@ -735,7 +761,7 @@ const ChatModule = ({
   }, []);
 
   // ═══════════════════════════════════════════
-  // LOAD INITIAL MESSAGES - NEW
+  // LOAD INITIAL MESSAGES
   // ═══════════════════════════════════════════
   const loadInitialMessages = useCallback(async () => {
     if (!realChatId) return;
@@ -743,7 +769,7 @@ const ChatModule = ({
     try {
       const data = await api.get(`/api/chats/${realChatId}/messages?limit=50`);
       const msgs = Array.isArray(data.messages) ? data.messages : (Array.isArray(data.data) ? data.data : []);
-      
+
       setMessages(msgs.map(m => ({
         id: m.id,
         content: m.content,
@@ -758,11 +784,10 @@ const ChatModule = ({
         isPinned: false,
         sender: m.sender,
       })));
-      
+
       prevCountRef.current = msgs.length;
       setHasMore(msgs.length >= 50);
-      
-      // Update last read
+
       if (msgs.length) {
         localStorage.setItem(`lastRead_${realChatId}`, msgs[msgs.length - 1].timestamp);
       }
@@ -775,11 +800,11 @@ const ChatModule = ({
   }, [realChatId, currentUser?.id]);
 
   // ═══════════════════════════════════════════
-  // SOCKET CONNECTION - NEW/UPDATED
+  // SOCKET CONNECTION
   // ═══════════════════════════════════════════
   useEffect(() => {
     if (!realChatId || !currentUser) return;
-    
+
     const token = localStorage.getItem("mintza_token");
     if (!token) {
       console.warn('No token found for socket connection');
@@ -828,16 +853,11 @@ const ChatModule = ({
       if (err?.message) setToastMsg(err.message);
     });
 
-    // ═══════════════════════════════════════
-    // RECEIVE NEW MESSAGES - CRITICAL
-    // ═══════════════════════════════════════
     socket.on('new-message', (messageData) => {
       console.log('Received new message:', messageData);
-      
-      // Don't add our own messages (already added optimistically)
       if (messageData.sender_id === currentUser.id) return;
 
-      const newMsg = {
+      const incoming = {
         id: messageData.id,
         content: messageData.content,
         timestamp: messageData.timestamp,
@@ -853,12 +873,10 @@ const ChatModule = ({
       };
 
       setMessages(prev => {
-        // Deduplicate
-        if (prev.some(m => m.id === newMsg.id)) return prev;
-        return [...prev, newMsg];
+        if (prev.some(m => m.id === incoming.id)) return prev;
+        return [...prev, incoming];
       });
 
-      // Play notification sound if chat not focused
       if (document.hidden) {
         try {
           const ctx = audioCtx.get();
@@ -874,9 +892,6 @@ const ChatModule = ({
       }
     });
 
-    // ═══════════════════════════════════════
-    // TYPING INDICATORS - UPDATED
-    // ═══════════════════════════════════════
     socket.on('user-typing', (data) => {
       if (data.userId !== currentUser.id) {
         setIsTyping(true);
@@ -892,10 +907,20 @@ const ChatModule = ({
       }
     });
 
-    // Load messages after socket is ready
+    socket.on('message-edited', (data) => {
+      setMessages(prev => prev.map(m => m.id === data.messageId ? { ...m, content: data.content } : m));
+    });
+
+    socket.on('message-deleted', (data) => {
+      setMessages(prev => prev.map(m => m.id === data.messageId ? { ...m, content: "Message deleted", type: "text", media_url: null } : m));
+    });
+
+    socket.on('reaction-added', (data) => {
+      setMessages(prev => prev.map(m => m.id === data.messageId ? { ...m, reactions: data.reactions } : m));
+    });
+
     loadInitialMessages();
 
-    // Cleanup
     return () => {
       if (socket.connected) {
         socket.emit('leave-chat', realChatId);
@@ -903,7 +928,7 @@ const ChatModule = ({
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [realChatId, currentUser]); // Intentionally not including loadInitialMessages to prevent reconnect loops
+  }, [realChatId, currentUser]);
 
   // Draft
   useEffect(() => {
@@ -983,7 +1008,7 @@ const ChatModule = ({
   }, [searchIdx, searchMatches]);
 
   // ═══════════════════════════════════════════
-  // TYPING EMISSION - UPDATED
+  // TYPING EMISSION
   // ═══════════════════════════════════════════
   const emitTyping = useCallback(() => {
     if (socketRef.current?.connected) {
@@ -1000,8 +1025,6 @@ const ChatModule = ({
   const handleInputChange = (e) => {
     setNewMsg(e.target.value);
     emitTyping();
-    
-    // Clear previous timeout and set new one for typing stop
     if (typeTimeoutRef.current) clearTimeout(typeTimeoutRef.current);
     typeTimeoutRef.current = setTimeout(() => {
       emitTypingStop();
@@ -1011,7 +1034,7 @@ const ChatModule = ({
   const setRowH = useCallback((i, h) => {
     if (rowH.current[i] !== h) {
       rowH.current = { ...rowH.current, [i]: h };
-      listRef.current?.resetAfterIndex(i);
+      if (listRef.current) listRef.current.resetAfterIndex(i);
     }
   }, []);
 
@@ -1075,13 +1098,13 @@ const ChatModule = ({
   const getQ = () => { try { return JSON.parse(localStorage.getItem(`queue_${chat.id}`) || "[]"); } catch { return []; } };
 
   // ═══════════════════════════════════════════
-  // SEND MESSAGE TO SERVER - UPDATED
+  // SEND MESSAGE TO SERVER
   // ═══════════════════════════════════════════
-  const sendToServer = async (msg, retry = false) => {
+  const sendToServer = useCallback(async (msg, retry = false) => {
     let mu = msg.media_url;
     let fc = typeof msg.content === "string" ? msg.content : "";
     const blobLike = msg.content instanceof Blob || (typeof msg.content === "string" && (msg.content.startsWith("blob:") || msg.content.startsWith("file://")));
-    
+
     if (blobLike) {
       try {
         let f;
@@ -1099,7 +1122,7 @@ const ChatModule = ({
         return;
       }
     }
-    
+
     if (!isConnected && !retry) {
       const q = getQ();
       q.push(msg);
@@ -1107,7 +1130,7 @@ const ChatModule = ({
       setMessages((p) => p.map((m) => m.id === msg.id ? { ...m, isQueued: true } : m));
       return;
     }
-    
+
     try {
       const pl = {
         content: msg.type === "text" ? await encryptionService.encrypt(String(fc), chat.id) : fc,
@@ -1117,14 +1140,15 @@ const ChatModule = ({
       };
       if (msg.replyTo) pl.replyTo = { content: typeof msg.replyTo.content === "string" ? msg.replyTo.content : "", fromSelf: msg.replyTo.fromSelf };
       if (msg.poll) pl.poll = msg.poll;
-      
+
       await api.post(`/api/chats/${realChatId}/messages`, pl);
-      
+
       setMessages((p) => p.map((m) => m.id === msg.id ? { ...m, status: "sent", isQueued: false, failed: false, ...(blobLike ? { content: mu || String(fc) } : {}) } : m));
     } catch {
       setMessages((p) => p.map((m) => m.id === msg.id ? { ...m, failed: true, isQueued: false } : m));
     }
-  };
+  }, [isConnected, chat.id, realChatId, currentUser?.id]);
+
   sendRef.current = sendToServer;
 
   const processQueue = useCallback(async () => {
@@ -1134,20 +1158,20 @@ const ChatModule = ({
     for (const m of q) { try { await sendRef.current(m, true); } catch {} }
   }, [chat.id]);
 
-  const loadMore = async () => {
+  const loadMore = useCallback(async () => {
     if (!hasMore || !realChatId) return;
     const l = listRef.current;
     const ph = l?._outerRef?.scrollHeight || 0;
     const po = l?.state?.scrollOffset || 0;
     const oldestMsg = messages.find(m => !m._type);
     const beforeTimestamp = oldestMsg?.timestamp || new Date().toISOString();
-    
+
     try {
       const data = await api.get(`/api/chats/${realChatId}/messages?before=${encodeURIComponent(beforeTimestamp)}&limit=50`);
       const olderMessages = Array.isArray(data.data) ? data.data : Array.isArray(data.messages) ? data.messages : [];
-      
+
       if (olderMessages.length === 0) { setHasMore(false); return; }
-      
+
       const processed = olderMessages.map(m => ({
         id: m.id || `msg-${Date.now()}-${Math.random()}`,
         content: m.content || "",
@@ -1162,13 +1186,13 @@ const ChatModule = ({
         isPinned: m.isPinned || false,
         sender: m.sender || null,
       }));
-      
+
       const existingIds = new Set(messages.map(m => m.id));
       const newMessages = processed.filter(m => !existingIds.has(m.id));
-      
+
       if (newMessages.length < 50) setHasMore(false);
       setMessages((p) => [...newMessages, ...p]);
-      
+
       requestAnimationFrame(() => {
         if (l?._outerRef) {
           const newHeight = l._outerRef.scrollHeight;
@@ -1178,13 +1202,13 @@ const ChatModule = ({
     } catch (err) {
       console.error("Failed to load older messages:", err);
     }
-  };
+  }, [hasMore, realChatId, messages, currentUser?.id]);
 
   // ═══════════════════════════════════════════
-  // SEND MESSAGE - UPDATED
+  // SEND MESSAGE
   // ═══════════════════════════════════════════
-  const sendMessage = useCallback(async () => {
-    const text = newMsg.trim();
+  const sendMessage = useCallback(async (overrideText) => {
+    const text = (overrideText ?? newMsg).trim();
     if (!text || sendingMessage) return;
     if (restrictions.isBanned || restrictions.suspendedUntil) {
       setToastMsg("You cannot send messages");
@@ -1192,235 +1216,368 @@ const ChatModule = ({
     }
 
     setSendingMessage(true);
-    const tempId = `temp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-    
+    const msgId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
     const msg = {
-      id: tempId,
+      id: msgId,
       content: text,
       timestamp: new Date().toISOString(),
       fromSelf: true,
       type: "text",
       status: "sending",
       reactions: {},
+      media_url: null,
+      replyTo: replyingTo ? { content: replyingTo.content, fromSelf: replyingTo.fromSelf, id: replyingTo.id } : null,
+      poll: null,
       isPinned: false,
-      replyTo: replyingTo,
+      sender: currentUser,
     };
 
-    // Add optimistically
     setMessages(prev => [...prev, msg]);
     setNewMsg("");
-    localStorage.removeItem(`draft_${chat.id}`);
     setReplyingTo(null);
+    setEditingMsg(null);
     emitTypingStop();
-    
-    // Scroll to bottom
+    if (typeTimeoutRef.current) clearTimeout(typeTimeoutRef.current);
+
+    try {
+      await sendToServer(msg);
+    } catch {}
+
+    setSendingMessage(false);
+
     requestAnimationFrame(() => {
-      if (listRef.current) {
-        listRef.current.scrollToItem(processedMessages.length + 1, "end");
+      if (listRef.current && processedMessages.length > 0) {
+        listRef.current.scrollToItem(processedMessages.length - 1, "end");
       }
     });
+  }, [newMsg, sendingMessage, restrictions, replyingTo, currentUser, processedMessages.length, emitTypingStop, sendToServer]);
 
-    // Send to server
-    await sendToServer(msg);
+  // ═══════════════════════════════════════════
+  // SEND MEDIA
+  // ═══════════════════════════════════════════
+  const sendMedia = useCallback(async (file, type) => {
+    if (!file || sendingMessage) return;
+    if (restrictions.isBanned || restrictions.suspendedUntil) {
+      setToastMsg("You cannot send messages");
+      return;
+    }
+
+    setSendingMessage(true);
+    const msgId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    const preview = URL.createObjectURL(file);
+    const msg = {
+      id: msgId,
+      content: preview,
+      timestamp: new Date().toISOString(),
+      fromSelf: true,
+      type,
+      status: "sending",
+      reactions: {},
+      media_url: null,
+      replyTo: replyingTo ? { content: replyingTo.content, fromSelf: replyingTo.fromSelf, id: replyingTo.id } : null,
+      poll: null,
+      isPinned: false,
+      sender: currentUser,
+    };
+
+    setMessages(prev => [...prev, msg]);
+    setReplyingTo(null);
+
+    try {
+      await sendToServer(msg);
+    } catch {}
+
     setSendingMessage(false);
-  }, [newMsg, sendingMessage, restrictions, chat.id, replyingTo, processedMessages.length, emitTypingStop]);
 
-  const handleKeyDown = (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      sendMessage();
-    }
-  };
-
-  // ═══════════════════════════════════════════
-  // AUDIO RECORDING
-  // ═══════════════════════════════════════════
-  const stopAudio = async () => {
-    if (isCapacitorNative()) {
-      try {
-        const { MediaRecorder } = await import(CAP_MEDIA);
-        const r = await MediaRecorder.stopRecording();
-        if (audioIntRef.current) clearInterval(audioIntRef.current);
-        setRecAud(false);
-        setAudDur(0);
-        if (r?.path) {
-          const t = { id: Date.now(), fromSelf: true, type: "voice", content: r.path, timestamp: new Date().toISOString(), status: "sent", reactions: {} };
-          setMessages((p) => [...p, t].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)));
-          sendRef.current(t);
-        }
-      } catch {}
-      return;
-    }
-    if (audioRecRef.current?.state !== "inactive") audioRecRef.current.stop();
-  };
-
-  const cancelAudio = () => {
-    if (audioRecRef.current) {
-      audioRecRef.current.onstop = null;
-      if (audioRecRef.current.state !== "inactive") audioRecRef.current.stop();
-      audioRecRef.current = null;
-    }
-    audioChunksRef.current = [];
-    if (audioIntRef.current) clearInterval(audioIntRef.current);
-    if (audioStreamRef.current) {
-      audioStreamRef.current.getTracks().forEach((t) => t.stop());
-      audioStreamRef.current = null;
-    }
-    setRecAud(false);
-    setAudDur(0);
-  };
-
-  const startAudio = async () => {
-    if (isMinor) return;
-    if (isCapacitorNative()) {
-      try {
-        const { MediaRecorder } = await import(CAP_MEDIA);
-        await MediaRecorder.startRecording({ audio: true, video: false });
-        setRecAud(true);
-        setAudDur(0);
-        audioStartRef.current = Date.now();
-        audioIntRef.current = setInterval(() => setAudDur(Math.floor((Date.now() - audioStartRef.current) / 1000)), 1000);
-      } catch (err) {
-        console.error("Native audio record error:", err);
-        setToastMsg("Failed to start recording");
+    requestAnimationFrame(() => {
+      if (listRef.current && processedMessages.length > 0) {
+        listRef.current.scrollToItem(processedMessages.length - 1, "end");
       }
-      return;
-    }
+    });
+  }, [sendingMessage, restrictions, replyingTo, currentUser, processedMessages.length, sendToServer]);
 
+  // ═══════════════════════════════════════════
+  // SEND POLL
+  // ═══════════════════════════════════════════
+  const sendPoll = useCallback(async (pollData) => {
+    if (sendingMessage) return;
+    setSendingMessage(true);
+    const msgId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    const msg = {
+      id: msgId,
+      content: JSON.stringify(pollData),
+      timestamp: new Date().toISOString(),
+      fromSelf: true,
+      type: "poll",
+      status: "sending",
+      reactions: {},
+      media_url: null,
+      replyTo: null,
+      poll: pollData,
+      isPinned: false,
+      sender: currentUser,
+    };
+
+    setMessages(prev => [...prev, msg]);
+
+    try {
+      await sendToServer(msg);
+    } catch {}
+
+    setSendingMessage(false);
+  }, [sendingMessage, currentUser, sendToServer]);
+
+  // ═══════════════════════════════════════════
+  // VOICE RECORDING
+  // ═══════════════════════════════════════════
+  const startAudioRec = useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       audioStreamRef.current = stream;
-      const rec = new (window.MediaRecorder || window.webkitMediaRecorder)(stream);
-      audioRecRef.current = rec;
+      const rec = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm" });
       audioChunksRef.current = [];
-      
       rec.ondataavailable = (e) => { if (e.data.size > 0) audioChunksRef.current.push(e.data); };
       rec.onstop = async () => {
-        if (audioIntRef.current) clearInterval(audioIntRef.current);
-        if (audioStreamRef.current) { audioStreamRef.current.getTracks().forEach((t) => t.stop()); audioStreamRef.current = null; }
-        
-        const dur = Math.floor((Date.now() - audioStartRef.current) / 1000);
-        setRecAud(false);
-        setAudDur(0);
-        
-        if (audioChunksRef.current.length && dur >= 1) {
-          const blob = new Blob(audioChunksRef.current, { type: "audio/webm" });
-          const t = { id: Date.now(), fromSelf: true, type: "voice", content: blob, timestamp: new Date().toISOString(), status: "sending", reactions: {} };
-          setMessages((p) => [...p, t]);
-          sendRef.current(t);
-        }
-        audioChunksRef.current = [];
+        stream.getTracks().forEach(t => t.stop());
+        const blob = new Blob(audioChunksRef.current, { type: rec.mimeType });
+        if (blob.size < 100) return;
+        await sendMedia(blob, "voice");
       };
-      
-      rec.start();
+      rec.start(200);
+      audioRecRef.current = rec;
+      audioStartRef.current = Date.now();
       setRecAud(true);
       setAudDur(0);
-      audioStartRef.current = Date.now();
       audioIntRef.current = setInterval(() => setAudDur(Math.floor((Date.now() - audioStartRef.current) / 1000)), 1000);
-    } catch (err) {
-      console.error("Audio record error:", err);
+    } catch {
       setToastMsg("Microphone access denied");
     }
-  };
+  }, [sendMedia]);
+
+  const stopAudioRec = useCallback(() => {
+    if (audioRecRef.current && audioRecRef.current.state !== "inactive") {
+      audioRecRef.current.stop();
+    }
+    if (audioIntRef.current) clearInterval(audioIntRef.current);
+    setRecAud(false);
+  }, []);
 
   // ═══════════════════════════════════════════
-  // MESSAGE ACTIONS
+  // VIDEO RECORDING
   // ═══════════════════════════════════════════
-  const handleVote = useCallback((msgId, optIdx) => {
-    setMessages(prev => prev.map(m => {
-      if (m.id !== msgId || !m.poll) return m;
-      const newPoll = { ...m.poll };
-      if (!newPoll.voters) newPoll.voters = {};
-      if (newPoll.voters[currentUser?.id] !== undefined) return m; // Already voted
-      newPoll.voters[currentUser?.id] = optIdx;
-      newPoll.totalVotes = (newPoll.totalVotes || 0) + 1;
-      if (!newPoll.options) newPoll.options = [];
-      newPoll.options = newPoll.options.map((opt, i) => ({
-        ...opt,
-        votes: (opt.votes || 0) + (i === optIdx ? 1 : 0)
-      }));
-      return { ...m, poll: newPoll };
-    }));
-  }, [currentUser?.id]);
+  const startVideoRec = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      streamRef.current = stream;
+      if (videoRef.current) videoRef.current.srcObject = stream;
+      const rec = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm" });
+      audioChunksRef.current = [];
+      rec.ondataavailable = (e) => { if (e.data.size > 0) audioChunksRef.current.push(e.data); };
+      rec.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop());
+        if (videoRef.current) videoRef.current.srcObject = null;
+        const blob = new Blob(audioChunksRef.current, { type: rec.mimeType });
+        if (blob.size < 1000) return;
+        await sendMedia(blob, "video");
+      };
+      rec.start(200);
+      mediaRecRef.current = rec;
+      audioStartRef.current = Date.now();
+      setRecVid(true);
+      setRecDur(0);
+      audioIntRef.current = setInterval(() => setRecDur(Math.floor((Date.now() - audioStartRef.current) / 1000)), 1000);
+    } catch {
+      setToastMsg("Camera access denied");
+    }
+  }, [sendMedia]);
 
+  const stopVideoRec = useCallback(() => {
+    if (mediaRecRef.current && mediaRecRef.current.state !== "inactive") {
+      mediaRecRef.current.stop();
+    }
+    if (audioIntRef.current) clearInterval(audioIntRef.current);
+    setRecVid(false);
+  }, []);
+
+  // ═══════════════════════════════════════════
+  // CONTEXT MENU / ACTIONS
+  // ═══════════════════════════════════════════
   const openCtx = useCallback((e, msgId) => {
-    const msg = messages.find(m => m.id === msgId);
-    if (!msg) return;
-    setCtxMenu({
-      v: true,
-      id: msgId,
-      x: Math.min(e.clientX || 0, window.innerWidth - 200),
-      y: Math.min(e.clientY || 0, window.innerHeight - 300),
-    });
-  }, [messages]);
+    const x = Math.min(e.clientX || 0, window.innerWidth - 200);
+    const y = Math.min(e.clientY || 0, window.innerHeight - 300);
+    setCtxMenu({ v: true, id: msgId, x, y });
+  }, []);
+
+  const closeCtx = useCallback(() => setCtxMenu({ v: false, id: "", x: 0, y: 0 }), []);
 
   const handleReact = useCallback((emoji) => {
-    setMessages(prev => prev.map(m => m.id === ctxMenu.id ? { ...m, reactions: { ...m.reactions, [emoji]: ((m.reactions?.[emoji] || 0) + 1) } } : m));
-  }, [ctxMenu.id]);
+    if (!ctxMenu.id || !socketRef.current?.connected) return;
+    socketRef.current.emit("add-reaction", { chatId: realChatId, messageId: ctxMenu.id, emoji });
+    closeCtx();
+  }, [ctxMenu.id, realChatId, closeCtx]);
 
-  const handleDelete = useCallback(async () => {
-    if (!ctxMenu.id) return;
-    try {
-      await api.post(`/api/chats/${realChatId}/messages/${ctxMenu.id}/delete`, {});
-      setMessages(prev => prev.filter(m => m.id !== ctxMenu.id));
-    } catch (err) {
-      console.error('Delete error:', err);
-      setToastMsg('Failed to delete message');
+  const handleDelete = useCallback(() => {
+    const msg = messages.find(m => m.id === ctxMenu.id);
+    if (!msg || !msg.fromSelf) return;
+    if (socketRef.current?.connected) {
+      socketRef.current.emit("delete-message", { chatId: realChatId, messageId: ctxMenu.id });
     }
-  }, [ctxMenu.id, realChatId]);
+    setMessages(prev => prev.map(m => m.id === ctxMenu.id ? { ...m, content: "Message deleted", type: "text", media_url: null } : m));
+    closeCtx();
+  }, [ctxMenu.id, messages, realChatId, closeCtx]);
 
   const handleEdit = useCallback(() => {
     const msg = messages.find(m => m.id === ctxMenu.id);
-    if (msg && msg.type === "text") {
-      setNewMsg(msg.content || "");
-      inputRef.current?.focus();
+    if (!msg || !msg.fromSelf || msg.type !== "text") return;
+    setEditingMsg(msg);
+    setNewMsg(msg.content);
+    inputRef.current?.focus();
+    closeCtx();
+  }, [ctxMenu.id, messages, closeCtx]);
+
+  const handleEditSubmit = useCallback(() => {
+    if (!editingMsg || !newMsg.trim()) return;
+    const newContent = newMsg.trim();
+    setMessages(prev => prev.map(m => m.id === editingMsg.id ? { ...m, content: newContent } : m));
+    if (socketRef.current?.connected) {
+      socketRef.current.emit("edit-message", { chatId: realChatId, messageId: editingMsg.id, content: newContent });
     }
-  }, [ctxMenu.id, messages]);
+    setEditingMsg(null);
+    setNewMsg("");
+  }, [editingMsg, newMsg, realChatId]);
 
   const handleReply = useCallback(() => {
     const msg = messages.find(m => m.id === ctxMenu.id);
-    if (msg) setReplyingTo({ content: msg.content, fromSelf: msg.fromSelf, id: msg.id });
-  }, [ctxMenu.id, messages]);
+    if (!msg) return;
+    setReplyingTo({ content: msg.content, fromSelf: msg.fromSelf, id: msg.id, type: msg.type });
+    inputRef.current?.focus();
+    closeCtx();
+  }, [ctxMenu.id, messages, closeCtx]);
+
+  const handlePin = useCallback(() => {
+    setMessages(prev => prev.map(m => m.id === ctxMenu.id ? { ...m, isPinned: !m.isPinned } : m));
+    closeCtx();
+  }, [ctxMenu.id, closeCtx]);
 
   const handleForward = useCallback(() => {
     const msg = messages.find(m => m.id === ctxMenu.id);
-    if (msg) {
-      setMsgToForward(msg);
-      setShowForward(true);
-    }
-  }, [ctxMenu.id, messages]);
-
-  const handlePin = useCallback(async () => {
-    const msg = messages.find(m => m.id === ctxMenu.id);
     if (!msg) return;
-    try {
-      await api.post(`/api/chats/${realChatId}/messages/${ctxMenu.id}/pin`, { pinned: !msg.isPinned });
-      setMessages(prev => prev.map(m => m.id === ctxMenu.id ? { ...m, isPinned: !m.isPinned } : m));
-    } catch (err) {
-      console.error('Pin error:', err);
-    }
-  }, [ctxMenu.id, realChatId, messages]);
+    setMsgToForward(msg);
+    setShowForward(true);
+    closeCtx();
+  }, [ctxMenu.id, messages, closeCtx]);
 
-  const handleForwardSubmit = useCallback(async (targetChatIds) => {
+  const handleForwardSend = useCallback(async (chatIds) => {
     if (!msgToForward) return;
-    for (const chatId of targetChatIds) {
+    for (const cid of chatIds) {
       try {
-        await api.post(`/api/chats/${chatId}/messages`, {
+        await api.post(`/api/chats/${cid}/messages`, {
           content: msgToForward.content,
           type: msgToForward.type,
           media_url: msgToForward.media_url,
-          forwarded: true,
-          original_sender: msgToForward.sender?.username || (msgToForward.fromSelf ? "You" : "Unknown"),
+          sender_id: currentUser?.id,
         });
       } catch {}
     }
-    setToastMsg(`Forwarded to ${targetChatIds.length} chat${targetChatIds.length > 1 ? "s" : ""}`);
     setShowForward(false);
     setMsgToForward(null);
-  }, [msgToForward]);
+    setToastMsg(`Forwarded to ${chatIds.length} chat${chatIds.length !== 1 ? "s" : ""}`);
+  }, [msgToForward, currentUser?.id]);
 
-  // Virtual list data
-  const listData = useMemo(() => ({
+  const handleVote = useCallback((msgId, optIdx) => {
+    if (!socketRef.current?.connected) return;
+    socketRef.current.emit("vote-poll", { chatId: realChatId, messageId: msgId, optionIndex: optIdx });
+  }, [realChatId]);
+
+  // ═══════════════════════════════════════════
+  // ATTACHMENT HANDLING
+  // ═══════════════════════════════════════════
+  const handleAttachmentSelect = useCallback((type) => {
+    if (type === "photo") {
+      fileInputRef.current?.click();
+    } else if (type === "camera") {
+      camInputRef.current?.click();
+    } else if (type === "gif") {
+      setShowGif(true);
+    } else if (type === "poll") {
+      setShowPoll(true);
+    }
+  }, []);
+
+  const handleFileChange = useCallback((e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.type.startsWith("image/")) {
+      sendMedia(file, "image");
+    } else if (file.type.startsWith("video/")) {
+      sendMedia(file, "video");
+    } else {
+      setToastMsg("Unsupported file type");
+    }
+    e.target.value = "";
+  }, [sendMedia]);
+
+  const handleGifSelect = useCallback((gifUrl) => {
+    const msgId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    const msg = {
+      id: msgId,
+      content: gifUrl,
+      timestamp: new Date().toISOString(),
+      fromSelf: true,
+      type: "gif",
+      status: "sending",
+      reactions: {},
+      media_url: gifUrl,
+      replyTo: null,
+      poll: null,
+      isPinned: false,
+      sender: currentUser,
+    };
+    setMessages(prev => [...prev, msg]);
+    sendToServer(msg);
+    setShowGif(false);
+  }, [currentUser, sendToServer]);
+
+  // ═══════════════════════════════════════════
+  // CALL HANDLING
+  // ═══════════════════════════════════════════
+  const startCall = useCallback((type) => {
+    setActiveCall({ type, status: "ringing" });
+  }, []);
+
+  const endCall = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(t => t.stop());
+      streamRef.current = null;
+    }
+    setActiveCall(null);
+  }, []);
+
+  // ═══════════════════════════════════════════
+  // FORMAT HELPERS
+  // ═══════════════════════════════════════════
+  const fmtTime = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+
+  // ═══════════════════════════════════════════
+  // SCROLL TO BOTTOM ON NEW MESSAGE
+  // ═══════════════════════════════════════════
+  const prevMsgCount = useRef(0);
+  useEffect(() => {
+    if (messages.length > prevMsgCount.current && listRef.current && processedMessages.length > 0) {
+      const lastMsg = messages[messages.length - 1];
+      if (lastMsg?.fromSelf || document.hasFocus()) {
+        requestAnimationFrame(() => {
+          listRef.current?.scrollToItem(processedMessages.length - 1, "end");
+        });
+      }
+    }
+    prevMsgCount.current = messages.length;
+  }, [messages.length, processedMessages.length]);
+
+  // ═══════════════════════════════════════════
+  // ROW DATA FOR VIRTUAL LIST
+  // ═══════════════════════════════════════════
+  const row_data = useMemo(() => ({
     messages: processedMessages,
     setRowH,
     openCtx,
@@ -1432,42 +1589,70 @@ const ChatModule = ({
   }), [processedMessages, setRowH, openCtx, chat.type, chat.name, chat.avatar, currentUser, handleVote]);
 
   // ═══════════════════════════════════════════
+  // KEY PRESS
+  // ═══════════════════════════════════════════
+  const handleKeyDown = useCallback((e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (editingMsg) {
+        handleEditSubmit();
+      } else {
+        sendMessage();
+      }
+    }
+    if (e.key === "Escape") {
+      if (editingMsg) { setEditingMsg(null); setNewMsg(""); }
+      if (replyingTo) setReplyingTo(null);
+      if (showEmoji) setShowEmoji(false);
+      if (showAttach) setShowAttach(false);
+      if (searchMode) setSearchMode(false);
+    }
+  }, [editingMsg, handleEditSubmit, sendMessage, replyingTo, showEmoji, showAttach, searchMode]);
+
+  // ═══════════════════════════════════════════
   // RENDER
   // ═══════════════════════════════════════════
+  const ctxMsg = ctxMenu.v ? messages.find(m => m.id === ctxMenu.id) : null;
+
   return (
-    <div className="flex flex-col h-full relative" style={{ background: T.bgDarkest }}>
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b shrink-0" style={{ background: T.bgDark, borderColor: T.border }}>
-        <div className="flex items-center gap-3">
-          {onBack && (
-            <button onClick={onBack} className="p-1.5 rounded-lg hover:bg-white/5 transition" style={{ color: T.textSecondary }}>
-              <ChevronLeft size={22} />
-            </button>
-          )}
-          <div className="w-10 h-10 rounded-full overflow-hidden shrink-0" style={{ background: T.bgCard }}>
-            <img src={chat.avatar} className="w-full h-full object-cover" alt="" />
-          </div>
-          <div>
-            <h2 className="text-sm font-bold" style={{ color: T.textPrimary }}>{chat.name}</h2>
-            <div className="flex items-center gap-1.5">
-              <div className="w-2 h-2 rounded-full" style={{ background: isConnected ? T.green : T.red }} />
-              <span className="text-[11px]" style={{ color: T.textMuted }}>
-                {isLoading ? "Loading..." : isConnected ? "Online" : "Reconnecting..."}
-              </span>
-            </div>
+    <div className="flex flex-col h-full relative" style={{ background: T.bgDarkest }} onClick={closeCtx}>
+
+      {/* ── HEADER ── */}
+      <div className="flex items-center gap-3 px-4 py-3 border-b shrink-0" style={{ background: T.bgDark, borderColor: T.border }}>
+        {onBack && (
+          <button onClick={onBack} className="p-1.5 rounded-lg hover:bg-white/5 transition" style={{ color: T.textSecondary }}>
+            <ChevronLeft size={22} />
+          </button>
+        )}
+        <div className="w-10 h-10 rounded-full overflow-hidden shrink-0" style={{ background: T.bgCard }}>
+          <img src={chat.avatar} className="w-full h-full object-cover" alt="" onError={(e) => { e.target.style.display = "none"; }} />
+        </div>
+        <div className="flex-1 min-w-0 cursor-pointer" onClick={() => setShowSettings(true)}>
+          <p className="text-[15px] font-semibold truncate" style={{ color: T.textPrimary }}>{chat.name}</p>
+          <div className="flex items-center gap-1.5">
+            <span className="w-[6px] h-[6px] rounded-full shrink-0" style={{ background: isConnected ? T.green : T.red }} />
+            <p className="text-[11px]" style={{ color: T.textMuted }}>
+              {isTyping ? "typing..." : isConnected ? "Online" : "Connecting..."}
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-1">
           <button onClick={() => setSearchMode(true)} className="p-2 rounded-lg hover:bg-white/5 transition" style={{ color: T.textSecondary }}>
             <Search size={18} />
           </button>
-          <button onClick={() => setShowSettings(true)} className="p-2 rounded-lg hover:bg-white/5 transition" style={{ color: T.textSecondary }}>
-            <Info size={18} />
+          <button onClick={() => startCall("audio")} className="p-2 rounded-lg hover:bg-white/5 transition" style={{ color: T.textSecondary }}>
+            <Phone size={18} />
+          </button>
+          <button onClick={() => startCall("video")} className="p-2 rounded-lg hover:bg-white/5 transition" style={{ color: T.textSecondary }}>
+            <Video size={18} />
+          </button>
+          <button onClick={(e) => { e.stopPropagation(); }} className="p-2 rounded-lg hover:bg-white/5 transition" style={{ color: T.textSecondary }}>
+            <MoreHorizontal size={18} />
           </button>
         </div>
       </div>
 
-      {/* Search Bar */}
+      {/* ── SEARCH BAR ── */}
       {searchMode && (
         <InChatSearch
           query={searchQuery}
@@ -1480,22 +1665,26 @@ const ChatModule = ({
         />
       )}
 
-      {/* Messages List */}
-      <div ref={containerRef} className="flex-1 relative overflow-hidden">
+      {/* ── MESSAGE LIST ── */}
+      <div ref={containerRef} className="flex-1 min-h-0 relative overflow-hidden">
         {isLoading ? (
           <div className="flex items-center justify-center h-full">
             <div className="flex flex-col items-center gap-3">
-              <Loader size={32} className="animate-spin" style={{ color: T.accentMid }} />
-              <span className="text-sm" style={{ color: T.textMuted }}>Loading messages...</span>
+              <Loader size={28} className="animate-spin" style={{ color: T.accentMid }} />
+              <p className="text-sm" style={{ color: T.textMuted }}>Loading messages...</p>
             </div>
           </div>
-        ) : processedMessages.length === 0 ? (
-          <div className="flex items-center justify-center h-full">
-            <div className="text-center px-8">
-              <MessageSquare size={48} style={{ color: T.textDim, margin: "0 auto 16px" }} />
-              <p className="text-base font-medium" style={{ color: T.textSecondary }}>No messages yet</p>
-              <p className="text-sm mt-1" style={{ color: T.textMuted }}>Send a message to start the conversation</p>
-            </div>
+        ) : !isConnected && messages.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-full gap-3 px-6 text-center">
+            <WifiOff size={40} style={{ color: T.textDim }} />
+            <p className="text-sm font-medium" style={{ color: T.textSecondary }}>No connection</p>
+            <p className="text-[12px]" style={{ color: T.textMuted }}>Check your internet and try again</p>
+          </div>
+        ) : messages.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-full gap-3 px-6 text-center">
+            <MessageSquare size={40} style={{ color: T.textDim }} />
+            <p className="text-sm font-medium" style={{ color: T.textSecondary }}>No messages yet</p>
+            <p className="text-[12px]" style={{ color: T.textMuted }}>Send a message to start the conversation</p>
           </div>
         ) : VariableSizeList ? (
           <VariableSizeList
@@ -1504,50 +1693,52 @@ const ChatModule = ({
             width="100%"
             itemCount={processedMessages.length}
             itemSize={getRowSize}
-            itemData={listData}
+            itemData={row_data}
             onScroll={handleScroll}
             overscanCount={5}
-            style={{ paddingTop: 8, paddingBottom: 8 }}
+            className="scrollbar-thin"
+            style={{ overflowX: "hidden" }}
           >
             {ChatRow}
           </VariableSizeList>
         ) : (
-          <div className="overflow-y-auto h-full p-4 space-y-1">
-            {processedMessages.map((msg, i) => (
-              <ChatRow key={msg.id} index={i} style={{}} data={listData} />
-            ))}
+          <div className="overflow-y-auto h-full px-4 py-2 space-y-1">
+            {processedMessages.map((msg, i) => {
+              if (msg._type === "date-separator") return <DateSeparator key={msg.id} label={msg._label} />;
+              if (msg._type === "unread-divider") return <UnreadBanner key={msg.id} count={msg._count} />;
+              return (
+                <div key={msg.id} className={msg.fromSelf ? "flex justify-end" : ""}>
+                  <MessageBubble msg={msg} chatName={chat.name} currentUser={currentUser} isGroup={chat.type === "group"} onVote={handleVote} />
+                </div>
+              );
+            })}
           </div>
         )}
 
-        {/* Jump to unread */}
+        {/* Jump to unread FAB */}
         {showJump && (
           <button
             onClick={jumpToUnread}
-            className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-4 py-2 rounded-full shadow-lg transition hover:scale-105 active:scale-95"
-            style={{ background: `linear-gradient(135deg, ${T.accentFrom}, ${T.accentTo})`, color: "white" }}
+            className="absolute bottom-4 right-4 z-30 flex items-center gap-2 px-4 py-2.5 rounded-full text-[12px] font-bold text-white shadow-lg transition hover:brightness-110 active:scale-95 animate-fade-in"
+            style={{ background: `linear-gradient(135deg, ${T.accentFrom}, ${T.accentTo})`, boxShadow: `0 4px 20px ${T.accentGlow}` }}
           >
-            <ArrowDown size={16} /> Jump to new
+            <ArrowDown size={14} /> Jump to new
           </button>
         )}
 
-        {/* Offline banner */}
-        {!isConnected && !isLoading && (
-          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium"
-            style={{ background: `${T.red}20`, color: T.red, border: `1px solid ${T.red}40` }}>
-            <WifiOff size={12} /> Offline - messages will queue
-          </div>
-        )}
+        {/* Suspension banner */}
+        <SuspensionBanner restrictions={restrictions} onDismiss={() => {}} />
       </div>
 
-      {/* Typing indicator */}
+      {/* ── TYPING INDICATOR ── */}
       {isTyping && <TypingIndicator name={chat.name} />}
 
-      {/* Reply preview */}
+      {/* ── REPLY BAR ── */}
       {replyingTo && (
-        <div className="flex items-center gap-2 px-4 py-2 border-t" style={{ background: T.bgDark, borderColor: T.border }}>
+        <div className="flex items-center gap-3 px-4 py-2 border-t shrink-0" style={{ background: T.bgDark, borderColor: T.border }}>
           <div className="flex-1 min-w-0">
             <p className="text-[11px] font-semibold" style={{ color: T.accentMid }}>Replying to {replyingTo.fromSelf ? "yourself" : chat.name}</p>
-            <p className="text-[12px] truncate" style={{ color: T.textMuted }}>{typeof replyingTo.content === "string" ? replyingTo.content : "[Media]"}</p>
+            <p className="text-[12px] truncate" style={{ color: T.textMuted }}>{typeof replyingTo.content === "string" ? replyingTo.content : "Media"}</p>
           </div>
           <button onClick={() => setReplyingTo(null)} className="p-1 rounded hover:bg-white/5" style={{ color: T.textDim }}>
             <X size={16} />
@@ -1555,95 +1746,142 @@ const ChatModule = ({
         </div>
       )}
 
-      {/* Audio recording bar */}
-      {recAud && (
-        <div className="flex items-center gap-3 px-4 py-3 border-t" style={{ background: T.bgDark, borderColor: `${T.red}40` }}>
-          <div className="w-3 h-3 rounded-full animate-pulse" style={{ background: T.red }} />
-          <span className="text-sm font-mono tabular-nums" style={{ color: T.red }}>
-            {Math.floor(audDur / 60)}:{String(audDur % 60).padStart(2, "0")}
-          </span>
+      {/* ── EDITING BAR ── */}
+      {editingMsg && (
+        <div className="flex items-center gap-3 px-4 py-2 border-t shrink-0" style={{ background: T.bgDark, borderColor: `${T.accentMid}40` }}>
+          <Edit2 size={14} style={{ color: T.accentMid }} />
+          <p className="text-[11px] font-semibold" style={{ color: T.accentMid }}>Editing message</p>
           <div className="flex-1" />
-          <button onClick={cancelAudio} className="p-2 rounded-lg hover:bg-white/5" style={{ color: T.textMuted }}>
-            <X size={20} />
-          </button>
-          <button onClick={stopAudio} className="p-2 rounded-lg" style={{ background: T.green, color: "white" }}>
-            <Send size={18} />
+          <button onClick={() => { setEditingMsg(null); setNewMsg(""); }} className="p-1 rounded hover:bg-white/5" style={{ color: T.textDim }}>
+            <X size={16} />
           </button>
         </div>
       )}
 
-      {/* Input area */}
-      {!recAud && (
-        <div className="shrink-0 border-t" style={{ background: T.bgDark, borderColor: T.border }}>
-          {/* Attachment menu */}
-          {showAttach && <AttachmentMenu onSelect={(type) => {
-            if (type === "photo") setShowGallery(true);
-            else if (type === "camera") setShowCam(true);
-            else if (type === "gif") setShowGif(true);
-            else if (type === "poll") setShowPoll(true);
-          }} onClose={() => setShowAttach(false)} />}
+      {/* ── RECORDING INDICATOR ── */}
+      {recAud && (
+        <div className="flex items-center gap-3 px-4 py-2.5 border-t shrink-0" style={{ background: `${T.red}15`, borderColor: `${T.red}30` }}>
+          <span className="w-3 h-3 rounded-full animate-pulse" style={{ background: T.red }} />
+          <span className="text-[13px] font-bold tabular-nums" style={{ color: T.red }}>{fmtTime(audDur)}</span>
+          <span className="text-[11px]" style={{ color: T.textMuted }}>Recording...</span>
+          <div className="flex-1" />
+          <button onClick={stopAudioRec} className="p-2 rounded-full hover:bg-white/10 transition" style={{ background: T.red, color: "white" }}>
+            <StopCircle size={18} />
+          </button>
+        </div>
+      )}
 
-          {/* Emoji picker */}
-          {showEmoji && <SimpleEmojiPicker onSelect={(e) => setNewMsg(p => p + e)} onClose={() => setShowEmoji(false)} />}
+      {/* ── INPUT BAR ── */}
+      {!recAud && !recVid && (
+        <div className="flex items-end gap-2 px-3 py-2.5 border-t shrink-0" style={{ background: T.bgDark, borderColor: T.border }}>
+          <button onClick={(e) => { e.stopPropagation(); setShowAttach(v => !v); }} className="p-2 rounded-lg hover:bg-white/5 transition shrink-0" style={{ color: T.textSecondary }}>
+            <Plus size={20} />
+          </button>
+          <div className="flex-1 relative">
+            <textarea
+              ref={inputRef}
+              value={newMsg}
+              onChange={handleInputChange}
+              onKeyDown={handleKeyDown}
+              placeholder="Message..."
+              rows={1}
+              className="w-full rounded-2xl px-4 py-2.5 text-sm outline-none transition resize-none max-h-[120px]"
+              style={{
+                background: T.bgInput,
+                color: T.textPrimary,
+                border: `1px solid ${T.border}`,
+                lineHeight: "1.4",
+              }}
+              onFocus={(e) => (e.target.style.borderColor = T.borderFocus)}
+              onBlur={(e) => (e.target.style.borderColor = T.border)}
+              onInput={(e) => {
+                e.target.style.height = "auto";
+                e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px";
+              }}
+            />
+          </div>
+          <button onClick={(e) => { e.stopPropagation(); setShowEmoji(v => !v); }} className="p-2 rounded-lg hover:bg-white/5 transition shrink-0" style={{ color: T.textSecondary }}>
+            <Smile size={20} />
+          </button>
+          {(newMsg.trim() || sendingMessage) ? (
+            <button
+              onClick={() => sendMessage()}
+              disabled={sendingMessage}
+              className="p-2.5 rounded-xl shrink-0 transition active:scale-90 disabled:opacity-40"
+              style={{ background: `linear-gradient(135deg, ${T.accentFrom}, ${T.accentTo})`, color: "white", boxShadow: `0 2px 12px ${T.accentGlow}` }}
+            >
+              {sendingMessage ? <Loader size={18} className="animate-spin" /> : <Send size={18} />}
+            </button>
+          ) : (
+            <button onClick={startAudioRec} className="p-2 rounded-lg hover:bg-white/5 transition shrink-0" style={{ color: T.textSecondary }}>
+              <Mic size={20} />
+            </button>
+          )}
+        </div>
+      )}
 
-          <div className="flex items-end gap-2 p-3">
-            <button onClick={() => setShowAttach(!showAttach)} className="p-2 rounded-lg hover:bg-white/5 transition" style={{ color: T.textSecondary }}>
-              <Plus size={22} />
+      {/* ── VIDEO RECORDING OVERLAY ── */}
+      {recVid && (
+        <div className="absolute inset-0 z-50 flex flex-col" style={{ background: "#000" }}>
+          <video ref={videoRef} autoPlay muted playsInline className="flex-1 object-cover" />
+          <div className="absolute top-4 left-4 flex items-center gap-2 px-3 py-1.5 rounded-full" style={{ background: `${T.red}cc` }}>
+            <span className="w-2.5 h-2.5 rounded-full bg-white animate-pulse" />
+            <span className="text-[13px] font-bold text-white tabular-nums">{fmtTime(recDur)}</span>
+          </div>
+          <div className="absolute bottom-6 left-0 right-0 flex items-center justify-center gap-6">
+            <button onClick={stopVideoRec} className="w-16 h-16 rounded-full flex items-center justify-center transition active:scale-90" style={{ background: T.red, boxShadow: `0 0 30px ${T.red}60` }}>
+              <StopCircle size={28} color="white" />
             </button>
-            <div className="flex-1 relative">
-              <textarea
-                ref={inputRef}
-                value={newMsg}
-                onChange={handleInputChange}
-                onKeyDown={handleKeyDown}
-                placeholder="Type a message..."
-                rows={1}
-                className="w-full rounded-xl px-4 py-2.5 text-sm outline-none transition resize-none max-h-32"
-                style={{ background: T.bgInput, border: `1px solid ${T.border}`, color: T.textPrimary }}
-                onFocus={(e) => (e.target.style.borderColor = T.borderFocus)}
-                onBlur={(e) => (e.target.style.borderColor = T.border)}
-                onInput={(e) => { e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 128) + "px"; }}
-              />
-            </div>
-            <button onClick={() => setShowEmoji(!showEmoji)} className="p-2 rounded-lg hover:bg-white/5 transition" style={{ color: T.textSecondary }}>
-              <Smile size={20} />
-            </button>
-            {newMsg.trim() ? (
-              <button
-                onClick={sendMessage}
-                disabled={sendingMessage}
-                className="p-2.5 rounded-xl transition-all active:scale-95 disabled:opacity-50"
-                style={{ background: `linear-gradient(135deg, ${T.accentFrom}, ${T.accentTo})`, color: "white" }}
-              >
-                {sendingMessage ? <Loader size={18} className="animate-spin" /> : <Send size={18} />}
-              </button>
-            ) : (
-              <button onClick={startAudio} className="p-2.5 rounded-xl hover:bg-white/10 transition" style={{ color: T.textSecondary }}>
-                <Mic size={20} />
-              </button>
-            )}
           </div>
         </div>
       )}
 
-      {/* Suspension banner */}
-      <SuspensionBanner restrictions={restrictions} onDismiss={() => setRestrictions(r => ({ ...r, suspendedUntil: null, isBanned: false }))} />
+      {/* ── EMOJI PICKER ── */}
+      {showEmoji && <SimpleEmojiPicker onSelect={(e) => setNewMsg(p => p + e)} onClose={() => setShowEmoji(false)} />}
 
-      {/* Toast */}
-      {toastMsg && (
-        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg text-sm font-medium shadow-lg animate-fade-in"
-          style={{ background: T.bgCard, color: T.textPrimary, border: `1px solid ${T.border}` }}>
-          {toastMsg}
+      {/* ── ATTACHMENT MENU ── */}
+      {showAttach && <AttachmentMenu onSelect={handleAttachmentSelect} onClose={() => setShowAttach(false)} />}
+
+      {/* ── GIF PICKER ── */}
+      {showGif && <GifPicker onSelect={handleGifSelect} onClose={() => setShowGif(false)} />}
+
+      {/* ── POLL CREATOR ── */}
+      {showPoll && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" style={{ background: "rgba(0,0,0,0.7)" }} onClick={() => setShowPoll(false)}>
+          <div onClick={(e) => e.stopPropagation()}>
+            <PollCreator onSend={sendPoll} onClose={() => setShowPoll(false)} />
+          </div>
         </div>
       )}
 
-      {/* Context menu */}
-      {ctxMenu.v && (
+      {/* ── FORWARD MODAL ── */}
+      {showForward && (
+        <ForwardModal
+          onClose={() => { setShowForward(false); setMsgToForward(null); }}
+          contacts={contacts}
+          onForward={handleForwardSend}
+        />
+      )}
+
+      {/* ── SETTINGS MODAL ── */}
+      {showSettings && <ChatSettingsModal chat={chat} onClose={() => setShowSettings(false)} />}
+
+      {/* ── CALL MODAL ── */}
+      {activeCall && <CallModal call={activeCall} onEnd={endCall} chatName={chat.name} chatAvatar={chat.avatar} />}
+
+      {/* ── MEDIA PREVIEW ── */}
+      {previewMedia && <MediaPreview media={previewMedia} onClose={() => setPreviewMedia(null)} />}
+
+      {/* ── PHOTO EDITOR ── */}
+      {editingPhoto && <PhotoEditor photo={editingPhoto} onClose={() => setEditingPhoto(null)} onSend={(blob) => { sendMedia(blob, "image"); setEditingPhoto(null); }} />}
+
+      {/* ── CONTEXT MENU ── */}
+      {ctxMenu.v && ctxMsg && (
         <MessageActionPopup
-          message={messages.find(m => m.id === ctxMenu.id)}
+          message={ctxMsg}
           isGroup={chat.type === "group"}
           position={{ x: ctxMenu.x, y: ctxMenu.y }}
-          onClose={() => setCtxMenu({ v: false, id: "", x: 0, y: 0 })}
+          onClose={closeCtx}
           onReact={handleReact}
           onDelete={handleDelete}
           onEdit={handleEdit}
@@ -1653,23 +1891,17 @@ const ChatModule = ({
         />
       )}
 
-      {/* Modals */}
-      {showSettings && <ChatSettingsModal chat={chat} onClose={() => setShowSettings(false)} />}
-      {showForward && <ForwardModal onClose={() => { setShowForward(false); setMsgToForward(null); }} contacts={contacts} onForward={handleForwardSubmit} />}
-      {showPoll && <PollCreator onSend={(poll) => {
-        const msg = { id: Date.now(), fromSelf: true, type: "poll", content: poll.question, poll, timestamp: new Date().toISOString(), status: "sending", reactions: {} };
-        setMessages(p => [...p, msg]);
-        sendRef.current(msg);
-      }} onClose={() => setShowPoll(false)} />}
-      {previewMedia && <MediaPreview media={previewMedia} onClose={() => setPreviewMedia(null)} />}
-      {editingPhoto && <PhotoEditor photo={editingPhoto} onClose={() => setEditingPhoto(null)} onSave={() => {}} />}
-      {showGif && <GifPicker onSelect={(gif) => {
-        const msg = { id: Date.now(), fromSelf: true, type: "gif", content: gif.url, media_url: gif.url, timestamp: new Date().toISOString(), status: "sending", reactions: {} };
-        setMessages(p => [...p, msg]);
-        sendRef.current(msg);
-        setShowGif(false);
-      }} onClose={() => setShowGif(false)} />}
-      {activeCall && <CallModal call={activeCall} onClose={() => setActiveCall(null)} />}
+      {/* ── TOAST ── */}
+      {toastMsg && (
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[200] px-4 py-2.5 rounded-xl text-[13px] font-medium shadow-lg animate-fade-in"
+          style={{ background: T.bgCard, color: T.textPrimary, border: `1px solid ${T.border}` }}>
+          {toastMsg}
+        </div>
+      )}
+
+      {/* ── HIDDEN FILE INPUTS ── */}
+      <input ref={fileInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={handleFileChange} />
+      <input ref={camInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleFileChange} />
     </div>
   );
 };
