@@ -1773,22 +1773,22 @@ export default function StartStream() {
               </div>
             )}
 
-            {/* Flying gifts */}
-            {streamData.giftsFlying.map((gift) => (
-              <div
-                key={gift.id}
-                className="pointer-events-none absolute"
-                style={{
-                  bottom: "20%",
-                  left: `${gift.left}%`,
-                  animation: `float ${GIFT_ANIMATION_DURATION}ms ease-out forwards`,
-                }}
-              >
-                <span className="text-5xl drop-shadow-lg">
-                  {gift.icon}
-                </span>
-              </div>
-            )}
+         {/* Flying gifts */}
+{streamData.giftsFlying.map((gift) => (
+  <div
+    key={gift.id}
+    className="pointer-events-none absolute"
+    style={{
+      bottom: "20%",
+      left: `${gift.left}%`,
+      animation: `float ${GIFT_ANIMATION_DURATION}ms ease-out forwards`,
+    }}
+  >
+    <span className="text-5xl drop-shadow-lg">
+      {gift.icon}
+    </span>
+  </div>
+))}
           </div>
 
           {/* Source Controls */}
