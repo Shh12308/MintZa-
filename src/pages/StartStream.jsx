@@ -92,7 +92,7 @@ const streamFormSchema = z.object({
 });
 
 // =============================================================================
-// AGORA STUDIO HOOK
+// AGORA STUDIO HOOK (with better error handling)
 // =============================================================================
 
 const useAgoraStudio = () => {
@@ -165,7 +165,7 @@ const useAgoraStudio = () => {
     async (channel, token, appId, uid) => {
       const client = clientRef.current;
       if (!client || !channel || !appId) {
-        throw new Error("Invalid params");
+        throw new Error("Invalid Agora parameters - check if Agora is configured");
       }
 
       const safeChannel = String(channel).substring(0, 64);
@@ -176,8 +176,18 @@ const useAgoraStudio = () => {
         await client.leave();
       }
 
-      await client.join(appId, safeChannel, token || null, numericUid);
-      setState((s) => ({ ...s, joined: true }));
+      // Add timeout for join operation
+      const joinPromise = client.join(appId, safeChannel, token || null, numericUid);
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error("Connection timeout - check your internet and Agora credentials")), 15000)
+      );
+
+      try {
+        await Promise.race([joinPromise, timeoutPromise]);
+        setState((s) => ({ ...s, joined: true }));
+      } catch (err) {
+        throw new Error(`Agora join failed: ${err.message || "Unknown error"}`);
+      }
     },
     []
   );
@@ -239,29 +249,35 @@ const useAgoraStudio = () => {
     const client = clientRef.current;
     if (!client) return;
 
-    const [micTrack, camTrack] =
-      await AgoraRTC.createMicrophoneAndCameraTracks(
-        {},
-        { encoderConfig: "720p_1" }
-      );
+    try {
+      const [micTrack, camTrack] =
+        await AgoraRTC.createMicrophoneAndCameraTracks(
+          {},
+          { encoderConfig: "720p_1" }
+        );
 
-    tracksRef.current = {
-      cameraTrack: camTrack,
-      microphoneTrack: micTrack,
-    };
+      tracksRef.current = {
+        ...tracksRef.current,
+        cameraTrack: camTrack,
+        microphoneTrack: micTrack,
+      };
 
-    setTracks({
-      cameraTrack: camTrack,
-      microphoneTrack: micTrack,
-    });
+      setTracks((prev) => ({
+        ...prev,
+        cameraTrack: camTrack,
+        microphoneTrack: micTrack,
+      }));
 
-    setState((s) => ({
-      ...s,
-      cameraEnabled: true,
-      microphoneEnabled: true,
-    }));
+      setState((s) => ({
+        ...s,
+        cameraEnabled: true,
+        microphoneEnabled: true,
+      }));
 
-    await client.publish([micTrack, camTrack]);
+      await client.publish([micTrack, camTrack]);
+    } catch (err) {
+      throw new Error(`Camera access failed: ${err.message || "Permission denied"}`);
+    }
   }, []);
 
   const stopCamera = useCallback(async () => {
@@ -278,7 +294,7 @@ const useAgoraStudio = () => {
       console.warn("Stop camera:", err);
     }
 
-    tracksRef.current.cameraTrack = null;
+    tracksRef.current = { ...tracksRef.current, cameraTrack: null };
     setTracks((t) => ({ ...t, cameraTrack: null }));
     setState((s) => ({ ...s, cameraEnabled: false }));
   }, []);
@@ -287,47 +303,69 @@ const useAgoraStudio = () => {
     const client = clientRef.current;
     if (!client) return;
 
-    const screenStream = await navigator.mediaDevices.getDisplayMedia({
-      video: { width: 1920, height: 1080, frameRate: 30 },
-      audio: true,
-    });
+    // Check if screen share is supported
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      throw new Error("Screen sharing is not supported in this browser. Please use Chrome, Firefox, or Edge on desktop.");
+    }
 
-    const screenTrack = AgoraRTC.createCustomVideoTrack({
-      mediaStreamTrack: screenStream.getVideoTracks()[0],
-    });
-
-    let audioTrack = null;
-    const audioTracks = screenStream.getAudioTracks();
-    if (audioTracks.length > 0) {
-      audioTrack = AgoraRTC.createCustomAudioTrack({
-        mediaStreamTrack: audioTracks[0],
+    let screenStream;
+    try {
+      screenStream = await navigator.mediaDevices.getDisplayMedia({
+        video: { width: 1920, height: 1080, frameRate: 30 },
+        audio: true,
       });
+    } catch (err) {
+      if (err.name === "NotAllowedError") {
+        throw new Error("Screen share permission was denied. Please allow screen sharing and try again.");
+      }
+      if (err.name === "NotFoundError") {
+        throw new Error("No screen source found. Make sure you have a screen to share.");
+      }
+      throw new Error(`Screen share failed: ${err.message || "Unknown error"}`);
     }
 
-    tracksRef.current = {
-      ...tracksRef.current,
-      screenTrack,
-      screenAudioTrack: audioTrack,
-    };
+    try {
+      const screenTrack = AgoraRTC.createCustomVideoTrack({
+        mediaStreamTrack: screenStream.getVideoTracks()[0],
+      });
 
-    setTracks((t) => ({
-      ...t,
-      screenTrack,
-      screenAudioTrack: audioTrack,
-    }));
+      let audioTrack = null;
+      const audioTracks = screenStream.getAudioTracks();
+      if (audioTracks.length > 0) {
+        audioTrack = AgoraRTC.createCustomAudioTrack({
+          mediaStreamTrack: audioTracks[0],
+        });
+      }
 
-    setState((s) => ({ ...s, screenSharing: true }));
+      tracksRef.current = {
+        ...tracksRef.current,
+        screenTrack,
+        screenAudioTrack: audioTrack,
+      };
 
-    const toPublish = [screenTrack];
-    if (audioTrack) {
-      toPublish.push(audioTrack);
+      setTracks((t) => ({
+        ...t,
+        screenTrack,
+        screenAudioTrack: audioTrack,
+      }));
+
+      setState((s) => ({ ...s, screenSharing: true }));
+
+      const toPublish = [screenTrack];
+      if (audioTrack) {
+        toPublish.push(audioTrack);
+      }
+
+      await client.publish(toPublish);
+
+      screenStream.getVideoTracks()[0].onended = () => {
+        stopScreenShare();
+      };
+    } catch (err) {
+      // Clean up the stream if publish fails
+      screenStream.getTracks().forEach(track => track.stop());
+      throw new Error(`Failed to publish screen share: ${err.message}`);
     }
-
-    await client.publish(toPublish);
-
-    screenStream.getVideoTracks()[0].onended = () => {
-      stopScreenShare();
-    };
   }, []);
 
   const stopScreenShare = useCallback(async () => {
@@ -639,6 +677,29 @@ const StreamTypeSelector = ({ selectedType, onSelect }) => (
 );
 
 // =============================================================================
+// HELPER: Extract error message
+// =============================================================================
+
+const getErrorMessage = (error) => {
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+  if (typeof error === "string") {
+    return error;
+  }
+  if (error?.reason) {
+    return error.reason;
+  }
+  if (error?.error) {
+    return typeof error.error === "string" ? error.error : JSON.stringify(error.error);
+  }
+  if (error?.message) {
+    return error.message;
+  }
+  return "An unexpected error occurred";
+};
+
+// =============================================================================
 // MAIN COMPONENT
 // =============================================================================
 
@@ -789,7 +850,34 @@ export default function StartStream() {
     return false;
   }, [formData]);
 
-  // Start stream
+  // =====================================================================
+  // CLEANUP STALE STREAMS
+  // =====================================================================
+  const cleanupStaleStreams = useCallback(async () => {
+    try {
+      const res = await fetch(`${BACKEND}/api/livestreams/cleanup`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.cleaned) {
+          console.log(`Cleaned up ${data.count} stale stream(s)`);
+          // Small delay to ensure DB update
+          await new Promise((resolve) => setTimeout(resolve, 500));
+        }
+        return true;
+      }
+      return false;
+    } catch (err) {
+      console.warn("Cleanup request failed:", err);
+      return false;
+    }
+  }, [token]);
+
+  // =====================================================================
+  // START STREAM (with cleanup)
+  // =====================================================================
   const startStream = useCallback(async () => {
     if (!token) {
       setStreamError("Please sign in to go live.");
@@ -804,6 +892,9 @@ export default function StartStream() {
     setStreamError(null);
 
     try {
+      // ✅ STEP 1: Cleanup any stale streams first
+      await cleanupStaleStreams();
+
       // Upload thumbnail
       let thumbnail = "";
 
@@ -831,7 +922,7 @@ export default function StartStream() {
         thumbnail = uploadData.url || "";
       }
 
-      // Create stream
+      // ✅ STEP 2: Create stream
       const streamRes = await fetch(
         `${BACKEND}/api/livestreams/create`,
         {
@@ -864,29 +955,24 @@ export default function StartStream() {
 
       if (!streamRes.ok) {
         let message = "Failed to create stream";
-
         try {
           const errorData = await streamRes.json();
-          message =
-            errorData.message || errorData.error || message;
+          message = errorData.message || errorData.error || message;
         } catch {
-          // Ignore JSON parsing errors.
+          // Ignore JSON parsing errors
         }
-
         throw new Error(message);
       }
 
-      const streamData = await streamRes.json();
+      const newStreamData = await streamRes.json();
 
-      if (!streamData?.stream_id) {
-        throw new Error(
-          "The server did not return a stream ID."
-        );
+      if (!newStreamData?.stream_id) {
+        throw new Error("The server did not return a stream ID.");
       }
 
-      setStream(streamData);
+      setStream(newStreamData);
 
-      // Get Agora token
+      // ✅ STEP 3: Get Agora token
       const tokenRes = await fetch(
         `${BACKEND}/api/agora/token`,
         {
@@ -896,22 +982,19 @@ export default function StartStream() {
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({
-            channelName: String(streamData.stream_id),
+            channelName: String(newStreamData.stream_id),
           }),
         }
       );
 
       if (!tokenRes.ok) {
         let message = "Failed to get Agora token";
-
         try {
           const errorData = await tokenRes.json();
-          message =
-            errorData.message || errorData.error || message;
+          message = errorData.message || errorData.error || message;
         } catch {
-          // Ignore JSON parsing errors.
+          // Ignore JSON parsing errors
         }
-
         throw new Error(message);
       }
 
@@ -919,18 +1002,17 @@ export default function StartStream() {
       const { appId, token: agoraToken, uid } = agoraData;
 
       if (!appId) {
-        throw new Error(
-          "Agora App ID was not returned by the server."
-        );
+        throw new Error("Agora App ID was not returned by the server. Make sure Agora is configured.");
       }
 
-      // Join Agora and start sources based on stream type
-      const safeChannel = String(streamData.stream_id).substring(0, 64);
+      // ✅ STEP 4: Join Agora channel
+      const safeChannel = String(newStreamData.stream_id).substring(0, 64);
       const numericUid =
         typeof uid === "number" ? uid : parseInt(uid) || 0;
 
       await studio.joinChannel(safeChannel, agoraToken, appId, numericUid);
 
+      // ✅ STEP 5: Start media sources
       if (["camera", "talk", "art", "music"].includes(streamType)) {
         await studio.startCamera();
       } else if (
@@ -939,28 +1021,37 @@ export default function StartStream() {
         await studio.startScreenShare();
       }
 
-      // Notify socket server
-      socket.emit("join-stream", streamData.stream_id);
+      // ✅ STEP 6: Notify socket server
+      socket.emit("join-stream", newStreamData.stream_id);
 
       // Request initial data
       socket.emit("get-top-gifters", {
-        streamId: streamData.stream_id,
+        streamId: newStreamData.stream_id,
       });
       socket.emit("get-recent-donations", {
-        streamId: streamData.stream_id,
+        streamId: newStreamData.stream_id,
       });
     } catch (error) {
       console.error("Failed to start stream:", error);
 
-      setStream(null);
+      // Clean up if we got a stream but failed afterward
+      if (stream?.stream_id) {
+        try {
+          await fetch(`${BACKEND}/api/livestreams/end/${stream.stream_id}`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+          });
+        } catch {
+          // Ignore cleanup errors
+        }
+      }
 
-      setStreamError(
-        error instanceof Error ? error.message : "Failed to start stream"
-      );
+      setStream(null);
+      setStreamError(getErrorMessage(error));
     } finally {
       setIsSubmitting(false);
     }
-  }, [formData, token, validateForm, studio, streamType]);
+  }, [formData, token, validateForm, studio, streamType, stream, cleanupStaleStreams]);
 
   // End stream
   const endStream = useCallback(async () => {
@@ -1194,7 +1285,16 @@ export default function StartStream() {
           {streamError && (
             <div className="mb-6 flex items-center gap-3 rounded-xl border border-red-500/50 bg-red-900/20 p-4 text-red-200">
               <AlertCircle className="h-5 w-5 flex-shrink-0" />
-              {streamError}
+              <div className="flex-1">
+                <p className="font-medium">Failed to start stream</p>
+                <p className="text-sm text-red-300 mt-1">{streamError}</p>
+              </div>
+              <button 
+                onClick={() => setStreamError(null)}
+                className="text-red-400 hover:text-red-200"
+              >
+                <X size={18} />
+              </button>
             </div>
           )}
 
@@ -1688,7 +1788,7 @@ export default function StartStream() {
                   {gift.icon}
                 </span>
               </div>
-            ))}
+            )}
           </div>
 
           {/* Source Controls */}
@@ -1728,8 +1828,8 @@ export default function StartStream() {
                 }}
                 className={`rounded-lg p-2.5 transition-colors ${
                   studio.state.cameraEnabled
-                    ? "bg-blue-600"
-                    : "bg-gray-700 text-gray-400 hover:bg-gray-600"
+                    ? "bg-green-600"
+                    : "bg-gray-700"
                 }`}
                 title={
                   studio.state.cameraEnabled
@@ -1744,466 +1844,304 @@ export default function StartStream() {
                 )}
               </button>
 
-              {/* Screen share */}
+              {/* Screen Share */}
               <button
                 type="button"
                 onClick={() => {
                   if (studio.state.screenSharing) {
                     studio.stopScreenShare();
                   } else {
-                    studio.startScreenShare();
+                    studio.startScreenShare().catch((err) => {
+                      setStreamError(err.message);
+                    });
                   }
                 }}
                 className={`rounded-lg p-2.5 transition-colors ${
                   studio.state.screenSharing
-                    ? "bg-purple-600"
-                    : "bg-gray-700 text-gray-400 hover:bg-gray-600"
+                    ? "bg-green-600"
+                    : "bg-gray-700"
                 }`}
                 title={
                   studio.state.screenSharing
-                    ? "Stop sharing"
-                    : "Share screen"
+                    ? "Stop screen share"
+                    : "Start screen share"
                 }
               >
                 {studio.state.screenSharing ? (
-                  <Monitor className="h-5 w-5" />
-                ) : (
                   <MonitorOff className="h-5 w-5" />
+                ) : (
+                  <Monitor className="h-5 w-5" />
                 )}
               </button>
             </div>
 
-            {/* Layout selector */}
-            <div className="flex gap-2">
-              {LAYOUTS.map((l) => (
-                <button
-                  key={l.id}
-                  type="button"
-                  onClick={() => setLayout(l.id)}
-                  className={`rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
-                    layout === l.id
-                      ? "bg-blue-600 text-white"
-                      : "bg-gray-800 text-gray-400 hover:bg-gray-700"
-                  }`}
-                >
-                  {l.name}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Sidebar */}
-        <div
-          className={`flex flex-col border-l border-gray-800 bg-gray-900 ${
-            isPortrait
-              ? "h-[40vh] border-l-0 border-t"
-              : "h-[calc(100vh-120px)]"
-          }`}
-        >
-          {/* Chat header */}
-          <div className="border-b border-gray-800 p-3">
-            <h3 className="flex items-center gap-2 font-semibold">
-              <MessageCircle className="h-4 w-4 text-blue-400" />
-              Live Chat
-            </h3>
-          </div>
-
-          {/* Messages */}
-          <div
-            ref={chatContainerRef}
-            className="flex-1 space-y-2 overflow-y-auto p-3"
-          >
-            {sortedMessages.length === 0 ? (
-              <p className="py-8 text-center text-sm text-gray-500">
-                No messages yet. Be the first!
-              </p>
-            ) : (
-              sortedMessages.map((msg, index) => (
-                <div
-                  key={msg.id || `${msg.timestamp}-${index}`}
-                  className={`rounded-lg p-2 ${
-                    msg.type === "super_chat"
-                      ? "bg-gradient-to-r from-yellow-900/30 to-orange-900/30 border border-yellow-800/30"
-                      : msg.type === "gift"
-                      ? "bg-purple-900/30 border border-purple-800/30"
-                      : msg.type === "raid"
-                      ? "bg-blue-900/30 border border-blue-800/30 text-blue-300"
-                      : "bg-gray-800/50"
-                  }`}
-                >
-                  <div className="flex items-start gap-2">
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gray-700 text-[10px] font-bold overflow-hidden">
-                      {msg.avatar ? (
-                        <img
-                          src={msg.avatar}
-                          alt=""
-                          className="h-full w-full rounded-full object-cover"
-                        />
-                      ) : (
-                        <span>
-                          {msg.username?.[0]?.toUpperCase() || "?"}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`text-xs font-semibold ${
-                            msg.role === "admin" ||
-                            msg.role === "moderator"
-                              ? "text-red-400"
-                              : "text-blue-400"
-                          }`}
-                        >
-                          {msg.username}
-                        </span>
-
-                        {msg.type === "super_chat" && (
-                          <span className="rounded-full bg-yellow-600 px-2 text-[10px] font-bold">
-                            ${msg.amount}
-                          </span>
-                        )}
-
-                        {msg.type === "gift" && (
-                          <span className="rounded-full bg-purple-600 px-2 text-[10px] font-bold">
-                            {msg.gift?.icon} {msg.amount}
-                          </span>
-                        )}
-                      </div>
-
-                      <p className="break-words text-sm text-gray-300">
-                        {msg.text}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-
-          {/* Chat error */}
-          {streamData.chatError && (
-            <div className="border-t border-red-800 bg-red-900/30 px-3 py-2 text-sm text-red-300">
-              {streamData.chatError}
-            </div>
-          )}
-
-          {/* Chat input */}
-          <div className="border-t border-gray-800 p-3">
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={chat}
-                onChange={(e) => setChat(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    sendMessage();
-                  }
-                }}
-                placeholder={
-                  streamData.chatMode?.mode === "emote_only"
-                    ? "Emotes only..."
-                    : "Say something..."
-                }
-                maxLength={MAX_MESSAGE_LENGTH}
-                className="flex-1 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-              />
-
-              <button
-                type="button"
-                onClick={() => setShowGiftPanel(true)}
-                className="rounded-lg bg-gradient-to-r from-pink-500 to-purple-500 p-2 hover:opacity-90"
-                title="Send gift"
-              >
-                <Gift className="h-5 w-5" />
-              </button>
-
-              <button
-                type="button"
-                onClick={sendMessage}
-                disabled={!chat.trim()}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
-              >
-                <Send className="h-4 w-4" />
-              </button>
-            </div>
-
-            {formErrors.chat && (
-              <p className="text-sm text-red-400">
-                {formErrors.chat}
-              </p>
-            )}
-          </div>
-        </div>
-      </main>
-
-      {/* Gift Panel Modal */}
-      {showGiftPanel && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80"
-          onClick={() => setShowGiftPanel(false)}
-        >
-          <div
-            className="w-full sm:w-[450px] rounded-t-2xl sm:rounded-2xl border border-gray-700 bg-gray-900 p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="flex items-center gap-2 text-xl font-bold">
-                <Gift className="text-pink-500" />
-                Send Gift
-              </h3>
-
-              <button
-                type="button"
-                onClick={() => setShowGiftPanel(false)}
-                className="text-gray-400 hover:text-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="mb-4 flex items-center gap-2 rounded-full bg-gray-800 px-4 py-2">
-              <span className="text-sm text-gray-400">
-                Balance:
-              </span>
-              <span className="text-lg font-bold text-yellow-400">
-                {balance.toLocaleString()}
-              </span>
-              <span className="text-sm text-gray-500">
-                coins
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3">
-              {GIFTS.map((gift) => (
-                <button
-                  key={gift.id}
-                  type="button"
-                  onClick={() => sendGift(gift)}
-                  disabled={balance < gift.price}
-                  className={`group flex flex-col items-center gap-2 rounded-xl border-2 p-4 transition-all ${
-                    balance >= gift.price
-                      ? "border-gray-700 bg-gray-800 hover:border-pink-500"
-                      : "border-gray-800 bg-gray-900 opacity-50 cursor-not-allowed"
-                  }`}
-                >
-                  <span className="text-4xl group-hover:scale-110 transition-transform">
-                    {gift.icon}
-                  </span>
-
-                  <span className="text-sm font-semibold">
-                    {gift.name}
-                  </span>
-
-                  <span className="text-xs font-bold text-yellow-400">
-                    {gift.price}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Join Requests Modal */}
-      {showJoinRequests && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80"
-          onClick={() => setShowJoinRequests(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl border border-gray-700 bg-gray-900 p-6 mx-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="flex items-center gap-2 text-xl font-bold">
-                <Users className="text-yellow-500" />
-                Join Requests
-              </h3>
-
-              <button
-                type="button"
-                onClick={() => setShowJoinRequests(false)}
-                className="text-gray-400 hover:text-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {streamData.joinRequests.length === 0 ? (
-              <p className="py-8 text-center text-gray-500">
-                No pending requests
-              </p>
-            ) : (
-              <div className="space-y-3 max-h-[60vh] overflow-y-auto">
-                {streamData.joinRequests.map((req) => (
-                  <div
-                    key={req.userId}
-                    className="flex items-center justify-between rounded-xl bg-gray-800 p-3"
+            {/* Layout selector for screen share modes */}
+            {isScreenPrimary && (
+              <div className="flex items-center gap-1 rounded-xl bg-black/60 p-1 backdrop-blur-sm">
+                {LAYOUTS.map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onClick={() => setLayout(l.id)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                      layout === l.id
+                        ? "bg-blue-600 text-white"
+                        : "text-gray-400 hover:text-white"
+                    }`}
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-700 overflow-hidden">
-                        {req.profileUrl ? (
-                          <img
-                            src={req.profileUrl}
-                            alt=""
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <span className="text-sm font-bold">
-                            {req.username?.[0]?.toUpperCase() || "?"}
-                          </span>
-                        )}
-                      </div>
-
-                      <span className="font-medium">
-                        {req.username || "User"}
-                      </span>
-                    </div>
-
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => acceptJoin(req)}
-                        className="rounded-lg bg-green-600 px-4 py-1.5 text-sm font-medium hover:bg-green-700"
-                      >
-                        Accept
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => rejectJoin(req)}
-                        className="rounded-lg bg-red-600 px-4 py-1.5 text-sm font-medium hover:bg-red-700"
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  </div>
+                    {l.name}
+                  </button>
                 ))}
               </div>
             )}
           </div>
         </div>
-      )}
 
-      {/* Settings Modal */}
-      {showSettings && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80"
-          onClick={() => setShowSettings(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl border border-gray-700 bg-gray-900 p-6 mx-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-xl font-bold">
-                Settings
-              </h3>
-
-              <button
-                type="button"
-                onClick={() => setShowSettings(false)}
-                className="text-gray-400 hover:text-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
+        {/* Chat Panel */}
+        <div className="flex flex-col border-l border-gray-800 bg-gray-900/50">
+          {/* Chat Header */}
+          <div className="flex items-center justify-between border-b border-gray-800 p-3">
+            <div className="flex items-center gap-2">
+              <MessageCircle className="h-4 w-4 text-gray-400" />
+              <span className="text-sm font-medium">Live Chat</span>
+              <span className="text-xs text-gray-500">
+                {streamData.messages.length}
+              </span>
             </div>
 
-            <div className="space-y-4">
-              <div className="rounded-xl bg-gray-800 p-4">
-                <p className="text-xs text-gray-400">
-                  Stream ID
-                </p>
-                <p className="font-mono text-sm break-all">
-                  {stream.stream_id}
-                </p>
+            <div className="flex items-center gap-1">
+              {/* Chat mode dropdown */}
+              <select
+                value={streamData.chatMode?.mode || "normal"}
+                onChange={(e) => updateChatMode(e.target.value)}
+                className="rounded-lg border border-gray-700 bg-gray-800 px-2 py-1 text-xs text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              >
+                <option value="normal">Normal</option>
+                <option value="slow">Slow Mode</option>
+                <option value="followers_only">Followers Only</option>
+                <option value="subscribers_only">Subs Only</option>
+                <option value="emote_only">Emotes Only</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Chat Error */}
+          {streamData.chatError && (
+            <div className="bg-red-900/30 px-3 py-2 text-xs text-red-400">
+              {streamData.chatError}
+            </div>
+          )}
+
+          {/* Messages */}
+          <div
+            ref={chatContainerRef}
+            className="flex-1 overflow-y-auto p-3 space-y-2"
+          >
+            {sortedMessages.map((msg) => (
+              <div
+                key={msg.id || msg.timestamp}
+                className={`text-sm ${
+                  msg.type === "super_chat"
+                    ? "bg-yellow-600/20 border border-yellow-600/50 rounded-lg p-2"
+                    : msg.type === "gift"
+                    ? "bg-purple-600/20 rounded-lg p-2"
+                    : msg.type === "raid"
+                    ? "bg-red-600/20 border border-red-600/50 rounded-lg p-2 text-center"
+                    : ""
+                }`}
+              >
+                {msg.type === "gift" && (
+                  <span className="text-2xl mr-2">{msg.gift?.icon || "🎁"}</span>
+                )}
+                <span className="font-semibold text-blue-400">
+                  {msg.username || "Anonymous"}
+                </span>
+                {msg.type === "super_chat" && (
+                  <span className="ml-2 text-yellow-400 font-bold">
+                    ${msg.amount || 0}
+                  </span>
+                )}
+                <span className="text-gray-300 ml-2">{msg.text}</span>
               </div>
+            ))}
+          </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="rounded-xl bg-gray-800 p-4">
-                  <p className="text-xs text-gray-400">
-                    Viewers
-                  </p>
-                  <p className="text-2xl font-bold">
-                    {streamData.viewers.toLocaleString()}
-                  </p>
-                </div>
-
-                <div className="rounded-xl bg-gray-800 p-4">
-                  <p className="text-xs text-gray-400">
-                    Earnings
-                  </p>
-                  <p className="text-2xl font-bold text-green-400">
-                    ${totalEarnings.toLocaleString()}
-                  </p>
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-gray-800 p-4">
-                <p className="mb-2 text-xs text-gray-400">
-                  Chat Mode
-                </p>
-
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    { mode: "normal", label: "Normal" },
-                    { mode: "slow", label: "⏱️ Slow" },
-                    { mode: "followers_only", label: "🔒 Followers" },
-                    { mode: "subscribers_only", label: "⭐ Subs Only" },
-                    { mode: "emote_only", label: "😊 Emotes" },
-                  ].map(({ mode, label }) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      onClick={() => updateChatMode(mode)}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                        streamData.chatMode?.mode === mode
-                          ? "bg-blue-600 text-white"
-                          : "bg-gray-700 text-gray-400 hover:bg-gray-600"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
+          {/* Chat Input */}
+          <div className="border-t border-gray-800 p-3">
+            {formErrors.chat && (
+              <p className="text-xs text-red-400 mb-2">
+                {formErrors.chat}
+              </p>
+            )}
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={chat}
+                onChange={(e) => setChat(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && sendMessage()}
+                placeholder="Send a message..."
+                maxLength={MAX_MESSAGE_LENGTH}
+                className="flex-1 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              />
               <button
                 type="button"
-                onClick={() => {
-                  setShowSettings(false);
-                  endStream();
-                }}
-                className="w-full rounded-xl bg-red-600 py-3 font-medium hover:bg-red-700"
+                onClick={() => setShowGiftPanel(!showGiftPanel)}
+                className="rounded-lg bg-purple-600 px-3 py-2 hover:bg-purple-700 transition-colors"
+                title="Send gift"
               >
-                End Stream
+                <Gift className="h-4 w-4" />
               </button>
+              <button
+                type="button"
+                onClick={sendMessage}
+                className="rounded-lg bg-blue-600 px-3 py-2 hover:bg-blue-700 transition-colors"
+              >
+                <Send className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Gift Panel */}
+          {showGiftPanel && (
+            <div className="border-t border-gray-800 p-3 bg-gray-900">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-sm font-medium">Send a Gift</span>
+                <button
+                  type="button"
+                  onClick={() => setShowGiftPanel(false)}
+                  className="text-gray-400 hover:text-white"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {GIFTS.map((gift) => (
+                  <button
+                    key={gift.id}
+                    type="button"
+                    onClick={() => sendGift(gift)}
+                    disabled={balance < gift.price}
+                    className="flex flex-col items-center gap-1 rounded-lg border border-gray-700 p-2 hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <span className="text-2xl">{gift.icon}</span>
+                    <span className="text-xs text-gray-400">{gift.name}</span>
+                    <span className="text-xs font-bold text-yellow-400">
+                      {gift.price}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-gray-500 mt-2 text-center">
+                Balance: {balance} coins
+              </p>
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* Join Requests Modal */}
+      {showJoinRequests && streamData.joinRequests.length > 0 && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+          <div className="bg-gray-900 rounded-2xl border border-gray-700 w-full max-w-sm">
+            <div className="flex items-center justify-between p-4 border-b border-gray-800">
+              <h3 className="font-semibold">Join Requests</h3>
+              <button
+                type="button"
+                onClick={() => setShowJoinRequests(false)}
+                className="text-gray-400 hover:text-white"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="p-4 space-y-3 max-h-64 overflow-y-auto">
+              {streamData.joinRequests.map((request) => (
+                <div
+                  key={request.userId}
+                  className="flex items-center justify-between"
+                >
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={
+                        request.avatar ||
+                        `https://api.dicebear.com/7.x/avataaars/svg?seed=${request.username}`
+                      }
+                      alt={request.username}
+                      className="w-10 h-10 rounded-full bg-gray-800"
+                    />
+                    <span className="text-sm font-medium">
+                      {request.username}
+                    </span>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => acceptJoin(request)}
+                      className="rounded-lg bg-green-600 px-3 py-1 text-xs font-medium hover:bg-green-700"
+                    >
+                      Accept
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => rejectJoin(request)}
+                      className="rounded-lg bg-red-600 px-3 py-1 text-xs font-medium hover:bg-red-700"
+                    >
+                      Reject
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
       )}
 
-      {/* Float animation CSS */}
-      <style>{`
-        @keyframes float {
-          0% {
-            transform: translateY(0) scale(0.5);
-            opacity: 1;
-          }
-          50% {
-            transform: translateY(-100px) scale(1.2);
-            opacity: 0.8;
-          }
-          100% {
-            transform: translateY(-200px) scale(0.3);
-            opacity: 0;
-          }
-        }
-      `}</style>
+      {/* Settings Panel */}
+      {showSettings && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+          <div className="bg-gray-900 rounded-2xl border border-gray-700 w-full max-w-md">
+            <div className="flex items-center justify-between p-4 border-b border-gray-800">
+              <h3 className="font-semibold">Stream Settings</h3>
+              <button
+                type="button"
+                onClick={() => setShowSettings(false)}
+                className="text-gray-400 hover:text-white"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="p-4 space-y-4">
+              <div>
+                <p className="text-sm font-medium mb-1">Total Earnings</p>
+                <p className="text-2xl font-bold text-yellow-400">
+                  {totalEarnings} coins
+                </p>
+              </div>
+              <div>
+                <p className="text-sm font-medium mb-2">Top Gifters</p>
+                {streamData.topGifters.length === 0 ? (
+                  <p className="text-sm text-gray-500">No gifts yet</p>
+                ) : (
+                  <div className="space-y-2">
+                    {streamData.topGifters.slice(0, 5).map((gifter, i) => (
+                      <div
+                        key={gifter.userId || i}
+                        className="flex items-center justify-between text-sm"
+                      >
+                        <span className="text-gray-300">
+                          {i + 1}. {gifter.username}
+                        </span>
+                        <span className="text-yellow-400 font-medium">
+                          {gifter.total || 0} coins
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
