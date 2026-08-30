@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 
-const API = "https://YOUR_BACKEND_URL/api";
+const API = "https://quick-production-b60d.up.railway.app/api";
 
 export default function Notifications() {
   const [notifications, setNotifications] = useState([]);
