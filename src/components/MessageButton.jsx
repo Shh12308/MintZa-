@@ -37,7 +37,7 @@ export default function MessageButton({
         { headers: getAuthHeaders() }
       );
 
-      navigate('/messages', { 
+      navigate('/chat', { 
         state: { 
           openChat: {
             id: res.data.id,
