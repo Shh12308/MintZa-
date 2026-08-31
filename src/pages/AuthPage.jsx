@@ -59,7 +59,7 @@ const AuthPage = () => {
   // ── OAuth token check (mount only) ──
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const token = params.get("token");
+    const token = params.get("mintza_token");
     const source = params.get("source");
 
     if (token && source === "oauth") {
