@@ -166,7 +166,7 @@ function AppRoutes() {
         <Route path="/premium" element={<Premium />} />
 
         {/* Social & Messaging */}
-        <Route path="/chat" element={<ChatModule />} />
+        <Route path="/chat/:id" element={<ChatModule />} />
         <Route path="/messages" element={<Messages />} />
         <Route path="/messagerequest" element={<MessageRequest />} />
         <Route path="/notifications" element={<Notifications />} />
