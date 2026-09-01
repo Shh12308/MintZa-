@@ -1,10 +1,16 @@
-import { Routes, Route, useLocation, useSearchParams } from "react-router-dom";
+import { Routes, Route, useSearchParams } from "react-router-dom";
 import { lazy, useEffect } from "react";
 
-// --- Unified Search (eager-loaded — must be available immediately) ---
-import { UnifiedSearchProvider, SearchOverlay, useUnifiedSearch } from "../components/UnifiedSearch";
+// --- Unified Search ---
+import {
+  UnifiedSearchProvider,
+  SearchOverlay,
+  useUnifiedSearch,
+} from "../components/UnifiedSearch";
 
+// ================================================================
 // Lazy-loaded Pages
+// ================================================================
 
 const SoundPage = lazy(() => import("../components/SoundPage"));
 const Home = lazy(() => import("../pages/MintZaHome"));
@@ -35,7 +41,6 @@ const CreateProduct = lazy(() => import("../pages/CreateProduct"));
 const ApplyPage = lazy(() => import("../pages/Apply"));
 const ConnectionsList = lazy(() => import("../pages/ConnectionsList"));
 
-
 const ExplorePage = lazy(() => import("../pages/ExplorePage"));
 const Premium = lazy(() => import("../pages/Premium"));
 const ViewProfilePage = lazy(() => import("../components/ViewProfilePage"));
@@ -50,153 +55,253 @@ const BrowsePage = lazy(() => import("../pages/BrowsePage"));
 const Messages = lazy(() => import("../pages/Messages"));
 const Livestreams = lazy(() => import("../pages/Livestreams"));
 
+// ================================================================
 // Lazy-loaded Games
+// ================================================================
+
 const GamesHub = lazy(() => import("../pages/Games"));
 const CoinClicker = lazy(() => import("../pages/games/CoinClicker"));
 const CoinCatcher = lazy(() => import("../pages/games/CoinCatcher"));
 const MemoryMatch = lazy(() => import("../pages/games/MemoryMatch"));
 const WordScramble = lazy(() => import("../pages/games/WordScramble"));
 
-
+// ================================================================
 // Lazy-loaded Components
+// ================================================================
+
 const ChatModule = lazy(() => import("../components/ChatModule"));
 const MessageRequest = lazy(() => import("../components/MessageRequest"));
 
-/* ================================================================
-   SEARCH ROUTE WRAPPER
-   Reads ?q= from URL, opens the overlay, keeps URL in sync
-   ================================================================ */
+// ================================================================
+// SEARCH ROUTE WRAPPER
+// ================================================================
+
 function SearchRoute() {
   const [params] = useSearchParams();
-  const { openSearch, query, setQuery, isOpen } = useUnifiedSearch();
-  const q = params.get('q') || '';
 
-  // Open overlay when navigating to /search?q=something
+  const {
+    openSearch,
+    query,
+    setQuery,
+    isOpen,
+  } = useUnifiedSearch();
+
+  const q = params.get("q") || "";
+
+  // Open search overlay when visiting /search?q=...
   useEffect(() => {
-    if (q && !isOpen) {
+    if (!q) return;
+
+    if (query !== q) {
       setQuery(q);
-      // Small delay so the provider state settles before opening
-      const t = setTimeout(() => openSearch(q), 50);
-      return () => clearTimeout(t);
     }
-  }, [q]); // intentionally shallow deps — only react to URL changes
 
-  // Sync query back to URL when user types in overlay
+    if (!isOpen) {
+      const timer = setTimeout(() => {
+        openSearch(q);
+      }, 50);
+
+      return () => clearTimeout(timer);
+    }
+  }, [q, isOpen, query, setQuery, openSearch]);
+
+  // Keep URL synchronized with search query
   useEffect(() => {
-    if (isOpen && query) {
-      const newUrl = `/search?q=${encodeURIComponent(query)}`;
-      if (window.location.pathname + window.location.search !== newUrl) {
-        window.history.replaceState(null, '', newUrl);
-      }
+    if (!isOpen) return;
+
+    const encodedQuery = query
+      ? `?q=${encodeURIComponent(query)}`
+      : "";
+
+    const newUrl = `/search${encodedQuery}`;
+    const currentUrl =
+      window.location.pathname + window.location.search;
+
+    if (currentUrl !== newUrl) {
+      window.history.replaceState(null, "", newUrl);
     }
   }, [query, isOpen]);
 
-  // When overlay closes on /search route, go back to previous or home
+  // If search closes while on /search, return to previous page
   useEffect(() => {
-    if (!isOpen && window.location.pathname === '/search') {
-      if (window.history.length > 1) window.history.back();
-      else window.history.replaceState(null, '', '/');
+    if (isOpen) return;
+
+    if (window.location.pathname === "/search") {
+      if (window.history.length > 1) {
+        window.history.back();
+      } else {
+        window.history.replaceState(null, "", "/");
+      }
     }
   }, [isOpen]);
 
-  // This route renders nothing visible — the overlay handles everything
   return null;
 }
 
-/* ================================================================
-   ROUTES (wrapped in search provider)
-   ================================================================ */
+// ================================================================
+// ROUTES
+// ================================================================
+
 function AppRoutes() {
   return (
     <UnifiedSearchProvider>
-      {/* Global search overlay — always mounted, visibility controlled internally */}
+      {/* Global search overlay */}
       <SearchOverlay />
 
       <Routes>
-        {/* Home */}
+
+        {/* ======================================================
+            HOME
+        ====================================================== */}
         <Route path="/" element={<Home />} />
 
-        {/* Search — opens overlay, reads ?q= param */}
-        <Route path="/search" element={<UnifiedSearchProvider />} />
+        {/* ======================================================
+            SEARCH
+            IMPORTANT: Use SearchRoute, NOT another provider
+        ====================================================== */}
+        <Route path="/search" element={<SearchRoute />} />
 
-        {/* Auth & Verification */}
+        {/* ======================================================
+            AUTH & VERIFICATION
+        ====================================================== */}
         <Route path="/auth" element={<AuthPage />} />
         <Route path="/auth/callback" element={<AuthCallBack />} />
         <Route path="/callback" element={<CallBack />} />
         <Route path="/verify" element={<Verification />} />
-        <Route path="/sound/:soundId" element={<SoundPage />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
 
-        {/* Video Watch */}
+        {/* ======================================================
+            SOUND
+        ====================================================== */}
+        <Route path="/sound/:soundId" element={<SoundPage />} />
+
+        {/* ======================================================
+            VIDEO WATCH
+        ====================================================== */}
         <Route path="/watch/:id" element={<Watch />} />
         <Route path="/watch" element={<Watch />} />
 
-        {/* Livestream Watch */}
+        {/* ======================================================
+            LIVESTREAMS
+        ====================================================== */}
         <Route path="/watchs" element={<WatchStream />} />
         <Route path="/start" element={<StartStream />} />
         <Route path="/lives" element={<Livestreams />} />
 
-        {/* Upload Pages */}
+        {/* ======================================================
+            UPLOAD
+        ====================================================== */}
         <Route path="/uploadv" element={<VideoUploadPage />} />
         <Route path="/uploads" element={<UploadShorts />} />
         <Route path="/uploadm" element={<MusicUploadPage />} />
 
-        {/* Browse & Discover */}
+        {/* ======================================================
+            BROWSE & DISCOVER
+        ====================================================== */}
         <Route path="/explore" element={<ExplorePage />} />
-         <Route path="/shorts/:id" element={<ShortsPage />} />
+        <Route path="/shorts/:id" element={<ShortsPage />} />
         <Route path="/shorts" element={<ShortsPage />} />
         <Route path="/music" element={<Music />} />
         <Route path="/kids" element={<KidsBrowse />} />
         <Route path="/library" element={<Library />} />
 
-        {/* User Profiles */}
+        {/* ======================================================
+            PROFILES
+        ====================================================== */}
         <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/viewprofile/:username" element={<ViewProfilePage />} />
+        <Route
+          path="/viewprofile/:username"
+          element={<ViewProfilePage />}
+        />
 
-        {/* Creator & Admin */}
+        {/* ======================================================
+            CREATOR & ADMIN
+        ====================================================== */}
         <Route path="/dashboard" element={<CreatorDashboard />} />
         <Route path="/admin" element={<AdminDashboard />} />
         <Route path="/apply" element={<ApplyPage />} />
 
-        {/* Shopping & Premium */}
+        {/* ======================================================
+            SHOPPING & PREMIUM
+        ====================================================== */}
         <Route path="/coin" element={<ShopPage />} />
         <Route path="/shop" element={<BrowsePage />} />
         <Route path="/createproduct" element={<CreateProduct />} />
         <Route path="/orders" element={<Orders />} />
         <Route path="/premium" element={<Premium />} />
 
-        {/* Social & Messaging */}
+        {/* ======================================================
+            SOCIAL & MESSAGING
+        ====================================================== */}
+
+        {/* Direct chat by ID */}
         <Route path="/chat/:id" element={<ChatModule />} />
+
+        {/* IMPORTANT:
+            MessageButton navigates to /chat with state.
+            This route allows that navigation to work.
+        */}
+        <Route path="/chat" element={<ChatModule />} />
+
         <Route path="/messages" element={<Messages />} />
         <Route path="/messagerequest" element={<MessageRequest />} />
         <Route path="/notifications" element={<Notifications />} />
 
-         <Route path="/followers/:userId" element={<ConnectionsList />} />
-<Route path="/following/:userId" element={<ConnectionsList />} />
+        {/* ======================================================
+            CONNECTIONS
+        ====================================================== */}
+        <Route
+          path="/followers/:userId"
+          element={<ConnectionsList />}
+        />
 
-         <Route path="/faith" element={<Faith />} />
-<Route path="/faith/read" element={<FaithRead />} />
-<Route path="/faith/read/:book/:chapter" element={<FaithRead />} />
-<Route path="/faith/search" element={<FaithSearch />} />
-<Route path="/faith/prayers" element={<FaithPrayers />} />
-<Route path="/faith/bookmarks" element={<FaithBookmarks />} />
-<Route path="/faith/devotional" element={<FaithDevotional />} />
-         
-        {/* Settings */}
-        <Route path="/settings" element={<SettingsAndPrivacy />} />
+        <Route
+          path="/following/:userId"
+          element={<ConnectionsList />}
+        />
 
-        {/* Games Hub */}
+        {/* ======================================================
+            FAITH
+        ====================================================== */}
+        <Route path="/faith" element={<Faith />} />
+        <Route path="/faith/read" element={<FaithRead />} />
+        <Route
+          path="/faith/read/:book/:chapter"
+          element={<FaithRead />}
+        />
+        <Route path="/faith/search" element={<FaithSearch />} />
+        <Route path="/faith/prayers" element={<FaithPrayers />} />
+        <Route path="/faith/bookmarks" element={<FaithBookmarks />} />
+        <Route
+          path="/faith/devotional"
+          element={<FaithDevotional />}
+        />
+
+        {/* ======================================================
+            SETTINGS
+        ====================================================== */}
+        <Route
+          path="/settings"
+          element={<SettingsAndPrivacy />}
+        />
+
+        {/* ======================================================
+            GAMES
+        ====================================================== */}
         <Route path="/games" element={<GamesHub />} />
-
-        {/* Casual / All-Ages Games */}
         <Route path="/games/clicker" element={<CoinClicker />} />
         <Route path="/games/catcher" element={<CoinCatcher />} />
         <Route path="/games/memory" element={<MemoryMatch />} />
-        <Route path="/games/wordscramble" element={<WordScramble />} />
+        <Route
+          path="/games/wordscramble"
+          element={<WordScramble />}
+        />
 
-       
-        {/* 404 — Must be last */}
+        {/* ======================================================
+            404
+        ====================================================== */}
         <Route path="*" element={<NotFound />} />
+
       </Routes>
     </UnifiedSearchProvider>
   );
