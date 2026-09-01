@@ -19,45 +19,36 @@ export default function MessageButton({
   };
 
   const handleSendMessage = async (e) => {
-    e?.stopPropagation();
-    if (loading) return;
+  e?.stopPropagation();
+  if (loading) return;
 
-    // Ensure userId is a number
-    const numericUserId = parseInt(userId);
-    if (!numericUserId || isNaN(numericUserId)) {
-      console.error('Invalid user ID for chat');
-      return;
+  const numericUserId = parseInt(userId, 10);
+
+  if (!numericUserId || isNaN(numericUserId)) {
+    console.error("Invalid user ID for chat");
+    return;
+  }
+
+  setLoading(true);
+
+  try {
+    const res = await axios.post(
+      `${BACKEND}/api/chats/direct`,
+      { userId: numericUserId },
+      { headers: getAuthHeaders() }
+    );
+
+    navigate(`/chat/${res.data.id}`);
+  } catch (err) {
+    console.error("Create chat error:", err);
+
+    if (err.response?.data?.error) {
+      alert(err.response.data.error);
     }
-
-    setLoading(true);
-    try {
-      const res = await axios.post(
-        `${BACKEND}/api/chats/direct`,
-        { userId: numericUserId },
-        { headers: getAuthHeaders() }
-      );
-
-      navigate('/chat', { 
-        state: { 
-          openChat: {
-            id: res.data.id,
-            name: res.data.name || username,
-            avatar: res.data.avatar,
-            type: res.data.type,
-            otherUserId: numericUserId
-          }
-        }
-      });
-      
-    } catch (err) {
-      console.error('Create chat error:', err);
-      if (err.response?.data?.error) {
-        alert(err.response.data.error);
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
+  } finally {
+    setLoading(false);
+  }
+};
 
   // Icon-only variant
   if (variant === 'icon') {
