@@ -115,7 +115,6 @@ export default function MusicUploadPage() {
             headers,
           });
         } catch (err) {
-          // Only try the second route if the first route doesn't exist.
           if (err.response?.status !== 404) {
             throw err;
           }
@@ -146,6 +145,7 @@ export default function MusicUploadPage() {
           } else {
             setError(
               err.response?.data?.error ||
+                err.response?.data?.message ||
                 "Could not verify your account. Please try again."
             );
           }
@@ -192,8 +192,6 @@ export default function MusicUploadPage() {
       .pop()
       ?.toLowerCase();
 
-    // Do NOT rely only on file.type.
-    // WAV/M4A/FLAC can have inconsistent browser MIME types.
     if (
       !extension ||
       !ALLOWED_AUDIO_EXTENSIONS.includes(extension)
@@ -219,7 +217,6 @@ export default function MusicUploadPage() {
 
     setAudioFile(file);
 
-    // Automatically use filename as title.
     if (!title.trim()) {
       const filename = file.name.replace(/\.[^/.]+$/, "");
       setTitle(filename);
@@ -245,6 +242,10 @@ export default function MusicUploadPage() {
 
       e.target.value = "";
       return;
+    }
+
+    if (coverPreview) {
+      URL.revokeObjectURL(coverPreview);
     }
 
     const previewUrl = URL.createObjectURL(file);
@@ -337,12 +338,13 @@ export default function MusicUploadPage() {
     setUploading(true);
 
     try {
-      /*
-       * IMPORTANT:
-       * Do not manually set Content-Type.
-       * Axios/browser automatically adds the multipart boundary.
-       */
-      await axios.post(
+      console.log("Starting music upload...");
+      console.log("Audio:", audioFile.name);
+      console.log("Audio size:", audioFile.size);
+      console.log("Artist:", artistName);
+      console.log("Title:", title.trim());
+
+      const response = await axios.post(
         `${BACKEND}/api/uploadm`,
         formData,
         {
@@ -350,7 +352,6 @@ export default function MusicUploadPage() {
             ...getAuthHeaders(),
           },
 
-          // Allows the upload to work with large audio files.
           maxContentLength: Infinity,
           maxBodyLength: Infinity,
 
@@ -367,6 +368,17 @@ export default function MusicUploadPage() {
         }
       );
 
+      console.log(
+        "Music upload response:",
+        response.status,
+        response.data
+      );
+
+      /*
+       * Axios considers 2xx responses successful.
+       * If the backend returned a successful response,
+       * show the success screen.
+       */
       setUploading(false);
       setSuccess(true);
     } catch (err) {
@@ -379,11 +391,23 @@ export default function MusicUploadPage() {
         err.response?.data?.error ||
         err.response?.data?.message;
 
-      setError(
+      let message =
         serverError ||
-          "Upload failed. Please check the file and try again."
-      );
+        "Upload failed. Please check the file and try again.";
 
+      if (err.response?.status === 401) {
+        message = "Your session has expired. Please login again.";
+      }
+
+      if (err.response?.status === 403) {
+        message = "You do not have permission to upload music.";
+      }
+
+      if (err.response?.status === 413) {
+        message = "The uploaded file is too large.";
+      }
+
+      setError(message);
       setUploading(false);
     }
   };
@@ -441,11 +465,7 @@ export default function MusicUploadPage() {
 
   return (
     <div className="min-h-screen bg-[#0f0f0f] text-white">
-      {uploading && (
-        <UploadProgress
-          onClose={() => setUploading(false)}
-        />
-      )}
+      {uploading && <UploadProgress />}
 
       {/* HEADER */}
 
@@ -582,6 +602,7 @@ export default function MusicUploadPage() {
           {error && (
             <div className="bg-red-900/30 border border-red-800 text-red-400 text-sm p-3 rounded-lg flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
+
               <span>{error}</span>
             </div>
           )}
