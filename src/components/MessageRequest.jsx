@@ -1,121 +1,104 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import { 
-  X, Check, UserPlus, ChevronLeft, Search, ShieldCheck 
-} from 'lucide-react';
+import React, { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
+import axios from "axios";
+import { Loader2, MessageCircle, UserPlus, X } from "lucide-react";
+import { BACKEND } from "../utils/api";
 
-
-export default function MessageRequestsPage() {
+export default function MessageRequest() {
   const navigate = useNavigate();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  useEffect(() => {
-    const fetchRequests = async () => {
-      try {
-        const response = await axios.get('/api/messages/requests');
-        setRequests(Array.isArray(response.data) ? response.data : []);
-      } catch (error) {
-        console.error("Failed to fetch requests", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchRequests();
+  const getAuthHeaders = useCallback(() => {
+    const token = localStorage.getItem("mintza_token");
+    return token ? { Authorization: `Bearer ${token}` } : {};
   }, []);
 
-  const handleRequest = async (id, action) => {
-    // Optimistic update
-    setRequests(prev => prev.filter(req => req.id !== id));
-    
+  const loadRequests = useCallback(async () => {
     try {
-      if (action === 'accept') {
-        await axios.post(`/api/messages/requests/${id}/accept`);
-      } else {
-        await axios.delete(`/api/messages/requests/${id}`);
-      }
-    } catch (error) {
-      console.error("Failed to handle request", error);
-      // Revert on error if needed
+      const res = await axios.get(`${BACKEND}/api/chats`, { headers: getAuthHeaders() });
+      setRequests(res.data.requests || []);
+    } catch (err) {
+      setError(err.response?.data?.error || "Failed to load requests");
+    } finally {
+      setLoading(false);
+    }
+  }, [getAuthHeaders]);
+
+  useEffect(() => {
+    if (!localStorage.getItem("mintza_token")) { navigate("/auth"); return; }
+    loadRequests();
+  }, [loadRequests, navigate]);
+
+  const accept = async (id) => {
+    try {
+      await axios.post(`${BACKEND}/api/chats/${id}/accept`, {}, { headers: getAuthHeaders() });
+      setRequests((prev) => prev.filter((c) => c.id !== id));
+    } catch (err) {
+      alert(err.response?.data?.error || "Failed to accept");
     }
   };
 
+  const decline = async (id) => {
+    try {
+      await axios.delete(`${BACKEND}/api/chats/${id}`, { headers: getAuthHeaders() });
+      setRequests((prev) => prev.filter((c) => c.id !== id));
+    } catch (err) {
+      alert(err.response?.data?.error || "Failed to decline");
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-black text-gray-500">
+        <Loader2 className="animate-spin" size={24} />
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-[#09090b] text-white pb-20">
-      {/* Header */}
-      <div className="px-4 pt-12 pb-4 bg-[#09090b] sticky top-0 z-10 border-b border-white/5">
-        <div className="flex items-center gap-4 mb-4">
-          <button onClick={() => navigate(-1)} className="p-1">
-            <ChevronLeft size={28} />
-          </button>
-          <h1 className="text-2xl font-bold">Requests</h1>
-        </div>
-        
-        {/* Search Bar */}
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
-          <input 
-            type="text" 
-            placeholder="Search requests..." 
-            className="w-full bg-[#1e1e1e] text-gray-200 pl-10 pr-4 py-2.5 rounded-xl border border-transparent focus:border-blue-500/50 focus:outline-none transition-colors placeholder-gray-600"
-          />
-        </div>
+    <div className="min-h-screen bg-black text-white"
+      style={{ paddingTop: "max(0px, env(safe-area-inset-top))" }}>
+      <div className="px-4 py-4 border-b border-white/10">
+        <h1 className="text-xl font-bold">Message Requests</h1>
       </div>
 
-      {/* Content */}
-      <div className="p-4">
-        {loading ? (
-          <div className="flex justify-center py-10">
-            <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-          </div>
-        ) : requests.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-gray-500">
-             <ShieldCheck size={48} className="mb-4 opacity-20" />
-             <p className="font-medium text-gray-400">No pending requests</p>
-             <p className="text-xs mt-1">You're all caught up!</p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {requests.map((req) => (
-              <div key={req.id} className="flex items-center gap-3 p-4 bg-[#1e1e1e] rounded-2xl border border-white/5 hover:border-white/10 transition-colors">
-                <img 
-                  src={req.avatar || `https://picsum.photos/seed/${req.id}/100/100`} 
-                  alt={req.username} 
-                  className="w-14 h-14 rounded-full object-cover border border-white/10"
-                />
-                
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-bold text-white truncate">{req.username || 'Unknown User'}</h3>
-                    <span className="text-[10px] text-gray-500 bg-white/5 px-1.5 py-0.5 rounded">1d</span>
-                  </div>
-                  <p className="text-sm text-gray-400 truncate mt-0.5">
-                    {req.message || `Requested to connect with you.`}
-                  </p>
-                </div>
+      {error && <p className="px-4 py-3 text-sm text-red-400">{error}</p>}
 
-                <div className="flex items-center gap-2">
-                  <button 
-                    onClick={() => handleRequest(req.id, 'decline')}
-                    className="w-10 h-10 rounded-full bg-white/5 hover:bg-red-500/20 text-gray-400 hover:text-red-500 flex items-center justify-center transition-all"
-                    title="Decline"
-                  >
-                    <X size={20} />
-                  </button>
-                  <button 
-                    onClick={() => handleRequest(req.id, 'accept')}
-                    className="w-10 h-10 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center shadow-lg shadow-blue-600/30 transition-all hover:scale-105"
-                    title="Accept"
-                  >
-                    <Check size={20} />
-                  </button>
+      {requests.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-24 gap-3 text-gray-500">
+          <MessageCircle size={40} />
+          <p className="text-sm">No pending requests</p>
+        </div>
+      ) : (
+        requests.map((c) => (
+          <div key={c.id} className="flex items-center gap-3 px-4 py-3 border-b border-white/5">
+            <button onClick={() => navigate(`/chat/${c.id}`)}
+              className="flex items-center gap-3 flex-1 min-w-0 text-left">
+              {c.otherUser?.profile_url ? (
+                <img src={c.otherUser.profile_url} alt="" className="w-12 h-12 rounded-full object-cover" />
+              ) : (
+                <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center font-bold">
+                  {c.otherUser?.username?.[0]?.toUpperCase() || "?"}
                 </div>
+              )}
+              <div className="min-w-0">
+                <p className="font-semibold truncate">{c.otherUser?.username}</p>
+                <p className="text-sm text-gray-500 truncate">{c.lastMessage || "Wants to message you"}</p>
               </div>
-            ))}
+            </button>
+            <button onClick={() => accept(c.id)}
+              className="p-2 rounded-full bg-blue-500 hover:bg-blue-600 shrink-0" title="Accept">
+              <UserPlus size={16} />
+            </button>
+            <button onClick={() => decline(c.id)}
+              className="p-2 rounded-full bg-white/5 border border-white/10 hover:bg-white/10 shrink-0" title="Decline">
+              <X size={16} />
+            </button>
           </div>
-        )}
-      </div>
+        ))
+      )}
     </div>
   );
 }
