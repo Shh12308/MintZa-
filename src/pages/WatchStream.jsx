@@ -17,7 +17,7 @@ const GIFTS_DATA = [
 
 const getAgoraToken = async (channelName, role) => {
   try {
-    const token = localStorage.getItem("token");
+    const token = localStorage.getItem("mintza_token");
     if (!token) return null;
     const res = await fetch(
       `${BACKEND}/api/agora/token?channel=${channelName}&role=${role}`,
@@ -49,18 +49,20 @@ const WatchStream = ({ role = "audience" }) => {
   const [isGiftMenuOpen, setIsGiftMenuOpen] = useState(false);
   const [viewers, setViewers] = useState(0);
 
-  const token = localStorage.getItem("token");
+  const token = localStorage.getItem("mintza_token");
 
   // 1. Fetch stream data
   useEffect(() => {
     const fetchStream = async () => {
       try {
-        const res = await fetch(`${BACKEND}/api/livestreams/${id}`);
-        if (res.ok) {
-          const data = await res.json();
-          setStreamData(data);
-          setIsLive(!!data?.is_live);
-        }
+    const res = await fetch(`${BACKEND}/api/livestreams/${id}`);
+
+if (res.ok) {
+  const data = await res.json();
+
+  setStreamData(data.stream);
+  setIsLive(data.stream?.is_live);
+}
       } catch (err) {
         console.error("Stream load error:", err);
       }
