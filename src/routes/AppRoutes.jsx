@@ -184,7 +184,7 @@ function AppRoutes() {
         {/* ======================================================
             LIVESTREAMS
         ====================================================== */}
-        <Route path="/watchs" element={<WatchStream />} />
+        <Route path="/watchs/:id" element={<WatchStream />} />
         <Route path="/start" element={<StartStream />} />
         <Route path="/lives" element={<Livestreams />} />
 
