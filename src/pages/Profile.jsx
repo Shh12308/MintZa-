@@ -441,7 +441,7 @@ export default function MyProfilePage() {
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
-    if (!getToken()) navigate("/login");
+    if (!getToken()) navigate("/auth");
   }, [navigate]);
 
   // Fetch everything from the backend
