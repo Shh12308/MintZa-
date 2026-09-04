@@ -607,7 +607,7 @@ const ListOuter = React.forwardRef((props, ref) => (
   <div {...props} ref={ref} style={{ ...props.style, overflowX: "hidden", overflowY: "auto", scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.08) transparent" }} />
 ));
 const ListInner = React.forwardRef((props, ref) => (
-  <div {...props} ref={ref} style={{ ...props.style, padding: "8px 0" }} />
+  <div {...props} ref={ref} style={{ ...props.style }} />
 ));
 
 const ChatRow = ({ index, style, data }) => {
@@ -712,6 +712,8 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
   const audioStartRef = useRef(0);
   const audioIntRef = useRef(null);
   const rowH = useRef({}); // Cached heights mapped by msg.id
+  const resizeRafRef = useRef(null); // Throttle frame
+  const minResizeIndexRef = useRef(Infinity); // Throttle index
   const sendRef = useRef(null);
   const loadMoreRef = useRef(null);
   const typeTimeoutRef = useRef(null);
@@ -969,15 +971,30 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     typeTimeoutRef.current = setTimeout(() => {}, 3000);
   };
 
-  // Cache height by Message ID to prevent glitches when arrays shift
+  // Batched & Throttled Height Cache Updater to prevent list bouncing
   const setRowH = useCallback((i, h, msgId) => {
-    if (!msgId || rowH.current[msgId] === h) return;
+    if (!msgId) return;
+    const currentH = rowH.current[msgId];
+    if (currentH === h) return;
+    // Ignore sub-pixel changes to prevent infinite resize loops
+    if (currentH !== undefined && Math.abs(currentH - h) < 2) return;
+
     rowH.current[msgId] = h;
-    listRef.current?.resetAfterIndex(i);
-    // Keep stuck to bottom if resizing causes layout shift while we are at the bottom
-    if (atBottomRef.current) {
-      requestAnimationFrame(() => {
-        listRef.current?.scrollToItem(processedMessagesRef.current.length - 1, "end");
+    minResizeIndexRef.current = Math.min(minResizeIndexRef.current, i);
+
+    if (resizeRafRef.current === null) {
+      resizeRafRef.current = requestAnimationFrame(() => {
+        const wasAtBottom = atBottomRef.current;
+        if (minResizeIndexRef.current !== Infinity) {
+          listRef.current?.resetAfterIndex(minResizeIndexRef.current);
+        }
+        minResizeIndexRef.current = Infinity;
+        resizeRafRef.current = null;
+
+        // Force stick to bottom if layout shifts while we are at the bottom
+        if (wasAtBottom && listRef.current) {
+          listRef.current.scrollToItem(processedMessagesRef.current.length - 1, "end");
+        }
       });
     }
   }, []);
@@ -996,7 +1013,9 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     if (m.type === "voice" || m.type === "audio") return 72;
     if (m.type === "poll") return 180;
     if (m.type === "text" && typeof m.content === "string") {
-      const lines = Math.max(1, Math.ceil(m.content.length / 35));
+      const explicitLines = m.content.split("\n").length;
+      const wrapLines = Math.max(1, Math.ceil(m.content.length / 30));
+      const lines = Math.max(explicitLines, wrapLines);
       let h = lines * 20 + 24;
       if (m._isFirstInGroup) h += 16;
       if (m.replyTo) h += 40;
@@ -1090,6 +1109,11 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
       const real = res?.message;
       if (real?.id != null) {
         optimisticMap.current.set(msg.id, real.id);
+        // Transfer cached height to new real ID to prevent re-measuring bounce
+        if (rowH.current[msg.id] && !rowH.current[real.id]) {
+          rowH.current[real.id] = rowH.current[msg.id];
+          delete rowH.current[msg.id];
+        }
         setMessages((p) => p.map((m) =>
           m.id === msg.id ? {
             ...real, fromSelf: true, is_read: !!real.is_read, status: real.is_read ? "seen" : "sent",
@@ -1276,18 +1300,29 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     sendRef.current(t);
   }, [isMinor, replyingTo, chat.id, flashError]);
 
+  // Double requestAnimationFrame ensures DOM has fully painted before scrolling
   useEffect(() => {
     if (processedMessages.length > prevCountRef.current && processedMessages.length > 0) {
       const l = processedMessages[processedMessages.length - 1];
-      if ((l?.fromSelf && !l._type) || atBottomRef.current)
-        setTimeout(() => listRef.current?.scrollToItem(processedMessages.length - 1, "end"), 80);
+      if ((l?.fromSelf && !l._type) || atBottomRef.current) {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            listRef.current?.scrollToItem(processedMessages.length - 1, "end");
+          });
+        });
+      }
     }
     prevCountRef.current = processedMessages.length;
   }, [processedMessages.length]);
 
   useEffect(() => {
-    if (!isLoading && processedMessages.length > 0)
-      setTimeout(() => listRef.current?.scrollToItem(processedMessages.length - 1, "end"), 150);
+    if (!isLoading && processedMessages.length > 0) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          listRef.current?.scrollToItem(processedMessages.length - 1, "end");
+        });
+      });
+    }
   }, [isLoading]);
 
   useEffect(() => {
@@ -1458,7 +1493,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
             itemCount={processedMessages.length}
             itemSize={getRowSize}
             onScroll={handleScroll}
-            overscanCount={10}
+            overscanCount={5}
             itemData={itemData}
             outerElementType={ListOuter}
             innerElementType={ListInner}
@@ -1562,7 +1597,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
                   onInput={(e) => {
                     e.target.style.height = "auto";
                     e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px";
-                    // Removed manual setListHeight call: the containerRef ResizeObserver handles it smoothly without glitching.
                   }}
                 />
                 <button
