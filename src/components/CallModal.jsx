@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
-import { getAgoraToken } from "../utils/api";
+import React, { useEffect, useRef, useState } from "react";
 import AgoraRTC from "agora-rtc-sdk-ng";
+import { getAgoraToken } from "../utils/api";
 
 import {
   Mic,
@@ -15,13 +15,12 @@ import {
 } from "lucide-react";
 
 /* =========================================================
-   FORMAT TIME
+   HELPERS
 ========================================================= */
 
 const formatTime = (sec) => {
   const m = String(Math.floor(sec / 60)).padStart(2, "0");
   const s = String(sec % 60).padStart(2, "0");
-
   return `${m}:${s}`;
 };
 
@@ -30,42 +29,33 @@ const formatTime = (sec) => {
 ========================================================= */
 
 const MainStage = ({ user, isLocal = false }) => {
-  const ref = useRef(null);
+  const videoRef = useRef(null);
 
   useEffect(() => {
-    if (!ref.current || !user?.videoTrack) {
+    if (!videoRef.current || !user?.videoTrack) {
       return;
     }
 
     try {
-      user.videoTrack.play(ref.current);
+      user.videoTrack.play(videoRef.current);
     } catch (err) {
-      console.error(
-        "❌ Failed to play remote video:",
-        err
-      );
+      console.error("Failed to play video:", err);
     }
 
     return () => {
       try {
         user.videoTrack?.stop();
       } catch (err) {
-        console.warn(
-          "Video stop warning:",
-          err
-        );
+        console.warn("Video stop warning:", err);
       }
     };
   }, [user?.videoTrack]);
 
   if (!user) {
     return (
-      <div className="w-full h-full bg-gray-900 flex items-center justify-center text-white/20">
+      <div className="w-full h-full bg-gray-900 flex items-center justify-center text-white/30">
         <Users size={48} />
-
-        <p className="ml-2">
-          Waiting for speaker...
-        </p>
+        <p className="ml-2">Waiting for speaker...</p>
       </div>
     );
   }
@@ -73,7 +63,7 @@ const MainStage = ({ user, isLocal = false }) => {
   return (
     <div className="relative w-full h-full bg-gray-900">
       <div
-        ref={ref}
+        ref={videoRef}
         className="w-full h-full"
       />
 
@@ -110,26 +100,9 @@ const CallModal = ({
   isGroup = false,
   initialToken,
 }) => {
-  /*
-   * THIS SHOULD APPEAR IMMEDIATELY IN BROWSER CONSOLE
-   * WHEN CALLMODAL MOUNTS.
-   */
-  console.log(
-    "🔥🔥🔥 CALL MODAL RENDERED",
-    {
-      type,
-      channelName,
-      callingUser,
-      isGroup,
-      hasInitialToken: !!initialToken,
-    }
-  );
-
   const localUidRef = useRef(null);
 
   const clientRef = useRef(null);
-
-  const localVideoRef = useRef(null);
 
   const localTracksRef = useRef({
     audio: null,
@@ -137,23 +110,18 @@ const CallModal = ({
     screen: null,
   });
 
-  const [isMuted, setIsMuted] =
-    useState(false);
+  const localVideoRef = useRef(null);
 
-  const [isCameraOff, setIsCameraOff] =
-    useState(false);
-
-  const [isSharing, setIsSharing] =
-    useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+  const [isCameraOff, setIsCameraOff] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
 
   const [connectionStatus, setConnectionStatus] =
     useState("Connecting...");
 
-  const [remoteUsers, setRemoteUsers] =
-    useState([]);
+  const [remoteUsers, setRemoteUsers] = useState([]);
 
-  const [seconds, setSeconds] =
-    useState(0);
+  const [seconds, setSeconds] = useState(0);
 
   const [activeSpeakerUid, setActiveSpeakerUid] =
     useState(null);
@@ -161,22 +129,19 @@ const CallModal = ({
   const [volumeLevels, setVolumeLevels] =
     useState({});
 
-  const [reactions, setReactions] =
-    useState([]);
+  const [reactions, setReactions] = useState([]);
 
   /* =========================================================
      TIMER
   ========================================================= */
 
   useEffect(() => {
-    if (
-      connectionStatus !== "Connected"
-    ) {
+    if (connectionStatus !== "Connected") {
       return;
     }
 
     const interval = setInterval(() => {
-      setSeconds((s) => s + 1);
+      setSeconds((value) => value + 1);
     }, 1000);
 
     return () => {
@@ -189,145 +154,89 @@ const CallModal = ({
   ========================================================= */
 
   useEffect(() => {
-    console.log(
-      "🔥🔥🔥 CALL MODAL EFFECT RUNNING"
-    );
-
-    console.log(
-      "channelName =",
-      channelName
-    );
-
     if (!channelName) {
-      console.log(
-        "❌ NO CHANNEL NAME"
-      );
-
-      setConnectionStatus(
-        "No channel"
-      );
-
+      console.warn("Agora: no channelName supplied");
+      setConnectionStatus("No channel");
       return;
     }
 
     let mounted = true;
-    let client = null;
 
     const initCall = async () => {
-      console.log(
-        "🔥🔥🔥 initCall() STARTED"
-      );
+      let client = null;
 
       try {
-        setConnectionStatus(
-          "Connecting..."
-        );
+        setConnectionStatus("Connecting...");
 
-        console.log(
-          "================================="
-        );
+        console.log("=================================");
+        console.log("🎥 AGORA CALL INITIALIZING");
+        console.log("Channel:", channelName);
+        console.log("Type:", type);
+        console.log("Group:", isGroup);
+        console.log("Has initial token:", !!initialToken);
+        console.log("=================================");
 
-        console.log(
-          "🎥 AGORA CALL INITIALIZING"
-        );
-
-        console.log(
-          "Channel:",
-          channelName
-        );
-
-        console.log(
-          "Type:",
-          type
-        );
-
-        console.log(
-          "Group:",
-          isGroup
-        );
-
-        console.log(
-          "================================="
-        );
-
-        let token;
-        let appId;
-        let uid;
-
-        /* =================================================
+        /* =====================================================
            GET TOKEN FROM BACKEND
-        ================================================= */
+        ===================================================== */
+
+        let token = null;
+        let appId = null;
+        let uid = null;
 
         if (initialToken) {
           console.log(
-            "⚠️ Using initial Agora token"
+            "🔐 Using initial Agora token"
           );
 
           token = initialToken;
 
           appId =
-            process.env
-              .REACT_APP_AGORA_APP_ID;
+            process.env.REACT_APP_AGORA_APP_ID;
 
-          uid =
-            localUidRef.current;
+          uid = localUidRef.current;
 
           if (!uid) {
             throw new Error(
-              "initialToken supplied but no UID exists"
+              "initialToken was supplied but no UID exists"
             );
           }
         } else {
           console.log(
-            "📡 ABOUT TO CALL BACKEND"
+            "📡 ABOUT TO CALL BACKEND:"
           );
 
           console.log(
-            "📡 Calling getAgoraToken()..."
+            "POST:",
+            "https://quick-production-b60d.up.railway.app/api/agora/token"
           );
 
+          console.log(
+            "Channel:",
+            channelName
+          );
+
+          /* THIS IS THE BACKEND REQUEST */
           const tokenData =
-            await getAgoraToken(
-              channelName
-            );
+            await getAgoraToken(channelName);
 
           console.log(
             "✅ BACKEND REQUEST FINISHED"
           );
 
           console.log(
-            "Backend Agora response:",
-            {
-              appId:
-                tokenData?.appId,
-
-              uid:
-                tokenData?.uid,
-
-              channelName:
-                tokenData?.channelName,
-
-              expiresIn:
-                tokenData?.expiresIn,
-
-              hasToken:
-                !!tokenData?.token,
-            }
+            "Backend response:",
+            tokenData
           );
 
-          token =
-            tokenData?.token;
-
-          appId =
-            tokenData?.appId;
-
-          uid =
-            tokenData?.uid;
+          token = tokenData.token;
+          appId = tokenData.appId;
+          uid = tokenData.uid;
         }
 
-        /* =================================================
-           VALIDATE BACKEND RESPONSE
-        ================================================= */
+        /* =====================================================
+           VALIDATE CREDENTIALS
+        ===================================================== */
 
         if (!uid) {
           throw new Error(
@@ -347,16 +256,25 @@ const CallModal = ({
           );
         }
 
-        localUidRef.current =
-          Number(uid);
+        localUidRef.current = uid;
+
+        console.log(
+          "Agora credentials ready:",
+          {
+            appId,
+            uid,
+            channelName,
+            hasToken: !!token,
+          }
+        );
 
         if (!mounted) {
           return;
         }
 
-        /* =================================================
+        /* =====================================================
            CREATE AGORA CLIENT
-        ================================================= */
+        ===================================================== */
 
         console.log(
           "🚀 Creating Agora client..."
@@ -368,18 +286,17 @@ const CallModal = ({
             codec: "vp8",
           });
 
-        clientRef.current =
-          client;
+        clientRef.current = client;
 
-        /* =================================================
-           ENABLE VOLUME INDICATOR
-        ================================================= */
+        /* =====================================================
+           VOLUME INDICATOR
+        ===================================================== */
 
         try {
-          client.enableAudioVolumeIndicator();
+          await client.enableAudioVolumeIndicator();
 
           console.log(
-            "✅ Volume indicator enabled"
+            "✅ Audio volume indicator enabled"
           );
         } catch (err) {
           console.warn(
@@ -388,27 +305,22 @@ const CallModal = ({
           );
         }
 
-        /* =================================================
+        /* =====================================================
            REMOTE USER PUBLISHED
-        ================================================= */
+        ===================================================== */
 
         client.on(
           "user-published",
-          async (
-            user,
-            mediaType
-          ) => {
+          async (user, mediaType) => {
             if (!mounted) {
               return;
             }
 
             try {
               console.log(
-                "📡 Remote user published:",
+                "📥 Remote user published:",
                 {
-                  uid:
-                    user.uid,
-
+                  uid: user.uid,
                   mediaType,
                 }
               );
@@ -422,45 +334,40 @@ const CallModal = ({
                 return;
               }
 
-              setRemoteUsers(
-                (prev) => {
-                  const existing =
-                    prev.find(
-                      (item) =>
-                        item.uid ===
-                        user.uid
-                    );
+              setRemoteUsers((prev) => {
+                const existing =
+                  prev.find(
+                    (item) =>
+                      item.uid === user.uid
+                  );
 
-                  if (existing) {
-                    return prev.map(
-                      (item) =>
-                        item.uid ===
-                        user.uid
-                          ? {
-                              ...item,
-                              ...user,
-                              hasVideoOff:
-                                mediaType ===
-                                "video"
-                                  ? false
-                                  : item.hasVideoOff,
-                            }
-                          : item
-                    );
-                  }
-
-                  return [
-                    ...prev,
-                    user,
-                  ];
+                if (existing) {
+                  return prev.map(
+                    (item) =>
+                      item.uid === user.uid
+                        ? {
+                            ...item,
+                            ...user,
+                            hasVideoOff:
+                              mediaType ===
+                              "video"
+                                ? false
+                                : item.hasVideoOff,
+                          }
+                        : item
+                  );
                 }
-              );
+
+                return [
+                  ...prev,
+                  user,
+                ];
+              });
 
               /* Remote audio */
 
               if (
-                mediaType ===
-                  "audio" &&
+                mediaType === "audio" &&
                 user.audioTrack
               ) {
                 try {
@@ -472,7 +379,7 @@ const CallModal = ({
                   );
                 } catch (err) {
                   console.error(
-                    "❌ Remote audio playback failed:",
+                    "Remote audio playback failed:",
                     err
                   );
                 }
@@ -481,35 +388,30 @@ const CallModal = ({
               /* Initial group speaker */
 
               if (
-                mediaType ===
-                  "video" &&
+                mediaType === "video" &&
                 isGroup
               ) {
                 setActiveSpeakerUid(
                   (current) =>
-                    current ??
-                    user.uid
+                    current ?? user.uid
                 );
               }
             } catch (err) {
               console.error(
-                "❌ Failed to subscribe to remote user:",
+                "Failed to subscribe to remote user:",
                 err
               );
             }
           }
         );
 
-        /* =================================================
+        /* =====================================================
            REMOTE USER UNPUBLISHED
-        ================================================= */
+        ===================================================== */
 
         client.on(
           "user-unpublished",
-          (
-            user,
-            mediaType
-          ) => {
+          (user, mediaType) => {
             if (!mounted) {
               return;
             }
@@ -517,40 +419,30 @@ const CallModal = ({
             console.log(
               "📴 Remote user unpublished:",
               {
-                uid:
-                  user.uid,
-
+                uid: user.uid,
                 mediaType,
               }
             );
 
-            if (
-              mediaType ===
-              "video"
-            ) {
-              setRemoteUsers(
-                (prev) =>
-                  prev.map(
-                    (item) =>
-                      item.uid ===
-                      user.uid
-                        ? {
-                            ...item,
-                            hasVideoOff:
-                              true,
-                            videoTrack:
-                              null,
-                          }
-                        : item
-                  )
+            if (mediaType === "video") {
+              setRemoteUsers((prev) =>
+                prev.map((item) =>
+                  item.uid === user.uid
+                    ? {
+                        ...item,
+                        hasVideoOff: true,
+                        videoTrack: null,
+                      }
+                    : item
+                )
               );
             }
           }
         );
 
-        /* =================================================
+        /* =====================================================
            REMOTE USER LEFT
-        ================================================= */
+        ===================================================== */
 
         client.on(
           "user-left",
@@ -564,42 +456,35 @@ const CallModal = ({
               user.uid
             );
 
-            setRemoteUsers(
-              (prev) =>
-                prev.filter(
-                  (item) =>
-                    item.uid !==
-                    user.uid
-                )
+            setRemoteUsers((prev) =>
+              prev.filter(
+                (item) =>
+                  item.uid !== user.uid
+              )
             );
 
-            setVolumeLevels(
-              (prev) => {
-                const next = {
-                  ...prev,
-                };
+            setVolumeLevels((prev) => {
+              const next = {
+                ...prev,
+              };
 
-                delete next[
-                  user.uid
-                ];
+              delete next[user.uid];
 
-                return next;
-              }
-            );
+              return next;
+            });
 
             setActiveSpeakerUid(
               (current) =>
-                current ===
-                user.uid
+                current === user.uid
                   ? null
                   : current
             );
           }
         );
 
-        /* =================================================
+        /* =====================================================
            VOLUME INDICATOR
-        ================================================= */
+        ===================================================== */
 
         client.on(
           "volume-indicator",
@@ -610,36 +495,26 @@ const CallModal = ({
 
             const levels = {};
 
-            let loudestUid =
-              null;
-
+            let loudestUid = null;
             let maxVolume = 0;
 
-            volumes.forEach(
-              (volume) => {
-                levels[
-                  volume.uid
-                ] =
+            volumes.forEach((volume) => {
+              levels[volume.uid] =
+                volume.level;
+
+              if (
+                volume.level > maxVolume &&
+                volume.level > 5
+              ) {
+                maxVolume =
                   volume.level;
 
-                if (
-                  volume.level >
-                    maxVolume &&
-                  volume.level >
-                    5
-                ) {
-                  maxVolume =
-                    volume.level;
-
-                  loudestUid =
-                    volume.uid;
-                }
+                loudestUid =
+                  volume.uid;
               }
-            );
+            });
 
-            setVolumeLevels(
-              levels
-            );
+            setVolumeLevels(levels);
 
             if (
               loudestUid &&
@@ -653,16 +528,16 @@ const CallModal = ({
           }
         );
 
-        /* =================================================
+        /* =====================================================
            JOIN AGORA
-        ================================================= */
+        ===================================================== */
 
         setConnectionStatus(
           "Joining call..."
         );
 
         console.log(
-          "🚪 JOINING AGORA"
+          "🚪 Joining Agora channel..."
         );
 
         console.log({
@@ -672,92 +547,68 @@ const CallModal = ({
           hasToken: !!token,
         });
 
-        const joinedUid =
-          await client.join(
-            appId,
-            channelName.toString(),
-            token,
-            Number(uid)
-          );
+        await client.join(
+          appId,
+          channelName,
+          token,
+          uid
+        );
 
         console.log(
-          "✅ AGORA JOIN SUCCESSFUL",
-          {
-            channelName,
-            uid: joinedUid,
-          }
+          "✅ Agora joined successfully"
         );
 
         if (!mounted) {
           return;
         }
 
-        localUidRef.current =
-          joinedUid ||
-          Number(uid);
-
-        /* =================================================
-           MICROPHONE PERMISSION
-        ================================================= */
+        /* =====================================================
+           MICROPHONE
+        ===================================================== */
 
         console.log(
-          "🎤 REQUESTING MICROPHONE PERMISSION..."
+          "🎤 Requesting microphone permission..."
         );
 
         const audioTrack =
           await AgoraRTC.createMicrophoneAudioTrack();
 
-        if (!mounted) {
-          audioTrack.stop();
-          audioTrack.close();
-
-          return;
-        }
-
         localTracksRef.current.audio =
           audioTrack;
 
         console.log(
-          "✅ MICROPHONE PERMISSION GRANTED"
+          "✅ Microphone permission granted"
         );
 
-        /* =================================================
-           CAMERA PERMISSION
-        ================================================= */
+        /* =====================================================
+           CAMERA
+        ===================================================== */
 
         let videoTrack = null;
 
-        if (
-          type === "video"
-        ) {
+        if (type === "video") {
           console.log(
-            "📷 REQUESTING CAMERA PERMISSION..."
+            "📷 Requesting camera permission..."
           );
 
           videoTrack =
             await AgoraRTC.createCameraVideoTrack();
 
-          if (!mounted) {
-            videoTrack.stop();
-            videoTrack.close();
-
-            return;
-          }
-
           localTracksRef.current.video =
             videoTrack;
 
           console.log(
-            "✅ CAMERA PERMISSION GRANTED"
+            "✅ Camera permission granted"
           );
         }
 
-        /* =================================================
+        /* =====================================================
            PUBLISH
-        ================================================= */
+        ===================================================== */
 
-        const tracksToPublish =
-          [audioTrack];
+        const tracksToPublish = [
+          audioTrack,
+        ];
 
         if (videoTrack) {
           tracksToPublish.push(
@@ -766,7 +617,7 @@ const CallModal = ({
         }
 
         console.log(
-          "📡 PUBLISHING LOCAL TRACKS..."
+          "📡 Publishing local tracks..."
         );
 
         await client.publish(
@@ -774,16 +625,16 @@ const CallModal = ({
         );
 
         console.log(
-          "✅ LOCAL TRACKS PUBLISHED"
+          "✅ Local tracks published"
         );
 
         if (!mounted) {
           return;
         }
 
-        /* =================================================
+        /* =====================================================
            LOCAL VIDEO
-        ================================================= */
+        ===================================================== */
 
         if (
           videoTrack &&
@@ -793,13 +644,9 @@ const CallModal = ({
             videoTrack.play(
               localVideoRef.current
             );
-
-            console.log(
-              "📺 Local video playing"
-            );
           } catch (err) {
             console.error(
-              "❌ Local video playback failed:",
+              "Local video playback failed:",
               err
             );
           }
@@ -810,31 +657,38 @@ const CallModal = ({
         );
 
         console.log(
-          "🎉🎉🎉 AGORA CALL CONNECTED 🎉🎉🎉"
+          "================================="
+        );
+
+        console.log(
+          "🎉 AGORA CALL CONNECTED"
+        );
+
+        console.log({
+          channelName,
+          uid,
+          type,
+          isGroup,
+        });
+
+        console.log(
+          "================================="
         );
       } catch (err) {
         console.error(
-          "❌❌❌ AGORA INITIALIZATION FAILED ❌❌❌"
+          "================================="
         );
 
         console.error(
-          "Error:",
+          "❌ AGORA CALL INITIALIZATION FAILED"
+        );
+
+        console.error(
           err
         );
 
         console.error(
-          "Error name:",
-          err?.name
-        );
-
-        console.error(
-          "Error message:",
-          err?.message
-        );
-
-        console.error(
-          "Error code:",
-          err?.code
+          "================================="
         );
 
         if (!mounted) {
@@ -848,117 +702,116 @@ const CallModal = ({
       }
     };
 
-    /* =================================================
-       START CALL
-    ================================================= */
+    /* IMPORTANT:
+       initCall() is actually executed here.
+    */
+
+    console.log(
+      "🔥 CallModal useEffect executing"
+    );
 
     initCall();
 
-    /* =================================================
+    /* =========================================================
        CLEANUP
-    ================================================= */
+    ========================================================= */
 
     return () => {
       mounted = false;
 
-      console.log(
-        "🧹 CALL MODAL CLEANUP"
-      );
+      const cleanup = async () => {
+        console.log(
+          "🧹 Cleaning up Agora call..."
+        );
 
-      const cleanup =
-        async () => {
-          try {
-            const activeClient =
-              clientRef.current;
+        try {
+          const client =
+            clientRef.current;
 
-            const tracks =
-              localTracksRef.current;
+          const tracks =
+            localTracksRef.current;
 
-            /* Screen */
+          /* Remove listeners */
 
-            if (
-              tracks.screen
-            ) {
-              try {
-                if (
-                  activeClient
-                ) {
-                  await activeClient.unpublish(
-                    tracks.screen
-                  );
-                }
-              } catch (err) {
-                console.warn(
-                  "Screen unpublish warning:",
-                  err
-                );
-              }
-
-              try {
-                tracks.screen.stop();
-                tracks.screen.close();
-              } catch (err) {}
-
-              tracks.screen =
-                null;
-            }
-
-            /* Camera */
-
-            if (
-              tracks.video
-            ) {
-              try {
-                tracks.video.stop();
-                tracks.video.close();
-              } catch (err) {}
-
-              tracks.video =
-                null;
-            }
-
-            /* Microphone */
-
-            if (
-              tracks.audio
-            ) {
-              try {
-                tracks.audio.stop();
-                tracks.audio.close();
-              } catch (err) {}
-
-              tracks.audio =
-                null;
-            }
-
-            /* Leave Agora */
-
-            if (
-              activeClient
-            ) {
-              try {
-                await activeClient.leave();
-
-                console.log(
-                  "✅ Left Agora channel"
-                );
-              } catch (err) {
-                console.warn(
-                  "Agora leave warning:",
-                  err
-                );
-              }
-            }
-
-            clientRef.current =
-              null;
-          } catch (err) {
-            console.error(
-              "❌ Agora cleanup error:",
-              err
-            );
+          if (client) {
+            client.removeAllListeners();
           }
-        };
+
+          /* Screen */
+
+          if (tracks.screen) {
+            try {
+              if (client) {
+                await client.unpublish(
+                  tracks.screen
+                );
+              }
+            } catch (err) {
+              console.warn(
+                "Screen unpublish warning:",
+                err
+              );
+            }
+
+            try {
+              tracks.screen.stop();
+              tracks.screen.close();
+            } catch (err) {}
+
+            tracks.screen = null;
+          }
+
+          /* Camera */
+
+          if (tracks.video) {
+            try {
+              tracks.video.stop();
+              tracks.video.close();
+            } catch (err) {}
+
+            tracks.video = null;
+          }
+
+          /* Microphone */
+
+          if (tracks.audio) {
+            try {
+              tracks.audio.stop();
+              tracks.audio.close();
+            } catch (err) {}
+
+            tracks.audio = null;
+          }
+
+          /* Leave channel */
+
+          if (client) {
+            try {
+              await client.leave();
+
+              console.log(
+                "✅ Left Agora channel"
+              );
+            } catch (err) {
+              console.warn(
+                "Agora leave warning:",
+                err
+              );
+            }
+          }
+
+          clientRef.current = null;
+
+          console.log(
+            "🧹 Agora cleanup complete"
+          );
+        } catch (err) {
+          console.error(
+            "Agora cleanup error:",
+            err
+          );
+        }
+      };
 
       cleanup();
     };
@@ -970,277 +823,251 @@ const CallModal = ({
   ]);
 
   /* =========================================================
-     MUTE
+     MICROPHONE
   ========================================================= */
 
-  const toggleMute =
-    async () => {
-      const next =
-        !isMuted;
+  const toggleMute = async () => {
+    const next = !isMuted;
 
-      try {
-        await localTracksRef.current.audio?.setEnabled(
-          !next
-        );
+    try {
+      await localTracksRef.current.audio?.setEnabled(
+        !next
+      );
 
-        setIsMuted(next);
-      } catch (err) {
-        console.error(
-          "❌ Failed to toggle microphone:",
-          err
-        );
-      }
-    };
+      setIsMuted(next);
+    } catch (err) {
+      console.error(
+        "Failed to toggle microphone:",
+        err
+      );
+    }
+  };
 
   /* =========================================================
      CAMERA
   ========================================================= */
 
-  const toggleCamera =
-    async () => {
-      const next =
-        !isCameraOff;
+  const toggleCamera = async () => {
+    const next = !isCameraOff;
 
-      try {
-        const track =
-          localTracksRef.current
-            .video;
+    try {
+      const track =
+        localTracksRef.current.video;
 
-        if (track) {
-          await track.setEnabled(
-            !next
-          );
-        }
-
-        setIsCameraOff(
-          next
+      if (!track) {
+        console.warn(
+          "No camera track exists"
         );
-      } catch (err) {
-        console.error(
-          "❌ Failed to toggle camera:",
-          err
-        );
+
+        return;
       }
-    };
+
+      await track.setEnabled(
+        !next
+      );
+
+      setIsCameraOff(next);
+    } catch (err) {
+      console.error(
+        "Failed to toggle camera:",
+        err
+      );
+    }
+  };
 
   /* =========================================================
      SCREEN SHARE
   ========================================================= */
 
-  const toggleScreenShare =
-    async () => {
-      const client =
-        clientRef.current;
+  const toggleScreenShare = async () => {
+    const client =
+      clientRef.current;
 
-      if (!client) {
-        return;
-      }
+    if (!client) {
+      return;
+    }
 
-      /* STOP */
+    /* STOP */
 
-      if (isSharing) {
-        try {
-          const screenTrack =
-            localTracksRef.current
-              .screen;
-
-          if (screenTrack) {
-            try {
-              await client.unpublish(
-                screenTrack
-              );
-            } catch (err) {}
-
-            try {
-              screenTrack.stop();
-              screenTrack.close();
-            } catch (err) {}
-
-            localTracksRef.current.screen =
-              null;
-          }
-
-          if (
-            localTracksRef.current.video &&
-            !isCameraOff
-          ) {
-            await client.publish(
-              localTracksRef.current.video
-            );
-
-            if (
-              localVideoRef.current
-            ) {
-              localTracksRef.current.video.play(
-                localVideoRef.current
-              );
-            }
-          }
-
-          setIsSharing(
-            false
-          );
-        } catch (err) {
-          console.error(
-            "❌ Failed to stop screen sharing:",
-            err
-          );
-        }
-
-        return;
-      }
-
-      /* START */
-
+    if (isSharing) {
       try {
-        console.log(
-          "🖥️ Starting screen share..."
-        );
-
         const screenTrack =
-          await AgoraRTC.createScreenVideoTrack();
+          localTracksRef.current.screen;
 
-        localTracksRef.current.screen =
-          screenTrack;
-
-        if (
-          localTracksRef.current.video
-        ) {
+        if (screenTrack) {
           try {
             await client.unpublish(
-              localTracksRef.current.video
+              screenTrack
             );
           } catch (err) {}
+
+          screenTrack.stop();
+          screenTrack.close();
+
+          localTracksRef.current.screen =
+            null;
         }
 
-        await client.publish(
-          screenTrack
-        );
+        /* Restore camera */
 
         if (
-          localVideoRef.current
+          localTracksRef.current.video &&
+          !isCameraOff
         ) {
-          screenTrack.play(
-            localVideoRef.current
+          await client.publish(
+            localTracksRef.current.video
           );
+
+          if (
+            localVideoRef.current
+          ) {
+            localTracksRef.current.video.play(
+              localVideoRef.current
+            );
+          }
         }
 
-        setIsSharing(
-          true
-        );
-
-        console.log(
-          "✅ Screen sharing started"
-        );
-
-        screenTrack.on(
-          "track-ended",
-          async () => {
-            try {
-              if (
-                clientRef.current &&
-                localTracksRef.current.screen
-              ) {
-                try {
-                  await clientRef.current.unpublish(
-                    localTracksRef.current.screen
-                  );
-                } catch (err) {}
-
-                try {
-                  localTracksRef.current.screen.stop();
-                  localTracksRef.current.screen.close();
-                } catch (err) {}
-
-                localTracksRef.current.screen =
-                  null;
-              }
-
-              if (
-                localTracksRef.current.video &&
-                !isCameraOff &&
-                clientRef.current
-              ) {
-                await clientRef.current.publish(
-                  localTracksRef.current.video
-                );
-
-                if (
-                  localVideoRef.current
-                ) {
-                  localTracksRef.current.video.play(
-                    localVideoRef.current
-                  );
-                }
-              }
-
-              setIsSharing(
-                false
-              );
-            } catch (err) {
-              console.error(
-                "❌ Screen sharing cleanup failed:",
-                err
-              );
-
-              setIsSharing(
-                false
-              );
-            }
-          }
-        );
+        setIsSharing(false);
       } catch (err) {
         console.error(
-          "❌ Screen share failed:",
+          "Failed to stop screen sharing:",
           err
         );
-
-        setIsSharing(
-          false
-        );
       }
-    };
 
-  /* =========================================================
-     REACTION
-  ========================================================= */
+      return;
+    }
 
-  const addReaction =
-    (emoji) => {
-      const id =
-        Date.now() +
-        Math.random();
+    /* START */
 
-      setReactions(
-        (prev) => [
-          ...prev,
-          {
-            id,
-            emoji,
-          },
-        ]
+    try {
+      console.log(
+        "🖥️ Requesting screen share..."
       );
 
-      setTimeout(() => {
-        setReactions(
-          (prev) =>
-            prev.filter(
-              (r) =>
-                r.id !== id
-            )
+      const screenTrack =
+        await AgoraRTC.createScreenVideoTrack();
+
+      localTracksRef.current.screen =
+        screenTrack;
+
+      /* Unpublish camera */
+
+      if (
+        localTracksRef.current.video
+      ) {
+        try {
+          await client.unpublish(
+            localTracksRef.current.video
+          );
+        } catch (err) {}
+      }
+
+      await client.publish(
+        screenTrack
+      );
+
+      if (
+        localVideoRef.current
+      ) {
+        screenTrack.play(
+          localVideoRef.current
         );
-      }, 3000);
-    };
+      }
+
+      setIsSharing(true);
+
+      screenTrack.on(
+        "track-ended",
+        async () => {
+          try {
+            const currentClient =
+              clientRef.current;
+
+            const currentScreen =
+              localTracksRef.current.screen;
+
+            if (
+              currentClient &&
+              currentScreen
+            ) {
+              try {
+                await currentClient.unpublish(
+                  currentScreen
+                );
+              } catch (err) {}
+
+              currentScreen.stop();
+              currentScreen.close();
+
+              localTracksRef.current.screen =
+                null;
+            }
+
+            if (
+              localTracksRef.current.video &&
+              !isCameraOff &&
+              currentClient
+            ) {
+              await currentClient.publish(
+                localTracksRef.current.video
+              );
+            }
+
+            setIsSharing(false);
+          } catch (err) {
+            console.error(
+              "Screen share cleanup failed:",
+              err
+            );
+
+            setIsSharing(false);
+          }
+        }
+      );
+    } catch (err) {
+      console.error(
+        "Screen share failed:",
+        err
+      );
+
+      setIsSharing(false);
+    }
+  };
+
+  /* =========================================================
+     REACTIONS
+  ========================================================= */
+
+  const addReaction = (emoji) => {
+    const id =
+      Date.now() +
+      Math.random();
+
+    setReactions((prev) => [
+      ...prev,
+      {
+        id,
+        emoji,
+      },
+    ]);
+
+    setTimeout(() => {
+      setReactions((prev) =>
+        prev.filter(
+          (item) =>
+            item.id !== id
+        )
+      );
+    }, 3000);
+  };
 
   /* =========================================================
      MAIN SPEAKER
   ========================================================= */
 
-  let mainStageUser =
-    null;
-
-  let isLocalUserOnStage =
-    false;
+  let mainStageUser = null;
+  let isLocalUserOnStage = false;
 
   if (isGroup) {
     const localVolume =
@@ -1252,8 +1079,7 @@ const CallModal = ({
       localVolume > 10 &&
       !isMuted
     ) {
-      isLocalUserOnStage =
-        true;
+      isLocalUserOnStage = true;
     } else if (
       activeSpeakerUid
     ) {
@@ -1266,17 +1092,14 @@ const CallModal = ({
     }
 
     if (!mainStageUser) {
-      if (
-        remoteUsers.length >
-        0
-      ) {
-        mainStageUser =
-          remoteUsers[0];
-      }
+      mainStageUser =
+        remoteUsers[0] ||
+        null;
     }
   } else {
     mainStageUser =
-      remoteUsers[0];
+      remoteUsers[0] ||
+      null;
   }
 
   /* =========================================================
@@ -1285,6 +1108,7 @@ const CallModal = ({
 
   return (
     <div className="fixed inset-0 bg-black z-[50] flex flex-col overflow-hidden">
+
       <style>{`
         @keyframes floatUp {
           0% {
@@ -1308,9 +1132,12 @@ const CallModal = ({
         }
       `}</style>
 
-      {/* HEADER */}
+      {/* =====================================================
+          HEADER
+      ===================================================== */}
 
       <div className="absolute top-0 left-0 w-full p-4 z-20 bg-gradient-to-b from-black/70 to-transparent flex justify-between items-start pointer-events-none">
+
         <div className="pointer-events-auto">
           <h2 className="font-bold text-white text-lg drop-shadow-md flex items-center gap-2">
             {callingUser}
@@ -1325,9 +1152,7 @@ const CallModal = ({
           <p className="text-xs text-white/80 drop-shadow-md">
             {connectionStatus ===
             "Connected"
-              ? formatTime(
-                  seconds
-                )
+              ? formatTime(seconds)
               : connectionStatus}
 
             {isGroup &&
@@ -1339,7 +1164,9 @@ const CallModal = ({
         </div>
 
         <div className="pointer-events-auto flex gap-2">
+
           <button
+            type="button"
             className="p-2 bg-white/20 backdrop-blur-md rounded-full text-white hover:bg-white/30 transition"
           >
             <MessageCircle
@@ -1349,78 +1176,80 @@ const CallModal = ({
 
           {isGroup && (
             <button
+              type="button"
               className="p-2 bg-white/20 backdrop-blur-md rounded-full text-white hover:bg-white/30 transition"
             >
-              <Users
-                size={20}
-              />
+              <Users size={20} />
             </button>
           )}
         </div>
       </div>
 
-      {/* MAIN CONTENT */}
+      {/* =====================================================
+          MAIN CONTENT
+      ===================================================== */}
 
       <div className="flex-1 flex relative">
+
+        {/* Main stage */}
+
         <div className="flex-1 relative bg-gray-900">
+
           {isLocalUserOnStage ? (
             <div className="w-full h-full relative">
+
               <div
-                ref={
-                  localVideoRef
-                }
+                ref={localVideoRef}
                 className="w-full h-full transform -scale-x-100"
               />
 
               <div className="absolute bottom-4 left-4 bg-black/50 text-white px-2 py-1 rounded text-sm">
                 You (Speaking)
               </div>
+
             </div>
           ) : (
             <MainStage
-              user={
-                mainStageUser
-              }
+              user={mainStageUser}
             />
           )}
 
-          {/* REACTIONS */}
+          {/* Reactions */}
 
           <div className="absolute inset-0 pointer-events-none z-30 overflow-hidden">
+
             {reactions.map(
               (reaction) => (
                 <div
-                  key={
-                    reaction.id
-                  }
+                  key={reaction.id}
                   className="absolute bottom-24 left-1/2 transform -translate-x-1/2 text-6xl animate-float-up"
                 >
-                  {
-                    reaction.emoji
-                  }
+                  {reaction.emoji}
                 </div>
               )
             )}
           </div>
         </div>
 
-        {/* GROUP SIDEBAR */}
+        {/* =================================================
+            GROUP SIDEBAR
+        ================================================= */}
 
         {isGroup && (
           <div className="hidden md:flex w-64 bg-black/40 backdrop-blur-xl border-l border-white/10 flex-col absolute right-0 top-0 bottom-20 z-10">
+
             <div className="p-4 border-b border-white/10">
               <h3 className="text-white font-semibold text-sm">
                 Participants (
-                {
-                  remoteUsers.length +
-                  1
-                }
+                {remoteUsers.length +
+                  1}
                 )
               </h3>
             </div>
 
             <div className="flex-1 overflow-y-auto p-2 space-y-1">
-              {/* LOCAL */}
+
+              {/* Local */}
 
               <div
                 className={`flex items-center gap-3 p-2 rounded-lg ${
@@ -1438,14 +1267,12 @@ const CallModal = ({
                 </div>
               </div>
 
-              {/* REMOTE */}
+              {/* Remote */}
 
               {remoteUsers.map(
                 (user) => (
                   <div
-                    key={
-                      user.uid
-                    }
+                    key={user.uid}
                     className={`flex items-center gap-3 p-2 rounded-lg ${
                       mainStageUser?.uid ===
                       user.uid
@@ -1456,16 +1283,12 @@ const CallModal = ({
                     <div className="w-10 h-10 rounded-full bg-gray-700 flex items-center justify-center text-white font-bold text-sm">
                       {String(
                         user.uid
-                      ).slice(
-                        -2
-                      )}
+                      ).slice(-2)}
                     </div>
 
                     <div className="text-white text-sm">
                       User{" "}
-                      {
-                        user.uid
-                      }
+                      {user.uid}
                     </div>
                   </div>
                 )
@@ -1475,15 +1298,17 @@ const CallModal = ({
         )}
       </div>
 
-      {/* CONTROLS */}
+      {/* =====================================================
+          CONTROLS
+      ===================================================== */}
 
       <div className="h-20 absolute bottom-0 w-full bg-gradient-to-t from-black via-black/80 to-transparent flex items-center justify-center gap-4 z-40">
-        {/* MICROPHONE */}
+
+        {/* Microphone */}
 
         <button
-          onClick={
-            toggleMute
-          }
+          type="button"
+          onClick={toggleMute}
           className={`p-3 rounded-full ${
             isMuted
               ? "bg-red-500"
@@ -1491,21 +1316,18 @@ const CallModal = ({
           } text-white transition`}
         >
           {isMuted ? (
-            <MicOff
-              size={20}
-            />
+            <MicOff size={20} />
           ) : (
-            <Mic
-              size={20}
-            />
+            <Mic size={20} />
           )}
         </button>
 
-        {/* CAMERA */}
+        {/* Camera */}
 
         {type === "video" && (
           <>
             <button
+              type="button"
               onClick={
                 toggleCamera
               }
@@ -1526,10 +1348,11 @@ const CallModal = ({
               )}
             </button>
 
-            {/* SCREEN SHARE */}
+            {/* Screen share */}
 
             {!isGroup && (
               <button
+                type="button"
                 onClick={
                   toggleScreenShare
                 }
@@ -1547,9 +1370,10 @@ const CallModal = ({
           </>
         )}
 
-        {/* HANG UP */}
+        {/* Hang up */}
 
         <button
+          type="button"
           onClick={onClose}
           className="p-4 rounded-full bg-red-600 text-white hover:bg-red-700 shadow-lg shadow-red-600/30 transition transform scale-110"
         >
@@ -1558,13 +1382,12 @@ const CallModal = ({
           />
         </button>
 
-        {/* REACTION */}
+        {/* Reaction */}
 
         <button
+          type="button"
           onClick={() =>
-            addReaction(
-              "❤️"
-            )
+            addReaction("❤️")
           }
           className="p-3 rounded-full bg-gradient-to-br from-pink-500 to-red-500 text-white shadow-lg shadow-pink-500/40 hover:scale-110 transition"
         >
