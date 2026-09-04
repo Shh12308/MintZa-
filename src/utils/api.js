@@ -146,7 +146,7 @@ export async function getAgoraToken(channelName) {
     throw new Error("Backend did not return Agora token");
   }
 
-  if (!data.uid) {
+    if (data.uid === undefined || data.uid === null) {
     throw new Error("Backend did not return Agora uid");
   }
 
