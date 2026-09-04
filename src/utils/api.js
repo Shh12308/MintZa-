@@ -23,17 +23,31 @@ export function getStreamUrl(id) {
 
 // ==================== AGORA ====================
 
-export async function getAgoraToken(channelName, uid) {
+// ==================== AGORA ====================
+
+export async function getAgoraToken(channelName) {
   const res = await fetch(`${BACKEND}/api/agora/token`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       ...authHeaders(),
     },
-    body: JSON.stringify({ channelName, uid }),
+    body: JSON.stringify({
+      channelName,
+    }),
   });
 
-  if (!res.ok) throw new Error("Failed to fetch Agora token");
+  if (!res.ok) {
+    let message = "Failed to fetch Agora token";
+
+    try {
+      const data = await res.json();
+      message = data.error || message;
+    } catch {}
+
+    throw new Error(message);
+  }
+
   return res.json();
 }
 
