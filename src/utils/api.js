@@ -21,9 +21,6 @@ export function getStreamUrl(id) {
   return `${BACKEND}/api/music/stream/${id}`;
 }
 
-// Backend URL
-export const BACKEND =
-  "https://quick-production-b60d.up.railway.app";
 
 function authHeaders() {
   const token =
