@@ -21,47 +21,81 @@ export function getStreamUrl(id) {
   return `${BACKEND}/api/music/stream/${id}`;
 }
 
-export async function getAgoraToken(channelName) {
+// Backend URL
+export const BACKEND =
+  "https://quick-production-b60d.up.railway.app";
+
+function authHeaders() {
+  const token =
+    localStorage.getItem("mintza_token");
+
+  return token
+    ? {
+        Authorization: `Bearer ${token}`,
+      }
+    : {};
+}
+
+/* =========================================================
+   AGORA
+========================================================= */
+
+export async function getAgoraToken(
+  channelName
+) {
   console.log(
-    "📡 POST /api/agora/token",
-    {
-      BACKEND,
-      channelName,
-      hasAuthToken:
-        !!localStorage.getItem(
-          "mintza_token"
-        ),
-    }
+    "📡 getAgoraToken() called"
   );
 
-  const res = await fetch(
-    `${BACKEND}/api/agora/token`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...authHeaders(),
-      },
-      body: JSON.stringify({
-        channelName,
-      }),
-    }
+  console.log(
+    "Backend:",
+    BACKEND
+  );
+
+  console.log(
+    "Channel:",
+    channelName
+  );
+
+  const url =
+    `${BACKEND}/api/agora/token`;
+
+  console.log(
+    "➡️ POST:",
+    url
+  );
+
+  const res = await fetch(url, {
+    method: "POST",
+
+    headers: {
+      "Content-Type":
+        "application/json",
+
+      ...authHeaders(),
+    },
+
+    body: JSON.stringify({
+      channelName,
+    }),
+  });
+
+  console.log(
+    "⬅️ Backend status:",
+    res.status
   );
 
   const text =
     await res.text();
 
   console.log(
-    "Agora token response:",
-    {
-      status: res.status,
-      body: text,
-    }
+    "⬅️ Backend response:",
+    text
   );
 
   if (!res.ok) {
     throw new Error(
-      `Agora token request failed (${res.status}): ${text}`
+      `Agora token request failed: ${res.status} ${text}`
     );
   }
 
