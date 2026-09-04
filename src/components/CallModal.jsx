@@ -116,119 +116,114 @@ const CallModal = ({
     }
     let mounted = true;
     const initCall = async () => {
-      try {
-        setConnectionStatus("Getting call access...");
-        /* -------------------------------------------------
-           GET AGORA TOKEN
-        ------------------------------------------------- */
-        let token;
-        let appId;
-        let uid;
-        if (initialToken) {
-          /*
-           * If you pass an externally generated token,
-           * you MUST also know which UID that token belongs to.
-           *
-           * Your normal backend flow below is preferred.
-           */
-          token = initialToken;
-          appId = process.env.REACT_APP_AGORA_APP_ID;
-          throw new Error(
-            "initialToken requires a matching Agora UID. Use the backend getAgoraToken flow instead."
-          );
-        }
-        const tokenData =
-          await getAgoraToken(channelName);
-        if (!tokenData) {
-          throw new Error(
-            "Agora token response was empty"
-          );
-        }
-        token = tokenData.token;
-        appId = tokenData.appId;
-        uid = Number(tokenData.uid);
-        console.log("Agora token received:", {
-          channelName,
-          appId,
-          uid,
-          hasToken: Boolean(token),
-        });
-        if (!appId) {
-          throw new Error(
-            "Agora App ID missing"
-          );
-        }
-        if (!token) {
-          throw new Error(
-            "Agora token missing"
-          );
-        }
-        if (!Number.isInteger(uid) || uid <= 0) {
-          throw new Error(
-            `Invalid Agora UID returned by backend: ${tokenData.uid}`
-          );
-        }
-        /*
-         * VERY IMPORTANT:
-         *
-         * Backend generates token for req.userId.
-         *
-         * Therefore we MUST use the same UID returned
-         * by the backend when joining Agora.
-         */
-        localUidRef.current = uid;
-        if (!mounted) return;
-        /* -------------------------------------------------
-           CREATE AGORA CLIENT
-        ------------------------------------------------- */
-        const client =
-          AgoraRTC.createClient({
-            mode: "rtc",
-            codec: "vp8",
-          });
-        clientRef.current = client;
-        /* -------------------------------------------------
-           AGORA ERROR EVENTS
-        ------------------------------------------------- */
-        client.on(
-          "connection-state-change",
-          (
-            curState,
-            revState,
-            reason
-          ) => {
-            console.log(
-              "Agora connection:",
-              {
-                curState,
-                revState,
-                reason,
-              }
-            );
-            if (!mounted) return;
-            if (
-              curState === "CONNECTED"
-            ) {
-              setConnectionStatus(
-                "Connected"
-              );
-            }
-            if (
-              curState === "DISCONNECTED"
-            ) {
-              setConnectionStatus(
-                "Disconnected"
-              );
-            }
-            if (
-              curState === "RECONNECTING"
-            ) {
-              setConnectionStatus(
-                "Reconnecting..."
-              );
-            }
-          }
+  try {
+    setConnectionStatus("Connecting...");
+    console.log("=================================");
+    console.log("🎥 AGORA CALL INITIALIZING");
+    console.log("Channel:", channelName);
+    console.log("Type:", type);
+    console.log("Group:", isGroup);
+    console.log("=================================");
+    let token;
+    let appId;
+    let uid;
+    /* ---------------- Get Agora Token From Backend ---------------- */
+    if (initialToken) {
+      console.log("Using initial Agora token");
+      token = initialToken;
+      appId = process.env.REACT_APP_AGORA_APP_ID;
+      // If initialToken is used, you MUST already have a UID.
+      // Do not randomly generate a different UID from the token.
+      uid = localUidRef.current;
+      if (!uid) {
+        throw new Error(
+          "initialToken was supplied but no local UID exists"
         );
+      }
+    } else {
+      console.log("📡 Calling backend for Agora token...");
+      const tokenData = await getAgoraToken(channelName);
+      console.log("✅ Backend returned Agora credentials:", {
+        appId: tokenData.appId,
+        uid: tokenData.uid,
+        channelName: tokenData.channelName,
+        expiresIn: tokenData.expiresIn,
+        hasToken: !!tokenData.token,
+      });
+      token = tokenData.token;
+      appId = tokenData.appId;
+      uid = tokenData.uid;
+    }
+    if (!uid) {
+      throw new Error("Agora UID missing");
+    }
+    localUidRef.current = uid;
+    if (!appId) {
+      throw new Error("Agora App ID missing");
+    }
+    if (!token) {
+      throw new Error("Agora token missing");
+    }
+    if (!mounted) return;
+    console.log("🚀 Creating Agora client...");
+    client = AgoraRTC.createClient({
+      mode: "rtc",
+      codec: "vp8",
+    });
+    clientRef.current = client;
+    client.enableAudioVolumeIndicator();
+    // ... keep the rest of your Agora event handlers here ...
+    console.log("🚪 Joining Agora channel...");
+    await client.join(
+      appId,
+      channelName,
+      token,
+      uid
+    );
+    console.log("✅ Successfully joined Agora:", {
+      channelName,
+      uid,
+    });
+    if (!mounted) return;
+    console.log("🎤 Requesting microphone permission...");
+    const audioTrack =
+      await AgoraRTC.createMicrophoneAudioTrack();
+    localTracksRef.current.audio = audioTrack;
+    console.log("✅ Microphone permission granted");
+    let videoTrack = null;
+    if (type === "video") {
+      console.log("📷 Requesting camera permission...");
+      videoTrack =
+        await AgoraRTC.createCameraVideoTrack();
+      localTracksRef.current.video = videoTrack;
+      console.log("✅ Camera permission granted");
+    }
+    const tracksToPublish = [audioTrack];
+    if (videoTrack) {
+      tracksToPublish.push(videoTrack);
+    }
+    console.log("📡 Publishing local tracks...");
+    await client.publish(tracksToPublish);
+    console.log("✅ Local tracks published");
+    if (!mounted) return;
+    if (videoTrack && localVideoRef.current) {
+      videoTrack.play(localVideoRef.current);
+    }
+    setConnectionStatus("Connected");
+    console.log("🎉 AGORA CALL CONNECTED", {
+      channelName,
+      uid,
+      type,
+      isGroup,
+    });
+  } catch (err) {
+    console.error("❌ Agora call initialization failed:", err);
+    if (!mounted) return;
+    setConnectionStatus(
+      err?.message || "Failed"
+    );
+  }
+};
         /* -------------------------------------------------
            VOLUME INDICATOR
         ------------------------------------------------- */
