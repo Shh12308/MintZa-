@@ -106,9 +106,6 @@ const CallModal = ({
     }, 1000);
     return () => clearInterval(interval);
   }, [connectionStatus]);
-  /* =====================================================
-     INITIALIZE AGORA
-  ===================================================== */
 /* ---------------- Init Call ---------------- */
 useEffect(() => {
   if (!channelName) {
@@ -137,7 +134,6 @@ useEffect(() => {
       /* =================================================
          GET AGORA TOKEN FROM BACKEND
       ================================================= */
-
       if (initialToken) {
         console.log("Using initial Agora token");
 
@@ -153,48 +149,46 @@ useEffect(() => {
         }
       } else {
         console.log(
-          "📡 Calling backend for Agora token..."
+          "📡 Calling backend:",
+          `${process.env.REACT_APP_BACKEND_URL || "BACKEND"}/api/agora/token`
         );
 
-        const tokenData =
-          await getAgoraToken(channelName);
+        /*
+         * IMPORTANT:
+         * getAgoraToken() calls:
+         *
+         * POST /api/agora/token
+         *
+         * and sends the logged-in user's JWT.
+         */
+        const tokenData = await getAgoraToken(channelName);
 
-        console.log(
-          "✅ Backend returned Agora credentials:",
-          {
-            appId: tokenData.appId,
-            uid: tokenData.uid,
-            channelName: tokenData.channelName,
-            expiresIn: tokenData.expiresIn,
-            hasToken: !!tokenData.token,
-          }
-        );
+        console.log("✅ Backend returned Agora credentials:", {
+          appId: tokenData?.appId,
+          uid: tokenData?.uid,
+          channelName: tokenData?.channelName,
+          expiresIn: tokenData?.expiresIn,
+          hasToken: !!tokenData?.token,
+        });
 
-        token = tokenData.token;
-        appId = tokenData.appId;
-        uid = tokenData.uid;
+        token = tokenData?.token;
+        appId = tokenData?.appId;
+        uid = tokenData?.uid;
       }
 
       /* =================================================
          VALIDATE CREDENTIALS
       ================================================= */
-
       if (!uid) {
-        throw new Error(
-          "Agora UID missing"
-        );
+        throw new Error("Agora UID missing");
       }
 
       if (!appId) {
-        throw new Error(
-          "Agora App ID missing"
-        );
+        throw new Error("Agora App ID missing");
       }
 
       if (!token) {
-        throw new Error(
-          "Agora token missing"
-        );
+        throw new Error("Agora token missing");
       }
 
       localUidRef.current = uid;
@@ -204,10 +198,7 @@ useEffect(() => {
       /* =================================================
          CREATE AGORA CLIENT
       ================================================= */
-
-      console.log(
-        "🚀 Creating Agora client..."
-      );
+      console.log("🚀 Creating Agora client...");
 
       client = AgoraRTC.createClient({
         mode: "rtc",
@@ -219,13 +210,8 @@ useEffect(() => {
       /* =================================================
          VOLUME INDICATOR
       ================================================= */
-
       try {
         client.enableAudioVolumeIndicator();
-
-        console.log(
-          "✅ Volume indicator enabled"
-        );
       } catch (err) {
         console.warn(
           "Volume indicator unavailable:",
@@ -236,7 +222,6 @@ useEffect(() => {
       /* =================================================
          REMOTE USER PUBLISHED
       ================================================= */
-
       client.on(
         "user-published",
         async (user, mediaType) => {
@@ -257,50 +242,35 @@ useEffect(() => {
             if (!mounted) return;
 
             setRemoteUsers((prev) => {
-              const existing =
-                prev.find(
-                  (item) =>
-                    item.uid ===
-                    user.uid
-                );
+              const existing = prev.find(
+                (item) => item.uid === user.uid
+              );
 
               if (existing) {
-                return prev.map(
-                  (item) =>
-                    item.uid ===
-                    user.uid
-                      ? {
-                          ...item,
-                          ...user,
-                          hasVideoOff:
-                            mediaType ===
-                            "video"
-                              ? false
-                              : item.hasVideoOff,
-                        }
-                      : item
+                return prev.map((item) =>
+                  item.uid === user.uid
+                    ? {
+                        ...item,
+                        ...user,
+                        hasVideoOff:
+                          mediaType === "video"
+                            ? false
+                            : item.hasVideoOff,
+                      }
+                    : item
                 );
               }
 
-              return [
-                ...prev,
-                user,
-              ];
+              return [...prev, user];
             });
 
             /* Remote audio */
-
             if (
               mediaType === "audio" &&
               user.audioTrack
             ) {
               try {
                 user.audioTrack.play();
-
-                console.log(
-                  "🔊 Remote audio playing:",
-                  user.uid
-                );
               } catch (err) {
                 console.error(
                   "Remote audio playback failed:",
@@ -309,16 +279,14 @@ useEffect(() => {
               }
             }
 
-            /* Initial group speaker */
-
+            /* Remote video */
             if (
               mediaType === "video" &&
               isGroup
             ) {
               setActiveSpeakerUid(
                 (current) =>
-                  current ??
-                  user.uid
+                  current ?? user.uid
               );
             }
           } catch (err) {
@@ -333,36 +301,22 @@ useEffect(() => {
       /* =================================================
          REMOTE USER UNPUBLISHED
       ================================================= */
-
       client.on(
         "user-unpublished",
         (user, mediaType) => {
           if (!mounted) return;
 
-          console.log(
-            "📴 Remote user unpublished:",
-            user.uid,
-            mediaType
-          );
-
-          if (
-            mediaType === "video"
-          ) {
-            setRemoteUsers(
-              (prev) =>
-                prev.map(
-                  (item) =>
-                    item.uid ===
-                    user.uid
-                      ? {
-                          ...item,
-                          hasVideoOff:
-                            true,
-                          videoTrack:
-                            null,
-                        }
-                      : item
-                )
+          if (mediaType === "video") {
+            setRemoteUsers((prev) =>
+              prev.map((item) =>
+                item.uid === user.uid
+                  ? {
+                      ...item,
+                      hasVideoOff: true,
+                      videoTrack: null,
+                    }
+                  : item
+              )
             );
           }
         }
@@ -371,7 +325,6 @@ useEffect(() => {
       /* =================================================
          REMOTE USER LEFT
       ================================================= */
-
       client.on(
         "user-left",
         (user) => {
@@ -382,33 +335,26 @@ useEffect(() => {
             user.uid
           );
 
-          setRemoteUsers(
-            (prev) =>
-              prev.filter(
-                (item) =>
-                  item.uid !==
-                  user.uid
-              )
+          setRemoteUsers((prev) =>
+            prev.filter(
+              (item) =>
+                item.uid !== user.uid
+            )
           );
 
-          setVolumeLevels(
-            (prev) => {
-              const next = {
-                ...prev,
-              };
+          setVolumeLevels((prev) => {
+            const next = {
+              ...prev,
+            };
 
-              delete next[
-                user.uid
-              ];
+            delete next[user.uid];
 
-              return next;
-            }
-          );
+            return next;
+          });
 
           setActiveSpeakerUid(
             (current) =>
-              current ===
-              user.uid
+              current === user.uid
                 ? null
                 : current
           );
@@ -416,42 +362,31 @@ useEffect(() => {
       );
 
       /* =================================================
-         VOLUME INDICATOR EVENT
+         VOLUME INDICATOR
       ================================================= */
-
       client.on(
         "volume-indicator",
         (volumes) => {
           if (!mounted) return;
 
           const levels = {};
-
           let loudestUid = null;
           let maxVolume = 0;
 
-          volumes.forEach(
-            (volume) => {
-              levels[
-                volume.uid
-              ] = volume.level;
+          volumes.forEach((volume) => {
+            levels[volume.uid] =
+              volume.level;
 
-              if (
-                volume.level >
-                  maxVolume &&
-                volume.level > 5
-              ) {
-                maxVolume =
-                  volume.level;
-
-                loudestUid =
-                  volume.uid;
-              }
+            if (
+              volume.level > maxVolume &&
+              volume.level > 5
+            ) {
+              maxVolume = volume.level;
+              loudestUid = volume.uid;
             }
-          );
+          });
 
-          setVolumeLevels(
-            levels
-          );
+          setVolumeLevels(levels);
 
           if (
             loudestUid &&
@@ -466,9 +401,8 @@ useEffect(() => {
       );
 
       /* =================================================
-         JOIN AGORA
+         JOIN AGORA CHANNEL
       ================================================= */
-
       setConnectionStatus(
         "Joining call..."
       );
@@ -483,33 +417,45 @@ useEffect(() => {
         }
       );
 
-      await client.join(
+      const joinedUid = await client.join(
         appId,
-        channelName,
+        channelName.toString(),
         token,
         uid
       );
 
+      console.log(
+        "✅ Successfully joined Agora:",
+        {
+          channelName,
+          uid: joinedUid,
+        }
+      );
+
       if (!mounted) return;
 
-      console.log(
-        "✅ Agora joined successfully"
-      );
+      /*
+       * Agora may return the UID actually used
+       * by the SDK. Keep it consistent.
+       */
+      localUidRef.current =
+        joinedUid || uid;
 
       /* =================================================
          MICROPHONE
       ================================================= */
-
-      setConnectionStatus(
-        "Requesting microphone..."
-      );
-
       console.log(
         "🎤 Requesting microphone permission..."
       );
 
       const audioTrack =
         await AgoraRTC.createMicrophoneAudioTrack();
+
+      if (!mounted) {
+        audioTrack.stop();
+        audioTrack.close();
+        return;
+      }
 
       localTracksRef.current.audio =
         audioTrack;
@@ -521,20 +467,21 @@ useEffect(() => {
       /* =================================================
          CAMERA
       ================================================= */
-
       let videoTrack = null;
 
       if (type === "video") {
-        setConnectionStatus(
-          "Requesting camera..."
-        );
-
         console.log(
           "📷 Requesting camera permission..."
         );
 
         videoTrack =
           await AgoraRTC.createCameraVideoTrack();
+
+        if (!mounted) {
+          videoTrack.stop();
+          videoTrack.close();
+          return;
+        }
 
         localTracksRef.current.video =
           videoTrack;
@@ -547,7 +494,6 @@ useEffect(() => {
       /* =================================================
          PUBLISH LOCAL TRACKS
       ================================================= */
-
       const tracksToPublish = [
         audioTrack,
       ];
@@ -573,19 +519,14 @@ useEffect(() => {
       if (!mounted) return;
 
       /* =================================================
-         PLAY LOCAL VIDEO
+         PLAY LOCAL CAMERA
       ================================================= */
-
       if (
         videoTrack &&
         localVideoRef.current
       ) {
         videoTrack.play(
           localVideoRef.current
-        );
-
-        console.log(
-          "▶️ Local video playing"
         );
       }
 
@@ -597,36 +538,40 @@ useEffect(() => {
         "🎉 AGORA CALL CONNECTED",
         {
           channelName,
-          uid,
+          uid:
+            localUidRef.current,
           type,
           isGroup,
         }
       );
     } catch (err) {
       console.error(
-        "❌ AGORA CALL INITIALIZATION FAILED:",
+        "❌ AGORA CALL INITIALIZATION FAILED",
         err
+      );
+
+      console.error(
+        "Agora error details:",
+        {
+          name: err?.name,
+          message: err?.message,
+          code: err?.code,
+        }
       );
 
       if (!mounted) return;
 
       setConnectionStatus(
-        err?.message ||
-          "Failed"
+        err?.message || "Failed"
       );
     }
   };
-
-  /* =================================================
-     START CALL
-  ================================================= */
 
   initCall();
 
   /* =================================================
      CLEANUP
   ================================================= */
-
   return () => {
     mounted = false;
 
@@ -636,60 +581,64 @@ useEffect(() => {
           "🧹 Cleaning up Agora call..."
         );
 
+        const client =
+          clientRef.current;
+
         const tracks =
           localTracksRef.current;
 
-        /* Screen */
+        /* Remove listeners */
+        if (client) {
+          client.removeAllListeners();
+        }
 
+        /* Screen */
         if (tracks.screen) {
           try {
-            await clientRef.current?.unpublish(
-              tracks.screen
+            if (client) {
+              await client.unpublish(
+                tracks.screen
+              );
+            }
+          } catch (e) {
+            console.warn(
+              "Screen unpublish warning:",
+              e
             );
-          } catch (e) {}
+          }
 
           tracks.screen.stop();
           tracks.screen.close();
-
           tracks.screen = null;
         }
 
         /* Camera */
-
         if (tracks.video) {
           tracks.video.stop();
           tracks.video.close();
-
           tracks.video = null;
         }
 
         /* Microphone */
-
         if (tracks.audio) {
           tracks.audio.stop();
           tracks.audio.close();
-
           tracks.audio = null;
         }
 
-        /* Agora client */
-
-        if (clientRef.current) {
+        /* Leave channel */
+        if (client) {
           try {
-            clientRef.current.removeAllListeners();
-          } catch (e) {}
-
-          try {
-            await clientRef.current.leave();
+            await client.leave();
           } catch (e) {
             console.warn(
               "Agora leave warning:",
               e
             );
           }
-
-          clientRef.current = null;
         }
+
+        clientRef.current = null;
 
         console.log(
           "✅ Agora cleanup complete"
@@ -710,288 +659,6 @@ useEffect(() => {
   isGroup,
   initialToken,
 ]);
-        /* =================================================
-           REQUEST MICROPHONE
-        ================================================= */
-        setConnectionStatus(
-          "Requesting microphone..."
-        );
-        console.log(
-          "Requesting microphone permission..."
-        );
-        let audioTrack;
-        try {
-          audioTrack =
-            await AgoraRTC.createMicrophoneAudioTrack(
-              {
-                encoderConfig:
-                  "music_standard",
-              }
-            );
-          localTracksRef.current.audio =
-            audioTrack;
-          console.log(
-            "Microphone permission granted"
-          );
-        } catch (err) {
-          console.error(
-            "MICROPHONE ERROR:",
-            err
-          );
-          if (
-            err?.name ===
-            "NotAllowedError"
-          ) {
-            throw new Error(
-              "Microphone permission was denied. Please allow microphone access in your browser settings."
-            );
-          }
-          if (
-            err?.name ===
-            "NotFoundError"
-          ) {
-            throw new Error(
-              "No microphone was found."
-            );
-          }
-          if (
-            err?.name ===
-            "NotReadableError"
-          ) {
-            throw new Error(
-              "Microphone is already being used by another application."
-            );
-          }
-          throw err;
-        }
-        /* =================================================
-           REQUEST CAMERA
-        ================================================= */
-        let videoTrack = null;
-        if (type === "video") {
-          setConnectionStatus(
-            "Requesting camera..."
-          );
-          console.log(
-            "Requesting camera permission..."
-          );
-          try {
-            videoTrack =
-              await AgoraRTC.createCameraVideoTrack(
-                {
-                  encoderConfig:
-                    "720p_2",
-                }
-              );
-            localTracksRef.current.video =
-              videoTrack;
-            console.log(
-              "Camera permission granted"
-            );
-          } catch (err) {
-            console.error(
-              "CAMERA ERROR:",
-              err
-            );
-            if (
-              err?.name ===
-              "NotAllowedError"
-            ) {
-              throw new Error(
-                "Camera permission was denied. Please allow camera access in your browser settings."
-              );
-            }
-            if (
-              err?.name ===
-              "NotFoundError"
-            ) {
-              throw new Error(
-                "No camera was found."
-              );
-            }
-            if (
-              err?.name ===
-              "NotReadableError"
-            ) {
-              throw new Error(
-                "Camera is already being used by another application."
-              );
-            }
-            throw err;
-          }
-        }
-        /* =================================================
-           PUBLISH
-        ================================================= */
-        const tracks = [
-          audioTrack,
-        ];
-        if (videoTrack) {
-          tracks.push(
-            videoTrack
-          );
-        }
-        setConnectionStatus(
-          "Starting media..."
-        );
-        await client.publish(
-          tracks
-        );
-        console.log(
-          "Agora tracks published:",
-          {
-            audio: Boolean(
-              audioTrack
-            ),
-            video: Boolean(
-              videoTrack
-            ),
-          }
-        );
-        /* =================================================
-           PLAY LOCAL VIDEO
-        ================================================= */
-        if (
-          videoTrack &&
-          localVideoRef.current
-        ) {
-          videoTrack.play(
-            localVideoRef.current
-          );
-        }
-        if (!mounted) return;
-        setConnectionStatus(
-          "Connected"
-        );
-        console.log(
-          "Agora call connected successfully:",
-          {
-            channelName,
-            uid,
-            type,
-            isGroup,
-          }
-        );
-      } catch (err) {
-        console.error(
-          "Agora call initialization failed:",
-          err
-        );
-        if (!mounted) return;
-        setConnectionStatus(
-          err?.message ||
-            "Call failed"
-        );
-      }
-    };
-    initCall();
-    /* =====================================================
-       CLEANUP
-    ===================================================== */
-    return () => {
-      mounted = false;
-      const cleanup =
-        async () => {
-          try {
-            const client =
-              clientRef.current;
-            if (client) {
-              try {
-                client.removeAllListeners();
-              } catch (err) {}
-              try {
-                if (
-                  localTracksRef
-                    .current
-                    .screen
-                ) {
-                  await client.unpublish(
-                    localTracksRef
-                      .current
-                      .screen
-                  );
-                }
-              } catch (err) {}
-              try {
-                if (
-                  localTracksRef
-                    .current
-                    .video
-                ) {
-                  await client.unpublish(
-                    localTracksRef
-                      .current
-                      .video
-                  );
-                }
-              } catch (err) {}
-              try {
-                if (
-                  localTracksRef
-                    .current
-                    .audio
-                ) {
-                  await client.unpublish(
-                    localTracksRef
-                      .current
-                      .audio
-                  );
-                }
-              } catch (err) {}
-            }
-            const tracks =
-              localTracksRef.current;
-            if (tracks.screen) {
-              try {
-                tracks.screen.stop();
-                tracks.screen.close();
-              } catch (err) {}
-              tracks.screen =
-                null;
-            }
-            if (tracks.video) {
-              try {
-                tracks.video.stop();
-                tracks.video.close();
-              } catch (err) {}
-              tracks.video =
-                null;
-            }
-            if (tracks.audio) {
-              try {
-                tracks.audio.stop();
-                tracks.audio.close();
-              } catch (err) {}
-              tracks.audio =
-                null;
-            }
-            if (client) {
-              try {
-                await client.leave();
-              } catch (err) {
-                console.warn(
-                  "Agora leave warning:",
-                  err
-                );
-              }
-            }
-            clientRef.current =
-              null;
-          } catch (err) {
-            console.error(
-              "Agora cleanup error:",
-              err
-            );
-          }
-        };
-      cleanup();
-    };
-  }, [
-    channelName,
-    type,
-    isGroup,
-    initialToken,
-  ]);
   /* =====================================================
      MUTE
   ===================================================== */
