@@ -22,35 +22,72 @@ export function getStreamUrl(id) {
 }
 
 // ==================== AGORA ====================
-
 // ==================== AGORA ====================
 
 export async function getAgoraToken(channelName) {
-  const res = await fetch(`${BACKEND}/api/agora/token`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...authHeaders(),
-    },
-    body: JSON.stringify({
-      channelName,
-    }),
-  });
+  const authToken = localStorage.getItem("mintza_token");
 
-  if (!res.ok) {
-    let message = "Failed to fetch Agora token";
+  console.log("🔥 AGORA TOKEN REQUEST START");
+  console.log("Backend:", BACKEND);
+  console.log("Channel:", channelName);
+  console.log("Auth token exists:", !!authToken);
 
-    try {
-      const data = await res.json();
-      message = data.error || message;
-    } catch {}
-
-    throw new Error(message);
+  if (!channelName) {
+    throw new Error("Agora channel name is missing");
   }
 
-  return res.json();
-}
+  if (!authToken) {
+    throw new Error("User is not authenticated");
+  }
 
+  const url = `${BACKEND}/api/agora/token`;
+
+  console.log("➡️ POST:", url);
+
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify({
+        channelName: String(channelName),
+      }),
+    });
+
+    console.log("⬅️ Agora backend status:", res.status);
+
+    const text = await res.text();
+
+    console.log("⬅️ Agora backend response:", text);
+
+    if (!res.ok) {
+      throw new Error(
+        `Agora token request failed: ${res.status} ${text}`
+      );
+    }
+
+    const data = JSON.parse(text);
+
+    if (!data.token) {
+      throw new Error("Backend returned no Agora token");
+    }
+
+    if (!data.appId) {
+      throw new Error("Backend returned no Agora appId");
+    }
+
+    if (!data.uid) {
+      throw new Error("Backend returned no Agora uid");
+    }
+
+    return data;
+  } catch (err) {
+    console.error("❌ AGORA TOKEN FETCH FAILED:", err);
+    throw err;
+  }
+}
 // ==================== MEDIA ====================
 
 export async function uploadMedia(formData, onProgress) {
