@@ -21,72 +21,51 @@ export function getStreamUrl(id) {
   return `${BACKEND}/api/music/stream/${id}`;
 }
 
-// ==================== AGORA ====================
-// ==================== AGORA ====================
-
 export async function getAgoraToken(channelName) {
-  const authToken = localStorage.getItem("mintza_token");
+  console.log(
+    "📡 POST /api/agora/token",
+    {
+      BACKEND,
+      channelName,
+      hasAuthToken:
+        !!localStorage.getItem(
+          "mintza_token"
+        ),
+    }
+  );
 
-  console.log("🔥 AGORA TOKEN REQUEST START");
-  console.log("Backend:", BACKEND);
-  console.log("Channel:", channelName);
-  console.log("Auth token exists:", !!authToken);
-
-  if (!channelName) {
-    throw new Error("Agora channel name is missing");
-  }
-
-  if (!authToken) {
-    throw new Error("User is not authenticated");
-  }
-
-  const url = `${BACKEND}/api/agora/token`;
-
-  console.log("➡️ POST:", url);
-
-  try {
-    const res = await fetch(url, {
+  const res = await fetch(
+    `${BACKEND}/api/agora/token`,
+    {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${authToken}`,
+        ...authHeaders(),
       },
       body: JSON.stringify({
-        channelName: String(channelName),
+        channelName,
       }),
-    });
-
-    console.log("⬅️ Agora backend status:", res.status);
-
-    const text = await res.text();
-
-    console.log("⬅️ Agora backend response:", text);
-
-    if (!res.ok) {
-      throw new Error(
-        `Agora token request failed: ${res.status} ${text}`
-      );
     }
+  );
 
-    const data = JSON.parse(text);
+  const text =
+    await res.text();
 
-    if (!data.token) {
-      throw new Error("Backend returned no Agora token");
+  console.log(
+    "Agora token response:",
+    {
+      status: res.status,
+      body: text,
     }
+  );
 
-    if (!data.appId) {
-      throw new Error("Backend returned no Agora appId");
-    }
-
-    if (!data.uid) {
-      throw new Error("Backend returned no Agora uid");
-    }
-
-    return data;
-  } catch (err) {
-    console.error("❌ AGORA TOKEN FETCH FAILED:", err);
-    throw err;
+  if (!res.ok) {
+    throw new Error(
+      `Agora token request failed (${res.status}): ${text}`
+    );
   }
+
+  return JSON.parse(text);
 }
 // ==================== MEDIA ====================
 
