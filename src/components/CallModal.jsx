@@ -123,23 +123,27 @@ const CallModal = ({
         setConnectionStatus("Connecting...");
 
         // Generate a unique UID for this browser session.
-        const uid = Math.floor(Math.random() * 100000);
-
-        localUidRef.current = uid;
-
         let token;
-        let appId;
+let appId;
+let uid;
 
-        /* ---------------- Get Agora Token ---------------- */
-        if (initialToken) {
-          token = initialToken;
-          appId = process.env.REACT_APP_AGORA_APP_ID;
-        } else {
-          const tokenData = await getAgoraToken(channelName, uid);
+/* ---------------- Get Agora Token ---------------- */
+if (initialToken) {
+  token = initialToken;
+  appId = process.env.REACT_APP_AGORA_APP_ID;
+} else {
+  const tokenData = await getAgoraToken(channelName);
 
-          token = tokenData.token;
-          appId = tokenData.appId;
-        }
+  token = tokenData.token;
+  appId = tokenData.appId;
+  uid = tokenData.uid;
+}
+
+if (!uid) {
+  throw new Error("Agora UID missing");
+}
+
+localUidRef.current = uid;
 
         if (!mounted) return;
 
