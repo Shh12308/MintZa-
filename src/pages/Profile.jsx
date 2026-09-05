@@ -24,11 +24,21 @@ async function api(path, { method = "GET", body, isForm = false } = {}) {
     body: isForm ? body : body ? JSON.stringify(body) : undefined,
   });
 
-  if (res.status === 401) {
-    const err = new Error("Session expired — please log in again.");
-    err.status = 401;
+  // 401 (Unauthorized) or 404 on profile (User not found)
+  // Both mean the session is dead/invalid. Force re-auth.
+  if (res.status === 401 || (res.status === 404 && path.includes("/profile"))) {
+    let message = "Session expired — please log in again.";
+    if (res.status === 404) {
+      message = "Your account could not be found. Please log in again.";
+    }
+    
+    localStorage.removeItem("mintza_token");
+    const err = new Error(message);
+    err.status = res.status;
+    err.fatal = true; // tells caller to redirect to /auth
     throw err;
   }
+
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
     try { const d = await res.json(); if (d.error) message = d.error; } catch {}
@@ -467,7 +477,8 @@ export default function MyProfilePage() {
         setShorts(Array.isArray(shortsData) ? shortsData : []);
       } catch (err) {
         if (cancelled) return;
-        if (err.status === 401) {
+        // If token is bad (401) or user doesn't exist anymore (404)
+        if (err.fatal || err.status === 401) {
           localStorage.removeItem("mintza_token");
           navigate("/auth");
           return;
@@ -491,7 +502,11 @@ export default function MyProfilePage() {
       });
       setProfile((prev) => (prev ? { ...prev, ...data } : prev));
     } catch (err) {
-      if (err.status === 401) { localStorage.removeItem("mintza_token"); navigate("/login"); return; }
+      if (err.fatal || err.status === 401) { 
+        localStorage.removeItem("mintza_token"); 
+        navigate("/auth"); 
+        return; 
+      }
       throw err; // modal displays it
     }
   };
@@ -503,7 +518,7 @@ export default function MyProfilePage() {
       const url = res.profile_url || res.url;
       if (url) setProfile((prev) => (prev ? { ...prev, profilePicture: url } : prev));
     } catch (err) {
-      if (err.status === 401) { localStorage.removeItem("mintza_token"); navigate("/login"); return; }
+      if (err.fatal || err.status === 401) { localStorage.removeItem("mintza_token"); navigate("/auth"); return; }
       throw err;
     } finally {
       setUploadingProfilePic(false);
@@ -517,7 +532,7 @@ export default function MyProfilePage() {
       const url = res.cover_url || res.url;
       if (url) setProfile((prev) => (prev ? { ...prev, coverPhoto: url } : prev));
     } catch (err) {
-      if (err.status === 401) { localStorage.removeItem("mintza_token"); navigate("/login"); return; }
+      if (err.fatal || err.status === 401) { localStorage.removeItem("mintza_token"); navigate("/auth"); return; }
       throw err;
     } finally {
       setUploadingCoverPhoto(false);
