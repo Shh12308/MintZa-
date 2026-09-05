@@ -10,6 +10,8 @@ import { MusicPlayerProvider } from "./context/MusicPlayerContext";
 import { GameProvider } from "./context/GameContext";
 import { UnifiedVideoProvider } from "./context/UnifiedVideoContext";
 
+import GlobalMusicPlayer from "./components/GlobalMusicPlayer";
+
 const AppRoutes = React.lazy(() => import("./routes/AppRoutes"));
 
 function App() {
@@ -25,6 +27,15 @@ function App() {
                 <Suspense fallback={<LoadingSpinner />}>
                   <AppRoutes />
                 </Suspense>
+
+                {/* 
+                  IMPORTANT:
+                  This is outside AppRoutes.
+
+                  It stays mounted while the user navigates:
+                  Home → Music → Profile → Shorts → etc.
+                */}
+                <GlobalMusicPlayer />
               </BrowserRouter>
             </ErrorBoundary>
           </GameProvider>
