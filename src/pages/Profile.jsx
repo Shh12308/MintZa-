@@ -469,7 +469,7 @@ export default function MyProfilePage() {
         if (cancelled) return;
         if (err.status === 401) {
           localStorage.removeItem("mintza_token");
-          navigate("/login");
+          navigate("/auth");
           return;
         }
         console.error("Failed to load profile:", err);
