@@ -74,22 +74,26 @@ const formatDuration = (seconds) => {
 };
 
 // Backend row → shape this page uses
-const normalizeProfile = (d, videoCount = 0) => ({
+const normalizeProfile = (d) => ({
   id: d.id,
   username: d.username,
   displayName: d.display_name || d.displayName || d.username,
-  email: d.email,
+  email: d.email || "",
   bio: d.bio || "",
   location: d.location || "",
   website: d.website || "",
-  is_verified: !!d.is_verified,
+  is_verified: Boolean(d.is_verified),
+
   profilePicture: d.profile_url || null,
   coverPhoto: d.cover_url || null,
+
   stats: {
     subscribers: Number(d.subscribers_count) || 0,
     totalViews: Number(d.total_views) || 0,
-    videoCount,
+    videoCount: Number(d.video_count) || 0,
+    shortCount: Number(d.short_count) || 0,
   },
+
   role: d.role || "user",
 });
 
@@ -458,7 +462,7 @@ export default function MyProfilePage() {
         ]);
         if (cancelled) return;
         const vidList = Array.isArray(videosData) ? videosData : [];
-        setProfile(normalizeProfile(profileData, vidList.length));
+        setProfile(normalizeProfile(profileData));
         setVideos(vidList);
         setShorts(Array.isArray(shortsData) ? shortsData : []);
       } catch (err) {
@@ -524,7 +528,7 @@ export default function MyProfilePage() {
     if (loggingOut) return;
     setLoggingOut(true);
     await logoutUser();
-    navigate("/login");
+    navigate("/auth");
   };
 
   const handlePlayMusic = (track) => playTrack(track);
