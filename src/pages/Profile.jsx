@@ -24,26 +24,16 @@ async function api(path, { method = "GET", body, isForm = false } = {}) {
     body: isForm ? body : body ? JSON.stringify(body) : undefined,
   });
 
-  // 401 (Unauthorized) or 404 on profile (User not found)
-  // Both mean the session is dead/invalid. Force re-auth.
-  if (res.status === 401 || (res.status === 404 && path.includes("/profile"))) {
-    let message = "Session expired — please log in again.";
-    if (res.status === 404) {
-      message = "Your account could not be found. Please log in again.";
-    }
-    
-    localStorage.removeItem("mintza_token");
-    const err = new Error(message);
-    err.status = res.status;
-    err.fatal = true; // tells caller to redirect to /auth
-    throw err;
-  }
-
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
     try { const d = await res.json(); if (d.error) message = d.error; } catch {}
+    
     const err = new Error(message);
     err.status = res.status;
+    // Mark as fatal ONLY if it's a 401 or a 404 on the main profile endpoint.
+    // We do NOT wipe localStorage here to prevent secondary endpoints (like /my/videos) 
+    // from accidentally logging the user out if they fail.
+    err.fatal = (res.status === 401 || (res.status === 404 && path.includes("/profile")));
     throw err;
   }
   return res.json();
@@ -465,11 +455,19 @@ export default function MyProfilePage() {
       try {
         setIsLoading(true);
         setError(null);
+        
+        // We run them in parallel, but we only suppress errors for secondary endpoints.
+        // fetchProfile will throw if it fails.
+        const profilePromise = fetchProfile();
+        const videosPromise = fetchMyVideos().catch(() => []);
+        const shortsPromise = fetchMyShorts().catch(() => []);
+
         const [profileData, videosData, shortsData] = await Promise.all([
-          fetchProfile(),
-          fetchMyVideos().catch(() => []),
-          fetchMyShorts().catch(() => []),
+          profilePromise,
+          videosPromise,
+          shortsPromise,
         ]);
+
         if (cancelled) return;
         const vidList = Array.isArray(videosData) ? videosData : [];
         setProfile(normalizeProfile(profileData));
@@ -477,7 +475,7 @@ export default function MyProfilePage() {
         setShorts(Array.isArray(shortsData) ? shortsData : []);
       } catch (err) {
         if (cancelled) return;
-        // If token is bad (401) or user doesn't exist anymore (404)
+        // If token is bad (401) or user doesn't exist anymore (404 on profile)
         if (err.fatal || err.status === 401) {
           localStorage.removeItem("mintza_token");
           navigate("/auth");
