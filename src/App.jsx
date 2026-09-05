@@ -8,31 +8,29 @@ import LoadingSpinner from "./components/LoadingSpinner";
 import BackgroundGlow from "./components/BackgroundGlow";
 import { MusicPlayerProvider } from "./context/MusicPlayerContext";
 import { GameProvider } from "./context/GameContext";
-
-// IMPORT FROM THE CONTEXT FILE, NOT Watch.jsx
 import { UnifiedVideoProvider } from "./context/UnifiedVideoContext";
 
 const AppRoutes = React.lazy(() => import("./routes/AppRoutes"));
 
 function App() {
   return (
-   <InternetStatusProvider>
-    <MusicPlayerProvider>
-      <UnifiedVideoProvider>
-        <GameProvider>
-          <ErrorBoundary>
-            <BrowserRouter>
-              <BackgroundGlow />
+    <InternetStatusProvider>
+      <MusicPlayerProvider>
+        <UnifiedVideoProvider>
+          <GameProvider>
+            <ErrorBoundary>
+              <BrowserRouter>
+                <BackgroundGlow />
 
-              <Suspense fallback={<LoadingSpinner />}>
-                <AppRoutes />
-              </Suspense>
-            </BrowserRouter>
-          </ErrorBoundary>
-        </GameProvider>
-      </UnifiedVideoProvider>
-    </MusicPlayerProvider>
-   </InternetStatusProvider>
+                <Suspense fallback={<LoadingSpinner />}>
+                  <AppRoutes />
+                </Suspense>
+              </BrowserRouter>
+            </ErrorBoundary>
+          </GameProvider>
+        </UnifiedVideoProvider>
+      </MusicPlayerProvider>
+    </InternetStatusProvider>
   );
 }
 
