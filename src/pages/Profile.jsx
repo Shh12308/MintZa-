@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import axios from "axios";
 import {
   Play, Grid, Music, LogOut, Verified, Search, MapPin,
   Users, Eye, ExternalLink, Mail, Camera, Pencil, Heart, Clock,
@@ -10,45 +11,47 @@ import { useMusicPlayer } from "../context/MusicPlayerContext";
 import { BACKEND } from "../utils/api";
 
 // ==========================================
-// API LAYER — single source of truth
+// API LAYER (Using your Axios pattern)
 // ==========================================
 const getToken = () => localStorage.getItem("mintza_token");
 
-async function api(path, { method = "GET", body, isForm = false } = {}) {
-  const headers = { Authorization: `Bearer ${getToken()}` };
-  if (!isForm) headers["Content-Type"] = "application/json";
+const getAuthHeaders = () => {
+  const token = getToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
 
-  const res = await fetch(`${BACKEND}${path}`, {
-    method,
-    headers,
-    body: isForm ? body : body ? JSON.stringify(body) : undefined,
-  });
+const api = (config) => {
+  return axios({
+    baseURL: BACKEND,
+    ...config,
+    headers: {
+      ...(config.headers || {}),
+      ...getAuthHeaders(),
+    },
+  }).then((res) => res.data); // Extract data directly
+};
 
-  if (!res.ok) {
-    let message = `Request failed (${res.status})`;
-    try { const d = await res.json(); if (d.error) message = d.error; } catch {}
-    
-    const err = new Error(message);
-    err.status = res.status;
-    throw err;
-  }
-  return res.json();
-}
+const fetchProfile = () => api({ url: "/api/users/profile", method: "GET" });
+const updateProfile = (data) => api({ url: "/api/users/profile", method: "PUT", data });
+const fetchMyVideos = () => api({ url: "/api/users/my/videos", method: "GET" });
+const fetchMyShorts = () => api({ url: "/api/users/my/shorts", method: "GET" });
 
-const fetchProfile       = () => api("/api/users/profile");
-const updateProfile      = (data) => api("/api/users/profile", { method: "PUT", body: data });
-const fetchMyVideos      = () => api("/api/users/my/videos");
-const fetchMyShorts      = () => api("/api/users/my/shorts");
 const uploadProfilePicture = (file) => {
-  const fd = new FormData(); fd.append("profile_pic", file);
-  return api("/api/users/profile/pic", { method: "POST", body: fd, isForm: true });
+  const fd = new FormData();
+  fd.append("profile_pic", file);
+  return api({ url: "/api/users/profile/pic", method: "POST", data: fd });
 };
+
 const uploadCoverPicture = (file) => {
-  const fd = new FormData(); fd.append("cover_photo", file);
-  return api("/api/users/cover", { method: "POST", body: fd, isForm: true });
+  const fd = new FormData();
+  fd.append("cover_photo", file);
+  return api({ url: "/api/users/cover", method: "POST", data: fd });
 };
+
 const logoutUser = async () => {
-  try { await api("/api/auth/logout", { method: "POST" }); } catch {}
+  try {
+    await api({ url: "/api/auth/logout", method: "POST" });
+  } catch {}
   localStorage.removeItem("mintza_token");
 };
 
@@ -197,7 +200,7 @@ function NowPlaying() {
 }
 
 // ==========================================
-// 2. EDIT PROFILE MODAL (now with error handling)
+// 2. EDIT PROFILE MODAL
 // ==========================================
 function EditProfileModal({ isOpen, onClose, profile, onSave, onUploadProfilePic, onUploadCoverPhoto, uploadingProfilePic, uploadingCoverPhoto }) {
   const [formData, setFormData] = useState({ displayName: "", bio: "", location: "", website: "" });
@@ -472,15 +475,18 @@ export default function MyProfilePage() {
         if (cancelled) return;
         console.error("Failed to load profile:", err);
         
+        // Extract status and message from AxiosError
+        const status = err.response?.status;
+        const errorMsg = err.response?.data?.error || "Failed to load profile. Please try again.";
+        
         // ONLY force logout if the token is explicitly invalid (401 Unauthorized)
-        // A 404 or 500 should show an error screen, not trigger a login loop.
-        if (err.status === 401) {
+        if (status === 401) {
           localStorage.removeItem("mintza_token");
           navigate("/auth");
           return;
         }
 
-        setError(err.message || "Failed to load profile. Please try again.");
+        setError(errorMsg);
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -498,7 +504,8 @@ export default function MyProfilePage() {
       });
       setProfile((prev) => (prev ? { ...prev, ...data } : prev));
     } catch (err) {
-      if (err.status === 401) { 
+      const status = err.response?.status;
+      if (status === 401) { 
         localStorage.removeItem("mintza_token"); 
         navigate("/auth"); 
         return; 
@@ -514,7 +521,8 @@ export default function MyProfilePage() {
       const url = res.profile_url || res.url;
       if (url) setProfile((prev) => (prev ? { ...prev, profilePicture: url } : prev));
     } catch (err) {
-      if (err.status === 401) { localStorage.removeItem("mintza_token"); navigate("/auth"); return; }
+      const status = err.response?.status;
+      if (status === 401) { localStorage.removeItem("mintza_token"); navigate("/auth"); return; }
       throw err;
     } finally {
       setUploadingProfilePic(false);
@@ -528,7 +536,8 @@ export default function MyProfilePage() {
       const url = res.cover_url || res.url;
       if (url) setProfile((prev) => (prev ? { ...prev, coverPhoto: url } : prev));
     } catch (err) {
-      if (err.status === 401) { localStorage.removeItem("mintza_token"); navigate("/auth"); return; }
+      const status = err.response?.status;
+      if (status === 401) { localStorage.removeItem("mintza_token"); navigate("/auth"); return; }
       throw err;
     } finally {
       setUploadingCoverPhoto(false);
