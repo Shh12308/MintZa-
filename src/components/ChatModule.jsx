@@ -2818,7 +2818,14 @@ const ChatModule = ({
           }
         />
       )}
-      {activeCall && <CallModal call={activeCall} onClose={() => setActiveCall(null)} />}
+            {activeCall && (
+        <CallModal 
+          type={activeCall.type} 
+          channelName={activeCall.chatId} 
+          callingUser={activeCall.chatName} 
+          onClose={() => setActiveCall(null)} 
+        />
+      )}
 
       {/* Context menu */}
       {ctxMenu.v && (
