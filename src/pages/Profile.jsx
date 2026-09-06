@@ -30,10 +30,6 @@ async function api(path, { method = "GET", body, isForm = false } = {}) {
     
     const err = new Error(message);
     err.status = res.status;
-    // Mark as fatal ONLY if it's a 401 or a 404 on the main profile endpoint.
-    // We do NOT wipe localStorage here to prevent secondary endpoints (like /my/videos) 
-    // from accidentally logging the user out if they fail.
-    err.fatal = (res.status === 401 || (res.status === 404 && path.includes("/profile")));
     throw err;
   }
   return res.json();
@@ -456,8 +452,7 @@ export default function MyProfilePage() {
         setIsLoading(true);
         setError(null);
         
-        // We run them in parallel, but we only suppress errors for secondary endpoints.
-        // fetchProfile will throw if it fails.
+        // Run them in parallel. Secondary endpoints are suppressed so they don't break the page if they 404.
         const profilePromise = fetchProfile();
         const videosPromise = fetchMyVideos().catch(() => []);
         const shortsPromise = fetchMyShorts().catch(() => []);
@@ -475,14 +470,17 @@ export default function MyProfilePage() {
         setShorts(Array.isArray(shortsData) ? shortsData : []);
       } catch (err) {
         if (cancelled) return;
-        // If token is bad (401) or user doesn't exist anymore (404 on profile)
-        if (err.fatal || err.status === 401) {
+        console.error("Failed to load profile:", err);
+        
+        // ONLY force logout if the token is explicitly invalid (401 Unauthorized)
+        // A 404 or 500 should show an error screen, not trigger a login loop.
+        if (err.status === 401) {
           localStorage.removeItem("mintza_token");
           navigate("/auth");
           return;
         }
-        console.error("Failed to load profile:", err);
-        setError("Failed to load profile. Please try again.");
+
+        setError(err.message || "Failed to load profile. Please try again.");
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -500,7 +498,7 @@ export default function MyProfilePage() {
       });
       setProfile((prev) => (prev ? { ...prev, ...data } : prev));
     } catch (err) {
-      if (err.fatal || err.status === 401) { 
+      if (err.status === 401) { 
         localStorage.removeItem("mintza_token"); 
         navigate("/auth"); 
         return; 
@@ -516,7 +514,7 @@ export default function MyProfilePage() {
       const url = res.profile_url || res.url;
       if (url) setProfile((prev) => (prev ? { ...prev, profilePicture: url } : prev));
     } catch (err) {
-      if (err.fatal || err.status === 401) { localStorage.removeItem("mintza_token"); navigate("/auth"); return; }
+      if (err.status === 401) { localStorage.removeItem("mintza_token"); navigate("/auth"); return; }
       throw err;
     } finally {
       setUploadingProfilePic(false);
@@ -530,7 +528,7 @@ export default function MyProfilePage() {
       const url = res.cover_url || res.url;
       if (url) setProfile((prev) => (prev ? { ...prev, coverPhoto: url } : prev));
     } catch (err) {
-      if (err.fatal || err.status === 401) { localStorage.removeItem("mintza_token"); navigate("/auth"); return; }
+      if (err.status === 401) { localStorage.removeItem("mintza_token"); navigate("/auth"); return; }
       throw err;
     } finally {
       setUploadingCoverPhoto(false);
@@ -558,7 +556,7 @@ export default function MyProfilePage() {
   if (error && !profile) {
     return (
       <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center p-4">
-        <p className="text-red-400 mb-4">{error}</p>
+        <p className="text-red-400 mb-4 text-center">{error}</p>
         <button onClick={() => window.location.reload()} className="px-6 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg transition">Retry</button>
       </div>
     );
