@@ -1,5 +1,5 @@
 import React from "react";
-import { Check, CheckCheck, CheckCircle2, Reply, Pin } from "lucide-react";
+import { Check, CheckCheck, Reply, Pin } from "lucide-react";
 import PollView from "./PollView";
 
 const MessageBubble = React.memo(({ 
