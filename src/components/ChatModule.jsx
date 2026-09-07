@@ -861,7 +861,11 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
   const handleInputChange = (e) => { setNewMsg(e.target.value); emitTyping(); if (typeTimeoutRef.current) clearTimeout(typeTimeoutRef.current); typeTimeoutRef.current = setTimeout(() => {}, 3000); };
 
   const setRowH = useCallback((i, h) => {
-    if (rowH.current[i] !== h) { rowH.current = { ...rowH.current, [i]: h }; listRef.current?.resetAfterIndex(i); }
+    // Fix: Only update if the height changed by more than 1px to prevent ResizeObserver loops
+    if (!rowH.current[i] || Math.abs(rowH.current[i] - h) > 1) {
+      rowH.current = { ...rowH.current, [i]: h };
+      listRef.current?.resetAfterIndex(i);
+    }
   }, []);
 
   const getRowSize = useCallback((i) => {
@@ -1301,8 +1305,24 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
             {chatKey && (<p className="text-[11px] flex items-center gap-1" style={{ color: T.green }}>🔒 End-to-end encrypted</p>)}
           </div>
         ) : (
-          <List ref={listRef} height={listHeight} width="100%" itemCount={processedMessages.length} itemSize={getRowSize} onScroll={handleScroll} overscanCount={10} itemData={itemData} outerElementType={ListOuter} innerElementType={ListInner}>{ChatRow}</List>
+                  ) : (
+          <List
+            ref={listRef}
+            height={listHeight}
+            width="100%"
+            itemCount={processedMessages.length}
+            itemSize={getRowSize}
+            onScroll={handleScroll}
+            overscanCount={10}
+            itemData={itemData}
+            itemKey={(index, data) => data.messages[index]?.id || index} // <--- ADD THIS LINE
+            outerElementType={ListOuter}
+            innerElementType={ListInner}
+          >
+            {ChatRow}
+          </List>
         )}
+        
 
         {showJump && (
           <button onClick={jumpToUnread} className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-4 py-2 rounded-full text-[12px] font-bold text-white animate-fade-in active:scale-95 transition-transform" style={{ background: `linear-gradient(135deg, ${T.accentFrom}, ${T.accentTo})`, boxShadow: `0 4px 20px ${T.accentGlow}` }}>
