@@ -5,8 +5,6 @@ import { Gift, Coins, X, Send } from "lucide-react";
 import { BACKEND } from "../utils/api";
 import { useSocketEvent } from "../hooks/useSocket";
 
-const APP_ID = process.env.REACT_APP_AGORA_APP_ID;
-
 const GIFTS_DATA = [
   { id: 1, name: "Rose", price: 10, icon: "🌹", sound: "/sounds/rose.mp3" },
   { id: 2, name: "Heart", price: 25, icon: "❤️", sound: "/sounds/heart.mp3" },
@@ -19,10 +17,17 @@ const getAgoraToken = async (channelName, role) => {
   try {
     const token = localStorage.getItem("mintza_token");
     if (!token) return null;
-    const res = await fetch(
-      `${BACKEND}/api/agora/token?channel=${channelName}&role=${role}`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
+    
+    // Fixed: Changed to POST to match backend route
+    const res = await fetch(`${BACKEND}/api/agora/token`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ channelName }),
+    });
+    
     if (!res.ok) return null;
     return await res.json();
   } catch {
@@ -55,14 +60,12 @@ const WatchStream = ({ role = "audience" }) => {
   useEffect(() => {
     const fetchStream = async () => {
       try {
-    const res = await fetch(`${BACKEND}/api/livestreams/${id}`);
-
-if (res.ok) {
-  const data = await res.json();
-
-  setStreamData(data.stream);
-  setIsLive(data.stream?.is_live);
-}
+        const res = await fetch(`${BACKEND}/api/livestreams/${id}`);
+        if (res.ok) {
+          const data = await res.json();
+          setStreamData(data.stream);
+          setIsLive(data.stream?.is_live);
+        }
       } catch (err) {
         console.error("Stream load error:", err);
       }
@@ -70,7 +73,7 @@ if (res.ok) {
     fetchStream();
   }, [id]);
 
-  // 2. Fetch balance  — FIXED: was missing /api prefix
+  // 2. Fetch balance
   useEffect(() => {
     const fetchBalance = async () => {
       try {
@@ -116,14 +119,13 @@ if (res.ok) {
     audio.play().catch(() => {});
   };
 
-  // 4. Agora lifecycle — single effect, cancellation-guarded
+  // 4. Agora lifecycle
   useEffect(() => {
     if (!isLive || !id) return;
 
     let disposed = false;
     const client = AgoraRTC.createClient({ mode: "live", codec: "vp8" });
 
-    // Register events BEFORE joining so nothing is missed
     client.on("user-published", async (user, mediaType) => {
       try {
         await client.subscribe(user, mediaType);
@@ -138,7 +140,6 @@ if (res.ok) {
       }
     });
 
-    // Broadcaster left → show "stream ended" (viewers only)
     client.on("user-left", () => {
       if (!isHost) setStreamEnded(true);
     });
@@ -147,12 +148,16 @@ if (res.ok) {
       try {
         await client.setClientRole(isHost ? "host" : "audience");
 
+        // Fixed: Using the updated POST fetch and extracting appId
         const tokenData = await getAgoraToken(id, isHost ? "host" : "audience");
-        if (!tokenData?.token) throw new Error("Failed to get Agora token");
+        if (!tokenData?.token || !tokenData?.appId) {
+          throw new Error("Failed to get valid Agora credentials");
+        }
 
         if (disposed) return;
 
-        await client.join(APP_ID, id, tokenData.token, tokenData.uid ?? null);
+        await client.join(tokenData.appId, id, tokenData.token, tokenData.uid ?? null);
+        
         if (disposed) {
           try { await client.leave(); } catch {}
           return;
@@ -162,11 +167,9 @@ if (res.ok) {
           const [mic, cam] = await AgoraRTC.createMicrophoneAndCameraTracks();
           tracksRef.current = [mic, cam];
           await client.publish([mic, cam]);
-          // play own camera into the same video box
           cam.play(videoRef.current);
         }
       } catch (err) {
-        // StrictMode double-mount / unmount race — expected, ignore
         if (disposed || err?.code === "OPERATION_ABORTED") return;
         console.error("Agora error:", err);
         setAgoraError("Could not connect to the stream. Please try again.");
@@ -196,41 +199,43 @@ if (res.ok) {
     setInput("");
   };
 
-  const handleSendGift = async (gift) => {
-    try {
-      // ⚠️ Verify this path matches your backend route
-      const res = await fetch(`${BACKEND}/api/send-gift`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ streamId: id, giftId: gift.id, amount: gift.price }),
+  const handleSendGift = (gift) => {
+    if (balance < gift.price) return;
+    
+    const socket = window.socket;
+    if (socket) {
+      // Fixed: Using socket to match StartStream architecture
+      socket.emit("send-gift", {
+        streamId: id,
+        giftId: gift.id,
+        amount: gift.price,
       });
-      const data = await res.json();
-      if (data.success) {
-        setBalance((prev) => prev - gift.price);
-        setMessages((prev) => [
-          ...prev,
-          { id: Date.now(), text: `You sent a ${gift.name}!`, user: "You", isSystem: true },
-        ]);
-        setIsGiftMenuOpen(false);
-      } else {
-        alert(data.message || "Failed to send gift");
-      }
-    } catch {
-      alert("Error sending gift");
+
+      // Optimistic UI update
+      setBalance((prev) => prev - gift.price);
+      setMessages((prev) => [
+        ...prev,
+        { id: Date.now(), text: `You sent a ${gift.name}!`, user: "You", isSystem: true },
+      ]);
+      setIsGiftMenuOpen(false);
+    } else {
+      alert("Connection error. Please refresh the page.");
     }
   };
 
   const handleEndStream = async () => {
-    // Backend should mark the stream ended — match the body shape your endpoint expects
-    fetch(`${BACKEND}/api/livestreams/cleanup`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ streamId: id }),
-    }).catch(() => {});
-    // Effect cleanup handles leave() + closing tracks
+    // Fixed: Using the correct end-stream endpoint
+    try {
+      await fetch(`${BACKEND}/api/livestreams/end/${id}`, {
+        method: "POST",
+        headers: { 
+          "Content-Type": "application/json", 
+          Authorization: `Bearer ${token}` 
+        },
+      });
+    } catch (err) {
+      console.error("Failed to end stream on backend:", err);
+    }
     navigate("/");
   };
 
@@ -287,7 +292,7 @@ if (res.ok) {
         )}
       </div>
 
-      {/* Sidebar — host sees chat + gifts too */}
+      {/* Sidebar */}
       <div className="sidebar w-full lg:w-96 bg-gray-900 border-l border-gray-800 flex flex-col h-[500px] lg:h-screen">
         <div className="p-4 border-b border-gray-800 flex justify-between items-center">
           <div>
@@ -342,7 +347,7 @@ if (res.ok) {
         )}
       </div>
 
-      {/* Gift Modal — unchanged */}
+      {/* Gift Modal */}
       {isGiftMenuOpen && (
         <div className="fixed inset-0 bg-black/80 z-50 flex items-end sm:items-center justify-center">
           <div className="bg-gray-900 w-full sm:w-[500px] rounded-t-2xl sm:rounded-2xl p-6 border border-gray-700">
