@@ -1,5 +1,5 @@
 import React from "react";
-import { Check, CheckCircle2, Reply, Pin } from "lucide-react";
+import { Check, CheckCheck, CheckCircle2, Reply, Pin } from "lucide-react";
 import PollView from "./PollView";
 
 const MessageBubble = React.memo(({ 
@@ -21,7 +21,7 @@ const MessageBubble = React.memo(({
     >
       <div 
         className={`
-          relative max-w-[85%] sm:max-w-[75%] px-4 py-2 shadow-sm group animate-slide-up break-words
+          relative max-w-[85%] sm:max-w-[75%] px-4 py-2 shadow-sm group break-words
           ${isOwn 
             ? "bg-gradient-to-br from-[var(--accent-color)] to-[var(--accent-hover)] text-white rounded-2xl rounded-tr-sm" 
             : "bg-[var(--bg-tertiary)] text-[var(--text-primary)] rounded-2xl rounded-tl-sm border border-[var(--border-color)]"
@@ -43,7 +43,7 @@ const MessageBubble = React.memo(({
         )}
 
         {msg.type === "text" && (
-          <p className={`text-sm leading-relaxed break-words ${isEmpty ? 'italic opacity-70' : ''}`}>
+          <p className={`text-sm leading-relaxed break-words whitespace-pre-wrap ${isEmpty ? 'italic opacity-70' : ''}`}>
             {displayContent}
           </p>
         )}
@@ -81,7 +81,7 @@ const MessageBubble = React.memo(({
         {msg.reactions && Object.keys(msg.reactions).length > 0 && (
           <div className="absolute -bottom-2 flex gap-1 right-2">
             {Object.entries(msg.reactions).map(([emoji, count]) => (
-              <span key={emoji} className="bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-full text-[10px] px-1.5 py-0.5 shadow-sm animate-scale-in">
+              <span key={emoji} className="bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-full text-[10px] px-1.5 py-0.5 shadow-sm">
                 {emoji} {count}
               </span>
             ))}
