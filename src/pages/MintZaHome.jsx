@@ -109,7 +109,7 @@ const apiService = {
     try {
       const token = getToken(); 
       if (!token) return;
-      await fetch(`${BACKEND}/users/${userId}/block`, { // Backend route has no /api prefix
+      await fetch(`${BACKEND}/users/${userId}/block`, { 
         method: 'POST', 
         headers: { 'Authorization': `Bearer ${token}` } 
       });
@@ -130,9 +130,28 @@ const apiService = {
       return { notifications: [], unreadCount: 0 }; 
     }
   },
+
+  // NEW: Fetch unread messages count for bottom nav badge
+  getUnreadMessagesCount: async () => {
+    try {
+      const token = getToken();
+      if (!token) return 0;
+      // Assuming your backend returns an array of chats with an unread_count property
+      const res = await fetch(`${BACKEND}/api/chats`, { 
+        headers: { 'Authorization': `Bearer ${token}` } 
+      });
+      if (!res.ok) return 0;
+      const data = await res.json();
+      const chats = data.chats || data || [];
+      // Sum up the unread counts. Fallback to 0 if unread_count is missing
+      return chats.reduce((sum, chat) => sum + (chat.unread_count || chat.unreadCount || 0), 0);
+    } catch (e) {
+      console.error("Get unread messages error:", e);
+      return 0;
+    }
+  },
   
   markNotificationRead: async (id) => {
-    // Backend doesn't have a single-mark route, using read-all for simplicity
     try {
       const token = getToken(); 
       if (!token) return;
@@ -144,7 +163,6 @@ const apiService = {
   },
   
   deleteNotification: async (id) => {
-    // Backend does not have this route, handled locally on frontend
     return Promise.resolve();
   },
   
@@ -528,6 +546,9 @@ const MintZaHome = () => {
   const [showNotifPanel, setShowNotifPanel] = useState(false);
   const notifRef = useRef(null);
 
+  // NEW: State for unread messages badge
+  const [unreadMessages, setUnreadMessages] = useState(0);
+
   const [activeFilter, setActiveFilter] = useState("Recommended");
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
@@ -567,6 +588,17 @@ const MintZaHome = () => {
     };
     fetchNotifs();
     const interval = setInterval(fetchNotifs, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // NEW: Fetch unread messages count on mount and poll every 30 seconds
+  useEffect(() => {
+    const fetchUnreadMsgs = async () => {
+      const count = await apiService.getUnreadMessagesCount();
+      if (isMounted.current) setUnreadMessages(count);
+    };
+    fetchUnreadMsgs();
+    const interval = setInterval(fetchUnreadMsgs, 30000); // Poll every 30s
     return () => clearInterval(interval);
   }, []);
 
@@ -890,8 +922,24 @@ const MintZaHome = () => {
               <div className="upload-btn-floater"><Upload size={24} /></div>
               <span className="upload-label">Upload</span>
             </button>
-            <button type="button" className={`mobile-nav-item ${location.pathname === '/profile' ? 'active' : ''}`} onClick={() => navigate('/profile')}>
-              <User size={24} /><span>Profile</span>
+            {/* FIX: Added Unread Messages Badge & Fixed Route */}
+            <button 
+              type="button" 
+              className={`mobile-nav-item ${location.pathname === '/messages' ? 'active' : ''}`} 
+              onClick={() => navigate('/messages')}
+            >
+              <div className="relative">
+                <MessageSquare size={24} />
+                {unreadMessages > 0 && (
+                  <span 
+                    className="notification-dot" 
+                    style={{ position: 'absolute', top: -6, right: -10 }}
+                  >
+                    {unreadMessages > 9 ? '9+' : unreadMessages}
+                  </span>
+                )}
+              </div>
+              <span>Messages</span>
             </button>
           </div>
         </nav>
