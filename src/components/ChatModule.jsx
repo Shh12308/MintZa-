@@ -1305,7 +1305,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
             {chatKey && (<p className="text-[11px] flex items-center gap-1" style={{ color: T.green }}>🔒 End-to-end encrypted</p>)}
           </div>
         ) : (
-                  ) : (
+           
           <List
             ref={listRef}
             height={listHeight}
