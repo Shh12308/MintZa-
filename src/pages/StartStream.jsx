@@ -772,12 +772,13 @@ export default function StartStream() {
     }
   }, [streamData.messages]);
 
-  // Cleanup on unmount
+  // Cleanup on unmount (FIXED: Removed [studio] dependency to prevent aborting Agora join)
   useEffect(() => {
     return () => {
       studio.leaveChannel().catch(() => {});
     };
-  }, [studio]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Fullscreen listener
   useEffect(() => {
@@ -890,6 +891,7 @@ export default function StartStream() {
 
     setIsSubmitting(true);
     setStreamError(null);
+    let newStreamData = null;
 
     try {
       // ✅ STEP 1: Cleanup any stale streams first
@@ -964,7 +966,7 @@ export default function StartStream() {
         throw new Error(message);
       }
 
-      const newStreamData = await streamRes.json();
+      newStreamData = await streamRes.json();
 
       if (!newStreamData?.stream_id) {
         throw new Error("The server did not return a stream ID.");
@@ -1034,10 +1036,13 @@ export default function StartStream() {
     } catch (error) {
       console.error("Failed to start stream:", error);
 
+      // FIX: If we failed after joining Agora, make sure we leave the channel!
+      await studio.leaveChannel().catch(() => {});
+
       // Clean up if we got a stream but failed afterward
-      if (stream?.stream_id) {
+      if (newStreamData?.stream_id) {
         try {
-          await fetch(`${BACKEND}/api/livestreams/end/${stream.stream_id}`, {
+          await fetch(`${BACKEND}/api/livestreams/end/${newStreamData.stream_id}`, {
             method: "POST",
             headers: { Authorization: `Bearer ${token}` },
           });
