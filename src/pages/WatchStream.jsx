@@ -13,12 +13,11 @@ const GIFTS_DATA = [
   { id: 5, name: "Universe", price: 500, icon: "🪐", sound: "/sounds/universe.mp3" },
 ];
 
-const getAgoraToken = async (channelName, role) => {
+const getAgoraToken = async (channelName) => {
   try {
     const token = localStorage.getItem("mintza_token");
     if (!token) return null;
     
-    // Fixed: Changed to POST to match backend route
     const res = await fetch(`${BACKEND}/api/agora/token`, {
       method: "POST",
       headers: {
@@ -124,7 +123,8 @@ const WatchStream = ({ role = "audience" }) => {
     if (!isLive || !id) return;
 
     let disposed = false;
-    const client = AgoraRTC.createClient({ mode: "live", codec: "vp8" });
+    // FIX: Changed mode to "rtc" to match StartStream.jsx
+    const client = AgoraRTC.createClient({ mode: "rtc", codec: "vp8" });
 
     client.on("user-published", async (user, mediaType) => {
       try {
@@ -146,10 +146,8 @@ const WatchStream = ({ role = "audience" }) => {
 
     const initAgora = async () => {
       try {
-        await client.setClientRole(isHost ? "host" : "audience");
-
-        // Fixed: Using the updated POST fetch and extracting appId
-        const tokenData = await getAgoraToken(id, isHost ? "host" : "audience");
+        // Removed setClientRole as it's not needed for "rtc" mode
+        const tokenData = await getAgoraToken(id);
         if (!tokenData?.token || !tokenData?.appId) {
           throw new Error("Failed to get valid Agora credentials");
         }
@@ -204,14 +202,12 @@ const WatchStream = ({ role = "audience" }) => {
     
     const socket = window.socket;
     if (socket) {
-      // Fixed: Using socket to match StartStream architecture
       socket.emit("send-gift", {
         streamId: id,
         giftId: gift.id,
         amount: gift.price,
       });
 
-      // Optimistic UI update
       setBalance((prev) => prev - gift.price);
       setMessages((prev) => [
         ...prev,
@@ -224,7 +220,6 @@ const WatchStream = ({ role = "audience" }) => {
   };
 
   const handleEndStream = async () => {
-    // Fixed: Using the correct end-stream endpoint
     try {
       await fetch(`${BACKEND}/api/livestreams/end/${id}`, {
         method: "POST",
@@ -243,16 +238,23 @@ const WatchStream = ({ role = "audience" }) => {
 
   return (
     <div className="watch-container bg-black min-h-screen text-white flex flex-col lg:flex-row">
-      {/* Video Section */}
-      <div className="video-section flex-1 relative">
+      {/* Video Section - FIX: Added min-h-[70vh] to prevent collapse */}
+      <div className="video-section flex-1 relative min-h-[70vh] lg:min-h-screen bg-gray-900">
         {isLive ? (
-          <div ref={videoRef} className="video-player live-player w-full h-full bg-gray-900" />
+          <div 
+            ref={videoRef} 
+            className="video-player live-player absolute inset-0 w-full h-full" 
+          />
         ) : (
-          <video src={streamData.video_url} controls className="video-player w-full" />
+          <video 
+            src={streamData.video_url} 
+            controls 
+            className="video-player absolute inset-0 w-full h-full object-contain" 
+          />
         )}
 
         {isLive && !streamEnded && (
-          <div className="absolute top-4 left-4 bg-red-600 px-3 py-1 rounded-full text-xs font-bold animate-pulse flex items-center gap-2">
+          <div className="absolute top-4 left-4 bg-red-600 px-3 py-1 rounded-full text-xs font-bold animate-pulse flex items-center gap-2 z-10">
             <span className="w-1.5 h-1.5 bg-white rounded-full animate-pulse"></span>
             {isHost ? "YOU ARE LIVE" : "LIVE"} • {viewers} Viewers
           </div>
@@ -261,14 +263,14 @@ const WatchStream = ({ role = "audience" }) => {
         {isHost && isLive && (
           <button
             onClick={handleEndStream}
-            className="absolute bottom-4 right-4 bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg font-bold"
+            className="absolute bottom-4 right-4 bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg font-bold z-10"
           >
             End Stream
           </button>
         )}
 
         {streamEnded && (
-          <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center gap-4">
+          <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center gap-4 z-20">
             <p className="text-lg font-bold">This stream has ended.</p>
             <button
               onClick={() => navigate("/")}
@@ -280,7 +282,7 @@ const WatchStream = ({ role = "audience" }) => {
         )}
 
         {agoraError && (
-          <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center gap-4">
+          <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center gap-4 z-20">
             <p className="text-lg">{agoraError}</p>
             <button
               onClick={() => window.location.reload()}
