@@ -777,7 +777,7 @@ export default function StartStream() {
     return () => {
       studio.leaveChannel().catch(() => {});
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line
   }, []);
 
   // Fullscreen listener
