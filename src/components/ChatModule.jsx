@@ -481,7 +481,6 @@ const InChatSearch = ({ query, onChange, resultCount, resultIndex, onPrev, onNex
   </div>
 );
 
-// Removed onScreenshot from popup
 const MessageActionPopup = ({ message, isGroup, position, onClose, onReact, onDelete, onEdit, onForward, onPin, onReply }) => {
   if (!message) return null;
   const own = message.fromSelf;
@@ -601,7 +600,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
   const chatKeyRef = useRef(null);
   const blockedRef = useRef(false);
 
-  // FIX: Elite ref for socket listener to read without re-connecting socket
   const isEliteRef = useRef(false);
 
   const sentMsgIdsRef = useRef(new Set());
@@ -635,7 +633,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
   const [audDur, setAudDur] = useState(0);
   const [restrictions, setRestrictions] = useState({ canSendMedia: true, suspendedUntil: null, warningCount: 0, isBanned: false });
   const [isMinor, setIsMinor] = useState(false);
-  const [isElite, setIsElite] = useState(false); // FIX: Added Elite State
+  const [isElite, setIsElite] = useState(false);
   const [realChatId, setRealChatId] = useState(propChatId);
   const [meId, setMeId] = useState(null);
   const [otherUser, setOtherUser] = useState(null);
@@ -658,7 +656,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
   const flashError = useCallback((msg) => { setFlash(msg); setTimeout(() => setFlash(""), 3000); }, []);
 
   useEffect(() => { blockedRef.current = blocked; }, [blocked]);
-  useEffect(() => { isEliteRef.current = isElite; }, [isElite]); // Update ref
+  useEffect(() => { isEliteRef.current = isElite; }, [isElite]);
   useEffect(() => { if (meId != null) setCurrentUser({ id: meId }); }, [meId]);
 
   const chat = useMemo(() => ({
@@ -747,7 +745,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     const key = chatKeyRef.current ?? (await resolveChatKey(String(cid)));
     const list = await Promise.all((d.messages || []).map((m) => normalizeServerMsg(m, key)));
     
-    // FIX: Only sort the initial list from the server. Do not sort if it's already sorted.
     list.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
     
     setMessages((prev) => {
@@ -789,7 +786,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     return () => { cancelled = true; };
   }, [identifier, reloadKey, fetchMessages, navigate]);
 
-  // FIX: Best-effort restrictions AND Elite plan check
   useEffect(() => {
     (async () => {
       try {
@@ -797,8 +793,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
         const u = d.user || d;
         if (u?.status === "banned") setRestrictions((p) => ({ ...p, isBanned: true, suspendedUntil: "Permanent" }));
         if (u?.dob && new Date().getFullYear() - new Date(u.dob).getFullYear() < 18) setIsMinor(true);
-        
-        // FIX: Check if user is Elite
         if (u?.is_elite) setIsElite(true);
       } catch {}
     })();
@@ -861,7 +855,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
   const handleInputChange = (e) => { setNewMsg(e.target.value); emitTyping(); if (typeTimeoutRef.current) clearTimeout(typeTimeoutRef.current); typeTimeoutRef.current = setTimeout(() => {}, 3000); };
 
   const setRowH = useCallback((i, h) => {
-    // Fix: Only update if the height changed by more than 1px to prevent ResizeObserver loops
     if (!rowH.current[i] || Math.abs(rowH.current[i] - h) > 1) {
       rowH.current = { ...rowH.current, [i]: h };
       listRef.current?.resetAfterIndex(i);
@@ -880,7 +873,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     if (m.type === "voice" || m.type === "audio") return 72;
     if (m.type === "poll") return 180;
     if (m.type === "text" && typeof m.content === "string") {
-      // FIX: Slightly more generous estimate to prevent ResizeObserver reflows
       const softLines = Math.ceil(m.content.length / 30); 
       const hardLines = m.content.split("\n").length;
       const lines = Math.max(1, softLines, hardLines);
@@ -897,11 +889,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     return () => { ro.disconnect(); cancelAnimationFrame(r); };
   }, []);
   
-  useEffect(() => {
-    const r = requestAnimationFrame(() => { if (containerRef.current) setListHeight(Math.floor(containerRef.current.getBoundingClientRect().height)); });
-    return () => cancelAnimationFrame(r);
-  }, [searchMode, isTyping]);
-
   const jumpToUnread = useCallback(() => {
     const di = unreadRef.current;
     if (di === -1 || !listRef.current) return;
@@ -974,7 +961,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
 
         const knownStatus = statusRef.current.get(tempIdStr) || (real.is_read ? "seen" : "delivered");
 
-        // FIX: Append instead of sort to prevent glitching
         setMessages((p) => {
           const filtered = p.filter((m) => String(m.id) !== tempIdStr && String(m.id) !== realIdStr);
           return [
@@ -1013,7 +999,7 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
       const d = await api.get(`/api/chats/${realChatIdRef.current}/messages?before=${encodeURIComponent(oldest.timestamp)}`);
       const older = await Promise.all((d.messages || []).map((m) => normalizeServerMsg(m, chatKeyRef.current)));
       if (!older.length) setHasMore(false);
-      else setMessages((p) => [...older, ...p]); // FIX: Just prepend, don't sort
+      else setMessages((p) => [...older, ...p]); 
     } catch { setHasMore(false); } finally {
       loadingMoreRef.current = false;
       requestAnimationFrame(() => { if (l?._outerRef) l.scrollTo(po + (l._outerRef.scrollHeight - ph)); });
@@ -1034,7 +1020,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     s.io.on("reconnect_attempt", () => setIsConnected(false));
     s.io.on("reconnect", () => { setIsConnected(true); s.emit("join-chat", realChatId); });
     
-    // FIX: Only show privacy alert if user is Elite
     s.on("privacy_alert", (a) => {
       if (isEliteRef.current) {
         setEliteAlert(a);
@@ -1056,7 +1041,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
       const isOwn = Number(raw.sender_id) === Number(meIdRef.current);
       const c = raw.type === "text" ? await encryptionService.decrypt(raw.content, chatKeyRef.current) : raw.content;
 
-      // FIX: Append instead of sort
       setMessages((p) => {
         if (p.some((m) => String(m.id) === rawIdStr)) return p;
         const next = { ...raw, content: c, fromSelf: isOwn, is_read: !!raw.is_read, status: isOwn ? (raw.is_read ? "seen" : "delivered") : "seen", reactions: raw.reactions || {} };
@@ -1164,7 +1148,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
     statusRef.current.set(String(t.id), "sending");
     if (replyingTo) { t.replyTo = replyingTo; setReplyingTo(null); }
     
-    // FIX: Append to end to prevent glitching
     setMessages((p) => [...p, t]);
     
     setNewMsg("");
@@ -1305,7 +1288,6 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
             {chatKey && (<p className="text-[11px] flex items-center gap-1" style={{ color: T.green }}>🔒 End-to-end encrypted</p>)}
           </div>
         ) : (
-           
           <List
             ref={listRef}
             height={listHeight}
@@ -1315,14 +1297,13 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
             onScroll={handleScroll}
             overscanCount={10}
             itemData={itemData}
-            itemKey={(index, data) => data.messages[index]?.id || index} // <--- ADD THIS LINE
+            itemKey={(index, data) => data.messages[index]?.id || index} // <--- FIX: KEY BY ID
             outerElementType={ListOuter}
             innerElementType={ListInner}
           >
             {ChatRow}
           </List>
         )}
-        
 
         {showJump && (
           <button onClick={jumpToUnread} className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-4 py-2 rounded-full text-[12px] font-bold text-white animate-fade-in active:scale-95 transition-transform" style={{ background: `linear-gradient(135deg, ${T.accentFrom}, ${T.accentTo})`, boxShadow: `0 4px 20px ${T.accentGlow}` }}>
@@ -1373,7 +1354,22 @@ const ChatModule = ({ chatId: propChatId, chatName: propChatName, chatAvatar: pr
               </div>
 
               <div className="flex-1 relative">
-                <textarea ref={inputRef} value={newMsg} onChange={handleInputChange} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (newMsg.trim()) sendMessage("text", newMsg.trim()); } }} placeholder={`Message @${chat.name}`} rows="1" className="w-full text-[14px] rounded-xl px-4 py-2.5 pr-11 resize-none outline-none transition" style={{ background: T.bgInput, color: T.textPrimary, border: `1px solid ${T.border}`, maxHeight: 120, minHeight: 40 }} onFocus={(e) => { e.target.style.borderColor = T.borderFocus; e.target.style.boxShadow = `0 0 0 3px ${T.accentGlow}`; }} onBlur={(e) => { e.target.style.borderColor = T.border; e.target.style.boxShadow = "none"; }} onInput={(e) => { e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px"; requestAnimationFrame(() => { if (containerRef.current) setListHeight(Math.floor(containerRef.current.getBoundingClientRect().height)); }); }} />
+                <textarea 
+                  ref={inputRef} 
+                  value={newMsg} 
+                  onChange={handleInputChange} 
+                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (newMsg.trim()) sendMessage("text", newMsg.trim()); } }} 
+                  placeholder={`Message @${chat.name}`} 
+                  rows="1" 
+                  className="w-full text-[14px] rounded-xl px-4 py-2.5 pr-11 resize-none outline-none transition" 
+                  style={{ background: T.bgInput, color: T.textPrimary, border: `1px solid ${T.border}`, maxHeight: 120, minHeight: 40 }} 
+                  onFocus={(e) => { e.target.style.borderColor = T.borderFocus; e.target.style.boxShadow = `0 0 0 3px ${T.accentGlow}`; }} 
+                  onBlur={(e) => { e.target.style.borderColor = T.border; e.target.style.boxShadow = "none"; }} 
+                  onInput={(e) => { 
+                    e.target.style.height = "auto"; 
+                    e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px";
+                  }} 
+                />
                 <button onClick={() => { setShowEmoji(!showEmoji); setShowAttach(false); }} className="absolute right-2.5 bottom-2 p-1 rounded transition hover:bg-white/5" style={{ color: showEmoji ? T.accentMid : T.textDim }}><Smile size={18} /></button>
               </div>
 
