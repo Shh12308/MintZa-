@@ -527,9 +527,17 @@ export default function Watch() {
   }, []);
 
   useEffect(() => {
-    if (!routeId || (currentVideo && String(currentVideo.id) === String(routeId))) return;
+    if (!routeId) return;
+    
+    // FIX: Guard against non-numeric routes like "recommended" to prevent backend crashes
+    if (!/^\d+$/.test(String(routeId))) {
+      navigate('/', { replace: true });
+      return;
+    }
+    
+    if (currentVideo && String(currentVideo.id) === String(routeId)) return;
     loadVideoById(routeId);
-  }, [routeId]);
+  }, [routeId, currentVideo, navigate, loadVideoById]);
 
   useEffect(() => {
     (async () => {
@@ -542,8 +550,9 @@ export default function Watch() {
 
   useEffect(() => {
     if (!currentVideo) return;
+    
+    // FIX: Use local mapped variable instead of mutating context state
     const m = mapVideo(currentVideo);
-    setCurrentVideo(m);
     setLikes(m.likes || 0);
     setDislikes(m.dislikes || 0);
     setLiked(false); setDisliked(false); setSubscribed(false); setSaved(false);
@@ -562,7 +571,7 @@ export default function Watch() {
       setIsBuffering(true);
     }
     window.scrollTo(0, 0);
-  }, [currentVideo && currentVideo.id]);
+  }, [currentVideo]);
 
   useEffect(() => {
     if (!currentVideo || !currentVideo.id) return;
@@ -572,7 +581,7 @@ export default function Watch() {
         if (r.ok) { const d = await r.json(); setLiked(d.liked); setDisliked(d.disliked); }
       } catch (_) {}
     })();
-  }, [currentVideo && currentVideo.id]);
+  }, [currentVideo]);
 
   useEffect(() => {
     const fn = () => setIsMobile(window.innerWidth < 1024);
@@ -586,7 +595,7 @@ export default function Watch() {
     const obs = new IntersectionObserver(([e]) => setScrollMini(!e.isIntersecting), { rootMargin: '0px 0px -150px 0px' });
     obs.observe(sentinel);
     return () => obs.disconnect();
-  }, [currentVideo && currentVideo.id]);
+  }, [currentVideo]);
 
   const showMiniPlayer = (isMiniPlayer || scrollMini) && currentVideo;
   const hideMini = () => { setIsMiniPlayer(false); setScrollMini(false); };
@@ -740,13 +749,22 @@ export default function Watch() {
                 autoplay
                 onContainerInteract={handlePlayerTap}
                 onContainerMouseMove={flashControls}
-                onError={(err) => { 
+                onError={(err) => {
                   if (!errorShownRef.current) {
                     errorShownRef.current = true;
+                    
+                    // FIX: Extract specific MediaError codes to give user better feedback
+                    const code = err?.code ?? err?.mediaError?.code;
+                    let msg = 'Failed to load video.';
+                    if (code === 1) msg = 'Loading aborted.';
+                    else if (code === 2) msg = 'Network error while loading video.';
+                    else if (code === 3) msg = 'Decoding error — file may be corrupted.';
+                    else if (code === 4) msg = 'Video format not supported or file missing (CDN/CORS issue).';
+                    
                     console.error('[Watch] Video failed to load:', err);
                     setIsBuffering(false);
                     setVideoError(true);
-                    setErrorMsg(err && err.message ? err.message : 'Failed to load video.');
+                    setErrorMsg(msg);
                   }
                 }}
                 onPlayerReady={(api) => {
@@ -782,15 +800,32 @@ export default function Watch() {
             )}
 
             {videoError && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/95 z-20">
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/95 z-20 text-center px-4">
                 <ExclamationTriangleIcon className="w-16 h-16 text-yellow-500 mb-4" />
                 <p className="text-white text-lg font-medium mb-2">Video Unavailable</p>
-                <p className="text-gray-400 text-sm mb-2 max-w-xs text-center px-4">
+                <p className="text-gray-400 text-sm mb-4 max-w-xs">
                   {hasNoVideoUrl ? 'This video has no source file.' : errorMsg}
                 </p>
-                <button onClick={() => navigate('/')} className="px-6 py-2.5 bg-white text-black rounded-full font-medium hover:bg-gray-200 transition">
-                  Go Home
-                </button>
+                <div className="flex gap-2">
+                  <button 
+                    onClick={() => {
+                      // Allow retrying the video load
+                      errorShownRef.current = false;
+                      setVideoError(false);
+                      setErrorMsg('');
+                      loadVideoById(routeId);
+                    }} 
+                    className="px-6 py-2.5 bg-[#3ea6ff] text-[#0f0f0f] rounded-full font-medium hover:bg-[#65b8ff] transition"
+                  >
+                    Retry
+                  </button>
+                  <button 
+                    onClick={() => navigate('/')} 
+                    className="px-6 py-2.5 bg-[#272727] text-white rounded-full font-medium hover:bg-[#3a3a3a] transition"
+                  >
+                    Go Home
+                  </button>
+                </div>
               </div>
             )}
 
