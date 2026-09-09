@@ -307,7 +307,6 @@ export default function VideoUploadPage() {
   const getCroppedThumbnailBlob = async () => {
     return new Promise((resolve, reject) => {
       const img = new Image();
-      // FIX: Removed img.crossOrigin = "anonymous" because it taints the canvas when using local Blob URLs
       img.onload = () => {
         try {
           const OUTPUT_W = 1280;
@@ -413,8 +412,6 @@ export default function VideoUploadPage() {
         setTranscodeLoading(true);
         setTranscodeError(null);
 
-        console.log(`[Upload] Starting transcode: ${file.name} (${formatBytes(file.size)})`);
-
         try {
           const transcodedFile = await transcodeToMp4(file, (ratio) => {
             const pct = Math.round(ratio * 100);
@@ -424,16 +421,9 @@ export default function VideoUploadPage() {
             }
           });
 
-          console.log('[Upload] Transcode complete:', {
-            original: { name: file.name, size: file.size },
-            result: { name: transcodedFile.name, size: transcodedFile.size },
-          });
-
-          // ✅ Use the transcoded MP4 file
           fileToUpload = transcodedFile;
           finalFilename = transcodedFile.name;
 
-          // Update preview
           if (previewUrl) URL.revokeObjectURL(previewUrl);
           const newPreviewUrl = URL.createObjectURL(transcodedFile);
           setPreviewUrl(newPreviewUrl);
@@ -441,21 +431,15 @@ export default function VideoUploadPage() {
           setTranscodeLoading(false);
 
           setTranscodeLog(`Done! ${formatBytes(file.size)} → ${formatBytes(transcodedFile.size)}`);
-          
-          // Small delay to let UI update
           await new Promise(r => setTimeout(r, 500));
           
         } catch (transcodeErr) {
-          console.error("[Upload] Transcode FAILED:", transcodeErr);
           setTranscodeError(transcodeErr.message);
           setTranscodeLog(`Failed: ${transcodeErr.message}`);
           setTranscodeLoading(false);
-
           throw new Error(
             `Failed to convert ${file.name.split('.').pop().toUpperCase()} to MP4. ` +
-            `This format cannot be played in browsers. ` +
-            `Please convert your video to MP4 using a free tool like HandBrake (handbrake.fr) and try again.\n\n` +
-            `Technical details: ${transcodeErr.message}`
+            `Please convert your video to MP4 using a free tool like HandBrake (handbrake.fr) and try again.`
           );
         }
       }
@@ -463,22 +447,25 @@ export default function VideoUploadPage() {
       // ── Phase 1: Get presigned URL(s) ──
       setUploadPhase("presigned");
 
-      console.log(`[Upload] Requesting presigned URL for: ${finalFilename}`);
-
       const { data: videoPresigned } = await axios.get(
         `${BACKEND}/api/uploadv`,
         {
           params: { 
-            filename: finalFilename,  // ✅ Use the MP4 filename
-            contentType: "video/mp4",    // ✅ Always use video/mp4 for the actual upload
+            filename: finalFilename,  
+            contentType: "video/mp4",    
             type: "video" 
           },
           headers: getAuthHeaders(),
         }
       );
 
-      console.log(`[Upload] Presigned URL key: ${videoPresigned.key}`);
-      console.log(`[Upload] Presigned fileUrl: ${videoPresigned.fileUrl}`);
+      // FIX: Backend returns dead domain 'cdn.mintza.xyz'. Replace it with live S3 URL
+      if (videoPresigned.uploadUrl) {
+        videoPresigned.uploadUrl = videoPresigned.uploadUrl.replace('https://cdn.mintza.xyz', 'https://mintza.s3.amazonaws.com');
+      }
+      if (videoPresigned.fileUrl) {
+        videoPresigned.fileUrl = videoPresigned.fileUrl.replace('https://cdn.mintza.xyz', 'https://mintza.s3.amazonaws.com');
+      }
 
       let thumbnailPresigned = null;
       let croppedThumbBlob = null;
@@ -497,6 +484,15 @@ export default function VideoUploadPage() {
             headers: getAuthHeaders(),
           }
         );
+        
+        // FIX: Replace dead domain for thumbnail as well
+        if (thumbData.uploadUrl) {
+          thumbData.uploadUrl = thumbData.uploadUrl.replace('https://cdn.mintza.xyz', 'https://mintza.s3.amazonaws.com');
+        }
+        if (thumbData.fileUrl) {
+          thumbData.fileUrl = thumbData.fileUrl.replace('https://cdn.mintza.xyz', 'https://mintza.s3.amazonaws.com');
+        }
+        
         thumbnailPresigned = thumbData;
       }
 
@@ -529,24 +525,20 @@ export default function VideoUploadPage() {
 
         xhr.addEventListener("load", () => {
           if (xhr.status >= 200 && xhr.status < 300) {
-            console.log(`[Upload] S3 upload successful: ${videoPresigned.fileUrl}`);
             resolve();
           } else {
-            console.error("[Upload] S3 upload failed:", xhr.status, xhr.responseText);
             reject(new Error(`Upload failed (HTTP ${xhr.status}): ${xhr.responseText.substring(0, 200)}`));
           }
         });
 
         xhr.addEventListener("error", () => {
-          reject(new Error(
-            "Network error during upload. Check your S3 bucket CORS configuration."
-          ));
+          reject(new Error("Network error during upload. Check S3 CORS."));
         });
 
         xhr.addEventListener("abort", () => reject(new Error("Cancelled")));
 
         xhr.open("PUT", videoPresigned.uploadUrl);
-        xhr.setRequestHeader("Content-Type", "video/mp4"); // ✅ Always MP4
+        xhr.setRequestHeader("Content-Type", "video/mp4");
         xhr.send(fileToUpload);
       });
 
@@ -575,23 +567,20 @@ export default function VideoUploadPage() {
       const payload = {
         title: title.trim(),
         description: description.trim(),
+        tags: tags,
+        category: category,
         s3Key: videoPresigned.key,
-        fileUrl: videoPresigned.fileUrl, // ✅ This should now be .mp4
+        fileUrl: videoPresigned.fileUrl, 
         isShort: false,
         isPublic: true,
         ageRestriction: "none",
       };
 
       if (thumbnailPresigned) {
+        // Matches the exact keys your backend POST /api/uploadv expects
         payload.thumbnailUrl = thumbnailPresigned.fileUrl;
         payload.thumbnailKey = thumbnailPresigned.key;
-        // FIX: Added snake_case mappings to match DB schema in backend
-        payload.thumbnail_url = thumbnailPresigned.fileUrl;
-        payload.thumbnail_s3_key = thumbnailPresigned.key;
-        payload.thumbnail_key = thumbnailPresigned.key;
       }
-
-      console.log("[Upload] Saving to database:", payload);
 
       await axios.post(`${BACKEND}/api/uploadv`, payload, {
         headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
@@ -599,7 +588,6 @@ export default function VideoUploadPage() {
 
       setSuccess(true);
     } catch (err) {
-      console.error("[Upload] Error:", err.response || err);
       if (err.message === "Cancelled") {
         setError(null);
       } else {
@@ -686,36 +674,21 @@ export default function VideoUploadPage() {
   // ==========================================
   return (
     <div className="min-h-screen bg-[#0f0f0f] text-white">
-      {/* Header */}
       <header className="sticky top-0 bg-[#0f0f0f]/95 backdrop-blur-md border-b border-white/5 z-40 px-4 py-3 flex items-center gap-4">
-        <button
-          onClick={() => navigate(-1)}
-          className="text-zinc-400 hover:text-white transition-colors"
-        >
+        <button onClick={() => navigate(-1)} className="text-zinc-400 hover:text-white transition-colors">
           <ArrowLeft className="w-6 h-6" />
         </button>
         <h1 className="text-lg font-bold">Upload Video</h1>
       </header>
 
       <div className="max-w-5xl mx-auto p-4 md:p-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* ========== LEFT COLUMN: PREVIEW + THUMBNAIL ========== */}
         <div className="space-y-4">
-          {/* Video Preview */}
           <div className="aspect-video bg-zinc-900 rounded-xl overflow-hidden border border-zinc-800 flex items-center justify-center relative">
             {previewUrl && !captureMode ? (
               <>
-                <video
-                  src={previewUrl}
-                  controls
-                  className="w-full h-full object-contain"
-                  playsInline
-                />
+                <video src={previewUrl} controls className="w-full h-full object-contain" playsInline />
                 {!uploading && (
-                  <button
-                    onClick={removeFile}
-                    className="absolute top-2 right-2 bg-black/70 hover:bg-red-600 text-white rounded-full w-7 h-7 flex items-center justify-center transition-colors z-10 text-sm"
-                    title="Remove video"
-                  >
+                  <button onClick={removeFile} className="absolute top-2 right-2 bg-black/70 hover:bg-red-600 text-white rounded-full w-7 h-7 flex items-center justify-center transition-colors z-10 text-sm" title="Remove video">
                     <X size={16} />
                   </button>
                 )}
@@ -739,11 +712,7 @@ export default function VideoUploadPage() {
                     step={0.1}
                     value={frameTime}
                     onChange={handleFrameSeek}
-                    className="w-full h-1.5 appearance-none bg-zinc-700 rounded-full cursor-pointer accent-blue-500
-                      [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5
-                      [&::-webkit-slider-thumb]:bg-blue-500 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:cursor-pointer
-                      [&::-moz-range-thumb]:w-3.5 [&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:bg-blue-500
-                      [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:cursor-pointer"
+                    className="w-full h-1.5 appearance-none bg-zinc-700 rounded-full cursor-pointer accent-blue-500"
                   />
                   <div className="flex items-center justify-between text-xs text-zinc-400">
                     <span>{formatDuration(frameTime)}</span>
@@ -755,22 +724,12 @@ export default function VideoUploadPage() {
               <label className="cursor-pointer flex flex-col items-center justify-center w-full h-full text-zinc-500 hover:text-zinc-300 transition-colors">
                 <Upload className="w-12 h-12 mb-2" />
                 <span className="text-sm">Select Video File</span>
-                <span className="text-xs text-zinc-600 mt-1">
-                  (MP4, WebM, MOV up to 2GB)
-                </span>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="video/*"
-                  onChange={handleFileSelect}
-                  className="hidden"
-                  disabled={uploading}
-                />
+                <span className="text-xs text-zinc-600 mt-1">(MP4, WebM, MOV up to 2GB)</span>
+                <input ref={fileInputRef} type="file" accept="video/*" onChange={handleFileSelect} className="hidden" disabled={uploading} />
               </label>
             )}
           </div>
 
-          {/* File info */}
           {file && (
             <div className="text-xs text-zinc-400 bg-zinc-900/50 rounded-lg border border-zinc-800 p-3 space-y-1.5">
               <div className="flex items-center justify-between">
@@ -779,66 +738,41 @@ export default function VideoUploadPage() {
                 </p>
                 {fileNeedsTranscode && (
                   <span className="shrink-0 text-[10px] font-medium text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full flex items-center gap-1">
-                    <Film className="w-3 h-3" />
-                    Will convert
+                    <Film className="w-3 h-3" /> Will convert
                   </span>
                 )}
               </div>
-              <p>
-                {formatBytes(file.size)} • {file.type}
-              </p>
-              {fileNeedsTranscode && (
-                <p className="text-amber-400/70 text-[11px] leading-relaxed">
-                  .{originalFile?.name?.split('.').pop()} files don't play in browsers. 
-                  Will be converted to MP4 before upload.
-                </p>
-              )}
+              <p>{formatBytes(file.size)} • {file.type}</p>
             </div>
           )}
 
-          {/* ===== THUMBNAIL SECTION ===== */}
           {file && !uploading && (
             <div className="bg-zinc-900/50 rounded-xl border border-zinc-800 p-4 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-zinc-200 flex items-center gap-2">
-                  <ImageIcon className="w-4 h-4 text-zinc-400" />
-                  Thumbnail
+                  <ImageIcon className="w-4 h-4 text-zinc-400" /> Thumbnail
                 </h3>
                 {thumbnailSource && (
-                  <span className="text-[10px] font-medium text-green-400 bg-green-400/10 px-2 py-0.5 rounded-full">
-                    Custom
-                  </span>
+                  <span className="text-[10px] font-medium text-green-400 bg-green-400/10 px-2 py-0.5 rounded-full">Custom</span>
                 )}
               </div>
 
               {!thumbnailSource && !captureMode && (
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-3">
-                    <button
-                      onClick={startFrameCapture}
-                      className="flex flex-col items-center gap-2 p-4 rounded-lg border border-zinc-700 hover:border-blue-500/50 hover:bg-zinc-800/50 transition-all group"
-                      type="button"
-                    >
+                    <button onClick={startFrameCapture} className="flex flex-col items-center gap-2 p-4 rounded-lg border border-zinc-700 hover:border-blue-500/50 hover:bg-zinc-800/50 transition-all group" type="button">
                       <div className="w-10 h-10 rounded-full bg-zinc-800 group-hover:bg-blue-500/10 flex items-center justify-center transition-colors">
                         <Camera className="w-5 h-5 text-zinc-400 group-hover:text-blue-400 transition-colors" />
                       </div>
                       <span className="text-xs font-medium text-zinc-300">From Video</span>
                     </button>
-                    <button
-                      onClick={() => thumbInputRef.current?.click()}
-                      className="flex flex-col items-center gap-2 p-4 rounded-lg border border-zinc-700 hover:border-blue-500/50 hover:bg-zinc-800/50 transition-all group"
-                      type="button"
-                    >
+                    <button onClick={() => thumbInputRef.current?.click()} className="flex flex-col items-center gap-2 p-4 rounded-lg border border-zinc-700 hover:border-blue-500/50 hover:bg-zinc-800/50 transition-all group" type="button">
                       <div className="w-10 h-10 rounded-full bg-zinc-800 group-hover:bg-blue-500/10 flex items-center justify-center transition-colors">
                         <ImagePlus className="w-5 h-5 text-zinc-400 group-hover:text-blue-400 transition-colors" />
                       </div>
                       <span className="text-xs font-medium text-zinc-300">Upload Image</span>
                     </button>
                   </div>
-                  <p className="text-[11px] text-zinc-500 leading-relaxed">
-                    Choose a frame from your video or upload a custom image.
-                    Recommended: 1280×720 (16:9), JPG or PNG under 10MB.
-                  </p>
                 </div>
               )}
 
@@ -849,20 +783,9 @@ export default function VideoUploadPage() {
                     <span>Scrub to the frame you want, then capture it.</span>
                   </div>
                   <div className="flex gap-2">
-                    <button
-                      onClick={() => setCaptureMode(false)}
-                      className="flex-1 py-2 text-sm rounded-lg border border-zinc-700 text-zinc-300 hover:bg-zinc-800 transition-colors"
-                      type="button"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={captureFrame}
-                      className="flex-1 py-2 text-sm rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors flex items-center justify-center gap-2"
-                      type="button"
-                    >
-                      <Camera className="w-4 h-4" />
-                      Capture Frame
+                    <button onClick={() => setCaptureMode(false)} className="flex-1 py-2 text-sm rounded-lg border border-zinc-700 text-zinc-300 hover:bg-zinc-800 transition-colors" type="button">Cancel</button>
+                    <button onClick={captureFrame} className="flex-1 py-2 text-sm rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors flex items-center justify-center gap-2" type="button">
+                      <Camera className="w-4 h-4" /> Capture Frame
                     </button>
                   </div>
                 </div>
@@ -881,82 +804,24 @@ export default function VideoUploadPage() {
                       src={thumbnailPreviewUrl}
                       alt="Thumbnail preview"
                       className="w-full h-auto pointer-events-none"
-                      style={{
-                        transform: `translateY(${cropOffsetY}px)`,
-                        transition: isDragging ? "none" : "transform 0.1s ease-out",
-                      }}
+                      style={{ transform: `translateY(${cropOffsetY}px)`, transition: isDragging ? "none" : "transform 0.1s ease-out" }}
                       onLoad={handleThumbImageLoad}
                       draggable={false}
                     />
-                    {thumbImgDims && thumbImgDims.displayHeight > thumbImgDims.containerHeight && (
-                      <div className="absolute inset-x-0 top-0 bottom-0 flex items-center justify-center pointer-events-none">
-                        <div
-                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium transition-opacity ${
-                            isDragging ? "opacity-0" : "opacity-70"
-                          }`}
-                          style={{ background: "rgba(0,0,0,0.6)" }}
-                        >
-                          <GripVertical className="w-3 h-3" />
-                          Drag to reposition
-                        </div>
-                      </div>
-                    )}
-                    <div className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded text-[10px] font-medium bg-black/60 text-zinc-300">
-                      16:9
-                    </div>
+                    <div className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded text-[10px] font-medium bg-black/60 text-zinc-300">16:9</div>
                   </div>
 
                   <div className="flex gap-2">
-                    <button
-                      onClick={removeThumbnail}
-                      className="flex-1 py-2 text-xs rounded-lg border border-zinc-700 text-zinc-400 hover:text-red-400 hover:border-red-400/30 transition-colors"
-                      type="button"
-                    >
-                      Remove
-                    </button>
-                    <button
-                      onClick={() => {
-                        removeThumbnail();
-                        setTimeout(() => startFrameCapture(), 50);
-                      }}
-                      className="flex-1 py-2 text-xs rounded-lg border border-zinc-700 text-zinc-300 hover:bg-zinc-800 transition-colors"
-                      type="button"
-                    >
-                      Change Frame
-                    </button>
-                    <button
-                      onClick={() => {
-                        removeThumbnail();
-                        setTimeout(() => thumbInputRef.current?.click(), 50);
-                      }}
-                      className="flex-1 py-2 text-xs rounded-lg border border-zinc-700 text-zinc-300 hover:bg-zinc-800 transition-colors"
-                      type="button"
-                    >
-                      Upload New
-                    </button>
+                    <button onClick={removeThumbnail} className="flex-1 py-2 text-xs rounded-lg border border-zinc-700 text-zinc-400 hover:text-red-400 hover:border-red-400/30 transition-colors" type="button">Remove</button>
+                    <button onClick={() => { removeThumbnail(); setTimeout(() => startFrameCapture(), 50); }} className="flex-1 py-2 text-xs rounded-lg border border-zinc-700 text-zinc-300 hover:bg-zinc-800 transition-colors" type="button">Change Frame</button>
+                    <button onClick={() => { removeThumbnail(); setTimeout(() => thumbInputRef.current?.click(), 50); }} className="flex-1 py-2 text-xs rounded-lg border border-zinc-700 text-zinc-300 hover:bg-zinc-800 transition-colors" type="button">Upload New</button>
                   </div>
                 </div>
               )}
 
-              <input
-                ref={thumbInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleThumbnailUpload}
-                className="hidden"
-                disabled={uploading}
-              />
+              <input ref={thumbInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleThumbnailUpload} className="hidden" disabled={uploading} />
             </div>
           )}
-
-          <div className="text-xs text-zinc-500 p-3 bg-zinc-900/50 rounded-lg border border-zinc-800 flex gap-2">
-            <ImageIcon className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>
-              {thumbnailSource
-                ? "Your custom thumbnail will be used."
-                : "If no thumbnail is set, one will be generated automatically."}
-            </span>
-          </div>
         </div>
 
         {/* ========== RIGHT COLUMN: FORM ========== */}
@@ -974,18 +839,12 @@ export default function VideoUploadPage() {
               {currentPhase.progress !== null ? (
                 <>
                   <div className="w-full bg-zinc-800 rounded-full h-2 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ease-out ${uploadPhase === 'transcode' ? 'bg-amber-500' : 'bg-blue-500'}`}
-                      style={{ width: `${currentPhase.progress}%` }}
-                    />
+                    <div className={`h-full rounded-full transition-all duration-300 ease-out ${uploadPhase === 'transcode' ? 'bg-amber-500' : 'bg-blue-500'}`} style={{ width: `${currentPhase.progress}%` }} />
                   </div>
                   <div className="flex items-center justify-between text-xs text-zinc-500">
                     <span>{currentPhase.progress}%</span>
                     {uploadPhase === 'transcode' && (
-                      <span className="flex items-center gap-1">
-                        <AlertTriangle className="w-3 h-3" />
-                        Don't close this tab
-                      </span>
+                      <span className="flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> Don't close this tab</span>
                     )}
                     {estimatedTimeRemaining !== null && estimatedTimeRemaining > 0 && (
                       <span>~{estimatedTimeRemaining}s remaining</span>
@@ -1000,13 +859,7 @@ export default function VideoUploadPage() {
               )}
 
               {uploadPhase === "s3" && (
-                <button
-                  onClick={handleCancelUpload}
-                  className="text-xs text-zinc-500 hover:text-red-400 transition-colors mt-1"
-                  type="button"
-                >
-                  Cancel upload
-                </button>
+                <button onClick={handleCancelUpload} className="text-xs text-zinc-500 hover:text-red-400 transition-colors mt-1" type="button">Cancel upload</button>
               )}
             </div>
           )}
@@ -1019,90 +872,34 @@ export default function VideoUploadPage() {
           )}
 
           <div>
-            <label className="block text-sm font-medium text-zinc-400 mb-1">
-              Title <span className="text-red-400">*</span>
-            </label>
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value.slice(0, 100))}
-              placeholder="Add a title that describes your video"
-              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500 transition-colors"
-              maxLength={100}
-              disabled={uploading}
-            />
-            <p className="text-xs text-zinc-600 text-right mt-1">
-              {title.length}/100
-            </p>
+            <label className="block text-sm font-medium text-zinc-400 mb-1">Title <span className="text-red-400">*</span></label>
+            <input value={title} onChange={(e) => setTitle(e.target.value.slice(0, 100))} placeholder="Add a title that describes your video" className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500 transition-colors" maxLength={100} disabled={uploading} />
+            <p className="text-xs text-zinc-600 text-right mt-1">{title.length}/100</p>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-zinc-400 mb-1">
-              Description
-            </label>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value.slice(0, 5000))}
-              placeholder="Tell viewers about your video"
-              rows={5}
-              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500 resize-none transition-colors"
-              maxLength={5000}
-              disabled={uploading}
-            />
+            <label className="block text-sm font-medium text-zinc-400 mb-1">Description</label>
+            <textarea value={description} onChange={(e) => setDescription(e.target.value.slice(0, 5000))} placeholder="Tell viewers about your video" rows={5} className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500 resize-none transition-colors" maxLength={5000} disabled={uploading} />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-zinc-400 mb-1">
-              Category
-            </label>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500 appearance-none transition-colors"
-              disabled={uploading}
-            >
-              {[
-                "general",
-                "gaming",
-                "music",
-                "education",
-                "sports",
-                "entertainment",
-              ].map((c) => (
-                <option key={c} value={c} className="bg-zinc-900">
-                  {c.charAt(0).toUpperCase() + c.slice(1)}
-                </option>
+            <label className="block text-sm font-medium text-zinc-400 mb-1">Category</label>
+            <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500 appearance-none transition-colors" disabled={uploading}>
+              {["general", "gaming", "music", "education", "sports", "entertainment"].map((c) => (
+                <option key={c} value={c} className="bg-zinc-900">{c.charAt(0).toUpperCase() + c.slice(1)}</option>
               ))}
             </select>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-zinc-400 mb-1">
-              Tags
-            </label>
-            <input
-              value={tagInput}
-              onChange={(e) => setTagInput(e.target.value)}
-              onKeyDown={addTag}
-              placeholder="Press Enter to add a tag"
-              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500 transition-colors"
-              disabled={uploading || tags.length >= 15}
-            />
+            <label className="block text-sm font-medium text-zinc-400 mb-1">Tags</label>
+            <input value={tagInput} onChange={(e) => setTagInput(e.target.value)} onKeyDown={addTag} placeholder="Press Enter to add a tag" className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500 transition-colors" disabled={uploading || tags.length >= 15} />
             {tags.length > 0 && (
               <div className="flex flex-wrap gap-2 mt-2">
                 {tags.map((t) => (
-                  <span
-                    key={t}
-                    className="bg-zinc-800 text-zinc-300 px-2.5 py-1 rounded-md text-xs flex items-center gap-1.5"
-                  >
+                  <span key={t} className="bg-zinc-800 text-zinc-300 px-2.5 py-1 rounded-md text-xs flex items-center gap-1.5">
                     #{t}
-                    <button
-                      onClick={() => removeTag(t)}
-                      disabled={uploading}
-                      className="text-zinc-500 hover:text-red-400 transition-colors disabled:opacity-30"
-                      type="button"
-                    >
-                      &times;
-                    </button>
+                    <button onClick={() => removeTag(t)} disabled={uploading} className="text-zinc-500 hover:text-red-400 transition-colors disabled:opacity-30" type="button">&times;</button>
                   </span>
                 ))}
               </div>
@@ -1113,37 +910,18 @@ export default function VideoUploadPage() {
           {thumbnailSource && !uploading && (
             <div className="bg-blue-500/5 border border-blue-500/20 rounded-lg p-3 flex items-center gap-3">
               <div className="w-16 h-9 rounded overflow-hidden bg-zinc-800 shrink-0">
-                <img
-                  src={thumbnailPreviewUrl}
-                  alt="Thumb"
-                  className="w-full h-full object-cover"
-                />
+                <img src={thumbnailPreviewUrl} alt="Thumb" className="w-full h-full object-cover" />
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-medium text-blue-300">Custom thumbnail selected</p>
                 <p className="text-[11px] text-zinc-500">Will be uploaded with your video</p>
               </div>
-              <button
-                onClick={removeThumbnail}
-                className="text-zinc-500 hover:text-red-400 transition-colors"
-                type="button"
-              >
-                <X size={14} />
-              </button>
+              <button onClick={removeThumbnail} className="text-zinc-500 hover:text-red-400 transition-colors" type="button"><X size={14} /></button>
             </div>
           )}
 
-          <button
-            onClick={handleUpload}
-            disabled={!canUpload}
-            className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-zinc-800 disabled:text-zinc-600 py-3 rounded-lg font-semibold flex items-center justify-center gap-2 transition-colors"
-            type="button"
-          >
-            {uploading ? (
-              <Loader2 className="w-5 h-5 animate-spin" />
-            ) : (
-              <Upload className="w-5 h-5" />
-            )}
+          <button onClick={handleUpload} disabled={!canUpload} className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-zinc-800 disabled:text-zinc-600 py-3 rounded-lg font-semibold flex items-center justify-center gap-2 transition-colors" type="button">
+            {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Upload className="w-5 h-5" />}
             {uploading
               ? uploadPhase === "transcode"
                 ? `Converting... ${transcodeProgress}%`
@@ -1156,8 +934,7 @@ export default function VideoUploadPage() {
           </button>
 
           <p className="text-xs text-zinc-600 text-center">
-            By uploading, you agree to our Terms of Service and Community
-            Guidelines.
+            By uploading, you agree to our Terms of Service and Community Guidelines.
           </p>
         </div>
       </div>
