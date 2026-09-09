@@ -572,11 +572,13 @@ const [transcodeError, setTranscodeError] = useState(null);
       setUploadProgress(100);
       setUploadSpeed(0);
 
-      const payload = {
+            const payload = {
         title: title.trim(),
         description: description.trim(),
+        tags: tags,
+        category: category,
         s3Key: videoPresigned.key,
-        fileUrl: videoPresigned.fileUrl, // ✅ This should now be .mp4
+        fileUrl: videoPresigned.fileUrl, 
         isShort: false,
         isPublic: true,
         ageRestriction: "none",
@@ -584,7 +586,7 @@ const [transcodeError, setTranscodeError] = useState(null);
 
       if (thumbnailPresigned) {
         payload.thumbnailUrl = thumbnailPresigned.fileUrl;
-        payload.thumbnailKey = thumbnailPresigned.key;
+        payload.thumbnailKey = thumbnailPresigned.key; // ✅ This maps to thumbnail_s3_key in the DB
       }
 
       console.log("[Upload] Saving to database:", payload);
