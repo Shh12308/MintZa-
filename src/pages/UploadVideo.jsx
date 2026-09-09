@@ -56,7 +56,7 @@ export default function VideoUploadPage() {
   const [category, setCategory] = useState("general");
 
   const [transcodeLoading, setTranscodeLoading] = useState(false);
-const [transcodeError, setTranscodeError] = useState(null);
+  const [transcodeError, setTranscodeError] = useState(null);
   
   // === THUMBNAIL STATES ===
   const [thumbnailSource, setThumbnailSource] = useState(null);
@@ -307,7 +307,7 @@ const [transcodeError, setTranscodeError] = useState(null);
   const getCroppedThumbnailBlob = async () => {
     return new Promise((resolve, reject) => {
       const img = new Image();
-      img.crossOrigin = "anonymous";
+      // FIX: Removed img.crossOrigin = "anonymous" because it taints the canvas when using local Blob URLs
       img.onload = () => {
         try {
           const OUTPUT_W = 1280;
@@ -407,58 +407,58 @@ const [transcodeError, setTranscodeError] = useState(null);
 
       // ── Phase 0: Transcode if needed (.mov, .avi, etc.) ──
       if (needsTranscode(file)) {
-  setUploadPhase("transcode");
-  setTranscodeProgress(0);
-  setTranscodeLog("Loading video converter...");
-  setTranscodeLoading(true);
-  setTranscodeError(null);
+        setUploadPhase("transcode");
+        setTranscodeProgress(0);
+        setTranscodeLog("Loading video converter...");
+        setTranscodeLoading(true);
+        setTranscodeError(null);
 
-  console.log(`[Upload] Starting transcode: ${file.name} (${formatBytes(file.size)})`);
+        console.log(`[Upload] Starting transcode: ${file.name} (${formatBytes(file.size)})`);
 
-  try {
-    const transcodedFile = await transcodeToMp4(file, (ratio) => {
-      const pct = Math.round(ratio * 100);
-      setTranscodeProgress(pct);
-      if (pct % 10 === 0) {
-        setTranscodeLog(`Converting... ${pct}%`);
+        try {
+          const transcodedFile = await transcodeToMp4(file, (ratio) => {
+            const pct = Math.round(ratio * 100);
+            setTranscodeProgress(pct);
+            if (pct % 10 === 0) {
+              setTranscodeLog(`Converting... ${pct}%`);
+            }
+          });
+
+          console.log('[Upload] Transcode complete:', {
+            original: { name: file.name, size: file.size },
+            result: { name: transcodedFile.name, size: transcodedFile.size },
+          });
+
+          // ✅ Use the transcoded MP4 file
+          fileToUpload = transcodedFile;
+          finalFilename = transcodedFile.name;
+
+          // Update preview
+          if (previewUrl) URL.revokeObjectURL(previewUrl);
+          const newPreviewUrl = URL.createObjectURL(transcodedFile);
+          setPreviewUrl(newPreviewUrl);
+          setFile(transcodedFile);
+          setTranscodeLoading(false);
+
+          setTranscodeLog(`Done! ${formatBytes(file.size)} → ${formatBytes(transcodedFile.size)}`);
+          
+          // Small delay to let UI update
+          await new Promise(r => setTimeout(r, 500));
+          
+        } catch (transcodeErr) {
+          console.error("[Upload] Transcode FAILED:", transcodeErr);
+          setTranscodeError(transcodeErr.message);
+          setTranscodeLog(`Failed: ${transcodeErr.message}`);
+          setTranscodeLoading(false);
+
+          throw new Error(
+            `Failed to convert ${file.name.split('.').pop().toUpperCase()} to MP4. ` +
+            `This format cannot be played in browsers. ` +
+            `Please convert your video to MP4 using a free tool like HandBrake (handbrake.fr) and try again.\n\n` +
+            `Technical details: ${transcodeErr.message}`
+          );
+        }
       }
-    });
-
-    console.log('[Upload] Transcode complete:', {
-      original: { name: file.name, size: file.size },
-      result: { name: transcodedFile.name, size: transcodedFile.size },
-    });
-
-    // ✅ Use the transcoded MP4 file
-    fileToUpload = transcodedFile;
-    finalFilename = transcodedFile.name;
-
-    // Update preview
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    const newPreviewUrl = URL.createObjectURL(transcodedFile);
-    setPreviewUrl(newPreviewUrl);
-    setFile(transcodedFile);
-    setTranscodeLoading(false);
-
-    setTranscodeLog(`Done! ${formatBytes(file.size)} → ${formatBytes(transcodedFile.size)}`);
-    
-    // Small delay to let UI update
-    await new Promise(r => setTimeout(r, 500));
-    
-  } catch (transcodeErr) {
-    console.error("[Upload] Transcode FAILED:", transcodeErr);
-    setTranscodeError(transcodeErr.message);
-    setTranscodeLog(`Failed: ${transcodeErr.message}`);
-    setTranscodeLoading(false);
-
-    throw new Error(
-      `Failed to convert ${file.name.split('.').pop().toUpperCase()} to MP4. ` +
-      `This format cannot be played in browsers. ` +
-      `Please convert your video to MP4 using a free tool like HandBrake (handbrake.fr) and try again.\n\n` +
-      `Technical details: ${transcodeErr.message}`
-    );
-  }
-}
 
       // ── Phase 1: Get presigned URL(s) ──
       setUploadPhase("presigned");
@@ -585,6 +585,10 @@ const [transcodeError, setTranscodeError] = useState(null);
       if (thumbnailPresigned) {
         payload.thumbnailUrl = thumbnailPresigned.fileUrl;
         payload.thumbnailKey = thumbnailPresigned.key;
+        // FIX: Added snake_case mappings to match DB schema in backend
+        payload.thumbnail_url = thumbnailPresigned.fileUrl;
+        payload.thumbnail_s3_key = thumbnailPresigned.key;
+        payload.thumbnail_key = thumbnailPresigned.key;
       }
 
       console.log("[Upload] Saving to database:", payload);
