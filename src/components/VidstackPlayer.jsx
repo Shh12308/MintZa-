@@ -11,13 +11,23 @@ export default function VidstackPlayer({
   onError,
   onContainerInteract,
   onContainerMouseMove,
-  className = '',
+  className = '', 
   ...props 
 }) {
   const playerRef = useRef(null);
   const nativeVideoRef = useRef(null);
   const [hasError, setHasError] = useState(false);
   const [useNative, setUseNative] = useState(false);
+
+  // Refs to hold the latest callbacks without triggering re-renders
+  const onReadyRef = useRef(onPlayerReady);
+  const onErrorRef = useRef(onError);
+
+  // Keep refs updated
+  useEffect(() => {
+    onReadyRef.current = onPlayerReady;
+    onErrorRef.current = onError;
+  }, [onPlayerReady, onError]);
 
   // Determine if we should use native video (MP4, WebM, etc.)
   useEffect(() => {
@@ -40,13 +50,6 @@ export default function VidstackPlayer({
   const setupNativeVideo = useCallback(() => {
     const video = nativeVideoRef.current;
     if (!video || !src) return;
-
-    // Remove old listeners
-    video.removeEventListener('loadedmetadata', handleNativeReady);
-    video.removeEventListener('error', handleNativeError);
-
-    video.src = src;
-    video.load();
 
     function handleNativeReady() {
       video.removeEventListener('loadedmetadata', handleNativeReady);
@@ -76,7 +79,8 @@ export default function VidstackPlayer({
         },
       };
 
-      if (onPlayerReady) onPlayerReady(api);
+      // Use ref to avoid dependency loop
+      if (onReadyRef.current) onReadyRef.current(api);
     }
 
     function handleNativeError() {
@@ -86,8 +90,8 @@ export default function VidstackPlayer({
       if (!hasError) {
         setHasError(true);
         const err = video.error;
-        if (onError) {
-          onError({
+        if (onErrorRef.current) {
+          onErrorRef.current({
             code: err ? err.code : 4,
             message: err ? err.message : 'Failed to load video',
             native: true,
@@ -97,13 +101,20 @@ export default function VidstackPlayer({
       }
     }
 
+    // Clean up old listeners before re-adding
+    video.removeEventListener('loadedmetadata', handleNativeReady);
+    video.removeEventListener('error', handleNativeError);
+    
+    video.src = src;
+    video.load();
+
     video.addEventListener('loadedmetadata', handleNativeReady);
     video.addEventListener('error', handleNativeError);
 
     if (autoplay) {
       video.play().catch(function() {});
     }
-  }, [src, autoplay, onPlayerReady, onError, hasError]);
+  }, [src, autoplay, hasError]); // <-- Removed onPlayerReady and onError from deps
 
   useEffect(() => {
     if (useNative) {
@@ -178,17 +189,17 @@ export default function VidstackPlayer({
         },
       };
       
-      if (onPlayerReady) onPlayerReady(api);
+      if (onReadyRef.current) onReadyRef.current(api);
     };
     
     checkReady();
-  }, [src, hasError, onPlayerReady]);
+  }, [src, hasError]); // <-- Removed onPlayerReady from deps
 
   const handleVidstackError = useCallback((detail, nativeEvent) => {
     console.error('[VidstackPlayer] Error:', detail, nativeEvent);
     setHasError(true);
-    if (onError) {
-      onError({
+    if (onErrorRef.current) {
+      onErrorRef.current({
         code: (detail && detail.code) ? detail.code : 4,
         message: (detail && detail.message) ? detail.message : ((nativeEvent && nativeEvent.message) ? nativeEvent.message : 'Playback error'),
         native: false,
@@ -196,7 +207,7 @@ export default function VidstackPlayer({
         mediaError: nativeEvent,
       });
     }
-  }, [onError]);
+  }, []); // <-- Removed onError from deps
 
   const handleClick = useCallback((e) => {
     if (onContainerInteract) onContainerInteract(e);
