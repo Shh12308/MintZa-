@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
 import ffmpeg, { fetchFile } from "../utils/ffmpeg";
 import { loadFFmpeg } from "../utils/ffmpeg";
@@ -58,6 +58,7 @@ const SHEET_HEIGHTS = { mini: "12vh", half: "55vh", full: "88vh" };
 
 export default function UploadShorts() {
   const navigate = useNavigate();
+  const location = useLocation();
   const videoRef = useRef();
   const mediaRecorderRef = useRef();
   const streamRef = useRef();
@@ -121,16 +122,16 @@ export default function UploadShorts() {
   const [showTools, setShowTools] = useState(true);
 
   const authHeaders = () => {
-  const token = localStorage.getItem("mintza_token");
-  if (!token) {
-    toast("Please log in to post", "error");
-    navigate("/login");
-    return {};  // ← Return empty object, not undefined
-  }
-  return {
-    Authorization: `Bearer ${token}`,  // ← ADD THIS
+    const token = localStorage.getItem("mintza_token");
+    if (!token) {
+      toast("Please log in to post", "error");
+      navigate("/login");
+      return {};
+    }
+    return {
+      Authorization: `Bearer ${token}`,
+    };
   };
-};
   
   const safeDur = dur && isFinite(dur) ? dur : 1;
 
@@ -139,6 +140,20 @@ export default function UploadShorts() {
     setToasts((p) => [...p, { id, msg, type }]);
     setTimeout(() => setToasts((p) => p.filter((t) => t.id !== id)), 3000);
   }, []);
+
+  /* ===== HANDLE PRESELECTED SOUND (FROM SOUND PAGE) ===== */
+  useEffect(() => {
+    const pre = location.state?.preselectedSound;
+    if (pre) {
+      addMusic(pre);
+      setSheet("music");
+      setSheetH("half");
+      setShowTools(false);
+      toast(`Pre-selected "${pre.name}"`, "info");
+      // Clear state so it doesn't trigger again on refresh
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.state]);
 
   /* ===== CAMERA ===== */
   useEffect(() => {
@@ -498,7 +513,6 @@ export default function UploadShorts() {
       toast("Loading processing engine...", "info");
       await loadFFmpeg();
 
-      // Load font for drawtext overlays
       let hasFont = false;
       try {
         const fontRes = await fetch(
@@ -514,11 +528,9 @@ export default function UploadShorts() {
 
       toast("Processing video...", "info");
 
-      // Clean up leftover files from any previous attempt
       try { await ffmpeg.deleteFile("output.mp4"); } catch { /* noop */ }
       try { await ffmpeg.deleteFile("input.mp4"); } catch { /* noop */ }
 
-      // Safely read the file into a Uint8Array
       let inputData;
       try {
         inputData = await fetchFile(file);
@@ -526,7 +538,6 @@ export default function UploadShorts() {
         console.warn("fetchFile failed, reading manually:", e);
       }
 
-      // Validate — if fetchFile returned something unusable, read manually
       if (!inputData || !(inputData instanceof Uint8Array) || inputData.length === 0) {
         console.log("Manual file read fallback");
         const arrayBuf = await file.arrayBuffer();
@@ -547,31 +558,21 @@ export default function UploadShorts() {
 
       const vf = [];
 
-      // Color correction — all through "eq" filter
       const eqParts = [];
       if (filters.brightness !== 1) eqParts.push(`brightness=${(filters.brightness - 1).toFixed(2)}`);
       if (filters.contrast !== 1) eqParts.push(`contrast=${filters.contrast.toFixed(2)}`);
       if (filters.saturation !== 1) eqParts.push(`saturation=${filters.saturation.toFixed(2)}`);
       if (eqParts.length) vf.push(`eq=${eqParts.join(":")}`);
 
-      // Blur
       if (filters.blur > 0) vf.push(`gblur=sigma=${filters.blur}`);
-
-      // Vintage
       if (filters.vintage > 0) vf.push("colorchannelmixer=.393:.769:.189:.349:.686:.168:.272:.534:.131");
-
-      // B&W
       if (filters.blackwhite > 0) vf.push("hue=s=0");
-
-      // Warm / Cold
       if (filters.warm > 0) vf.push(`colorbalance=rs=${(filters.warm * 0.3).toFixed(2)}:gs=0:bs=-${(filters.warm * 0.1).toFixed(2)}`);
       if (filters.cold > 0) vf.push(`colorbalance=rs=-${(filters.cold * 0.1).toFixed(2)}:gs=0:bs=${(filters.cold * 0.3).toFixed(2)}`);
 
-      // Extra effects
       if (extraFx.includes("vignette")) vf.push("vignette=angle=PI/4:mode=forward");
       if (extraFx.includes("letterbox")) vf.push("pad=ih*9/16:ih:(ow-iw)/2:(oh-ih)/2:black");
 
-      // Text overlays (only if font loaded)
       if (hasFont) {
         texts.forEach((t) => {
           const rs = Math.max(0, t.startTime - trimS);
@@ -595,13 +596,9 @@ export default function UploadShorts() {
         });
       }
 
-      // Scale to 1080x1920
       vf.push("scale=1080:1920");
 
-      // Use semicolons to avoid comma conflicts
       if (vf.length) cmd.push("-vf", vf.join(";"));
-
-      // Audio
       if (volume !== 1) cmd.push("-af", `volume=${volume}`);
 
       cmd.push("-b:v", "5000k", "-r", "30", "-movflags", "+faststart", "output.mp4");
@@ -625,11 +622,10 @@ export default function UploadShorts() {
       fd.append("isPublic", "true");
       fd.append("ageRestriction", "none");
 
-            await axios.post(`${BACKEND}/api/uploads`, fd, {
+      await axios.post(`${BACKEND}/api/uploads`, fd, {
         headers: authHeaders(),
       });
 
-      // Clean up FS after success
       try { await ffmpeg.deleteFile("output.mp4"); } catch {}
       try { await ffmpeg.deleteFile("input.mp4"); } catch {}
 
@@ -637,30 +633,28 @@ export default function UploadShorts() {
       toast("Posted!", "success");
 
     } catch (err) {
-  console.error("POST /api/uploads FAILED");
-  console.error("status:", err.response?.status);
-  console.error("data:", err.response?.data);
+      console.error("POST /api/uploads FAILED");
+      console.error("status:", err.response?.status);
+      console.error("data:", err.response?.data);
 
-  // Handle "User not found" - clear stale token
-  if (err.response?.data?.error === "User not found." || err.response?.status === 404) {
-    localStorage.removeItem("mintza_token");
-    toast("Session expired. Please log in again.", "error");
-    setTimeout(() => navigate("/login"), 1500);
-    return;
-  }
+      if (err.response?.data?.error === "User not found." || err.response?.status === 404) {
+        localStorage.removeItem("mintza_token");
+        toast("Session expired. Please log in again.", "error");
+        setTimeout(() => navigate("/login"), 1500);
+        return;
+      }
 
-  toast(
-    "Failed: " +
-      (err.response?.data?.error ||
-        err.response?.data?.message ||
-        err.message ||
-        "Unknown error"),
-    "error"
-  );
-} finally {
+      toast(
+        "Failed: " +
+          (err.response?.data?.error ||
+            err.response?.data?.message ||
+            err.message ||
+            "Unknown error"),
+        "error"
+      );
+    } finally {
       setUploading(false);
     }
-    
   };
 
   const fmt = (s) => {
@@ -1004,26 +998,36 @@ export default function UploadShorts() {
               Sounds
             </p>
             {SOUNDS.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => addMusic(s)}
-                className="flex items-center gap-3 p-3 rounded-xl w-full text-left transition active:scale-[0.98]"
-                style={{ background: TK.surface, border: `1px solid ${TK.border}` }}
-              >
-                <div
-                  className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
-                  style={{ background: `${s.color}18` }}
+              <div key={s.id} className="relative">
+                {/* Navigate to SoundPage on click */}
+                <button
+                  onClick={() => navigate(`/sound/${s.id}`)}
+                  className="flex items-center gap-3 p-3 rounded-xl w-full text-left transition active:scale-[0.98]"
+                  style={{ background: TK.surface, border: `1px solid ${TK.border}` }}
                 >
-                  <Music className="w-4 h-4" style={{ color: s.color }} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate">{s.name}</p>
-                  <p className="text-[10px]" style={{ color: TK.textTertiary }}>
-                    {s.artist} · {s.duration}s
-                  </p>
-                </div>
-                <Plus className="w-4 h-4 flex-shrink-0" style={{ color: TK.textTertiary }} />
-              </button>
+                  <div
+                    className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
+                    style={{ background: `${s.color}18` }}
+                  >
+                    <Music className="w-4 h-4" style={{ color: s.color }} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium truncate">{s.name}</p>
+                    <p className="text-[10px]" style={{ color: TK.textTertiary }}>
+                      {s.artist} · {s.duration}s
+                    </p>
+                  </div>
+                </button>
+                {/* Add to video directly via + button */}
+                <button
+                  onClick={() => addMusic(s)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center transition active:scale-90"
+                  style={{ background: `${TK.pink}20` }}
+                  title="Add to video"
+                >
+                  <Plus className="w-4 h-4" style={{ color: TK.pink }} />
+                </button>
+              </div>
             ))}
             {musicTracks.length > 0 && (
               <div className="pt-2" style={{ borderTop: `1px solid ${TK.border}` }}>
@@ -1411,6 +1415,7 @@ export default function UploadShorts() {
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onClick={togglePlay}
+        style={{ filter: filterCss() }}
       />
 
       {/* Play/Pause overlay */}
@@ -1430,6 +1435,43 @@ export default function UploadShorts() {
         <div className="absolute top-20 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-red-600 px-3 py-1.5 rounded-full">
           <div className="w-2.5 h-2.5 bg-white rounded-full rec-dot" />
           <span className="text-white text-xs font-bold">{fmt(recDur)}</span>
+        </div>
+      )}
+
+      {/* Camera Controls (Only show when no file is loaded) */}
+      {!previewUrl && (
+        <div className="absolute bottom-32 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-6">
+          <div className="flex items-center gap-4">
+            <button 
+              onClick={switchCam}
+              className="tool-btn w-12 h-12 rounded-full flex items-center justify-center"
+              style={{ background: "rgba(255,255,255,0.12)", backdropFilter: "blur(12px)" }}
+            >
+              <RotateCcw className="w-5 h-5" />
+            </button>
+            
+            <button
+              onClick={recording ? stopRec : startRec}
+              className="w-20 h-20 rounded-full border-4 border-white flex items-center justify-center transition active:scale-90"
+            >
+              <div 
+                className="rounded-full transition-all"
+                style={{
+                  width: recording ? "40px" : "60px",
+                  height: recording ? "40px" : "60px",
+                  background: TK.pink,
+                  borderRadius: recording ? "4px" : "50%"
+                }}
+              />
+            </button>
+
+            <button 
+              className="tool-btn w-12 h-12 rounded-full flex items-center justify-center"
+              style={{ background: "rgba(255,255,255,0.12)", backdropFilter: "blur(12px)" }}
+            >
+              <Sparkles className="w-5 h-5" />
+            </button>
+          </div>
         </div>
       )}
 
