@@ -1,80 +1,311 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import {
-  Box, Container, Typography, TextField, Button, 
-  FormControl, RadioGroup, FormControlLabel, Radio, 
-  InputLabel, Select, MenuItem, OutlinedInput, Chip, IconButton 
+  Box,
+  Container,
+  Typography,
+  TextField,
+  Button,
+  FormControl,
+  RadioGroup,
+  FormControlLabel,
+  Radio,
 } from '@mui/material';
-import { Add as AddIcon, Remove as RemoveIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { createProduct } from '../utils/api';
 
 const CreateProduct = () => {
   const navigate = useNavigate();
-  const fileInputRef = useRef(null);
-  
+
   const [formData, setFormData] = useState({
-    name: '', description: '', price: '', type: 'physical',
-    sizes: ['M'], colors: ['#000000'], stock: 0, tags: [], images: []
+    name: '',
+    description: '',
+    price: '',
+    type: 'physical',
+    sizes: ['M'],
+    colors: ['#000000'],
+    stock: 0,
+    tags: [],
+    images: [],
   });
+
   const [loading, setLoading] = useState(false);
 
+  // --------------------------------------------------
+  // Handle text/number inputs
+  // --------------------------------------------------
+  const handleInputChange = (field) => (e) => {
+    setFormData((prev) => ({
+      ...prev,
+      [field]: e.target.value,
+    }));
+  };
+
+  // --------------------------------------------------
+  // Handle product type
+  // --------------------------------------------------
+  const handleTypeChange = (e) => {
+    setFormData((prev) => ({
+      ...prev,
+      type: e.target.value,
+    }));
+  };
+
+  // --------------------------------------------------
+  // Submit product
+  // --------------------------------------------------
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (!formData.name.trim()) {
+      alert('Please enter a product name.');
+      return;
+    }
+
+    if (!formData.price || Number(formData.price) <= 0) {
+      alert('Please enter a valid price.');
+      return;
+    }
+
+    if (!formData.description.trim()) {
+      alert('Please enter a description.');
+      return;
+    }
+
+    if (
+      formData.type === 'physical' &&
+      Number(formData.stock) < 0
+    ) {
+      alert('Stock cannot be negative.');
+      return;
+    }
+
     setLoading(true);
+
     try {
-      // Note: In a real app with S3, you upload files first to get URLs, 
-      // then send URLs. For this backend example, we send FormData directly.
-      const data = new FormData();
-      data.append('name', formData.name);
-      data.append('description', formData.description);
-      data.append('price', formData.price);
-      data.append('type', formData.type);
-      data.append('stock', formData.stock);
-      data.append('tags', JSON.stringify(formData.tags));
-      data.append('sizes', JSON.stringify(formData.sizes));
-      data.append('colors', JSON.stringify(formData.colors));
-      
-      // Append images (if using the backend upload middleware)
-      formData.images.forEach(img => {
-        // Assuming img is a File object from state. 
-        // If you are storing base64 strings, handle accordingly.
-        if (img.file) data.append('images', img.file);
-      });
+      const data = {
+        name: formData.name.trim(),
+        description: formData.description.trim(),
+        price: Number(formData.price),
+        type: formData.type,
+        stock:
+          formData.type === 'physical'
+            ? Number(formData.stock || 0)
+            : 0,
+        tags: formData.tags,
+        sizes:
+          formData.type === 'physical'
+            ? formData.sizes
+            : [],
+        colors:
+          formData.type === 'physical'
+            ? formData.colors
+            : [],
+        images: [],
+      };
 
       await createProduct(data);
-      navigate('/'); // Go back to browse
+
+      alert('Product created successfully!');
+
+      // Go back to browse page
+      navigate('/');
     } catch (err) {
-      console.error(err);
-      alert("Failed to create product");
+      console.error('Create product error:', err);
+
+      alert(
+        err?.message ||
+        'Failed to create product. Please try again.'
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  // Simplified Handlers for brevity (refer to original logic for full implementation)
-  const handleInputChange = (field) => (e) => setFormData({ ...formData, [field]: e.target.value });
-
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
-      <Typography variant="h4" mb={3}>Sell Your Product</Typography>
-      
-      <Box component="form" onSubmit={handleSubmit} sx={{ bgcolor: '#1e1e1e', p: 3, borderRadius: 2 }}>
-        <FormControl component="fieldset" sx={{ mb: 3 }}>
-          <RadioGroup row value={formData.type} onChange={(e) => setFormData({...formData, type: e.target.value})}>
-            <FormControlLabel value="physical" control={<Radio />} label="Physical" />
-            <FormControlLabel value="digital" control={<Radio />} label="Digital" />
+    <Container
+      maxWidth="md"
+      sx={{
+        py: 4,
+      }}
+    >
+      {/* PAGE TITLE */}
+      <Typography
+        variant="h4"
+        sx={{
+          mb: 3,
+          fontWeight: 'bold',
+        }}
+      >
+        Sell Your Product
+      </Typography>
+
+      {/* FORM */}
+      <Box
+        component="form"
+        onSubmit={handleSubmit}
+        sx={{
+          bgcolor: '#1e1e1e',
+          p: 3,
+          borderRadius: 2,
+        }}
+      >
+        {/* PRODUCT TYPE */}
+        <FormControl
+          component="fieldset"
+          sx={{
+            mb: 3,
+          }}
+        >
+          <Typography
+            variant="subtitle1"
+            sx={{
+              mb: 1,
+              color: 'white',
+            }}
+          >
+            Product Type
+          </Typography>
+
+          <RadioGroup
+            row
+            value={formData.type}
+            onChange={handleTypeChange}
+          >
+            <FormControlLabel
+              value="physical"
+              control={<Radio />}
+              label="Physical"
+            />
+
+            <FormControlLabel
+              value="digital"
+              control={<Radio />}
+              label="Digital"
+            />
           </RadioGroup>
         </FormControl>
 
-        <TextField fullWidth label="Name" required sx={{ mb: 2 }} onChange={handleInputChange('name')} />
-        <TextField fullWidth label="Price" type="number" required sx={{ mb: 2 }} onChange={handleInputChange('price')} />
-        <TextField fullWidth label="Description" multiline rows={3} required sx={{ mb: 2 }} onChange={handleInputChange('description')} />
-        
+        {/* NAME */}
+        <TextField
+          fullWidth
+          label="Product Name"
+          required
+          value={formData.name}
+          onChange={handleInputChange('name')}
+          sx={{
+            mb: 2,
+          }}
+        />
+
+        {/* PRICE */}
+        <TextField
+          fullWidth
+          label="Price"
+          type="number"
+          required
+          value={formData.price}
+          onChange={handleInputChange('price')}
+          inputProps={{
+            min: 0,
+            step: '0.01',
+          }}
+          sx={{
+            mb: 2,
+          }}
+        />
+
+        {/* DESCRIPTION */}
+        <TextField
+          fullWidth
+          label="Description"
+          multiline
+          rows={4}
+          required
+          value={formData.description}
+          onChange={handleInputChange('description')}
+          sx={{
+            mb: 2,
+          }}
+        />
+
+        {/* PHYSICAL PRODUCT FIELDS */}
         {formData.type === 'physical' && (
-           <TextField fullWidth label="Stock" type="number" sx={{ mb: 2 }} onChange={handleInputChange('stock')} />
+          <>
+            {/* STOCK */}
+            <TextField
+              fullWidth
+              label="Stock"
+              type="number"
+              value={formData.stock}
+              onChange={handleInputChange('stock')}
+              inputProps={{
+                min: 0,
+              }}
+              sx={{
+                mb: 2,
+              }}
+            />
+
+            {/* INFO */}
+            <Box
+              sx={{
+                mb: 3,
+                p: 2,
+                borderRadius: 1,
+                bgcolor: '#292929',
+              }}
+            >
+              <Typography
+                variant="body2"
+                sx={{
+                  color: '#aaa',
+                }}
+              >
+                Default size: M
+              </Typography>
+
+              <Typography
+                variant="body2"
+                sx={{
+                  color: '#aaa',
+                  mt: 0.5,
+                }}
+              >
+                Default color: Black
+              </Typography>
+            </Box>
+          </>
         )}
 
-        <Button type="submit" variant="contained" disabled={loading} fullWidth>
+        {/* DIGITAL PRODUCT INFO */}
+        {formData.type === 'digital' && (
+          <Box
+            sx={{
+              mb: 3,
+              p: 2,
+              borderRadius: 1,
+              bgcolor: '#292929',
+            }}
+          >
+            <Typography
+              variant="body2"
+              sx={{
+                color: '#aaa',
+              }}
+            >
+              This product will be listed as a digital product.
+            </Typography>
+          </Box>
+        )}
+
+        {/* SUBMIT */}
+        <Button
+          type="submit"
+          variant="contained"
+          disabled={loading}
+          fullWidth
+          size="large"
+        >
           {loading ? 'Creating...' : 'List Product'}
         </Button>
       </Box>
