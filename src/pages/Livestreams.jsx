@@ -26,7 +26,7 @@ const StreamCardSkeleton = () => (
 
 // --- STREAM CARD COMPONENT ---
 const StreamCard = ({ stream }) => (
-  <Link to={`/live/${stream.id}`} className="group block">
+  <Link to={`/watchs/${stream.id}`} className="group block">
     <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-[#18181b] border border-transparent group-hover:border-[#9146FF] transition-all duration-200">
       <img
         src={stream.thumbnail || "https://via.placeholder.com/640x360/18181b/9146FF?text=Live"}
