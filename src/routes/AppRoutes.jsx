@@ -208,7 +208,7 @@ function AppRoutes() {
         {/* ======================================================
             PROFILES
         ====================================================== */}
-        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/profile/:id" element={<ProfilePage />} />
         <Route
           path="/viewprofile/:username"
           element={<ViewProfilePage />}
