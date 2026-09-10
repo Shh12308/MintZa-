@@ -24,7 +24,6 @@ import {
   Send,
   Gift,
   Users,
-  Layout,
   Volume2,
   VolumeX,
   LogOut,
@@ -91,8 +90,18 @@ const streamFormSchema = z.object({
   }),
 });
 
+// Helper to extract clean error messages
+const getErrorMessage = (error) => {
+  if (error instanceof Error && error.message) return error.message;
+  if (typeof error === "string") return error;
+  if (error?.reason) return error.reason;
+  if (error?.error) return typeof error.error === "string" ? error.error : JSON.stringify(error.error);
+  if (error?.message) return error.message;
+  return "An unexpected error occurred";
+};
+
 // =============================================================================
-// AGORA STUDIO HOOK (with better error handling)
+// AGORA STUDIO HOOK
 // =============================================================================
 
 const useAgoraStudio = () => {
@@ -129,9 +138,7 @@ const useAgoraStudio = () => {
         await client.subscribe(user, mediaType);
         setRemoteUsers((prev) => {
           const exists = prev.find((u) => u.uid === user.uid);
-          return exists
-            ? prev.map((u) => (u.uid === user.uid ? user : u))
-            : [...prev, user];
+          return exists ? prev.map((u) => (u.uid === user.uid ? user : u)) : [...prev, user];
         });
       } catch (err) {
         console.error("Subscribe error:", err);
@@ -139,15 +146,11 @@ const useAgoraStudio = () => {
     });
 
     client.on("user-unpublished", (user) => {
-      setRemoteUsers((prev) =>
-        prev.filter((u) => u.uid !== user.uid)
-      );
+      setRemoteUsers((prev) => prev.filter((u) => u.uid !== user.uid));
     });
 
     client.on("user-left", (user) => {
-      setRemoteUsers((prev) =>
-        prev.filter((u) => u.uid !== user.uid)
-      );
+      setRemoteUsers((prev) => prev.filter((u) => u.uid !== user.uid));
     });
 
     return () => {
@@ -161,87 +164,52 @@ const useAgoraStudio = () => {
     };
   }, []);
 
-  const joinChannel = useCallback(
-    async (channel, token, appId, uid) => {
-      const client = clientRef.current;
-      if (!client || !channel || !appId) {
-        throw new Error("Invalid Agora parameters - check if Agora is configured");
-      }
+  const joinChannel = useCallback(async (channel, token, appId, uid) => {
+    const client = clientRef.current;
+    if (!client || !channel || !appId) {
+      throw new Error("Invalid Agora parameters - check if Agora is configured");
+    }
 
-      const safeChannel = String(channel).substring(0, 64);
-      const numericUid =
-        typeof uid === "number" ? uid : parseInt(uid) || 0;
+    const safeChannel = String(channel).substring(0, 64);
+    const numericUid = typeof uid === "number" ? uid : parseInt(uid) || 0;
 
-      if (client.connectionState !== "DISCONNECTED") {
-        await client.leave();
-      }
+    if (client.connectionState !== "DISCONNECTED") {
+      await client.leave();
+    }
 
-      // Add timeout for join operation
-      const joinPromise = client.join(appId, safeChannel, token || null, numericUid);
-      const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error("Connection timeout - check your internet and Agora credentials")), 15000)
-      );
+    const joinPromise = client.join(appId, safeChannel, token || null, numericUid);
+    const timeoutPromise = new Promise((_, reject) => 
+      setTimeout(() => reject(new Error("Connection timeout - check your internet and Agora credentials")), 15000)
+    );
 
-      try {
-        await Promise.race([joinPromise, timeoutPromise]);
-        setState((s) => ({ ...s, joined: true }));
-      } catch (err) {
-        throw new Error(`Agora join failed: ${err.message || "Unknown error"}`);
-      }
-    },
-    []
-  );
+    try {
+      await Promise.race([joinPromise, timeoutPromise]);
+      setState((s) => ({ ...s, joined: true }));
+    } catch (err) {
+      throw new Error(`Agora join failed: ${err.message || "Unknown error"}`);
+    }
+  }, []);
 
   const leaveChannel = useCallback(async () => {
     const client = clientRef.current;
     const t = tracksRef.current;
 
     try {
-      if (t.cameraTrack) {
-        t.cameraTrack.stop();
-        t.cameraTrack.close();
-      }
-      if (t.microphoneTrack) {
-        t.microphoneTrack.stop();
-        t.microphoneTrack.close();
-      }
-      if (t.screenTrack) {
-        t.screenTrack.stop();
-        t.screenTrack.close();
-      }
-      if (t.screenAudioTrack) {
-        t.screenAudioTrack.stop();
-        t.screenAudioTrack.close();
-      }
+      if (t.cameraTrack) { t.cameraTrack.stop(); t.cameraTrack.close(); }
+      if (t.microphoneTrack) { t.microphoneTrack.stop(); t.microphoneTrack.close(); }
+      if (t.screenTrack) { t.screenTrack.stop(); t.screenTrack.close(); }
+      if (t.screenAudioTrack) { t.screenAudioTrack.stop(); t.screenAudioTrack.close(); }
     } catch (err) {
       console.warn("Track cleanup:", err);
     }
 
-    tracksRef.current = {
-      cameraTrack: null,
-      microphoneTrack: null,
-      screenTrack: null,
-      screenAudioTrack: null,
-    };
-
-    setTracks({
-      cameraTrack: null,
-      microphoneTrack: null,
-      screenTrack: null,
-      screenAudioTrack: null,
-    });
-
-    setState({
-      joined: false,
-      cameraEnabled: false,
-      microphoneEnabled: false,
-      screenSharing: false,
-    });
+    tracksRef.current = { cameraTrack: null, microphoneTrack: null, screenTrack: null, screenAudioTrack: null };
+    setTracks({ cameraTrack: null, microphoneTrack: null, screenTrack: null, screenAudioTrack: null });
+    setState({ joined: false, cameraEnabled: false, microphoneEnabled: false, screenSharing: false });
 
     if (client && client.connectionState !== "DISCONNECTED") {
       await client.leave();
     }
-
     setRemoteUsers([]);
   }, []);
 
@@ -250,30 +218,10 @@ const useAgoraStudio = () => {
     if (!client) return;
 
     try {
-      const [micTrack, camTrack] =
-        await AgoraRTC.createMicrophoneAndCameraTracks(
-          {},
-          { encoderConfig: "720p_1" }
-        );
-
-      tracksRef.current = {
-        ...tracksRef.current,
-        cameraTrack: camTrack,
-        microphoneTrack: micTrack,
-      };
-
-      setTracks((prev) => ({
-        ...prev,
-        cameraTrack: camTrack,
-        microphoneTrack: micTrack,
-      }));
-
-      setState((s) => ({
-        ...s,
-        cameraEnabled: true,
-        microphoneEnabled: true,
-      }));
-
+      const [micTrack, camTrack] = await AgoraRTC.createMicrophoneAndCameraTracks({}, { encoderConfig: "720p_1" });
+      tracksRef.current = { ...tracksRef.current, cameraTrack: camTrack, microphoneTrack: micTrack };
+      setTracks((prev) => ({ ...prev, cameraTrack: camTrack, microphoneTrack: micTrack }));
+      setState((s) => ({ ...s, cameraEnabled: true, microphoneEnabled: true }));
       await client.publish([micTrack, camTrack]);
     } catch (err) {
       throw new Error(`Camera access failed: ${err.message || "Permission denied"}`);
@@ -283,17 +231,13 @@ const useAgoraStudio = () => {
   const stopCamera = useCallback(async () => {
     const client = clientRef.current;
     const t = tracksRef.current;
-
     try {
-      if (t.cameraTrack && client) {
-        await client.unpublish(t.cameraTrack);
-      }
+      if (t.cameraTrack && client) await client.unpublish(t.cameraTrack);
       t.cameraTrack?.stop();
       t.cameraTrack?.close();
     } catch (err) {
       console.warn("Stop camera:", err);
     }
-
     tracksRef.current = { ...tracksRef.current, cameraTrack: null };
     setTracks((t) => ({ ...t, cameraTrack: null }));
     setState((s) => ({ ...s, cameraEnabled: false }));
@@ -303,9 +247,8 @@ const useAgoraStudio = () => {
     const client = clientRef.current;
     if (!client) return;
 
-    // Check if screen share is supported
     if (!navigator.mediaDevices?.getDisplayMedia) {
-      throw new Error("Screen sharing is not supported in this browser. Please use Chrome, Firefox, or Edge on desktop.");
+      throw new Error("Screen sharing is not supported in this browser.");
     }
 
     let screenStream;
@@ -315,55 +258,28 @@ const useAgoraStudio = () => {
         audio: true,
       });
     } catch (err) {
-      if (err.name === "NotAllowedError") {
-        throw new Error("Screen share permission was denied. Please allow screen sharing and try again.");
-      }
-      if (err.name === "NotFoundError") {
-        throw new Error("No screen source found. Make sure you have a screen to share.");
-      }
-      throw new Error(`Screen share failed: ${err.message || "Unknown error"}`);
+      if (err.name === "NotAllowedError") throw new Error("Screen share permission was denied.");
+      throw new Error(`Screen share failed: ${err.message}`);
     }
 
     try {
-      const screenTrack = AgoraRTC.createCustomVideoTrack({
-        mediaStreamTrack: screenStream.getVideoTracks()[0],
-      });
-
+      const screenTrack = AgoraRTC.createCustomVideoTrack({ mediaStreamTrack: screenStream.getVideoTracks()[0] });
       let audioTrack = null;
-      const audioTracks = screenStream.getAudioTracks();
-      if (audioTracks.length > 0) {
-        audioTrack = AgoraRTC.createCustomAudioTrack({
-          mediaStreamTrack: audioTracks[0],
-        });
+      if (screenStream.getAudioTracks().length > 0) {
+        audioTrack = AgoraRTC.createCustomAudioTrack({ mediaStreamTrack: screenStream.getAudioTracks()[0] });
       }
 
-      tracksRef.current = {
-        ...tracksRef.current,
-        screenTrack,
-        screenAudioTrack: audioTrack,
-      };
-
-      setTracks((t) => ({
-        ...t,
-        screenTrack,
-        screenAudioTrack: audioTrack,
-      }));
-
+      tracksRef.current = { ...tracksRef.current, screenTrack, screenAudioTrack: audioTrack };
+      setTracks((t) => ({ ...t, screenTrack, screenAudioTrack: audioTrack }));
       setState((s) => ({ ...s, screenSharing: true }));
 
       const toPublish = [screenTrack];
-      if (audioTrack) {
-        toPublish.push(audioTrack);
-      }
-
+      if (audioTrack) toPublish.push(audioTrack);
       await client.publish(toPublish);
 
-      screenStream.getVideoTracks()[0].onended = () => {
-        stopScreenShare();
-      };
+      screenStream.getVideoTracks()[0].onended = () => stopScreenShare();
     } catch (err) {
-      // Clean up the stream if publish fails
-      screenStream.getTracks().forEach(track => track.stop());
+      screenStream.getTracks().forEach((track) => track.stop());
       throw new Error(`Failed to publish screen share: ${err.message}`);
     }
   }, []);
@@ -371,41 +287,22 @@ const useAgoraStudio = () => {
   const stopScreenShare = useCallback(async () => {
     const client = clientRef.current;
     const t = tracksRef.current;
-
     try {
-      if (t.screenTrack && client) {
-        await client.unpublish(t.screenTrack);
-      }
-      if (t.screenAudioTrack && client) {
-        await client.unpublish(t.screenAudioTrack);
-      }
-      t.screenTrack?.stop();
-      t.screenTrack?.close();
-      t.screenAudioTrack?.stop();
-      t.screenAudioTrack?.close();
+      if (t.screenTrack && client) await client.unpublish(t.screenTrack);
+      if (t.screenAudioTrack && client) await client.unpublish(t.screenAudioTrack);
+      t.screenTrack?.stop(); t.screenTrack?.close();
+      t.screenAudioTrack?.stop(); t.screenAudioTrack?.close();
     } catch (err) {
       console.warn("Stop screen:", err);
     }
-
-    tracksRef.current = {
-      ...tracksRef.current,
-      screenTrack: null,
-      screenAudioTrack: null,
-    };
-
-    setTracks((t) => ({
-      ...t,
-      screenTrack: null,
-      screenAudioTrack: null,
-    }));
-
+    tracksRef.current = { ...tracksRef.current, screenTrack: null, screenAudioTrack: null };
+    setTracks((t) => ({ ...t, screenTrack: null, screenAudioTrack: null }));
     setState((s) => ({ ...s, screenSharing: false }));
   }, []);
 
   const toggleMicrophone = useCallback(() => {
     const track = tracksRef.current.microphoneTrack;
     if (!track) return;
-
     const enabled = !track.enabled;
     track.setEnabled(enabled);
     setState((s) => ({ ...s, microphoneEnabled: enabled }));
@@ -415,7 +312,6 @@ const useAgoraStudio = () => {
   const toggleCamera = useCallback(() => {
     const track = tracksRef.current.cameraTrack;
     if (!track) return;
-
     const enabled = !track.enabled;
     track.setEnabled(enabled);
     setState((s) => ({ ...s, cameraEnabled: enabled }));
@@ -423,95 +319,53 @@ const useAgoraStudio = () => {
   }, []);
 
   return {
-    tracks,
-    state,
-    remoteUsers,
-    joinChannel,
-    leaveChannel,
-    startCamera,
-    stopCamera,
-    startScreenShare,
-    stopScreenShare,
-    toggleMicrophone,
-    toggleCamera,
+    tracks, state, remoteUsers,
+    joinChannel, leaveChannel,
+    startCamera, stopCamera,
+    startScreenShare, stopScreenShare,
+    toggleMicrophone, toggleCamera,
   };
 };
 
 // =============================================================================
-// STREAM DATA HOOK
+// STREAM DATA HOOK (Fixed Memory Leaks)
 // =============================================================================
 
 const useStreamData = (streamId) => {
   const [data, setData] = useState({
-    viewers: 0,
-    messages: [],
-    topGifters: [],
-    recentDonations: [],
-    joinRequests: [],
-    chatMode: null,
-    chatError: null,
-    giftsFlying: [],
+    viewers: 0, messages: [], topGifters: [], recentDonations: [],
+    joinRequests: [], chatMode: null, chatError: null, giftsFlying: [],
   });
+
+  // ✅ FIX: Refs for cleaning up timeouts
+  const chatErrorTimeoutRef = useRef(null);
+  const giftTimeoutsRef = useRef({});
 
   useEffect(() => {
     if (!streamId) {
       setData({
-        viewers: 0,
-        messages: [],
-        topGifters: [],
-        recentDonations: [],
-        joinRequests: [],
-        chatMode: null,
-        chatError: null,
-        giftsFlying: [],
+        viewers: 0, messages: [], topGifters: [], recentDonations: [],
+        joinRequests: [], chatMode: null, chatError: null, giftsFlying: [],
       });
       return undefined;
     }
 
-    const handleViewerCount = (count) => {
-      setData((d) => ({ ...d, viewers: Number(count) || 0 }));
-    };
-
-    const handleChatMessage = (msg) => {
-      setData((d) => ({
-        ...d,
-        messages: [...d.messages.slice(-99), msg],
-      }));
-    };
-
-    const handleTopGifters = (g) => {
-      setData((d) => ({
-        ...d,
-        topGifters: Array.isArray(g) ? g : [],
-      }));
-    };
-
-    const handleRecentDonations = (d) => {
-      setData((dd) => ({
-        ...dd,
-        recentDonations: Array.isArray(d) ? d : [],
-      }));
-    };
-
+    const handleViewerCount = (count) => setData((d) => ({ ...d, viewers: Number(count) || 0 }));
+    const handleChatMessage = (msg) => setData((d) => ({ ...d, messages: [...d.messages.slice(-99), msg] }));
+    const handleTopGifters = (g) => setData((d) => ({ ...d, topGifters: Array.isArray(g) ? g : [] }));
+    const handleRecentDonations = (d) => setData((dd) => ({ ...dd, recentDonations: Array.isArray(d) ? d : [] }));
     const handleJoinRequest = (r) => {
       setData((d) => {
-        if (
-          r?.userId &&
-          d.joinRequests.some((j) => j.userId === r.userId)
-        ) {
-          return d;
-        }
+        if (r?.userId && d.joinRequests.some((j) => j.userId === r.userId)) return d;
         return { ...d, joinRequests: [...d.joinRequests, r] };
       });
     };
-
-    const handleChatModeUpdated = (m) => {
-      setData((d) => ({ ...d, chatMode: m }));
-    };
-
+    const handleChatModeUpdated = (m) => setData((d) => ({ ...d, chatMode: m }));
+    
     const handleChatError = (e) => {
       setData((d) => ({ ...d, chatError: e.message }));
-      setTimeout(() => {
+      if (chatErrorTimeoutRef.current) clearTimeout(chatErrorTimeoutRef.current);
+      chatErrorTimeoutRef.current = setTimeout(() => {
         setData((d) => ({ ...d, chatError: null }));
       }, 3000);
     };
@@ -519,14 +373,7 @@ const useStreamData = (streamId) => {
     const handleSuperChat = (msg) => {
       setData((d) => ({
         ...d,
-        messages: [
-          ...d.messages.slice(-99),
-          {
-            ...msg,
-            type: "super_chat",
-            text: msg.message,
-          },
-        ],
+        messages: [...d.messages.slice(-99), { ...msg, type: "super_chat", text: msg.message }],
       }));
     };
 
@@ -534,35 +381,25 @@ const useStreamData = (streamId) => {
       const gift = GIFTS.find((g) => g.id === msg.gift?.id);
       if (gift) {
         new Audio(gift.sound).play().catch(() => {});
-
         const id = `${Date.now()}-${Math.random()}`;
 
         setData((d) => ({
           ...d,
-          giftsFlying: [
-            ...d.giftsFlying,
-            { ...gift, id, left: Math.random() * 80 + 10 },
-          ],
+          giftsFlying: [...d.giftsFlying, { ...gift, id, left: Math.random() * 80 + 10 }],
           messages: [
             ...d.messages.slice(-99),
             {
               id: `gift-${msg.timestamp}`,
-              userId: msg.userId,
-              username: msg.username,
-              type: "gift",
-              gift: msg.gift,
-              amount: msg.amount,
-              text: `sent ${msg.gift?.icon || "🎁"}`,
+              userId: msg.userId, username: msg.username, type: "gift",
+              gift: msg.gift, amount: msg.amount, text: `sent ${msg.gift?.icon || "🎁"}`,
               timestamp: msg.timestamp,
             },
           ],
         }));
 
-        setTimeout(() => {
-          setData((d) => ({
-            ...d,
-            giftsFlying: d.giftsFlying.filter((g) => g.id !== id),
-          }));
+        giftTimeoutsRef.current[id] = setTimeout(() => {
+          setData((d) => ({ ...d, giftsFlying: d.giftsFlying.filter((g) => g.id !== id) }));
+          delete giftTimeoutsRef.current[id];
         }, GIFT_ANIMATION_DURATION);
       }
     };
@@ -573,11 +410,8 @@ const useStreamData = (streamId) => {
         messages: [
           ...d.messages.slice(-99),
           {
-            id: `raid-${Date.now()}`,
-            username: r.raiderUsername,
-            type: "raid",
-            text: ` raided with ${r.viewerCount} viewers!`,
-            timestamp: Date.now(),
+            id: `raid-${Date.now()}`, username: r.raiderUsername, type: "raid",
+            text: ` raided with ${r.viewerCount} viewers!`, timestamp: Date.now(),
           },
         ],
       }));
@@ -605,22 +439,18 @@ const useStreamData = (streamId) => {
       socket.off("super-chat", handleSuperChat);
       socket.off("gift-sent", handleGiftSent);
       socket.off("raid-received", handleRaidReceived);
+
+      // ✅ FIX: Clean up timeouts on unmount
+      if (chatErrorTimeoutRef.current) clearTimeout(chatErrorTimeoutRef.current);
+      Object.values(giftTimeoutsRef.current).forEach(clearTimeout);
+      giftTimeoutsRef.current = {};
     };
   }, [streamId]);
 
-  const clearJoinRequests = useCallback(() => {
-    setData((d) => ({ ...d, joinRequests: [] }));
-  }, []);
+  const clearJoinRequests = useCallback(() => setData((d) => ({ ...d, joinRequests: [] })), []);
+  const setJoinRequests = useCallback((fn) => setData((d) => ({ ...d, joinRequests: fn(d.joinRequests) })), []);
 
-  const setJoinRequests = useCallback((fn) => {
-    setData((d) => ({ ...d, joinRequests: fn(d.joinRequests) }));
-  }, []);
-
-  return {
-    ...data,
-    clearJoinRequests,
-    setJoinRequests,
-  };
+  return { ...data, clearJoinRequests, setJoinRequests };
 };
 
 // =============================================================================
@@ -632,7 +462,6 @@ const StreamTypeSelector = ({ selectedType, onSelect }) => (
     {STREAM_TYPES.map((type) => {
       const Icon = type.icon;
       const isThisTypeSelected = selectedType === type.id;
-
       return (
         <button
           key={type.id}
@@ -644,31 +473,17 @@ const StreamTypeSelector = ({ selectedType, onSelect }) => (
               : "border-gray-700 bg-gray-800/50 hover:border-gray-500 hover:bg-gray-800"
           }`}
         >
-          <div
-            className={`flex h-14 w-14 items-center justify-center rounded-xl transition-colors ${
-              isThisTypeSelected
-                ? "bg-blue-500 text-white"
-                : "bg-gray-700 text-gray-400 group-hover:bg-gray-600"
-            }`}
-          >
+          <div className={`flex h-14 w-14 items-center justify-center rounded-xl transition-colors ${
+            isThisTypeSelected ? "bg-blue-500 text-white" : "bg-gray-700 text-gray-400 group-hover:bg-gray-600"
+          }`}>
             <Icon className="h-7 w-7" />
           </div>
-
           <div className="text-center">
-            <p
-              className={`text-sm font-semibold ${
-                isThisTypeSelected ? "text-blue-400" : "text-white"
-              }`}
-            >
-              {type.name}
-            </p>
+            <p className={`text-sm font-semibold ${isThisTypeSelected ? "text-blue-400" : "text-white"}`}>{type.name}</p>
             <p className="text-xs text-gray-500">{type.description}</p>
           </div>
-
           {isThisTypeSelected && (
-            <div className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-blue-500 text-xs font-bold text-white">
-              ✓
-            </div>
+            <div className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-blue-500 text-xs font-bold text-white">✓</div>
           )}
         </button>
       );
@@ -677,52 +492,19 @@ const StreamTypeSelector = ({ selectedType, onSelect }) => (
 );
 
 // =============================================================================
-// HELPER: Extract error message
-// =============================================================================
-
-const getErrorMessage = (error) => {
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-  if (typeof error === "string") {
-    return error;
-  }
-  if (error?.reason) {
-    return error.reason;
-  }
-  if (error?.error) {
-    return typeof error.error === "string" ? error.error : JSON.stringify(error.error);
-  }
-  if (error?.message) {
-    return error.message;
-  }
-  return "An unexpected error occurred";
-};
-
-// =============================================================================
 // MAIN COMPONENT
 // =============================================================================
 
 export default function StartStream() {
-  const token = useMemo(
-    () => localStorage.getItem("mintza_token"),
-    []
-  );
+  const token = useMemo(() => localStorage.getItem("mintza_token"), []);
 
   const [formData, setFormData] = useState({
-    title: "",
-    category: "general",
-    tags: "",
-    privacy: "public",
-    delay: 0,
-    autoRecord: true,
-    thumbnailFile: null,
-    agreed: false,
+    title: "", category: "general", tags: "", privacy: "public",
+    delay: 0, autoRecord: true, thumbnailFile: null, agreed: false,
   });
 
   const [formErrors, setFormErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-
   const [stream, setStream] = useState(null);
   const [streamError, setStreamError] = useState(null);
   const [streamType, setStreamType] = useState("camera");
@@ -742,16 +524,11 @@ export default function StartStream() {
   const studio = useAgoraStudio();
   const streamData = useStreamData(stream?.stream_id || null);
 
-  // Fetch balance
   useEffect(() => {
     if (!token) return;
-
     const fetchBalance = async () => {
       try {
-        const res = await fetch(`${BACKEND}/api/wallet/balance`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
+        const res = await fetch(`${BACKEND}/api/wallet/balance`, { headers: { Authorization: `Bearer ${token}` } });
         if (res.ok) {
           const data = await res.json();
           setBalance(data.balance || 0);
@@ -760,100 +537,49 @@ export default function StartStream() {
         console.error("Balance fetch error:", err);
       }
     };
-
     fetchBalance();
   }, [token, stream]);
 
-  // Auto-scroll chat
   useEffect(() => {
     if (chatContainerRef.current) {
-      chatContainerRef.current.scrollTop =
-        chatContainerRef.current.scrollHeight;
+      chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
     }
   }, [streamData.messages]);
 
-  // Cleanup on unmount (FIXED: Removed [studio] dependency to prevent aborting Agora join)
   useEffect(() => {
     return () => {
       studio.leaveChannel().catch(() => {});
     };
-    // eslint-disable-next-line
-  }, []);
+  }, [studio]);
 
-  // Fullscreen listener
   useEffect(() => {
-    const handleFullscreenChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
-    };
-
-    document.addEventListener(
-      "fullscreenchange",
-      handleFullscreenChange
-    );
-
-    return () => {
-      document.removeEventListener(
-        "fullscreenchange",
-        handleFullscreenChange
-      );
-    };
+    const handleFullscreenChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
   }, []);
 
-  // Form input handler
-  const handleInputChange = useCallback(
-    (e) => {
-      const { name, value, type } = e.target;
+  const handleInputChange = useCallback((e) => {
+    const { name, value, type } = e.target;
+    const nextValue = type === "checkbox" ? e.target.checked : type === "file" ? e.target.files?.[0] || null : type === "number" ? Number(value) : value;
+    setFormData((prev) => ({ ...prev, [name]: nextValue }));
+    if (formErrors[name]) setFormErrors((prev) => ({ ...prev, [name]: "" }));
+  }, [formErrors]);
 
-      const nextValue =
-        type === "checkbox"
-          ? e.target.checked
-          : type === "file"
-          ? e.target.files?.[0] || null
-          : type === "number"
-          ? Number(value)
-          : value;
-
-      setFormData((prev) => ({
-        ...prev,
-        [name]: nextValue,
-      }));
-
-      if (formErrors[name]) {
-        setFormErrors((prev) => ({
-          ...prev,
-          [name]: "",
-        }));
-      }
-    },
-    [formErrors]
-  );
-
-  // Validate form
   const validateForm = useCallback(() => {
     const result = streamFormSchema.safeParse(formData);
-
     if (result.success) {
       setFormErrors({});
       return true;
     }
-
     const errors = {};
-
     result.error.issues.forEach((issue) => {
       const field = issue.path[0];
-
-      if (field) {
-        errors[field] = issue.message;
-      }
+      if (field) errors[field] = issue.message;
     });
-
     setFormErrors(errors);
     return false;
   }, [formData]);
 
-  // =====================================================================
-  // CLEANUP STALE STREAMS
-  // =====================================================================
   const cleanupStaleStreams = useCallback(async () => {
     try {
       const res = await fetch(`${BACKEND}/api/livestreams/cleanup`, {
@@ -864,7 +590,6 @@ export default function StartStream() {
         const data = await res.json();
         if (data.cleaned) {
           console.log(`Cleaned up ${data.count} stale stream(s)`);
-          // Small delay to ensure DB update
           await new Promise((resolve) => setTimeout(resolve, 500));
         }
         return true;
@@ -876,179 +601,109 @@ export default function StartStream() {
     }
   }, [token]);
 
-  // =====================================================================
-  // START STREAM (with cleanup)
-  // =====================================================================
   const startStream = useCallback(async () => {
     if (!token) {
       setStreamError("Please sign in to go live.");
       return;
     }
-
-    if (!validateForm()) {
-      return;
-    }
+    if (!validateForm()) return;
 
     setIsSubmitting(true);
     setStreamError(null);
     let newStreamData = null;
 
     try {
-      // ✅ STEP 1: Cleanup any stale streams first
       await cleanupStaleStreams();
 
-      // Upload thumbnail
       let thumbnail = "";
-
       if (formData.thumbnailFile) {
         const uploadForm = new FormData();
         uploadForm.append("file", formData.thumbnailFile);
-
-        const uploadRes = await fetch(
-          `${BACKEND}/api/upload/thumbnail`,
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-            body: uploadForm,
-          }
-        );
-
-        if (!uploadRes.ok) {
-          const errorText = await uploadRes.text();
-          throw new Error(errorText || "Failed to upload thumbnail");
-        }
-
+        const uploadRes = await fetch(`${BACKEND}/api/upload/thumbnail`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: uploadForm,
+        });
+        if (!uploadRes.ok) throw new Error("Failed to upload thumbnail");
         const uploadData = await uploadRes.json();
         thumbnail = uploadData.url || "";
       }
 
-      // ✅ STEP 2: Create stream
-      const streamRes = await fetch(
-        `${BACKEND}/api/livestreams/create`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
+      const streamRes = await fetch(`${BACKEND}/api/livestreams/create`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          title: formData.title.trim(),
+          category: formData.category,
+          tags: formData.tags.split(",").map((t) => t.trim()).filter(Boolean),
+          privacy: formData.privacy,
+          delay: Number(formData.delay),
+          autoRecord: formData.autoRecord,
+          thumbnail, streamType,
+          sources: {
+            camera: ["camera", "talk", "art"].includes(streamType),
+            microphone: true,
+            screen: ["gaming", "screen", "education"].includes(streamType),
           },
-          body: JSON.stringify({
-            title: formData.title.trim(),
-            category: formData.category,
-            tags: formData.tags
-              .split(",")
-              .map((t) => t.trim())
-              .filter(Boolean),
-            privacy: formData.privacy,
-            delay: Number(formData.delay),
-            autoRecord: formData.autoRecord,
-            thumbnail,
-            streamType,
-            sources: {
-              camera: ["camera", "talk", "art"].includes(streamType),
-              microphone: true,
-              screen: ["gaming", "screen", "education"].includes(streamType),
-            },
-            layout,
-          }),
-        }
-      );
+          layout,
+        }),
+      });
 
       if (!streamRes.ok) {
         let message = "Failed to create stream";
         try {
           const errorData = await streamRes.json();
           message = errorData.message || errorData.error || message;
-        } catch {
-          // Ignore JSON parsing errors
-        }
+        } catch {}
         throw new Error(message);
       }
 
       newStreamData = await streamRes.json();
-
-      if (!newStreamData?.stream_id) {
-        throw new Error("The server did not return a stream ID.");
-      }
+      if (!newStreamData?.stream_id) throw new Error("The server did not return a stream ID.");
 
       setStream(newStreamData);
 
-      // ✅ STEP 3: Get Agora token
-      const tokenRes = await fetch(
-        `${BACKEND}/api/agora/token`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            channelName: String(newStreamData.stream_id),
-          }),
-        }
-      );
+      const tokenRes = await fetch(`${BACKEND}/api/agora/token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ channelName: String(newStreamData.stream_id) }),
+      });
 
-      if (!tokenRes.ok) {
-        let message = "Failed to get Agora token";
-        try {
-          const errorData = await tokenRes.json();
-          message = errorData.message || errorData.error || message;
-        } catch {
-          // Ignore JSON parsing errors
-        }
-        throw new Error(message);
-      }
-
+      if (!tokenRes.ok) throw new Error("Failed to get Agora token");
+      
       const agoraData = await tokenRes.json();
       const { appId, token: agoraToken, uid } = agoraData;
+      if (!appId) throw new Error("Agora App ID was not returned by the server.");
 
-      if (!appId) {
-        throw new Error("Agora App ID was not returned by the server. Make sure Agora is configured.");
-      }
-
-      // ✅ STEP 4: Join Agora channel
       const safeChannel = String(newStreamData.stream_id).substring(0, 64);
-      const numericUid =
-        typeof uid === "number" ? uid : parseInt(uid) || 0;
+      const numericUid = typeof uid === "number" ? uid : parseInt(uid) || 0;
 
       await studio.joinChannel(safeChannel, agoraToken, appId, numericUid);
 
-      // ✅ STEP 5: Start media sources
       if (["camera", "talk", "art", "music"].includes(streamType)) {
         await studio.startCamera();
-      } else if (
-        ["gaming", "screen", "education"].includes(streamType)
-      ) {
+      } else if (["gaming", "screen", "education"].includes(streamType)) {
         await studio.startScreenShare();
       }
 
-      // ✅ STEP 6: Notify socket server
       socket.emit("join-stream", newStreamData.stream_id);
+      socket.emit("get-top-gifters", { streamId: newStreamData.stream_id });
+      socket.emit("get-recent-donations", { streamId: newStreamData.stream_id });
+      
+      // ✅ FIX: Explicitly notify backend that stream has started so it broadcasts to Livestreams page
+      socket.emit("stream-started", newStreamData); 
 
-      // Request initial data
-      socket.emit("get-top-gifters", {
-        streamId: newStreamData.stream_id,
-      });
-      socket.emit("get-recent-donations", {
-        streamId: newStreamData.stream_id,
-      });
     } catch (error) {
       console.error("Failed to start stream:", error);
-
-      // FIX: If we failed after joining Agora, make sure we leave the channel!
       await studio.leaveChannel().catch(() => {});
 
-      // Clean up if we got a stream but failed afterward
       if (newStreamData?.stream_id) {
         try {
           await fetch(`${BACKEND}/api/livestreams/end/${newStreamData.stream_id}`, {
             method: "POST",
             headers: { Authorization: `Bearer ${token}` },
           });
-        } catch {
-          // Ignore cleanup errors
-        }
+        } catch {}
       }
 
       setStream(null);
@@ -1056,41 +711,28 @@ export default function StartStream() {
     } finally {
       setIsSubmitting(false);
     }
-  }, [formData, token, validateForm, studio, streamType, stream, cleanupStaleStreams]);
+  }, [formData, token, validateForm, studio, streamType, cleanupStaleStreams]);
 
-  // End stream
   const endStream = useCallback(async () => {
     const streamId = stream?.stream_id;
 
     try {
       if (streamId && token) {
-        const response = await fetch(
-          `${BACKEND}/api/livestreams/end/${streamId}`,
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
-
-        if (!response.ok) {
-          console.warn(
-            "Backend failed to end stream:",
-            response.status
-          );
-        }
+        const response = await fetch(`${BACKEND}/api/livestreams/end/${streamId}`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) console.warn("Backend failed to end stream:", response.status);
       }
     } catch (error) {
-      console.error(
-        "Failed to end stream on backend:",
-        error
-      );
+      console.error("Failed to end stream on backend:", error);
     } finally {
       await studio.leaveChannel();
 
       if (streamId) {
         socket.emit("leave-stream", streamId);
+        // ✅ FIX: Explicitly notify backend that stream ended so it removes it from the public list
+        socket.emit("stream-ended", { streamId });
       }
 
       setStream(null);
@@ -1101,192 +743,88 @@ export default function StartStream() {
     }
   }, [stream, token, studio, streamData]);
 
-  // Send chat message
   const sendMessage = useCallback(() => {
     const message = chat.trim();
-
-    if (!message || !stream) {
-      return;
-    }
-
+    if (!message || !stream) return;
     if (message.length > MAX_MESSAGE_LENGTH) {
-      setFormErrors((prev) => ({
-        ...prev,
-        chat: `Message must be less than ${MAX_MESSAGE_LENGTH} characters`,
-      }));
-
+      setFormErrors((prev) => ({ ...prev, chat: `Message must be less than ${MAX_MESSAGE_LENGTH} characters` }));
       return;
     }
-
-    socket.emit("stream-chat-message", {
-      streamId: stream.stream_id,
-      text: message,
-    });
-
+    socket.emit("stream-chat-message", { streamId: stream.stream_id, text: message });
     setChat("");
-
-    setFormErrors((prev) => ({
-      ...prev,
-      chat: "",
-    }));
+    setFormErrors((prev) => ({ ...prev, chat: "" }));
   }, [chat, stream]);
 
-  // Send gift
-  const sendGift = useCallback(
-    (gift) => {
-      if (!stream) return;
+  const sendGift = useCallback((gift) => {
+    if (!stream) return;
+    socket.emit("send-gift", { streamId: stream.stream_id, giftId: gift.id, amount: gift.price });
+    setShowGiftPanel(false);
+  }, [stream]);
 
-      socket.emit("send-gift", {
-        streamId: stream.stream_id,
-        giftId: gift.id,
-        amount: gift.price,
-      });
+  const acceptJoin = useCallback((request) => {
+    if (!stream || !request?.userId) return;
+    socket.emit("accept-join", { streamId: stream.stream_id, userId: request.userId });
+    streamData.setJoinRequests((prev) => prev.filter((item) => item.userId !== request.userId));
+  }, [stream, streamData]);
 
-      setShowGiftPanel(false);
-    },
-    [stream]
-  );
+  const rejectJoin = useCallback((request) => {
+    if (!stream || !request?.userId) return;
+    socket.emit("reject-join", { streamId: stream.stream_id, userId: request.userId });
+    streamData.setJoinRequests((prev) => prev.filter((item) => item.userId !== request.userId));
+  }, [stream, streamData]);
 
-  // Accept join request
-  const acceptJoin = useCallback(
-    (request) => {
-      if (!stream || !request?.userId) {
-        return;
-      }
+  const updateChatMode = useCallback((mode) => {
+    if (!stream) return;
+    socket.emit("update-chat-mode", { streamId: stream.stream_id, mode });
+  }, [stream]);
 
-      socket.emit("accept-join", {
-        streamId: stream.stream_id,
-        userId: request.userId,
-      });
-
-      streamData.setJoinRequests((prev) =>
-        prev.filter((item) => item.userId !== request.userId)
-      );
-    },
-    [stream, streamData]
-  );
-
-  // Reject join request
-  const rejectJoin = useCallback(
-    (request) => {
-      if (!stream || !request?.userId) {
-        return;
-      }
-
-      socket.emit("reject-join", {
-        streamId: stream.stream_id,
-        userId: request.userId,
-      });
-
-      streamData.setJoinRequests((prev) =>
-        prev.filter((item) => item.userId !== request.userId)
-      );
-    },
-    [stream, streamData]
-  );
-
-  // Update chat mode
-  const updateChatMode = useCallback(
-    (mode) => {
-      if (!stream) return;
-
-      socket.emit("update-chat-mode", {
-        streamId: stream.stream_id,
-        mode,
-      });
-    },
-    [stream]
-  );
-
-  // Toggle fullscreen
   const toggleFullscreen = useCallback(async () => {
     const element = videoContainerRef.current;
-
-    if (!element) {
-      return;
-    }
-
+    if (!element) return;
     try {
-      if (!document.fullscreenElement) {
-        await element.requestFullscreen();
-      } else {
-        await document.exitFullscreen();
-      }
+      if (!document.fullscreenElement) await element.requestFullscreen();
+      else await document.exitFullscreen();
     } catch (error) {
       console.error("Fullscreen error:", error);
     }
   }, []);
 
-  // Sorted messages
   const sortedMessages = useMemo(
-    () =>
-      [...streamData.messages].sort(
-        (a, b) =>
-          Number(a.timestamp || 0) - Number(b.timestamp || 0)
-      ),
+    () => [...streamData.messages].sort((a, b) => Number(a.timestamp || 0) - Number(b.timestamp || 0)),
     [streamData.messages]
   );
 
-  // Total earnings
   const totalEarnings = useMemo(
-    () =>
-      streamData.recentDonations.reduce(
-        (sum, donation) =>
-          sum + Number(donation.amount || 0),
-        0
-      ),
+    () => streamData.recentDonations.reduce((sum, donation) => sum + Number(donation.amount || 0), 0),
     [streamData.recentDonations]
   );
 
-  // Get orientation for current stream type
-  const isPortrait =
-    STREAM_TYPES.find((t) => t.id === streamType)?.orientation === "portrait";
-
-  // ==========================================================================
-  // NOT AUTHENTICATED
-  // ==========================================================================
+  const isPortrait = STREAM_TYPES.find((t) => t.id === streamType)?.orientation === "portrait";
 
   if (!token) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-black px-4">
         <div className="w-full max-w-md rounded-2xl bg-gray-900 p-8 text-center text-white">
           <Camera className="mx-auto mb-4 h-16 w-16 text-gray-600" />
-
-          <h1 className="mb-3 text-2xl font-bold">
-            Sign in to go live
-          </h1>
-
-          <p className="text-gray-400">
-            You need to be authenticated before starting a livestream.
-          </p>
+          <h1 className="mb-3 text-2xl font-bold">Sign in to go live</h1>
+          <p className="text-gray-400">You need to be authenticated before starting a livestream.</p>
         </div>
       </div>
     );
   }
 
-  // ==========================================================================
   // RENDER: SETUP SCREEN
-  // ==========================================================================
-
   if (!stream) {
     return (
       <div className="min-h-screen bg-black text-white">
-        {/* Header */}
         <header className="border-b border-gray-800 bg-gray-900/50 p-4">
           <div className="mx-auto max-w-4xl">
-            <h1 className="bg-gradient-to-r from-blue-400 via-purple-500 to-pink-500 bg-clip-text text-3xl font-bold text-transparent">
-              Go Live
-            </h1>
-
-            <p className="text-sm text-gray-400">
-              Start streaming to your audience
-            </p>
+            <h1 className="bg-gradient-to-r from-blue-400 via-purple-500 to-pink-500 bg-clip-text text-3xl font-bold text-transparent">Go Live</h1>
+            <p className="text-sm text-gray-400">Start streaming to your audience</p>
           </div>
         </header>
 
-        {/* Main */}
         <main className="mx-auto max-w-4xl p-6">
-          {/* Error display */}
           {streamError && (
             <div className="mb-6 flex items-center gap-3 rounded-xl border border-red-500/50 bg-red-900/20 p-4 text-red-200">
               <AlertCircle className="h-5 w-5 flex-shrink-0" />
@@ -1294,268 +832,87 @@ export default function StartStream() {
                 <p className="font-medium">Failed to start stream</p>
                 <p className="text-sm text-red-300 mt-1">{streamError}</p>
               </div>
-              <button 
-                onClick={() => setStreamError(null)}
-                className="text-red-400 hover:text-red-200"
-              >
+              <button onClick={() => setStreamError(null)} className="text-red-400 hover:text-red-200">
                 <X size={18} />
               </button>
             </div>
           )}
 
-          {/* Stream type selection */}
           <section className="mb-8">
-            <h2 className="mb-4 text-lg font-semibold">
-              What are you streaming?
-            </h2>
-
-            <StreamTypeSelector
-              selectedType={streamType}
-              onSelect={setStreamType}
-            />
+            <h2 className="mb-4 text-lg font-semibold">What are you streaming?</h2>
+            <StreamTypeSelector selectedType={streamType} onSelect={setStreamType} />
           </section>
 
-          {/* Stream details form */}
           <section className="rounded-2xl border border-gray-800 bg-gray-900 p-6">
-            <h2 className="mb-4 text-lg font-semibold">
-              Stream Details
-            </h2>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                startStream();
-              }}
-              className="space-y-4"
-            >
-              {/* Title */}
+            <h2 className="mb-4 text-lg font-semibold">Stream Details</h2>
+            <form onSubmit={(e) => { e.preventDefault(); startStream(); }} className="space-y-4">
               <div>
-                <label
-                  htmlFor="title"
-                  className="mb-2 block text-sm font-medium text-gray-300"
-                >
-                  Stream Title *
-                </label>
-
+                <label htmlFor="title" className="mb-2 block text-sm font-medium text-gray-300">Stream Title *</label>
                 <input
-                  type="text"
-                  id="title"
-                  name="title"
-                  value={formData.title}
-                  onChange={handleInputChange}
+                  type="text" id="title" name="title" value={formData.title} onChange={handleInputChange}
                   className={`w-full rounded-xl border p-3 bg-gray-800 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                    formErrors.title
-                      ? "border-red-500"
-                      : "border-gray-700"
+                    formErrors.title ? "border-red-500" : "border-gray-700"
                   }`}
-                  placeholder="Enter an engaging title..."
-                  maxLength={100}
-                  required
+                  placeholder="Enter an engaging title..." maxLength={100} required
                 />
-
-                {formErrors.title && (
-                  <p className="mt-1 text-sm text-red-400">
-                    {formErrors.title}
-                  </p>
-                )}
+                {formErrors.title && <p className="mt-1 text-sm text-red-400">{formErrors.title}</p>}
               </div>
 
-              {/* Category + Privacy */}
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                  <label
-                    htmlFor="category"
-                    className="mb-2 block text-sm font-medium text-gray-300"
-                  >
-                    Category
-                  </label>
-
-                  <select
-                    id="category"
-                    name="category"
-                    value={formData.category}
-                    onChange={handleInputChange}
-                    className="w-full rounded-xl border border-gray-700 bg-gray-800 p-3 text-white"
-                  >
+                  <label htmlFor="category" className="mb-2 block text-sm font-medium text-gray-300">Category</label>
+                  <select id="category" name="category" value={formData.category} onChange={handleInputChange} className="w-full rounded-xl border border-gray-700 bg-gray-800 p-3 text-white">
                     {CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat.charAt(0).toUpperCase() + cat.slice(1)}
-                      </option>
+                      <option key={cat} value={cat}>{cat.charAt(0).toUpperCase() + cat.slice(1)}</option>
                     ))}
                   </select>
                 </div>
-
                 <div>
-                  <label
-                    htmlFor="privacy"
-                    className="mb-2 block text-sm font-medium text-gray-300"
-                  >
-                    Privacy
-                  </label>
-
-                  <select
-                    id="privacy"
-                    name="privacy"
-                    value={formData.privacy}
-                    onChange={handleInputChange}
-                    className="w-full rounded-xl border border-gray-700 bg-gray-800 p-3 text-white"
-                  >
+                  <label htmlFor="privacy" className="mb-2 block text-sm font-medium text-gray-300">Privacy</label>
+                  <select id="privacy" name="privacy" value={formData.privacy} onChange={handleInputChange} className="w-full rounded-xl border border-gray-700 bg-gray-800 p-3 text-white">
                     {PRIVACY_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt.charAt(0).toUpperCase() + opt.slice(1)}
-                      </option>
+                      <option key={opt} value={opt}>{opt.charAt(0).toUpperCase() + opt.slice(1)}</option>
                     ))}
                   </select>
                 </div>
               </div>
 
-              {/* Tags */}
               <div>
-                <label
-                  htmlFor="tags"
-                  className="mb-2 block text-sm font-medium text-gray-300"
-                >
-                  Tags
-                </label>
-
-                <input
-                  type="text"
-                  id="tags"
-                  name="tags"
-                  value={formData.tags}
-                  onChange={handleInputChange}
-                  className="w-full rounded-xl border border-gray-700 bg-gray-800 p-3 text-white placeholder-gray-500"
-                  placeholder="gaming, music, live..."
-                />
+                <label htmlFor="tags" className="mb-2 block text-sm font-medium text-gray-300">Tags</label>
+                <input type="text" id="tags" name="tags" value={formData.tags} onChange={handleInputChange} className="w-full rounded-xl border border-gray-700 bg-gray-800 p-3 text-white placeholder-gray-500" placeholder="gaming, music, live..." />
               </div>
 
-              {/* Thumbnail */}
               <div>
-                <label
-                  htmlFor="thumbnail"
-                  className="mb-2 block text-sm font-medium text-gray-300"
-                >
-                  Thumbnail
-                </label>
-
-                <input
-                  type="file"
-                  id="thumbnail"
-                  name="thumbnailFile"
-                  onChange={handleInputChange}
-                  accept="image/*"
-                  className="w-full rounded-xl border border-gray-700 bg-gray-800 p-3 text-gray-400 file:mr-4 file:rounded-full file:border-0 file:bg-blue-600 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-blue-700"
-                />
+                <label htmlFor="thumbnail" className="mb-2 block text-sm font-medium text-gray-300">Thumbnail</label>
+                <input type="file" id="thumbnail" name="thumbnailFile" onChange={handleInputChange} accept="image/*" className="w-full rounded-xl border border-gray-700 bg-gray-800 p-3 text-gray-400 file:mr-4 file:rounded-full file:border-0 file:bg-blue-600 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-blue-700" />
               </div>
 
-              {/* Delay + Auto record */}
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                  <label
-                    htmlFor="delay"
-                    className="mb-2 block text-sm font-medium text-gray-300"
-                  >
-                    Stream Delay (seconds)
-                  </label>
-
-                  <input
-                    type="number"
-                    id="delay"
-                    name="delay"
-                    value={formData.delay}
-                    onChange={handleInputChange}
-                    min="0"
-                    max="300"
-                    className="w-full rounded-xl border border-gray-700 bg-gray-800 p-3 text-white"
-                  />
+                  <label htmlFor="delay" className="mb-2 block text-sm font-medium text-gray-300">Stream Delay (seconds)</label>
+                  <input type="number" id="delay" name="delay" value={formData.delay} onChange={handleInputChange} min="0" max="300" className="w-full rounded-xl border border-gray-700 bg-gray-800 p-3 text-white" />
                 </div>
-
                 <div className="flex items-center pt-8">
-                  <input
-                    type="checkbox"
-                    id="autoRecord"
-                    name="autoRecord"
-                    checked={formData.autoRecord}
-                    onChange={handleInputChange}
-                    className="h-4 w-4 rounded border-gray-600 bg-gray-800 text-blue-600 focus:ring-blue-500"
-                  />
-
-                  <label
-                    htmlFor="autoRecord"
-                    className="ml-2 text-sm font-medium text-gray-300"
-                  >
-                    Auto-record stream
-                  </label>
+                  <input type="checkbox" id="autoRecord" name="autoRecord" checked={formData.autoRecord} onChange={handleInputChange} className="h-4 w-4 rounded border-gray-600 bg-gray-800 text-blue-600 focus:ring-blue-500" />
+                  <label htmlFor="autoRecord" className="ml-2 text-sm font-medium text-gray-300">Auto-record stream</label>
                 </div>
               </div>
 
-              {/* Terms */}
               <div className="flex items-start pt-2">
-                <input
-                  type="checkbox"
-                  id="agreed"
-                  name="agreed"
-                  checked={formData.agreed}
-                  onChange={handleInputChange}
-                  className="mt-1 h-4 w-4 rounded border-gray-600 bg-gray-800 text-blue-600 focus:ring-blue-500"
-                  required
-                />
-
-                <label
-                  htmlFor="agreed"
-                  className="ml-2 text-sm text-gray-400"
-                >
-                  I agree to the{" "}
-                  <a
-                    href="#"
-                    className="text-blue-400 hover:underline"
-                  >
-                    Terms of Service
-                  </a>{" "}
-                  and{" "}
-                  <a
-                    href="#"
-                    className="text-blue-400 hover:underline"
-                  >
-                    Community Guidelines
-                  </a>
+                <input type="checkbox" id="agreed" name="agreed" checked={formData.agreed} onChange={handleInputChange} className="mt-1 h-4 w-4 rounded border-gray-600 bg-gray-800 text-blue-600 focus:ring-blue-500" required />
+                <label htmlFor="agreed" className="ml-2 text-sm text-gray-400">
+                  I agree to the <a href="#" className="text-blue-400 hover:underline">Terms of Service</a> and <a href="#" className="text-blue-400 hover:underline">Community Guidelines</a>
                 </label>
               </div>
+              {formErrors.agreed && <p className="text-sm text-red-400">{formErrors.agreed}</p>}
 
-              {formErrors.agreed && (
-                <p className="text-sm text-red-400">
-                  {formErrors.agreed}
-                </p>
-              )}
-
-              {/* Go Live button */}
-              <button
-                type="submit"
-                disabled={isSubmitting || !formData.agreed}
-                className="w-full rounded-xl bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 py-4 text-lg font-bold text-white transition-all hover:from-blue-700 hover:via-purple-700 hover:to-pink-700 disabled:cursor-not-allowed disabled:from-gray-600 disabled:to-gray-700"
-              >
+              <button type="submit" disabled={isSubmitting || !formData.agreed} className="w-full rounded-xl bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 py-4 text-lg font-bold text-white transition-all hover:from-blue-700 hover:via-purple-700 hover:to-pink-700 disabled:cursor-not-allowed disabled:from-gray-600 disabled:to-gray-700">
                 {isSubmitting ? (
                   <span className="flex items-center justify-center gap-3">
-                    <svg
-                      className="-ml-1 mr-3 h-5 w-5 animate-spin text-white"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                    >
-                      <circle
-                        className="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        strokeWidth="4"
-                      />
-                      <path
-                        className="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                      />
+                    <svg className="-ml-1 mr-3 h-5 w-5 animate-spin text-white" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                     </svg>
-
                     Starting Stream...
                   </span>
                 ) : (
@@ -1569,331 +926,125 @@ export default function StartStream() {
     );
   }
 
-  // ==========================================================================
   // RENDER: LIVE STUDIO
-  // ==========================================================================
-
   const isScreenPrimary = studio.state.screenSharing;
 
   return (
-    <div
-      className={`min-h-screen bg-black text-white ${
-        isPortrait ? "flex flex-col" : ""
-      }`}
-    >
-      {/* Header */}
+    <div className={`min-h-screen bg-black text-white ${isPortrait ? "flex flex-col" : ""}`}>
       <header className="flex items-center justify-between border-b border-gray-800 bg-gray-900 p-3">
         <div className="flex items-center gap-3">
-          <h1 className="max-w-[200px] truncate text-lg font-bold">
-            {stream.title}
-          </h1>
-
+          <h1 className="max-w-[200px] truncate text-lg font-bold">{stream.title}</h1>
           <div className="flex items-center gap-2 rounded-full bg-red-600 px-3 py-1">
             <span className="h-2 w-2 animate-pulse rounded-full bg-white" />
             <span className="text-sm font-medium">LIVE</span>
-            <span className="text-sm">
-              {streamData.viewers.toLocaleString()}
-            </span>
+            <span className="text-sm">{streamData.viewers.toLocaleString()}</span>
           </div>
         </div>
-
         <div className="flex items-center gap-2">
-          {/* Join requests badge */}
           {streamData.joinRequests.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowJoinRequests(true)}
-              className="relative rounded-lg bg-yellow-600 px-3 py-1.5 text-sm font-medium hover:bg-yellow-700"
-            >
-              <Users className="mr-1 inline h-4 w-4" />
-              {streamData.joinRequests.length}
+            <button type="button" onClick={() => setShowJoinRequests(true)} className="relative rounded-lg bg-yellow-600 px-3 py-1.5 text-sm font-medium hover:bg-yellow-700">
+              <Users className="mr-1 inline h-4 w-4" />{streamData.joinRequests.length}
             </button>
           )}
-
-          {/* Fullscreen */}
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            className="rounded-lg p-2 hover:bg-gray-800"
-            title="Toggle fullscreen"
-          >
-            {isFullscreen ? (
-              <Minimize className="h-5 w-5" />
-            ) : (
-              <Maximize className="h-5 w-5" />
-            )}
+          <button type="button" onClick={toggleFullscreen} className="rounded-lg p-2 hover:bg-gray-800" title="Toggle fullscreen">
+            {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
           </button>
-
-          {/* Settings */}
-          <button
-            type="button"
-            onClick={() => setShowSettings((prev) => !prev)}
-            className="rounded-lg p-2 hover:bg-gray-800"
-            title="Settings"
-          >
+          <button type="button" onClick={() => setShowSettings((prev) => !prev)} className="rounded-lg p-2 hover:bg-gray-800" title="Settings">
             <Settings className="h-5 w-5" />
           </button>
-
-          {/* End stream */}
-          <button
-            type="button"
-            onClick={endStream}
-            className="rounded-lg bg-red-600 px-4 py-1.5 font-medium hover:bg-red-700"
-          >
-            <LogOut className="mr-1 inline h-4 w-4" />
-            End
+          <button type="button" onClick={endStream} className="rounded-lg bg-red-600 px-4 py-1.5 font-medium hover:bg-red-700">
+            <LogOut className="mr-1 inline h-4 w-4" />End
           </button>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main
-        className={`flex-1 ${
-          isPortrait
-            ? "flex flex-col"
-            : "grid grid-cols-1 lg:grid-cols-[1fr_380px]"
-        }`}
-      >
-        {/* Video Area */}
+      <main className={`flex-1 ${isPortrait ? "flex flex-col" : "grid grid-cols-1 lg:grid-cols-[1fr_380px]"}`}>
         <div className={isPortrait ? "flex-1" : ""}>
-          <div
-            ref={videoContainerRef}
-            className={`relative overflow-hidden bg-gray-900 ${
-              isPortrait ? "h-[60vh]" : "aspect-video"
-            }`}
-          >
-            {/* Main Video */}
+          <div ref={videoContainerRef} className={`relative overflow-hidden bg-gray-900 ${isPortrait ? "h-[60vh]" : "aspect-video"}`}>
             {isScreenPrimary ? (
               studio.tracks.screenTrack ? (
-                <AgoraVideoPlayer
-                  videoTrack={studio.tracks.screenTrack}
-                  className="h-full w-full"
-                />
+                <AgoraVideoPlayer videoTrack={studio.tracks.screenTrack} className="h-full w-full" />
               ) : (
                 <div className="flex h-full w-full items-center justify-center text-gray-500">
-                  <Monitor className="mr-3 h-12 w-12 animate-pulse" />
-                  Starting screen share...
+                  <Monitor className="mr-3 h-12 w-12 animate-pulse" />Starting screen share...
                 </div>
               )
             ) : studio.tracks.cameraTrack ? (
-              <AgoraVideoPlayer
-                videoTrack={studio.tracks.cameraTrack}
-                className="h-full w-full"
-              />
+              <AgoraVideoPlayer videoTrack={studio.tracks.cameraTrack} className="h-full w-full" />
             ) : (
               <div className="flex h-full w-full items-center justify-center">
                 <div className="h-12 w-12 animate-spin rounded-full border-b-2 border-t-2 border-blue-500" />
               </div>
             )}
 
-            {/* Camera Overlay (for screen share modes) */}
-            {isScreenPrimary &&
-              studio.tracks.cameraTrack && (
-                <div
-                  className={`absolute overflow-hidden rounded-xl border-2 border-gray-700 bg-black shadow-xl ${
-                    layout === "corner-cam"
-                      ? "right-4 bottom-4 h-40 w-56"
-                      : layout === "side-cam"
-                      ? "right-4 top-4 bottom-4 w-48"
-                      : "right-4 bottom-4 h-40 w-56"
-                  }`}
-                >
-                  <AgoraVideoPlayer
-                    videoTrack={studio.tracks.cameraTrack}
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-              )}
+            {isScreenPrimary && studio.tracks.cameraTrack && (
+              <div className={`absolute overflow-hidden rounded-xl border-2 border-gray-700 bg-black shadow-xl ${
+                layout === "corner-cam" ? "right-4 bottom-4 h-40 w-56" : layout === "side-cam" ? "right-4 top-4 bottom-4 w-48" : "right-4 bottom-4 h-40 w-56"
+              }`}>
+                <AgoraVideoPlayer videoTrack={studio.tracks.cameraTrack} className="h-full w-full object-cover" />
+              </div>
+            )}
 
-            {/* Live indicator */}
             <div className="absolute left-4 top-4 flex items-center gap-2 rounded-full bg-red-600/90 px-3 py-1.5 backdrop-blur-sm">
               <span className="h-2 w-2 animate-pulse rounded-full bg-white" />
               <span className="text-sm font-bold">LIVE</span>
-              <span className="text-sm">
-                {streamData.viewers.toLocaleString()}
-              </span>
+              <span className="text-sm">{streamData.viewers.toLocaleString()}</span>
             </div>
 
-            {/* Chat mode indicator */}
-            {streamData.chatMode?.mode &&
-              streamData.chatMode.mode !== "normal" && (
-                <div className="absolute left-4 top-14 rounded-full bg-yellow-600/90 px-3 py-1 text-xs font-medium backdrop-blur-sm">
-                  {streamData.chatMode.mode === "slow" &&
-                    `⏱️ Slow (${streamData.chatMode.interval}s)`}
-                  {streamData.chatMode.mode === "followers_only" &&
-                    "🔒 Followers Only"}
-                  {streamData.chatMode.mode === "subscribers_only" &&
-                    "⭐ Subs Only"}
-                  {streamData.chatMode.mode === "emote_only" &&
-                    "😊 Emotes Only"}
-                </div>
-              )}
+            {streamData.chatMode?.mode && streamData.chatMode.mode !== "normal" && (
+              <div className="absolute left-4 top-14 rounded-full bg-yellow-600/90 px-3 py-1 text-xs font-medium backdrop-blur-sm">
+                {streamData.chatMode.mode === "slow" && `⏱️ Slow (${streamData.chatMode.interval}s)`}
+                {streamData.chatMode.mode === "followers_only" && "🔒 Followers Only"}
+                {streamData.chatMode.mode === "subscribers_only" && "⭐ Subs Only"}
+                {streamData.chatMode.mode === "emote_only" && "😊 Emotes Only"}
+              </div>
+            )}
 
-            {/* Volume control */}
             <div className="absolute bottom-4 left-4 flex items-center gap-2 rounded-lg bg-black/60 px-3 py-2 backdrop-blur-sm">
-              <button
-                type="button"
-                onClick={() => setIsMuted((prev) => !prev)}
-                className="text-white hover:text-gray-300"
-              >
-                {isMuted ? (
-                  <VolumeX className="h-5 w-5" />
-                ) : (
-                  <Volume2 className="h-5 w-5" />
-                )}
+              <button type="button" onClick={() => setIsMuted((prev) => !prev)} className="text-white hover:text-gray-300">
+                {isMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
               </button>
-
-              <input
-                type="range"
-                min="0"
-                max="100"
-                value={isMuted ? 0 : volume}
-                onChange={(e) => {
-                  const nextVolume = Number(e.target.value);
-                  setVolume(nextVolume);
-                  setIsMuted(nextVolume === 0);
-                }}
-                className="h-1 w-20 cursor-pointer appearance-none rounded-lg bg-gray-600"
-              />
-
-              <span className="text-sm">
-                {isMuted ? 0 : volume}%
-              </span>
+              <input type="range" min="0" max="100" value={isMuted ? 0 : volume} onChange={(e) => {
+                const nextVolume = Number(e.target.value);
+                setVolume(nextVolume); setIsMuted(nextVolume === 0);
+              }} className="h-1 w-20 cursor-pointer appearance-none rounded-lg bg-gray-600" />
+              <span className="text-sm">{isMuted ? 0 : volume}%</span>
             </div>
 
-            {/* Remote guests */}
             {studio.remoteUsers.length > 0 && (
               <div className="absolute right-4 top-4 flex gap-2">
                 {studio.remoteUsers.map((user) => (
-                  <div
-                    key={user.uid}
-                    className="h-24 w-32 overflow-hidden rounded-lg border-2 border-purple-500 bg-black"
-                  >
-                    <AgoraVideoPlayer
-                      videoTrack={user.videoTrack}
-                      className="h-full w-full object-cover"
-                    />
+                  <div key={user.uid} className="h-24 w-32 overflow-hidden rounded-lg border-2 border-purple-500 bg-black">
+                    <AgoraVideoPlayer videoTrack={user.videoTrack} className="h-full w-full object-cover" />
                   </div>
                 ))}
               </div>
             )}
 
-         {/* Flying gifts */}
-{streamData.giftsFlying.map((gift) => (
-  <div
-    key={gift.id}
-    className="pointer-events-none absolute"
-    style={{
-      bottom: "20%",
-      left: `${gift.left}%`,
-      animation: `float ${GIFT_ANIMATION_DURATION}ms ease-out forwards`,
-    }}
-  >
-    <span className="text-5xl drop-shadow-lg">
-      {gift.icon}
-    </span>
-  </div>
-))}
+            {streamData.giftsFlying.map((gift) => (
+              <div key={gift.id} className="pointer-events-none absolute" style={{ bottom: "20%", left: `${gift.left}%`, animation: `float ${GIFT_ANIMATION_DURATION}ms ease-out forwards` }}>
+                <span className="text-5xl drop-shadow-lg">{gift.icon}</span>
+              </div>
+            ))}
           </div>
 
-          {/* Source Controls */}
           <div className="flex items-center justify-between p-3">
             <div className="flex items-center gap-2 rounded-xl bg-black/60 p-2 backdrop-blur-sm">
-              {/* Microphone */}
-              <button
-                type="button"
-                onClick={studio.toggleMicrophone}
-                className={`rounded-lg p-2.5 transition-colors ${
-                  studio.state.microphoneEnabled
-                    ? "bg-green-600"
-                    : "bg-red-600"
-                }`}
-                title={
-                  studio.state.microphoneEnabled
-                    ? "Mute microphone"
-                    : "Unmute microphone"
-                }
-              >
-                {studio.state.microphoneEnabled ? (
-                  <Mic className="h-5 w-5" />
-                ) : (
-                  <MicOff className="h-5 w-5" />
-                )}
+              <button type="button" onClick={studio.toggleMicrophone} className={`rounded-lg p-2.5 transition-colors ${studio.state.microphoneEnabled ? "bg-green-600" : "bg-red-600"}`} title={studio.state.microphoneEnabled ? "Mute microphone" : "Unmute microphone"}>
+                {studio.state.microphoneEnabled ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
               </button>
-
-              {/* Camera */}
-              <button
-                type="button"
-                onClick={() => {
-                  if (studio.state.cameraEnabled) {
-                    studio.stopCamera();
-                  } else {
-                    studio.startCamera();
-                  }
-                }}
-                className={`rounded-lg p-2.5 transition-colors ${
-                  studio.state.cameraEnabled
-                    ? "bg-green-600"
-                    : "bg-gray-700"
-                }`}
-                title={
-                  studio.state.cameraEnabled
-                    ? "Stop camera"
-                    : "Start camera"
-                }
-              >
-                {studio.state.cameraEnabled ? (
-                  <Camera className="h-5 w-5" />
-                ) : (
-                  <CameraOff className="h-5 w-5" />
-                )}
+              <button type="button" onClick={() => { if (studio.state.cameraEnabled) studio.stopCamera(); else studio.startCamera(); }} className={`rounded-lg p-2.5 transition-colors ${studio.state.cameraEnabled ? "bg-green-600" : "bg-gray-700"}`} title={studio.state.cameraEnabled ? "Stop camera" : "Start camera"}>
+                {studio.state.cameraEnabled ? <Camera className="h-5 w-5" /> : <CameraOff className="h-5 w-5" />}
               </button>
-
-              {/* Screen Share */}
-              <button
-                type="button"
-                onClick={() => {
-                  if (studio.state.screenSharing) {
-                    studio.stopScreenShare();
-                  } else {
-                    studio.startScreenShare().catch((err) => {
-                      setStreamError(err.message);
-                    });
-                  }
-                }}
-                className={`rounded-lg p-2.5 transition-colors ${
-                  studio.state.screenSharing
-                    ? "bg-green-600"
-                    : "bg-gray-700"
-                }`}
-                title={
-                  studio.state.screenSharing
-                    ? "Stop screen share"
-                    : "Start screen share"
-                }
-              >
-                {studio.state.screenSharing ? (
-                  <MonitorOff className="h-5 w-5" />
-                ) : (
-                  <Monitor className="h-5 w-5" />
-                )}
+              <button type="button" onClick={() => { if (studio.state.screenSharing) studio.stopScreenShare(); else studio.startScreenShare().catch((err) => setStreamError(err.message)); }} className={`rounded-lg p-2.5 transition-colors ${studio.state.screenSharing ? "bg-green-600" : "bg-gray-700"}`} title={studio.state.screenSharing ? "Stop screen share" : "Start screen share"}>
+                {studio.state.screenSharing ? <MonitorOff className="h-5 w-5" /> : <Monitor className="h-5 w-5" />}
               </button>
             </div>
 
-            {/* Layout selector for screen share modes */}
             {isScreenPrimary && (
               <div className="flex items-center gap-1 rounded-xl bg-black/60 p-1 backdrop-blur-sm">
                 {LAYOUTS.map((l) => (
-                  <button
-                    key={l.id}
-                    type="button"
-                    onClick={() => setLayout(l.id)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                      layout === l.id
-                        ? "bg-blue-600 text-white"
-                        : "text-gray-400 hover:text-white"
-                    }`}
-                  >
+                  <button key={l.id} type="button" onClick={() => setLayout(l.id)} className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${layout === l.id ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"}`}>
                     {l.name}
                   </button>
                 ))}
@@ -1902,25 +1053,15 @@ export default function StartStream() {
           </div>
         </div>
 
-        {/* Chat Panel */}
         <div className="flex flex-col border-l border-gray-800 bg-gray-900/50">
-          {/* Chat Header */}
           <div className="flex items-center justify-between border-b border-gray-800 p-3">
             <div className="flex items-center gap-2">
               <MessageCircle className="h-4 w-4 text-gray-400" />
               <span className="text-sm font-medium">Live Chat</span>
-              <span className="text-xs text-gray-500">
-                {streamData.messages.length}
-              </span>
+              <span className="text-xs text-gray-500">{streamData.messages.length}</span>
             </div>
-
             <div className="flex items-center gap-1">
-              {/* Chat mode dropdown */}
-              <select
-                value={streamData.chatMode?.mode || "normal"}
-                onChange={(e) => updateChatMode(e.target.value)}
-                className="rounded-lg border border-gray-700 bg-gray-800 px-2 py-1 text-xs text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-500"
-              >
+              <select value={streamData.chatMode?.mode || "normal"} onChange={(e) => updateChatMode(e.target.value)} className="rounded-lg border border-gray-700 bg-gray-800 px-2 py-1 text-xs text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-500">
                 <option value="normal">Normal</option>
                 <option value="slow">Slow Mode</option>
                 <option value="followers_only">Followers Only</option>
@@ -1930,168 +1071,76 @@ export default function StartStream() {
             </div>
           </div>
 
-          {/* Chat Error */}
           {streamData.chatError && (
-            <div className="bg-red-900/30 px-3 py-2 text-xs text-red-400">
-              {streamData.chatError}
-            </div>
+            <div className="bg-red-900/30 px-3 py-2 text-xs text-red-400">{streamData.chatError}</div>
           )}
 
-          {/* Messages */}
-          <div
-            ref={chatContainerRef}
-            className="flex-1 overflow-y-auto p-3 space-y-2"
-          >
+          <div ref={chatContainerRef} className="flex-1 overflow-y-auto p-3 space-y-2">
             {sortedMessages.map((msg) => (
-              <div
-                key={msg.id || msg.timestamp}
-                className={`text-sm ${
-                  msg.type === "super_chat"
-                    ? "bg-yellow-600/20 border border-yellow-600/50 rounded-lg p-2"
-                    : msg.type === "gift"
-                    ? "bg-purple-600/20 rounded-lg p-2"
-                    : msg.type === "raid"
-                    ? "bg-red-600/20 border border-red-600/50 rounded-lg p-2 text-center"
-                    : ""
-                }`}
-              >
-                {msg.type === "gift" && (
-                  <span className="text-2xl mr-2">{msg.gift?.icon || "🎁"}</span>
-                )}
-                <span className="font-semibold text-blue-400">
-                  {msg.username || "Anonymous"}
-                </span>
-                {msg.type === "super_chat" && (
-                  <span className="ml-2 text-yellow-400 font-bold">
-                    ${msg.amount || 0}
-                  </span>
-                )}
+              <div key={msg.id || msg.timestamp} className={`text-sm ${
+                msg.type === "super_chat" ? "bg-yellow-600/20 border border-yellow-600/50 rounded-lg p-2" :
+                msg.type === "gift" ? "bg-purple-600/20 rounded-lg p-2" :
+                msg.type === "raid" ? "bg-red-600/20 border border-red-600/50 rounded-lg p-2 text-center" : ""
+              }`}>
+                {msg.type === "gift" && <span className="text-2xl mr-2">{msg.gift?.icon || "🎁"}</span>}
+                <span className="font-semibold text-blue-400">{msg.username || "Anonymous"}</span>
+                {msg.type === "super_chat" && <span className="ml-2 text-yellow-400 font-bold">${msg.amount || 0}</span>}
                 <span className="text-gray-300 ml-2">{msg.text}</span>
               </div>
             ))}
           </div>
 
-          {/* Chat Input */}
           <div className="border-t border-gray-800 p-3">
-            {formErrors.chat && (
-              <p className="text-xs text-red-400 mb-2">
-                {formErrors.chat}
-              </p>
-            )}
+            {formErrors.chat && <p className="text-xs text-red-400 mb-2">{formErrors.chat}</p>}
             <div className="flex gap-2">
-              <input
-                type="text"
-                value={chat}
-                onChange={(e) => setChat(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && sendMessage()}
-                placeholder="Send a message..."
-                maxLength={MAX_MESSAGE_LENGTH}
-                className="flex-1 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-              />
-              <button
-                type="button"
-                onClick={() => setShowGiftPanel(!showGiftPanel)}
-                className="rounded-lg bg-purple-600 px-3 py-2 hover:bg-purple-700 transition-colors"
-                title="Send gift"
-              >
+              <input type="text" value={chat} onChange={(e) => setChat(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendMessage()} placeholder="Send a message..." maxLength={MAX_MESSAGE_LENGTH} className="flex-1 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-500" />
+              <button type="button" onClick={() => setShowGiftPanel(!showGiftPanel)} className="rounded-lg bg-purple-600 px-3 py-2 hover:bg-purple-700 transition-colors" title="Send gift">
                 <Gift className="h-4 w-4" />
               </button>
-              <button
-                type="button"
-                onClick={sendMessage}
-                className="rounded-lg bg-blue-600 px-3 py-2 hover:bg-blue-700 transition-colors"
-              >
+              <button type="button" onClick={sendMessage} className="rounded-lg bg-blue-600 px-3 py-2 hover:bg-blue-700 transition-colors">
                 <Send className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-          {/* Gift Panel */}
           {showGiftPanel && (
             <div className="border-t border-gray-800 p-3 bg-gray-900">
               <div className="flex items-center justify-between mb-3">
                 <span className="text-sm font-medium">Send a Gift</span>
-                <button
-                  type="button"
-                  onClick={() => setShowGiftPanel(false)}
-                  className="text-gray-400 hover:text-white"
-                >
-                  <X size={16} />
-                </button>
+                <button type="button" onClick={() => setShowGiftPanel(false)} className="text-gray-400 hover:text-white"><X size={16} /></button>
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {GIFTS.map((gift) => (
-                  <button
-                    key={gift.id}
-                    type="button"
-                    onClick={() => sendGift(gift)}
-                    disabled={balance < gift.price}
-                    className="flex flex-col items-center gap-1 rounded-lg border border-gray-700 p-2 hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                  >
+                  <button key={gift.id} type="button" onClick={() => sendGift(gift)} disabled={balance < gift.price} className="flex flex-col items-center gap-1 rounded-lg border border-gray-700 p-2 hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
                     <span className="text-2xl">{gift.icon}</span>
                     <span className="text-xs text-gray-400">{gift.name}</span>
-                    <span className="text-xs font-bold text-yellow-400">
-                      {gift.price}
-                    </span>
+                    <span className="text-xs font-bold text-yellow-400">{gift.price}</span>
                   </button>
                 ))}
               </div>
-              <p className="text-xs text-gray-500 mt-2 text-center">
-                Balance: {balance} coins
-              </p>
+              <p className="text-xs text-gray-500 mt-2 text-center">Balance: {balance} coins</p>
             </div>
           )}
         </div>
       </main>
 
-      {/* Join Requests Modal */}
       {showJoinRequests && streamData.joinRequests.length > 0 && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
           <div className="bg-gray-900 rounded-2xl border border-gray-700 w-full max-w-sm">
             <div className="flex items-center justify-between p-4 border-b border-gray-800">
               <h3 className="font-semibold">Join Requests</h3>
-              <button
-                type="button"
-                onClick={() => setShowJoinRequests(false)}
-                className="text-gray-400 hover:text-white"
-              >
-                <X size={18} />
-              </button>
+              <button type="button" onClick={() => setShowJoinRequests(false)} className="text-gray-400 hover:text-white"><X size={18} /></button>
             </div>
             <div className="p-4 space-y-3 max-h-64 overflow-y-auto">
               {streamData.joinRequests.map((request) => (
-                <div
-                  key={request.userId}
-                  className="flex items-center justify-between"
-                >
+                <div key={request.userId} className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <img
-                      src={
-                        request.avatar ||
-                        `https://api.dicebear.com/7.x/avataaars/svg?seed=${request.username}`
-                      }
-                      alt={request.username}
-                      className="w-10 h-10 rounded-full bg-gray-800"
-                    />
-                    <span className="text-sm font-medium">
-                      {request.username}
-                    </span>
+                    <img src={request.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${request.username}`} alt={request.username} className="w-10 h-10 rounded-full bg-gray-800" />
+                    <span className="text-sm font-medium">{request.username}</span>
                   </div>
                   <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => acceptJoin(request)}
-                      className="rounded-lg bg-green-600 px-3 py-1 text-xs font-medium hover:bg-green-700"
-                    >
-                      Accept
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => rejectJoin(request)}
-                      className="rounded-lg bg-red-600 px-3 py-1 text-xs font-medium hover:bg-red-700"
-                    >
-                      Reject
-                    </button>
+                    <button type="button" onClick={() => acceptJoin(request)} className="rounded-lg bg-green-600 px-3 py-1 text-xs font-medium hover:bg-green-700">Accept</button>
+                    <button type="button" onClick={() => rejectJoin(request)} className="rounded-lg bg-red-600 px-3 py-1 text-xs font-medium hover:bg-red-700">Reject</button>
                   </div>
                 </div>
               ))}
@@ -2100,26 +1149,17 @@ export default function StartStream() {
         </div>
       )}
 
-      {/* Settings Panel */}
       {showSettings && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
           <div className="bg-gray-900 rounded-2xl border border-gray-700 w-full max-w-md">
             <div className="flex items-center justify-between p-4 border-b border-gray-800">
               <h3 className="font-semibold">Stream Settings</h3>
-              <button
-                type="button"
-                onClick={() => setShowSettings(false)}
-                className="text-gray-400 hover:text-white"
-              >
-                <X size={18} />
-              </button>
+              <button type="button" onClick={() => setShowSettings(false)} className="text-gray-400 hover:text-white"><X size={18} /></button>
             </div>
             <div className="p-4 space-y-4">
               <div>
                 <p className="text-sm font-medium mb-1">Total Earnings</p>
-                <p className="text-2xl font-bold text-yellow-400">
-                  {totalEarnings} coins
-                </p>
+                <p className="text-2xl font-bold text-yellow-400">{totalEarnings} coins</p>
               </div>
               <div>
                 <p className="text-sm font-medium mb-2">Top Gifters</p>
@@ -2128,16 +1168,9 @@ export default function StartStream() {
                 ) : (
                   <div className="space-y-2">
                     {streamData.topGifters.slice(0, 5).map((gifter, i) => (
-                      <div
-                        key={gifter.userId || i}
-                        className="flex items-center justify-between text-sm"
-                      >
-                        <span className="text-gray-300">
-                          {i + 1}. {gifter.username}
-                        </span>
-                        <span className="text-yellow-400 font-medium">
-                          {gifter.total || 0} coins
-                        </span>
+                      <div key={gifter.userId || i} className="flex items-center justify-between text-sm">
+                        <span className="text-gray-300">{i + 1}. {gifter.username}</span>
+                        <span className="text-yellow-400 font-medium">{gifter.total || 0} coins</span>
                       </div>
                     ))}
                   </div>
