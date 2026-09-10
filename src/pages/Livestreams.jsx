@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { SearchBar, MobileSearchButton } from '../components/UnifiedSearch';
-import { Link } from "react-router-dom";
+import { SearchBar, MobileSearchButton } from "../components/UnifiedSearch";
+import { Link, useLocation } from "react-router-dom";
 import { 
   Radio, Users, Video, MoreHorizontal, Home, MessageSquare, Bell, 
-  Search, Menu, X, ChevronLeft, Settings, History, User 
-} from 'lucide-react';
-import { BACKEND } from '../utils/api';
+  Menu, ChevronLeft, Settings, History, User 
+} from "lucide-react";
+import { BACKEND } from "../utils/api";
 
 // ✅ NEW: Import custom socket hook
 import { useSocketEvent } from "../hooks/useSocket";
@@ -35,7 +35,7 @@ const StreamCard = ({ stream }) => {
     >
       <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-[#18181b] border border-transparent group-hover:border-[#9146FF] transition-all duration-200">
         <img
-          src={stream.thumbnail}
+          src={stream.thumbnail || "https://via.placeholder.com/640x360/18181b/9146FF?text=Live"}
           alt={stream.title}
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
           loading="lazy"
@@ -53,17 +53,17 @@ const StreamCard = ({ stream }) => {
       <div className="flex gap-3 mt-3 px-1">
         <div className="w-10 h-10 rounded-full overflow-hidden flex-shrink-0 bg-[#18181b] border border-[#26262c]">
           <img 
-            src={stream.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${stream.creator_name}`} 
-            alt={stream.creator_name} 
+            src={stream.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${stream.creator_name || 'guest'}`} 
+            alt={stream.creator_name || 'Creator'} 
             className="w-full h-full object-cover"
           />
         </div>
         <div className="flex flex-col min-w-0">
           <h3 className="text-[#efeff1] font-semibold text-sm leading-tight truncate group-hover:text-[#bf94ff] transition-colors">
-            {stream.title}
+            {stream.title || "Untitled Stream"}
           </h3>
           <p className="text-[#adadb8] text-xs mt-1 truncate">
-            {stream.creator_name}
+            {stream.creator_name || "Unknown Creator"}
           </p>
           <div className="flex items-center gap-2 mt-1">
              <span className="text-[#adadb8] text-xs font-semibold bg-[#26262c] px-1.5 py-0.5 rounded hover:bg-[#303032] transition-colors">
@@ -90,14 +90,17 @@ export default function Livestreams() {
   // Sidebar State
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [activeCategory, setActiveCategory] = useState("All");
   
-  // ✅ UPDATED: Standardized roles to match StreamerLive.js
+  const location = useLocation();
   const allowedRoles = ["content_creator", "musician", "admin"];
 
   // --- DATA FETCHING ---
   const fetchUserRole = async () => {
     try {
       const token = localStorage.getItem("mintza_token");
+      if (!token) return setUserRole(null);
+      
       const res = await fetch(`${BACKEND}/api/auth/me`, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -118,10 +121,16 @@ export default function Livestreams() {
       const res = await fetch(`${BACKEND}/api/livestreams`);
       if (!res.ok) throw new Error("Failed to fetch streams");
       const data = await res.json();
-      setStreams(data.streams || []);
+      
+      // ✅ FIX: Normalize stream IDs
+      const normalized = (data.streams || []).map(s => ({
+        ...s,
+        id: s.id || s.stream_id
+      }));
+      setStreams(normalized);
       setError(null);
     } catch (err) {
-      if (err instanceof DOMException) return; // Silently ignore Tab Switch Aborts
+      if (err instanceof DOMException) return; 
       setError(err.message);
     } finally {
       setLoading(false);
@@ -131,12 +140,12 @@ export default function Livestreams() {
   useEffect(() => {
     fetchUserRole();
     loadStreams();
-    // We use sockets now, so no need for polling interval here
+    
+    // Optional: Silently trigger cleanup on the backend when visiting the page
+    fetch(`${BACKEND}/api/livestreams/cleanup`, { method: "POST" }).catch(() => {});
   }, []);
 
-  // ✅ NEW: Socket Integration for Real-time Updates
-  
-  // 1. Listen for Viewer Count updates
+  // ✅ FIX: Socket Integration aligned with backend event names
   useSocketEvent("viewer-count-update", ({ streamId, count }) => {
     setStreams(prev => prev.map(s => {
       if (s.id === streamId || s.stream_id === streamId) {
@@ -146,20 +155,17 @@ export default function Livestreams() {
     }));
   });
 
-  // 2. Listen for new streams starting
   useSocketEvent("stream-started", (newStream) => {
+    const normalized = { ...newStream, id: newStream.id || newStream.stream_id };
     setStreams(prev => {
-      // Avoid duplicates
-      if (prev.some(s => s.id === newStream.id)) return prev;
-      return [newStream, ...prev];
+      if (prev.some(s => s.id === normalized.id)) return prev;
+      return [normalized, ...prev];
     });
   });
 
-  // 3. Listen for streams ending
   useSocketEvent("stream-ended", ({ streamId }) => {
     setStreams(prev => prev.filter(s => s.id !== streamId && s.stream_id !== streamId));
   });
-
 
   const canGoLive = userRole && allowedRoles.includes(userRole);
   const canCollapseSidebar = () => window.innerWidth > 768;
@@ -175,8 +181,14 @@ export default function Livestreams() {
     { name: 'Library', icon: History, path: '/library' },
   ];
 
-  const categories = ["All", "Just Chatting", "Gaming", "Music", "Sports", "IRL", "Tech"];
-  const [activeCategory, setActiveCategory] = useState("All");
+  const categories = ["All", "Just Chatting", "Gaming", "Music", "Sports", "IRL", "Tech", "Education", "Art"];
+
+  // ✅ FIX: Filter streams by active category
+  const filteredStreams = streams.filter(stream => {
+    if (activeCategory === "All") return true;
+    const cat = stream.category || "Just Chatting";
+    return cat.toLowerCase() === activeCategory.toLowerCase();
+  });
 
   return (
     <div className="bg-[#0e0e10] min-h-screen text-[#efeff1] font-sans flex">
@@ -223,7 +235,8 @@ export default function Livestreams() {
             if (item.type === 'divider') return (
               <div key={idx} className="my-2 border-t border-[#1f1f23] mx-1"></div>
             );
-            const isActive = window.location.pathname === item.path;
+            // ✅ FIX: useLocation for active routing
+            const isActive = location.pathname === item.path;
             return (
               <Link
                 key={item.name}
@@ -262,25 +275,20 @@ export default function Livestreams() {
         
         {/* TOP HEADER (Search & User) */}
         <header className="h-16 bg-[#0e0e10] border-b border-[#1f1f23] flex items-center justify-between px-4 md:px-6 sticky top-0 z-30">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 flex-1">
             <button 
               onClick={() => setIsMobileSidebarOpen(true)} 
               className="md:hidden text-[#efeff1] p-1"
             >
               <Menu size={24} />
             </button>
-            <div className="relative w-full max-w-md hidden md:block">
-              <input
-                type="text"
-                placeholder="Search"
-                className="w-full bg-[#18181b] text-[#efeff1] border border-transparent focus:border-[#9146FF] rounded-full px-4 py-1.5 text-sm focus:outline-none transition-all placeholder-[#adadb8]"
-              />
-              <div className="relative w-full max-w-md hidden md:block">
-  <SearchBar placeholder="Search streams, creators..." />
-</div>
-<div className="md:hidden">
-  <MobileSearchButton />
-</div>
+            
+            {/* ✅ FIX: Search Bar Structure Fixed */}
+            <div className="hidden md:block w-full max-w-md">
+              <SearchBar placeholder="Search streams, creators..." />
+            </div>
+            <div className="md:hidden">
+              <MobileSearchButton />
             </div>
           </div>
 
@@ -330,7 +338,7 @@ export default function Livestreams() {
         </div>
 
         {/* STREAM GRID CONTENT */}
-        <div className="flex-1 px-4 md:px-6 py-6 overflow-y-auto">
+        <div className="flex-1 px-4 md:px-6 py-6 overflow-y-auto pb-20 md:pb-6">
           {error && (
             <div className="bg-[#1f1f23] border border-red-900 text-red-500 p-4 rounded-lg text-center mb-6">
               {error}
@@ -340,16 +348,18 @@ export default function Livestreams() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-8">
             {loading ? (
               Array.from({ length: 8 }).map((_, i) => <StreamCardSkeleton key={i} />)
-            ) : streams.length === 0 ? (
+            ) : filteredStreams.length === 0 ? (
               <div className="col-span-full flex flex-col items-center justify-center py-20 text-[#adadb8]">
                 <Radio size={48} className="mb-4 opacity-50" />
-                <p className="text-lg font-semibold">No one is live right now.</p>
+                <p className="text-lg font-semibold">
+                  {streams.length === 0 ? "No one is live right now." : `No streams in ${activeCategory} category.`}
+                </p>
                 <p className="text-sm mt-2">
                   {canGoLive ? "You can start your own stream!" : "Log in to get started."}
                 </p>
               </div>
             ) : (
-              streams.map((stream) => <StreamCard key={stream.id} stream={stream} />)
+              filteredStreams.map((stream) => <StreamCard key={stream.id} stream={stream} />)
             )}
           </div>
         </div>
