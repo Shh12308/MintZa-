@@ -95,7 +95,7 @@ export default function Livestreams() {
   const location = useLocation();
   const allowedRoles = ["content_creator", "musician", "admin"];
 
-  // --- DATA FETCHING ---
+    // --- DATA FETCHING ---
   const fetchUserRole = async () => {
     try {
       const token = localStorage.getItem("mintza_token");
@@ -115,6 +115,41 @@ export default function Livestreams() {
       setUserRole(null);
     }
   };
+
+  const loadStreams = async () => {
+    try {
+      //  修复 1: 使用正确的后端路由 /api/livestreams/active
+      const res = await fetch(`${BACKEND}/api/livestreams/active`);
+      if (!res.ok) throw new Error("Failed to fetch streams");
+      const data = await res.json();
+      
+      //  修复 2: 映射后端字段到前端期望的字段
+      const normalized = (data.livestreams || []).map(s => ({
+        id: s.id || s.stream_id,
+        title: s.title,
+        thumbnail: s.thumbnail_url,      // 映射 thumbnail_url -> thumbnail
+        category: s.category,
+        viewers: s.views,                // 映射 views -> viewers
+        creator_name: s.username,        // 映射 username -> creator_name
+        avatar: s.profile_url,           // 映射 profile_url -> avatar
+        is_live: s.is_live
+      }));
+      
+      setStreams(normalized);
+      setError(null);
+    } catch (err) {
+      if (err instanceof DOMException) return; 
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchUserRole();
+    loadStreams();
+    //  修复 3: 移除了前端的 cleanup 请求，避免未登录时的 401 错误
+  }, []);
 
   const loadStreams = async () => {
     try {
