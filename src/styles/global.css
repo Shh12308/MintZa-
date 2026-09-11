@@ -2467,3 +2467,98 @@ input::placeholder { color: var(--text-muted); }
   color: var(--text-primary);
   animation: toast-in 0.3s ease-out forwards;
 }
+
+/* =========================================
+       MINTZA UNIQUE VIDEO MENU (YOUTUBE-STYLE BUT UNIQUE)
+       ========================================= */
+.video-menu-container {
+  position: relative;
+  z-index: 20;
+}
+
+.video-dropdown-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 6px;
+  background: var(--bg-glass);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2xl);
+  min-width: 240px;
+  padding: 6px;
+  z-index: var(--z-dropdown);
+  animation: scaleIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-origin: top right;
+  overflow: hidden;
+}
+
+.video-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-align: left;
+  transition: background var(--transition-fast), color var(--transition-fast);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+.video-menu-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: transparent;
+  transition: background var(--transition-fast);
+}
+
+.video-menu-item:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.video-menu-item:hover::before {
+  background: var(--accent-gradient);
+}
+
+.video-menu-item svg {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  transition: color var(--transition-fast), transform var(--transition-fast);
+}
+
+.video-menu-item:hover svg {
+  color: var(--accent-color);
+  transform: scale(1.1);
+}
+
+.video-menu-item.danger {
+  color: var(--danger-color);
+}
+
+.video-menu-item.danger:hover {
+  background: var(--danger-bg);
+}
+
+.video-menu-item.danger::before {
+  background: transparent;
+}
+
+.video-menu-item.danger:hover::before {
+  background: var(--danger-color);
+}
+
+.video-menu-item.danger:hover svg {
+  color: var(--danger-color);
+}
