@@ -13,9 +13,6 @@ import {
 // ================================================================
 
 const SoundPage = lazy(() => import("../components/SoundPage"));
-const MyProfilePage = lazy(
-  () => import("../pages/MyProfilePage")
-);
 const Home = lazy(() => import("../pages/MintZaHome"));
 const NotFound = lazy(() => import("../pages/NotFound"));
 const UploadShorts = lazy(() => import("../pages/UploadShorts"));
@@ -53,7 +50,7 @@ const SettingsAndPrivacy = lazy(() => import("../pages/SettingsAndPrivacy"));
 const ShopPage = lazy(() => import("../pages/BuyCoin"));
 const ShortsPage = lazy(() => import("../pages/ShortsPage"));
 const AdminDashboard = lazy(() => import("../pages/AdminDashboard"));
-const ProfilePage = lazy(() => import("../pages/Profile"));
+const MyProfilePage = lazy(() => import("../pages/Profile"));
 const BrowsePage = lazy(() => import("../pages/BrowsePage"));
 const Messages = lazy(() => import("../pages/Messages"));
 const Livestreams = lazy(() => import("../pages/Livestreams"));
@@ -217,10 +214,6 @@ function AppRoutes() {
   element={<MyProfilePage />}
 />
 
-<Route
-  path="/profile/:username"
-  element={<ProfilePage />}
-/>
 
 <Route
   path="/viewprofile/:username"
