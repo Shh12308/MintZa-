@@ -13,6 +13,9 @@ import {
 // ================================================================
 
 const SoundPage = lazy(() => import("../components/SoundPage"));
+const MyProfilePage = lazy(
+  () => import("../pages/MyProfilePage")
+);
 const Home = lazy(() => import("../pages/MintZaHome"));
 const NotFound = lazy(() => import("../pages/NotFound"));
 const UploadShorts = lazy(() => import("../pages/UploadShorts"));
@@ -205,14 +208,24 @@ function AppRoutes() {
         <Route path="/kids" element={<KidsBrowse />} />
         <Route path="/library" element={<Library />} />
 
-        {/* ======================================================
-            PROFILES
-        ====================================================== */}
-        <Route path="/profile/:username" element={<ProfilePage />} />
-        <Route
-          path="/viewprofile/:username"
-          element={<ViewProfilePage />}
-        />
+  {/* ======================================================
+    PROFILES
+====================================================== */}
+
+<Route
+  path="/myprofile"
+  element={<MyProfilePage />}
+/>
+
+<Route
+  path="/profile/:username"
+  element={<ProfilePage />}
+/>
+
+<Route
+  path="/viewprofile/:username"
+  element={<ViewProfilePage />}
+/>
 
         {/* ======================================================
             CREATOR & ADMIN
