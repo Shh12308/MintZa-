@@ -43,7 +43,10 @@ import {
   EyeOff,
   Ban,
   LogOut,
-  AtSign
+  AtSign,
+  Share2,
+  FolderPlus,
+  ListVideo
 } from 'lucide-react';
 
 import { io } from 'socket.io-client';
@@ -1042,6 +1045,7 @@ const VideoCardItem = React.memo(
 
       setShowMenu(false);
 
+      // Handle existing API-related actions
       if (
         action === 'dont_see' ||
         action === 'block'
@@ -1076,6 +1080,9 @@ const VideoCardItem = React.memo(
             error
           );
         }
+      } else {
+        // Placeholder for additional YouTube-like menu actions
+        console.log(`Action selected: ${action} for video ${video.id}`);
       }
     };
 
@@ -1239,35 +1246,116 @@ const VideoCardItem = React.memo(
 
                 <button
                   className="video-menu-item"
+                  onClick={(e) =>
+                    handleMenuAction(
+                      'queue',
+                      e
+                    )
+                  }
+                  type="button"
+                >
+                  <ListVideo size={16} />
+                  Add to queue
+                </button>
 
+                <button
+                  className="video-menu-item"
+                  onClick={(e) =>
+                    handleMenuAction(
+                      'watch_later',
+                      e
+                    )
+                  }
+                  type="button"
+                >
+                  <Clock size={16} />
+                  Save to Watch later
+                </button>
+
+                <button
+                  className="video-menu-item"
+                  onClick={(e) =>
+                    handleMenuAction(
+                      'playlist',
+                      e
+                    )
+                  }
+                  type="button"
+                >
+                  <FolderPlus size={16} />
+                  Save to playlist
+                </button>
+
+                <button
+                  className="video-menu-item"
+                  onClick={(e) =>
+                    handleMenuAction(
+                      'download',
+                      e
+                    )
+                  }
+                  type="button"
+                >
+                  <Download size={16} />
+                  Download video
+                </button>
+
+                <button
+                  className="video-menu-item"
+                  onClick={(e) =>
+                    handleMenuAction(
+                      'share',
+                      e
+                    )
+                  }
+                  type="button"
+                >
+                  <Share2 size={16} />
+                  Share
+                </button>
+
+                <div style={{ height: '1px', backgroundColor: 'var(--border-color)', margin: '8px 0' }} />
+
+                <button
+                  className="video-menu-item"
                   onClick={(e) =>
                     handleMenuAction(
                       'dont_see',
                       e
                     )
                   }
-
                   type="button"
                 >
-                  <EyeOff size={14} />
-                  Don't see
+                  <EyeOff size={16} />
+                  Not interested
                 </button>
 
-
                 <button
-                  className="video-menu-item danger"
-
+                  className="video-menu-item"
                   onClick={(e) =>
                     handleMenuAction(
                       'block',
                       e
                     )
                   }
-
                   type="button"
                 >
-                  <Ban size={14} />
-                  Block
+                  <Ban size={16} />
+                  Don't recommend channel
+                </button>
+
+                <button
+                  className="video-menu-item danger"
+                  onClick={(e) =>
+                    handleMenuAction(
+                      'report',
+                      e
+                    )
+                  }
+                  type="button"
+                >
+                  <Flag size={16} />
+                  Report
                 </button>
 
               </div>
