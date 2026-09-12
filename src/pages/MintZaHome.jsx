@@ -1648,7 +1648,7 @@ const MintZaHome = () => {
               </div>
             )}
 
-          {/* VIDEO GRID */}
+                    {/* VIDEO GRID */}
           {loading && videos.length === 0 ? (
             <div className="video-grid">
               {Array.from({ length: 8 }).map((_, i) => (
@@ -1668,8 +1668,9 @@ const MintZaHome = () => {
             <VideoGrid 
               videos={videos}
               isOwner={false} 
-              onDelete={(id) => console.log('Delete', id)} 
-              onShowLikes={(id) => console.log('Show likes', id)} 
+              onClick={handleVideoClick}
+              onUserClick={handleUserClick}
+              onRemoveVideo={handleRemoveVideo}
               lastVideoRef={lastVideoRef} 
             />
           )}
