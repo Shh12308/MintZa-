@@ -1009,8 +1009,20 @@ input::placeholder { color: var(--text-muted); }
 /* --- Video Grid --- */
 .video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 24px 20px; }
 
-.video-card { cursor: pointer; transition: transform var(--transition-normal); border-radius: var(--radius-lg); overflow: hidden; }
+.video-card { 
+  cursor: pointer; 
+  transition: transform var(--transition-normal); 
+  border-radius: var(--radius-lg); 
+  /* overflow: hidden; REMOVED so dropdown menu can escape */
+  position: relative;
+}
+
 .video-card:hover { transform: translateY(-4px); }
+
+/* Lift the card above its neighbors when the menu is open */
+.video-card.menu-open {
+  z-index: 50;
+}
 
 .thumbnail-wrapper {
   position: relative;
@@ -1033,6 +1045,7 @@ input::placeholder { color: var(--text-muted); }
   display: flex;
   align-items: center;
   justify-content: center;
+  pointer-events: none; /* Prevents the overlay from stealing clicks */
 }
 .video-card:hover .thumbnail-overlay { opacity: 1; }
 
