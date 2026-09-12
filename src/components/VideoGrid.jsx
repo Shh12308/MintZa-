@@ -1,12 +1,15 @@
 import React from 'react';
 import { Video } from 'lucide-react';
-import VideoCard from "./VideoCardItem"; // Ensure this path matches your file structure
+import VideoCard from "./VideoCard";
 
 export default function VideoGrid({ 
   videos = [], 
   isOwner = false, 
   onDelete, 
   onShowLikes, 
+  onClick,
+  onUserClick,
+  onRemoveVideo,
   lastVideoRef 
 }) {
   if (!Array.isArray(videos) || videos.length === 0) {
@@ -24,29 +27,25 @@ export default function VideoGrid({
         const videoKey = video?._id || video?.id || index;
         const isLast = videos.length === index + 1;
 
-        // Attach the observer ref to the last video item
+        const cardProps = {
+          video,
+          isOwner,
+          onDelete,
+          onShowLikes,
+          onClick,
+          onUserClick,
+          onRemoveVideo
+        };
+
         if (isLast && lastVideoRef) {
           return (
             <div ref={lastVideoRef} key={videoKey} style={{ width: '100%' }}>
-              <VideoCard
-                video={video}
-                isOwner={isOwner}
-                onDelete={onDelete}
-                onShowLikes={onShowLikes}
-              />
+              <VideoCard {...cardProps} />
             </div>
           );
         }
 
-        return (
-          <VideoCard
-            key={videoKey}
-            video={video}
-            isOwner={isOwner}
-            onDelete={onDelete}
-            onShowLikes={onShowLikes}
-          />
-        );
+        return <VideoCard key={videoKey} {...cardProps} />;
       })}
     </div>
   );
