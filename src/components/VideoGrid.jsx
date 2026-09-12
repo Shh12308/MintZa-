@@ -1,6 +1,6 @@
 import React from 'react';
 import { Video } from 'lucide-react';
-import VideoCard from "./VideoCard"; // Ensure this path matches your file structure
+import VideoCardItem from "./VideoCard"; // Ensure this path matches your file structure
 
 export default function VideoGrid({ 
   videos = [], 
