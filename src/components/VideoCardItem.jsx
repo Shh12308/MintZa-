@@ -1,15 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MoreHorizontal, Trash, Heart } from 'lucide-react';
+import { MoreHorizontal, Trash, Heart, PlayCircle } from 'lucide-react';
 
-export default function VideoCardItem({ video, isOwner, onDelete, onShowLikes }) {
+export default function VideoCard({ video, isOwner, onDelete, onShowLikes }) {
   const [showOptions, setShowOptions] = useState(false);
   const navigate = useNavigate();
-  const menuRef = useRef(null); // Ref to detect clicks outside
+  const menuRef = useRef(null);
 
   const videoId = video?._id || video?.id;
 
-  // Close menu if clicking outside of it
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (menuRef.current && !menuRef.current.contains(event.target)) {
@@ -40,51 +39,83 @@ export default function VideoCardItem({ video, isOwner, onDelete, onShowLikes })
   };
 
   return (
-    <div className="relative group">
+    <div className={`video-card stagger-item ${showOptions ? 'menu-open' : ''}`}>
+      
       {/* Video Thumbnail */}
       <div 
-        className="cursor-pointer"
+        className="thumbnail-wrapper"
         onClick={() => navigate(`/watch/${videoId}`)}
       >
         <img
-          src={video.thumbnail || "/placeholder.png"}
+          src={video.thumbnail || video.thumbnail_url || "/placeholder.png"}
           alt={video.title || "Video thumbnail"}
-          className="w-full h-48 object-cover rounded-lg transition-transform duration-300 group-hover:scale-[1.02]"
+          loading="lazy"
+          className="thumbnail-img"
         />
+        <div className="thumbnail-overlay">
+          <div className="play-overlay-btn">
+            <PlayCircle size={28} />
+          </div>
+        </div>
+        
+        {video.is_live ? (
+          <div className="live-badge">
+            <span className="live-dot"></span> LIVE
+          </div>
+        ) : (
+          video.duration && <span className="duration-badge">{video.duration}</span>
+        )}
       </div>
 
-      {/* Options Menu (Only for Owner) */}
-      {isOwner && (
-        <div ref={menuRef} className="absolute top-2 right-2 z-20">
-          <button
-            className="bg-black/70 hover:bg-black text-white p-2 rounded-full backdrop-blur-sm transition-colors"
-            onClick={(e) => {
-              e.stopPropagation(); // Prevent video click
-              setShowOptions((prev) => !prev);
-            }}
-            aria-label="Video Options"
-          >
-            <MoreHorizontal size={18} />
-          </button>
-
-          {showOptions && (
-            <div className="absolute right-0 top-10 bg-gray-900 text-white rounded-lg shadow-xl border border-gray-700 w-32 overflow-hidden">
-              <button 
-                className="w-full px-4 py-2 text-left text-sm hover:bg-red-600/20 hover:text-red-400 flex items-center gap-2 transition-colors"
-                onClick={() => handleMenuAction('delete')}
-              >
-                <Trash size={14} /> Delete
-              </button>
-              <button 
-                className="w-full px-4 py-2 text-left text-sm hover:bg-blue-600/20 hover:text-blue-400 flex items-center gap-2 transition-colors"
-                onClick={() => handleMenuAction('likes')}
-              >
-                <Heart size={14} /> Likes
-              </button>
-            </div>
-          )}
+      {/* Video Meta & Menu */}
+      <div className="video-meta">
+        <div className="channel-avatar">
+          <img src={video.avatar || video.profile_url || "/placeholder.png"} alt={video.username} />
         </div>
-      )}
+
+        <div className="video-info">
+          <h3 className="video-title">{video.title}</h3>
+          <div className="channel-name">
+            <span>{video.username || video.channelName}</span>
+          </div>
+          <div className="video-stats">
+            {video.views || 0} views • {video.timeAgo || 'Recently'}
+          </div>
+        </div>
+
+        {/* Options Menu (Only for Owner) */}
+        {isOwner && (
+          <div className="video-menu-container" ref={menuRef}>
+            <button
+              className="icon-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowOptions((prev) => !prev);
+              }}
+              aria-label="Video Options"
+            >
+              <MoreHorizontal size={18} />
+            </button>
+
+            {showOptions && (
+              <div className="video-dropdown-menu">
+                <button 
+                  className="video-menu-item"
+                  onClick={() => handleMenuAction('likes')}
+                >
+                  <Heart size={16} /> View Likes
+                </button>
+                <button 
+                  className="video-menu-item danger"
+                  onClick={() => handleMenuAction('delete')}
+                >
+                  <Trash size={16} /> Delete
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
