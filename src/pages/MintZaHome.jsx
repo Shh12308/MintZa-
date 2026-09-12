@@ -1381,6 +1381,26 @@ const MintZaHome = () => {
     [navigate, isMobileSidebarOpen, showNotifMenu]
   );
 
+  const handleRemoveVideo = useCallback(
+    (videoId) => {
+      setVideos((prev) =>
+        prev.filter(
+          (video) =>
+            (video.id || video._id) !== videoId
+        )
+      );
+    },
+    []
+  );
+
+  const handleVideoClick = useCallback(
+    (video) => {
+      const videoId = video.id || video._id;
+      navigate(`/watch/${videoId}`);
+    },
+    [navigate]
+  );
+
   const handleUserClick = useCallback(
     (userId) => {
       if (!userId) return;
@@ -1648,7 +1668,7 @@ const MintZaHome = () => {
               </div>
             )}
 
-                    {/* VIDEO GRID */}
+          {/* VIDEO GRID */}
           {loading && videos.length === 0 ? (
             <div className="video-grid">
               {Array.from({ length: 8 }).map((_, i) => (
