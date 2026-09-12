@@ -1,23 +1,53 @@
-import VideoCard from "./VideoCard";
+import React from 'react';
+import { Video } from 'lucide-react';
+import VideoCard from "./VideoCard"; // Ensure this path matches your file structure
 
-export default function VideoGrid({ videos = [], isOwner = false }) {
+export default function VideoGrid({ 
+  videos = [], 
+  isOwner = false, 
+  onDelete, 
+  onShowLikes, 
+  lastVideoRef 
+}) {
   if (!Array.isArray(videos) || videos.length === 0) {
     return (
-      <p className="text-gray-400 text-center mt-5">
-        No content yet
-      </p>
+      <div className="flex flex-col items-center justify-center py-20 text-[var(--text-muted)]">
+        <Video size={48} className="mb-4 opacity-30" />
+        <p>No content yet</p>
+      </div>
     );
   }
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-      {videos.map((video) => (
-        <VideoCard
-          key={video?._id || video?.id}
-          video={video}
-          isOwner={isOwner}
-        />
-      ))}
+    <div className="video-grid">
+      {videos.map((video, index) => {
+        const videoKey = video?._id || video?.id || index;
+        const isLast = videos.length === index + 1;
+
+        // Attach the observer ref to the last video item
+        if (isLast && lastVideoRef) {
+          return (
+            <div ref={lastVideoRef} key={videoKey} style={{ width: '100%' }}>
+              <VideoCard
+                video={video}
+                isOwner={isOwner}
+                onDelete={onDelete}
+                onShowLikes={onShowLikes}
+              />
+            </div>
+          );
+        }
+
+        return (
+          <VideoCard
+            key={videoKey}
+            video={video}
+            isOwner={isOwner}
+            onDelete={onDelete}
+            onShowLikes={onShowLikes}
+          />
+        );
+      })}
     </div>
   );
 }
