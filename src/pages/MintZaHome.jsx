@@ -57,7 +57,7 @@ import {
 } from 'react-router-dom';
 
 import { BACKEND } from '../utils/api';
-
+import VideoGrid from '../components/VideoGrid'; // Adjust path as needed
 import {
   SearchBar,
   QuickSearchDropdown
@@ -4184,160 +4184,35 @@ const MintZaHome = () => {
             )}
 
 
-          {/* =================================================
+                    {/* =================================================
               VIDEO GRID
           ================================================== */}
 
-          <div className="video-grid">
-
-            {loading &&
-            videos.length === 0 ? (
-
-              Array.from({
-                length: 8
-              }).map(
-                (_, i) => (
-
-                  <SkeletonCard
-                    key={`skel-${i}`}
-                  />
-
-                )
-              )
-
-            ) : videos.length === 0 ? (
-
-              <div className="flex flex-col items-center justify-center py-20 text-[var(--text-muted)]">
-
-                <Video
-                  size={48}
-                  className="mb-4 opacity-30"
-                />
-
-                <p>
-
-                  {debouncedSearchTerm
-                    ? `No results found for "${debouncedSearchTerm}".`
-                    : 'No videos available.'}
-
-                </p>
-
-              </div>
-
-            ) : (
-
-              videos.map(
-                (
-                  video,
-                  index
-                ) => {
-
-                  const videoKey =
-                    video.id ||
-                    video._id ||
-                    index;
-
-
-                  if (
-                    videos.length ===
-                    index + 1
-                  ) {
-
-                    return (
-
-                      <div
-                        ref={
-                          lastVideoRef
-                        }
-                        key={
-                          videoKey
-                        }
-                        style={{
-                          width:
-                            '100%'
-                        }}
-                      >
-
-                        <VideoCardItem
-
-                          video={
-                            video
-                          }
-
-                          onClick={
-                            handleVideoClick
-                          }
-
-                          onUserClick={
-                            handleUserClick
-                          }
-
-                          onRemoveVideo={
-                            handleRemoveVideo
-                          }
-
-                        />
-
-                      </div>
-
-                    );
-
-                  }
-
-
-                  return (
-
-                    <VideoCardItem
-
-                      key={
-                        videoKey
-                      }
-
-                      video={
-                        video
-                      }
-
-                      onClick={
-                        handleVideoClick
-                      }
-
-                      onUserClick={
-                        handleUserClick
-                      }
-
-                      onRemoveVideo={
-                        handleRemoveVideo
-                      }
-
-                    />
-
-                  );
-
-                }
-              )
-
-            )}
-
-          </div>
-
-
-          {loading &&
-            videos.length > 0 && (
-
-              <div className="flex justify-center py-4">
-
-                <div className="spinner" />
-
-              </div>
-
-            )}
-
-
-          <div className="h-20 sm:h-0" />
-
-        </div>
-
-
+          {loading && videos.length === 0 ? (
+            <div className="video-grid">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <SkeletonCard key={`skel-${i}`} />
+              ))}
+            </div>
+          ) : videos.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 text-[var(--text-muted)]">
+              <Video size={48} className="mb-4 opacity-30" />
+              <p>
+                {debouncedSearchTerm
+                  ? `No results found for "${debouncedSearchTerm}".`
+                  : 'No videos available.'}
+              </p>
+            </div>
+          ) : (
+            <VideoGrid 
+              videos={videos}
+              isOwner={false} // Set to true if viewing your own profile
+              onDelete={(id) => console.log('Delete', id)} // Wire up to your API
+              onShowLikes={(id) => console.log('Show likes', id)} // Wire up to your modal
+              lastVideoRef={lastVideoRef} // Keeps infinite scroll working!
+            />
+          )}
+          
         {/* ===================================================
             MOBILE NAV
         ==================================================== */}
