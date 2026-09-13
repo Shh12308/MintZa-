@@ -1,103 +1,350 @@
-import React, { useState, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useEffect, useState } from "react";
 import axios from "axios";
-import { Loader2, MessageCircle, UserPlus, X } from "lucide-react";
-import { BACKEND } from "../utils/api";
+import { useNavigate } from "react-router-dom";
+
+const API = "/api";
 
 export default function MessageRequest() {
   const navigate = useNavigate();
+
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const getAuthHeaders = useCallback(() => {
-    const token = localStorage.getItem("mintza_token");
-    return token ? { Authorization: `Bearer ${token}` } : {};
-  }, []);
+  const getToken = () =>
+    localStorage.getItem("token") ||
+    localStorage.getItem("accessToken") ||
+    localStorage.getItem("authToken");
 
-  const loadRequests = useCallback(async () => {
+  const authConfig = () => {
+    const token = getToken();
+
+    return token
+      ? {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      : {};
+  };
+
+  // --------------------------------------------------
+  // LOAD MESSAGE REQUESTS
+  // --------------------------------------------------
+  const loadRequests = async () => {
     try {
-      const res = await axios.get(`${BACKEND}/api/chats`, { headers: getAuthHeaders() });
-      setRequests(res.data.requests || []);
+      setLoading(true);
+      setError("");
+
+      const res = await axios.get(`${API}/chats`, authConfig());
+
+      const data = res.data || {};
+
+      // Backend returns:
+      // {
+      //   chats: [],
+      //   inbox: [],
+      //   requests: []
+      // }
+      //
+      // Use requests first, with a fallback for older responses.
+      let incomingRequests = Array.isArray(data.requests)
+        ? data.requests
+        : [];
+
+      if (!incomingRequests.length && Array.isArray(data.chats)) {
+        incomingRequests = data.chats.filter((chat) => chat.isRequest);
+      }
+
+      setRequests(incomingRequests);
     } catch (err) {
-      setError(err.response?.data?.error || "Failed to load requests");
+      console.error("Failed to load message requests:", err);
+
+      setError(
+        err?.response?.data?.error ||
+          err?.response?.data?.message ||
+          "Failed to load message requests."
+      );
     } finally {
       setLoading(false);
     }
-  }, [getAuthHeaders]);
+  };
 
   useEffect(() => {
-    if (!localStorage.getItem("mintza_token")) { navigate("/auth"); return; }
     loadRequests();
-  }, [loadRequests, navigate]);
+  }, []);
 
-  const accept = async (id) => {
+  // --------------------------------------------------
+  // ACCEPT REQUEST
+  // --------------------------------------------------
+  const acceptRequest = async (chat) => {
+    if (!chat?.id) return;
+
     try {
-      await axios.post(`${BACKEND}/api/chats/${id}/accept`, {}, { headers: getAuthHeaders() });
-      setRequests((prev) => prev.filter((c) => c.id !== id));
+      setError("");
+
+      await axios.post(
+        `${API}/chats/${chat.id}/accept`,
+        {},
+        authConfig()
+      );
+
+      // Remove it immediately from requests.
+      setRequests((prev) => prev.filter((item) => item.id !== chat.id));
+
+      // Go back to Messages and tell Messages to refresh.
+      navigate("/messages", {
+        replace: true,
+        state: {
+          refreshChats: true,
+          openChat: chat,
+        },
+      });
     } catch (err) {
-      alert(err.response?.data?.error || "Failed to accept");
+      console.error("Failed to accept message request:", err);
+
+      setError(
+        err?.response?.data?.error ||
+          err?.response?.data?.message ||
+          "Failed to accept message request."
+      );
     }
   };
 
-  const decline = async (id) => {
+  // --------------------------------------------------
+  // DECLINE REQUEST
+  // --------------------------------------------------
+  const declineRequest = async (chat) => {
+    if (!chat?.id) return;
+
+    const confirmed = window.confirm(
+      "Decline this message request?"
+    );
+
+    if (!confirmed) return;
+
     try {
-      await axios.delete(`${BACKEND}/api/chats/${id}`, { headers: getAuthHeaders() });
-      setRequests((prev) => prev.filter((c) => c.id !== id));
+      setError("");
+
+      await axios.delete(
+        `${API}/chats/${chat.id}`,
+        authConfig()
+      );
+
+      setRequests((prev) => prev.filter((item) => item.id !== chat.id));
     } catch (err) {
-      alert(err.response?.data?.error || "Failed to decline");
+      console.error("Failed to decline message request:", err);
+
+      setError(
+        err?.response?.data?.error ||
+          err?.response?.data?.message ||
+          "Failed to decline message request."
+      );
     }
   };
 
+  // --------------------------------------------------
+  // OPEN REQUEST
+  // --------------------------------------------------
+  const openRequest = (chat) => {
+    if (!chat?.id) return;
+
+    // Open through the main Messages page.
+    // This avoids relying on a separate /chat/:id route.
+    navigate("/messages", {
+      state: {
+        openChat: chat,
+      },
+    });
+  };
+
+  // --------------------------------------------------
+  // HELPERS
+  // --------------------------------------------------
+  const getOtherUser = (chat) => {
+    if (chat?.otherUser) {
+      return chat.otherUser;
+    }
+
+    return {
+      id: chat?.otherUserId || chat?.other_user_id,
+      username:
+        chat?.otherUsername ||
+        chat?.other_username ||
+        chat?.username ||
+        "Unknown user",
+      profile_url:
+        chat?.profileUrl ||
+        chat?.profile_url ||
+        chat?.avatar ||
+        "",
+    };
+  };
+
+  const getUsername = (chat) => {
+    const user = getOtherUser(chat);
+
+    return (
+      user?.username ||
+      chat?.otherUsername ||
+      chat?.other_username ||
+      "Unknown user"
+    );
+  };
+
+  const getAvatar = (chat) => {
+    const user = getOtherUser(chat);
+
+    return (
+      user?.profile_url ||
+      user?.avatar ||
+      chat?.avatar ||
+      ""
+    );
+  };
+
+  const getLastMessage = (chat) => {
+    if (!chat?.lastMessage) {
+      return "New message";
+    }
+
+    if (typeof chat.lastMessage === "string") {
+      return chat.lastMessage;
+    }
+
+    return (
+      chat.lastMessage.text ||
+      chat.lastMessage.content ||
+      "New message"
+    );
+  };
+
+  // --------------------------------------------------
+  // RENDER
+  // --------------------------------------------------
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen bg-black text-gray-500">
-        <Loader2 className="animate-spin" size={24} />
+      <div className="message-requests">
+        <div className="message-requests-header">
+          <button
+            type="button"
+            onClick={() => navigate("/messages")}
+            className="back-button"
+          >
+            ←
+          </button>
+
+          <h1>Message Requests</h1>
+        </div>
+
+        <div className="message-requests-loading">
+          Loading requests...
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-black text-white"
-      style={{ paddingTop: "max(0px, env(safe-area-inset-top))" }}>
-      <div className="px-4 py-4 border-b border-white/10">
-        <h1 className="text-xl font-bold">Message Requests</h1>
+    <div className="message-requests">
+      <div className="message-requests-header">
+        <button
+          type="button"
+          onClick={() => navigate("/messages")}
+          className="back-button"
+          aria-label="Back to Messages"
+        >
+          ←
+        </button>
+
+        <div>
+          <h1>Message Requests</h1>
+
+          {requests.length > 0 && (
+            <span className="request-count">
+              {requests.length}
+            </span>
+          )}
+        </div>
       </div>
 
-      {error && <p className="px-4 py-3 text-sm text-red-400">{error}</p>}
+      {error && (
+        <div className="message-request-error">
+          {error}
+        </div>
+      )}
 
       {requests.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-24 gap-3 text-gray-500">
-          <MessageCircle size={40} />
-          <p className="text-sm">No pending requests</p>
+        <div className="message-requests-empty">
+          <div className="empty-icon">💬</div>
+
+          <h2>No message requests</h2>
+
+          <p>
+            Messages from people you don't follow will appear here.
+          </p>
         </div>
       ) : (
-        requests.map((c) => (
-          <div key={c.id} className="flex items-center gap-3 px-4 py-3 border-b border-white/5">
-            <button onClick={() => navigate(`/chat/${c.id}`)}
-              className="flex items-center gap-3 flex-1 min-w-0 text-left">
-              {c.otherUser?.profile_url ? (
-                <img src={c.otherUser.profile_url} alt="" className="w-12 h-12 rounded-full object-cover" />
-              ) : (
-                <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center font-bold">
-                  {c.otherUser?.username?.[0]?.toUpperCase() || "?"}
+        <div className="message-request-list">
+          {requests.map((chat) => {
+            const username = getUsername(chat);
+            const avatar = getAvatar(chat);
+            const lastMessage = getLastMessage(chat);
+
+            return (
+              <div
+                key={chat.id}
+                className="message-request-item"
+              >
+                <button
+                  type="button"
+                  className="message-request-main"
+                  onClick={() => openRequest(chat)}
+                >
+                  <div className="message-request-avatar">
+                    {avatar ? (
+                      <img
+                        src={avatar}
+                        alt={username}
+                      />
+                    ) : (
+                      <div className="message-request-avatar-placeholder">
+                        {username.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="message-request-info">
+                    <div className="message-request-username">
+                      {username}
+                    </div>
+
+                    <div className="message-request-preview">
+                      {lastMessage}
+                    </div>
+                  </div>
+                </button>
+
+                <div className="message-request-actions">
+                  <button
+                    type="button"
+                    className="accept-request-button"
+                    onClick={() => acceptRequest(chat)}
+                  >
+                    Accept
+                  </button>
+
+                  <button
+                    type="button"
+                    className="decline-request-button"
+                    onClick={() => declineRequest(chat)}
+                  >
+                    Delete
+                  </button>
                 </div>
-              )}
-              <div className="min-w-0">
-                <p className="font-semibold truncate">{c.otherUser?.username}</p>
-                <p className="text-sm text-gray-500 truncate">{c.lastMessage || "Wants to message you"}</p>
               </div>
-            </button>
-            <button onClick={() => accept(c.id)}
-              className="p-2 rounded-full bg-blue-500 hover:bg-blue-600 shrink-0" title="Accept">
-              <UserPlus size={16} />
-            </button>
-            <button onClick={() => decline(c.id)}
-              className="p-2 rounded-full bg-white/5 border border-white/10 hover:bg-white/10 shrink-0" title="Decline">
-              <X size={16} />
-            </button>
-          </div>
-        ))
+            );
+          })}
+        </div>
       )}
     </div>
   );
