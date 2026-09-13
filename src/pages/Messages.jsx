@@ -307,47 +307,48 @@ export default function Messages() {
    */
 
   const fetchChats = useCallback(async () => {
-    try {
-      const response = await api({
-        method: "GET",
-        url: `${BACKEND}/api/chats`,
-      });
+  try {
+    const response = await api({
+      method: "GET",
+      url: `${BACKEND}/api/chats`,
+    });
 
-      const data = response.data;
+    const data = response.data;
 
-      let rawChats = [];
+    let rawChats = [];
 
-      if (Array.isArray(data)) {
-        rawChats = data;
-      } else if (Array.isArray(data?.chats)) {
-        rawChats = data.chats;
-      }
+    if (Array.isArray(data)) {
+      rawChats = data;
+    } else if (Array.isArray(data?.chats)) {
+      rawChats = data.chats;
+    } else {
+      rawChats = [
+        ...(Array.isArray(data?.inbox) ? data.inbox : []),
+        ...(Array.isArray(data?.requests) ? data.requests : []),
+      ];
+    }
 
-      const normalised = rawChats.map(normaliseChat);
+    const normalised = rawChats
+      .filter(Boolean)
+      .map(normaliseChat);
 
-      setChats(normalised);
+    setChats(normalised);
 
-      /*
-       * If a chat is already open, update its data too.
-       */
-      setActiveChat((current) => {
-        if (!current) return null;
+    setActiveChat((current) => {
+      if (!current) return current;
 
-        const updated = normalised.find(
-          (chat) => chat.id === current.id
-        );
-
-        return updated || current;
-      });
-    } catch (error) {
-      console.error(
-        "Failed to load chats:",
-        error
+      const updated = normalised.find(
+        (chat) => String(chat.id) === String(current.id)
       );
 
-      setChats([]);
-    }
-  }, [api, normaliseChat]);
+      return updated || current;
+    });
+  } catch (err) {
+    console.error("Failed to load chats:", err);
+
+    setChats([]);
+  }
+}, [api]);
 
   /*
    * ---------------------------------------------------------
