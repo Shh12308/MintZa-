@@ -111,7 +111,7 @@ export default function Library() {
         });
 
         if (res.status === 401 || res.status === 403) {
-          localStorage.removeItem('token');
+          localStorage.removeItem('mintza_token');
           window.location.href = '/login';
           return;
         }
