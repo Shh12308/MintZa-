@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
-
-const API = "/api";
+import { BACKEND } from "../utils/api";
 
 export default function MessageRequest() {
   const navigate = useNavigate();
@@ -36,7 +35,7 @@ export default function MessageRequest() {
       setLoading(true);
       setError("");
 
-      const res = await axios.get(`${API}/chats`, authConfig());
+      const res = await axios.get(`${BACKEND}/chats`, authConfig());
 
       const data = res.data || {};
 
@@ -84,7 +83,7 @@ export default function MessageRequest() {
       setError("");
 
       await axios.post(
-        `${API}/chats/${chat.id}/accept`,
+        `${BACKEND}/chats/${chat.id}/accept`,
         {},
         authConfig()
       );
@@ -127,7 +126,7 @@ export default function MessageRequest() {
       setError("");
 
       await axios.delete(
-        `${API}/chats/${chat.id}`,
+        `${BACKEND}/chats/${chat.id}`,
         authConfig()
       );
 
