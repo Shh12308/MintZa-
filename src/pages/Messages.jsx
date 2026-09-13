@@ -115,159 +115,136 @@ export default function Messages() {
    */
 
   const normaliseChat = useCallback((chat) => {
-    let lastMessage = chat.lastMessage;
+  if (!chat) return null;
 
-    /*
-     * Backend may return last_message as:
-     * - string
-     * - object
-     * - null
-     */
+  const otherUser =
+    chat.otherUser ||
+    chat.other_user ||
+    {};
 
-    if (typeof chat.last_message === "string") {
-      try {
-        lastMessage = JSON.parse(chat.last_message);
-      } catch {
-        lastMessage = {
-          text: chat.last_message,
-          timestamp: chat.last_message_at,
-        };
-      }
-    }
+  const otherUserId =
+    chat.other_user_id ??
+    chat.otherUserId ??
+    otherUser.id ??
+    null;
 
-    if (!lastMessage && chat.last_message) {
-      lastMessage = chat.last_message;
-    }
+  const username =
+    chat.other_username ??
+    otherUser.username ??
+    "";
 
-    if (lastMessage && typeof lastMessage === "object") {
+  const profileUrl =
+    chat.other_profile_url ??
+    otherUser.profile_url ??
+    null;
+
+  let lastMessage = null;
+
+  if (chat.lastMessage) {
+    if (typeof chat.lastMessage === "string") {
       lastMessage = {
-        ...lastMessage,
+        text: chat.lastMessage,
+        timestamp:
+          chat.last_message_at ??
+          chat.lastMessageAt ??
+          null,
+      };
+    } else {
+      lastMessage = {
+        id: chat.lastMessage.id ?? null,
         text:
-          lastMessage.text ||
-          lastMessage.content ||
-          lastMessage.message ||
+          chat.lastMessage.text ??
+          chat.lastMessage.content ??
           "",
         timestamp:
-          lastMessage.timestamp ||
-          lastMessage.created_at ||
-          chat.last_message_at ||
+          chat.lastMessage.timestamp ??
+          chat.lastMessageAt ??
+          chat.last_message_at ??
+          null,
+        senderId:
+          chat.lastMessage.senderId ??
+          chat.last_message_sender_id ??
           null,
       };
     }
-
-    return {
-      ...chat,
-
-      id: chat.id,
-
-      type: chat.type || "private",
-
-      /*
-       * Name
-       */
-      name:
-        chat.name ||
-        chat.other_display_name ||
-        chat.other_name ||
-        chat.other_username ||
-        "Chat",
-
-      username: chat.other_username || "",
-
-      /*
-       * Avatar
-       */
-      avatar:
-        chat.avatar ||
-        chat.other_profile_url ||
+  } else if (chat.last_message) {
+    lastMessage = {
+      text: chat.last_message,
+      timestamp:
+        chat.last_message_at ??
+        chat.lastMessageAt ??
         null,
-
-      /*
-       * Other user
-       */
-      otherUserId:
-        chat.other_user_id ||
-        chat.otherUserId ||
-        null,
-
-      otherUsername:
-        chat.other_username ||
-        null,
-
-      otherDisplayName:
-        chat.other_display_name ||
-        chat.other_name ||
-        chat.other_username ||
-        null,
-
-      otherVerified:
-        chat.other_is_verified || false,
-
-      /*
-       * Chat state
-       */
-      pinned:
-        Boolean(
-          chat.is_pinned ??
-            chat.pinned ??
-            false
-        ),
-
-      muted:
-        Boolean(
-          chat.is_muted ??
-            chat.muted ??
-            false
-        ),
-
-      archived:
-        Boolean(
-          chat.is_archived ??
-            chat.archived ??
-            false
-        ),
-
-      favourite:
-        Boolean(
-          chat.favourite ??
-            chat.is_favourite ??
-            false
-        ),
-
-      /*
-       * IMPORTANT:
-       *
-       * unread_count is a COUNT.
-       * The old frontend incorrectly defaulted unread to true.
-       */
-
-      unreadCount:
-        Number(chat.unread_count ?? 0),
-
-      unread:
-        Number(chat.unread_count ?? 0) > 0,
-
-      /*
-       * Last message
-       */
-      lastMessage:
-        lastMessage || {
-          text: "",
-          timestamp: chat.last_message_at || null,
-        },
-
-      lastMessageAt:
-        chat.last_message_at ||
-        lastMessage?.timestamp ||
-        null,
-
-      deleted:
-        Boolean(chat.deleted ?? false),
-
-      accountUnavailable:
-        Boolean(chat.accountUnavailable ?? false),
     };
-  }, []);
+  }
+
+  const unread = Number(
+    chat.unread ??
+    chat.unread_count ??
+    chat.unreadCount ??
+    0
+  );
+
+  return {
+    ...chat,
+
+    id: chat.id,
+
+    otherUserId,
+
+    name:
+      chat.name ||
+      chat.other_display_name ||
+      chat.other_name ||
+      username,
+
+    username,
+
+    avatar: profileUrl,
+
+    otherUser: {
+      id: otherUserId,
+      username,
+      profile_url: profileUrl,
+    },
+
+    lastMessage,
+
+    unread,
+    unreadCount: unread,
+
+    isRequest: Boolean(chat.isRequest),
+
+    iFollow: Boolean(chat.iFollow),
+    followsMe: Boolean(chat.followsMe),
+
+    isPinned: Boolean(
+      chat.isPinned ??
+      chat.is_pinned ??
+      chat.pinned
+    ),
+
+    isMuted: Boolean(
+      chat.isMuted ??
+      chat.is_muted ??
+      chat.muted
+    ),
+
+    isArchived: Boolean(
+      chat.isArchived ??
+      chat.is_archived ??
+      chat.archived
+    ),
+
+    favourite: Boolean(
+      chat.favourite ??
+      chat.is_favourite
+    ),
+
+    accountUnavailable: Boolean(
+      chat.accountUnavailable
+    ),
+  };
+}, []);
 
   /*
    * ---------------------------------------------------------
