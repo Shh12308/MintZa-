@@ -323,27 +323,21 @@ class CryptoService {
     }
   }
 
-  async encrypt(text, key) {
+    async encrypt(text, key) {
     if (!key || !text) return text;
-
     try {
       const iv = crypto.getRandomValues(new Uint8Array(12));
-
       const ct = await crypto.subtle.encrypt(
-        {
-          name: "AES-GCM",
-          iv,
-        },
+        { name: "AES-GCM", iv },
         key,
         new TextEncoder().encode(text)
       );
 
-      return btoa(
-        JSON.stringify({
-          iv: [...iv],
-          data: [...new Uint8Array(ct)],
-        })
-      );
+      // FAST BASE64 CONVERSION (Prevents UI freezing)
+      const ivB64 = btoa(String.fromCharCode(...iv));
+      const ctB64 = btoa(String.fromCharCode(...new Uint8Array(ct)));
+
+      return JSON.stringify({ iv: ivB64, data: ctB64 });
     } catch {
       return text;
     }
@@ -351,31 +345,26 @@ class CryptoService {
 
   async decrypt(enc, key) {
     if (!enc || !key) return enc;
-
-    if (
-      typeof enc !== "string" ||
-      /^(https?:|blob:|file:|data:)/.test(enc)
-    ) {
-      return enc;
+    if (typeof enc !== "string" || /^(https?:|blob:|file:|data:)/.test(enc)) {
+      return enc; // Don't try to decrypt URLs
     }
-
     try {
-      const p = JSON.parse(atob(enc));
-
+      const p = JSON.parse(enc);
       if (!p?.iv || !p?.data) return enc;
 
+      // FAST BASE64 DECODING
+      const iv = Uint8Array.from(atob(p.iv), (c) => c.charCodeAt(0));
+      const data = Uint8Array.from(atob(p.data), (c) => c.charCodeAt(0));
+
       const pt = await crypto.subtle.decrypt(
-        {
-          name: "AES-GCM",
-          iv: new Uint8Array(p.iv),
-        },
+        { name: "AES-GCM", iv },
         key,
-        new Uint8Array(p.data)
+        data
       );
 
       return new TextDecoder().decode(pt);
     } catch {
-      return enc;
+      return enc; // If decryption fails, return original (likely unencrypted)
     }
   }
 
