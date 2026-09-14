@@ -1918,7 +1918,12 @@ const ChatRow = ({ index, style, data }) => {
         {...rowEvents}
         className="flex justify-end px-4 py-[2px]"
       >
-        <MessageBubble {...bubbleProps} />
+       <MessageBubble
+  {...bubbleProps}
+  onOpenSnap={(snap) => {
+    setSelectedSnap(snap);
+  }}
+/>
       </div>
     );
   }
@@ -2124,6 +2129,8 @@ const ChatModule = ({
 
   const [showGif, setShowGif] =
     useState(false);
+
+const [selectedSnap, setSelectedSnap] = useState(null);
 
   const [showGallery, setShowGallery] =
     useState(false);
@@ -6731,6 +6738,35 @@ const ChatModule = ({
           }
         />
       )}
+
+{selectedSnap && (
+  <div className="fixed inset-0 z-[100] bg-black flex items-center justify-center">
+    <button
+      onClick={() => setSelectedSnap(null)}
+      className="absolute top-5 right-5 z-20 w-10 h-10 rounded-full bg-white/10 text-white"
+    >
+      ×
+    </button>
+
+    {selectedSnap.content && (
+      selectedSnap.mediaType === "video" ? (
+        <video
+          src={selectedSnap.content}
+          autoPlay
+          controls
+          playsInline
+          className="max-h-screen max-w-full object-contain"
+        />
+      ) : (
+        <img
+          src={selectedSnap.content}
+          alt="Snap"
+          className="max-h-screen max-w-full object-contain"
+        />
+      )
+    )}
+  </div>
+)}
 
       {/* CALL */}
       {activeCall && (
