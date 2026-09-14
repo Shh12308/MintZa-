@@ -137,7 +137,7 @@ export default function Messages() {
    */
   const fetchRestrictions = useCallback(async () => {
     try {
-      const response = await api.get(`/api/me/restrictions`);
+      const response = await BACKEND.get(`/api/me/restrictions`);
       const data = response.data || {};
 
       setRestrictions({
@@ -157,7 +157,7 @@ export default function Messages() {
    */
   const fetchChats = useCallback(async () => {
     try {
-      const response = await api.get(`/api/chats`);
+      const response = await BACKEND.get(`/api/chats`);
       const data = response.data;
 
       let rawChats = [];
@@ -198,7 +198,7 @@ export default function Messages() {
   const fetchSuggestedUsers = useCallback(async () => {
     try {
       setLoadingSuggestions(true);
-      const response = await api.get(`/api/users/suggested`);
+      const response = await BACKEND.get(`/api/users/suggested`);
 
       const users = Array.isArray(response.data)
         ? response.data
@@ -375,7 +375,7 @@ export default function Messages() {
     setActiveChat(chat);
 
     try {
-      await api.post(`/api/chats/${chat.id}/read`);
+      await BACKEND.post(`/api/chats/${chat.id}/read`);
     } catch (error) {
       console.warn(
         "Could not update read state:",
@@ -428,7 +428,7 @@ export default function Messages() {
    */
   const saveChatSetting = async (chatId, setting, value) => {
     try {
-      await api.patch(`/api/chats/${chatId}`, {
+      await BACKEND.patch(`/api/chats/${chatId}`, {
         [setting]: value,
       });
       return true;
@@ -561,7 +561,7 @@ export default function Messages() {
     );
 
     try {
-      await api.post(`/api/chats/${id}/read`);
+      await BACKEND.post(`/api/chats/${id}/read`);
     } catch (error) {
       console.warn("Failed to mark chat as read:", error);
     }
@@ -648,7 +648,7 @@ export default function Messages() {
       }
 
       if (type === "report") {
-        await api.post(`/api/users/report`, {
+        await BACKEND.post(`/api/users/report`, {
           userId: chat.otherUserId,
           reason: "From chat menu",
         });
@@ -657,7 +657,7 @@ export default function Messages() {
       }
 
       if (type === "delete") {
-        await api.delete(`/api/chats/${chat.id}`);
+        await BACKEND.delete(`/api/chats/${chat.id}`);
 
         setChats((previous) =>
           previous.filter((item) => item.id !== chat.id)
@@ -684,7 +684,7 @@ export default function Messages() {
     if (!user?.id) return;
 
     try {
-      const response = await api.post(`/api/chats/direct`, {
+      const response = await BACKEND.post(`/api/chats/direct`, {
         userId: user.id,
       });
 
