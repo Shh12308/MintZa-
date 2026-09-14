@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import api, { BACKEND } from "../utils/api"; // Unified API instance
+import { BACKEND } from "../utils/api"; // Unified API instance
 
 import {
   MessageSquare,
