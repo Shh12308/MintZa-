@@ -1,340 +1,252 @@
-import React, { useEffect, useState } from "react";
-import {
-  Routes,
-  Route,
-  useNavigate,
-  useParams,
-  Link,
-} from "react-router-dom";
+import React, { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { BACKEND } from "../utils/api";
 
-/* ---------------- CONFIG ---------------- */
+/* -------------------------------------------------------
+   SVG ICONS
+------------------------------------------------------- */
 
-const LOCAL_SCHEDULE_KEY = "mintza_screen_schedule_local";
+function Icon({ name, size = 22, stroke = "currentColor", fill = "none" }) {
+  const common = {
+    width: size,
+    height: size,
+    viewBox: "0 0 24 24",
+    fill,
+    stroke,
+    strokeWidth: 2,
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    ariaHidden: true,
+  };
 
-/* ---------------- LIVE CLOCK ---------------- */
+  switch (name) {
+    case "home":
+      return (
+        <svg {...common}>
+          <path d="M3 10.5 12 3l9 7.5" />
+          <path d="M5 9.5V21h14V9.5" />
+          <path d="M9 21v-6h6v6" />
+        </svg>
+      );
 
-function useLiveTime() {
-  const [now, setNow] = useState(Date.now());
+    case "play":
+      return (
+        <svg {...common} fill="currentColor" stroke="none">
+          <path d="M8 5.2v13.6c0 .9 1 1.45 1.8.98l10.3-6.8c.75-.5.75-1.48 0-1.96L9.8 4.22C9 3.75 8 4.3 8 5.2Z" />
+        </svg>
+      );
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(Date.now());
-    }, 1000);
+    case "search":
+      return (
+        <svg {...common}>
+          <circle cx="10.8" cy="10.8" r="6.8" />
+          <path d="m16 16 5 5" />
+        </svg>
+      );
 
-    return () => clearInterval(timer);
-  }, []);
+    case "lock":
+      return (
+        <svg {...common}>
+          <rect x="5" y="10" width="14" height="11" rx="2" />
+          <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+        </svg>
+      );
 
-  return now;
+    case "user":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21a8 8 0 0 1 16 0" />
+        </svg>
+      );
+
+    case "clock":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3 2" />
+        </svg>
+      );
+
+    case "chevron":
+      return (
+        <svg {...common}>
+          <path d="m9 6 6 6-6 6" />
+        </svg>
+      );
+
+    case "playCircle":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="m10 8 6 4-6 4V8Z" fill="currentColor" stroke="none" />
+        </svg>
+      );
+
+    case "filter":
+      return (
+        <svg {...common}>
+          <path d="M4 6h16" />
+          <path d="M7 12h10" />
+          <path d="M10 18h4" />
+        </svg>
+      );
+
+    default:
+      return null;
+  }
 }
 
-/* ---------------- TIME LOGIC ---------------- */
+/* -------------------------------------------------------
+   CATEGORY DATA
+------------------------------------------------------- */
 
-const WEEK_DAYS = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
+const CATEGORIES = [
+  { id: "all", label: "All" },
+  { id: "video", label: "Videos" },
+  { id: "music", label: "Music" },
+  { id: "learning", label: "Learning" },
+  { id: "games", label: "Games" },
+  { id: "stories", label: "Stories" },
 ];
 
-const hmToMinutes = (hm) => {
-  if (!hm) return null;
+/* -------------------------------------------------------
+   HELPERS
+------------------------------------------------------- */
 
-  const [hours, minutes] = hm.split(":").map(Number);
+function getThumbnail(video) {
+  return (
+    video?.thumbnail_url ||
+    video?.thumbnail ||
+    video?.poster ||
+    video?.image_url ||
+    ""
+  );
+}
 
-  if (
-    Number.isNaN(hours) ||
-    Number.isNaN(minutes)
-  ) {
-    return null;
+function getCategory(video) {
+  return (
+    video?.category ||
+    video?.type ||
+    video?.content_type ||
+    "video"
+  ).toString().toLowerCase();
+}
+
+function formatViews(value) {
+  const views = Number(value || 0);
+
+  if (views >= 1000000) {
+    return `${(views / 1000000).toFixed(1)}M`;
   }
 
-  return hours * 60 + minutes;
-};
-
-function isNowAllowed(schedule) {
-  try {
-    if (!schedule || typeof schedule !== "object") {
-      return { locked: false };
-    }
-
-    const now = new Date();
-
-    const day = now.toLocaleString("en-US", {
-      weekday: "long",
-    });
-
-    const entry = schedule?.[day];
-
-    if (!entry) {
-      return { locked: false };
-    }
-
-    const start = hmToMinutes(entry.start);
-    const end = hmToMinutes(entry.end);
-
-    if (start === null || end === null) {
-      return { locked: false };
-    }
-
-    const current =
-      now.getHours() * 60 + now.getMinutes();
-
-    const allowed =
-      start <= end
-        ? current >= start && current <= end
-        : current >= start || current <= end;
-
-    return {
-      locked: !allowed,
-    };
-  } catch (error) {
-    console.error("Schedule check failed:", error);
-    return { locked: false };
-  }
-}
-
-/* ---------------- API HELPERS ---------------- */
-
-async function apiFetch(path) {
-  const cleanBackend = String(BACKEND || "").replace(/\/$/, "");
-
-  const cleanPath = path.startsWith("/")
-    ? path
-    : `/${path}`;
-
-  const response = await fetch(
-    `${cleanBackend}${cleanPath}`
-  );
-
-  if (!response.ok) {
-    throw new Error(
-      `Request failed: ${response.status}`
-    );
+  if (views >= 1000) {
+    return `${(views / 1000).toFixed(1)}K`;
   }
 
-  return response.json();
+  return views.toString();
 }
 
-/* ---------------- SHARED UI ---------------- */
-
-function KidsLogo() {
-  return (
-    <Link
-      to="/"
-      className="flex items-center gap-2 no-underline"
-    >
-      <div className="w-11 h-11 rounded-full bg-red-500 flex items-center justify-center shadow-md">
-        <span className="text-white text-xl">
-          ▶
-        </span>
-      </div>
-
-      <div>
-        <div className="font-black text-2xl tracking-tight text-gray-900 leading-none">
-          MintZa
-        </div>
-
-        <div className="font-bold text-sm text-red-500 leading-none mt-1">
-          KIDS
-        </div>
-      </div>
-    </Link>
-  );
-}
-
-function KidsHeader() {
-  return (
-    <header className="sticky top-0 z-50 bg-white border-b border-gray-200 shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-        <KidsLogo />
-
-        <div className="flex items-center gap-2">
-          <Link
-            to="/"
-            className="hidden sm:flex items-center gap-2 px-4 py-2 rounded-full bg-yellow-300 hover:bg-yellow-400 text-gray-900 font-bold transition"
-          >
-            🏠 Home
-          </Link>
-
-          <div className="w-10 h-10 rounded-full bg-blue-500 flex items-center justify-center text-white font-black">
-            K
-          </div>
-        </div>
-      </div>
-    </header>
-  );
-}
-
-function CategoryBar() {
-  const categories = [
-    ["🌟", "All"],
-    ["🎵", "Music"],
-    ["🐻", "Animals"],
-    ["🚗", "Cars"],
-    ["🎨", "Art"],
-    ["⚽", "Sports"],
-    ["🔬", "Learning"],
-    ["🎮", "Games"],
-  ];
-
-  return (
-    <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-      {categories.map(([icon, label]) => (
-        <button
-          key={label}
-          className="flex-shrink-0 px-5 py-2.5 rounded-full bg-white border border-gray-200 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition font-bold text-gray-700"
-        >
-          <span className="mr-1">{icon}</span>
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function EmptyState() {
-  return (
-    <div className="py-20 text-center">
-      <div className="text-6xl mb-4">🎈</div>
-
-      <h2 className="text-2xl font-black text-gray-800">
-        No videos yet
-      </h2>
-
-      <p className="text-gray-500 mt-2">
-        Check back soon for more fun videos!
-      </p>
-    </div>
-  );
-}
-
-function LoadingCards() {
-  return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5">
-      {Array.from({ length: 8 }).map((_, index) => (
-        <div
-          key={index}
-          className="animate-pulse"
-        >
-          <div className="aspect-video rounded-2xl bg-gray-200" />
-
-          <div className="h-4 bg-gray-200 rounded mt-3 w-4/5" />
-
-          <div className="h-3 bg-gray-200 rounded mt-2 w-2/5" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/* ---------------- VIDEO CARD ---------------- */
+/* -------------------------------------------------------
+   VIDEO CARD
+------------------------------------------------------- */
 
 function VideoCard({ video }) {
-  const thumbnail =
-    video.thumbnail_url ||
-    video.thumbnail ||
-    video.poster ||
-    "";
+  const thumbnail = getThumbnail(video);
 
   return (
     <Link
-      to={`/watch/${video.id}`}
-      className="group block no-underline"
+      to={`/kids-watch/${video.id}`}
+      style={{
+        textDecoration: "none",
+        color: "inherit",
+        display: "block",
+      }}
     >
-      <div className="relative overflow-hidden rounded-2xl bg-gray-200 aspect-video shadow-sm group-hover:shadow-xl transition-all duration-200">
-        {thumbnail ? (
-          <img
-            src={thumbnail}
-            alt={video.title || "Kids video"}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-            loading="lazy"
-          />
-        ) : (
-          <div className="w-full h-full bg-gradient-to-br from-yellow-300 via-pink-300 to-blue-400 flex items-center justify-center">
-            <span className="text-5xl">▶️</span>
-          </div>
-        )}
+      <article style={styles.card}>
+        <div style={styles.thumbnailWrapper}>
+          {thumbnail ? (
+            <img
+              src={thumbnail}
+              alt={video.title || "Kids video"}
+              style={styles.thumbnailImage}
+              loading="lazy"
+            />
+          ) : (
+            <div style={styles.thumbnailFallback}>
+              <Icon name="play" size={42} />
+            </div>
+          )}
 
-        <div className="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-black/80 text-white text-xs font-bold">
-          ▶ Watch
-        </div>
-      </div>
-
-      <div className="pt-3 px-1">
-        <h3 className="font-black text-gray-800 text-base sm:text-lg leading-tight line-clamp-2 group-hover:text-red-500 transition">
-          {video.title || "Untitled video"}
-        </h3>
-
-        <div className="flex items-center gap-2 mt-2 text-sm text-gray-500">
-          <div className="w-7 h-7 rounded-full bg-blue-400 flex items-center justify-center text-white text-xs font-bold">
-            K
+          <div style={styles.playButton}>
+            <Icon name="play" size={18} />
           </div>
 
-          <span className="truncate">
-            {video.author_name ||
-              video.channel_name ||
-              "MintZa Kids"}
-          </span>
+          {video.duration && (
+            <span style={styles.duration}>
+              {video.duration}
+            </span>
+          )}
         </div>
 
-        {(video.views !== undefined ||
-          video.view_count !== undefined) && (
-          <div className="text-xs text-gray-400 mt-1 ml-9">
-            {Number(
-              video.views ?? video.view_count ?? 0
-            ).toLocaleString()}{" "}
-            views
+        <div style={styles.cardInfo}>
+          <h3 style={styles.cardTitle}>
+            {video.title || "Untitled video"}
+          </h3>
+
+          <div style={styles.cardMeta}>
+            {video.author_name && (
+              <span>{video.author_name}</span>
+            )}
+
+            {video.views !== undefined && (
+              <span>{formatViews(video.views)} views</span>
+            )}
           </div>
-        )}
-      </div>
+        </div>
+      </article>
     </Link>
   );
 }
 
-/* ---------------- KIDS BROWSE ---------------- */
+/* -------------------------------------------------------
+   MAIN BROWSE PAGE
+------------------------------------------------------- */
 
-function KidsBrowse() {
+export default function KidsBrowse() {
   const [videos, setVideos] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("all");
   const [error, setError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadVideos() {
+      setLoading(true);
+      setError("");
+
       try {
-        setLoading(true);
-        setError("");
+        const response = await fetch(`${BACKEND}/api/kids/videos`, {
+          credentials: "include",
+        });
 
-        const data = await apiFetch(
-          "/api/kids/videos"
-        );
+        if (!response.ok) {
+          throw new Error("Unable to load videos");
+        }
 
-        if (cancelled) return;
-
-        const list = Array.isArray(data)
-          ? data
-          : Array.isArray(data?.videos)
-          ? data.videos
-          : Array.isArray(data?.data)
-          ? data.data
-          : [];
-
-        setVideos(list);
-      } catch (err) {
-        console.error(
-          "Kids videos failed:",
-          err
-        );
+        const data = await response.json();
 
         if (!cancelled) {
-          setError(
-            "We couldn't load the videos right now."
-          );
+          setVideos(Array.isArray(data) ? data : []);
+        }
+      } catch (err) {
+        console.error("Kids videos failed:", err);
+
+        if (!cancelled) {
+          setError("We couldn't load the videos right now.");
+          setVideos([]);
         }
       } finally {
         if (!cancelled) {
@@ -350,500 +262,932 @@ function KidsBrowse() {
     };
   }, []);
 
+  const filteredVideos = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return videos.filter((video) => {
+      const matchesSearch =
+        !query ||
+        video?.title?.toLowerCase().includes(query) ||
+        video?.description?.toLowerCase().includes(query) ||
+        video?.author_name?.toLowerCase().includes(query);
+
+      const videoCategory = getCategory(video);
+
+      const matchesCategory =
+        category === "all" ||
+        videoCategory === category ||
+        videoCategory.includes(category);
+
+      return matchesSearch && matchesCategory;
+    });
+  }, [videos, search, category]);
+
   return (
-    <div className="min-h-screen bg-[#f7f8fc] text-gray-900">
-      <KidsHeader />
+    <div style={styles.page}>
+      {/* -------------------------------------------------
+          TOP NAV
+      ------------------------------------------------- */}
 
-      {/* Hero */}
-
-      <section className="bg-gradient-to-r from-yellow-300 via-pink-300 to-blue-300">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
-          <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 bg-white/80 px-4 py-2 rounded-full font-black text-sm mb-4">
-              🌈 Welcome to MintZa Kids
+      <header style={styles.header}>
+        <div style={styles.headerInner}>
+          <Link to="/" style={styles.logoLink}>
+            <div style={styles.logoMark}>
+              <Icon name="play" size={22} />
             </div>
 
-            <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-gray-900">
-              Fun videos.
+            <div>
+              <div style={styles.logoText}>
+                MintZa
+              </div>
+
+              <div style={styles.logoKids}>
+                KIDS
+              </div>
+            </div>
+          </Link>
+
+          <div style={styles.searchContainer}>
+            <Icon
+              name="search"
+              size={20}
+              stroke="#8b96aa"
+            />
+
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search videos"
+              style={styles.searchInput}
+            />
+
+            {search && (
+              <button
+                onClick={() => setSearch("")}
+                style={styles.clearSearch}
+              >
+                ×
+              </button>
+            )}
+          </div>
+
+          <div style={styles.headerActions}>
+            <Link
+              to="/"
+              style={{
+                ...styles.iconButton,
+                background: "#20293b",
+              }}
+              title="Home"
+            >
+              <Icon name="home" size={20} />
+            </Link>
+
+            <button
+              type="button"
+              style={styles.parentButton}
+              title="Parent controls"
+            >
+              <Icon name="lock" size={18} />
+              <span>Parent</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* -------------------------------------------------
+          HERO
+      ------------------------------------------------- */}
+
+      <section style={styles.hero}>
+        <div style={styles.heroGlowOne} />
+        <div style={styles.heroGlowTwo} />
+
+        <div style={styles.heroContent}>
+          <div style={styles.heroText}>
+            <div style={styles.smallLabel}>
+              SAFE VIDEO FOR KIDS
+            </div>
+
+            <h1 style={styles.heroTitle}>
+              Watch. Learn.
               <br />
-              Happy learning.
+              <span style={styles.heroAccent}>Have fun.</span>
             </h1>
 
-            <p className="text-lg sm:text-xl font-semibold text-gray-700 mt-4 max-w-xl">
-              Discover kid-friendly videos made for
-              little explorers.
+            <p style={styles.heroDescription}>
+              Kid-friendly videos selected for a safer,
+              calmer viewing experience.
             </p>
+
+            <div style={styles.heroButtons}>
+              <button
+                type="button"
+                onClick={() => {
+                  const first = filteredVideos[0];
+
+                  if (first?.id) {
+                    window.location.href = `/kids-watch/${first.id}`;
+                  }
+                }}
+                style={styles.watchButton}
+              >
+                <Icon name="play" size={19} />
+                Watch now
+              </button>
+
+              <div style={styles.safeBadge}>
+                <Icon name="lock" size={15} />
+                Kid mode
+              </div>
+            </div>
+          </div>
+
+          <div style={styles.heroArtwork}>
+            <div style={styles.artworkCircle}>
+              <div style={styles.artworkScreen}>
+                <Icon
+                  name="play"
+                  size={46}
+                />
+              </div>
+
+              <div style={styles.artworkDotOne} />
+              <div style={styles.artworkDotTwo} />
+              <div style={styles.artworkDotThree} />
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Content */}
+      {/* -------------------------------------------------
+          CATEGORY NAV
+      ------------------------------------------------- */}
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-7">
-        <CategoryBar />
+      <section style={styles.categorySection}>
+        <div style={styles.categoryInner}>
+          <div style={styles.categoryTitle}>
+            <Icon name="filter" size={18} />
+            <span>Explore</span>
+          </div>
 
-        <div className="mt-8 flex items-end justify-between">
+          <div style={styles.categories}>
+            {CATEGORIES.map((item) => {
+              const active = category === item.id;
+
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setCategory(item.id)}
+                  type="button"
+                  style={{
+                    ...styles.categoryButton,
+                    ...(active
+                      ? styles.categoryButtonActive
+                      : {}),
+                  }}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* -------------------------------------------------
+          VIDEO CONTENT
+      ------------------------------------------------- */}
+
+      <main style={styles.content}>
+        <div style={styles.sectionHeader}>
           <div>
-            <h2 className="text-2xl sm:text-3xl font-black">
-              🎬 Recommended for you
+            <h2 style={styles.sectionTitle}>
+              {search
+                ? "Search results"
+                : category === "all"
+                ? "Recommended for you"
+                : category}
             </h2>
 
-            <p className="text-gray-500 mt-1">
-              Pick something fun to watch!
+            <p style={styles.sectionSubtitle}>
+              {loading
+                ? "Finding some great videos..."
+                : `${filteredVideos.length} videos`}
             </p>
           </div>
 
-          <div className="hidden sm:block text-sm font-bold text-gray-400">
-            {videos.length} videos
-          </div>
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              style={styles.resetButton}
+            >
+              Clear search
+            </button>
+          )}
         </div>
 
-        <div className="mt-6">
-          {loading ? (
-            <LoadingCards />
-          ) : error ? (
-            <div className="bg-white rounded-3xl p-10 text-center shadow-sm">
-              <div className="text-5xl mb-3">
-                😕
+        {/* Loading */}
+        {loading && (
+          <div style={styles.grid}>
+            {Array.from({ length: 8 }).map((_, index) => (
+              <div key={index} style={styles.skeletonCard}>
+                <div style={styles.skeletonThumbnail} />
+                <div style={styles.skeletonLineLarge} />
+                <div style={styles.skeletonLineSmall} />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Error */}
+        {!loading && error && (
+          <div style={styles.emptyState}>
+            <div style={styles.emptyIcon}>
+              <Icon name="play" size={28} />
+            </div>
+
+            <h3 style={styles.emptyTitle}>
+              Videos aren't available
+            </h3>
+
+            <p style={styles.emptyText}>
+              Please try again in a moment.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              style={styles.retryButton}
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
+        {/* No results */}
+        {!loading &&
+          !error &&
+          filteredVideos.length === 0 && (
+            <div style={styles.emptyState}>
+              <div style={styles.emptyIcon}>
+                <Icon name="search" size={28} />
               </div>
 
-              <h3 className="font-black text-xl">
-                Oops!
+              <h3 style={styles.emptyTitle}>
+                No videos found
               </h3>
 
-              <p className="text-gray-500 mt-1">
-                {error}
+              <p style={styles.emptyText}>
+                Try another search or choose a different category.
               </p>
 
               <button
-                onClick={() =>
-                  window.location.reload()
-                }
-                className="mt-5 px-6 py-3 rounded-full bg-red-500 hover:bg-red-600 text-white font-black"
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setCategory("all");
+                }}
+                style={styles.retryButton}
               >
-                Try Again
+                Show all videos
               </button>
             </div>
-          ) : videos.length === 0 ? (
-            <EmptyState />
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-8">
-              {videos.map((video, index) => (
+          )}
+
+        {/* Videos */}
+        {!loading &&
+          !error &&
+          filteredVideos.length > 0 && (
+            <div style={styles.grid}>
+              {filteredVideos.map((video) => (
                 <VideoCard
-                  key={video.id ?? index}
+                  key={video.id}
                   video={video}
                 />
               ))}
             </div>
           )}
-        </div>
       </main>
-    </div>
-  );
-}
 
-/* ---------------- LOCK SCREEN ---------------- */
+      {/* -------------------------------------------------
+          FOOTER
+      ------------------------------------------------- */}
 
-function KidsLockScreen({
-  title = "Screen time is finished",
-  message = "Come back when your next watch time starts!",
-  onHome,
-}) {
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-400 via-purple-400 to-pink-400 flex items-center justify-center p-5">
-      <div className="bg-white rounded-[2rem] shadow-2xl max-w-md w-full p-8 sm:p-10 text-center">
-        <div className="text-7xl mb-5">
-          🔒
-        </div>
+      <footer style={styles.footer}>
+        <div style={styles.footerInner}>
+          <div style={styles.footerLogo}>
+            <div style={styles.footerMark}>
+              <Icon name="play" size={15} />
+            </div>
 
-        <h1 className="text-3xl font-black text-gray-900">
-          {title}
-        </h1>
+            <span>MintZa Kids</span>
+          </div>
 
-        <p className="text-gray-500 font-medium mt-3">
-          {message}
-        </p>
-
-        <button
-          onClick={onHome}
-          className="mt-7 w-full py-3.5 rounded-full bg-yellow-300 hover:bg-yellow-400 text-gray-900 font-black transition"
-        >
-          🏠 Go Home
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/* ---------------- WATCH PAGE ---------------- */
-
-function KidsWatch() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const now = useLiveTime();
-
-  const [video, setVideo] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [scheduleLocked, setScheduleLocked] =
-    useState(false);
-
-  /*
-    Demo watch limit.
-
-    Change this to the real value later, or remove
-    the timer if the backend controls screen time.
-  */
-  const [startTime] = useState(() =>
-    Date.now()
-  );
-
-  const limit = 60 * 1000;
-
-  const timeLeft = Math.max(
-    0,
-    Math.floor(
-      (limit - (now - startTime)) / 1000
-    )
-  );
-
-  /* Load video */
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadVideo() {
-      try {
-        setLoading(true);
-        setError("");
-
-        const data = await apiFetch(
-          `/api/kids/video/${encodeURIComponent(id)}`
-        );
-
-        if (!cancelled) {
-          setVideo(
-            data?.video ??
-              data?.data ??
-              data
-          );
-        }
-      } catch (err) {
-        console.error(
-          "Kids video failed:",
-          err
-        );
-
-        if (!cancelled) {
-          setError(
-            "This video could not be loaded."
-          );
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    }
-
-    if (id) {
-      loadVideo();
-    }
-
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
-
-  /* Schedule */
-
-  useEffect(() => {
-    function checkSchedule() {
-      try {
-        const stored =
-          localStorage.getItem(
-            LOCAL_SCHEDULE_KEY
-          );
-
-        if (!stored) {
-          setScheduleLocked(false);
-          return;
-        }
-
-        const schedule = JSON.parse(stored);
-
-        setScheduleLocked(
-          isNowAllowed(schedule).locked
-        );
-      } catch (error) {
-        console.error(
-          "Schedule parse failed:",
-          error
-        );
-
-        setScheduleLocked(false);
-      }
-    }
-
-    checkSchedule();
-
-    const timer = setInterval(
-      checkSchedule,
-      1000
-    );
-
-    return () => clearInterval(timer);
-  }, []);
-
-  const locked =
-    scheduleLocked || timeLeft <= 0;
-
-  if (locked) {
-    return (
-      <KidsLockScreen
-        onHome={() => navigate("/")}
-      />
-    );
-  }
-
-  const videoUrl =
-    video?.video_url ||
-    video?.videoUrl ||
-    video?.url;
-
-  const thumbnail =
-    video?.thumbnail_url ||
-    video?.thumbnail ||
-    video?.poster;
-
-  return (
-    <div className="min-h-screen bg-[#f7f8fc]">
-      <KidsHeader />
-
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8">
-        {/* Top controls */}
-
-        <div className="flex items-center justify-between gap-3 mb-5">
-          <button
-            onClick={() => navigate(-1)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-white rounded-full border border-gray-200 shadow-sm hover:shadow-md font-black text-gray-700 transition"
-          >
-            ← Back
-          </button>
-
-          <div className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-yellow-300 text-gray-900 font-black shadow-sm">
-            ⏱ {timeLeft}s
+          <div style={styles.footerRight}>
+            <Icon name="lock" size={14} />
+            <span>Parent-controlled viewing</span>
           </div>
         </div>
-
-        {/* Video */}
-
-        <div className="bg-black rounded-2xl sm:rounded-3xl overflow-hidden shadow-xl">
-          {loading ? (
-            <div className="aspect-video flex items-center justify-center text-white">
-              <div className="text-center">
-                <div className="text-5xl mb-3 animate-bounce">
-                  🎬
-                </div>
-
-                <p className="font-bold">
-                  Loading video...
-                </p>
-              </div>
-            </div>
-          ) : error ? (
-            <div className="aspect-video flex items-center justify-center text-white px-6">
-              <div className="text-center">
-                <div className="text-5xl mb-3">
-                  😕
-                </div>
-
-                <p className="font-bold">
-                  {error}
-                </p>
-
-                <button
-                  onClick={() =>
-                    window.location.reload()
-                  }
-                  className="mt-4 px-5 py-2 rounded-full bg-white text-gray-900 font-black"
-                >
-                  Try Again
-                </button>
-              </div>
-            </div>
-          ) : videoUrl ? (
-            <video
-              controls
-              playsInline
-              preload="metadata"
-              poster={thumbnail}
-              className="w-full aspect-video object-contain bg-black"
-              src={videoUrl}
-              onError={(event) => {
-                console.error(
-                  "Video playback error",
-                  event
-                );
-              }}
-            />
-          ) : (
-            <div className="aspect-video flex items-center justify-center text-white">
-              <div className="text-center">
-                <div className="text-5xl mb-3">
-                  🎈
-                </div>
-
-                <p className="font-bold">
-                  Video unavailable
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Video information */}
-
-        {!loading && video && (
-          <div className="mt-5 bg-white rounded-3xl p-5 sm:p-7 shadow-sm">
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-              <div>
-                <h1 className="text-2xl sm:text-3xl font-black text-gray-900">
-                  {video.title ||
-                    "Untitled video"}
-                </h1>
-
-                <div className="flex items-center gap-3 mt-4">
-                  <div className="w-10 h-10 rounded-full bg-blue-500 flex items-center justify-center text-white font-black">
-                    K
-                  </div>
-
-                  <div>
-                    <div className="font-black text-gray-800">
-                      {video.author_name ||
-                        video.channel_name ||
-                        "MintZa Kids"}
-                    </div>
-
-                    <div className="text-xs text-gray-400">
-                      Kid-friendly channel
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex gap-2">
-                <button
-                  className="px-5 py-2.5 rounded-full bg-yellow-300 hover:bg-yellow-400 font-black transition"
-                  onClick={() =>
-                    alert(
-                      "Thanks! A parent or guardian can review this report."
-                    )
-                  }
-                >
-                  🚩 Report
-                </button>
-              </div>
-            </div>
-
-            {video.description && (
-              <div className="mt-5 pt-5 border-t border-gray-100">
-                <p className="text-gray-600 whitespace-pre-wrap leading-relaxed">
-                  {video.description}
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Related videos */}
-
-        <div className="mt-8">
-          <h2 className="text-2xl font-black text-gray-900 mb-5">
-            🌟 More fun videos
-          </h2>
-
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-red-500 hover:bg-red-600 text-white font-black transition"
-          >
-            See all videos →
-          </Link>
-        </div>
-      </main>
+      </footer>
     </div>
   );
 }
 
-/* ---------------- MAIN PORTAL ---------------- */
+/* -------------------------------------------------------
+   STYLES
+------------------------------------------------------- */
 
-function KidsPortal() {
-  const now = useLiveTime();
-  const navigate = useNavigate();
+const styles = {
+  page: {
+    minHeight: "100vh",
+    background: "#080b12",
+    color: "#f8fafc",
+    fontFamily:
+      "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
+  },
 
-  const [locked, setLocked] = useState(false);
+  header: {
+    position: "sticky",
+    top: 0,
+    zIndex: 100,
+    background: "rgba(8, 11, 18, 0.94)",
+    backdropFilter: "blur(18px)",
+    borderBottom: "1px solid #1b2332",
+  },
 
-  useEffect(() => {
-    function checkSchedule() {
-      try {
-        const stored =
-          localStorage.getItem(
-            LOCAL_SCHEDULE_KEY
-          );
+  headerInner: {
+    maxWidth: 1400,
+    margin: "0 auto",
+    padding: "12px 22px",
+    display: "flex",
+    alignItems: "center",
+    gap: 24,
+  },
 
-        if (!stored) {
-          setLocked(false);
-          return;
-        }
+  logoLink: {
+    display: "flex",
+    alignItems: "center",
+    gap: 9,
+    color: "white",
+    textDecoration: "none",
+    minWidth: 155,
+  },
 
-        const schedule = JSON.parse(stored);
+  logoMark: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    background: "#ff385c",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    color: "white",
+    boxShadow: "0 8px 25px rgba(255, 56, 92, .25)",
+  },
 
-        setLocked(
-          isNowAllowed(schedule).locked
-        );
-      } catch (error) {
-        console.error(
-          "Portal schedule check failed:",
-          error
-        );
+  logoText: {
+    fontSize: 19,
+    lineHeight: 18,
+    fontWeight: 900,
+    letterSpacing: "-0.5px",
+  },
 
-        setLocked(false);
-      }
-    }
+  logoKids: {
+    fontSize: 9,
+    fontWeight: 900,
+    letterSpacing: 2,
+    color: "#8b96aa",
+    marginTop: 3,
+  },
 
-    checkSchedule();
+  searchContainer: {
+    flex: 1,
+    maxWidth: 620,
+    margin: "0 auto",
+    height: 44,
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    padding: "0 14px",
+    background: "#111722",
+    border: "1px solid #273143",
+    borderRadius: 14,
+  },
 
-    const timer = setInterval(
-      checkSchedule,
-      1000
-    );
+  searchInput: {
+    flex: 1,
+    minWidth: 0,
+    background: "transparent",
+    border: "none",
+    outline: "none",
+    color: "white",
+    fontSize: 14,
+  },
 
-    return () => clearInterval(timer);
-  }, [now]);
+  clearSearch: {
+    border: "none",
+    background: "transparent",
+    color: "#8b96aa",
+    fontSize: 22,
+    cursor: "pointer",
+  },
 
-  if (locked) {
-    return (
-      <KidsLockScreen
-        onHome={() => navigate("/")}
-        title="Time for a break!"
-        message="Your MintZa Kids screen time is currently locked."
-      />
-    );
-  }
+  headerActions: {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    minWidth: 155,
+    justifyContent: "flex-end",
+  },
 
-  return (
-    <Routes>
-      <Route
-        path="/"
-        element={<KidsBrowse />}
-      />
+  iconButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    color: "#dbe4f2",
+    textDecoration: "none",
+    border: "1px solid #293345",
+  },
 
-      <Route
-        path="/watch/:id"
-        element={<KidsWatch />}
-      />
-    </Routes>
-  );
-}
+  parentButton: {
+    height: 42,
+    padding: "0 14px",
+    borderRadius: 12,
+    border: "1px solid #3b2d40",
+    background: "#211522",
+    color: "#f7c5d7",
+    display: "flex",
+    alignItems: "center",
+    gap: 7,
+    cursor: "pointer",
+    fontWeight: 700,
+  },
 
-export default KidsPortal;
+  hero: {
+    position: "relative",
+    overflow: "hidden",
+    background:
+      "linear-gradient(135deg, #101827 0%, #111321 48%, #17101b 100%)",
+    borderBottom: "1px solid #1c2636",
+  },
+
+  heroGlowOne: {
+    position: "absolute",
+    width: 380,
+    height: 380,
+    borderRadius: "50%",
+    background: "rgba(255, 56, 92, .12)",
+    filter: "blur(80px)",
+    right: "10%",
+    top: "-180px",
+  },
+
+  heroGlowTwo: {
+    position: "absolute",
+    width: 280,
+    height: 280,
+    borderRadius: "50%",
+    background: "rgba(80, 120, 255, .10)",
+    filter: "blur(70px)",
+    left: "-100px",
+    bottom: "-160px",
+  },
+
+  heroContent: {
+    position: "relative",
+    zIndex: 1,
+    maxWidth: 1400,
+    minHeight: 330,
+    margin: "0 auto",
+    padding: "48px 22px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 40,
+  },
+
+  heroText: {
+    maxWidth: 620,
+  },
+
+  smallLabel: {
+    fontSize: 11,
+    fontWeight: 900,
+    letterSpacing: 2,
+    color: "#ff6683",
+    marginBottom: 12,
+  },
+
+  heroTitle: {
+    margin: 0,
+    fontSize: "clamp(38px, 5vw, 62px)",
+    lineHeight: 1,
+    letterSpacing: "-2.5px",
+    fontWeight: 900,
+  },
+
+  heroAccent: {
+    color: "#ff5576",
+  },
+
+  heroDescription: {
+    maxWidth: 520,
+    margin: "18px 0 0",
+    color: "#aab4c5",
+    lineHeight: 1.6,
+    fontSize: 15,
+  },
+
+  heroButtons: {
+    display: "flex",
+    alignItems: "center",
+    gap: 12,
+    marginTop: 24,
+  },
+
+  watchButton: {
+    border: "none",
+    background: "#ff385c",
+    color: "white",
+    borderRadius: 13,
+    padding: "12px 18px",
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    fontWeight: 800,
+    cursor: "pointer",
+    boxShadow: "0 8px 24px rgba(255, 56, 92, .2)",
+  },
+
+  safeBadge: {
+    border: "1px solid #303a4d",
+    background: "#111722",
+    color: "#b8c3d5",
+    borderRadius: 13,
+    padding: "11px 15px",
+    display: "flex",
+    alignItems: "center",
+    gap: 7,
+    fontSize: 13,
+    fontWeight: 700,
+  },
+
+  heroArtwork: {
+    width: 300,
+    height: 240,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  artworkCircle: {
+    position: "relative",
+    width: 210,
+    height: 210,
+    borderRadius: "50%",
+    background:
+      "linear-gradient(145deg, #1e293b, #121827)",
+    border: "1px solid #354158",
+    boxShadow:
+      "0 30px 70px rgba(0,0,0,.45), inset 0 0 50px rgba(255,255,255,.025)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  artworkScreen: {
+    width: 105,
+    height: 72,
+    borderRadius: 18,
+    background: "#ff385c",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    color: "white",
+    boxShadow: "0 15px 35px rgba(255,56,92,.25)",
+  },
+
+  artworkDotOne: {
+    position: "absolute",
+    width: 15,
+    height: 15,
+    borderRadius: "50%",
+    background: "#fbbf24",
+    top: 15,
+    right: 32,
+  },
+
+  artworkDotTwo: {
+    position: "absolute",
+    width: 11,
+    height: 11,
+    borderRadius: "50%",
+    background: "#60a5fa",
+    bottom: 28,
+    left: 30,
+  },
+
+  artworkDotThree: {
+    position: "absolute",
+    width: 20,
+    height: 20,
+    borderRadius: "50%",
+    background: "#34d399",
+    top: 58,
+    left: 15,
+  },
+
+  categorySection: {
+    background: "#0b0f17",
+    borderBottom: "1px solid #1a2331",
+  },
+
+  categoryInner: {
+    maxWidth: 1400,
+    margin: "0 auto",
+    padding: "15px 22px",
+    display: "flex",
+    alignItems: "center",
+    gap: 20,
+    overflowX: "auto",
+  },
+
+  categoryTitle: {
+    display: "flex",
+    alignItems: "center",
+    gap: 7,
+    color: "#8e9aae",
+    fontSize: 13,
+    fontWeight: 800,
+    flexShrink: 0,
+  },
+
+  categories: {
+    display: "flex",
+    gap: 8,
+  },
+
+  categoryButton: {
+    border: "1px solid #283244",
+    background: "#121824",
+    color: "#9ba7ba",
+    borderRadius: 999,
+    padding: "8px 15px",
+    fontSize: 13,
+    fontWeight: 700,
+    cursor: "pointer",
+    whiteSpace: "nowrap",
+  },
+
+  categoryButtonActive: {
+    background: "#f8fafc",
+    color: "#0b0f17",
+    borderColor: "#f8fafc",
+  },
+
+  content: {
+    maxWidth: 1400,
+    margin: "0 auto",
+    padding: "32px 22px 60px",
+  },
+
+  sectionHeader: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 20,
+  },
+
+  sectionTitle: {
+    margin: 0,
+    fontSize: 22,
+    fontWeight: 900,
+    letterSpacing: "-0.5px",
+    textTransform: "capitalize",
+  },
+
+  sectionSubtitle: {
+    margin: "5px 0 0",
+    color: "#68758a",
+    fontSize: 12,
+  },
+
+  resetButton: {
+    border: "1px solid #303b4d",
+    background: "#121824",
+    color: "#c5cedc",
+    borderRadius: 10,
+    padding: "8px 12px",
+    cursor: "pointer",
+  },
+
+  grid: {
+    display: "grid",
+    gridTemplateColumns:
+      "repeat(auto-fill, minmax(220px, 1fr))",
+    gap: 22,
+  },
+
+  card: {
+    cursor: "pointer",
+  },
+
+  thumbnailWrapper: {
+    position: "relative",
+    width: "100%",
+    aspectRatio: "16 / 9",
+    overflow: "hidden",
+    borderRadius: 16,
+    background: "#151d2b",
+    border: "1px solid #222d3e",
+  },
+
+  thumbnailImage: {
+    width: "100%",
+    height: "100%",
+    objectFit: "cover",
+    display: "block",
+  },
+
+  thumbnailFallback: {
+    width: "100%",
+    height: "100%",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    color: "#738197",
+    background:
+      "linear-gradient(135deg, #182235, #101722)",
+  },
+
+  playButton: {
+    position: "absolute",
+    left: 10,
+    bottom: 10,
+    width: 34,
+    height: 34,
+    borderRadius: "50%",
+    background: "rgba(0,0,0,.72)",
+    backdropFilter: "blur(5px)",
+    color: "white",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  duration: {
+    position: "absolute",
+    right: 9,
+    bottom: 9,
+    background: "rgba(0,0,0,.8)",
+    color: "white",
+    borderRadius: 6,
+    padding: "3px 6px",
+    fontSize: 10,
+    fontWeight: 800,
+  },
+
+  cardInfo: {
+    padding: "10px 3px 0",
+  },
+
+  cardTitle: {
+    margin: 0,
+    fontSize: 14,
+    lineHeight: 1.35,
+    fontWeight: 800,
+    color: "#e9edf5",
+    display: "-webkit-box",
+    WebkitLineClamp: 2,
+    WebkitBoxOrient: "vertical",
+    overflow: "hidden",
+  },
+
+  cardMeta: {
+    marginTop: 6,
+    display: "flex",
+    gap: 7,
+    color: "#69768a",
+    fontSize: 11,
+  },
+
+  skeletonCard: {
+    overflow: "hidden",
+  },
+
+  skeletonThumbnail: {
+    width: "100%",
+    aspectRatio: "16 / 9",
+    borderRadius: 16,
+    background: "#151c29",
+    border: "1px solid #202a39",
+  },
+
+  skeletonLineLarge: {
+    width: "82%",
+    height: 12,
+    borderRadius: 5,
+    background: "#151c29",
+    marginTop: 12,
+  },
+
+  skeletonLineSmall: {
+    width: "45%",
+    height: 9,
+    borderRadius: 5,
+    background: "#111824",
+    marginTop: 8,
+  },
+
+  emptyState: {
+    minHeight: 320,
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    textAlign: "center",
+    border: "1px dashed #2a3547",
+    borderRadius: 20,
+    background: "#0d131e",
+    padding: 30,
+  },
+
+  emptyIcon: {
+    width: 58,
+    height: 58,
+    borderRadius: 18,
+    background: "#172131",
+    color: "#8c9ab0",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 15,
+  },
+
+  emptyTitle: {
+    margin: 0,
+    fontSize: 18,
+  },
+
+  emptyText: {
+    color: "#748196",
+    fontSize: 13,
+    margin: "7px 0 16px",
+  },
+
+  retryButton: {
+    border: "none",
+    background: "#ff385c",
+    color: "white",
+    borderRadius: 10,
+    padding: "10px 16px",
+    fontWeight: 800,
+    cursor: "pointer",
+  },
+
+  footer: {
+    borderTop: "1px solid #1b2432",
+    background: "#080b12",
+  },
+
+  footerInner: {
+    maxWidth: 1400,
+    margin: "0 auto",
+    padding: "20px 22px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    color: "#68758a",
+    fontSize: 12,
+  },
+
+  footerLogo: {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    color: "#a8b3c4",
+    fontWeight: 800,
+  },
+
+  footerMark: {
+    width: 25,
+    height: 25,
+    borderRadius: 8,
+    background: "#ff385c",
+    color: "white",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  footerRight: {
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+  },
+};
