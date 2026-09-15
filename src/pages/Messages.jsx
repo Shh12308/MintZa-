@@ -1,7 +1,14 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
-import axios from "axios";
-import { BACKEND } from "../utils/api";
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+} from "react";
+
+import {
+  useNavigate,
+  useLocation,
+} from "react-router-dom";
 
 import {
   MessageSquare,
@@ -31,27 +38,17 @@ import {
 import ChatModule from "../components/ChatModule";
 import UserSearch from "../components/UserSearch";
 
-// ============================================================
-// API
-// ============================================================
-
-const API = axios.create({
-  baseURL: BACKEND,
-});
-
-API.interceptors.request.use((config) => {
-  const token = localStorage.getItem("mintza_token");
-
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-
-  return config;
-});
-
-// ============================================================
-// MESSAGES PAGE
-// ============================================================
+import {
+  getChats,
+  getChatRestrictions,
+  getSuggestedUsers,
+  markChatRead,
+  updateChat,
+  deleteChat as deleteChatApi,
+  createDirectChat,
+  blockUser as blockUserApi,
+  reportUser as reportUserApi,
+} from "../utils/api";
 
 export default function Messages() {
   const navigate = useNavigate();
@@ -61,7 +58,8 @@ export default function Messages() {
   const [suggestedUsers, setSuggestedUsers] = useState([]);
 
   const [loading, setLoading] = useState(true);
-  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const [loadingSuggestions, setLoadingSuggestions] =
+    useState(false);
 
   const [restrictions, setRestrictions] = useState({
     isBanned: false,
@@ -82,14 +80,17 @@ export default function Messages() {
   const longPressTimer = useRef(null);
   const menuRef = useRef(null);
 
-  // ============================================================
+  // ==========================================================
   // NORMALISE CHAT
-  // ============================================================
+  // ==========================================================
 
   const normaliseChat = useCallback((chat) => {
     if (!chat) return null;
 
-    const otherUser = chat.otherUser || chat.other_user || {};
+    const otherUser =
+      chat.otherUser ||
+      chat.other_user ||
+      {};
 
     const otherUserId =
       chat.other_user_id ??
@@ -110,7 +111,9 @@ export default function Messages() {
     let lastMessage = null;
 
     if (chat.lastMessage) {
-      if (typeof chat.lastMessage === "string") {
+      if (
+        typeof chat.lastMessage === "string"
+      ) {
         lastMessage = {
           text: chat.lastMessage,
           timestamp:
@@ -120,7 +123,9 @@ export default function Messages() {
         };
       } else {
         lastMessage = {
-          id: chat.lastMessage.id ?? null,
+          id:
+            chat.lastMessage.id ??
+            null,
 
           text:
             chat.lastMessage.text ??
@@ -129,15 +134,12 @@ export default function Messages() {
 
           timestamp:
             chat.lastMessage.timestamp ??
-            chat.lastMessage.lastMessageAt ??
-            chat.lastMessage.last_message_at ??
-            chat.last_message_at ??
             chat.lastMessageAt ??
+            chat.last_message_at ??
             null,
 
           senderId:
             chat.lastMessage.senderId ??
-            chat.lastMessage.sender_id ??
             chat.last_message_sender_id ??
             null,
         };
@@ -145,7 +147,6 @@ export default function Messages() {
     } else if (chat.last_message) {
       lastMessage = {
         text: chat.last_message,
-
         timestamp:
           chat.last_message_at ??
           chat.lastMessageAt ??
@@ -160,36 +161,10 @@ export default function Messages() {
         0
     );
 
-    const pinned = Boolean(
-      chat.pinned ??
-        chat.isPinned ??
-        chat.is_pinned
-    );
-
-    const muted = Boolean(
-      chat.muted ??
-        chat.isMuted ??
-        chat.is_muted
-    );
-
-    const archived = Boolean(
-      chat.archived ??
-        chat.isArchived ??
-        chat.is_archived
-    );
-
-    const favourite = Boolean(
-      chat.favourite ??
-        chat.is_favourite ??
-        chat.isFavourite
-    );
-
     return {
       ...chat,
 
       id: chat.id,
-
-      type: chat.type || "private",
 
       otherUserId,
 
@@ -212,155 +187,184 @@ export default function Messages() {
       lastMessage,
 
       unread,
+
       unreadCount: unread,
 
-      isRequest: Boolean(chat.isRequest),
+      isRequest: Boolean(
+        chat.isRequest ??
+          chat.is_request
+      ),
 
-      iFollow: Boolean(chat.iFollow),
+      iFollow: Boolean(
+        chat.iFollow ??
+          chat.i_follow
+      ),
 
-      followsMe: Boolean(chat.followsMe),
+      followsMe: Boolean(
+        chat.followsMe ??
+          chat.follows_me
+      ),
 
-      pinned,
-      isPinned: pinned,
+      pinned: Boolean(
+        chat.pinned ??
+          chat.isPinned ??
+          chat.is_pinned
+      ),
 
-      muted,
-      isMuted: muted,
+      muted: Boolean(
+        chat.muted ??
+          chat.isMuted ??
+          chat.is_muted
+      ),
 
-      archived,
-      isArchived: archived,
+      archived: Boolean(
+        chat.archived ??
+          chat.isArchived ??
+          chat.is_archived
+      ),
 
-      favourite,
+      favourite: Boolean(
+        chat.favourite ??
+          chat.is_favourite
+      ),
 
       accountUnavailable: Boolean(
-        chat.accountUnavailable
+        chat.accountUnavailable ??
+          chat.account_unavailable
       ),
     };
   }, []);
 
-  // ============================================================
-  // FETCH RESTRICTIONS
-  // ============================================================
+  // ==========================================================
+  // RESTRICTIONS
+  // ==========================================================
 
-  const fetchRestrictions = useCallback(async () => {
-    try {
-      const response = await API.get(
-        "/api/me/restrictions"
-      );
+  const fetchRestrictions =
+    useCallback(async () => {
+      try {
+        const data =
+          await getChatRestrictions();
 
-      const data = response.data || {};
+        setRestrictions({
+          isBanned: Boolean(
+            data?.isBanned ??
+              data?.is_banned
+          ),
 
-      setRestrictions({
-        isBanned: Boolean(data.isBanned),
+          suspendUntil:
+            data?.suspendUntil ??
+            data?.suspend_until ??
+            null,
 
-        suspendUntil:
-          data.suspendUntil || null,
-
-        warningCount: Number(
-          data.warningCount || 0
-        ),
-      });
-    } catch (error) {
-      console.error(
-        "Failed to load restrictions:",
-        error
-      );
-
-      // Keep default unrestricted state if endpoint
-      // doesn't exist or is unavailable.
-      setRestrictions({
-        isBanned: false,
-        suspendUntil: null,
-        warningCount: 0,
-      });
-    }
-  }, []);
-
-  // ============================================================
-  // FETCH CHATS
-  // ============================================================
-
-  const fetchChats = useCallback(async () => {
-    try {
-      const response = await API.get(
-        "/api/chats"
-      );
-
-      const data = response.data;
-
-      let rawChats = [];
-
-      if (Array.isArray(data)) {
-        rawChats = data;
-      } else if (Array.isArray(data?.chats)) {
-        rawChats = data.chats;
-      } else {
-        rawChats = [
-          ...(Array.isArray(data?.inbox)
-            ? data.inbox
-            : []),
-
-          ...(Array.isArray(data?.requests)
-            ? data.requests
-            : []),
-        ];
-      }
-
-      const normalised = rawChats
-        .filter(Boolean)
-        .map(normaliseChat)
-        .filter(Boolean);
-
-      setChats(normalised);
-
-      setActiveChat((current) => {
-        if (!current) {
-          return current;
-        }
-
-        const updated = normalised.find(
-          (chat) =>
-            String(chat.id) ===
-            String(current.id)
+          warningCount: Number(
+            data?.warningCount ??
+              data?.warning_count ??
+              0
+          ),
+        });
+      } catch (error) {
+        console.error(
+          "Failed to load restrictions:",
+          error
         );
 
-        return updated || current;
-      });
-    } catch (error) {
-      console.error(
-        "Failed to load chats:",
-        error
-      );
+        setRestrictions({
+          isBanned: false,
+          suspendUntil: null,
+          warningCount: 0,
+        });
+      }
+    }, []);
 
-      setChats([]);
-    }
-  }, [normaliseChat]);
+  // ==========================================================
+  // FETCH CHATS
+  // ==========================================================
 
-  // ============================================================
-  // FETCH SUGGESTED USERS
-  // ============================================================
+  const fetchChats =
+    useCallback(async () => {
+      try {
+        const data =
+          await getChats();
+
+        let rawChats = [];
+
+        if (Array.isArray(data)) {
+          rawChats = data;
+        } else if (
+          Array.isArray(data?.chats)
+        ) {
+          rawChats = data.chats;
+        } else {
+          rawChats = [
+            ...(Array.isArray(
+              data?.inbox
+            )
+              ? data.inbox
+              : []),
+
+            ...(Array.isArray(
+              data?.requests
+            )
+              ? data.requests
+              : []),
+          ];
+        }
+
+        const normalised =
+          rawChats
+            .filter(Boolean)
+            .map(normaliseChat)
+            .filter(Boolean);
+
+        setChats(normalised);
+
+        setActiveChat((current) => {
+          if (!current) {
+            return current;
+          }
+
+          const updated =
+            normalised.find(
+              (chat) =>
+                String(chat.id) ===
+                String(current.id)
+            );
+
+          return updated || current;
+        });
+      } catch (error) {
+        console.error(
+          "Failed to load chats:",
+          error
+        );
+
+        setChats([]);
+      }
+    }, [normaliseChat]);
+
+  // ==========================================================
+  // SUGGESTED USERS
+  // ==========================================================
 
   const fetchSuggestedUsers =
     useCallback(async () => {
       try {
         setLoadingSuggestions(true);
 
-        const response = await API.get(
-          "/api/users/suggested"
-        );
+        const data =
+          await getSuggestedUsers();
 
-        const users = Array.isArray(
-          response.data
-        )
-          ? response.data
-          : response.data?.users || [];
+        const users =
+          Array.isArray(data)
+            ? data
+            : data?.users || [];
 
         setSuggestedUsers(users);
       } catch (error) {
         console.warn(
           "Suggested users unavailable:",
-          error?.response?.status ||
-            error?.message ||
-            error
+          error?.status ||
+            error?.message
         );
 
         setSuggestedUsers([]);
@@ -369,9 +373,9 @@ export default function Messages() {
       }
     }, []);
 
-  // ============================================================
+  // ==========================================================
   // INITIAL LOAD
-  // ============================================================
+  // ==========================================================
 
   useEffect(() => {
     let mounted = true;
@@ -396,11 +400,14 @@ export default function Messages() {
     return () => {
       mounted = false;
     };
-  }, [fetchRestrictions, fetchChats]);
+  }, [
+    fetchRestrictions,
+    fetchChats,
+  ]);
 
-  // ============================================================
+  // ==========================================================
   // OPEN CHAT FROM NAVIGATION STATE
-  // ============================================================
+  // ==========================================================
 
   useEffect(() => {
     const chatToOpen =
@@ -411,10 +418,8 @@ export default function Messages() {
     const normalised =
       normaliseChat(chatToOpen);
 
-    if (normalised) {
-      setActiveChat(normalised);
-      setView("list");
-    }
+    setActiveChat(normalised);
+    setView("list");
 
     navigate(location.pathname, {
       replace: true,
@@ -427,9 +432,9 @@ export default function Messages() {
     normaliseChat,
   ]);
 
-  // ============================================================
+  // ==========================================================
   // SUSPENSION TIMER
-  // ============================================================
+  // ==========================================================
 
   useEffect(() => {
     if (
@@ -446,16 +451,18 @@ export default function Messages() {
       const diff =
         new Date(
           restrictions.suspendUntil
-        ).getTime() - Date.now();
+        ).getTime() -
+        Date.now();
 
       if (diff <= 0) {
         setTimeLeftString(
           "Refreshing..."
         );
 
-        refreshTimer = setTimeout(() => {
-          window.location.reload();
-        }, 2000);
+        refreshTimer =
+          setTimeout(() => {
+            window.location.reload();
+          }, 2000);
 
         return;
       }
@@ -492,26 +499,37 @@ export default function Messages() {
 
     updateTime();
 
-    const timer = setInterval(
-      updateTime,
-      1000
-    );
+    const timer =
+      setInterval(
+        updateTime,
+        1000
+      );
 
     return () => {
       clearInterval(timer);
 
       if (refreshTimer) {
-        clearTimeout(refreshTimer);
+        clearTimeout(
+          refreshTimer
+        );
       }
     };
   }, [restrictions]);
 
-  // ============================================================
+  // ==========================================================
   // CONTEXT MENU OUTSIDE CLICK
-  // ============================================================
+  // ==========================================================
+
+  const closeContextMenu =
+    useCallback(() => {
+      setContextMenu(null);
+      setConfirmAction(null);
+    }, []);
 
   useEffect(() => {
-    const handleClick = (event) => {
+    const handleClick = (
+      event
+    ) => {
       if (
         menuRef.current &&
         !menuRef.current.contains(
@@ -545,163 +563,167 @@ export default function Messages() {
         handleClick
       );
     };
-  }, [contextMenu]);
+  }, [
+    contextMenu,
+    closeContextMenu,
+  ]);
 
-  // ============================================================
-  // CLOSE CONTEXT MENU
-  // ============================================================
-
-  const closeContextMenu = () => {
-    setContextMenu(null);
-    setConfirmAction(null);
-  };
-
-  // ============================================================
+  // ==========================================================
   // CHAT CLICK
-  // ============================================================
+  // ==========================================================
 
-  const handleChatClick = async (chat) => {
-    if (chat.accountUnavailable) {
-      return;
-    }
+  const handleChatClick =
+    async (chat) => {
+      if (
+        chat.accountUnavailable
+      ) {
+        return;
+      }
 
-    const suspended =
-      restrictions.suspendUntil &&
-      new Date(
-        restrictions.suspendUntil
-      ) > new Date();
+      const suspended =
+        restrictions.suspendUntil &&
+        new Date(
+          restrictions.suspendUntil
+        ) > new Date();
 
-    if (
-      restrictions.isBanned ||
-      suspended
-    ) {
-      return;
-    }
+      if (
+        restrictions.isBanned ||
+        suspended
+      ) {
+        return;
+      }
 
-    setChats((previous) =>
-      previous.map((item) =>
-        String(item.id) ===
-        String(chat.id)
-          ? {
-              ...item,
-              unread: false,
-              unreadCount: 0,
-            }
-          : item
-      )
-    );
-
-    setActiveChat(chat);
-
-    try {
-      await API.post(
-        `/api/chats/${chat.id}/read`
+      setChats((previous) =>
+        previous.map((item) =>
+          item.id === chat.id
+            ? {
+                ...item,
+                unread: false,
+                unreadCount: 0,
+              }
+            : item
+        )
       );
-    } catch (error) {
-      console.warn(
-        "Could not update read state:",
-        error?.response?.status ||
-          error?.message ||
-          error
-      );
-    }
-  };
 
-  // ============================================================
+      setActiveChat(chat);
+
+      try {
+        await markChatRead(
+          chat.id
+        );
+      } catch (error) {
+        console.warn(
+          "Could not update read state:",
+          error?.status ||
+            error?.message
+        );
+      }
+    };
+
+  // ==========================================================
   // LONG PRESS
-  // ============================================================
+  // ==========================================================
 
-  const handleLongPressStart = (
-    event,
-    chat
-  ) => {
-    if (
-      event.target.closest("button") ||
-      restrictions.suspendUntil ||
-      restrictions.isBanned ||
-      chat.accountUnavailable
-    ) {
-      return;
-    }
+  const handleLongPressStart =
+    (event, chat) => {
+      if (
+        event.target.closest(
+          "button"
+        ) ||
+        restrictions.suspendUntil ||
+        restrictions.isBanned ||
+        chat.accountUnavailable
+      ) {
+        return;
+      }
 
-    longPressTimer.current =
-      setTimeout(() => {
-        const point =
-          event.touches
-            ? event.touches[0]
-            : event;
+      longPressTimer.current =
+        setTimeout(() => {
+          const point =
+            event.touches
+              ? event.touches[0]
+              : event;
 
-        setContextMenu({
-          chat,
-          x: point.clientX,
-          y: point.clientY,
-        });
+          setContextMenu({
+            chat,
+            x: point.clientX,
+            y: point.clientY,
+          });
 
-        if (navigator.vibrate) {
-          navigator.vibrate(50);
-        }
-      }, 500);
-  };
+          if (
+            navigator.vibrate
+          ) {
+            navigator.vibrate(50);
+          }
+        }, 500);
+    };
 
-  const handleLongPressEnd = () => {
-    if (longPressTimer.current) {
-      clearTimeout(
+  const handleLongPressEnd =
+    () => {
+      if (
         longPressTimer.current
-      );
+      ) {
+        clearTimeout(
+          longPressTimer.current
+        );
 
-      longPressTimer.current = null;
-    }
-  };
+        longPressTimer.current =
+          null;
+      }
+    };
 
-  // ============================================================
+  // ==========================================================
   // SAVE CHAT SETTING
-  // ============================================================
+  // ==========================================================
 
-  const saveChatSetting = async (
-    chatId,
-    setting,
-    value
+  const saveChatSetting =
+    async (
+      chatId,
+      setting,
+      value
+    ) => {
+      try {
+        await updateChat(
+          chatId,
+          {
+            [setting]: value,
+          }
+        );
+
+        return true;
+      } catch (error) {
+        console.error(
+          `Failed to save chat ${setting}:`,
+          error
+        );
+
+        return false;
+      }
+    };
+
+  // ==========================================================
+  // PIN
+  // ==========================================================
+
+  const togglePin = async (
+    id
   ) => {
-    try {
-      await API.patch(
-        `/api/chats/${chatId}`,
-        {
-          [setting]: value,
-        }
+    const chat =
+      chats.find(
+        (item) =>
+          item.id === id
       );
-
-      return true;
-    } catch (error) {
-      console.error(
-        `Failed to save chat ${setting}:`,
-        error
-      );
-
-      return false;
-    }
-  };
-
-  // ============================================================
-  // TOGGLE PIN
-  // ============================================================
-
-  const togglePin = async (id) => {
-    const chat = chats.find(
-      (item) =>
-        String(item.id) ===
-        String(id)
-    );
 
     if (!chat) return;
 
-    const newValue = !chat.pinned;
+    const newValue =
+      !chat.pinned;
 
     if (newValue) {
       const pinnedCount =
         chats.filter(
           (item) =>
-            item.pinned &&
-            !item.archived
+            item.pinned
         ).length;
 
       if (pinnedCount >= 3) {
@@ -715,12 +737,10 @@ export default function Messages() {
 
     setChats((previous) =>
       previous.map((item) =>
-        String(item.id) ===
-        String(id)
+        item.id === id
           ? {
               ...item,
               pinned: newValue,
-              isPinned: newValue,
             }
           : item
       )
@@ -735,15 +755,15 @@ export default function Messages() {
 
     if (!success) {
       setChats((previous) =>
-        previous.map((item) =>
-          String(item.id) ===
-          String(id)
-            ? {
-                ...item,
-                pinned: !newValue,
-                isPinned: !newValue,
-              }
-            : item
+        previous.map(
+          (item) =>
+            item.id === id
+              ? {
+                  ...item,
+                  pinned:
+                    !newValue,
+                }
+              : item
         )
       );
     }
@@ -751,29 +771,30 @@ export default function Messages() {
     closeContextMenu();
   };
 
-  // ============================================================
-  // TOGGLE MUTE
-  // ============================================================
+  // ==========================================================
+  // MUTE
+  // ==========================================================
 
-  const toggleMute = async (id) => {
-    const chat = chats.find(
-      (item) =>
-        String(item.id) ===
-        String(id)
-    );
+  const toggleMute = async (
+    id
+  ) => {
+    const chat =
+      chats.find(
+        (item) =>
+          item.id === id
+      );
 
     if (!chat) return;
 
-    const newValue = !chat.muted;
+    const newValue =
+      !chat.muted;
 
     setChats((previous) =>
       previous.map((item) =>
-        String(item.id) ===
-        String(id)
+        item.id === id
           ? {
               ...item,
               muted: newValue,
-              isMuted: newValue,
             }
           : item
       )
@@ -788,15 +809,15 @@ export default function Messages() {
 
     if (!success) {
       setChats((previous) =>
-        previous.map((item) =>
-          String(item.id) ===
-          String(id)
-            ? {
-                ...item,
-                muted: !newValue,
-                isMuted: !newValue,
-              }
-            : item
+        previous.map(
+          (item) =>
+            item.id === id
+              ? {
+                  ...item,
+                  muted:
+                    !newValue,
+                }
+              : item
         )
       );
     }
@@ -804,126 +825,124 @@ export default function Messages() {
     closeContextMenu();
   };
 
-  // ============================================================
-  // TOGGLE ARCHIVE
-  // ============================================================
+  // ==========================================================
+  // ARCHIVE
+  // ==========================================================
 
-  const toggleArchive = async (
-    id
-  ) => {
-    const chat = chats.find(
-      (item) =>
-        String(item.id) ===
-        String(id)
-    );
+  const toggleArchive =
+    async (id) => {
+      const chat =
+        chats.find(
+          (item) =>
+            item.id === id
+        );
 
-    if (!chat) return;
+      if (!chat) return;
 
-    const newValue = !chat.archived;
+      const newValue =
+        !chat.archived;
 
-    setChats((previous) =>
-      previous.map((item) =>
-        String(item.id) ===
-        String(id)
-          ? {
-              ...item,
-              archived: newValue,
-              isArchived: newValue,
-            }
-          : item
-      )
-    );
-
-    const success =
-      await saveChatSetting(
-        id,
-        "archived",
-        newValue
-      );
-
-    if (!success) {
       setChats((previous) =>
         previous.map((item) =>
-          String(item.id) ===
-          String(id)
+          item.id === id
             ? {
                 ...item,
-                archived: !newValue,
-                isArchived: !newValue,
+                archived:
+                  newValue,
               }
             : item
         )
       );
-    }
 
-    closeContextMenu();
-  };
+      const success =
+        await saveChatSetting(
+          id,
+          "archived",
+          newValue
+        );
 
-  // ============================================================
-  // TOGGLE FAVOURITE
-  // ============================================================
+      if (!success) {
+        setChats((previous) =>
+          previous.map(
+            (item) =>
+              item.id === id
+                ? {
+                    ...item,
+                    archived:
+                      !newValue,
+                  }
+                : item
+          )
+        );
+      }
 
-  const toggleFavourite = async (
-    id
-  ) => {
-    const chat = chats.find(
-      (item) =>
-        String(item.id) ===
-        String(id)
-    );
+      closeContextMenu();
+    };
 
-    if (!chat) return;
+  // ==========================================================
+  // FAVOURITE
+  // ==========================================================
 
-    const newValue =
-      !chat.favourite;
+  const toggleFavourite =
+    async (id) => {
+      const chat =
+        chats.find(
+          (item) =>
+            item.id === id
+        );
 
-    setChats((previous) =>
-      previous.map((item) =>
-        String(item.id) ===
-        String(id)
-          ? {
-              ...item,
-              favourite: newValue,
-            }
-          : item
-      )
-    );
+      if (!chat) return;
 
-    const success =
-      await saveChatSetting(
-        id,
-        "favourite",
-        newValue
-      );
+      const newValue =
+        !chat.favourite;
 
-    if (!success) {
       setChats((previous) =>
         previous.map((item) =>
-          String(item.id) ===
-          String(id)
+          item.id === id
             ? {
                 ...item,
-                favourite: !newValue,
+                favourite:
+                  newValue,
               }
             : item
         )
       );
-    }
 
-    closeContextMenu();
-  };
+      const success =
+        await saveChatSetting(
+          id,
+          "favourite",
+          newValue
+        );
 
-  // ============================================================
+      if (!success) {
+        setChats((previous) =>
+          previous.map(
+            (item) =>
+              item.id === id
+                ? {
+                    ...item,
+                    favourite:
+                      !newValue,
+                  }
+                : item
+          )
+        );
+      }
+
+      closeContextMenu();
+    };
+
+  // ==========================================================
   // MARK READ
-  // ============================================================
+  // ==========================================================
 
   const markAsRead = async (
     id
   ) => {
     setChats((previous) =>
       previous.map((item) =>
-        String(item.id) ===
-        String(id)
+        item.id === id
           ? {
               ...item,
               unread: false,
@@ -934,9 +953,7 @@ export default function Messages() {
     );
 
     try {
-      await API.post(
-        `/api/chats/${id}/read`
-      );
+      await markChatRead(id);
     } catch (error) {
       console.warn(
         "Failed to mark chat as read:",
@@ -947,22 +964,22 @@ export default function Messages() {
     closeContextMenu();
   };
 
-  // ============================================================
+  // ==========================================================
   // MARK UNREAD
-  // ============================================================
+  // ==========================================================
 
-  const markAsUnread = (id) => {
+  const markAsUnread = (
+    id
+  ) => {
     setChats((previous) =>
       previous.map((item) =>
-        String(item.id) ===
-        String(id)
+        item.id === id
           ? {
               ...item,
               unread: true,
               unreadCount:
-                Number(
-                  item.unreadCount
-                ) || 1,
+                item.unreadCount ||
+                1,
             }
           : item
       )
@@ -971,12 +988,16 @@ export default function Messages() {
     closeContextMenu();
   };
 
-  // ============================================================
+  // ==========================================================
   // VIEW PROFILE
-  // ============================================================
+  // ==========================================================
 
-  const viewProfile = (chat) => {
-    if (chat.otherUserId) {
+  const viewProfile = (
+    chat
+  ) => {
+    if (
+      chat.otherUserId
+    ) {
       navigate(
         `/viewprofile/${chat.otherUserId}`
       );
@@ -985,18 +1006,21 @@ export default function Messages() {
     closeContextMenu();
   };
 
-  // ============================================================
-  // BLOCK USER
-  // ============================================================
+  // ==========================================================
+  // BLOCK
+  // ==========================================================
 
-  const blockUser = (chat) => {
+  const blockUser = (
+    chat
+  ) => {
     setConfirmAction({
       type: "block",
       chat,
 
       title: "Block User",
 
-      message: `Block ${chat.name}? They won't be able to message you or view your profile.`,
+      message:
+        `Block ${chat.name}? They won't be able to message you or view your profile.`,
 
       confirmText: "Block",
 
@@ -1004,18 +1028,21 @@ export default function Messages() {
     });
   };
 
-  // ============================================================
-  // REPORT USER
-  // ============================================================
+  // ==========================================================
+  // REPORT
+  // ==========================================================
 
-  const reportUser = (chat) => {
+  const reportUser = (
+    chat
+  ) => {
     setConfirmAction({
       type: "report",
       chat,
 
       title: "Report User",
 
-      message: `Report ${chat.name} for violating community guidelines?`,
+      message:
+        `Report ${chat.name} for violating community guidelines?`,
 
       confirmText: "Report",
 
@@ -1023,11 +1050,13 @@ export default function Messages() {
     });
   };
 
-  // ============================================================
-  // DELETE CHAT
-  // ============================================================
+  // ==========================================================
+  // DELETE
+  // ==========================================================
 
-  const deleteChat = (chat) => {
+  const deleteChat = (
+    chat
+  ) => {
     setConfirmAction({
       type: "delete",
       chat,
@@ -1043,13 +1072,15 @@ export default function Messages() {
     });
   };
 
-  // ============================================================
+  // ==========================================================
   // EXECUTE CONFIRM ACTION
-  // ============================================================
+  // ==========================================================
 
   const executeConfirmAction =
     async () => {
-      if (!confirmAction) return;
+      if (!confirmAction) {
+        return;
+      }
 
       const {
         type,
@@ -1057,44 +1088,48 @@ export default function Messages() {
       } = confirmAction;
 
       try {
-        // BLOCK
         if (type === "block") {
-          await API.post(
-            "/api/users/block",
-            {
-              userId:
-                chat.otherUserId,
-            }
+          if (
+            !chat.otherUserId
+          ) {
+            throw new Error(
+              "User ID is missing."
+            );
+          }
+
+          await blockUserApi(
+            chat.otherUserId
           );
 
-          setChats((previous) =>
-            previous.filter(
-              (item) =>
-                String(item.id) !==
-                String(chat.id)
-            )
+          setChats(
+            (previous) =>
+              previous.filter(
+                (item) =>
+                  item.id !==
+                  chat.id
+              )
           );
 
           if (
-            activeChat &&
-            String(activeChat.id) ===
-              String(chat.id)
+            activeChat?.id ===
+            chat.id
           ) {
             setActiveChat(null);
           }
         }
 
-        // REPORT
         if (type === "report") {
-          await API.post(
-            "/api/users/report",
-            {
-              userId:
-                chat.otherUserId,
+          if (
+            !chat.otherUserId
+          ) {
+            throw new Error(
+              "User ID is missing."
+            );
+          }
 
-              reason:
-                "From chat menu",
-            }
+          await reportUserApi(
+            chat.otherUserId,
+            "From chat menu"
           );
 
           alert(
@@ -1102,24 +1137,23 @@ export default function Messages() {
           );
         }
 
-        // DELETE
         if (type === "delete") {
-          await API.delete(
-            `/api/chats/${chat.id}`
+          await deleteChatApi(
+            chat.id
           );
 
-          setChats((previous) =>
-            previous.filter(
-              (item) =>
-                String(item.id) !==
-                String(chat.id)
-            )
+          setChats(
+            (previous) =>
+              previous.filter(
+                (item) =>
+                  item.id !==
+                  chat.id
+              )
           );
 
           if (
-            activeChat &&
-            String(activeChat.id) ===
-              String(chat.id)
+            activeChat?.id ===
+            chat.id
           ) {
             setActiveChat(null);
           }
@@ -1131,7 +1165,7 @@ export default function Messages() {
         );
 
         alert(
-          error?.response?.data?.error ||
+          error?.message ||
             `Failed to ${type} user/chat.`
         );
       }
@@ -1139,109 +1173,111 @@ export default function Messages() {
       closeContextMenu();
     };
 
-  // ============================================================
-  // CREATE / OPEN DIRECT CHAT
-  // ============================================================
+  // ==========================================================
+  // CREATE DIRECT CHAT
+  // ==========================================================
 
-  const openDirectChat = async (
-    user
-  ) => {
-    if (!user?.id) return;
+  const openDirectChat =
+    async (user) => {
+      if (!user?.id) {
+        return;
+      }
 
-    try {
-      const response =
-        await API.post(
-          "/api/chats/direct",
-          {
-            userId: user.id,
-          }
-        );
-
-      const data =
-        response.data || {};
-
-      const chat = normaliseChat({
-        ...data,
-
-        id: data.id,
-
-        type:
-          data.type ||
-          "private",
-
-        other_user_id:
-          user.id,
-
-        other_username:
-          user.username,
-
-        other_display_name:
-          user.display_name ||
-          user.name ||
-          user.username,
-
-        other_name:
-          user.name,
-
-        other_profile_url:
-          user.profile_url,
-
-        name:
-          user.display_name ||
-          user.name ||
-          user.username,
-
-        avatar:
-          user.profile_url,
-      });
-
-      if (!chat) return;
-
-      setChats((previous) => {
-        const exists =
-          previous.some(
-            (item) =>
-              String(item.id) ===
-              String(chat.id)
+      try {
+        const data =
+          await createDirectChat(
+            user.id
           );
 
-        if (exists) {
-          return previous.map(
-            (item) =>
-              String(item.id) ===
-              String(chat.id)
-                ? {
-                    ...item,
-                    ...chat,
-                  }
-                : item
+        const chat =
+          normaliseChat({
+            ...data,
+
+            id: data?.id,
+
+            type:
+              data?.type ||
+              "private",
+
+            other_user_id:
+              user.id,
+
+            other_username:
+              user.username,
+
+            other_display_name:
+              user.display_name ||
+              user.name ||
+              user.username,
+
+            other_name:
+              user.name,
+
+            other_profile_url:
+              user.profile_url,
+
+            name:
+              user.display_name ||
+              user.name ||
+              user.username,
+
+            avatar:
+              user.profile_url,
+          });
+
+        if (!chat?.id) {
+          throw new Error(
+            "Backend did not return a chat ID."
           );
         }
 
-        return [
-          chat,
-          ...previous,
-        ];
-      });
+        setChats(
+          (previous) => {
+            const exists =
+              previous.some(
+                (item) =>
+                  item.id ===
+                  chat.id
+              );
 
-      setActiveChat(chat);
-      setView("list");
-    } catch (error) {
-      console.error(
-        "Failed to create chat:",
-        error
-      );
+            if (exists) {
+              return previous.map(
+                (item) =>
+                  item.id ===
+                  chat.id
+                    ? {
+                        ...item,
+                        ...chat,
+                      }
+                    : item
+              );
+            }
 
-      alert(
-        error?.response?.data?.error ||
-          "Failed to start conversation."
-      );
-    }
-  };
+            return [
+              chat,
+              ...previous,
+            ];
+          }
+        );
 
-  // ============================================================
+        setActiveChat(chat);
+        setView("list");
+      } catch (error) {
+        console.error(
+          "Failed to create chat:",
+          error
+        );
+
+        alert(
+          error?.message ||
+            "Failed to start conversation."
+        );
+      }
+    };
+
+  // ==========================================================
   // FILTERING
-  // ============================================================
+  // ==========================================================
 
   const filteredChats =
     chats.filter((chat) => {
@@ -1250,13 +1286,14 @@ export default function Messages() {
           .trim()
           .toLowerCase();
 
-      if (!query) return true;
+      if (!query) {
+        return true;
+      }
 
       return (
         (chat.name || "")
           .toLowerCase()
           .includes(query) ||
-
         (chat.username || "")
           .toLowerCase()
           .includes(query)
@@ -1279,7 +1316,8 @@ export default function Messages() {
 
   const archivedChats =
     filteredChats.filter(
-      (chat) => chat.archived
+      (chat) =>
+        chat.archived
     );
 
   const totalUnread =
@@ -1308,66 +1346,76 @@ export default function Messages() {
       0
     );
 
-  // ============================================================
+  // ==========================================================
   // MENU POSITION
-  // ============================================================
+  // ==========================================================
 
-  const getMenuPosition = () => {
-    if (!contextMenu) {
-      return {};
-    }
+  const getMenuPosition =
+    () => {
+      if (!contextMenu) {
+        return {};
+      }
 
-    const menuWidth = 280;
-    const menuHeight = 480;
-    const padding = 12;
+      const menuWidth = 280;
+      const menuHeight = 480;
+      const padding = 12;
 
-    let x = contextMenu.x;
-    let y = contextMenu.y;
+      let x =
+        contextMenu.x;
 
-    if (
-      x + menuWidth / 2 >
-      window.innerWidth - padding
-    ) {
-      x =
+      let y =
+        contextMenu.y;
+
+      if (
+        x +
+          menuWidth / 2 >
         window.innerWidth -
-        menuWidth / 2 -
-        padding;
-    }
+          padding
+      ) {
+        x =
+          window.innerWidth -
+          menuWidth / 2 -
+          padding;
+      }
 
-    if (
-      x - menuWidth / 2 <
-      padding
-    ) {
-      x =
-        menuWidth / 2 +
-        padding;
-    }
+      if (
+        x -
+          menuWidth / 2 <
+        padding
+      ) {
+        x =
+          menuWidth / 2 +
+          padding;
+      }
 
-    if (
-      y - menuHeight <
-      padding
-    ) {
+      if (
+        y -
+          menuHeight <
+        padding
+      ) {
+        return {
+          top: `${y + 8}px`,
+          left: `${x}px`,
+          transform:
+            "translateX(-50%)",
+        };
+      }
+
       return {
-        top: `${y + 8}px`,
+        top: `${y}px`,
         left: `${x}px`,
         transform:
-          "translateX(-50%)",
+          "translate(-50%, -100%)",
       };
-    }
-
-    return {
-      top: `${y}px`,
-      left: `${x}px`,
-      transform:
-        "translate(-50%, -100%)",
     };
-  };
 
-  // ============================================================
+  // ==========================================================
   // CHAT ITEM
-  // ============================================================
+  // ==========================================================
 
-  const ChatItem = ({ chat }) => {
+  const ChatItem = ({
+    chat,
+  }) => {
     const isUnavailable =
       chat.accountUnavailable;
 
@@ -1417,7 +1465,6 @@ export default function Messages() {
           transition-all duration-150
           cursor-pointer
           select-none
-
           ${
             isUnavailable
               ? "opacity-50 cursor-default hover:bg-transparent"
@@ -1425,8 +1472,6 @@ export default function Messages() {
           }
         `}
       >
-        {/* AVATAR */}
-
         <div className="relative flex-shrink-0">
           {isUnavailable ? (
             <div className="w-14 h-14 rounded-full bg-[#1e1e1e] border border-white/5 flex items-center justify-center">
@@ -1442,10 +1487,11 @@ export default function Messages() {
                 className="w-14 h-14 rounded-full object-cover bg-gray-800"
                 alt=""
                 onError={(e) => {
-                  e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
-                    chat.name ||
-                      "U"
-                  )}&background=1e1e1e&color=999`;
+                  e.currentTarget.src =
+                    `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                      chat.name ||
+                        "U"
+                    )}&background=1e1e1e&color=999`;
                 }}
               />
 
@@ -1464,8 +1510,6 @@ export default function Messages() {
             </>
           )}
         </div>
-
-        {/* TEXT */}
 
         <div className="flex-1 min-w-0 py-0.5">
           <div className="flex justify-between items-baseline mb-0.5">
@@ -1533,7 +1577,9 @@ export default function Messages() {
           >
             {isUnavailable ? (
               <span className="flex items-center gap-1.5">
-                <Lock size={12} />
+                <Lock
+                  size={12}
+                />
                 Account unavailable
               </span>
             ) : (
@@ -1552,9 +1598,9 @@ export default function Messages() {
     );
   };
 
-  // ============================================================
+  // ==========================================================
   // MENU ITEM
-  // ============================================================
+  // ==========================================================
 
   const MenuItem = ({
     icon: Icon,
@@ -1574,7 +1620,6 @@ export default function Messages() {
           w-full flex items-center
           gap-3 px-4 py-3 text-sm
           transition-colors
-
           ${
             disabled
               ? "opacity-30 cursor-not-allowed text-gray-600"
@@ -1593,7 +1638,6 @@ export default function Messages() {
           size={18}
           className={`
             flex-shrink-0
-
             ${
               disabled
                 ? "text-gray-600"
@@ -1632,117 +1676,120 @@ export default function Messages() {
     </>
   );
 
-  // ============================================================
+  // ==========================================================
   // CONFIRM DIALOG
-  // ============================================================
+  // ==========================================================
 
-  const ConfirmDialog = () => {
-    if (!confirmAction) {
-      return null;
-    }
+  const ConfirmDialog =
+    () => {
+      if (!confirmAction) {
+        return null;
+      }
 
-    return (
-      <div
-        className="absolute inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
-        onClick={(event) => {
-          if (
-            event.target ===
-            event.currentTarget
-          ) {
-            setConfirmAction(null);
-          }
-        }}
-      >
-        <div className="bg-[#1e1e1e] rounded-3xl w-full max-w-sm overflow-hidden border border-white/10 shadow-2xl animate-[slideUp_0.2s_ease-out]">
-          <div className="p-6 text-center">
-            <div
-              className={`
-                w-14 h-14 rounded-full
-                mx-auto mb-4
-                flex items-center justify-center
+      return (
+        <div
+          className="absolute inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
+          onClick={(event) => {
+            if (
+              event.target ===
+              event.currentTarget
+            ) {
+              setConfirmAction(
+                null
+              );
+            }
+          }}
+        >
+          <div className="bg-[#1e1e1e] rounded-3xl w-full max-w-sm overflow-hidden border border-white/10 shadow-2xl animate-[slideUp_0.2s_ease-out]">
+            <div className="p-6 text-center">
+              <div
+                className={`
+                  w-14 h-14 rounded-full
+                  mx-auto mb-4
+                  flex items-center justify-center
+                  ${
+                    confirmAction.danger
+                      ? "bg-red-500/10 border border-red-500/20"
+                      : "bg-white/5 border border-white/10"
+                  }
+                `}
+              >
+                {confirmAction.type ===
+                  "block" && (
+                  <Ban
+                    size={24}
+                    className="text-red-500"
+                  />
+                )}
 
-                ${
-                  confirmAction.danger
-                    ? "bg-red-500/10 border border-red-500/20"
-                    : "bg-white/5 border border-white/10"
+                {confirmAction.type ===
+                  "report" && (
+                  <AlertTriangle
+                    size={24}
+                    className="text-orange-500"
+                  />
+                )}
+
+                {confirmAction.type ===
+                  "delete" && (
+                  <Trash2
+                    size={24}
+                    className="text-red-500"
+                  />
+                )}
+              </div>
+
+              <h3 className="text-lg font-bold text-white mb-2">
+                {confirmAction.title}
+              </h3>
+
+              <p className="text-sm text-gray-400">
+                {
+                  confirmAction.message
                 }
-              `}
-            >
-              {confirmAction.type ===
-                "block" && (
-                <Ban
-                  size={24}
-                  className="text-red-500"
-                />
-              )}
-
-              {confirmAction.type ===
-                "report" && (
-                <AlertTriangle
-                  size={24}
-                  className="text-orange-500"
-                />
-              )}
-
-              {confirmAction.type ===
-                "delete" && (
-                <Trash2
-                  size={24}
-                  className="text-red-500"
-                />
-              )}
+              </p>
             </div>
 
-            <h3 className="text-lg font-bold text-white mb-2">
-              {confirmAction.title}
-            </h3>
-
-            <p className="text-sm text-gray-400">
-              {confirmAction.message}
-            </p>
-          </div>
-
-          <div className="border-t border-white/10 flex">
-            <button
-              onClick={() =>
-                setConfirmAction(
-                  null
-                )
-              }
-              className="flex-1 py-4 text-sm font-semibold text-white hover:bg-white/5 transition-colors border-r border-white/10"
-            >
-              Cancel
-            </button>
-
-            <button
-              onClick={
-                executeConfirmAction
-              }
-              className={`
-                flex-1 py-4
-                text-sm font-semibold
-                transition-colors
-
-                ${
-                  confirmAction.danger
-                    ? "text-red-500 hover:bg-red-500/10"
-                    : "text-blue-500 hover:bg-blue-500/10"
+            <div className="border-t border-white/10 flex">
+              <button
+                onClick={() =>
+                  setConfirmAction(
+                    null
+                  )
                 }
-              `}
-            >
-              {
-                confirmAction.confirmText
-              }
-            </button>
+                className="flex-1 py-4 text-sm font-semibold text-white hover:bg-white/5 transition-colors border-r border-white/10"
+              >
+                Cancel
+              </button>
+
+              <button
+                onClick={
+                  executeConfirmAction
+                }
+                className={`
+                  flex-1 py-4
+                  text-sm font-semibold
+                  transition-colors
+                  ${
+                    confirmAction.danger
+                      ? "text-red-500 hover:bg-red-500/10"
+                      : "text-blue-500 hover:bg-blue-500/10"
+                  }
+                `}
+              >
+                {
+                  confirmAction.confirmText
+                }
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-    );
-  };
+      );
+    };
 
-  // ============================================================
+  // ==========================================================
   // SUSPENDED
-  // ============================================================
+  // ==========================================================
 
   const isSuspended =
     Boolean(
@@ -1752,9 +1799,9 @@ export default function Messages() {
         ) > new Date()
     );
 
-  // ============================================================
+  // ==========================================================
   // RENDER
-  // ============================================================
+  // ==========================================================
 
   return (
     <div className="relative h-[100dvh] w-full max-w-md mx-auto bg-[#09090b] text-white overflow-hidden flex flex-col font-sans">
@@ -1790,14 +1837,16 @@ export default function Messages() {
             {restrictions.isBanned ? (
               <p>
                 Your account has been
-                permanently banned due
-                to repeated violations.
+                permanently banned
+                due to repeated
+                violations.
               </p>
             ) : (
               <div>
                 <p>
-                  You have violated our
-                  community guidelines.
+                  You have violated
+                  our community
+                  guidelines.
                 </p>
 
                 <p className="text-gray-500 mt-2 text-xs">
@@ -1820,7 +1869,9 @@ export default function Messages() {
               </div>
 
               <div className="text-4xl font-mono font-bold text-white tracking-tight tabular-nums">
-                {timeLeftString}
+                {
+                  timeLeftString
+                }
               </div>
             </div>
           )}
@@ -1837,7 +1888,7 @@ export default function Messages() {
       )}
 
       {/* ======================================================
-          MESSAGE LIST
+          CHAT LIST
       ====================================================== */}
 
       {view === "list" &&
@@ -1850,7 +1901,8 @@ export default function Messages() {
                     Chats
                   </h1>
 
-                  {totalUnread > 0 && (
+                  {totalUnread >
+                    0 && (
                     <span className="bg-blue-500 text-white text-xs font-bold px-2 py-0.5 rounded-full min-w-[20px] text-center">
                       {totalUnread >
                       99
@@ -1875,8 +1927,6 @@ export default function Messages() {
                   />
                 </button>
               </div>
-
-              {/* SEARCH */}
 
               <div className="relative mb-4">
                 <Search
@@ -1917,8 +1967,6 @@ export default function Messages() {
                 )}
               </div>
 
-              {/* REQUESTS */}
-
               <button
                 onClick={() =>
                   navigate(
@@ -1946,8 +1994,6 @@ export default function Messages() {
               </button>
             </div>
 
-            {/* CHAT LIST */}
-
             <div className="flex-1 overflow-y-auto px-2 pb-2 custom-scroll">
               {loading ? (
                 <div className="flex justify-center pt-20">
@@ -1958,8 +2004,6 @@ export default function Messages() {
                 </div>
               ) : (
                 <>
-                  {/* PINNED */}
-
                   {pinnedChats.length >
                     0 && (
                     <div className="mb-1">
@@ -1984,8 +2028,6 @@ export default function Messages() {
                       )}
                     </div>
                   )}
-
-                  {/* OTHER CHATS */}
 
                   <div>
                     {pinnedChats.length >
@@ -2028,8 +2070,6 @@ export default function Messages() {
                         </div>
                       )}
                   </div>
-
-                  {/* ARCHIVED */}
 
                   {archivedChats.length >
                     0 && (
@@ -2143,14 +2183,17 @@ export default function Messages() {
               0 ? (
               <div className="text-center text-gray-600 text-sm pt-10">
                 Search for someone to
-                start a conversation.
+                start a
+                conversation.
               </div>
             ) : (
               <div className="space-y-1">
                 {suggestedUsers.map(
                   (user) => (
                     <div
-                      key={user.id}
+                      key={
+                        user.id
+                      }
                       className="flex items-center gap-3 p-3 rounded-2xl hover:bg-white/5 transition-colors cursor-pointer"
                       onClick={() =>
                         openDirectChat(
@@ -2207,14 +2250,12 @@ export default function Messages() {
         <div className="absolute inset-0 z-40 bg-[#09090b]">
           <ChatModule
             chat={activeChat}
-            chatId={activeChat.id}
+            chatId={
+              activeChat.id
+            }
             onBack={() => {
-              setActiveChat(
-                null
-              );
-
+              setActiveChat(null);
               setView("list");
-
               fetchChats();
             }}
           />
@@ -2238,7 +2279,9 @@ export default function Messages() {
             <div
               ref={menuRef}
               className="fixed z-50 bg-[#1a1a1a] rounded-2xl shadow-2xl w-[280px] overflow-hidden border border-white/10"
-              style={getMenuPosition()}
+              style={
+                getMenuPosition()
+              }
               onClick={(event) =>
                 event.stopPropagation()
               }
@@ -2249,8 +2292,8 @@ export default function Messages() {
                     contextMenu.chat
                       .avatar ||
                     `https://ui-avatars.com/api/?name=${encodeURIComponent(
-                      contextMenu.chat
-                        .name ||
+                      contextMenu
+                        .chat.name ||
                         "U"
                     )}&background=1e1e1e&color=999&size=64`
                   }
@@ -2262,13 +2305,13 @@ export default function Messages() {
                   <p className="font-bold text-sm text-white truncate">
                     {
                       contextMenu
-                        .chat.name
+                        .chat
+                        .name
                     }
                   </p>
 
                   <p className="text-xs text-gray-500 truncate">
-                    {contextMenu.chat
-                      .lastMessage
+                    {contextMenu.chat.lastMessage
                       ?.text ||
                       "No messages"}
                   </p>
@@ -2276,7 +2319,6 @@ export default function Messages() {
               </div>
 
               <div className="py-1.5 max-h-[60vh] overflow-y-auto custom-scroll">
-                {/* ORGANIZE */}
 
                 <div className="px-4 pt-2 pb-1 text-[10px] font-bold text-gray-600 uppercase tracking-widest">
                   Organize
@@ -2285,8 +2327,7 @@ export default function Messages() {
                 <MenuItem
                   icon={Pin}
                   label={
-                    contextMenu
-                      .chat
+                    contextMenu.chat
                       .pinned
                       ? "Unpin Chat"
                       : "Pin Chat"
@@ -2298,8 +2339,8 @@ export default function Messages() {
                     )
                   }
                   active={
-                    contextMenu
-                      .chat.pinned
+                    contextMenu.chat
+                      .pinned
                   }
                   activeColor="text-blue-500"
                 />
@@ -2307,8 +2348,7 @@ export default function Messages() {
                 <MenuItem
                   icon={Star}
                   label={
-                    contextMenu
-                      .chat
+                    contextMenu.chat
                       .favourite
                       ? "Unfavourite Chat"
                       : "Favourite Chat"
@@ -2320,8 +2360,7 @@ export default function Messages() {
                     )
                   }
                   active={
-                    contextMenu
-                      .chat
+                    contextMenu.chat
                       .favourite
                   }
                   activeColor="text-yellow-500"
@@ -2330,8 +2369,7 @@ export default function Messages() {
                 <MenuItem
                   icon={BellOff}
                   label={
-                    contextMenu
-                      .chat
+                    contextMenu.chat
                       .muted
                       ? "Unmute Notifications"
                       : "Mute Notifications"
@@ -2343,8 +2381,8 @@ export default function Messages() {
                     )
                   }
                   active={
-                    contextMenu
-                      .chat.muted
+                    contextMenu.chat
+                      .muted
                   }
                   activeColor="text-purple-500"
                 />
@@ -2352,8 +2390,7 @@ export default function Messages() {
                 <MenuItem
                   icon={Archive}
                   label={
-                    contextMenu
-                      .chat
+                    contextMenu.chat
                       .archived
                       ? "Unarchive Chat"
                       : "Archive Chat"
@@ -2365,14 +2402,12 @@ export default function Messages() {
                     )
                   }
                   active={
-                    contextMenu
-                      .chat.archived
+                    contextMenu.chat
+                      .archived
                   }
                   activeColor="text-orange-500"
                   dividerAfter
                 />
-
-                {/* READ STATUS */}
 
                 <div className="px-4 pt-2 pb-1 text-[10px] font-bold text-gray-600 uppercase tracking-widest">
                   Read Status
@@ -2380,22 +2415,19 @@ export default function Messages() {
 
                 <MenuItem
                   icon={
-                    contextMenu
-                      .chat
+                    contextMenu.chat
                       .unread
                       ? CheckCheck
                       : Check
                   }
                   label={
-                    contextMenu
-                      .chat
+                    contextMenu.chat
                       .unread
                       ? "Mark as Read"
                       : "Mark as Unread"
                   }
                   onClick={() =>
-                    contextMenu
-                      .chat
+                    contextMenu.chat
                       .unread
                       ? markAsRead(
                           contextMenu
@@ -2407,15 +2439,12 @@ export default function Messages() {
                         )
                   }
                   active={
-                    contextMenu
-                      .chat
+                    contextMenu.chat
                       .unread
                   }
                   activeColor="text-green-500"
                   dividerAfter
                 />
-
-                {/* ACTIONS */}
 
                 <div className="px-4 pt-2 pb-1 text-[10px] font-bold text-gray-600 uppercase tracking-widest">
                   Actions
@@ -2426,8 +2455,7 @@ export default function Messages() {
                   label="View Profile"
                   onClick={() =>
                     viewProfile(
-                      contextMenu
-                        .chat
+                      contextMenu.chat
                     )
                   }
                   disabled={
@@ -2441,8 +2469,7 @@ export default function Messages() {
                   label="Block User"
                   onClick={() =>
                     blockUser(
-                      contextMenu
-                        .chat
+                      contextMenu.chat
                     )
                   }
                   danger
@@ -2457,8 +2484,7 @@ export default function Messages() {
                   label="Report User"
                   onClick={() =>
                     reportUser(
-                      contextMenu
-                        .chat
+                      contextMenu.chat
                     )
                   }
                   danger
@@ -2474,8 +2500,7 @@ export default function Messages() {
                   label="Delete Chat"
                   onClick={() =>
                     deleteChat(
-                      contextMenu
-                        .chat
+                      contextMenu.chat
                     )
                   }
                   danger
@@ -2486,7 +2511,7 @@ export default function Messages() {
         )}
 
       {/* ======================================================
-          CONFIRM DIALOG
+          CONFIRM
       ====================================================== */}
 
       <ConfirmDialog />
@@ -2498,6 +2523,7 @@ export default function Messages() {
       {!activeChat &&
         view === "list" && (
           <div className="flex-shrink-0 h-16 bg-[#09090b]/90 backdrop-blur-lg border-t border-white/5 flex justify-around items-center px-2 z-30">
+
             <NavButton
               icon={HomeIcon}
               label="Home"
@@ -2529,7 +2555,8 @@ export default function Messages() {
                 );
               }}
               badge={
-                totalUnread || null
+                totalUnread ||
+                null
               }
             />
 
@@ -2538,7 +2565,9 @@ export default function Messages() {
               label="Reels"
               active={false}
               onClick={() =>
-                navigate("/reels")
+                navigate(
+                  "/reels"
+                )
               }
             />
 
@@ -2610,7 +2639,6 @@ const NavButton = ({
       items-center justify-center
       w-14 h-full gap-1
       transition-all duration-200
-
       ${
         active
           ? "text-white"
