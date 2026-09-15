@@ -1,286 +1,379 @@
 // components/VidstackPlayer.jsx
-import React, { useRef, useEffect, useState, useCallback } from 'react';
-import { MediaPlayer, MediaProvider, Poster, Track } from '@vidstack/react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import {
+  MediaPlayer,
+  MediaProvider,
+  Poster,
+  Track,
+} from '@vidstack/react';
 
-export default function VidstackPlayer({ 
-  src, 
+export default function VidstackPlayer({
+  src,
+  rawSrc,
+  isHls = false,
   poster,
-  subtitles = [], 
+  subtitles = [],
   autoplay = false,
   onPlayerReady,
   onError,
   onContainerInteract,
   onContainerMouseMove,
-  className = '', 
-  ...props 
+  onPlay,
+  onPause,
+  onPlaying,
+  onWaiting,
+  onCanPlay,
+  onTimeUpdate,
+  onProgress,
+  onLoadedMetadata,
+  onEnded,
+  onQualityChange,
+  className = '',
 }) {
   const playerRef = useRef(null);
-  const nativeVideoRef = useRef(null);
-  const [hasError, setHasError] = useState(false);
-  const [useNative, setUseNative] = useState(false);
+  const readyRef = useRef(false);
+  const callbacksRef = useRef({});
 
-  // Refs to hold the latest callbacks without triggering re-renders
-  const onReadyRef = useRef(onPlayerReady);
-  const onErrorRef = useRef(onError);
-
-  // Keep refs updated
   useEffect(() => {
-    onReadyRef.current = onPlayerReady;
-    onErrorRef.current = onError;
-  }, [onPlayerReady, onError]);
+    callbacksRef.current = {
+      onPlayerReady,
+      onError,
+      onPlay,
+      onPause,
+      onPlaying,
+      onWaiting,
+      onCanPlay,
+      onTimeUpdate,
+      onProgress,
+      onLoadedMetadata,
+      onEnded,
+      onQualityChange,
+    };
+  }, [
+    onPlayerReady,
+    onError,
+    onPlay,
+    onPause,
+    onPlaying,
+    onWaiting,
+    onCanPlay,
+    onTimeUpdate,
+    onProgress,
+    onLoadedMetadata,
+    onEnded,
+    onQualityChange,
+  ]);
 
-  // Determine if we should use native video (MP4, WebM, etc.)
-  useEffect(() => {
-    if (!src) {
-      setUseNative(false);
-      return;
-    }
-    const lower = src.toLowerCase();
-    const isDirectVideo = /\.(mp4|webm|ogg|mov)(\?|$)/i.test(lower) || 
-                          (!lower.includes('.m3u8') && !lower.includes('/hls/'));
-    setUseNative(isDirectVideo);
-  }, [src]);
+  /*
+   * IMPORTANT:
+   *
+   * Your HLS URL may look like:
+   *
+   * /api/hls-proxy?url=https%3A...
+   *
+   * so it no longer ends in .m3u8.
+   *
+   * Explicitly tell Vidstack that it is HLS.
+   */
+  const mediaSrc = useMemo(() => {
+    if (!src) return '';
 
-  // Reset error state when src changes
-  useEffect(() => {
-    setHasError(false);
-  }, [src]);
-
-  // ==================== NATIVE VIDEO HANDLER ====================
-  const setupNativeVideo = useCallback(() => {
-    const video = nativeVideoRef.current;
-    if (!video || !src) return;
-
-    function handleNativeReady() {
-      video.removeEventListener('loadedmetadata', handleNativeReady);
-      video.removeEventListener('error', handleNativeError);
-
-      const api = {
-        videoEl: video,
-        vidstackPlayer: null,
-        isNative: true,
-        shakaPlayer: {
-          getVariantTracks: () => [],
-          selectVariantTrack: () => {},
-          getStats: () => {
-            const vq = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : {};
-            return {
-              width: video.videoWidth || 0,
-              height: video.videoHeight || 0,
-              bandwidthEstimate: 0,
-              bufferLength: 0,
-              droppedFrames: vq.droppedVideoFrames || 0,
-            };
-          },
-          addEventListener: () => {},
-          removeEventListener: () => {},
-          configure: () => {},
-          destroy: () => {},
-        },
+    if (isHls) {
+      return {
+        src,
+        type: 'application/x-mpegurl',
       };
-
-      // Use ref to avoid dependency loop
-      if (onReadyRef.current) onReadyRef.current(api);
     }
 
-    function handleNativeError() {
-      video.removeEventListener('loadedmetadata', handleNativeReady);
-      video.removeEventListener('error', handleNativeError);
+    return {
+      src,
+      type: guessVideoMime(src),
+    };
+  }, [src, isHls]);
 
-      if (!hasError) {
-        setHasError(true);
-        const err = video.error;
-        if (onErrorRef.current) {
-          onErrorRef.current({
-            code: err ? err.code : 4,
-            message: err ? err.message : 'Failed to load video',
-            native: true,
-            mediaError: err,
-          });
-        }
-      }
-    }
+  const getVideoElement = useCallback(() => {
+    const player = playerRef.current;
+    if (!player) return null;
 
-    // Clean up old listeners before re-adding
-    video.removeEventListener('loadedmetadata', handleNativeReady);
-    video.removeEventListener('error', handleNativeError);
-    
-    video.src = src;
-    video.load();
+    // Vidstack's player element contains the actual video element.
+    return player.el?.querySelector('video') || null;
+  }, []);
 
-    video.addEventListener('loadedmetadata', handleNativeReady);
-    video.addEventListener('error', handleNativeError);
+  const buildApi = useCallback(() => {
+    const player = playerRef.current;
+    const video = getVideoElement();
 
-    if (autoplay) {
-      video.play().catch(function() {});
-    }
-  }, [src, autoplay, hasError]); // <-- Removed onPlayerReady and onError from deps
+    if (!player || !video) return null;
 
-  useEffect(() => {
-    if (useNative) {
-      setupNativeVideo();
-    }
-  }, [useNative, setupNativeVideo]);
+    return {
+      player,
+      videoEl: video,
 
-  // ==================== VIDSTACK (HLS) HANDLER ====================
-  const handleProviderChange = useCallback((provider) => {
-    if (!provider || hasError) return;
-    
-    const checkReady = () => {
-      const player = playerRef.current;
-      if (!player) return;
-      
-      const videoEl = player.el ? player.el.querySelector('video') : null;
-      if (!videoEl) {
-        requestAnimationFrame(checkReady);
+      // Keep this name so Watch.jsx doesn't need to be rewritten everywhere.
+      vidstackPlayer: player,
+
+      isNative: !isHls,
+
+      /*
+       * Compatibility wrapper for your existing SettingsMenu.
+       *
+       * This is NOT Shaka. It uses Vidstack's VideoQualityList.
+       */
+      shakaPlayer: {
+        getVariantTracks: () => {
+          try {
+            const qualities = player.qualities
+              ? Array.from(player.qualities)
+              : [];
+
+            return qualities
+              .filter((q) => q?.height)
+              .map((q) => ({
+                id: q.id,
+                height: q.height,
+                width: q.width,
+                bitrate: q.bitrate,
+                frameRate: q.frameRate,
+                bandwidth: q.bitrate,
+                active: q.selected,
+                selected: q.selected,
+                language: 'und',
+                contentType: 'video',
+                _quality: q,
+              }));
+          } catch {
+            return [];
+          }
+        },
+
+        selectVariantTrack: (trackOrAuto) => {
+          try {
+            if (trackOrAuto === 'auto' || trackOrAuto === -1) {
+              player.qualities?.autoSelect?.();
+              return;
+            }
+
+            const height =
+              typeof trackOrAuto === 'object'
+                ? trackOrAuto.height
+                : Number(trackOrAuto);
+
+            const qualities = player.qualities
+              ? Array.from(player.qualities)
+              : [];
+
+            const quality = qualities.find(
+              (q) => Number(q.height) === Number(height)
+            );
+
+            if (quality) {
+              /*
+               * Vidstack exposes selection through the quality object.
+               */
+              quality.selected = true;
+            }
+          } catch (err) {
+            console.warn('[VidstackPlayer] Quality selection failed', err);
+          }
+        },
+
+        getStats: () => {
+          const q =
+            video.getVideoPlaybackQuality?.() || {};
+
+          return {
+            width: video.videoWidth || 0,
+            height: video.videoHeight || 0,
+            bandwidthEstimate: 0,
+            bufferLength: getBufferLength(video),
+            droppedFrames: q.droppedVideoFrames || 0,
+          };
+        },
+
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        configure: () => {},
+        destroy: () => {},
+      },
+    };
+  }, [getVideoElement, isHls]);
+
+  /*
+   * Provider setup is the correct place to obtain the actual
+   * underlying HTMLVideoElement.
+   */
+  const handleProviderSetup = useCallback(() => {
+    const player = playerRef.current;
+
+    if (!player) return;
+
+    const finish = () => {
+      const api = buildApi();
+
+      if (!api) {
+        requestAnimationFrame(finish);
         return;
       }
-      
-      const api = {
-        videoEl: videoEl,
-        vidstackPlayer: player,
-        isNative: false,
-        shakaPlayer: {
-          getVariantTracks: () => {
-            if (!player.qualities || !player.qualities.length) return [];
-            return player.qualities.map(q => ({
-              id: q.id,
-              height: q.height,
-              width: q.width,
-              bitrate: q.bitrate,
-              frameRate: q.frameRate,
-              bandwidth: q.bitrate,
-              active: q.selected,
-              language: 'und',
-              contentType: '',
-            }));
-          },
-          selectVariantTrack: (trackOrAuto, clearBuffer) => {
-            if (trackOrAuto === 'auto' || trackOrAuto === -1) {
-              if (player.qualities && player.qualities.autoSelect) {
-                player.qualities.autoSelect();
-              }
-            } else {
-              const height = typeof trackOrAuto === 'object' ? trackOrAuto.height : trackOrAuto;
-              const quality = player.qualities ? player.qualities.find(q => q.height === height) : null;
-              if (quality && quality.select) {
-                quality.select(clearBuffer !== false);
-              }
-            }
-          },
-          getStats: () => {
-            const vq = videoEl.getVideoPlaybackQuality ? videoEl.getVideoPlaybackQuality() : {};
-            return {
-              width: videoEl.videoWidth || 0,
-              height: videoEl.videoHeight || 0,
-              bandwidthEstimate: 0,
-              bufferLength: player.bufferedEnd ? player.bufferedEnd - player.currentTime : 0,
-              droppedFrames: vq.droppedVideoFrames || 0,
-            };
-          },
-          addEventListener: (event, handler) => {
-            if (event === 'trackschanged' && player.listen) {
-              player.listen('quality-change', handler);
-            }
-          },
-          removeEventListener: () => {},
-          configure: () => {},
-          destroy: () => {},
-        },
-      };
-      
-      if (onReadyRef.current) onReadyRef.current(api);
+
+      if (!readyRef.current) {
+        readyRef.current = true;
+        callbacksRef.current.onPlayerReady?.(api);
+      }
     };
-    
-    checkReady();
-  }, [src, hasError]); // <-- Removed onPlayerReady from deps
 
-  const handleVidstackError = useCallback((detail, nativeEvent) => {
-    console.error('[VidstackPlayer] Error:', detail, nativeEvent);
-    setHasError(true);
-    if (onErrorRef.current) {
-      onErrorRef.current({
-        code: (detail && detail.code) ? detail.code : 4,
-        message: (detail && detail.message) ? detail.message : ((nativeEvent && nativeEvent.message) ? nativeEvent.message : 'Playback error'),
-        native: false,
-        vidstackDetail: detail,
-        mediaError: nativeEvent,
-      });
-    }
-  }, []); // <-- Removed onError from deps
+    finish();
+  }, [buildApi]);
 
-  const handleClick = useCallback((e) => {
-    if (onContainerInteract) onContainerInteract(e);
-  }, [onContainerInteract]);
+  useEffect(() => {
+    readyRef.current = false;
+  }, [src]);
 
-  const handleMouseMove = useCallback((e) => {
-    if (onContainerMouseMove) onContainerMouseMove(e);
-  }, [onContainerMouseMove]);
-
-  // ==================== RENDER ====================
-  // For native video (MP4, WebM, etc.) - use plain <video>
-  if (useNative) {
-    return (
-      <div 
-        className={'w-full h-full bg-black outline-none ' + (className || '')}
-        onClick={handleClick}
-        onMouseMove={handleMouseMove}
-      >
-        {poster && !src && (
-          <img 
-            src={poster} 
-            alt="" 
-            className="w-full h-full object-contain"
-          />
-        )}
-        <video
-          ref={nativeVideoRef}
-          className="w-full h-full object-contain bg-black"
-          playsInline
-          preload="metadata"
-        />
-      </div>
+  const handleError = useCallback((detail, nativeEvent) => {
+    console.error(
+      '[VidstackPlayer] Playback error:',
+      detail,
+      nativeEvent
     );
-  }
 
-  // For HLS streams - use Vidstack
+    callbacksRef.current.onError?.({
+      code:
+        detail?.code ??
+        nativeEvent?.code ??
+        nativeEvent?.mediaError?.code ??
+        4,
+
+      message:
+        detail?.message ??
+        nativeEvent?.message ??
+        'Playback error',
+
+      mediaError:
+        nativeEvent?.mediaError ??
+        nativeEvent,
+      
+      vidstackDetail: detail,
+      native: false,
+    });
+  }, []);
+
+  const handleProviderChange = useCallback(() => {
+    readyRef.current = false;
+
+    // Wait until Vidstack has inserted the video element.
+    requestAnimationFrame(handleProviderSetup);
+  }, [handleProviderSetup]);
+
+  const handleClick = useCallback(
+    (event) => {
+      onContainerInteract?.(event);
+    },
+    [onContainerInteract]
+  );
+
+  const handleMouseMove = useCallback(
+    (event) => {
+      onContainerMouseMove?.(event);
+    },
+    [onContainerMouseMove]
+  );
+
+  const handleQualitiesChange = useCallback(() => {
+    const player = playerRef.current;
+
+    if (!player) return;
+
+    try {
+      const qualities = Array.from(player.qualities || []);
+
+      onQualityChange?.(
+        qualities.filter((q) => q?.height)
+      );
+    } catch {
+      onQualityChange?.([]);
+    }
+  }, [onQualityChange]);
+
   return (
-    <MediaPlayer
-      ref={playerRef}
-      src={src}
-      poster={poster}
-      autoplay={autoplay}
-      playsInline
-      crossOrigin
-      load="eager"
-      onProviderChange={handleProviderChange}
-      onProviderError={handleVidstackError}
-      onError={handleVidstackError}
+    <div
+      className={`relative w-full h-full bg-black ${className}`}
       onClick={handleClick}
       onMouseMove={handleMouseMove}
-      className={'w-full h-full bg-black outline-none ' + (className || '')}
     >
-      <MediaProvider>
-        {poster && (
-          <Poster
-            className="absolute inset-0 block h-full w-full object-cover opacity-0 transition-opacity data-[visible]:opacity-100 pointer-events-none"
-            src={poster}
-            alt=""
-          />
-        )}
-        {subtitles.map((sub, i) => (
-          sub.url && (
-            <Track
-              key={i}
-              src={sub.url}
-              kind="subtitles"
-              label={sub.label || 'Track ' + (i + 1)}
-              lang={sub.language || 'en'}
-              default={sub.default || false}
+      <MediaPlayer
+        ref={playerRef}
+        src={mediaSrc}
+        autoplay={autoplay}
+        playsInline
+        crossOrigin="anonymous"
+        load="eager"
+        className="w-full h-full bg-black outline-none"
+        onProviderChange={handleProviderChange}
+        onProviderSetup={handleProviderSetup}
+        onProviderError={handleError}
+        onError={handleError}
+        onPlay={onPlay}
+        onPause={onPause}
+        onPlaying={onPlaying}
+        onWaiting={onWaiting}
+        onCanPlay={onCanPlay}
+        onTimeUpdate={onTimeUpdate}
+        onProgress={onProgress}
+        onLoadedMetadata={onLoadedMetadata}
+        onEnded={onEnded}
+        onQualitiesChange={handleQualitiesChange}
+        onQualityChange={handleQualitiesChange}
+      >
+        <MediaProvider>
+          {poster && (
+            <Poster
+              src={poster}
+              alt=""
+              className="absolute inset-0 w-full h-full object-contain pointer-events-none"
             />
-          )
-        ))}
-      </MediaProvider>
-    </MediaPlayer>
+          )}
+
+          {subtitles.map((sub, index) => {
+            if (!sub?.url) return null;
+
+            return (
+              <Track
+                key={`${sub.url}-${index}`}
+                src={sub.url}
+                kind="subtitles"
+                label={sub.label || `Track ${index + 1}`}
+                lang={sub.language || 'en'}
+                default={Boolean(sub.default)}
+              />
+            );
+          })}
+        </MediaProvider>
+      </MediaPlayer>
+    </div>
   );
+}
+
+function guessVideoMime(url = '') {
+  const clean = url.split('?')[0].toLowerCase();
+
+  if (clean.endsWith('.webm')) return 'video/webm';
+  if (clean.endsWith('.ogg') || clean.endsWith('.ogv')) {
+    return 'video/ogg';
+  }
+  if (clean.endsWith('.mov')) return 'video/quicktime';
+
+  return 'video/mp4';
+}
+
+function getBufferLength(video) {
+  try {
+    if (!video?.buffered?.length) return 0;
+
+    const end = video.buffered.end(
+      video.buffered.length - 1
+    );
+
+    return Math.max(0, end - video.currentTime);
+  } catch {
+    return 0;
+  }
 }
