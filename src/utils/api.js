@@ -25,30 +25,148 @@ function authHeaders() {
 }
 
 // ============================================================
+// GENERIC API HELPERS
+// ============================================================
+
+async function parseResponse(res) {
+  const text = await res.text();
+
+  let data = {};
+
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = {
+      message: text,
+    };
+  }
+
+  if (!res.ok) {
+    const message =
+      data?.error ||
+      data?.message ||
+      text ||
+      `Request failed with status ${res.status}`;
+
+    const error = new Error(message);
+
+    error.status = res.status;
+    error.response = {
+      status: res.status,
+      data,
+    };
+
+    throw error;
+  }
+
+  return data;
+}
+
+export async function apiGet(path) {
+  const url = `${BACKEND}${path}`;
+
+  console.log("➡️ GET:", url);
+
+  const res = await fetch(url, {
+    method: "GET",
+    headers: {
+      ...authHeaders(),
+    },
+  });
+
+  console.log("⬅️ GET:", res.status, url);
+
+  return parseResponse(res);
+}
+
+export async function apiPost(path, body = {}) {
+  const url = `${BACKEND}${path}`;
+
+  console.log("➡️ POST:", url, body);
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(),
+    },
+    body: JSON.stringify(body),
+  });
+
+  console.log("⬅️ POST:", res.status, url);
+
+  return parseResponse(res);
+}
+
+export async function apiPut(path, body = {}) {
+  const url = `${BACKEND}${path}`;
+
+  console.log("➡️ PUT:", url, body);
+
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(),
+    },
+    body: JSON.stringify(body),
+  });
+
+  console.log("⬅️ PUT:", res.status, url);
+
+  return parseResponse(res);
+}
+
+export async function apiPatch(path, body = {}) {
+  const url = `${BACKEND}${path}`;
+
+  console.log("➡️ PATCH:", url, body);
+
+  const res = await fetch(url, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(),
+    },
+    body: JSON.stringify(body),
+  });
+
+  console.log("⬅️ PATCH:", res.status, url);
+
+  return parseResponse(res);
+}
+
+export async function apiDelete(path) {
+  const url = `${BACKEND}${path}`;
+
+  console.log("➡️ DELETE:", url);
+
+  const res = await fetch(url, {
+    method: "DELETE",
+    headers: {
+      ...authHeaders(),
+    },
+  });
+
+  console.log("⬅️ DELETE:", res.status, url);
+
+  return parseResponse(res);
+}
+
+// ============================================================
 // MUSIC
 // ============================================================
 
 export async function getTracks() {
-  const url = `${BACKEND}/api/music/tracks`;
-
-  console.log("📡 GET:", url);
-
-  const res = await fetch(url, {
-    method: "GET",
-    headers: authHeaders(),
-  });
-
-  console.log("⬅️ getTracks status:", res.status);
-
-  if (!res.ok) {
-    throw new Error("Failed to fetch tracks");
-  }
-
-  return res.json();
+  return apiGet("/api/music/tracks");
 }
 
 export function getStreamUrl(id) {
   return `${BACKEND}/api/music/stream/${id}`;
+}
+
+export async function getMusicFavorites() {
+  return apiGet("/api/music/favorites");
 }
 
 // ============================================================
@@ -70,23 +188,14 @@ export async function getAgoraToken(channelName) {
 
   const url = `${BACKEND}/api/agora/token`;
 
-  console.log("➡️ POST:", url);
-
   const headers = {
     "Content-Type": "application/json",
     ...authHeaders(),
   };
 
-  console.log("➡️ Headers:", {
-    hasAuthorization: !!headers.Authorization,
-    contentType: headers["Content-Type"],
-  });
-
   const body = {
     channelName: String(channelName),
   };
-
-  console.log("➡️ Body:", body);
 
   let res;
 
@@ -97,8 +206,7 @@ export async function getAgoraToken(channelName) {
       body: JSON.stringify(body),
     });
   } catch (networkError) {
-    console.error("❌ FETCH FAILED");
-    console.error(networkError);
+    console.error("❌ FETCH FAILED", networkError);
 
     throw new Error(
       `Cannot reach backend: ${networkError.message}`
@@ -106,7 +214,6 @@ export async function getAgoraToken(channelName) {
   }
 
   console.log("⬅️ Backend HTTP status:", res.status);
-  console.log("⬅️ Backend HTTP ok:", res.ok);
 
   const text = await res.text();
 
@@ -122,8 +229,7 @@ export async function getAgoraToken(channelName) {
 
   try {
     data = JSON.parse(text);
-  } catch (parseError) {
-    console.error("❌ Backend did not return JSON:", text);
+  } catch {
     throw new Error("Backend returned invalid JSON");
   }
 
@@ -135,9 +241,6 @@ export async function getAgoraToken(channelName) {
     hasToken: !!data.token,
   });
 
-  console.log("========================================");
-  console.log("");
-
   if (!data.appId) {
     throw new Error("Backend did not return Agora appId");
   }
@@ -146,7 +249,7 @@ export async function getAgoraToken(channelName) {
     throw new Error("Backend did not return Agora token");
   }
 
-    if (data.uid === undefined || data.uid === null) {
+  if (data.uid === undefined || data.uid === null) {
     throw new Error("Backend did not return Agora uid");
   }
 
@@ -174,23 +277,66 @@ export async function uploadMedia(formData, onProgress) {
 // ============================================================
 
 export async function sendMessage(body) {
-  const res = await fetch(
-    `${BACKEND}/api/messages/send`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...authHeaders(),
-      },
-      body: JSON.stringify(body),
-    }
-  );
+  return apiPost("/api/messages/send", body);
+}
 
-  if (!res.ok) {
-    throw new Error("Failed to send message");
-  }
+// ============================================================
+// CHAT
+// ============================================================
 
-  return res.json();
+export async function getChats() {
+  return apiGet("/api/chats");
+}
+
+export async function getChatRestrictions() {
+  return apiGet("/api/me/restrictions");
+}
+
+export async function markChatRead(chatId) {
+  return apiPost(`/api/chats/${chatId}/read`);
+}
+
+export async function updateChat(chatId, data) {
+  return apiPatch(`/api/chats/${chatId}`, data);
+}
+
+export async function deleteChat(chatId) {
+  return apiDelete(`/api/chats/${chatId}`);
+}
+
+export async function createDirectChat(userId) {
+  return apiPost("/api/chats/direct", {
+    userId,
+  });
+}
+
+// ============================================================
+// USERS
+// ============================================================
+
+export async function getSuggestedUsers() {
+  return apiGet("/api/users/suggested");
+}
+
+export async function blockUser(userId) {
+  return apiPost("/api/users/block", {
+    userId,
+  });
+}
+
+export async function reportUser(userId, reason = "From chat menu") {
+  return apiPost("/api/users/report", {
+    userId,
+    reason,
+  });
+}
+
+// ============================================================
+// MESSAGE REQUESTS
+// ============================================================
+
+export async function getMessageRequests() {
+  return apiGet("/api/message-requests");
 }
 
 // ============================================================
@@ -201,20 +347,11 @@ export async function getProducts(params = {}) {
   const queryString =
     new URLSearchParams(params).toString();
 
-  const url =
-    `${BACKEND}/api/products` +
+  const path =
+    `/api/products` +
     (queryString ? `?${queryString}` : "");
 
-  const res = await fetch(url, {
-    method: "GET",
-    headers: authHeaders(),
-  });
-
-  if (!res.ok) {
-    throw new Error("Failed to fetch products");
-  }
-
-  return res.json();
+  return apiGet(path);
 }
 
 export async function createProduct(
@@ -237,39 +374,11 @@ export async function createProduct(
 // ============================================================
 
 export async function getProfile() {
-  const res = await fetch(
-    `${BACKEND}/api/users/me`,
-    {
-      method: "GET",
-      headers: authHeaders(),
-    }
-  );
-
-  if (!res.ok) {
-    throw new Error("Failed to fetch profile");
-  }
-
-  return res.json();
+  return apiGet("/api/users/me");
 }
 
 export async function updateProfile(data) {
-  const res = await fetch(
-    `${BACKEND}/api/users/me`,
-    {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        ...authHeaders(),
-      },
-      body: JSON.stringify(data),
-    }
-  );
-
-  if (!res.ok) {
-    throw new Error("Failed to update profile");
-  }
-
-  return res.json();
+  return apiPut("/api/users/me", data);
 }
 
 export async function uploadProfilePic(file) {
@@ -286,13 +395,7 @@ export async function uploadProfilePic(file) {
     }
   );
 
-  if (!res.ok) {
-    throw new Error(
-      "Failed to upload profile picture"
-    );
-  }
-
-  return res.json();
+  return parseResponse(res);
 }
 
 export async function uploadCoverPhoto(file) {
@@ -309,45 +412,15 @@ export async function uploadCoverPhoto(file) {
     }
   );
 
-  if (!res.ok) {
-    throw new Error(
-      "Failed to upload cover photo"
-    );
-  }
-
-  return res.json();
+  return parseResponse(res);
 }
 
 export async function getMyVideos() {
-  const res = await fetch(
-    `${BACKEND}/api/users/me/videos`,
-    {
-      method: "GET",
-      headers: authHeaders(),
-    }
-  );
-
-  if (!res.ok) {
-    throw new Error("Failed to fetch videos");
-  }
-
-  return res.json();
+  return apiGet("/api/users/me/videos");
 }
 
 export async function getMyShorts() {
-  const res = await fetch(
-    `${BACKEND}/api/users/me/shorts`,
-    {
-      method: "GET",
-      headers: authHeaders(),
-    }
-  );
-
-  if (!res.ok) {
-    throw new Error("Failed to fetch shorts");
-  }
-
-  return res.json();
+  return apiGet("/api/users/me/shorts");
 }
 
 // ============================================================
@@ -355,72 +428,19 @@ export async function getMyShorts() {
 // ============================================================
 
 export async function checkout(cartItems) {
-  const res = await fetch(
-    `${BACKEND}/api/orders/checkout`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...authHeaders(),
-      },
-      body: JSON.stringify({
-        items: cartItems,
-      }),
-    }
-  );
-
-  if (!res.ok) {
-    throw new Error("Checkout failed");
-  }
-
-  return res.json();
+  return apiPost("/api/orders/checkout", {
+    items: cartItems,
+  });
 }
 
-export async function getSellerOrders(
-  status = "all"
-) {
-  const res = await fetch(
-    `${BACKEND}/api/seller/orders?status=${encodeURIComponent(
-      status
-    )}`,
-    {
-      method: "GET",
-      headers: authHeaders(),
-    }
+export async function getSellerOrders(status = "all") {
+  return apiGet(
+    `/api/seller/orders?status=${encodeURIComponent(status)}`
   );
-
-  if (!res.ok) {
-    throw new Error(
-      "Failed to fetch seller orders"
-    );
-  }
-
-  return res.json();
 }
 
-export async function updateOrderStatus(
-  id,
-  data
-) {
-  const res = await fetch(
-    `${BACKEND}/api/seller/orders/${id}`,
-    {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        ...authHeaders(),
-      },
-      body: JSON.stringify(data),
-    }
-  );
-
-  if (!res.ok) {
-    throw new Error(
-      "Failed to update order status"
-    );
-  }
-
-  return res.json();
+export async function updateOrderStatus(id, data) {
+  return apiPut(`/api/seller/orders/${id}`, data);
 }
 
 // ============================================================
@@ -428,57 +448,15 @@ export async function updateOrderStatus(
 // ============================================================
 
 export async function getExploreVideos() {
-  const res = await fetch(
-    `${BACKEND}/api/videos/explore?limit=20`,
-    {
-      method: "GET",
-      headers: authHeaders(),
-    }
-  );
-
-  if (!res.ok) {
-    throw new Error(
-      "Failed to fetch videos"
-    );
-  }
-
-  return res.json();
+  return apiGet("/api/videos/explore?limit=20");
 }
 
 export async function getExploreShorts() {
-  const res = await fetch(
-    `${BACKEND}/api/shorts/explore?limit=20`,
-    {
-      method: "GET",
-      headers: authHeaders(),
-    }
-  );
-
-  if (!res.ok) {
-    throw new Error(
-      "Failed to fetch shorts"
-    );
-  }
-
-  return res.json();
+  return apiGet("/api/shorts/explore?limit=20");
 }
 
 export async function getExploreUsers() {
-  const res = await fetch(
-    `${BACKEND}/api/users/explore?limit=20`,
-    {
-      method: "GET",
-      headers: authHeaders(),
-    }
-  );
-
-  if (!res.ok) {
-    throw new Error(
-      "Failed to fetch users"
-    );
-  }
-
-  return res.json();
+  return apiGet("/api/users/explore?limit=20");
 }
 
 // ============================================================
@@ -531,93 +509,89 @@ async function fetchWithProgress(
 ) {
   if (!onProgress) {
     const res = await fetch(url, opts);
-
-    if (!res.ok) {
-      throw new Error(
-        `Request failed: ${res.status}`
-      );
-    }
-
-    return res.json();
+    return parseResponse(res);
   }
 
-  return new Promise(
-    (resolve, reject) => {
-      const xhr =
-        new XMLHttpRequest();
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
 
-      xhr.open(
-        opts.method || "GET",
-        url
-      );
+    xhr.open(
+      opts.method || "GET",
+      url
+    );
 
-      const headers =
-        opts.headers || {};
+    const headers = opts.headers || {};
 
-      Object.entries(headers).forEach(
-        ([key, value]) => {
-          if (
-            !(
-              opts.body instanceof
-              FormData
-            ) ||
-            key.toLowerCase() !==
-              "content-type"
-          ) {
-            xhr.setRequestHeader(
-              key,
-              value
-            );
-          }
-        }
-      );
-
-      xhr.upload.onprogress =
-        (event) => {
-          if (
-            event.lengthComputable
-          ) {
-            onProgress(
-              Math.round(
-                (event.loaded /
-                  event.total) *
-                  100
-              ),
-              event.loaded,
-              event.total
-            );
-          }
-        };
-
-      xhr.onload = () => {
-        try {
-          resolve(
-            JSON.parse(
-              xhr.responseText ||
-                "{}"
-            )
+    Object.entries(headers).forEach(
+      ([key, value]) => {
+        if (
+          !(
+            opts.body instanceof FormData
+          ) ||
+          key.toLowerCase() !== "content-type"
+        ) {
+          xhr.setRequestHeader(
+            key,
+            value
           );
-        } catch {
-          resolve({
-            ok:
-              xhr.status >= 200 &&
-              xhr.status < 300,
-            status: xhr.status,
-            text:
-              xhr.responseText,
-          });
         }
-      };
+      }
+    );
 
-      xhr.onerror = () => {
-        reject(
-          new Error(
-            "Upload failed"
-          )
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        onProgress(
+          Math.round(
+            (event.loaded / event.total) * 100
+          ),
+          event.loaded,
+          event.total
         );
+      }
+    };
+
+    xhr.onload = () => {
+      let data = {};
+
+      try {
+        data = JSON.parse(
+          xhr.responseText || "{}"
+        );
+      } catch {
+        data = {
+          message: xhr.responseText,
+        };
+      }
+
+      if (
+        xhr.status >= 200 &&
+        xhr.status < 300
+      ) {
+        resolve(data);
+        return;
+      }
+
+      const error = new Error(
+        data?.error ||
+          data?.message ||
+          `Request failed: ${xhr.status}`
+      );
+
+      error.status = xhr.status;
+      error.response = {
+        status: xhr.status,
+        data,
       };
 
-      xhr.send(opts.body);
-    }
-  );
+      reject(error);
+    };
+
+    xhr.onerror = () => {
+      reject(
+        new Error("Upload failed")
+      );
+    };
+
+    xhr.send(opts.body);
+  });
 }
