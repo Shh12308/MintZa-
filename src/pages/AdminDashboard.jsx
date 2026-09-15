@@ -78,6 +78,58 @@ function useAdminAuth() {
   useEffect(() => {
     let mounted = true;
 
+    const checkAdmin = async () => {
+      try {
+        /*
+          Expected backend endpoint:
+
+          GET /api/admin/me
+
+          Example response:
+          {
+            "admin": {
+              "email": "admin@mintza.xyz",
+              "role": "super_admin"
+            }
+          }
+
+          If your backend returns the admin object directly,
+          this also works.
+        */
+
+        const data = await apiGet("/api/admin/me");
+
+        if (!mounted) return;
+
+        setAdmin(data?.admin || data?.user || data || null);
+      } catch (err) {
+        console.error("Admin authentication failed:", err);
+
+        if (!mounted) return;
+
+        setAdmin(null);
+        setError(err.message || "Unable to verify admin privileges.");
+      } finally {
+        if (mounted) {
+          setChecking(false);
+        }
+      }
+    };
+
+    checkAdmin();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  return {
+    admin,
+    checking,
+    error,
+  };
+}
+
 // ------------------------------------------------------------
 // UI HELPERS
 // ------------------------------------------------------------
