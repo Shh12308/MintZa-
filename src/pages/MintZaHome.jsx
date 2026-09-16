@@ -4320,7 +4320,7 @@ const MintZaHome = () => {
               isOwner={false}
 
 
-              {/* NORMAL VIDEO ACTIONS */}
+
 
               onClick={
                 handleVideoClick
