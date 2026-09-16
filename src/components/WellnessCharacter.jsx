@@ -283,12 +283,7 @@ export default function WellnessCharacter() {
     </div>
   );
 }
-:::
 
-## `WellnessCharacter.css`
-
-:::writing{variant="standard" id="28461" title="Full-screen WellnessCharacter.css"}
-```css
 /* ============================================================
    FULL SCREEN WELLNESS EXPERIENCE
    ============================================================ */
