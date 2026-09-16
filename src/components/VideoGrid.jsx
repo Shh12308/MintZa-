@@ -2,15 +2,26 @@ import React from 'react';
 import { Video } from 'lucide-react';
 import VideoCard from "./VideoCardItem";
 
-export default function VideoGrid({ 
-  videos = [], 
-  isOwner = false, 
-  onDelete, 
-  onShowLikes, 
+export default function VideoGrid({
+  videos = [],
+  isOwner = false,
+  onDelete,
+  onShowLikes,
   onClick,
   onUserClick,
   onRemoveVideo,
-  lastVideoRef 
+
+  // 3-dot menu actions
+  onHideVideo,
+  onNotRecommendUser,
+  onBlockUser,
+  onWatchLater,
+  onSaveVideo,
+  onReportVideo,
+  onShareVideo,
+  onDownloadVideo,
+
+  lastVideoRef
 }) {
   if (!Array.isArray(videos) || videos.length === 0) {
     return (
@@ -30,22 +41,42 @@ export default function VideoGrid({
         const cardProps = {
           video,
           isOwner,
+
           onDelete,
           onShowLikes,
           onClick,
           onUserClick,
-          onRemoveVideo
+          onRemoveVideo,
+
+          // 3-dot menu
+          onHideVideo,
+          onNotRecommendUser,
+          onBlockUser,
+          onWatchLater,
+          onSaveVideo,
+          onReportVideo,
+          onShareVideo,
+          onDownloadVideo
         };
 
         if (isLast && lastVideoRef) {
           return (
-            <div ref={lastVideoRef} key={videoKey} style={{ width: '100%' }}>
+            <div
+              ref={lastVideoRef}
+              key={videoKey}
+              style={{ width: '100%' }}
+            >
               <VideoCard {...cardProps} />
             </div>
           );
         }
 
-        return <VideoCard key={videoKey} {...cardProps} />;
+        return (
+          <VideoCard
+            key={videoKey}
+            {...cardProps}
+          />
+        );
       })}
     </div>
   );
