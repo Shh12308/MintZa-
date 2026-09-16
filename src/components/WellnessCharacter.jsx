@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import "./WellnessCharacter.css";
 
 const MESSAGES = [
@@ -28,107 +28,46 @@ const MESSAGES = [
   },
 ];
 
-const STORAGE_KEY = "mintza_wellness_last_shown";
-
-const SHOW_AFTER_MS = 25 * 60 * 1000;
-const MIN_REPEAT_MS = 45 * 60 * 1000;
-
 export default function WellnessCharacter() {
   const [visible, setVisible] = useState(false);
-  const [message, setMessage] = useState(null);
   const [expanded, setExpanded] = useState(false);
-
-  const chooseMessage = useCallback(() => {
-    const randomIndex = Math.floor(Math.random() * MESSAGES.length);
-    return MESSAGES[randomIndex];
-  }, []);
-
-  const showReminder = useCallback(() => {
-    const now = Date.now();
-    const lastShown = Number(
-      localStorage.getItem(STORAGE_KEY) || 0
-    );
-
-    if (lastShown && now - lastShown < MIN_REPEAT_MS) {
-      return;
-    }
-
-    const selected = chooseMessage();
-
-    setMessage(selected);
-    setVisible(true);
-    setExpanded(true);
-
-    localStorage.setItem(STORAGE_KEY, String(now));
-
-    // Automatically collapse the message after a while.
-    window.setTimeout(() => {
-      setExpanded(false);
-    }, 9000);
-  }, [chooseMessage]);
+  const [message, setMessage] = useState(null);
 
   useEffect(() => {
-    const startedAt = Date.now();
+    // =====================================================
+    // TEST MODE
+    // =====================================================
+    // Character appears 3 seconds after opening the app.
+    //
+    // When you're ready for production, change this to:
+    //
+    // const SHOW_AFTER_MS = 25 * 60 * 1000;
+    //
+    // =====================================================
 
-    const timer = window.setTimeout(() => {
-      const elapsed = Date.now() - startedAt;
+    const SHOW_AFTER_MS = 3000;
 
-      if (elapsed >= SHOW_AFTER_MS) {
-        showReminder();
-      }
+    const timer = setTimeout(() => {
+      const random =
+        MESSAGES[Math.floor(Math.random() * MESSAGES.length)];
+
+      setMessage(random);
+      setVisible(true);
+      setExpanded(true);
     }, SHOW_AFTER_MS);
 
-    return () => window.clearTimeout(timer);
-  }, [showReminder]);
-
-  useEffect(() => {
-    const handleVisibility = () => {
-      if (document.visibilityState !== "visible") {
-        return;
-      }
-
-      const lastShown = Number(
-        localStorage.getItem(STORAGE_KEY) || 0
-      );
-
-      const timeSinceLastReminder = Date.now() - lastShown;
-
-      if (
-        timeSinceLastReminder > MIN_REPEAT_MS &&
-        !visible
-      ) {
-        // Don't immediately interrupt the user when
-        // they return to the app.
-        window.setTimeout(() => {
-          showReminder();
-        }, 5000);
-      }
-    };
-
-    document.addEventListener(
-      "visibilitychange",
-      handleVisibility
-    );
-
-    return () => {
-      document.removeEventListener(
-        "visibilitychange",
-        handleVisibility
-      );
-    };
-  }, [showReminder, visible]);
+    return () => clearTimeout(timer);
+  }, []);
 
   const dismiss = () => {
     setExpanded(false);
 
-    window.setTimeout(() => {
+    setTimeout(() => {
       setVisible(false);
-    }, 250);
+    }, 200);
   };
 
   const toggleMessage = () => {
-    if (!message) return;
-
     setExpanded((current) => !current);
   };
 
@@ -137,18 +76,17 @@ export default function WellnessCharacter() {
   }
 
   return (
-    <div
-      className={`wellness-character-container ${
-        expanded ? "is-expanded" : ""
-      }`}
-      aria-live="polite"
-    >
+    <div className="wellness-character-container">
+      {/* ===================================================
+          MESSAGE
+      =================================================== */}
+
       {expanded && (
         <div className="wellness-message">
           <button
             className="wellness-close"
             onClick={dismiss}
-            aria-label="Dismiss reminder"
+            aria-label="Close"
           >
             ×
           </button>
@@ -176,32 +114,50 @@ export default function WellnessCharacter() {
         </div>
       )}
 
+      {/* ===================================================
+          CHARACTER
+      =================================================== */}
+
       <button
         className="wellness-character-button"
         onClick={toggleMessage}
-        aria-label="Wellness reminder"
+        aria-label="Wellness companion"
       >
         <div className="wellness-glow" />
 
         <div className="wellness-character">
+          {/* Leaves */}
           <div className="character-leaf character-leaf-left" />
           <div className="character-leaf character-leaf-right" />
 
+          {/* Body */}
           <div className="character-body">
+
+            {/* Face */}
             <div className="character-face">
               <span className="character-eye character-eye-left" />
               <span className="character-eye character-eye-right" />
 
               <span className="character-mouth" />
             </div>
+
           </div>
 
           <div className="character-shadow" />
         </div>
 
-        <span className="wellness-spark spark-one">✦</span>
-        <span className="wellness-spark spark-two">·</span>
-        <span className="wellness-spark spark-three">✦</span>
+        {/* Little floating sparkles */}
+        <span className="wellness-spark spark-one">
+          ✦
+        </span>
+
+        <span className="wellness-spark spark-two">
+          ·
+        </span>
+
+        <span className="wellness-spark spark-three">
+          ✦
+        </span>
       </button>
     </div>
   );
