@@ -5,13 +5,15 @@ import VideoCard from "./VideoCardItem";
 export default function VideoGrid({
   videos = [],
   isOwner = false,
+
   onDelete,
   onShowLikes,
+
   onClick,
   onUserClick,
   onRemoveVideo,
 
-  // 3-dot menu actions
+  // 3-dot menu
   onHideVideo,
   onNotRecommendUser,
   onBlockUser,
@@ -35,8 +37,13 @@ export default function VideoGrid({
   return (
     <div className="video-grid">
       {videos.map((video, index) => {
-        const videoKey = video?._id || video?.id || index;
-        const isLast = videos.length === index + 1;
+        const videoKey =
+          video?._id ||
+          video?.id ||
+          index;
+
+        const isLast =
+          videos.length === index + 1;
 
         const cardProps = {
           video,
@@ -44,11 +51,11 @@ export default function VideoGrid({
 
           onDelete,
           onShowLikes,
+
           onClick,
           onUserClick,
           onRemoveVideo,
 
-          // 3-dot menu
           onHideVideo,
           onNotRecommendUser,
           onBlockUser,
@@ -59,14 +66,21 @@ export default function VideoGrid({
           onDownloadVideo
         };
 
-        if (isLast && lastVideoRef) {
+        if (
+          isLast &&
+          lastVideoRef
+        ) {
           return (
             <div
               ref={lastVideoRef}
               key={videoKey}
-              style={{ width: '100%' }}
+              style={{
+                width: '100%'
+              }}
             >
-              <VideoCard {...cardProps} />
+              <VideoCard
+                {...cardProps}
+              />
             </div>
           );
         }
