@@ -7,12 +7,14 @@ import {
   Home,
   Smile,
   Save,
+  Crown,
+  Glasses,
+  Headphones,
 } from "lucide-react";
 
 const DEFAULT_PET = {
   type: "bunny",
-  skin: "cream",
-  hair: "brown",
+  body: "cream",
   eyes: "happy",
   outfit: "hoodie",
   accessory: "none",
@@ -21,80 +23,45 @@ const DEFAULT_PET = {
 };
 
 const PETS = [
-  { id: "bunny", emoji: "🐰", name: "Bunny", ear: "bunny", tail: "round" },
-  { id: "cat", emoji: "🐱", name: "Cat", ear: "cat", tail: "cat" },
-  { id: "dog", emoji: "🐶", name: "Dog", ear: "dog", tail: "dog" },
-  { id: "fox", emoji: "🦊", name: "Fox", ear: "fox", tail: "fox" },
-  { id: "bear", emoji: "🐻", name: "Bear", ear: "bear", tail: "round" },
-  { id: "panda", emoji: "🐼", name: "Panda", ear: "bear", tail: "round" },
+  { id: "bunny", emoji: "🐰", name: "Bunny", ears: "long" },
+  { id: "cat", emoji: "🐱", name: "Cat", ears: "cat" },
+  { id: "dog", emoji: "🐶", name: "Dog", ears: "floppy" },
+  { id: "fox", emoji: "🦊", name: "Fox", ears: "fox" },
+  { id: "bear", emoji: "🐻", name: "Bear", ears: "round" },
+  { id: "panda", emoji: "🐼", name: "Panda", ears: "round" },
 ];
 
-const SKINS = [
-  { id: "cream", colour: "#f7ead5", name: "Cream" },
-  { id: "peach", colour: "#f2c3a5", name: "Peach" },
-  { id: "pink", colour: "#efb7c8", name: "Pink" },
-  { id: "blue", colour: "#add9eb", name: "Blue" },
-  { id: "purple", colour: "#cdb9eb", name: "Lavender" },
-  { id: "brown", colour: "#b9825b", name: "Brown" },
-  { id: "dark", colour: "#765e58", name: "Warm Brown" },
-];
-
-const HAIR = [
-  { id: "brown", colour: "#573b32", name: "Brown" },
-  { id: "black", colour: "#17151a", name: "Black" },
-  { id: "blonde", colour: "#e6bd70", name: "Blonde" },
-  { id: "pink", colour: "#ed8fb3", name: "Pink" },
-  { id: "blue", colour: "#72b9df", name: "Blue" },
-  { id: "purple", colour: "#a98ad7", name: "Purple" },
+const BODIES = [
+  { id: "cream", colour: "#F7DDBE", name: "Cream" },
+  { id: "pink", colour: "#F3B6C8", name: "Pink" },
+  { id: "blue", colour: "#A9DDF4", name: "Blue" },
+  { id: "purple", colour: "#C7B3F2", name: "Purple" },
+  { id: "brown", colour: "#B87B55", name: "Brown" },
+  { id: "dark", colour: "#756B78", name: "Dark" },
 ];
 
 const EYES = [
-  { id: "happy", label: "Happy", eyes: "•ᴗ•" },
-  { id: "cute", label: "Cute", eyes: "◕ᴗ◕" },
-  { id: "sleepy", label: "Sleepy", eyes: "˘ᴗ˘" },
-  { id: "excited", label: "Excited", eyes: "★ᴗ★" },
+  { id: "happy", label: "Happy" },
+  { id: "cute", label: "Cute" },
+  { id: "sleepy", label: "Sleepy" },
+  { id: "excited", label: "Excited" },
 ];
 
 const OUTFITS = [
-  {
-    id: "none",
-    emoji: "",
-    name: "None",
-    colour: "#555",
-  },
-  {
-    id: "hoodie",
-    emoji: "♡",
-    name: "Hoodie",
-    colour: "#64748b",
-  },
-  {
-    id: "jumper",
-    emoji: "✦",
-    name: "Jumper",
-    colour: "#9b7bd0",
-  },
-  {
-    id: "tshirt",
-    emoji: "",
-    name: "T-Shirt",
-    colour: "#6ea8c7",
-  },
-  {
-    id: "suit",
-    emoji: "",
-    name: "Smart",
-    colour: "#252938",
-  },
+  { id: "none", name: "None" },
+  { id: "hoodie", name: "Hoodie" },
+  { id: "jumper", name: "Jumper" },
+  { id: "tshirt", name: "T-Shirt" },
+  { id: "suit", name: "Smart" },
 ];
 
 const ACCESSORIES = [
-  { id: "none", emoji: "✕", name: "None" },
-  { id: "glasses", emoji: "👓", name: "Glasses" },
-  { id: "sunglasses", emoji: "🕶️", name: "Shades" },
-  { id: "headphones", emoji: "🎧", name: "Headphones" },
-  { id: "crown", emoji: "👑", name: "Crown" },
-  { id: "bow", emoji: "🎀", name: "Bow" },
+  { id: "none", name: "None" },
+  { id: "glasses", name: "Glasses" },
+  { id: "sunglasses", name: "Sunglasses" },
+  { id: "headphones", name: "Headphones" },
+  { id: "crown", name: "Crown" },
+  { id: "bow", name: "Bow" },
 ];
 
 const ROOMS = [
@@ -103,57 +70,99 @@ const ROOMS = [
     name: "Cozy",
     emoji: "🛋️",
     background:
-      "linear-gradient(180deg, #25243d 0%, #151625 55%, #09090b 100%)",
+      "linear-gradient(180deg, #25203d 0%, #17152b 55%, #0b0a13 100%)",
   },
   {
     id: "garden",
     name: "Garden",
     emoji: "🌿",
     background:
-      "linear-gradient(180deg, #1d382c 0%, #14241d 55%, #09090b 100%)",
+      "linear-gradient(180deg, #19372d 0%, #11261f 55%, #09110e 100%)",
   },
   {
     id: "space",
     name: "Space",
     emoji: "🌙",
     background:
-      "linear-gradient(180deg, #201943 0%, #0e0b20 55%, #09090b 100%)",
+      "linear-gradient(180deg, #21194a 0%, #100d29 55%, #070611 100%)",
   },
   {
     id: "beach",
     name: "Beach",
     emoji: "🌴",
     background:
-      "linear-gradient(180deg, #20475a 0%, #142c38 55%, #09090b 100%)",
+      "linear-gradient(180deg, #20536a 0%, #153847 55%, #08141a 100%)",
   },
 ];
 
 const ROOM_COLOURS = [
-  { id: "blue", colour: "#4f8cff" },
-  { id: "pink", colour: "#f472b6" },
-  { id: "purple", colour: "#a78bfa" },
-  { id: "green", colour: "#4ade80" },
-  { id: "yellow", colour: "#facc15" },
+  { id: "blue", colour: "#4F8CFF" },
+  { id: "pink", colour: "#F472B6" },
+  { id: "purple", colour: "#A78BFA" },
+  { id: "green", colour: "#4ADE80" },
+  { id: "yellow", colour: "#FACC15" },
 ];
 
 export default function PetSittingArea({ onBack }) {
   const [pet, setPet] = useState(DEFAULT_PET);
   const [tab, setTab] = useState("pet");
   const [saved, setSaved] = useState(false);
+  const [blink, setBlink] = useState(false);
+  const [wave, setWave] = useState(false);
+  const [happy, setHappy] = useState(false);
 
   useEffect(() => {
     try {
-      const savedPet = localStorage.getItem("mintza_pet");
+      const stored = localStorage.getItem("mintza_pet");
 
-      if (savedPet) {
+      if (stored) {
         setPet({
           ...DEFAULT_PET,
-          ...JSON.parse(savedPet),
+          ...JSON.parse(stored),
         });
       }
     } catch (error) {
       console.warn("Could not load MintZa pet:", error);
     }
+  }, []);
+
+  /*
+   * RANDOM BLINKING
+   */
+  useEffect(() => {
+    let timeout;
+
+    const blinkLoop = () => {
+      const delay = 2500 + Math.random() * 3500;
+
+      timeout = setTimeout(() => {
+        setBlink(true);
+
+        setTimeout(() => {
+          setBlink(false);
+          blinkLoop();
+        }, 150);
+      }, delay);
+    };
+
+    blinkLoop();
+
+    return () => clearTimeout(timeout);
+  }, []);
+
+  /*
+   * OCCASIONAL WAVE
+   */
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setWave(true);
+
+      setTimeout(() => {
+        setWave(false);
+      }, 1200);
+    }, 12000);
+
+    return () => clearInterval(interval);
   }, []);
 
   const updatePet = (key, value) => {
@@ -168,7 +177,14 @@ export default function PetSittingArea({ onBack }) {
   const savePet = () => {
     try {
       localStorage.setItem("mintza_pet", JSON.stringify(pet));
+
       setSaved(true);
+
+      setHappy(true);
+
+      setTimeout(() => {
+        setHappy(false);
+      }, 1200);
 
       setTimeout(() => {
         setSaved(false);
@@ -181,31 +197,16 @@ export default function PetSittingArea({ onBack }) {
   const selectedRoom =
     ROOMS.find((room) => room.id === pet.room) || ROOMS[0];
 
-  const selectedSkin =
-    SKINS.find((skin) => skin.id === pet.skin) || SKINS[0];
-
-  const selectedHair =
-    HAIR.find((hair) => hair.id === pet.hair) || HAIR[0];
-
-  const selectedEyes =
-    EYES.find((eyes) => eyes.id === pet.eyes) || EYES[0];
-
-  const selectedOutfit =
-    OUTFITS.find((outfit) => outfit.id === pet.outfit) ||
-    OUTFITS[0];
-
-  const selectedAccessory =
-    ACCESSORIES.find(
-      (accessory) => accessory.id === pet.accessory
-    ) || ACCESSORIES[0];
+  const selectedBody =
+    BODIES.find((body) => body.id === pet.body) || BODIES[0];
 
   const selectedPet =
     PETS.find((item) => item.id === pet.type) || PETS[0];
 
   return (
-    <div className="fixed inset-0 z-[9990] bg-[#09090b] text-white flex flex-col overflow-hidden">
-      {/* =====================================================
-          PET ROOM
+    <div className="fixed inset-0 z-[9990] flex flex-col overflow-hidden bg-[#08080b] text-white">
+      {/* ======================================================
+          ROOM
       ====================================================== */}
 
       <div
@@ -214,90 +215,84 @@ export default function PetSittingArea({ onBack }) {
           background: selectedRoom.background,
         }}
       >
-        {/* Room glow */}
+        {/* Ambient glow */}
         <div
-          className="absolute top-16 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full blur-[110px] opacity-20"
+          className="absolute left-1/2 top-[18%] h-80 w-80 -translate-x-1/2 rounded-full blur-[110px] opacity-25"
           style={{
             background:
               ROOM_COLOURS.find(
                 (colour) => colour.id === pet.roomColour
-              )?.colour || "#4f8cff",
+              )?.colour || "#4F8CFF",
           }}
         />
+
+        {/* Floating room particles */}
+        <div className="absolute inset-0 pointer-events-none overflow-hidden">
+          <span className="particle particle1">✦</span>
+          <span className="particle particle2">·</span>
+          <span className="particle particle3">✧</span>
+          <span className="particle particle4">·</span>
+          <span className="particle particle5">✦</span>
+        </div>
 
         {/* Space stars */}
         {pet.room === "space" && (
           <div className="absolute inset-0 pointer-events-none">
-            <span className="absolute top-[15%] left-[15%] text-lg">
-              ✦
-            </span>
-
-            <span className="absolute top-[25%] right-[18%] text-xs">
-              ✦
-            </span>
-
-            <span className="absolute top-[40%] left-[30%] text-xs">
-              ·
-            </span>
-
-            <span className="absolute top-[18%] right-[40%]">
-              ✧
-            </span>
-
-            <span className="absolute top-[50%] right-[30%] text-xs">
-              ✦
-            </span>
-
-            <span className="absolute top-[32%] left-[70%]">
-              ·
-            </span>
+            <span className="star star1">✦</span>
+            <span className="star star2">✧</span>
+            <span className="star star3">·</span>
+            <span className="star star4">✦</span>
+            <span className="star star5">✧</span>
+            <span className="star star6">·</span>
           </div>
         )}
 
-        {/* Room decorations */}
-        <div className="absolute bottom-[32%] left-6 text-5xl">
-          {pet.room === "garden" && "🪴"}
+        {/* Room furniture */}
+        <div className="absolute bottom-[27%] left-5 text-6xl opacity-90">
           {pet.room === "cozy" && "🪴"}
+          {pet.room === "garden" && "🌳"}
           {pet.room === "space" && "🪐"}
           {pet.room === "beach" && "🌴"}
         </div>
 
-        <div className="absolute bottom-[30%] right-6 text-4xl">
+        <div className="absolute bottom-[26%] right-5 text-5xl opacity-90">
           {pet.room === "cozy" && "🛋️"}
           {pet.room === "garden" && "🌻"}
           {pet.room === "space" && "🛸"}
           {pet.room === "beach" && "🏖️"}
         </div>
 
-        {/* =====================================================
+        {/* ======================================================
             TOP BAR
         ====================================================== */}
 
-        <div className="absolute top-0 left-0 right-0 z-30 px-4 pt-5 flex items-center justify-between">
+        <div className="absolute left-0 right-0 top-0 z-30 flex items-center justify-between px-4 pt-5">
           <button
             type="button"
             onClick={onBack}
-            className="w-11 h-11 rounded-full bg-black/30 backdrop-blur-md border border-white/10 flex items-center justify-center active:scale-95"
+            className="glassButton"
+            aria-label="Go back"
           >
             <ChevronLeft size={24} />
           </button>
 
           <div className="text-center">
-            <p className="font-bold text-lg">My Pet</p>
+            <p className="text-lg font-black tracking-tight">
+              My Pet
+            </p>
 
-            <p className="text-xs text-white/50">
-              {selectedPet.name}'s room
+            <p className="text-xs text-white/45">
+              {selectedPet.name}'s little world
             </p>
           </div>
 
           <button
             type="button"
             onClick={savePet}
-            className={`w-11 h-11 rounded-full backdrop-blur-md border flex items-center justify-center transition-all ${
-              saved
-                ? "bg-green-500/20 border-green-400/30 text-green-300"
-                : "bg-black/30 border-white/10"
+            className={`glassButton ${
+              saved ? "savedButton" : ""
             }`}
+            aria-label="Save pet"
           >
             {saved ? (
               <Sparkles size={20} />
@@ -307,298 +302,1042 @@ export default function PetSittingArea({ onBack }) {
           </button>
         </div>
 
-        {/* =====================================================
-            HUMANOID PET
+        {/* ======================================================
+            PET STAGE
         ====================================================== */}
 
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <HumanoidPet
-            pet={pet}
-            selectedPet={selectedPet}
-            selectedSkin={selectedSkin}
-            selectedHair={selectedHair}
-            selectedEyes={selectedEyes}
-            selectedOutfit={selectedOutfit}
-            selectedAccessory={selectedAccessory}
-          />
+          <div
+            className={`petStage ${
+              happy ? "petHappy" : ""
+            }`}
+          >
+            {/* Shadow */}
+            <div className="petShadow" />
+
+            {/* Speech bubble */}
+            {wave && (
+              <div className="petBubble">
+                <span>Hi! 👋</span>
+              </div>
+            )}
+
+            {/* Tail */}
+            <PetTail
+              type={selectedPet.id}
+              colour={selectedBody.colour}
+            />
+
+            {/* Character */}
+            <div className="character">
+              {/* Ears */}
+              <PetEars
+                type={selectedPet.ears}
+                colour={selectedBody.colour}
+              />
+
+              {/* Head */}
+              <div
+                className="characterHead"
+                style={{
+                  background: selectedBody.colour,
+                }}
+              >
+                {/* Ear inner */}
+                <PetEarInner
+                  type={selectedPet.ears}
+                />
+
+                {/* Hair */}
+                <div className="cartoonHair">
+                  <span />
+                  <span />
+                  <span />
+                </div>
+
+                {/* Eyes */}
+                <div
+                  className={`cartoonEyes ${
+                    blink ? "blink" : ""
+                  }`}
+                >
+                  <Eye type={pet.eyes} />
+                  <Eye type={pet.eyes} />
+                </div>
+
+                {/* Nose */}
+                <div className="cartoonNose" />
+
+                {/* Mouth */}
+                <div className="cartoonMouth">
+                  {happy ? "◡" : "ᴗ"}
+                </div>
+
+                {/* Blush */}
+                <div className="blush blushLeft" />
+                <div className="blush blushRight" />
+
+                {/* Accessories */}
+                <Accessory
+                  type={pet.accessory}
+                />
+              </div>
+
+              {/* Neck */}
+              <div
+                className="characterNeck"
+                style={{
+                  background: selectedBody.colour,
+                }}
+              />
+
+              {/* Body */}
+              <PetBody
+                outfit={pet.outfit}
+              />
+
+              {/* Left arm */}
+              <div
+                className={`characterArm armLeft ${
+                  wave ? "waving" : ""
+                }`}
+                style={{
+                  background: selectedBody.colour,
+                }}
+              />
+
+              {/* Right arm */}
+              <div
+                className="characterArm armRight"
+                style={{
+                  background: selectedBody.colour,
+                }}
+              />
+
+              {/* Legs */}
+              <div className="characterLegs">
+                <div
+                  className="characterLeg"
+                  style={{
+                    background: selectedBody.colour,
+                  }}
+                />
+
+                <div
+                  className="characterLeg"
+                  style={{
+                    background: selectedBody.colour,
+                  }}
+                />
+              </div>
+
+              {/* Shoes */}
+              <div className="shoes">
+                <div className="shoe" />
+                <div className="shoe" />
+              </div>
+            </div>
+
+            {/* Name */}
+            <div className="petName">
+              <span>Your MintZa Pet</span>
+              <span>💙</span>
+            </div>
+          </div>
         </div>
 
         {/* Floor */}
-        <div className="absolute bottom-0 left-0 right-0 h-[25%] bg-black/20 border-t border-white/5" />
+        <div className="absolute bottom-0 left-0 right-0 h-[24%] border-t border-white/5 bg-black/20">
+          <div className="floorGlow" />
+        </div>
+      </div>
 
-        {/* =====================================================
-            CUSTOMISER
-        ====================================================== */}
+      {/* ======================================================
+          CUSTOMISER
+      ====================================================== */}
 
-        <div className="absolute bottom-0 left-0 right-0 z-20">
-          <div className="bg-[#111113]/95 backdrop-blur-xl border-t border-white/10">
-            {/* Tabs */}
-            <div className="flex items-center justify-around border-b border-white/5">
-              <Tab
-                icon={Smile}
-                label="Pet"
-                active={tab === "pet"}
-                onClick={() => setTab("pet")}
-              />
+      <div className="flex-shrink-0 border-t border-white/10 bg-[#111114]">
+        {/* Tabs */}
+        <div className="flex items-center justify-around border-b border-white/5">
+          <Tab
+            icon={Smile}
+            label="Pet"
+            active={tab === "pet"}
+            onClick={() => setTab("pet")}
+          />
 
-              <Tab
-                icon={Shirt}
-                label="Style"
-                active={tab === "style"}
-                onClick={() => setTab("style")}
-              />
+          <Tab
+            icon={Shirt}
+            label="Style"
+            active={tab === "style"}
+            onClick={() => setTab("style")}
+          />
 
-              <Tab
-                icon={Home}
-                label="Room"
-                active={tab === "room"}
-                onClick={() => setTab("room")}
-              />
+          <Tab
+            icon={Home}
+            label="Room"
+            active={tab === "room"}
+            onClick={() => setTab("room")}
+          />
 
-              <Tab
-                icon={Palette}
-                label="Colours"
-                active={tab === "colours"}
-                onClick={() => setTab("colours")}
-              />
-            </div>
+          <Tab
+            icon={Palette}
+            label="Colours"
+            active={tab === "colours"}
+            onClick={() => setTab("colours")}
+          />
+        </div>
 
-            {/* Options */}
-            <div className="h-44 overflow-x-auto overflow-y-hidden custom-scroll px-4 py-4">
-              {/* PET */}
-              {tab === "pet" && (
-                <div className="space-y-2">
-                  <p className="text-[10px] uppercase tracking-widest text-gray-600 font-bold">
-                    Animal parts
-                  </p>
+        {/* Options */}
+        <div className="customiserArea">
+          {tab === "pet" && (
+            <OptionRow
+              items={PETS}
+              selected={pet.type}
+              onSelect={(id) =>
+                updatePet("type", id)
+              }
+              renderItem={(item) => (
+                <>
+                  <span className="text-4xl">
+                    {item.emoji}
+                  </span>
 
-                  <OptionRow
-                    items={PETS}
-                    selected={pet.type}
-                    onSelect={(id) =>
-                      updatePet("type", id)
-                    }
-                    renderItem={(item) => (
-                      <>
-                        <span className="text-4xl">
-                          {item.emoji}
-                        </span>
-
-                        <span>{item.name}</span>
-                      </>
-                    )}
-                  />
-                </div>
+                  <span>{item.name}</span>
+                </>
               )}
+            />
+          )}
 
-              {/* STYLE */}
-              {tab === "style" && (
-                <div className="space-y-5">
-                  <OptionSection title="Skin">
-                    <OptionRow
-                      items={SKINS}
-                      selected={pet.skin}
-                      onSelect={(id) =>
-                        updatePet("skin", id)
-                      }
-                      renderItem={(item) => (
-                        <>
-                          <span
-                            className="w-9 h-9 rounded-full border-2 border-white/20"
-                            style={{
-                              background:
-                                item.colour,
-                            }}
-                          />
-
-                          <span>{item.name}</span>
-                        </>
-                      )}
-                    />
-                  </OptionSection>
-
-                  <OptionSection title="Hair">
-                    <OptionRow
-                      items={HAIR}
-                      selected={pet.hair}
-                      onSelect={(id) =>
-                        updatePet("hair", id)
-                      }
-                      renderItem={(item) => (
-                        <>
-                          <span
-                            className="w-9 h-9 rounded-full border-2 border-white/20"
-                            style={{
-                              background:
-                                item.colour,
-                            }}
-                          />
-
-                          <span>{item.name}</span>
-                        </>
-                      )}
-                    />
-                  </OptionSection>
-
-                  <OptionSection title="Outfit">
-                    <OptionRow
-                      items={OUTFITS}
-                      selected={pet.outfit}
-                      onSelect={(id) =>
-                        updatePet("outfit", id)
-                      }
-                      renderItem={(item) => (
-                        <>
-                          <div
-                            className="w-9 h-9 rounded-xl"
-                            style={{
-                              background:
-                                item.colour,
-                            }}
-                          />
-
-                          <span>{item.name}</span>
-                        </>
-                      )}
-                    />
-                  </OptionSection>
-
-                  <OptionSection title="Accessory">
-                    <OptionRow
-                      items={ACCESSORIES}
-                      selected={pet.accessory}
-                      onSelect={(id) =>
-                        updatePet(
-                          "accessory",
-                          id
-                        )
-                      }
-                      renderItem={(item) => (
-                        <>
-                          <span className="text-3xl">
-                            {item.emoji}
-                          </span>
-
-                          <span>{item.name}</span>
-                        </>
-                      )}
-                    />
-                  </OptionSection>
-
-                  <OptionSection title="Eyes">
-                    <OptionRow
-                      items={EYES}
-                      selected={pet.eyes}
-                      onSelect={(id) =>
-                        updatePet("eyes", id)
-                      }
-                      renderItem={(item) => (
-                        <>
-                          <span className="text-lg">
-                            {item.eyes}
-                          </span>
-
-                          <span>{item.label}</span>
-                        </>
-                      )}
-                    />
-                  </OptionSection>
-                </div>
-              )}
-
-              {/* ROOM */}
-              {tab === "room" && (
+          {tab === "style" && (
+            <div className="space-y-5">
+              <OptionSection title="Body">
                 <OptionRow
-                  items={ROOMS}
-                  selected={pet.room}
+                  items={BODIES}
+                  selected={pet.body}
                   onSelect={(id) =>
-                    updatePet("room", id)
+                    updatePet("body", id)
                   }
                   renderItem={(item) => (
                     <>
-                      <span className="text-3xl">
-                        {item.emoji}
-                      </span>
+                      <span
+                        className="h-10 w-10 rounded-full border-2 border-white/20"
+                        style={{
+                          background: item.colour,
+                        }}
+                      />
 
                       <span>{item.name}</span>
                     </>
                   )}
                 />
-              )}
+              </OptionSection>
 
-              {/* COLOURS */}
-              {tab === "colours" && (
+              <OptionSection title="Outfit">
                 <OptionRow
-                  items={ROOM_COLOURS}
-                  selected={pet.roomColour}
+                  items={OUTFITS}
+                  selected={pet.outfit}
                   onSelect={(id) =>
-                    updatePet(
-                      "roomColour",
-                      id
-                    )
+                    updatePet("outfit", id)
                   }
                   renderItem={(item) => (
-                    <span
-                      className="w-10 h-10 rounded-full border-2 border-white/20"
-                      style={{
-                        background:
-                          item.colour,
-                      }}
+                    <>
+                      <OutfitIcon id={item.id} />
+                      <span>{item.name}</span>
+                    </>
+                  )}
+                />
+              </OptionSection>
+
+              <OptionSection title="Accessories">
+                <OptionRow
+                  items={ACCESSORIES}
+                  selected={pet.accessory}
+                  onSelect={(id) =>
+                    updatePet("accessory", id)
+                  }
+                  renderItem={(item) => (
+                    <>
+                      <AccessoryIcon id={item.id} />
+                      <span>{item.name}</span>
+                    </>
+                  )}
+                />
+              </OptionSection>
+
+              <OptionSection title="Eyes">
+                <OptionRow
+                  items={EYES}
+                  selected={pet.eyes}
+                  onSelect={(id) =>
+                    updatePet("eyes", id)
+                  }
+                  renderItem={(item) => (
+                    <EyePreview
+                      type={item.id}
                     />
                   )}
                 />
-              )}
+              </OptionSection>
             </div>
-          </div>
+          )}
+
+          {tab === "room" && (
+            <OptionRow
+              items={ROOMS}
+              selected={pet.room}
+              onSelect={(id) =>
+                updatePet("room", id)
+              }
+              renderItem={(item) => (
+                <>
+                  <span className="text-3xl">
+                    {item.emoji}
+                  </span>
+
+                  <span>{item.name}</span>
+                </>
+              )}
+            />
+          )}
+
+          {tab === "colours" && (
+            <OptionRow
+              items={ROOM_COLOURS}
+              selected={pet.roomColour}
+              onSelect={(id) =>
+                updatePet("roomColour", id)
+              }
+              renderItem={(item) => (
+                <span
+                  className="h-10 w-10 rounded-full border-2 border-white/20"
+                  style={{
+                    background: item.colour,
+                  }}
+                />
+              )}
+            />
+          )}
         </div>
       </div>
 
-      {/* Animation */}
+      {/* ======================================================
+          ANIMATION CSS
+      ====================================================== */}
+
       <style>{`
-        @keyframes humanoidFloat {
-          0%,
-          100% {
-            transform: translateY(0px);
+        .glassButton {
+          width: 44px;
+          height: 44px;
+          border-radius: 999px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: rgba(0,0,0,.28);
+          backdrop-filter: blur(16px);
+          border: 1px solid rgba(255,255,255,.10);
+          transition: transform .2s ease, background .2s ease;
+        }
+
+        .glassButton:active {
+          transform: scale(.88);
+        }
+
+        .savedButton {
+          background: rgba(74,222,128,.18);
+          color: #86efac;
+        }
+
+        .petStage {
+          position: relative;
+          width: 250px;
+          height: 430px;
+          margin-top: 60px;
+          animation: petIdle 3.4s ease-in-out infinite;
+        }
+
+        .petHappy {
+          animation: petHappy .7s ease-in-out;
+        }
+
+        .petShadow {
+          position: absolute;
+          bottom: 25px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 145px;
+          height: 28px;
+          border-radius: 50%;
+          background: rgba(0,0,0,.42);
+          filter: blur(9px);
+          animation: shadowPulse 3.4s ease-in-out infinite;
+        }
+
+        .character {
+          position: absolute;
+          left: 50%;
+          bottom: 42px;
+          width: 160px;
+          height: 350px;
+          transform: translateX(-50%);
+        }
+
+        /* HEAD */
+
+        .characterHead {
+          position: absolute;
+          z-index: 8;
+          left: 50%;
+          top: 5px;
+          width: 142px;
+          height: 132px;
+          transform: translateX(-50%);
+          border-radius: 48% 48% 45% 45%;
+          box-shadow:
+            inset -8px -10px 0 rgba(0,0,0,.05),
+            0 12px 25px rgba(0,0,0,.18);
+        }
+
+        /* EARS */
+
+        .petEar {
+          position: absolute;
+          z-index: 2;
+          top: -54px;
+          width: 54px;
+          height: 76px;
+          border-radius: 55% 55% 45% 45%;
+          box-shadow: inset -5px -6px rgba(0,0,0,.05);
+        }
+
+        .earLeft {
+          left: 13px;
+          transform: rotate(-22deg);
+        }
+
+        .earRight {
+          right: 13px;
+          transform: rotate(22deg);
+        }
+
+        .earLong {
+          height: 92px;
+          width: 42px;
+        }
+
+        .earFloppy {
+          transform: rotate(-35deg);
+          border-radius: 60% 40% 60% 40%;
+        }
+
+        .earFloppy.earRight {
+          transform: rotate(35deg);
+        }
+
+        .earRound {
+          width: 52px;
+          height: 52px;
+          border-radius: 50%;
+          top: -32px;
+        }
+
+        .earFox {
+          clip-path: polygon(50% 0%, 100% 100%, 50% 78%, 0% 100%);
+          border-radius: 15px;
+        }
+
+        .earInner {
+          position: absolute;
+          top: -35px;
+          left: 24px;
+          z-index: 4;
+          width: 28px;
+          height: 45px;
+          border-radius: 50%;
+          background: rgba(244,114,182,.45);
+          transform: rotate(-22deg);
+        }
+
+        .earInnerRight {
+          left: auto;
+          right: 24px;
+          transform: rotate(22deg);
+        }
+
+        /* HAIR */
+
+        .cartoonHair {
+          position: absolute;
+          top: -4px;
+          left: 40px;
+          z-index: 12;
+          display: flex;
+          gap: -4px;
+        }
+
+        .cartoonHair span {
+          width: 30px;
+          height: 30px;
+          margin-left: -7px;
+          background: #46384e;
+          border-radius: 50%;
+        }
+
+        /* EYES */
+
+        .cartoonEyes {
+          position: absolute;
+          left: 0;
+          right: 0;
+          top: 54px;
+          display: flex;
+          justify-content: center;
+          gap: 32px;
+          z-index: 10;
+          transition: transform .08s ease;
+        }
+
+        .cartoonEyes.blink {
+          transform: scaleY(.08);
+          transform-origin: center;
+        }
+
+        .eye {
+          position: relative;
+          width: 18px;
+          height: 24px;
+          border-radius: 50%;
+          background: #292333;
+          box-shadow: inset 3px 3px 0 rgba(255,255,255,.35);
+        }
+
+        .eye.cute {
+          height: 27px;
+          width: 20px;
+        }
+
+        .eye.sleepy {
+          height: 7px;
+          margin-top: 8px;
+          border-radius: 999px;
+        }
+
+        .eye.excited {
+          background: #292333;
+          box-shadow:
+            inset 3px 3px 0 rgba(255,255,255,.5),
+            0 0 8px rgba(255,255,255,.15);
+        }
+
+        /* FACE */
+
+        .cartoonNose {
+          position: absolute;
+          z-index: 10;
+          top: 82px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 11px;
+          height: 8px;
+          border-radius: 50% 50% 60% 60%;
+          background: #8f5e6c;
+        }
+
+        .cartoonMouth {
+          position: absolute;
+          z-index: 10;
+          top: 89px;
+          left: 50%;
+          transform: translateX(-50%);
+          font-size: 17px;
+          font-weight: 900;
+          color: #673f4e;
+        }
+
+        .blush {
+          position: absolute;
+          z-index: 9;
+          top: 84px;
+          width: 25px;
+          height: 11px;
+          border-radius: 50%;
+          background: rgba(244,114,182,.25);
+        }
+
+        .blushLeft {
+          left: 18px;
+        }
+
+        .blushRight {
+          right: 18px;
+        }
+
+        /* NECK */
+
+        .characterNeck {
+          position: absolute;
+          z-index: 5;
+          left: 50%;
+          top: 122px;
+          width: 37px;
+          height: 38px;
+          transform: translateX(-50%);
+          border-radius: 0 0 16px 16px;
+        }
+
+        /* BODY */
+
+        .characterBody {
+          position: absolute;
+          z-index: 6;
+          left: 50%;
+          top: 145px;
+          width: 112px;
+          height: 125px;
+          transform: translateX(-50%);
+          border-radius: 42px 42px 28px 28px;
+        }
+
+        .hoodieBody {
+          background: linear-gradient(
+            135deg,
+            #8b7cf6,
+            #6355ce
+          );
+        }
+
+        .jumperBody {
+          background: linear-gradient(
+            135deg,
+            #f08db1,
+            #c95785
+          );
+        }
+
+        .tshirtBody {
+          background: linear-gradient(
+            135deg,
+            #65b9ff,
+            #4384db
+          );
+        }
+
+        .suitBody {
+          background: linear-gradient(
+            135deg,
+            #252536,
+            #11111b
+          );
+        }
+
+        .noneBody {
+          background: linear-gradient(
+            135deg,
+            #f5c9a8,
+            #d99778
+          );
+        }
+
+        .hoodiePocket {
+          position: absolute;
+          left: 50%;
+          bottom: 17px;
+          transform: translateX(-50%);
+          width: 58px;
+          height: 27px;
+          border-radius: 8px 8px 18px 18px;
+          border: 2px solid rgba(255,255,255,.18);
+        }
+
+        .hoodieString {
+          position: absolute;
+          top: 15px;
+          width: 3px;
+          height: 23px;
+          border-radius: 999px;
+          background: rgba(255,255,255,.5);
+        }
+
+        .stringLeft {
+          left: 44px;
+        }
+
+        .stringRight {
+          right: 44px;
+        }
+
+        /* ARMS */
+
+        .characterArm {
+          position: absolute;
+          z-index: 4;
+          top: 155px;
+          width: 35px;
+          height: 105px;
+          border-radius: 25px;
+          transform-origin: top center;
+        }
+
+        .armLeft {
+          left: 5px;
+          transform: rotate(15deg);
+        }
+
+        .armRight {
+          right: 5px;
+          transform: rotate(-15deg);
+        }
+
+        .armLeft.waving {
+          animation: waveArm .35s ease-in-out 3;
+        }
+
+        /* LEGS */
+
+        .characterLegs {
+          position: absolute;
+          z-index: 4;
+          left: 50%;
+          top: 258px;
+          width: 76px;
+          transform: translateX(-50%);
+          display: flex;
+          justify-content: space-between;
+        }
+
+        .characterLeg {
+          width: 34px;
+          height: 72px;
+          border-radius: 18px;
+        }
+
+        .shoes {
+          position: absolute;
+          z-index: 6;
+          left: 50%;
+          top: 315px;
+          width: 100px;
+          transform: translateX(-50%);
+          display: flex;
+          justify-content: space-between;
+        }
+
+        .shoe {
+          width: 47px;
+          height: 24px;
+          border-radius: 50% 50% 45% 45%;
+          background: #292333;
+          box-shadow: inset 0 -5px rgba(0,0,0,.2);
+        }
+
+        /* TAIL */
+
+        .petTail {
+          position: absolute;
+          z-index: 3;
+          right: 14px;
+          bottom: 126px;
+          width: 62px;
+          height: 62px;
+          border-radius: 50%;
+          border: 15px solid;
+          border-left-color: transparent !important;
+          border-bottom-color: transparent !important;
+          transform: rotate(28deg);
+          animation: tailWiggle 2.5s ease-in-out infinite;
+        }
+
+        /* ACCESSORY */
+
+        .accessoryLayer {
+          position: absolute;
+          z-index: 20;
+          inset: 0;
+          pointer-events: none;
+        }
+
+        .headphones {
+          position: absolute;
+          inset: -10px -8px;
+          border: 7px solid #302a42;
+          border-bottom-color: transparent;
+          border-radius: 50%;
+        }
+
+        .headphoneCup {
+          position: absolute;
+          width: 27px;
+          height: 39px;
+          top: 46px;
+          border-radius: 12px;
+          background: #302a42;
+        }
+
+        .cupLeft {
+          left: -10px;
+        }
+
+        .cupRight {
+          right: -10px;
+        }
+
+        .glasses {
+          position: absolute;
+          top: 50px;
+          left: 50%;
+          transform: translateX(-50%);
+          display: flex;
+          gap: 5px;
+        }
+
+        .glasses span {
+          width: 40px;
+          height: 27px;
+          border: 3px solid #2d2736;
+          border-radius: 12px;
+          background: rgba(255,255,255,.12);
+        }
+
+        .glassesBridge {
+          width: 13px !important;
+          height: 3px !important;
+          margin-top: 11px;
+          border: none !important;
+          border-radius: 999px !important;
+          background: #2d2736;
+        }
+
+        .sunglasses span {
+          background: rgba(20,20,25,.82);
+        }
+
+        .crown {
+          position: absolute;
+          left: 50%;
+          top: -35px;
+          transform: translateX(-50%);
+          font-size: 38px;
+          filter: drop-shadow(0 5px 5px rgba(0,0,0,.2));
+        }
+
+        .bow {
+          position: absolute;
+          top: 6px;
+          right: 4px;
+          font-size: 34px;
+          transform: rotate(15deg);
+        }
+
+        /* BUBBLE */
+
+        .petBubble {
+          position: absolute;
+          z-index: 50;
+          top: 25px;
+          right: -42px;
+          padding: 10px 15px;
+          border-radius: 18px;
+          background: rgba(255,255,255,.94);
+          color: #262130;
+          font-size: 13px;
+          font-weight: 800;
+          box-shadow: 0 10px 30px rgba(0,0,0,.18);
+          animation: bubblePop .35s ease-out;
+        }
+
+        .petBubble::after {
+          content: "";
+          position: absolute;
+          left: 18px;
+          bottom: -7px;
+          width: 15px;
+          height: 15px;
+          background: white;
+          transform: rotate(45deg);
+        }
+
+        /* NAME */
+
+        .petName {
+          position: absolute;
+          left: 50%;
+          bottom: 0;
+          transform: translateX(-50%);
+          display: flex;
+          align-items: center;
+          gap: 5px;
+          white-space: nowrap;
+          padding: 8px 15px;
+          border-radius: 999px;
+          background: rgba(0,0,0,.32);
+          backdrop-filter: blur(12px);
+          border: 1px solid rgba(255,255,255,.08);
+          font-size: 11px;
+          font-weight: 800;
+        }
+
+        /* FLOOR */
+
+        .floorGlow {
+          position: absolute;
+          left: 50%;
+          top: -20px;
+          transform: translateX(-50%);
+          width: 260px;
+          height: 50px;
+          border-radius: 50%;
+          background: rgba(255,255,255,.04);
+          filter: blur(15px);
+        }
+
+        /* PARTICLES */
+
+        .particle,
+        .star {
+          position: absolute;
+          opacity: .25;
+          animation: floatParticle 6s ease-in-out infinite;
+        }
+
+        .particle1 { top: 22%; left: 18%; }
+        .particle2 { top: 30%; right: 23%; animation-delay: 1s; }
+        .particle3 { top: 50%; left: 12%; animation-delay: 2s; }
+        .particle4 { top: 38%; right: 12%; animation-delay: 3s; }
+        .particle5 { top: 16%; right: 38%; animation-delay: 1.5s; }
+
+        .star1 { top: 15%; left: 17%; }
+        .star2 { top: 25%; right: 20%; }
+        .star3 { top: 42%; left: 30%; }
+        .star4 { top: 20%; right: 40%; }
+        .star5 { top: 50%; right: 31%; }
+        .star6 { top: 35%; left: 8%; }
+
+        /* CUSTOMISER */
+
+        .customiserArea {
+          height: 180px;
+          overflow-x: auto;
+          overflow-y: hidden;
+          padding: 16px;
+          -webkit-overflow-scrolling: touch;
+        }
+
+        .optionCard {
+          position: relative;
+          flex-shrink: 0;
+          min-width: 82px;
+          height: 92px;
+          border-radius: 20px;
+          border: 1px solid rgba(255,255,255,.06);
+          background: rgba(255,255,255,.03);
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          transition:
+            transform .18s ease,
+            background .18s ease,
+            border-color .18s ease;
+        }
+
+        .optionCard:active {
+          transform: scale(.94);
+        }
+
+        .optionCard.active {
+          background: rgba(79,140,255,.14);
+          border-color: rgba(96,165,250,.5);
+          transform: translateY(-2px);
+        }
+
+        @keyframes petIdle {
+          0%, 100% {
+            transform: translateY(0) rotate(0deg);
           }
 
           50% {
-            transform: translateY(-7px);
+            transform: translateY(-9px) rotate(.7deg);
           }
         }
 
-        @keyframes tailWag {
-          0%,
-          100% {
-            transform: rotate(10deg);
-          }
-
-          50% {
-            transform: rotate(25deg);
-          }
-        }
-
-        @keyframes earBounce {
-          0%,
-          100% {
-            transform: rotate(0deg);
+        @keyframes shadowPulse {
+          0%, 100% {
+            transform: translateX(-50%) scaleX(1);
+            opacity: .42;
           }
 
           50% {
-            transform: rotate(-4deg);
+            transform: translateX(-50%) scaleX(.84);
+            opacity: .25;
           }
         }
 
-        .mintza-humanoid {
-          animation: humanoidFloat 3s ease-in-out infinite;
+        @keyframes waveArm {
+          0%, 100% {
+            transform: rotate(15deg);
+          }
+
+          50% {
+            transform: rotate(-32deg);
+          }
         }
 
-        .mintza-tail {
-          transform-origin: bottom left;
-          animation: tailWag 1.8s ease-in-out infinite;
+        @keyframes tailWiggle {
+          0%, 100% {
+            transform: rotate(28deg);
+          }
+
+          50% {
+            transform: rotate(42deg);
+          }
         }
 
-        .mintza-ear {
-          animation: earBounce 2.5s ease-in-out infinite;
+        @keyframes bubblePop {
+          from {
+            opacity: 0;
+            transform: scale(.6) translateY(8px);
+          }
+
+          to {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+          }
+        }
+
+        @keyframes floatParticle {
+          0%, 100% {
+            transform: translateY(0);
+          }
+
+          50% {
+            transform: translateY(-18px);
+          }
+        }
+
+        @keyframes petHappy {
+          0%, 100% {
+            transform: scale(1);
+          }
+
+          30% {
+            transform: scale(1.08) rotate(-2deg);
+          }
+
+          60% {
+            transform: scale(1.04) rotate(2deg);
+          }
+        }
+
+        @media (max-height: 700px) {
+          .petStage {
+            transform: scale(.78);
+            margin-top: 20px;
+          }
+
+          .customiserArea {
+            height: 155px;
+          }
         }
       `}</style>
     </div>
@@ -606,456 +1345,180 @@ export default function PetSittingArea({ onBack }) {
 }
 
 /* ============================================================
-   HUMANOID PET
+   CHARACTER PARTS
 ============================================================ */
 
-function HumanoidPet({
-  pet,
-  selectedPet,
-  selectedSkin,
-  selectedHair,
-  selectedEyes,
-  selectedOutfit,
-  selectedAccessory,
-}) {
-  const skin = selectedSkin.colour;
-  const hair = selectedHair.colour;
-
-  return (
-    <div className="mintza-humanoid relative mt-[-70px] sm:mt-[-40px]">
-      {/* Shadow */}
-      <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-36 h-6 rounded-full bg-black/40 blur-md" />
-
-      {/* ======================================================
-          TAIL
-      ======================================================= */}
-
-      <AnimalTail
-        type={selectedPet.tail}
-        colour={skin}
-      />
-
-      {/* ======================================================
-          LEGS
-      ======================================================= */}
-
-      <div className="absolute bottom-0 left-[31px] w-12 h-24 rounded-b-[28px] rounded-t-xl bg-[#e8c8ad]">
-        <div
-          className="absolute inset-x-0 top-0 h-full rounded-b-[28px]"
-          style={{
-            background: skin,
-          }}
-        />
-
-        <div className="absolute bottom-0 left-[-4px] w-16 h-7 rounded-full bg-black/20" />
-      </div>
-
-      <div className="absolute bottom-0 right-[31px] w-12 h-24 rounded-b-[28px] rounded-t-xl">
-        <div
-          className="absolute inset-0 rounded-b-[28px]"
-          style={{
-            background: skin,
-          }}
-        />
-
-        <div className="absolute bottom-0 left-[-4px] w-16 h-7 rounded-full bg-black/20" />
-      </div>
-
-      {/* ======================================================
-          BODY
-      ======================================================= */}
-
-      <div
-        className="relative mx-auto mt-40 w-[150px] h-[145px] rounded-[45px] shadow-xl"
-        style={{
-          background:
-            selectedOutfit.id === "none"
-              ? skin
-              : selectedOutfit.colour,
-        }}
-      >
-        {/* Hoodie pocket */}
-        {selectedOutfit.id === "hoodie" && (
-          <div className="absolute bottom-7 left-1/2 -translate-x-1/2 w-14 h-8 rounded-b-2xl border-2 border-white/10" />
-        )}
-
-        {/* Jumper stripe */}
-        {selectedOutfit.id === "jumper" && (
-          <div className="absolute top-12 left-0 right-0 h-2 bg-white/10" />
-        )}
-
-        {/* Suit */}
-        {selectedOutfit.id === "suit" && (
-          <>
-            <div className="absolute top-0 bottom-0 left-1/2 w-px bg-white/10" />
-
-            <div className="absolute top-5 left-1/2 -translate-x-1/2 text-white/80 text-xs">
-              ✦
-            </div>
-          </>
-        )}
-
-        {/* T-shirt logo */}
-        {selectedOutfit.id === "tshirt" && (
-          <div className="absolute top-12 left-1/2 -translate-x-1/2 text-white/70 text-lg">
-            ✦
-          </div>
-        )}
-      </div>
-
-      {/* ======================================================
-          ARMS
-      ======================================================= */}
-
-      <div
-        className="absolute left-[-2px] top-[185px] w-10 h-28 rounded-full rotate-[15deg]"
-        style={{
-          background:
-            selectedOutfit.id === "none"
-              ? skin
-              : selectedOutfit.colour,
-        }}
-      />
-
-      <div
-        className="absolute right-[-2px] top-[185px] w-10 h-28 rounded-full rotate-[-15deg]"
-        style={{
-          background:
-            selectedOutfit.id === "none"
-              ? skin
-              : selectedOutfit.colour,
-        }}
-      />
-
-      {/* ======================================================
-          HEAD
-      ======================================================= */}
-
-      <div
-        className="relative z-10 mx-auto mt-[-305px] w-[145px] h-[145px] rounded-[48%] shadow-2xl"
-        style={{
-          background: skin,
-        }}
-      >
-        {/* Hair */}
-        <Hair
-          type={pet.hair}
-          colour={hair}
-        />
-
-        {/* Animal ears */}
-        <AnimalEars
-          type={selectedPet.ear}
-          colour={skin}
-        />
-
-        {/* Eyes */}
-        <div className="absolute top-[66px] left-0 right-0 flex justify-center">
-          <span
-            className="text-[28px] tracking-[12px]"
-            style={{
-              color:
-                selectedEyes.id === "excited"
-                  ? "#493b5c"
-                  : "#28242d",
-            }}
-          >
-            {selectedEyes.eyes}
-          </span>
-        </div>
-
-        {/* Nose */}
-        <AnimalNose type={selectedPet.id} />
-
-        {/* Mouth */}
-        <div className="absolute top-[102px] left-0 right-0 flex justify-center">
-          <span className="text-xl text-[#59404a]">
-            ᴗ
-          </span>
-        </div>
-
-        {/* Blush */}
-        <div className="absolute top-[94px] left-[23px] w-5 h-2 rounded-full bg-pink-400/25" />
-
-        <div className="absolute top-[94px] right-[23px] w-5 h-2 rounded-full bg-pink-400/25" />
-
-        {/* Accessory */}
-        {pet.accessory !== "none" && (
-          <Accessory
-            type={pet.accessory}
-          />
-        )}
-      </div>
-
-      {/* Name plate */}
-      <div className="absolute -bottom-12 left-1/2 -translate-x-1/2 whitespace-nowrap px-4 py-1.5 rounded-full bg-black/30 backdrop-blur-md border border-white/10">
-        <span className="text-xs font-semibold">
-          Your MintZa Pet 💙
-        </span>
-      </div>
-    </div>
-  );
-}
-
-/* ============================================================
-   ANIMAL EARS
-============================================================ */
-
-function AnimalEars({ type, colour }) {
-  if (type === "bunny") {
-    return (
-      <>
-        <div
-          className="mintza-ear absolute -top-[55px] left-[10px] w-[40px] h-[82px] rounded-full rotate-[-16deg] border border-black/5"
-          style={{
-            background: colour,
-          }}
-        >
-          <div className="absolute inset-2 rounded-full bg-pink-300/30" />
-        </div>
-
-        <div
-          className="mintza-ear absolute -top-[55px] right-[10px] w-[40px] h-[82px] rounded-full rotate-[16deg] border border-black/5"
-          style={{
-            background: colour,
-          }}
-        >
-          <div className="absolute inset-2 rounded-full bg-pink-300/30" />
-        </div>
-      </>
-    );
-  }
-
-  if (type === "cat" || type === "fox") {
-    return (
-      <>
-        <div
-          className="absolute -top-[27px] left-[5px] w-[55px] h-[55px] rotate-[-15deg]"
-          style={{
-            background: colour,
-            clipPath: "polygon(0 100%, 20% 0, 100% 100%)",
-          }}
-        >
-          <div
-            className="absolute inset-[10px]"
-            style={{
-              background:
-                type === "fox"
-                  ? "#d99068"
-                  : "#f3a9b9",
-              clipPath:
-                "polygon(0 100%, 20% 0, 100% 100%)",
-            }}
-          />
-        </div>
-
-        <div
-          className="absolute -top-[27px] right-[5px] w-[55px] h-[55px] rotate-[15deg]"
-          style={{
-            background: colour,
-            clipPath:
-              "polygon(0 100%, 80% 0, 100% 100%)",
-          }}
-        >
-          <div
-            className="absolute inset-[10px]"
-            style={{
-              background:
-                type === "fox"
-                  ? "#d99068"
-                  : "#f3a9b9",
-              clipPath:
-                "polygon(0 100%, 80% 0, 100% 100%)",
-            }}
-          />
-        </div>
-      </>
-    );
-  }
-
-  if (type === "dog") {
-    return (
-      <>
-        <div
-          className="absolute -top-[5px] left-[-20px] w-[58px] h-[75px] rounded-[55%] rotate-[-22deg] shadow-md"
-          style={{
-            background: colour,
-          }}
-        />
-
-        <div
-          className="absolute -top-[5px] right-[-20px] w-[58px] h-[75px] rounded-[55%] rotate-[22deg] shadow-md"
-          style={{
-            background: colour,
-          }}
-        />
-      </>
-    );
-  }
+function PetEars({ type, colour }) {
+  const earClass =
+    type === "long"
+      ? "earLong"
+      : type === "floppy"
+      ? "earFloppy"
+      : type === "round"
+      ? "earRound"
+      : type === "fox"
+      ? "earFox"
+      : "";
 
   return (
     <>
       <div
-        className="absolute -top-[22px] left-[5px] w-[45px] h-[45px] rounded-full"
-        style={{
-          background: colour,
-        }}
+        className={`petEar earLeft ${earClass}`}
+        style={{ background: colour }}
       />
 
       <div
-        className="absolute -top-[22px] right-[5px] w-[45px] h-[45px] rounded-full"
-        style={{
-          background: colour,
-        }}
+        className={`petEar earRight ${earClass}`}
+        style={{ background: colour }}
       />
     </>
   );
 }
 
-/* ============================================================
-   ANIMAL NOSE
-============================================================ */
+function PetEarInner({ type }) {
+  if (type === "round") return null;
 
-function AnimalNose({ type }) {
-  const noseColour =
-    type === "fox"
-      ? "#4a2731"
-      : type === "cat"
-      ? "#d58b9e"
-      : type === "dog"
-      ? "#3c3031"
-      : "#6d4b55";
+  return (
+    <>
+      <div className="earInner" />
+      <div className="earInner earInnerRight" />
+    </>
+  );
+}
+
+function PetTail({ type, colour }) {
+  if (type === "bunny") {
+    return (
+      <div
+        className="petTail"
+        style={{
+          borderColor: colour,
+          background: colour,
+          width: 48,
+          height: 48,
+          border: "none",
+          borderRadius: "50%",
+          right: 9,
+        }}
+      />
+    );
+  }
 
   return (
     <div
-      className="absolute top-[94px] left-1/2 -translate-x-1/2 w-3 h-2.5 rounded-full"
+      className="petTail"
       style={{
-        background: noseColour,
+        borderColor: colour,
       }}
     />
   );
 }
 
-/* ============================================================
-   TAIL
-============================================================ */
-
-function AnimalTail({ type, colour }) {
-  if (type === "round") {
-    return (
-      <div
-        className="absolute z-0 right-[-34px] bottom-[70px] w-12 h-12 rounded-full border-4 border-black/5"
-        style={{
-          background: colour,
-        }}
-      />
-    );
-  }
-
-  if (type === "cat") {
-    return (
-      <div
-        className="mintza-tail absolute z-0 right-[-43px] bottom-[78px] w-20 h-5 rounded-full rotate-[20deg]"
-        style={{
-          background: colour,
-        }}
-      />
-    );
-  }
-
-  if (type === "dog") {
-    return (
-      <div
-        className="mintza-tail absolute z-0 right-[-34px] bottom-[78px] w-16 h-10 rounded-[70%] rotate-[35deg]"
-        style={{
-          background: colour,
-        }}
-      />
-    );
-  }
-
+function Eye({ type }) {
   return (
-    <div
-      className="mintza-tail absolute z-0 right-[-40px] bottom-[68px] w-20 h-14 rounded-[80%] rotate-[20deg]"
-      style={{
-        background: colour,
-      }}
-    />
+    <div className={`eye ${type}`} />
   );
 }
 
-/* ============================================================
-   HAIR
-============================================================ */
+function PetBody({ outfit }) {
+  const className =
+    outfit === "hoodie"
+      ? "hoodieBody"
+      : outfit === "jumper"
+      ? "jumperBody"
+      : outfit === "tshirt"
+      ? "tshirtBody"
+      : outfit === "suit"
+      ? "suitBody"
+      : "noneBody";
 
-function Hair({ colour }) {
   return (
-    <div
-      className="absolute -top-[20px] left-1/2 -translate-x-1/2 w-[135px] h-[65px] rounded-t-[70px] rounded-b-[35px]"
-      style={{
-        background: colour,
-      }}
-    >
-      <div
-        className="absolute -bottom-5 left-4 w-8 h-10 rounded-full"
-        style={{
-          background: colour,
-        }}
-      />
+    <div className={`characterBody ${className}`}>
+      {outfit === "hoodie" && (
+        <>
+          <div className="hoodieString stringLeft" />
+          <div className="hoodieString stringRight" />
+          <div className="hoodiePocket" />
+        </>
+      )}
 
-      <div
-        className="absolute -bottom-4 right-5 w-8 h-9 rounded-full"
-        style={{
-          background: colour,
-        }}
-      />
+      {outfit === "suit" && (
+        <>
+          <div
+            style={{
+              position: "absolute",
+              left: "50%",
+              top: 0,
+              width: 2,
+              height: "100%",
+              background: "rgba(255,255,255,.1)",
+            }}
+          />
+
+          <div
+            style={{
+              position: "absolute",
+              left: "50%",
+              top: 38,
+              transform: "translateX(-50%)",
+              fontSize: 20,
+            }}
+          >
+            ✦
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
-/* ============================================================
-   ACCESSORIES
-============================================================ */
-
 function Accessory({ type }) {
   if (type === "glasses") {
     return (
-      <div className="absolute top-[58px] left-1/2 -translate-x-1/2 flex items-center gap-1">
-        <div className="w-11 h-8 rounded-full border-2 border-black/50" />
-        <div className="w-3 h-1 bg-black/50" />
-        <div className="w-11 h-8 rounded-full border-2 border-black/50" />
+      <div className="accessoryLayer">
+        <div className="glasses">
+          <span />
+          <span className="glassesBridge" />
+          <span />
+        </div>
       </div>
     );
   }
 
   if (type === "sunglasses") {
     return (
-      <div className="absolute top-[58px] left-1/2 -translate-x-1/2 flex items-center gap-1">
-        <div className="w-12 h-7 rounded-xl bg-black/80 border border-white/20" />
-        <div className="w-2 h-1 bg-black" />
-        <div className="w-12 h-7 rounded-xl bg-black/80 border border-white/20" />
+      <div className="accessoryLayer">
+        <div className="glasses sunglasses">
+          <span />
+          <span className="glassesBridge" />
+          <span />
+        </div>
       </div>
     );
   }
 
   if (type === "headphones") {
     return (
-      <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-[155px] h-[125px] rounded-[50%] border-[7px] border-purple-400/80" />
+      <div className="accessoryLayer">
+        <div className="headphones" />
+        <div className="headphoneCup cupLeft" />
+        <div className="headphoneCup cupRight" />
+      </div>
     );
   }
 
   if (type === "crown") {
     return (
-      <div className="absolute -top-12 left-1/2 -translate-x-1/2 text-4xl">
-        👑
+      <div className="accessoryLayer">
+        <div className="crown">👑</div>
       </div>
     );
   }
 
   if (type === "bow") {
     return (
-      <div className="absolute -top-5 right-[-12px] text-3xl">
-        🎀
+      <div className="accessoryLayer">
+        <div className="bow">🎀</div>
       </div>
     );
   }
@@ -1064,7 +1527,64 @@ function Accessory({ type }) {
 }
 
 /* ============================================================
-   TAB
+   OPTION ICONS
+============================================================ */
+
+function OutfitIcon({ id }) {
+  if (id === "hoodie") {
+    return <span className="text-3xl">🧥</span>;
+  }
+
+  if (id === "jumper") {
+    return <span className="text-3xl">🧶</span>;
+  }
+
+  if (id === "tshirt") {
+    return <span className="text-3xl">👕</span>;
+  }
+
+  if (id === "suit") {
+    return <span className="text-3xl">✨</span>;
+  }
+
+  return <span className="text-2xl opacity-40">✕</span>;
+}
+
+function AccessoryIcon({ id }) {
+  if (id === "glasses") {
+    return <Glasses size={28} />;
+  }
+
+  if (id === "sunglasses") {
+    return <span className="text-3xl">😎</span>;
+  }
+
+  if (id === "headphones") {
+    return <Headphones size={28} />;
+  }
+
+  if (id === "crown") {
+    return <Crown size={28} />;
+  }
+
+  if (id === "bow") {
+    return <span className="text-3xl">🎀</span>;
+  }
+
+  return <span className="text-2xl opacity-40">✕</span>;
+}
+
+function EyePreview({ type }) {
+  return (
+    <div className="flex items-center justify-center gap-4">
+      <Eye type={type} />
+      <Eye type={type} />
+    </div>
+  );
+}
+
+/* ============================================================
+   UI
 ============================================================ */
 
 function Tab({
@@ -1077,7 +1597,7 @@ function Tab({
     <button
       type="button"
       onClick={onClick}
-      className={`flex-1 py-3 flex flex-col items-center gap-1 transition-colors ${
+      className={`flex flex-1 flex-col items-center gap-1 py-3 transition-colors ${
         active
           ? "text-white"
           : "text-gray-600 hover:text-gray-400"
@@ -1093,20 +1613,16 @@ function Tab({
       </span>
 
       {active && (
-        <div className="w-5 h-0.5 rounded-full bg-blue-400" />
+        <div className="h-0.5 w-5 rounded-full bg-blue-400" />
       )}
     </button>
   );
 }
 
-/* ============================================================
-   OPTION SECTION
-============================================================ */
-
 function OptionSection({ title, children }) {
   return (
     <div>
-      <p className="text-[10px] uppercase tracking-widest text-gray-600 font-bold mb-2">
+      <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-gray-600">
         {title}
       </p>
 
@@ -1114,10 +1630,6 @@ function OptionSection({ title, children }) {
     </div>
   );
 }
-
-/* ============================================================
-   OPTION ROW
-============================================================ */
 
 function OptionRow({
   items,
@@ -1135,17 +1647,11 @@ function OptionRow({
             type="button"
             key={item.id}
             onClick={() => onSelect(item.id)}
-            className={`relative flex-shrink-0 min-w-[82px] h-24 rounded-2xl border flex flex-col items-center justify-center gap-2 transition-all active:scale-95 ${
-              active
-                ? "bg-blue-500/15 border-blue-400/50 scale-[1.02]"
-                : "bg-white/[0.03] border-white/5 hover:bg-white/[0.06]"
+            className={`optionCard ${
+              active ? "active" : ""
             }`}
           >
             {renderItem(item)}
-
-            {active && (
-              <div className="absolute top-2 right-2 w-2 h-2 rounded-full bg-blue-400" />
-            )}
           </button>
         );
       })}
