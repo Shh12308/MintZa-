@@ -1,0 +1,513 @@
+.wellness-character-container {
+  position: fixed;
+  right: 16px;
+  bottom: 82px;
+  z-index: 9999;
+
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+
+  pointer-events: none;
+
+  animation: wellnessFadeIn 0.45s ease-out;
+}
+
+.wellness-character-container > * {
+  pointer-events: auto;
+}
+
+/* =========================================================
+   MESSAGE
+   ========================================================= */
+
+.wellness-message {
+  position: relative;
+
+  width: min(320px, calc(100vw - 32px));
+
+  margin-bottom: 10px;
+  padding: 16px;
+
+  display: flex;
+  gap: 12px;
+
+  background: rgba(20, 20, 24, 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 22px;
+
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.35),
+    0 4px 16px rgba(0, 0, 0, 0.2);
+
+  transform-origin: bottom right;
+
+  animation: wellnessMessageIn 0.35s cubic-bezier(
+    0.16,
+    1,
+    0.3,
+    1
+  );
+}
+
+.wellness-close {
+  position: absolute;
+
+  top: 8px;
+  right: 10px;
+
+  width: 26px;
+  height: 26px;
+
+  border: none;
+  border-radius: 50%;
+
+  background: rgba(255, 255, 255, 0.06);
+
+  color: rgba(255, 255, 255, 0.5);
+
+  font-size: 18px;
+  line-height: 1;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.wellness-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: white;
+  transform: scale(1.05);
+}
+
+.wellness-message-icon {
+  width: 42px;
+  height: 42px;
+
+  flex-shrink: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 14px;
+
+  background: rgba(255, 255, 255, 0.07);
+
+  font-size: 22px;
+}
+
+.wellness-message-content {
+  flex: 1;
+
+  padding-right: 18px;
+}
+
+.wellness-message-title {
+  margin-bottom: 4px;
+
+  color: rgba(255, 255, 255, 0.5);
+
+  font-size: 10px;
+  font-weight: 700;
+
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.wellness-message-text {
+  color: rgba(255, 255, 255, 0.92);
+
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.wellness-message-action {
+  margin-top: 12px;
+
+  padding: 7px 12px;
+
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+
+  background: rgba(255, 255, 255, 0.06);
+
+  color: rgba(255, 255, 255, 0.75);
+
+  font-size: 11px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+
+.wellness-message-action:hover {
+  background: rgba(255, 255, 255, 0.1);
+  transform: translateY(-1px);
+}
+
+/* =========================================================
+   CHARACTER BUTTON
+   ========================================================= */
+
+.wellness-character-button {
+  position: relative;
+
+  width: 76px;
+  height: 76px;
+
+  padding: 0;
+
+  border: none;
+  background: transparent;
+
+  cursor: pointer;
+
+  filter: drop-shadow(
+    0 8px 18px rgba(0, 0, 0, 0.25)
+  );
+
+  animation: wellnessFloat 4s ease-in-out infinite;
+
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wellness-character-button:active {
+  transform: scale(0.94);
+}
+
+/* =========================================================
+   GLOW
+   ========================================================= */
+
+.wellness-glow {
+  position: absolute;
+
+  left: 50%;
+  top: 50%;
+
+  width: 64px;
+  height: 64px;
+
+  transform: translate(-50%, -50%);
+
+  border-radius: 50%;
+
+  background: rgba(130, 210, 190, 0.12);
+
+  filter: blur(12px);
+
+  animation: wellnessGlow 3s ease-in-out infinite;
+}
+
+/* =========================================================
+   CHARACTER
+   ========================================================= */
+
+.wellness-character {
+  position: absolute;
+
+  left: 50%;
+  top: 50%;
+
+  width: 56px;
+  height: 62px;
+
+  transform: translate(-50%, -50%);
+}
+
+/* Body */
+
+.character-body {
+  position: absolute;
+
+  left: 50%;
+  bottom: 4px;
+
+  width: 48px;
+  height: 48px;
+
+  transform: translateX(-50%);
+
+  border-radius: 48% 48% 42% 42%;
+
+  background:
+    radial-gradient(
+      circle at 35% 25%,
+      rgba(255, 255, 255, 0.95),
+      rgba(255, 255, 255, 0.72) 35%,
+      rgba(220, 240, 235, 0.92) 100%
+    );
+
+  border: 1px solid rgba(255, 255, 255, 0.6);
+
+  box-shadow:
+    inset 0 -5px 10px rgba(100, 150, 140, 0.12),
+    0 6px 15px rgba(80, 150, 130, 0.12);
+}
+
+/* Face */
+
+.character-face {
+  position: absolute;
+
+  left: 50%;
+  top: 19px;
+
+  width: 28px;
+  height: 18px;
+
+  transform: translateX(-50%);
+}
+
+/* Eyes */
+
+.character-eye {
+  position: absolute;
+
+  top: 3px;
+
+  width: 4px;
+  height: 6px;
+
+  border-radius: 50%;
+
+  background: #30383a;
+
+  animation: characterBlink 5s infinite;
+}
+
+.character-eye-left {
+  left: 4px;
+}
+
+.character-eye-right {
+  right: 4px;
+}
+
+/* Smile */
+
+.character-mouth {
+  position: absolute;
+
+  left: 50%;
+  top: 10px;
+
+  width: 8px;
+  height: 5px;
+
+  transform: translateX(-50%);
+
+  border-bottom: 1.5px solid #485456;
+  border-radius: 0 0 10px 10px;
+}
+
+/* Leaves */
+
+.character-leaf {
+  position: absolute;
+
+  width: 20px;
+  height: 12px;
+
+  background: rgba(150, 205, 185, 0.9);
+
+  border-radius: 100% 0 100% 0;
+
+  z-index: -1;
+}
+
+.character-leaf-left {
+  left: 1px;
+  top: 3px;
+
+  transform: rotate(-30deg);
+}
+
+.character-leaf-right {
+  right: 1px;
+  top: 3px;
+
+  transform: scaleX(-1) rotate(-30deg);
+}
+
+/* Shadow */
+
+.character-shadow {
+  position: absolute;
+
+  left: 50%;
+  bottom: -1px;
+
+  width: 40px;
+  height: 7px;
+
+  transform: translateX(-50%);
+
+  border-radius: 50%;
+
+  background: rgba(0, 0, 0, 0.12);
+
+  filter: blur(3px);
+
+  z-index: -2;
+}
+
+/* =========================================================
+   SPARKS
+   ========================================================= */
+
+.wellness-spark {
+  position: absolute;
+
+  color: rgba(255, 255, 255, 0.65);
+
+  pointer-events: none;
+
+  animation: sparkFloat 3s ease-in-out infinite;
+}
+
+.spark-one {
+  top: 2px;
+  right: 2px;
+
+  font-size: 11px;
+
+  animation-delay: 0.2s;
+}
+
+.spark-two {
+  top: 22px;
+  left: 0;
+
+  font-size: 15px;
+
+  animation-delay: 1s;
+}
+
+.spark-three {
+  bottom: 2px;
+  right: 1px;
+
+  font-size: 8px;
+
+  animation-delay: 1.7s;
+}
+
+/* =========================================================
+   ANIMATIONS
+   ========================================================= */
+
+@keyframes wellnessFloat {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+
+  50% {
+    transform: translateY(-7px) rotate(2deg);
+  }
+}
+
+@keyframes wellnessGlow {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: translate(-50%, -50%) scale(0.9);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.1);
+  }
+}
+
+@keyframes characterBlink {
+  0%,
+  45%,
+  48%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  46%,
+  47% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes sparkFloat {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+
+  50% {
+    opacity: 0.9;
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes wellnessFadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes wellnessMessageIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.94);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* =========================================================
+   MOBILE
+   ========================================================= */
+
+@media (max-width: 640px) {
+  .wellness-character-container {
+    right: 12px;
+    bottom: 76px;
+  }
+
+  .wellness-message {
+    width: min(300px, calc(100vw - 24px));
+  }
+
+  .wellness-character-button {
+    width: 70px;
+    height: 70px;
+  }
+}
+
+/* Respect reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .wellness-character-button,
+  .wellness-glow,
+  .character-eye,
+  .wellness-spark,
+  .wellness-message {
+    animation: none;
+  }
+}
