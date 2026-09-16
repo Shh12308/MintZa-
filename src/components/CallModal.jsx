@@ -1,4 +1,11 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, {
+  useEffect,
+  useRef,
+  useState,
+  useCallback,
+  useMemo,
+} from "react";
+
 import AgoraRTC from "agora-rtc-sdk-ng";
 import { getAgoraToken } from "../utils/api";
 
@@ -12,6 +19,15 @@ import {
   MessageCircle,
   Heart,
   Users,
+  X,
+  MoreHorizontal,
+  Volume2,
+  VolumeX,
+  UserPlus,
+  Maximize,
+  Minimize,
+  Send,
+  Smile,
 } from "lucide-react";
 
 /* =========================================================
@@ -24,11 +40,82 @@ const formatTime = (sec) => {
   return `${m}:${s}`;
 };
 
+const getInitials = (value) => {
+  if (!value) return "?";
+
+  const text = String(value);
+
+  if (text.length <= 2) {
+    return text.toUpperCase();
+  }
+
+  return text
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+};
+
 /* =========================================================
-   MAIN STAGE
+   AVATAR
 ========================================================= */
 
-const MainStage = ({ user, isLocal = false }) => {
+const Avatar = ({
+  name,
+  avatar,
+  size = "md",
+  speaking = false,
+}) => {
+  const sizes = {
+    sm: "w-9 h-9 text-xs",
+    md: "w-12 h-12 text-sm",
+    lg: "w-20 h-20 text-2xl",
+    xl: "w-28 h-28 text-4xl",
+  };
+
+  return (
+    <div
+      className={`
+        ${sizes[size] || sizes.md}
+        rounded-full
+        overflow-hidden
+        flex
+        items-center
+        justify-center
+        shrink-0
+        bg-gradient-to-br
+        from-indigo-500
+        via-purple-500
+        to-pink-500
+        text-white
+        font-bold
+        border-2
+        ${speaking ? "border-green-400 shadow-lg shadow-green-400/40" : "border-white/10"}
+      `}
+    >
+      {avatar ? (
+        <img
+          src={avatar}
+          alt={name || "User"}
+          className="w-full h-full object-cover"
+        />
+      ) : (
+        getInitials(name)
+      )}
+    </div>
+  );
+};
+
+/* =========================================================
+   REMOTE VIDEO
+========================================================= */
+
+const RemoteVideo = ({
+  user,
+  active = false,
+  compact = false,
+}) => {
   const videoRef = useRef(null);
 
   useEffect(() => {
@@ -39,48 +126,185 @@ const MainStage = ({ user, isLocal = false }) => {
     try {
       user.videoTrack.play(videoRef.current);
     } catch (err) {
-      console.error("Failed to play video:", err);
+      console.error("Remote video play error:", err);
     }
 
     return () => {
       try {
         user.videoTrack?.stop();
       } catch (err) {
-        console.warn("Video stop warning:", err);
+        console.warn("Remote video stop warning:", err);
       }
     };
   }, [user?.videoTrack]);
 
+  const hasVideo =
+    !!user?.videoTrack &&
+    !user?.hasVideoOff;
+
+  return (
+    <div
+      className={`
+        relative
+        overflow-hidden
+        bg-neutral-900
+        ${compact ? "rounded-2xl" : "w-full h-full"}
+        ${active ? "ring-2 ring-green-400" : ""}
+      `}
+    >
+      {hasVideo ? (
+        <div
+          ref={videoRef}
+          className="absolute inset-0 w-full h-full"
+        />
+      ) : (
+        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-neutral-800 to-black">
+          <Avatar
+            name={`User ${user?.uid}`}
+            size={compact ? "md" : "xl"}
+            speaking={active}
+          />
+        </div>
+      )}
+
+      <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-2">
+        <div className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-xl text-white text-xs font-medium truncate">
+          User {user?.uid}
+        </div>
+
+        {active && (
+          <div className="w-2.5 h-2.5 rounded-full bg-green-400 shadow-lg shadow-green-400/50" />
+        )}
+      </div>
+    </div>
+  );
+};
+
+/* =========================================================
+   MAIN STAGE
+========================================================= */
+
+const MainStage = ({
+  user,
+  isLocal = false,
+  localVideoRef,
+  cameraOff,
+  name,
+}) => {
+  if (isLocal) {
+    return (
+      <div className="relative w-full h-full bg-neutral-950 overflow-hidden">
+        {!cameraOff ? (
+          <div
+            ref={localVideoRef}
+            className="absolute inset-0 w-full h-full"
+          />
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-neutral-900 to-black">
+            <Avatar
+              name={name || "You"}
+              size="xl"
+            />
+          </div>
+        )}
+
+        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black/80 to-transparent pointer-events-none" />
+
+        <div className="absolute bottom-5 left-5 flex items-center gap-2">
+          <div className="px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-xl text-white text-sm font-medium">
+            You
+          </div>
+
+          {cameraOff && (
+            <div className="px-3 py-1.5 rounded-full bg-red-500/80 text-white text-xs">
+              Camera off
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   if (!user) {
     return (
-      <div className="w-full h-full bg-gray-900 flex flex-col items-center justify-center text-white/30">
-        <Users size={48} />
-        <p className="ml-2 mt-2">Waiting for other participant...</p>
+      <div className="w-full h-full bg-gradient-to-br from-neutral-950 via-neutral-900 to-black flex flex-col items-center justify-center text-white">
+        <Avatar
+          name={name || "Waiting"}
+          size="xl"
+        />
+
+        <p className="mt-5 text-lg font-semibold">
+          Waiting for someone to join
+        </p>
+
+        <p className="mt-1 text-sm text-white/40">
+          Your call will appear here
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="relative w-full h-full bg-gray-900">
-      <div ref={videoRef} className="w-full h-full" />
+    <RemoteVideo
+      user={user}
+      active
+    />
+  );
+};
 
-      {(!user.videoTrack || user.hasVideoOff) && (
-        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-gray-800 to-black">
-          <div className="w-32 h-32 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center text-5xl text-white shadow-2xl border-4 border-white/10">
-            {String(user.uid).slice(-2)}
-          </div>
+/* =========================================================
+   PARTICIPANT TILE
+========================================================= */
+
+const ParticipantTile = ({
+  user,
+  active,
+  onClick,
+}) => {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`
+        relative
+        w-24
+        h-32
+        sm:w-28
+        sm:h-36
+        shrink-0
+        rounded-2xl
+        overflow-hidden
+        bg-neutral-900
+        transition
+        ${active ? "ring-2 ring-green-400 scale-[1.02]" : "ring-1 ring-white/10"}
+      `}
+    >
+      {user?.videoTrack && !user?.hasVideoOff ? (
+        <RemoteVideo
+          user={user}
+          active={active}
+          compact
+        />
+      ) : (
+        <div className="absolute inset-0 flex items-center justify-center">
+          <Avatar
+            name={`User ${user?.uid}`}
+            size="md"
+            speaking={active}
+          />
         </div>
       )}
 
-      <div className="absolute bottom-4 left-4 bg-black/60 backdrop-blur-md text-white px-3 py-1 rounded-full text-sm flex items-center gap-2">
-        {isLocal && (
-          <span className="text-xs bg-blue-500 px-1 rounded">
-            You
-          </span>
-        )}
-        User {user.uid}
+      <div className="absolute bottom-0 left-0 right-0 p-2 bg-gradient-to-t from-black/80 to-transparent">
+        <div className="text-white text-[11px] font-medium truncate">
+          User {user?.uid}
+        </div>
       </div>
-    </div>
+
+      {active && (
+        <div className="absolute top-2 right-2 w-2.5 h-2.5 bg-green-400 rounded-full shadow-lg shadow-green-400/60" />
+      )}
+    </button>
   );
 };
 
@@ -95,10 +319,9 @@ const CallModal = ({
   onClose,
   isGroup = false,
   initialToken,
-  initialUid, // Added to support initialToken properly
+  initialUid,
 }) => {
   const localUidRef = useRef(null);
-
   const clientRef = useRef(null);
 
   const localTracksRef = useRef({
@@ -128,6 +351,20 @@ const CallModal = ({
 
   const [reactions, setReactions] = useState([]);
 
+  const [showParticipants, setShowParticipants] =
+    useState(false);
+
+  const [showChat, setShowChat] = useState(false);
+
+  const [showMore, setShowMore] = useState(false);
+
+  const [isFullscreen, setIsFullscreen] =
+    useState(false);
+
+  const [message, setMessage] = useState("");
+
+  const [messages, setMessages] = useState([]);
+
   /* =========================================================
      TIMER
   ========================================================= */
@@ -141,10 +378,44 @@ const CallModal = ({
       setSeconds((value) => value + 1);
     }, 1000);
 
-    return () => {
-      clearInterval(interval);
-    };
+    return () => clearInterval(interval);
   }, [connectionStatus]);
+
+  /* =========================================================
+     FULLSCREEN
+  ========================================================= */
+
+  const toggleFullscreen = useCallback(async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+        setIsFullscreen(true);
+      } else {
+        await document.exitFullscreen();
+        setIsFullscreen(false);
+      }
+    } catch (err) {
+      console.warn("Fullscreen unavailable:", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    const handler = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+
+    document.addEventListener(
+      "fullscreenchange",
+      handler
+    );
+
+    return () => {
+      document.removeEventListener(
+        "fullscreenchange",
+        handler
+      );
+    };
+  }, []);
 
   /* =========================================================
      AGORA INITIALIZATION
@@ -152,7 +423,6 @@ const CallModal = ({
 
   useEffect(() => {
     if (!channelName) {
-      console.warn("Agora: no channelName supplied");
       setConnectionStatus("No channel specified");
       return;
     }
@@ -169,33 +439,33 @@ const CallModal = ({
         let appId = null;
         let uid = null;
 
+        /* -----------------------------------------------
+           GET TOKEN
+        ----------------------------------------------- */
+
         if (initialToken) {
-          console.log("🔐 Using initial Agora token");
           token = initialToken;
-          appId = process.env.REACT_APP_AGORA_APP_ID;
-          uid = initialUid !== undefined ? initialUid : localUidRef.current;
-          
-          if (uid === undefined || uid === null) {
-            throw new Error("Initial token provided but UID is missing");
-          }
+          appId =
+            process.env.REACT_APP_AGORA_APP_ID;
+
+          uid =
+            initialUid !== undefined &&
+            initialUid !== null
+              ? initialUid
+              : localUidRef.current;
         } else {
-          console.log("📡 ABOUT TO CALL BACKEND:");
-          console.log("POST: https://quick-production-b60d.up.railway.app/api/agora/token");
-          console.log("Channel:", channelName);
+          const tokenData =
+            await getAgoraToken(channelName);
 
-          const tokenData = await getAgoraToken(channelName);
-
-          console.log("✅ BACKEND REQUEST FINISHED");
-          console.log("Backend response:", tokenData);
-
-          token = tokenData.token;
-          appId = tokenData.appId;
-          uid = tokenData.uid;
+          token = tokenData?.token;
+          appId = tokenData?.appId;
+          uid = tokenData?.uid;
         }
 
-        // Fix: uid can be 0, which is a valid Agora UID. 
-        // Using loose equality catches undefined/null without failing on 0.
-        if (uid === undefined || uid === null) {
+        if (
+          uid === undefined ||
+          uid === null
+        ) {
           throw new Error("Agora UID missing");
         }
 
@@ -207,96 +477,86 @@ const CallModal = ({
           throw new Error("Agora token missing");
         }
 
-        // Ensure uid is an integer if passed as string
-        if (!isNaN(uid) && typeof uid === "string") {
+        if (
+          typeof uid === "string" &&
+          !Number.isNaN(Number(uid))
+        ) {
           uid = parseInt(uid, 10);
         }
 
         localUidRef.current = uid;
 
-        console.log("Agora credentials ready:", {
-          appId,
-          uid,
-          channelName,
-          hasToken: !!token,
-        });
+        if (!mounted) return;
 
-        if (!mounted) {
-          return;
-        }
+        /* -----------------------------------------------
+           CLIENT
+        ----------------------------------------------- */
 
-        /* =====================================================
-           CREATE AGORA CLIENT
-        ===================================================== */
-
-        console.log("🚀 Creating Agora client...");
-
-        client = AgoraRTC.createClient({
-          mode: "rtc",
-          codec: "vp8",
-        });
+        client =
+          AgoraRTC.createClient({
+            mode: "rtc",
+            codec: "vp8",
+          });
 
         clientRef.current = client;
-
-        /* =====================================================
-           VOLUME INDICATOR
-        ===================================================== */
 
         try {
           await client.enableAudioVolumeIndicator();
         } catch (err) {
-          console.warn("Volume indicator unavailable:", err);
+          console.warn(
+            "Audio volume indicator unavailable:",
+            err
+          );
         }
 
-        /* =====================================================
-           TOKEN EXPIRATION HANDLERS (CRITICAL FIX)
-        ===================================================== */
+        /* -----------------------------------------------
+           TOKEN RENEWAL
+        ----------------------------------------------- */
 
-        client.on("token-privilege-will-expire", async () => {
-          console.log("🔄 Agora token will expire soon. Renewing...");
+        const renewToken = async () => {
           try {
-            const renewedTokenData = await getAgoraToken(channelName);
-            await client.renewToken(renewedTokenData.token);
-            console.log("✅ Agora token renewed successfully.");
-          } catch (err) {
-            console.error("❌ Failed to renew Agora token:", err);
-          }
-        });
+            const renewed =
+              await getAgoraToken(channelName);
 
-        client.on("token-privilege-did-expire", async () => {
-          console.log("⚠️ Agora token expired. Renewing...");
-          try {
-            const renewedTokenData = await getAgoraToken(channelName);
-            await client.renewToken(renewedTokenData.token);
-            console.log("✅ Agora token renewed after expiration.");
+            if (renewed?.token) {
+              await client.renewToken(
+                renewed.token
+              );
+            }
           } catch (err) {
-            console.error("❌ Failed to renew Agora token:", err);
-            setConnectionStatus("Token expired. Please reconnect.");
+            console.error(
+              "Agora token renewal failed:",
+              err
+            );
           }
-        });
+        };
 
-        /* =====================================================
+        client.on(
+          "token-privilege-will-expire",
+          renewToken
+        );
+
+        client.on(
+          "token-privilege-did-expire",
+          renewToken
+        );
+
+        /* -----------------------------------------------
            REMOTE USER PUBLISHED
-        ===================================================== */
+        ----------------------------------------------- */
 
         client.on(
           "user-published",
           async (user, mediaType) => {
-            if (!mounted) {
-              return;
-            }
+            if (!mounted) return;
 
             try {
-              console.log("📥 Remote user published:", {
-                uid: user.uid,
-                mediaType,
-              });
+              await client.subscribe(
+                user,
+                mediaType
+              );
 
-              await client.subscribe(user, mediaType);
-
-              if (!mounted) {
-                return;
-              }
+              if (!mounted) return;
 
               setRemoteUsers((prev) => {
                 const existing =
@@ -306,18 +566,18 @@ const CallModal = ({
                   );
 
                 if (existing) {
-                  return prev.map(
-                    (item) =>
-                      item.uid === user.uid
-                        ? {
-                            ...item,
-                            ...user,
-                            hasVideoOff:
-                              mediaType === "video"
-                                ? false
-                                : item.hasVideoOff,
-                          }
-                        : item
+                  return prev.map((item) =>
+                    item.uid === user.uid
+                      ? {
+                          ...item,
+                          ...user,
+                          hasVideoOff:
+                            mediaType ===
+                            "video"
+                              ? false
+                              : item.hasVideoOff,
+                        }
+                      : item
                   );
                 }
 
@@ -334,62 +594,74 @@ const CallModal = ({
                 try {
                   user.audioTrack.play();
                 } catch (err) {
-                  console.error("Remote audio playback failed:", err);
+                  console.warn(
+                    "Remote audio playback warning:",
+                    err
+                  );
                 }
               }
 
               if (
                 mediaType === "video" &&
-                isGroup
+                !activeSpeakerUid
               ) {
                 setActiveSpeakerUid(
-                  (current) =>
-                    current ?? user.uid
+                  user.uid
                 );
               }
             } catch (err) {
-              console.error("Failed to subscribe to remote user:", err);
-            }
-          }
-        );
-
-        /* =====================================================
-           REMOTE USER UNPUBLISHED
-        ===================================================== */
-
-        client.on(
-          "user-unpublished",
-          (user, mediaType) => {
-            if (!mounted) {
-              return;
-            }
-
-            if (mediaType === "video") {
-              setRemoteUsers((prev) =>
-                prev.map((item) =>
-                  item.uid === user.uid
-                    ? {
-                        ...item,
-                        hasVideoOff: true,
-                        videoTrack: null,
-                      }
-                    : item
-                )
+              console.error(
+                "Remote subscription failed:",
+                err
               );
             }
           }
         );
 
-        /* =====================================================
+        /* -----------------------------------------------
+           REMOTE USER UNPUBLISHED
+        ----------------------------------------------- */
+
+        client.on(
+          "user-unpublished",
+          (user, mediaType) => {
+            if (!mounted) return;
+
+            setRemoteUsers((prev) =>
+              prev.map((item) =>
+                item.uid === user.uid
+                  ? {
+                      ...item,
+                      ...(mediaType ===
+                      "video"
+                        ? {
+                            hasVideoOff: true,
+                            videoTrack:
+                              null,
+                          }
+                        : {}),
+                      ...(mediaType ===
+                      "audio"
+                        ? {
+                            audioTrack:
+                              null,
+                          }
+                        : {}),
+                    }
+                  : item
+              )
+            );
+          }
+        );
+
+        /* -----------------------------------------------
            REMOTE USER LEFT
-        ===================================================== */
+        ----------------------------------------------- */
 
         client.on(
           "user-left",
           (user) => {
-            if (!mounted) {
-              return;
-            }
+            if (!mounted) return;
 
             setRemoteUsers((prev) =>
               prev.filter(
@@ -399,8 +671,12 @@ const CallModal = ({
             );
 
             setVolumeLevels((prev) => {
-              const next = { ...prev };
+              const next = {
+                ...prev,
+              };
+
               delete next[user.uid];
+
               return next;
             });
 
@@ -413,30 +689,34 @@ const CallModal = ({
           }
         );
 
-        /* =====================================================
-           VOLUME INDICATOR
-        ===================================================== */
+        /* -----------------------------------------------
+           AUDIO LEVELS
+        ----------------------------------------------- */
 
         client.on(
           "volume-indicator",
           (volumes) => {
-            if (!mounted) {
-              return;
-            }
+            if (!mounted) return;
 
             const levels = {};
+
             let loudestUid = null;
             let maxVolume = 0;
 
             volumes.forEach((volume) => {
-              levels[volume.uid] = volume.level;
+              levels[volume.uid] =
+                volume.level;
 
               if (
-                volume.level > maxVolume &&
+                volume.level >
+                  maxVolume &&
                 volume.level > 5
               ) {
-                maxVolume = volume.level;
-                loudestUid = volume.uid;
+                maxVolume =
+                  volume.level;
+
+                loudestUid =
+                  volume.uid;
               }
             });
 
@@ -444,18 +724,23 @@ const CallModal = ({
 
             if (
               loudestUid &&
-              loudestUid !== localUidRef.current
+              loudestUid !==
+                localUidRef.current
             ) {
-              setActiveSpeakerUid(loudestUid);
+              setActiveSpeakerUid(
+                loudestUid
+              );
             }
           }
         );
 
-        /* =====================================================
-           JOIN AGORA
-        ===================================================== */
+        /* -----------------------------------------------
+           JOIN
+        ----------------------------------------------- */
 
-        setConnectionStatus("Joining call...");
+        setConnectionStatus(
+          "Joining call..."
+        );
 
         await client.join(
           appId,
@@ -464,91 +749,131 @@ const CallModal = ({
           uid
         );
 
-        if (!mounted) {
-          return;
-        }
+        if (!mounted) return;
 
-        /* =====================================================
+        /* -----------------------------------------------
            MICROPHONE
-        ===================================================== */
+        ----------------------------------------------- */
 
-        let audioTrack;
         try {
-          audioTrack = await AgoraRTC.createMicrophoneAudioTrack();
-          localTracksRef.current.audio = audioTrack;
+          const audioTrack =
+            await AgoraRTC.createMicrophoneAudioTrack();
+
+          localTracksRef.current.audio =
+            audioTrack;
         } catch (err) {
-          throw new Error("Microphone permission denied or unavailable.");
+          throw new Error(
+            "Microphone permission denied or unavailable."
+          );
         }
 
-        /* =====================================================
+        /* -----------------------------------------------
            CAMERA
-        ===================================================== */
-
-        let videoTrack = null;
+        ----------------------------------------------- */
 
         if (type === "video") {
           try {
-            videoTrack = await AgoraRTC.createCameraVideoTrack();
-            localTracksRef.current.video = videoTrack;
+            const videoTrack =
+              await AgoraRTC.createCameraVideoTrack();
+
+            localTracksRef.current.video =
+              videoTrack;
           } catch (err) {
-            console.warn("Camera permission denied or unavailable.");
+            console.warn(
+              "Camera unavailable:",
+              err
+            );
+
+            setIsCameraOff(true);
           }
         }
 
-        /* =====================================================
+        /* -----------------------------------------------
            PUBLISH
-        ===================================================== */
+        ----------------------------------------------- */
 
-        const tracksToPublish = [audioTrack];
-
-        if (videoTrack) {
-          tracksToPublish.push(videoTrack);
-        }
-
-        await client.publish(tracksToPublish);
-
-        if (!mounted) {
-          return;
-        }
-
-        /* =====================================================
-           LOCAL VIDEO
-        ===================================================== */
+        const tracks = [];
 
         if (
-          videoTrack &&
+          localTracksRef.current.audio
+        ) {
+          tracks.push(
+            localTracksRef.current.audio
+          );
+        }
+
+        if (
+          localTracksRef.current.video &&
+          type === "video"
+        ) {
+          tracks.push(
+            localTracksRef.current.video
+          );
+        }
+
+        if (tracks.length > 0) {
+          await client.publish(
+            tracks
+          );
+        }
+
+        if (!mounted) return;
+
+        /* -----------------------------------------------
+           LOCAL VIDEO
+        ----------------------------------------------- */
+
+        if (
+          localTracksRef.current
+            .video &&
           localVideoRef.current
         ) {
           try {
-            videoTrack.play(localVideoRef.current);
+            localTracksRef.current.video.play(
+              localVideoRef.current
+            );
           } catch (err) {
-            console.error("Local video playback failed:", err);
+            console.warn(
+              "Local video playback warning:",
+              err
+            );
           }
         }
 
-        setConnectionStatus("Connected");
+        setConnectionStatus(
+          "Connected"
+        );
       } catch (err) {
-        console.error("❌ AGORA CALL INITIALIZATION FAILED:", err);
-        if (!mounted) {
-          return;
-        }
-        setConnectionStatus(err?.message || "Failed to connect");
+        console.error(
+          "Agora initialization failed:",
+          err
+        );
+
+        if (!mounted) return;
+
+        setConnectionStatus(
+          err?.message ||
+            "Failed to connect"
+        );
       }
     };
 
     initCall();
 
-    /* =========================================================
+    /* -----------------------------------------------
        CLEANUP
-    ========================================================= */
+    ----------------------------------------------- */
 
     return () => {
       mounted = false;
 
       const cleanup = async () => {
         try {
-          const client = clientRef.current;
-          const tracks = localTracksRef.current;
+          const client =
+            clientRef.current;
+
+          const tracks =
+            localTracksRef.current;
 
           if (client) {
             client.removeAllListeners();
@@ -556,49 +881,87 @@ const CallModal = ({
 
           if (tracks.screen) {
             try {
-              if (client) await client.unpublish(tracks.screen);
-            } catch (err) {}
-            try { tracks.screen.stop(); tracks.screen.close(); } catch (err) {}
+              if (client) {
+                await client.unpublish(
+                  tracks.screen
+                );
+              }
+            } catch {}
+
+            try {
+              tracks.screen.stop();
+              tracks.screen.close();
+            } catch {}
+
             tracks.screen = null;
           }
 
           if (tracks.video) {
-            try { tracks.video.stop(); tracks.video.close(); } catch (err) {}
+            try {
+              tracks.video.stop();
+              tracks.video.close();
+            } catch {}
+
             tracks.video = null;
           }
 
           if (tracks.audio) {
-            try { tracks.audio.stop(); tracks.audio.close(); } catch (err) {}
+            try {
+              tracks.audio.stop();
+              tracks.audio.close();
+            } catch {}
+
             tracks.audio = null;
           }
 
           if (client) {
             try {
               await client.leave();
-            } catch (err) {}
+            } catch {}
           }
 
           clientRef.current = null;
         } catch (err) {
-          console.error("Agora cleanup error:", err);
+          console.error(
+            "Agora cleanup error:",
+            err
+          );
         }
       };
 
       cleanup();
     };
-  }, [channelName, type, isGroup, initialToken, initialUid]);
+  }, [
+    channelName,
+    type,
+    isGroup,
+    initialToken,
+    initialUid,
+  ]);
 
   /* =========================================================
-     MICROPHONE
+     MUTE
   ========================================================= */
 
   const toggleMute = async () => {
     const next = !isMuted;
+
     try {
-      await localTracksRef.current.audio?.setEnabled(!next);
+      const track =
+        localTracksRef.current.audio;
+
+      if (!track) return;
+
+      await track.setEnabled(
+        !next
+      );
+
       setIsMuted(next);
     } catch (err) {
-      console.error("Failed to toggle microphone:", err);
+      console.error(
+        "Microphone toggle failed:",
+        err
+      );
     }
   };
 
@@ -607,14 +970,24 @@ const CallModal = ({
   ========================================================= */
 
   const toggleCamera = async () => {
+    const track =
+      localTracksRef.current.video;
+
+    if (!track) return;
+
     const next = !isCameraOff;
+
     try {
-      const track = localTracksRef.current.video;
-      if (!track) return;
-      await track.setEnabled(!next);
+      await track.setEnabled(
+        !next
+      );
+
       setIsCameraOff(next);
     } catch (err) {
-      console.error("Failed to toggle camera:", err);
+      console.error(
+        "Camera toggle failed:",
+        err
+      );
     }
   };
 
@@ -622,256 +995,924 @@ const CallModal = ({
      SCREEN SHARE
   ========================================================= */
 
-  const toggleScreenShare = async () => {
-    const client = clientRef.current;
-    if (!client) return;
+  const stopScreenShare =
+    useCallback(async () => {
+      const client =
+        clientRef.current;
 
-    if (isSharing) {
-      try {
-        const screenTrack = localTracksRef.current.screen;
-        if (screenTrack) {
-          try { await client.unpublish(screenTrack); } catch (err) {}
-          screenTrack.stop();
-          screenTrack.close();
-          localTracksRef.current.screen = null;
-        }
+      const screenTrack =
+        localTracksRef.current.screen;
 
-        if (localTracksRef.current.video && !isCameraOff) {
-          await client.publish(localTracksRef.current.video);
-          if (localVideoRef.current) {
-            localTracksRef.current.video.play(localVideoRef.current);
-          }
-        }
+      if (!client || !screenTrack) {
         setIsSharing(false);
-      } catch (err) {
-        console.error("Failed to stop screen sharing:", err);
-      }
-      return;
-    }
-
-    try {
-      const screenTrack = await AgoraRTC.createScreenVideoTrack();
-      localTracksRef.current.screen = screenTrack;
-
-      if (localTracksRef.current.video) {
-        try { await client.unpublish(localTracksRef.current.video); } catch (err) {}
+        return;
       }
 
-      await client.publish(screenTrack);
+      try {
+        await client.unpublish(
+          screenTrack
+        );
+      } catch {}
 
-      if (localVideoRef.current) {
-        screenTrack.play(localVideoRef.current);
-      }
+      try {
+        screenTrack.stop();
+        screenTrack.close();
+      } catch {}
 
-      setIsSharing(true);
+      localTracksRef.current.screen =
+        null;
 
-      screenTrack.on("track-ended", async () => {
+      if (
+        localTracksRef.current.video &&
+        !isCameraOff
+      ) {
         try {
-          const currentClient = clientRef.current;
-          const currentScreen = localTracksRef.current.screen;
+          await client.publish(
+            localTracksRef.current.video
+          );
 
-          if (currentClient && currentScreen) {
-            try { await currentClient.unpublish(currentScreen); } catch (err) {}
-            currentScreen.stop();
-            currentScreen.close();
-            localTracksRef.current.screen = null;
+          if (
+            localVideoRef.current
+          ) {
+            localTracksRef.current.video.play(
+              localVideoRef.current
+            );
           }
-
-          if (localTracksRef.current.video && !isCameraOff && currentClient) {
-            await currentClient.publish(localTracksRef.current.video);
-          }
-
-          setIsSharing(false);
         } catch (err) {
-          console.error("Screen share cleanup failed:", err);
-          setIsSharing(false);
+          console.warn(
+            "Camera restore failed:",
+            err
+          );
         }
-      });
-    } catch (err) {
-      console.error("Screen share failed:", err);
+      }
+
       setIsSharing(false);
-    }
-  };
+    }, [isCameraOff]);
+
+  const toggleScreenShare =
+    async () => {
+      if (isSharing) {
+        await stopScreenShare();
+        return;
+      }
+
+      const client =
+        clientRef.current;
+
+      if (!client) return;
+
+      try {
+        const screenTrack =
+          await AgoraRTC.createScreenVideoTrack(
+            {
+              encoderConfig:
+                "1080p_1",
+            }
+          );
+
+        localTracksRef.current.screen =
+          screenTrack;
+
+        if (
+          localTracksRef.current.video
+        ) {
+          try {
+            await client.unpublish(
+              localTracksRef.current.video
+            );
+          } catch {}
+        }
+
+        await client.publish(
+          screenTrack
+        );
+
+        if (
+          localVideoRef.current
+        ) {
+          screenTrack.play(
+            localVideoRef.current
+          );
+        }
+
+        setIsSharing(true);
+
+        screenTrack.on(
+          "track-ended",
+          () => {
+            stopScreenShare();
+          }
+        );
+      } catch (err) {
+        console.error(
+          "Screen share failed:",
+          err
+        );
+
+        setIsSharing(false);
+      }
+    };
 
   /* =========================================================
      REACTIONS
   ========================================================= */
 
-  const addReaction = (emoji) => {
-    const id = Date.now() + Math.random();
-    setReactions((prev) => [...prev, { id, emoji }]);
+  const addReaction = (
+    emoji
+  ) => {
+    const id =
+      Date.now() +
+      Math.random();
+
+    setReactions((prev) => [
+      ...prev,
+      {
+        id,
+        emoji,
+        left:
+          30 +
+          Math.random() * 40,
+      },
+    ]);
+
     setTimeout(() => {
-      setReactions((prev) => prev.filter((item) => item.id !== id));
+      setReactions((prev) =>
+        prev.filter(
+          (item) =>
+            item.id !== id
+        )
+      );
     }, 3000);
   };
 
   /* =========================================================
-     MAIN SPEAKER
+     CHAT
   ========================================================= */
 
-  let mainStageUser = null;
-  let isLocalUserOnStage = false;
+  const sendMessage = () => {
+    const text =
+      message.trim();
 
-  if (isGroup) {
-    const localVolume = volumeLevels[localUidRef.current] || 0;
-    if (localVolume > 10 && !isMuted) {
-      isLocalUserOnStage = true;
-    } else if (activeSpeakerUid) {
-      mainStageUser = remoteUsers.find((user) => user.uid === activeSpeakerUid);
-    }
-    if (!mainStageUser) {
-      mainStageUser = remoteUsers[0] || null;
-    }
-  } else {
-    mainStageUser = remoteUsers[0] || null;
-  }
+    if (!text) return;
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        id:
+          Date.now(),
+        text,
+      },
+    ]);
+
+    setMessage("");
+  };
 
   /* =========================================================
-     UI
+     ACTIVE SPEAKER
+  ========================================================= */
+
+  const activeRemoteUser =
+    useMemo(() => {
+      if (!activeSpeakerUid) {
+        return null;
+      }
+
+      return remoteUsers.find(
+        (user) =>
+          user.uid ===
+          activeSpeakerUid
+      );
+    }, [
+      remoteUsers,
+      activeSpeakerUid,
+    ]);
+
+  const participantCount =
+    remoteUsers.length + 1;
+
+  /* =========================================================
+     RENDER
   ========================================================= */
 
   return (
-    <div className="fixed inset-0 bg-black z-[50] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-[9999] bg-black text-white overflow-hidden">
       <style>{`
-        @keyframes floatUp {
-          0% { transform: translate(-50%, 0) scale(0.5); opacity: 0; }
-          20% { opacity: 1; transform: translate(-50%, -20px) scale(1.2); }
-          100% { transform: translate(-50%, -200px) scale(1); opacity: 0; }
+        @keyframes mintzaReaction {
+          0% {
+            opacity: 0;
+            transform: translateY(20px) scale(.5);
+          }
+
+          15% {
+            opacity: 1;
+            transform: translateY(0) scale(1.15);
+          }
+
+          100% {
+            opacity: 0;
+            transform: translateY(-260px) scale(1);
+          }
         }
-        .animate-float-up { animation: floatUp 3s ease-out forwards; }
+
+        .mintza-reaction {
+          animation:
+            mintzaReaction
+            3s
+            cubic-bezier(.2,.8,.2,1)
+            forwards;
+        }
+
+        @keyframes mintzaPulse {
+          0%,100% {
+            opacity: .45;
+            transform: scale(.95);
+          }
+
+          50% {
+            opacity: 1;
+            transform: scale(1);
+          }
+        }
+
+        .mintza-speaking {
+          animation:
+            mintzaPulse
+            1.5s
+            infinite;
+        }
       `}</style>
 
-      {/* HEADER */}
-      <div className="absolute top-0 left-0 w-full p-4 z-20 bg-gradient-to-b from-black/70 to-transparent flex justify-between items-start pointer-events-none">
-        <div className="pointer-events-auto">
-          <h2 className="font-bold text-white text-lg drop-shadow-md flex items-center gap-2">
-            {callingUser}
-            {isGroup && (
-              <span className="text-xs bg-red-600 px-2 py-0.5 rounded text-white">
-                LIVE
-              </span>
-            )}
-          </h2>
-          <p className="text-xs text-white/80 drop-shadow-md">
-            {connectionStatus === "Connected" ? formatTime(seconds) : connectionStatus}
-            {isGroup && ` • ${remoteUsers.length + 1}`}
-          </p>
-        </div>
-        <div className="pointer-events-auto flex gap-2">
-          <button type="button" className="p-2 bg-white/20 backdrop-blur-md rounded-full text-white hover:bg-white/30 transition">
-            <MessageCircle size={20} />
-          </button>
-          {isGroup && (
-            <button type="button" className="p-2 bg-white/20 backdrop-blur-md rounded-full text-white hover:bg-white/30 transition">
-              <Users size={20} />
-            </button>
-          )}
-        </div>
-      </div>
+      {/* =====================================================
+          VIDEO AREA
+      ===================================================== */}
 
-      {/* MAIN CONTENT */}
-      <div className="flex-1 flex relative">
-        <div className="flex-1 relative bg-gray-900">
-          {isLocalUserOnStage ? (
-            <div className="w-full h-full relative">
-              <div ref={localVideoRef} className="w-full h-full transform -scale-x-100" />
-              <div className="absolute bottom-4 left-4 bg-black/50 text-white px-2 py-1 rounded text-sm">
-                You (Speaking)
-              </div>
-            </div>
-          ) : (
-            <MainStage user={mainStageUser} />
-          )}
-
-          <div className="absolute inset-0 pointer-events-none z-30 overflow-hidden">
-            {reactions.map((reaction) => (
-              <div
-                key={reaction.id}
-                className="absolute bottom-24 left-1/2 transform -translate-x-1/2 text-6xl animate-float-up"
-              >
-                {reaction.emoji}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* GROUP SIDEBAR */}
-        {isGroup && (
-          <div className="hidden md:flex w-64 bg-black/40 backdrop-blur-xl border-l border-white/10 flex-col absolute right-0 top-0 bottom-20 z-10">
-            <div className="p-4 border-b border-white/10">
-              <h3 className="text-white font-semibold text-sm">
-                Participants ({remoteUsers.length + 1})
-              </h3>
-            </div>
-            <div className="flex-1 overflow-y-auto p-2 space-y-1">
-              <div className={`flex items-center gap-3 p-2 rounded-lg ${isLocalUserOnStage ? "bg-white/10" : "hover:bg-white/5"}`}>
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm">
-                  You
-                </div>
-                <div className="text-white text-sm">You</div>
-              </div>
-              {remoteUsers.map((user) => (
-                <div
+      <div className="absolute inset-0">
+        {isGroup && remoteUsers.length > 1 ? (
+          <div className="w-full h-full bg-neutral-950 grid grid-cols-2 gap-1 p-1">
+            {remoteUsers.map(
+              (user) => (
+                <RemoteVideo
                   key={user.uid}
-                  className={`flex items-center gap-3 p-2 rounded-lg ${mainStageUser?.uid === user.uid ? "bg-white/10" : "hover:bg-white/5"}`}
-                >
-                  <div className="w-10 h-10 rounded-full bg-gray-700 flex items-center justify-center text-white font-bold text-sm">
-                    {String(user.uid).slice(-2)}
-                  </div>
-                  <div className="text-white text-sm">User {user.uid}</div>
+                  user={user}
+                  active={
+                    activeSpeakerUid ===
+                    user.uid
+                  }
+                />
+              )
+            )}
+
+            <div className="relative overflow-hidden bg-neutral-900">
+              {!isCameraOff ? (
+                <div
+                  ref={localVideoRef}
+                  className="absolute inset-0 w-full h-full"
+                />
+              ) : (
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <Avatar
+                    name="You"
+                    size="lg"
+                  />
                 </div>
-              ))}
+              )}
+
+              <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded-full bg-black/60 text-xs">
+                You
+              </div>
             </div>
           </div>
+        ) : (
+          <MainStage
+            user={
+              activeRemoteUser ||
+              remoteUsers[0] ||
+              null
+            }
+            isLocal={
+              !remoteUsers.length
+            }
+            localVideoRef={
+              localVideoRef
+            }
+            cameraOff={
+              isCameraOff
+            }
+            name={callingUser}
+          />
         )}
       </div>
 
-      {/* CONTROLS */}
-      <div className="h-20 absolute bottom-0 w-full bg-gradient-to-t from-black via-black/80 to-transparent flex items-center justify-center gap-4 z-40">
-        <button
-          type="button"
-          onClick={toggleMute}
-          className={`p-3 rounded-full ${isMuted ? "bg-red-500" : "bg-white/20"} text-white transition`}
-        >
-          {isMuted ? <MicOff size={20} /> : <Mic size={20} />}
-        </button>
+      {/* =====================================================
+          TOP GRADIENT
+      ===================================================== */}
 
-        {type === "video" && (
-          <>
+      <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-black/80 via-black/30 to-transparent pointer-events-none" />
+
+      {/* =====================================================
+          HEADER
+      ===================================================== */}
+
+      <header className="absolute top-0 left-0 right-0 z-50 p-4 sm:p-5 flex items-start justify-between">
+        <div className="flex items-center gap-3">
+          <Avatar
+            name={callingUser}
+            size="sm"
+          />
+
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="font-semibold text-sm sm:text-base">
+                {callingUser ||
+                  "MintZa Call"}
+              </h2>
+
+              {isGroup && (
+                <span className="px-2 py-0.5 rounded-full bg-red-500 text-[10px] font-bold">
+                  LIVE
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 mt-0.5 text-xs text-white/60">
+              <span
+                className={`
+                  w-2 h-2 rounded-full
+                  ${
+                    connectionStatus ===
+                    "Connected"
+                      ? "bg-green-400"
+                      : "bg-yellow-400"
+                  }
+                `}
+              />
+
+              <span>
+                {connectionStatus ===
+                "Connected"
+                  ? formatTime(
+                      seconds
+                    )
+                  : connectionStatus}
+              </span>
+
+              {isGroup && (
+                <>
+                  <span>•</span>
+                  <Users
+                    size={12}
+                  />
+                  <span>
+                    {
+                      participantCount
+                    }
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              setShowChat(
+                (v) => !v
+              )
+            }
+            className={`
+              w-10
+              h-10
+              rounded-full
+              flex
+              items-center
+              justify-center
+              backdrop-blur-xl
+              border
+              border-white/10
+              transition
+              ${
+                showChat
+                  ? "bg-white text-black"
+                  : "bg-black/40 text-white"
+              }
+            `}
+          >
+            <MessageCircle
+              size={19}
+            />
+          </button>
+
+          {isGroup && (
             <button
               type="button"
-              onClick={toggleCamera}
-              className={`p-3 rounded-full ${isCameraOff ? "bg-red-500" : "bg-white/20"} text-white transition`}
+              onClick={() =>
+                setShowParticipants(
+                  (v) => !v
+                )
+              }
+              className={`
+                w-10
+                h-10
+                rounded-full
+                flex
+                items-center
+                justify-center
+                backdrop-blur-xl
+                border
+                border-white/10
+                ${
+                  showParticipants
+                    ? "bg-white text-black"
+                    : "bg-black/40 text-white"
+                }
+              `}
             >
-              {isCameraOff ? <VideoOff size={20} /> : <Video size={20} />}
+              <Users
+                size={19}
+              />
             </button>
-            {!isGroup && (
+          )}
+
+          <button
+            type="button"
+            onClick={() =>
+              setShowMore(
+                (v) => !v
+              )
+            }
+            className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-xl border border-white/10 flex items-center justify-center"
+          >
+            <MoreHorizontal
+              size={20}
+            />
+          </button>
+        </div>
+      </header>
+
+      {/* =====================================================
+          MORE MENU
+      ===================================================== */}
+
+      {showMore && (
+        <div className="absolute right-4 top-20 z-[100] w-52 rounded-2xl bg-neutral-900/95 backdrop-blur-2xl border border-white/10 shadow-2xl overflow-hidden">
+          <button
+            type="button"
+            onClick={
+              toggleFullscreen
+            }
+            className="w-full px-4 py-3 flex items-center gap-3 text-sm hover:bg-white/10"
+          >
+            {isFullscreen ? (
+              <Minimize
+                size={18}
+              />
+            ) : (
+              <Maximize
+                size={18}
+              />
+            )}
+            {isFullscreen
+              ? "Exit fullscreen"
+              : "Fullscreen"}
+          </button>
+
+          <button
+            type="button"
+            className="w-full px-4 py-3 flex items-center gap-3 text-sm hover:bg-white/10"
+          >
+            <UserPlus
+              size={18}
+            />
+            Invite people
+          </button>
+
+          <button
+            type="button"
+            className="w-full px-4 py-3 flex items-center gap-3 text-sm hover:bg-white/10"
+          >
+            <Volume2
+              size={18}
+            />
+            Speaker
+          </button>
+        </div>
+      )}
+
+      {/* =====================================================
+          GROUP PARTICIPANT STRIP
+      ===================================================== */}
+
+      {isGroup && (
+        <div className="absolute top-20 left-0 right-0 z-40 px-4">
+          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+            {remoteUsers.map(
+              (user) => (
+                <ParticipantTile
+                  key={user.uid}
+                  user={user}
+                  active={
+                    activeSpeakerUid ===
+                    user.uid
+                  }
+                  onClick={() =>
+                    setActiveSpeakerUid(
+                      user.uid
+                    )
+                  }
+                />
+              )
+            )}
+
+            <div className="w-24 h-32 sm:w-28 sm:h-36 shrink-0 rounded-2xl bg-black/50 border border-white/10 flex flex-col items-center justify-center gap-2">
+              <Avatar
+                name="You"
+                size="md"
+              />
+              <span className="text-[11px]">
+                You
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================
+          REACTIONS
+      ===================================================== */}
+
+      <div className="absolute inset-0 pointer-events-none z-[80] overflow-hidden">
+        {reactions.map(
+          (reaction) => (
+            <div
+              key={
+                reaction.id
+              }
+              className="mintza-reaction absolute bottom-32 text-5xl sm:text-6xl"
+              style={{
+                left: `${reaction.left}%`,
+              }}
+            >
+              {reaction.emoji}
+            </div>
+          )
+        )}
+      </div>
+
+      {/* =====================================================
+          CHAT
+      ===================================================== */}
+
+      {showChat && (
+        <div className="absolute right-0 top-0 bottom-0 z-[90] w-full sm:w-80 bg-black/80 backdrop-blur-2xl border-l border-white/10 flex flex-col">
+          <div className="p-4 border-b border-white/10 flex items-center justify-between">
+            <div>
+              <h3 className="font-semibold">
+                Chat
+              </h3>
+              <p className="text-xs text-white/40">
+                Live conversation
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                setShowChat(
+                  false
+                )
+              }
+              className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            {messages.length ===
+            0 ? (
+              <div className="h-full flex flex-col items-center justify-center text-white/30 text-sm text-center">
+                <MessageCircle
+                  size={36}
+                  className="mb-3"
+                />
+                <p>
+                  No messages yet
+                </p>
+                <p className="text-xs mt-1">
+                  Start the conversation
+                </p>
+              </div>
+            ) : (
+              messages.map(
+                (item) => (
+                  <div
+                    key={
+                      item.id
+                    }
+                    className="flex gap-2"
+                  >
+                    <Avatar
+                      name="You"
+                      size="sm"
+                    />
+
+                    <div>
+                      <div className="text-xs font-semibold">
+                        You
+                      </div>
+
+                      <div className="mt-1 px-3 py-2 rounded-2xl rounded-tl-md bg-white/10 text-sm">
+                        {item.text}
+                      </div>
+                    </div>
+                  </div>
+                )
+              )
+            )}
+          </div>
+
+          <div className="p-3 border-t border-white/10">
+            <div className="flex items-center gap-2 bg-white/10 rounded-full px-3 py-2">
+              <input
+                value={message}
+                onChange={(e) =>
+                  setMessage(
+                    e.target.value
+                  )
+                }
+                onKeyDown={(e) => {
+                  if (
+                    e.key ===
+                    "Enter"
+                  ) {
+                    sendMessage();
+                  }
+                }}
+                placeholder="Message..."
+                className="flex-1 bg-transparent outline-none text-sm text-white placeholder:text-white/30"
+              />
+
               <button
                 type="button"
-                onClick={toggleScreenShare}
-                className={`p-3 rounded-full ${isSharing ? "bg-blue-600" : "bg-white/20"} text-white transition`}
+                onClick={() =>
+                  addReaction(
+                    "❤️"
+                  )
+                }
+                className="text-white/60 hover:text-white"
               >
-                <MonitorUp size={20} />
+                <Smile
+                  size={19}
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={
+                  sendMessage
+                }
+                className="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center"
+              >
+                <Send
+                  size={15}
+                />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================
+          BOTTOM GRADIENT
+      ===================================================== */}
+
+      <div className="absolute bottom-0 left-0 right-0 h-52 bg-gradient-to-t from-black via-black/60 to-transparent pointer-events-none z-20" />
+
+      {/* =====================================================
+          CONTROLS
+      ===================================================== */}
+
+      <div className="absolute bottom-0 left-0 right-0 z-50 pb-5 sm:pb-7 px-4">
+        <div className="max-w-2xl mx-auto">
+          {/* Reaction row */}
+
+          <div className="flex justify-center gap-2 mb-4">
+            {[
+              "❤️",
+              "😂",
+              "🔥",
+              "👏",
+              "😍",
+            ].map(
+              (emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  onClick={() =>
+                    addReaction(
+                      emoji
+                    )
+                  }
+                  className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 flex items-center justify-center text-xl hover:scale-110 transition active:scale-95"
+                >
+                  {emoji}
+                </button>
+              )
+            )}
+          </div>
+
+          {/* Main controls */}
+
+          <div className="flex items-center justify-center gap-3 sm:gap-4">
+            {/* MUTE */}
+
+            <button
+              type="button"
+              onClick={
+                toggleMute
+              }
+              className={`
+                w-12
+                h-12
+                sm:w-14
+                sm:h-14
+                rounded-full
+                flex
+                items-center
+                justify-center
+                transition
+                border
+                ${
+                  isMuted
+                    ? "bg-white text-black border-white"
+                    : "bg-white/15 text-white border-white/10 backdrop-blur-xl"
+                }
+              `}
+            >
+              {isMuted ? (
+                <MicOff
+                  size={21}
+                />
+              ) : (
+                <Mic
+                  size={21}
+                />
+              )}
+            </button>
+
+            {/* CAMERA */}
+
+            {type ===
+              "video" && (
+              <button
+                type="button"
+                onClick={
+                  toggleCamera
+                }
+                className={`
+                  w-12
+                  h-12
+                  sm:w-14
+                  sm:h-14
+                  rounded-full
+                  flex
+                  items-center
+                  justify-center
+                  transition
+                  border
+                  ${
+                    isCameraOff
+                      ? "bg-white text-black border-white"
+                      : "bg-white/15 text-white border-white/10 backdrop-blur-xl"
+                  }
+                `}
+              >
+                {isCameraOff ? (
+                  <VideoOff
+                    size={21}
+                  />
+                ) : (
+                  <Video
+                    size={21}
+                  />
+                )}
               </button>
             )}
-          </>
-        )}
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="p-4 rounded-full bg-red-600 text-white hover:bg-red-700 shadow-lg shadow-red-600/30 transition transform scale-110"
-        >
-          <PhoneOff size={24} />
-        </button>
+            {/* SCREEN */}
 
-        <button
-          type="button"
-          onClick={() => addReaction("❤️")}
-          className="p-3 rounded-full bg-gradient-to-br from-pink-500 to-red-500 text-white shadow-lg shadow-pink-500/40 hover:scale-110 transition"
-        >
-          <Heart size={20} fill="white" />
-        </button>
+            {type ===
+              "video" && (
+              <button
+                type="button"
+                onClick={
+                  toggleScreenShare
+                }
+                className={`
+                  hidden sm:flex
+                  w-12
+                  h-12
+                  sm:w-14
+                  sm:h-14
+                  rounded-full
+                  items-center
+                  justify-center
+                  transition
+                  border
+                  ${
+                    isSharing
+                      ? "bg-blue-500 border-blue-400"
+                      : "bg-white/15 border-white/10 backdrop-blur-xl"
+                  }
+                `}
+              >
+                <MonitorUp
+                  size={21}
+                />
+              </button>
+            )}
+
+            {/* END CALL */}
+
+            <button
+              type="button"
+              onClick={
+                onClose
+              }
+              className="
+                w-16
+                h-14
+                sm:w-20
+                sm:h-16
+                rounded-full
+                bg-red-500
+                hover:bg-red-600
+                active:scale-95
+                flex
+                items-center
+                justify-center
+                shadow-xl
+                shadow-red-500/30
+                transition
+              "
+            >
+              <PhoneOff
+                size={24}
+              />
+            </button>
+
+            {/* REACTION */}
+
+            <button
+              type="button"
+              onClick={() =>
+                addReaction(
+                  "❤️"
+                )
+              }
+              className="
+                w-12
+                h-12
+                sm:w-14
+                sm:h-14
+                rounded-full
+                bg-gradient-to-br
+                from-pink-500
+                to-red-500
+                flex
+                items-center
+                justify-center
+                shadow-lg
+                shadow-pink-500/30
+                transition
+                hover:scale-105
+                active:scale-95
+              "
+            >
+              <Heart
+                size={22}
+                fill="white"
+              />
+            </button>
+          </div>
+
+          {/* Status */}
+
+          <div className="text-center mt-3">
+            <span className="text-[11px] text-white/40">
+              {connectionStatus ===
+              "Connected"
+                ? isSharing
+                  ? "You are sharing your screen"
+                  : isMuted
+                  ? "Microphone muted"
+                  : "Connected securely"
+                : connectionStatus}
+            </span>
+          </div>
+        </div>
       </div>
     </div>
   );
