@@ -12,6 +12,7 @@ import {
 // Lazy-loaded Pages
 // ================================================================
 
+const PetSittingArea = lazy(() => import("../components/PetSittingArea"));
 const SoundPage = lazy(() => import("../components/SoundPage"));
 const Home = lazy(() => import("../pages/MintZaHome"));
 const NotFound = lazy(() => import("../pages/NotFound"));
@@ -236,6 +237,11 @@ function AppRoutes() {
         <Route path="/orders" element={<Orders />} />
         <Route path="/premium" element={<Premium />} />
 
+        <Route
+  path="/pet"
+  element={<PetSittingArea />}
+/>
+        
         {/* ======================================================
             SOCIAL & MESSAGING
         ====================================================== */}
