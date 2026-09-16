@@ -11,6 +11,7 @@ import { GameProvider } from "./context/GameContext";
 import { UnifiedVideoProvider } from "./context/UnifiedVideoContext";
 
 import GlobalMusicPlayer from "./components/GlobalMusicPlayer";
+import WellnessCharacter from "./components/WellnessCharacter";
 
 const AppRoutes = React.lazy(() => import("./routes/AppRoutes"));
 
@@ -28,14 +29,10 @@ function App() {
                   <AppRoutes />
                 </Suspense>
 
-                {/* 
-                  IMPORTANT:
-                  This is outside AppRoutes.
-
-                  It stays mounted while the user navigates:
-                  Home → Music → Profile → Shorts → etc.
-                */}
                 <GlobalMusicPlayer />
+
+                {/* Calm wellness companion */}
+                <WellnessCharacter />
               </BrowserRouter>
             </ErrorBoundary>
           </GameProvider>
