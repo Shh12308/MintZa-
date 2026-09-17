@@ -22,7 +22,6 @@ import {
   X,
   MoreHorizontal,
   Volume2,
-  VolumeX,
   UserPlus,
   Maximize,
   Minimize,
@@ -37,6 +36,7 @@ import {
 const formatTime = (sec) => {
   const m = String(Math.floor(sec / 60)).padStart(2, "0");
   const s = String(sec % 60).padStart(2, "0");
+
   return `${m}:${s}`;
 };
 
@@ -91,7 +91,11 @@ const Avatar = ({
         text-white
         font-bold
         border-2
-        ${speaking ? "border-green-400 shadow-lg shadow-green-400/40" : "border-white/10"}
+        ${
+          speaking
+            ? "border-green-400 shadow-lg shadow-green-400/40"
+            : "border-white/10"
+        }
       `}
     >
       {avatar ? (
@@ -133,7 +137,10 @@ const RemoteVideo = ({
       try {
         user.videoTrack?.stop();
       } catch (err) {
-        console.warn("Remote video stop warning:", err);
+        console.warn(
+          "Remote video stop warning:",
+          err
+        );
       }
     };
   }, [user?.videoTrack]);
@@ -276,7 +283,11 @@ const ParticipantTile = ({
         overflow-hidden
         bg-neutral-900
         transition
-        ${active ? "ring-2 ring-green-400 scale-[1.02]" : "ring-1 ring-white/10"}
+        ${
+          active
+            ? "ring-2 ring-green-400 scale-[1.02]"
+            : "ring-1 ring-white/10"
+        }
       `}
     >
       {user?.videoTrack && !user?.hasVideoOff ? (
@@ -332,8 +343,26 @@ const CallModal = ({
 
   const localVideoRef = useRef(null);
 
+  const mountedRef = useRef(false);
+
   const [isMuted, setIsMuted] = useState(false);
-  const [isCameraOff, setIsCameraOff] = useState(false);
+
+  /*
+   * IMPORTANT:
+   *
+   * Voice call:
+   *   camera starts OFF
+   *
+   * Video call:
+   *   camera starts ON
+   *
+   * But the camera button is available
+   * for BOTH call types.
+   */
+  const [isCameraOff, setIsCameraOff] = useState(
+    type !== "video"
+  );
+
   const [isSharing, setIsSharing] = useState(false);
 
   const [connectionStatus, setConnectionStatus] =
@@ -395,13 +424,18 @@ const CallModal = ({
         setIsFullscreen(false);
       }
     } catch (err) {
-      console.warn("Fullscreen unavailable:", err);
+      console.warn(
+        "Fullscreen unavailable:",
+        err
+      );
     }
   }, []);
 
   useEffect(() => {
     const handler = () => {
-      setIsFullscreen(!!document.fullscreenElement);
+      setIsFullscreen(
+        !!document.fullscreenElement
+      );
     };
 
     document.addEventListener(
@@ -418,22 +452,57 @@ const CallModal = ({
   }, []);
 
   /* =========================================================
+     LOCAL VIDEO PLAY
+  ========================================================= */
+
+  const playLocalVideo = useCallback(() => {
+    const videoTrack =
+      localTracksRef.current.video;
+
+    const element = localVideoRef.current;
+
+    if (
+      !videoTrack ||
+      !element ||
+      isCameraOff
+    ) {
+      return;
+    }
+
+    try {
+      videoTrack.play(element);
+    } catch (err) {
+      console.warn(
+        "Local video playback warning:",
+        err
+      );
+    }
+  }, [isCameraOff]);
+
+  /* =========================================================
      AGORA INITIALIZATION
   ========================================================= */
 
   useEffect(() => {
     if (!channelName) {
-      setConnectionStatus("No channel specified");
+      setConnectionStatus(
+        "No channel specified"
+      );
+
       return;
     }
 
     let mounted = true;
 
+    mountedRef.current = true;
+
     const initCall = async () => {
       let client = null;
 
       try {
-        setConnectionStatus("Connecting...");
+        setConnectionStatus(
+          "Connecting..."
+        );
 
         let token = null;
         let appId = null;
@@ -445,8 +514,10 @@ const CallModal = ({
 
         if (initialToken) {
           token = initialToken;
+
           appId =
-            process.env.REACT_APP_AGORA_APP_ID;
+            process.env
+              .REACT_APP_AGORA_APP_ID;
 
           uid =
             initialUid !== undefined &&
@@ -455,38 +526,59 @@ const CallModal = ({
               : localUidRef.current;
         } else {
           const tokenData =
-            await getAgoraToken(channelName);
+            await getAgoraToken(
+              channelName
+            );
 
-          token = tokenData?.token;
-          appId = tokenData?.appId;
-          uid = tokenData?.uid;
+          token =
+            tokenData?.token;
+
+          appId =
+            tokenData?.appId;
+
+          uid =
+            tokenData?.uid;
         }
 
         if (
           uid === undefined ||
           uid === null
         ) {
-          throw new Error("Agora UID missing");
+          throw new Error(
+            "Agora UID missing"
+          );
         }
 
         if (!appId) {
-          throw new Error("Agora App ID missing");
+          throw new Error(
+            "Agora App ID missing"
+          );
         }
 
         if (!token) {
-          throw new Error("Agora token missing");
+          throw new Error(
+            "Agora token missing"
+          );
         }
 
         if (
           typeof uid === "string" &&
-          !Number.isNaN(Number(uid))
+          !Number.isNaN(
+            Number(uid)
+          )
         ) {
-          uid = parseInt(uid, 10);
+          uid = parseInt(
+            uid,
+            10
+          );
         }
 
-        localUidRef.current = uid;
+        localUidRef.current =
+          uid;
 
-        if (!mounted) return;
+        if (!mounted) {
+          return;
+        }
 
         /* -----------------------------------------------
            CLIENT
@@ -498,7 +590,8 @@ const CallModal = ({
             codec: "vp8",
           });
 
-        clientRef.current = client;
+        clientRef.current =
+          client;
 
         try {
           await client.enableAudioVolumeIndicator();
@@ -513,23 +606,28 @@ const CallModal = ({
            TOKEN RENEWAL
         ----------------------------------------------- */
 
-        const renewToken = async () => {
-          try {
-            const renewed =
-              await getAgoraToken(channelName);
+        const renewToken =
+          async () => {
+            try {
+              const renewed =
+                await getAgoraToken(
+                  channelName
+                );
 
-            if (renewed?.token) {
-              await client.renewToken(
-                renewed.token
+              if (
+                renewed?.token
+              ) {
+                await client.renewToken(
+                  renewed.token
+                );
+              }
+            } catch (err) {
+              console.error(
+                "Agora token renewal failed:",
+                err
               );
             }
-          } catch (err) {
-            console.error(
-              "Agora token renewal failed:",
-              err
-            );
-          }
-        };
+          };
 
         client.on(
           "token-privilege-will-expire",
@@ -547,8 +645,13 @@ const CallModal = ({
 
         client.on(
           "user-published",
-          async (user, mediaType) => {
-            if (!mounted) return;
+          async (
+            user,
+            mediaType
+          ) => {
+            if (!mounted) {
+              return;
+            }
 
             try {
               await client.subscribe(
@@ -556,39 +659,47 @@ const CallModal = ({
                 mediaType
               );
 
-              if (!mounted) return;
+              if (!mounted) {
+                return;
+              }
 
-              setRemoteUsers((prev) => {
-                const existing =
-                  prev.find(
-                    (item) =>
-                      item.uid === user.uid
-                  );
+              setRemoteUsers(
+                (prev) => {
+                  const existing =
+                    prev.find(
+                      (item) =>
+                        item.uid ===
+                        user.uid
+                    );
 
-                if (existing) {
-                  return prev.map((item) =>
-                    item.uid === user.uid
-                      ? {
-                          ...item,
-                          ...user,
-                          hasVideoOff:
-                            mediaType ===
-                            "video"
-                              ? false
-                              : item.hasVideoOff,
-                        }
-                      : item
-                  );
+                  if (existing) {
+                    return prev.map(
+                      (item) =>
+                        item.uid ===
+                        user.uid
+                          ? {
+                              ...item,
+                              ...user,
+                              hasVideoOff:
+                                mediaType ===
+                                "video"
+                                  ? false
+                                  : item.hasVideoOff,
+                            }
+                          : item
+                    );
+                  }
+
+                  return [
+                    ...prev,
+                    user,
+                  ];
                 }
-
-                return [
-                  ...prev,
-                  user,
-                ];
-              });
+              );
 
               if (
-                mediaType === "audio" &&
+                mediaType ===
+                  "audio" &&
                 user.audioTrack
               ) {
                 try {
@@ -602,7 +713,8 @@ const CallModal = ({
               }
 
               if (
-                mediaType === "video" &&
+                mediaType ===
+                  "video" &&
                 !activeSpeakerUid
               ) {
                 setActiveSpeakerUid(
@@ -624,32 +736,41 @@ const CallModal = ({
 
         client.on(
           "user-unpublished",
-          (user, mediaType) => {
-            if (!mounted) return;
+          (
+            user,
+            mediaType
+          ) => {
+            if (!mounted) {
+              return;
+            }
 
-            setRemoteUsers((prev) =>
-              prev.map((item) =>
-                item.uid === user.uid
-                  ? {
-                      ...item,
-                      ...(mediaType ===
-                      "video"
-                        ? {
-                            hasVideoOff: true,
-                            videoTrack:
-                              null,
-                          }
-                        : {}),
-                      ...(mediaType ===
-                      "audio"
-                        ? {
-                            audioTrack:
-                              null,
-                          }
-                        : {}),
-                    }
-                  : item
-              )
+            setRemoteUsers(
+              (prev) =>
+                prev.map(
+                  (item) =>
+                    item.uid ===
+                    user.uid
+                      ? {
+                          ...item,
+                          ...(mediaType ===
+                          "video"
+                            ? {
+                                hasVideoOff:
+                                  true,
+                                videoTrack:
+                                  null,
+                              }
+                            : {}),
+                          ...(mediaType ===
+                          "audio"
+                            ? {
+                                audioTrack:
+                                  null,
+                              }
+                            : {}),
+                        }
+                      : item
+                )
             );
           }
         );
@@ -661,28 +782,37 @@ const CallModal = ({
         client.on(
           "user-left",
           (user) => {
-            if (!mounted) return;
+            if (!mounted) {
+              return;
+            }
 
-            setRemoteUsers((prev) =>
-              prev.filter(
-                (item) =>
-                  item.uid !== user.uid
-              )
+            setRemoteUsers(
+              (prev) =>
+                prev.filter(
+                  (item) =>
+                    item.uid !==
+                    user.uid
+                )
             );
 
-            setVolumeLevels((prev) => {
-              const next = {
-                ...prev,
-              };
+            setVolumeLevels(
+              (prev) => {
+                const next = {
+                  ...prev,
+                };
 
-              delete next[user.uid];
+                delete next[
+                  user.uid
+                ];
 
-              return next;
-            });
+                return next;
+              }
+            );
 
             setActiveSpeakerUid(
               (current) =>
-                current === user.uid
+                current ===
+                user.uid
                   ? null
                   : current
             );
@@ -696,31 +826,42 @@ const CallModal = ({
         client.on(
           "volume-indicator",
           (volumes) => {
-            if (!mounted) return;
+            if (!mounted) {
+              return;
+            }
 
             const levels = {};
 
-            let loudestUid = null;
+            let loudestUid =
+              null;
+
             let maxVolume = 0;
 
-            volumes.forEach((volume) => {
-              levels[volume.uid] =
-                volume.level;
-
-              if (
-                volume.level >
-                  maxVolume &&
-                volume.level > 5
-              ) {
-                maxVolume =
+            volumes.forEach(
+              (volume) => {
+                levels[
+                  volume.uid
+                ] =
                   volume.level;
 
-                loudestUid =
-                  volume.uid;
-              }
-            });
+                if (
+                  volume.level >
+                    maxVolume &&
+                  volume.level >
+                    5
+                ) {
+                  maxVolume =
+                    volume.level;
 
-            setVolumeLevels(levels);
+                  loudestUid =
+                    volume.uid;
+                }
+              }
+            );
+
+            setVolumeLevels(
+              levels
+            );
 
             if (
               loudestUid &&
@@ -749,7 +890,9 @@ const CallModal = ({
           uid
         );
 
-        if (!mounted) return;
+        if (!mounted) {
+          return;
+        }
 
         /* -----------------------------------------------
            MICROPHONE
@@ -771,29 +914,57 @@ const CallModal = ({
            CAMERA
         ----------------------------------------------- */
 
-        if (type === "video") {
-          try {
-            const videoTrack =
-              await AgoraRTC.createCameraVideoTrack();
+        /*
+         * IMPORTANT:
+         *
+         * We create the camera track for BOTH
+         * audio and video calls.
+         *
+         * Audio call:
+         *   Track exists
+         *   Track is NOT published
+         *
+         * Video call:
+         *   Track exists
+         *   Track IS published
+         *
+         * This means a voice call can become
+         * a video call instantly.
+         */
 
-            localTracksRef.current.video =
-              videoTrack;
-          } catch (err) {
-            console.warn(
-              "Camera unavailable:",
-              err
-            );
+        try {
+          const videoTrack =
+            await AgoraRTC.createCameraVideoTrack();
 
+          localTracksRef.current.video =
+            videoTrack;
+
+          if (type === "video") {
+            setIsCameraOff(false);
+          } else {
             setIsCameraOff(true);
           }
+        } catch (err) {
+          console.warn(
+            "Camera unavailable:",
+            err
+          );
+
+          localTracksRef.current.video =
+            null;
+
+          setIsCameraOff(true);
         }
 
         /* -----------------------------------------------
-           PUBLISH
+           PUBLISH INITIAL TRACKS
         ----------------------------------------------- */
 
         const tracks = [];
 
+        /*
+         * Microphone is always published initially.
+         */
         if (
           localTracksRef.current.audio
         ) {
@@ -802,6 +973,13 @@ const CallModal = ({
           );
         }
 
+        /*
+         * Camera is only published initially
+         * for video calls.
+         *
+         * Voice calls can publish it later
+         * with toggleCamera().
+         */
         if (
           localTracksRef.current.video &&
           type === "video"
@@ -811,21 +989,25 @@ const CallModal = ({
           );
         }
 
-        if (tracks.length > 0) {
+        if (
+          tracks.length > 0
+        ) {
           await client.publish(
             tracks
           );
         }
 
-        if (!mounted) return;
+        if (!mounted) {
+          return;
+        }
 
         /* -----------------------------------------------
            LOCAL VIDEO
         ----------------------------------------------- */
 
         if (
-          localTracksRef.current
-            .video &&
+          localTracksRef.current.video &&
+          type === "video" &&
           localVideoRef.current
         ) {
           try {
@@ -849,7 +1031,9 @@ const CallModal = ({
           err
         );
 
-        if (!mounted) return;
+        if (!mounted) {
+          return;
+        }
 
         setConnectionStatus(
           err?.message ||
@@ -866,68 +1050,96 @@ const CallModal = ({
 
     return () => {
       mounted = false;
+      mountedRef.current = false;
 
-      const cleanup = async () => {
-        try {
-          const client =
-            clientRef.current;
+      const cleanup =
+        async () => {
+          try {
+            const client =
+              clientRef.current;
 
-          const tracks =
-            localTracksRef.current;
+            const tracks =
+              localTracksRef.current;
 
-          if (client) {
-            client.removeAllListeners();
+            if (client) {
+              client.removeAllListeners();
+            }
+
+            /* -----------------------------------------
+               SCREEN
+            ----------------------------------------- */
+
+            if (
+              tracks.screen
+            ) {
+              try {
+                if (client) {
+                  await client.unpublish(
+                    tracks.screen
+                  );
+                }
+              } catch {}
+
+              try {
+                tracks.screen.stop();
+                tracks.screen.close();
+              } catch {}
+
+              tracks.screen =
+                null;
+            }
+
+            /* -----------------------------------------
+               VIDEO
+            ----------------------------------------- */
+
+            if (
+              tracks.video
+            ) {
+              try {
+                tracks.video.stop();
+                tracks.video.close();
+              } catch {}
+
+              tracks.video =
+                null;
+            }
+
+            /* -----------------------------------------
+               AUDIO
+            ----------------------------------------- */
+
+            if (
+              tracks.audio
+            ) {
+              try {
+                tracks.audio.stop();
+                tracks.audio.close();
+              } catch {}
+
+              tracks.audio =
+                null;
+            }
+
+            /* -----------------------------------------
+               LEAVE
+            ----------------------------------------- */
+
+            if (client) {
+              try {
+                await client.leave();
+              } catch {}
+            }
+
+            clientRef.current =
+              null;
+          } catch (err) {
+            console.error(
+              "Agora cleanup error:",
+              err
+            );
           }
-
-          if (tracks.screen) {
-            try {
-              if (client) {
-                await client.unpublish(
-                  tracks.screen
-                );
-              }
-            } catch {}
-
-            try {
-              tracks.screen.stop();
-              tracks.screen.close();
-            } catch {}
-
-            tracks.screen = null;
-          }
-
-          if (tracks.video) {
-            try {
-              tracks.video.stop();
-              tracks.video.close();
-            } catch {}
-
-            tracks.video = null;
-          }
-
-          if (tracks.audio) {
-            try {
-              tracks.audio.stop();
-              tracks.audio.close();
-            } catch {}
-
-            tracks.audio = null;
-          }
-
-          if (client) {
-            try {
-              await client.leave();
-            } catch {}
-          }
-
-          clientRef.current = null;
-        } catch (err) {
-          console.error(
-            "Agora cleanup error:",
-            err
-          );
-        }
-      };
+        };
 
       cleanup();
     };
@@ -943,53 +1155,183 @@ const CallModal = ({
      MUTE
   ========================================================= */
 
-  const toggleMute = async () => {
-    const next = !isMuted;
+  const toggleMute =
+    async () => {
+      const next =
+        !isMuted;
 
-    try {
-      const track =
-        localTracksRef.current.audio;
+      try {
+        const track =
+          localTracksRef.current.audio;
 
-      if (!track) return;
+        if (!track) {
+          return;
+        }
 
-      await track.setEnabled(
-        !next
-      );
+        await track.setEnabled(
+          !next
+        );
 
-      setIsMuted(next);
-    } catch (err) {
-      console.error(
-        "Microphone toggle failed:",
-        err
-      );
-    }
-  };
+        setIsMuted(next);
+      } catch (err) {
+        console.error(
+          "Microphone toggle failed:",
+          err
+        );
+      }
+    };
 
   /* =========================================================
      CAMERA
+     
+     IMPORTANT:
+     Camera works for BOTH audio and video calls.
   ========================================================= */
 
-  const toggleCamera = async () => {
-    const track =
-      localTracksRef.current.video;
+  const toggleCamera =
+    async () => {
+      const client =
+        clientRef.current;
 
-    if (!track) return;
+      if (!client) {
+        return;
+      }
 
-    const next = !isCameraOff;
+      try {
+        /*
+         * CAMERA OFF → CAMERA ON
+         */
 
-    try {
-      await track.setEnabled(
-        !next
-      );
+        if (isCameraOff) {
+          let videoTrack =
+            localTracksRef.current.video;
 
-      setIsCameraOff(next);
-    } catch (err) {
-      console.error(
-        "Camera toggle failed:",
-        err
-      );
-    }
-  };
+          /*
+           * If camera track doesn't exist
+           * because permission/device was
+           * unavailable during initialization,
+           * create it now.
+           */
+          if (!videoTrack) {
+            try {
+              videoTrack =
+                await AgoraRTC.createCameraVideoTrack();
+
+              localTracksRef.current.video =
+                videoTrack;
+            } catch (err) {
+              console.error(
+                "Unable to access camera:",
+                err
+              );
+
+              setConnectionStatus(
+                "Camera unavailable"
+              );
+
+              return;
+            }
+          }
+
+          /*
+           * Publish video to Agora.
+           */
+          await client.publish(
+            videoTrack
+          );
+
+          /*
+           * Play local video.
+           */
+          if (
+            localVideoRef.current
+          ) {
+            try {
+              videoTrack.play(
+                localVideoRef.current
+              );
+            } catch (err) {
+              console.warn(
+                "Local camera playback warning:",
+                err
+              );
+            }
+          }
+
+          /*
+           * Camera is now ON.
+           */
+          setIsCameraOff(
+            false
+          );
+
+          /*
+           * Restore connected status
+           * if it was changed by a camera error.
+           */
+          if (
+            connectionStatus !==
+            "Connected"
+          ) {
+            setConnectionStatus(
+              "Connected"
+            );
+          }
+
+          return;
+        }
+
+        /*
+         * CAMERA ON → CAMERA OFF
+         */
+
+        const videoTrack =
+          localTracksRef.current.video;
+
+        if (!videoTrack) {
+          setIsCameraOff(true);
+          return;
+        }
+
+        /*
+         * Unpublish video so remote users
+         * immediately stop receiving it.
+         */
+        try {
+          await client.unpublish(
+            videoTrack
+          );
+        } catch (err) {
+          console.warn(
+            "Camera unpublish warning:",
+            err
+          );
+        }
+
+        /*
+         * Stop playback locally.
+         *
+         * We intentionally DO NOT close
+         * the track here.
+         *
+         * This lets the user turn the
+         * camera back on without asking
+         * for a completely new track.
+         */
+        try {
+          videoTrack.stop();
+        } catch {}
+
+        setIsCameraOff(
+          true
+        );
+      } catch (err) {
+        console.error(
+          "Camera toggle failed:",
+          err
+        );
+      }
+    };
 
   /* =========================================================
      SCREEN SHARE
@@ -1003,7 +1345,10 @@ const CallModal = ({
       const screenTrack =
         localTracksRef.current.screen;
 
-      if (!client || !screenTrack) {
+      if (
+        !client ||
+        !screenTrack
+      ) {
         setIsSharing(false);
         return;
       }
@@ -1022,6 +1367,10 @@ const CallModal = ({
       localTracksRef.current.screen =
         null;
 
+      /*
+       * Restore camera after screen share
+       * only if camera was ON.
+       */
       if (
         localTracksRef.current.video &&
         !isCameraOff
@@ -1059,7 +1408,9 @@ const CallModal = ({
       const client =
         clientRef.current;
 
-      if (!client) return;
+      if (!client) {
+        return;
+      }
 
       try {
         const screenTrack =
@@ -1073,8 +1424,13 @@ const CallModal = ({
         localTracksRef.current.screen =
           screenTrack;
 
+        /*
+         * Camera and screen cannot both
+         * occupy the same video slot.
+         */
         if (
-          localTracksRef.current.video
+          localTracksRef.current.video &&
+          !isCameraOff
         ) {
           try {
             await client.unpublish(
@@ -1124,23 +1480,28 @@ const CallModal = ({
       Date.now() +
       Math.random();
 
-    setReactions((prev) => [
-      ...prev,
-      {
-        id,
-        emoji,
-        left:
-          30 +
-          Math.random() * 40,
-      },
-    ]);
+    setReactions(
+      (prev) => [
+        ...prev,
+        {
+          id,
+          emoji,
+          left:
+            30 +
+            Math.random() *
+              40,
+        },
+      ]
+    );
 
     setTimeout(() => {
-      setReactions((prev) =>
-        prev.filter(
-          (item) =>
-            item.id !== id
-        )
+      setReactions(
+        (prev) =>
+          prev.filter(
+            (item) =>
+              item.id !==
+              id
+          )
       );
     }, 3000);
   };
@@ -1149,23 +1510,28 @@ const CallModal = ({
      CHAT
   ========================================================= */
 
-  const sendMessage = () => {
-    const text =
-      message.trim();
+  const sendMessage =
+    () => {
+      const text =
+        message.trim();
 
-    if (!text) return;
+      if (!text) {
+        return;
+      }
 
-    setMessages((prev) => [
-      ...prev,
-      {
-        id:
-          Date.now(),
-        text,
-      },
-    ]);
+      setMessages(
+        (prev) => [
+          ...prev,
+          {
+            id:
+              Date.now(),
+            text,
+          },
+        ]
+      );
 
-    setMessage("");
-  };
+      setMessage("");
+    };
 
   /* =========================================================
      ACTIVE SPEAKER
@@ -1173,7 +1539,9 @@ const CallModal = ({
 
   const activeRemoteUser =
     useMemo(() => {
-      if (!activeSpeakerUid) {
+      if (
+        !activeSpeakerUid
+      ) {
         return null;
       }
 
@@ -1188,7 +1556,8 @@ const CallModal = ({
     ]);
 
   const participantCount =
-    remoteUsers.length + 1;
+    remoteUsers.length +
+    1;
 
   /* =========================================================
      RENDER
@@ -1247,12 +1616,16 @@ const CallModal = ({
       ===================================================== */}
 
       <div className="absolute inset-0">
-        {isGroup && remoteUsers.length > 1 ? (
+        {isGroup &&
+        remoteUsers.length >
+          1 ? (
           <div className="w-full h-full bg-neutral-950 grid grid-cols-2 gap-1 p-1">
             {remoteUsers.map(
               (user) => (
                 <RemoteVideo
-                  key={user.uid}
+                  key={
+                    user.uid
+                  }
                   user={user}
                   active={
                     activeSpeakerUid ===
@@ -1265,7 +1638,9 @@ const CallModal = ({
             <div className="relative overflow-hidden bg-neutral-900">
               {!isCameraOff ? (
                 <div
-                  ref={localVideoRef}
+                  ref={
+                    localVideoRef
+                  }
                   className="absolute inset-0 w-full h-full"
                 />
               ) : (
@@ -1298,7 +1673,9 @@ const CallModal = ({
             cameraOff={
               isCameraOff
             }
-            name={callingUser}
+            name={
+              callingUser
+            }
           />
         )}
       </div>
@@ -1316,7 +1693,9 @@ const CallModal = ({
       <header className="absolute top-0 left-0 right-0 z-50 p-4 sm:p-5 flex items-start justify-between">
         <div className="flex items-center gap-3">
           <Avatar
-            name={callingUser}
+            name={
+              callingUser
+            }
             size="sm"
           />
 
@@ -1358,10 +1737,14 @@ const CallModal = ({
 
               {isGroup && (
                 <>
-                  <span>•</span>
+                  <span>
+                    •
+                  </span>
+
                   <Users
                     size={12}
                   />
+
                   <span>
                     {
                       participantCount
@@ -1473,6 +1856,7 @@ const CallModal = ({
                 size={18}
               />
             )}
+
             {isFullscreen
               ? "Exit fullscreen"
               : "Fullscreen"}
@@ -1485,6 +1869,7 @@ const CallModal = ({
             <UserPlus
               size={18}
             />
+
             Invite people
           </button>
 
@@ -1495,6 +1880,7 @@ const CallModal = ({
             <Volume2
               size={18}
             />
+
             Speaker
           </button>
         </div>
@@ -1510,7 +1896,9 @@ const CallModal = ({
             {remoteUsers.map(
               (user) => (
                 <ParticipantTile
-                  key={user.uid}
+                  key={
+                    user.uid
+                  }
                   user={user}
                   active={
                     activeSpeakerUid ===
@@ -1530,6 +1918,7 @@ const CallModal = ({
                 name="You"
                 size="md"
               />
+
               <span className="text-[11px]">
                 You
               </span>
@@ -1554,7 +1943,9 @@ const CallModal = ({
                 left: `${reaction.left}%`,
               }}
             >
-              {reaction.emoji}
+              {
+                reaction.emoji
+              }
             </div>
           )
         )}
@@ -1571,6 +1962,7 @@ const CallModal = ({
               <h3 className="font-semibold">
                 Chat
               </h3>
+
               <p className="text-xs text-white/40">
                 Live conversation
               </p>
@@ -1585,7 +1977,9 @@ const CallModal = ({
               }
               className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center"
             >
-              <X size={18} />
+              <X
+                size={18}
+              />
             </button>
           </div>
 
@@ -1597,9 +1991,11 @@ const CallModal = ({
                   size={36}
                   className="mb-3"
                 />
+
                 <p>
                   No messages yet
                 </p>
+
                 <p className="text-xs mt-1">
                   Start the conversation
                 </p>
@@ -1624,7 +2020,9 @@ const CallModal = ({
                       </div>
 
                       <div className="mt-1 px-3 py-2 rounded-2xl rounded-tl-md bg-white/10 text-sm">
-                        {item.text}
+                        {
+                          item.text
+                        }
                       </div>
                     </div>
                   </div>
@@ -1636,13 +2034,19 @@ const CallModal = ({
           <div className="p-3 border-t border-white/10">
             <div className="flex items-center gap-2 bg-white/10 rounded-full px-3 py-2">
               <input
-                value={message}
-                onChange={(e) =>
+                value={
+                  message
+                }
+                onChange={(
+                  e
+                ) =>
                   setMessage(
                     e.target.value
                   )
                 }
-                onKeyDown={(e) => {
+                onKeyDown={(
+                  e
+                ) => {
                   if (
                     e.key ===
                     "Enter"
@@ -1696,6 +2100,7 @@ const CallModal = ({
 
       <div className="absolute bottom-0 left-0 right-0 z-50 pb-5 sm:pb-7 px-4">
         <div className="max-w-2xl mx-auto">
+
           {/* Reaction row */}
 
           <div className="flex justify-center gap-2 mb-4">
@@ -1708,7 +2113,9 @@ const CallModal = ({
             ].map(
               (emoji) => (
                 <button
-                  key={emoji}
+                  key={
+                    emoji
+                  }
                   type="button"
                   onClick={() =>
                     addReaction(
@@ -1717,7 +2124,9 @@ const CallModal = ({
                   }
                   className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 flex items-center justify-center text-xl hover:scale-110 transition active:scale-95"
                 >
-                  {emoji}
+                  {
+                    emoji
+                  }
                 </button>
               )
             )}
@@ -1726,6 +2135,7 @@ const CallModal = ({
           {/* Main controls */}
 
           <div className="flex items-center justify-center gap-3 sm:gap-4">
+
             {/* MUTE */}
 
             <button
@@ -1762,77 +2172,99 @@ const CallModal = ({
               )}
             </button>
 
-            {/* CAMERA */}
+            {/* =================================================
+                CAMERA
 
-            {type ===
-              "video" && (
-              <button
-                type="button"
-                onClick={
-                  toggleCamera
+                IMPORTANT:
+                This button is now ALWAYS available,
+                including voice calls.
+            ================================================= */}
+
+            <button
+              type="button"
+              onClick={
+                toggleCamera
+              }
+              disabled={
+                connectionStatus !==
+                "Connected"
+              }
+              className={`
+                w-12
+                h-12
+                sm:w-14
+                sm:h-14
+                rounded-full
+                flex
+                items-center
+                justify-center
+                transition
+                border
+                disabled:opacity-40
+                disabled:cursor-not-allowed
+                ${
+                  isCameraOff
+                    ? "bg-white text-black border-white"
+                    : "bg-white/15 text-white border-white/10 backdrop-blur-xl"
                 }
-                className={`
-                  w-12
-                  h-12
-                  sm:w-14
-                  sm:h-14
-                  rounded-full
-                  flex
-                  items-center
-                  justify-center
-                  transition
-                  border
-                  ${
-                    isCameraOff
-                      ? "bg-white text-black border-white"
-                      : "bg-white/15 text-white border-white/10 backdrop-blur-xl"
-                  }
-                `}
-              >
-                {isCameraOff ? (
-                  <VideoOff
-                    size={21}
-                  />
-                ) : (
-                  <Video
-                    size={21}
-                  />
-                )}
-              </button>
-            )}
+              `}
+              title={
+                isCameraOff
+                  ? "Turn camera on"
+                  : "Turn camera off"
+              }
+            >
+              {isCameraOff ? (
+                <VideoOff
+                  size={21}
+                />
+              ) : (
+                <Video
+                  size={21}
+                />
+              )}
+            </button>
 
             {/* SCREEN */}
 
-            {type ===
-              "video" && (
-              <button
-                type="button"
-                onClick={
-                  toggleScreenShare
+            <button
+              type="button"
+              onClick={
+                toggleScreenShare
+              }
+              disabled={
+                connectionStatus !==
+                "Connected"
+              }
+              className={`
+                hidden sm:flex
+                w-12
+                h-12
+                sm:w-14
+                sm:h-14
+                rounded-full
+                items-center
+                justify-center
+                transition
+                border
+                disabled:opacity-40
+                disabled:cursor-not-allowed
+                ${
+                  isSharing
+                    ? "bg-blue-500 border-blue-400"
+                    : "bg-white/15 border-white/10 backdrop-blur-xl"
                 }
-                className={`
-                  hidden sm:flex
-                  w-12
-                  h-12
-                  sm:w-14
-                  sm:h-14
-                  rounded-full
-                  items-center
-                  justify-center
-                  transition
-                  border
-                  ${
-                    isSharing
-                      ? "bg-blue-500 border-blue-400"
-                      : "bg-white/15 border-white/10 backdrop-blur-xl"
-                  }
-                `}
-              >
-                <MonitorUp
-                  size={21}
-                />
-              </button>
-            )}
+              `}
+              title={
+                isSharing
+                  ? "Stop sharing"
+                  : "Share screen"
+              }
+            >
+              <MonitorUp
+                size={21}
+              />
+            </button>
 
             {/* END CALL */}
 
@@ -1908,7 +2340,9 @@ const CallModal = ({
                   ? "You are sharing your screen"
                   : isMuted
                   ? "Microphone muted"
-                  : "Connected securely"
+                  : isCameraOff
+                  ? "Camera off • Connected securely"
+                  : "Camera on • Connected securely"
                 : connectionStatus}
             </span>
           </div>
