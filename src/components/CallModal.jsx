@@ -7,7 +7,11 @@ import React, {
 } from "react";
 
 import AgoraRTC from "agora-rtc-sdk-ng";
-import { getAgoraToken } from "../utils/api";
+
+import {
+  getAgoraToken,
+  BACKEND,
+} from "../utils/api";
 
 import {
   Mic,
@@ -55,6 +59,22 @@ const getInitials = (value) => {
     .join("")
     .slice(0, 2)
     .toUpperCase();
+};
+
+/* =========================================================
+   AUTH
+========================================================= */
+
+const getAuthHeaders = () => {
+  const token =
+    localStorage.getItem("token") ||
+    localStorage.getItem("mintza_token");
+
+  return token
+    ? {
+        Authorization: `Bearer ${token}`,
+      }
+    : {};
 };
 
 /* =========================================================
@@ -130,7 +150,10 @@ const RemoteVideo = ({
     try {
       user.videoTrack.play(videoRef.current);
     } catch (err) {
-      console.error("Remote video play error:", err);
+      console.error(
+        "Remote video play error:",
+        err
+      );
     }
 
     return () => {
@@ -155,8 +178,16 @@ const RemoteVideo = ({
         relative
         overflow-hidden
         bg-neutral-900
-        ${compact ? "rounded-2xl" : "w-full h-full"}
-        ${active ? "ring-2 ring-green-400" : ""}
+        ${
+          compact
+            ? "rounded-2xl"
+            : "w-full h-full"
+        }
+        ${
+          active
+            ? "ring-2 ring-green-400"
+            : ""
+        }
       `}
     >
       {hasVideo ? (
@@ -168,7 +199,11 @@ const RemoteVideo = ({
         <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-neutral-800 to-black">
           <Avatar
             name={`User ${user?.uid}`}
-            size={compact ? "md" : "xl"}
+            size={
+              compact
+                ? "md"
+                : "xl"
+            }
             speaking={active}
           />
         </div>
@@ -290,7 +325,8 @@ const ParticipantTile = ({
         }
       `}
     >
-      {user?.videoTrack && !user?.hasVideoOff ? (
+      {user?.videoTrack &&
+      !user?.hasVideoOff ? (
         <RemoteVideo
           user={user}
           active={active}
@@ -343,34 +379,49 @@ const CallModal = ({
 
   const localVideoRef = useRef(null);
 
+  /*
+   * Prevent duplicate camera creation.
+   */
+  const creatingVideoRef = useRef(false);
+
+  /*
+   * Prevent duplicate screen creation.
+   */
+  const creatingScreenRef = useRef(false);
+
+  /*
+   * Used so cleanup knows whether component
+   * is still alive.
+   */
   const mountedRef = useRef(false);
 
-  const [isMuted, setIsMuted] = useState(false);
+  /* =======================================================
+     STATE
+  ======================================================= */
+
+  const [isMuted, setIsMuted] =
+    useState(false);
 
   /*
    * IMPORTANT:
    *
-   * Voice call:
-   *   camera starts OFF
-   *
-   * Video call:
-   *   camera starts ON
-   *
-   * But the camera button is available
-   * for BOTH call types.
+   * Camera is available regardless of whether
+   * the original call was "voice".
    */
-  const [isCameraOff, setIsCameraOff] = useState(
-    type !== "video"
-  );
+  const [isCameraOff, setIsCameraOff] =
+    useState(type !== "video");
 
-  const [isSharing, setIsSharing] = useState(false);
+  const [isSharing, setIsSharing] =
+    useState(false);
 
   const [connectionStatus, setConnectionStatus] =
     useState("Connecting...");
 
-  const [remoteUsers, setRemoteUsers] = useState([]);
+  const [remoteUsers, setRemoteUsers] =
+    useState([]);
 
-  const [seconds, setSeconds] = useState(0);
+  const [seconds, setSeconds] =
+    useState(0);
 
   const [activeSpeakerUid, setActiveSpeakerUid] =
     useState(null);
@@ -378,58 +429,73 @@ const CallModal = ({
   const [volumeLevels, setVolumeLevels] =
     useState({});
 
-  const [reactions, setReactions] = useState([]);
+  const [reactions, setReactions] =
+    useState([]);
 
   const [showParticipants, setShowParticipants] =
     useState(false);
 
-  const [showChat, setShowChat] = useState(false);
+  const [showChat, setShowChat] =
+    useState(false);
 
-  const [showMore, setShowMore] = useState(false);
+  const [showMore, setShowMore] =
+    useState(false);
 
   const [isFullscreen, setIsFullscreen] =
     useState(false);
 
-  const [message, setMessage] = useState("");
+  const [message, setMessage] =
+    useState("");
 
-  const [messages, setMessages] = useState([]);
+  const [messageStatus, setMessageStatus] =
+    useState("");
 
   /* =========================================================
      TIMER
   ========================================================= */
 
   useEffect(() => {
-    if (connectionStatus !== "Connected") {
+    if (
+      connectionStatus !==
+      "Connected"
+    ) {
       return;
     }
 
-    const interval = setInterval(() => {
-      setSeconds((value) => value + 1);
-    }, 1000);
+    const interval =
+      setInterval(() => {
+        setSeconds(
+          (value) => value + 1
+        );
+      }, 1000);
 
-    return () => clearInterval(interval);
+    return () =>
+      clearInterval(interval);
   }, [connectionStatus]);
 
   /* =========================================================
      FULLSCREEN
   ========================================================= */
 
-  const toggleFullscreen = useCallback(async () => {
-    try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-        setIsFullscreen(true);
-      } else {
-        await document.exitFullscreen();
-        setIsFullscreen(false);
+  const toggleFullscreen =
+    useCallback(async () => {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+
+          setIsFullscreen(true);
+        } else {
+          await document.exitFullscreen();
+
+          setIsFullscreen(false);
+        }
+      } catch (err) {
+        console.warn(
+          "Fullscreen unavailable:",
+          err
+        );
       }
-    } catch (err) {
-      console.warn(
-        "Fullscreen unavailable:",
-        err
-      );
-    }
-  }, []);
+    }, []);
 
   useEffect(() => {
     const handler = () => {
@@ -455,29 +521,93 @@ const CallModal = ({
      LOCAL VIDEO PLAY
   ========================================================= */
 
-  const playLocalVideo = useCallback(() => {
-    const videoTrack =
-      localTracksRef.current.video;
+  const playLocalVideo =
+    useCallback(() => {
+      const track =
+        localTracksRef.current.video;
 
-    const element = localVideoRef.current;
+      const element =
+        localVideoRef.current;
 
-    if (
-      !videoTrack ||
-      !element ||
-      isCameraOff
-    ) {
-      return;
-    }
+      if (!track || !element) {
+        return;
+      }
 
-    try {
-      videoTrack.play(element);
-    } catch (err) {
-      console.warn(
-        "Local video playback warning:",
-        err
-      );
-    }
-  }, [isCameraOff]);
+      try {
+        track.play(element);
+      } catch (err) {
+        console.warn(
+          "Local video playback warning:",
+          err
+        );
+      }
+    }, []);
+
+  /* =========================================================
+     CREATE CAMERA
+  ========================================================= */
+
+  const createAndPublishCamera =
+    useCallback(async () => {
+      const client =
+        clientRef.current;
+
+      if (!client) {
+        throw new Error(
+          "Agora client is not ready"
+        );
+      }
+
+      if (
+        localTracksRef.current.video
+      ) {
+        return localTracksRef.current
+          .video;
+      }
+
+      if (creatingVideoRef.current) {
+        return null;
+      }
+
+      creatingVideoRef.current = true;
+
+      try {
+        const videoTrack =
+          await AgoraRTC.createCameraVideoTrack();
+
+        localTracksRef.current.video =
+          videoTrack;
+
+        await client.publish(
+          videoTrack
+        );
+
+        if (
+          mountedRef.current
+        ) {
+          setIsCameraOff(false);
+
+          requestAnimationFrame(() => {
+            playLocalVideo();
+          });
+        }
+
+        return videoTrack;
+      } catch (err) {
+        try {
+          localTracksRef.current.video?.stop();
+          localTracksRef.current.video?.close();
+        } catch {}
+
+        localTracksRef.current.video =
+          null;
+
+        throw err;
+      } finally {
+        creatingVideoRef.current =
+          false;
+      }
+    }, [playLocalVideo]);
 
   /* =========================================================
      AGORA INITIALIZATION
@@ -513,7 +643,8 @@ const CallModal = ({
         ----------------------------------------------- */
 
         if (initialToken) {
-          token = initialToken;
+          token =
+            initialToken;
 
           appId =
             process.env
@@ -692,7 +823,12 @@ const CallModal = ({
 
                   return [
                     ...prev,
-                    user,
+                    {
+                      ...user,
+                      hasVideoOff:
+                        mediaType !==
+                        "video",
+                    },
                   ];
                 }
               );
@@ -752,6 +888,7 @@ const CallModal = ({
                     user.uid
                       ? {
                           ...item,
+
                           ...(mediaType ===
                           "video"
                             ? {
@@ -761,6 +898,7 @@ const CallModal = ({
                                   null,
                               }
                             : {}),
+
                           ...(mediaType ===
                           "audio"
                             ? {
@@ -885,7 +1023,7 @@ const CallModal = ({
 
         await client.join(
           appId,
-          channelName,
+          String(channelName),
           token,
           uid
         );
@@ -912,89 +1050,71 @@ const CallModal = ({
 
         /* -----------------------------------------------
            CAMERA
+           
+           IMPORTANT:
+           
+           We only automatically create the camera
+           when the original call type is "video".
+           
+           Voice calls still have a camera button.
+           Pressing it later creates and publishes
+           the camera dynamically.
         ----------------------------------------------- */
 
-        /*
-         * IMPORTANT:
-         *
-         * We create the camera track for BOTH
-         * audio and video calls.
-         *
-         * Audio call:
-         *   Track exists
-         *   Track is NOT published
-         *
-         * Video call:
-         *   Track exists
-         *   Track IS published
-         *
-         * This means a voice call can become
-         * a video call instantly.
-         */
+        if (
+          type === "video"
+        ) {
+          try {
+            await createAndPublishCamera();
+          } catch (err) {
+            console.warn(
+              "Camera unavailable:",
+              err
+            );
 
-        try {
-          const videoTrack =
-            await AgoraRTC.createCameraVideoTrack();
-
-          localTracksRef.current.video =
-            videoTrack;
-
-          if (type === "video") {
-            setIsCameraOff(false);
-          } else {
-            setIsCameraOff(true);
+            if (mounted) {
+              setIsCameraOff(
+                true
+              );
+            }
           }
-        } catch (err) {
-          console.warn(
-            "Camera unavailable:",
-            err
-          );
-
-          localTracksRef.current.video =
-            null;
-
-          setIsCameraOff(true);
         }
 
         /* -----------------------------------------------
-           PUBLISH INITIAL TRACKS
+           PUBLISH AUDIO
+           
+           If camera was created above it is already
+           published, so only publish audio here when
+           necessary.
         ----------------------------------------------- */
 
-        const tracks = [];
-
-        /*
-         * Microphone is always published initially.
-         */
         if (
-          localTracksRef.current.audio
+          localTracksRef.current
+            .audio
         ) {
-          tracks.push(
-            localTracksRef.current.audio
-          );
-        }
-
-        /*
-         * Camera is only published initially
-         * for video calls.
-         *
-         * Voice calls can publish it later
-         * with toggleCamera().
-         */
-        if (
-          localTracksRef.current.video &&
-          type === "video"
-        ) {
-          tracks.push(
-            localTracksRef.current.video
-          );
-        }
-
-        if (
-          tracks.length > 0
-        ) {
-          await client.publish(
-            tracks
-          );
+          try {
+            await client.publish(
+              localTracksRef.current
+                .audio
+            );
+          } catch (err) {
+            /*
+             * If the client says the track is already
+             * published, don't fail the whole call.
+             */
+            if (
+              !String(
+                err?.message ||
+                  ""
+              )
+                .toLowerCase()
+                .includes(
+                  "published"
+                )
+            ) {
+              throw err;
+            }
+          }
         }
 
         if (!mounted) {
@@ -1006,20 +1126,14 @@ const CallModal = ({
         ----------------------------------------------- */
 
         if (
-          localTracksRef.current.video &&
-          type === "video" &&
-          localVideoRef.current
+          localTracksRef.current
+            .video
         ) {
-          try {
-            localTracksRef.current.video.play(
-              localVideoRef.current
-            );
-          } catch (err) {
-            console.warn(
-              "Local video playback warning:",
-              err
-            );
-          }
+          requestAnimationFrame(
+            () => {
+              playLocalVideo();
+            }
+          );
         }
 
         setConnectionStatus(
@@ -1050,7 +1164,9 @@ const CallModal = ({
 
     return () => {
       mounted = false;
-      mountedRef.current = false;
+
+      mountedRef.current =
+        false;
 
       const cleanup =
         async () => {
@@ -1062,12 +1178,12 @@ const CallModal = ({
               localTracksRef.current;
 
             if (client) {
-              client.removeAllListeners();
+              try {
+                client.removeAllListeners();
+              } catch {}
             }
 
-            /* -----------------------------------------
-               SCREEN
-            ----------------------------------------- */
+            /* SCREEN */
 
             if (
               tracks.screen
@@ -1089,9 +1205,7 @@ const CallModal = ({
                 null;
             }
 
-            /* -----------------------------------------
-               VIDEO
-            ----------------------------------------- */
+            /* VIDEO */
 
             if (
               tracks.video
@@ -1105,9 +1219,7 @@ const CallModal = ({
                 null;
             }
 
-            /* -----------------------------------------
-               AUDIO
-            ----------------------------------------- */
+            /* AUDIO */
 
             if (
               tracks.audio
@@ -1121,9 +1233,7 @@ const CallModal = ({
                 null;
             }
 
-            /* -----------------------------------------
-               LEAVE
-            ----------------------------------------- */
+            /* LEAVE */
 
             if (client) {
               try {
@@ -1146,9 +1256,10 @@ const CallModal = ({
   }, [
     channelName,
     type,
-    isGroup,
     initialToken,
     initialUid,
+    createAndPublishCamera,
+    playLocalVideo,
   ]);
 
   /* =========================================================
@@ -1162,7 +1273,8 @@ const CallModal = ({
 
       try {
         const track =
-          localTracksRef.current.audio;
+          localTracksRef.current
+            .audio;
 
         if (!track) {
           return;
@@ -1184,8 +1296,7 @@ const CallModal = ({
   /* =========================================================
      CAMERA
      
-     IMPORTANT:
-     Camera works for BOTH audio and video calls.
+     Works for BOTH voice and video calls.
   ========================================================= */
 
   const toggleCamera =
@@ -1197,139 +1308,100 @@ const CallModal = ({
         return;
       }
 
-      try {
-        /*
-         * CAMERA OFF → CAMERA ON
-         */
+      /*
+       * TURN CAMERA OFF
+       */
 
-        if (isCameraOff) {
-          let videoTrack =
-            localTracksRef.current.video;
+      if (
+        !isCameraOff
+      ) {
+        const track =
+          localTracksRef.current
+            .video;
 
-          /*
-           * If camera track doesn't exist
-           * because permission/device was
-           * unavailable during initialization,
-           * create it now.
-           */
-          if (!videoTrack) {
-            try {
-              videoTrack =
-                await AgoraRTC.createCameraVideoTrack();
-
-              localTracksRef.current.video =
-                videoTrack;
-            } catch (err) {
-              console.error(
-                "Unable to access camera:",
-                err
-              );
-
-              setConnectionStatus(
-                "Camera unavailable"
-              );
-
-              return;
-            }
-          }
-
-          /*
-           * Publish video to Agora.
-           */
-          await client.publish(
-            videoTrack
+        if (!track) {
+          setIsCameraOff(
+            true
           );
 
-          /*
-           * Play local video.
-           */
-          if (
-            localVideoRef.current
-          ) {
-            try {
-              videoTrack.play(
-                localVideoRef.current
-              );
-            } catch (err) {
-              console.warn(
-                "Local camera playback warning:",
-                err
-              );
-            }
-          }
+          return;
+        }
 
-          /*
-           * Camera is now ON.
-           */
-          setIsCameraOff(
+        try {
+          await track.setEnabled(
             false
           );
 
-          /*
-           * Restore connected status
-           * if it was changed by a camera error.
-           */
-          if (
-            connectionStatus !==
-            "Connected"
-          ) {
-            setConnectionStatus(
-              "Connected"
-            );
-          }
-
-          return;
-        }
-
-        /*
-         * CAMERA ON → CAMERA OFF
-         */
-
-        const videoTrack =
-          localTracksRef.current.video;
-
-        if (!videoTrack) {
-          setIsCameraOff(true);
-          return;
-        }
-
-        /*
-         * Unpublish video so remote users
-         * immediately stop receiving it.
-         */
-        try {
-          await client.unpublish(
-            videoTrack
+          setIsCameraOff(
+            true
           );
         } catch (err) {
-          console.warn(
-            "Camera unpublish warning:",
+          console.error(
+            "Camera disable failed:",
             err
           );
         }
 
+        return;
+      }
+
+      /*
+       * TURN CAMERA ON
+       */
+
+      try {
         /*
-         * Stop playback locally.
-         *
-         * We intentionally DO NOT close
-         * the track here.
-         *
-         * This lets the user turn the
-         * camera back on without asking
-         * for a completely new track.
+         * If the track already exists, simply enable it.
          */
-        try {
-          videoTrack.stop();
-        } catch {}
+
+        if (
+          localTracksRef.current
+            .video
+        ) {
+          await localTracksRef.current.video.setEnabled(
+            true
+          );
+
+          setIsCameraOff(
+            false
+          );
+
+          requestAnimationFrame(
+            () => {
+              playLocalVideo();
+            }
+          );
+
+          return;
+        }
+
+        /*
+         * Voice call:
+         *
+         * Camera doesn't exist yet, so create it,
+         * publish it to the existing Agora channel.
+         */
+
+        await createAndPublishCamera();
+      } catch (err) {
+        console.error(
+          "Camera enable failed:",
+          err
+        );
 
         setIsCameraOff(
           true
         );
-      } catch (err) {
-        console.error(
-          "Camera toggle failed:",
-          err
+
+        setConnectionStatus(
+          "Camera unavailable"
         );
+
+        setTimeout(() => {
+          setConnectionStatus(
+            "Connected"
+          );
+        }, 2500);
       }
     };
 
@@ -1338,70 +1410,81 @@ const CallModal = ({
   ========================================================= */
 
   const stopScreenShare =
-    useCallback(async () => {
-      const client =
-        clientRef.current;
+    useCallback(
+      async () => {
+        const client =
+          clientRef.current;
 
-      const screenTrack =
-        localTracksRef.current.screen;
+        const screenTrack =
+          localTracksRef.current
+            .screen;
 
-      if (
-        !client ||
-        !screenTrack
-      ) {
-        setIsSharing(false);
-        return;
-      }
-
-      try {
-        await client.unpublish(
-          screenTrack
-        );
-      } catch {}
-
-      try {
-        screenTrack.stop();
-        screenTrack.close();
-      } catch {}
-
-      localTracksRef.current.screen =
-        null;
-
-      /*
-       * Restore camera after screen share
-       * only if camera was ON.
-       */
-      if (
-        localTracksRef.current.video &&
-        !isCameraOff
-      ) {
-        try {
-          await client.publish(
-            localTracksRef.current.video
+        if (
+          !client ||
+          !screenTrack
+        ) {
+          setIsSharing(
+            false
           );
 
-          if (
-            localVideoRef.current
-          ) {
-            localTracksRef.current.video.play(
-              localVideoRef.current
+          return;
+        }
+
+        try {
+          await client.unpublish(
+            screenTrack
+          );
+        } catch {}
+
+        try {
+          screenTrack.stop();
+          screenTrack.close();
+        } catch {}
+
+        localTracksRef.current.screen =
+          null;
+
+        /*
+         * Restore camera if it was enabled.
+         */
+
+        if (
+          localTracksRef.current
+            .video &&
+          !isCameraOff
+        ) {
+          try {
+            await client.publish(
+              localTracksRef.current
+                .video
+            );
+
+            playLocalVideo();
+          } catch (err) {
+            console.warn(
+              "Camera restore failed:",
+              err
             );
           }
-        } catch (err) {
-          console.warn(
-            "Camera restore failed:",
-            err
-          );
         }
-      }
 
-      setIsSharing(false);
-    }, [isCameraOff]);
+        setIsSharing(
+          false
+        );
+      },
+      [
+        isCameraOff,
+        playLocalVideo,
+      ]
+    );
 
   const toggleScreenShare =
     async () => {
-      if (isSharing) {
+      if (
+        isSharing
+      ) {
         await stopScreenShare();
+
         return;
       }
 
@@ -1411,6 +1494,15 @@ const CallModal = ({
       if (!client) {
         return;
       }
+
+      if (
+        creatingScreenRef.current
+      ) {
+        return;
+      }
+
+      creatingScreenRef.current =
+        true;
 
       try {
         const screenTrack =
@@ -1425,16 +1517,19 @@ const CallModal = ({
           screenTrack;
 
         /*
-         * Camera and screen cannot both
-         * occupy the same video slot.
+         * Agora allows one video publication
+         * at a time in this setup, so temporarily
+         * remove the camera.
          */
+
         if (
-          localTracksRef.current.video &&
-          !isCameraOff
+          localTracksRef.current
+            .video
         ) {
           try {
             await client.unpublish(
-              localTracksRef.current.video
+              localTracksRef.current
+                .video
             );
           } catch {}
         }
@@ -1446,12 +1541,16 @@ const CallModal = ({
         if (
           localVideoRef.current
         ) {
-          screenTrack.play(
-            localVideoRef.current
-          );
+          try {
+            screenTrack.play(
+              localVideoRef.current
+            );
+          } catch {}
         }
 
-        setIsSharing(true);
+        setIsSharing(
+          true
+        );
 
         screenTrack.on(
           "track-ended",
@@ -1465,7 +1564,15 @@ const CallModal = ({
           err
         );
 
-        setIsSharing(false);
+        localTracksRef.current.screen =
+          null;
+
+        setIsSharing(
+          false
+        );
+      } finally {
+        creatingScreenRef.current =
+          false;
       }
     };
 
@@ -1473,45 +1580,51 @@ const CallModal = ({
      REACTIONS
   ========================================================= */
 
-  const addReaction = (
-    emoji
-  ) => {
-    const id =
-      Date.now() +
-      Math.random();
+  const addReaction =
+    (emoji) => {
+      const id =
+        Date.now() +
+        Math.random();
 
-    setReactions(
-      (prev) => [
-        ...prev,
-        {
-          id,
-          emoji,
-          left:
-            30 +
-            Math.random() *
-              40,
-        },
-      ]
-    );
-
-    setTimeout(() => {
       setReactions(
-        (prev) =>
-          prev.filter(
-            (item) =>
-              item.id !==
-              id
-          )
+        (prev) => [
+          ...prev,
+          {
+            id,
+            emoji,
+            left:
+              30 +
+              Math.random() *
+                40,
+          },
+        ]
       );
-    }, 3000);
-  };
+
+      setTimeout(() => {
+        setReactions(
+          (prev) =>
+            prev.filter(
+              (item) =>
+                item.id !== id
+            )
+        );
+      }, 3000);
+    };
 
   /* =========================================================
      CHAT
+     
+     IMPORTANT:
+     
+     This sends into the SAME PostgreSQL-backed chat
+     used by ChatModule.
+     
+     ChatModule already listens to Socket.IO
+     "new-message" events for this chat ID.
   ========================================================= */
 
   const sendMessage =
-    () => {
+    async () => {
       const text =
         message.trim();
 
@@ -1519,18 +1632,122 @@ const CallModal = ({
         return;
       }
 
-      setMessages(
-        (prev) => [
-          ...prev,
-          {
-            id:
-              Date.now(),
-            text,
-          },
-        ]
+      if (!channelName) {
+        setMessageStatus(
+          "Chat unavailable"
+        );
+
+        return;
+      }
+
+      setMessageStatus(
+        "Sending..."
       );
 
-      setMessage("");
+      try {
+        const token =
+          localStorage.getItem(
+            "token"
+          ) ||
+          localStorage.getItem(
+            "mintza_token"
+          );
+
+        if (!token) {
+          throw new Error(
+            "You are not logged in"
+          );
+        }
+
+        /*
+         * channelName is the ChatModule's realChatId
+         * because ChatModule opens CallModal with:
+         *
+         * channelName={activeCall.chatId}
+         */
+
+        const response =
+          await fetch(
+            `${BACKEND}/api/chats/${encodeURIComponent(
+              channelName
+            )}/messages`,
+            {
+              method: "POST",
+
+              headers: {
+                "Content-Type":
+                  "application/json",
+
+                Authorization:
+                  `Bearer ${token}`,
+              },
+
+              body: JSON.stringify({
+                content: text,
+                type: "text",
+              }),
+            }
+          );
+
+        const raw =
+          await response.text();
+
+        let data = {};
+
+        try {
+          data = raw
+            ? JSON.parse(raw)
+            : {};
+        } catch {
+          data = {
+            message: raw,
+          };
+        }
+
+        if (!response.ok) {
+          throw new Error(
+            data?.error ||
+              data?.message ||
+              `Message failed (${response.status})`
+          );
+        }
+
+        /*
+         * Do NOT add the message to a second local
+         * message history.
+         *
+         * The normal ChatModule receives the socket
+         * event and displays it in the real chat.
+         */
+
+        setMessage("");
+
+        setMessageStatus(
+          "Sent"
+        );
+
+        setTimeout(() => {
+          setMessageStatus(
+            ""
+          );
+        }, 1500);
+      } catch (err) {
+        console.error(
+          "Call chat message failed:",
+          err
+        );
+
+        setMessageStatus(
+          err?.message ||
+            "Message failed"
+        );
+
+        setTimeout(() => {
+          setMessageStatus(
+            ""
+          );
+        }, 3000);
+      }
     };
 
   /* =========================================================
@@ -1558,6 +1775,15 @@ const CallModal = ({
   const participantCount =
     remoteUsers.length +
     1;
+
+  /* =========================================================
+     CURRENT DISPLAY USER
+  ========================================================= */
+
+  const displayRemoteUser =
+    activeRemoteUser ||
+    remoteUsers[0] ||
+    null;
 
   /* =========================================================
      RENDER
@@ -1623,9 +1849,7 @@ const CallModal = ({
             {remoteUsers.map(
               (user) => (
                 <RemoteVideo
-                  key={
-                    user.uid
-                  }
+                  key={user.uid}
                   user={user}
                   active={
                     activeSpeakerUid ===
@@ -1660,9 +1884,7 @@ const CallModal = ({
         ) : (
           <MainStage
             user={
-              activeRemoteUser ||
-              remoteUsers[0] ||
-              null
+              displayRemoteUser
             }
             isLocal={
               !remoteUsers.length
@@ -1693,9 +1915,7 @@ const CallModal = ({
       <header className="absolute top-0 left-0 right-0 z-50 p-4 sm:p-5 flex items-start justify-between">
         <div className="flex items-center gap-3">
           <Avatar
-            name={
-              callingUser
-            }
+            name={callingUser}
             size="sm"
           />
 
@@ -1757,6 +1977,8 @@ const CallModal = ({
         </div>
 
         <div className="flex items-center gap-2">
+          {/* CHAT */}
+
           <button
             type="button"
             onClick={() =>
@@ -1781,6 +2003,7 @@ const CallModal = ({
                   : "bg-black/40 text-white"
               }
             `}
+            title="Open chat"
           >
             <MessageCircle
               size={19}
@@ -1811,6 +2034,7 @@ const CallModal = ({
                     : "bg-black/40 text-white"
                 }
               `}
+              title="Participants"
             >
               <Users
                 size={19}
@@ -1952,11 +2176,20 @@ const CallModal = ({
       </div>
 
       {/* =====================================================
-          CHAT
+          CHAT PANEL
+          
+          This is NOT a second database chat.
+          
+          Sending uses:
+          
+          POST /api/chats/:channelName/messages
+          
+          The normal ChatModule socket listener then
+          receives the message.
       ===================================================== */}
 
       {showChat && (
-        <div className="absolute right-0 top-0 bottom-0 z-[90] w-full sm:w-80 bg-black/80 backdrop-blur-2xl border-l border-white/10 flex flex-col">
+        <div className="absolute right-0 top-0 bottom-0 z-[90] w-full sm:w-80 bg-black/85 backdrop-blur-2xl border-l border-white/10 flex flex-col">
           <div className="p-4 border-b border-white/10 flex items-center justify-between">
             <div>
               <h3 className="font-semibold">
@@ -1964,7 +2197,7 @@ const CallModal = ({
               </h3>
 
               <p className="text-xs text-white/40">
-                Live conversation
+                Messages go to your normal chat
               </p>
             </div>
 
@@ -1983,79 +2216,49 @@ const CallModal = ({
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
-            {messages.length ===
-            0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-white/30 text-sm text-center">
-                <MessageCircle
-                  size={36}
-                  className="mb-3"
-                />
+          <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
+            <MessageCircle
+              size={42}
+              className="text-white/20 mb-4"
+            />
 
-                <p>
-                  No messages yet
-                </p>
+            <p className="text-sm font-medium text-white/70">
+              Chat with {callingUser ||
+                "the other person"}
+            </p>
 
-                <p className="text-xs mt-1">
-                  Start the conversation
-                </p>
-              </div>
-            ) : (
-              messages.map(
-                (item) => (
-                  <div
-                    key={
-                      item.id
-                    }
-                    className="flex gap-2"
-                  >
-                    <Avatar
-                      name="You"
-                      size="sm"
-                    />
-
-                    <div>
-                      <div className="text-xs font-semibold">
-                        You
-                      </div>
-
-                      <div className="mt-1 px-3 py-2 rounded-2xl rounded-tl-md bg-white/10 text-sm">
-                        {
-                          item.text
-                        }
-                      </div>
-                    </div>
-                  </div>
-                )
-              )
-            )}
+            <p className="text-xs text-white/40 mt-2">
+              Messages sent here appear in your normal MintZa chat.
+            </p>
           </div>
 
           <div className="p-3 border-t border-white/10">
+            {messageStatus && (
+              <div className="text-center text-[11px] text-white/40 mb-2">
+                {messageStatus}
+              </div>
+            )}
+
             <div className="flex items-center gap-2 bg-white/10 rounded-full px-3 py-2">
               <input
-                value={
-                  message
-                }
-                onChange={(
-                  e
-                ) =>
+                value={message}
+                onChange={(e) =>
                   setMessage(
                     e.target.value
                   )
                 }
-                onKeyDown={(
-                  e
-                ) => {
+                onKeyDown={(e) => {
                   if (
                     e.key ===
                     "Enter"
                   ) {
+                    e.preventDefault();
+
                     sendMessage();
                   }
                 }}
                 placeholder="Message..."
-                className="flex-1 bg-transparent outline-none text-sm text-white placeholder:text-white/30"
+                className="flex-1 min-w-0 bg-transparent outline-none text-sm text-white placeholder:text-white/30"
               />
 
               <button
@@ -2066,6 +2269,7 @@ const CallModal = ({
                   )
                 }
                 className="text-white/60 hover:text-white"
+                title="React"
               >
                 <Smile
                   size={19}
@@ -2077,7 +2281,11 @@ const CallModal = ({
                 onClick={
                   sendMessage
                 }
-                className="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center"
+                disabled={
+                  !message.trim()
+                }
+                className="w-8 h-8 shrink-0 rounded-full bg-white text-black flex items-center justify-center disabled:opacity-30"
+                title="Send"
               >
                 <Send
                   size={15}
@@ -2101,7 +2309,7 @@ const CallModal = ({
       <div className="absolute bottom-0 left-0 right-0 z-50 pb-5 sm:pb-7 px-4">
         <div className="max-w-2xl mx-auto">
 
-          {/* Reaction row */}
+          {/* REACTION ROW */}
 
           <div className="flex justify-center gap-2 mb-4">
             {[
@@ -2132,7 +2340,7 @@ const CallModal = ({
             )}
           </div>
 
-          {/* Main controls */}
+          {/* MAIN CONTROLS */}
 
           <div className="flex items-center justify-center gap-3 sm:gap-4">
 
@@ -2160,6 +2368,11 @@ const CallModal = ({
                     : "bg-white/15 text-white border-white/10 backdrop-blur-xl"
                 }
               `}
+              title={
+                isMuted
+                  ? "Unmute"
+                  : "Mute"
+              }
             >
               {isMuted ? (
                 <MicOff
@@ -2172,22 +2385,17 @@ const CallModal = ({
               )}
             </button>
 
-            {/* =================================================
-                CAMERA
-
-                IMPORTANT:
-                This button is now ALWAYS available,
-                including voice calls.
-            ================================================= */}
+            {/* CAMERA
+               
+               IMPORTANT:
+               This button exists on BOTH voice
+               and video calls.
+            */}
 
             <button
               type="button"
               onClick={
                 toggleCamera
-              }
-              disabled={
-                connectionStatus !==
-                "Connected"
               }
               className={`
                 w-12
@@ -2200,8 +2408,6 @@ const CallModal = ({
                 justify-center
                 transition
                 border
-                disabled:opacity-40
-                disabled:cursor-not-allowed
                 ${
                   isCameraOff
                     ? "bg-white text-black border-white"
@@ -2225,16 +2431,16 @@ const CallModal = ({
               )}
             </button>
 
-            {/* SCREEN */}
+            {/* SCREEN SHARE
+               
+               Also available regardless of whether
+               the call started as voice or video.
+            */}
 
             <button
               type="button"
               onClick={
                 toggleScreenShare
-              }
-              disabled={
-                connectionStatus !==
-                "Connected"
               }
               className={`
                 hidden sm:flex
@@ -2247,8 +2453,6 @@ const CallModal = ({
                 justify-center
                 transition
                 border
-                disabled:opacity-40
-                disabled:cursor-not-allowed
                 ${
                   isSharing
                     ? "bg-blue-500 border-blue-400"
@@ -2289,6 +2493,7 @@ const CallModal = ({
                 shadow-red-500/30
                 transition
               "
+              title="End call"
             >
               <PhoneOff
                 size={24}
@@ -2322,6 +2527,7 @@ const CallModal = ({
                 hover:scale-105
                 active:scale-95
               "
+              title="Send reaction"
             >
               <Heart
                 size={22}
@@ -2330,7 +2536,7 @@ const CallModal = ({
             </button>
           </div>
 
-          {/* Status */}
+          {/* STATUS */}
 
           <div className="text-center mt-3">
             <span className="text-[11px] text-white/40">
@@ -2338,10 +2544,12 @@ const CallModal = ({
               "Connected"
                 ? isSharing
                   ? "You are sharing your screen"
-                  : isMuted
-                  ? "Microphone muted"
                   : isCameraOff
-                  ? "Camera off • Connected securely"
+                  ? isMuted
+                    ? "Microphone muted"
+                    : "Connected securely"
+                  : isMuted
+                  ? "Camera on • Microphone muted"
                   : "Camera on • Connected securely"
                 : connectionStatus}
             </span>
