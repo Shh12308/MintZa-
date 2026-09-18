@@ -2,9 +2,6 @@ import React, { Suspense } from "react";
 import { BrowserRouter } from "react-router-dom";
 import "./styles/global.css";
 
-import MintiCompanion
-
-  from "./components/Minti/MintiCompanion";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { InternetStatusProvider } from "./context/InternetStatusContext";
 import LoadingSpinner from "./components/LoadingSpinner";
@@ -33,7 +30,7 @@ function App() {
                 </Suspense>
 
                 <GlobalMusicPlayer />
-                <MintiCompanion />
+                
 
                 {/* Calm wellness companion */}
                 <WellnessCharacter />
