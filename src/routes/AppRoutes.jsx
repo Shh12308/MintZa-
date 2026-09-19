@@ -8,6 +8,9 @@ import {
   useUnifiedSearch,
 } from "../components/UnifiedSearch";
 
+// --- MintZa Navigation ---
+import MintZaNav from "../components/navigation/MintZaNav";
+
 // ================================================================
 // Lazy-loaded Pages
 // ================================================================
@@ -74,6 +77,22 @@ const ChatModule = lazy(() => import("../components/ChatModule"));
 const MessageRequest = lazy(() => import("../components/MessageRequest"));
 
 // ================================================================
+// SOCIAL LAYOUT
+// ================================================================
+
+function SocialLayout({ children }) {
+  return (
+    <>
+      <MintZaNav />
+
+      <main className="min-h-screen pb-20 md:ml-[82px] md:pb-0 lg:ml-[230px]">
+        {children}
+      </main>
+    </>
+  );
+}
+
+// ================================================================
 // SEARCH ROUTE WRAPPER
 // ================================================================
 
@@ -89,7 +108,6 @@ function SearchRoute() {
 
   const q = params.get("q") || "";
 
-  // Open search overlay when visiting /search?q=...
   useEffect(() => {
     if (!q) return;
 
@@ -106,7 +124,6 @@ function SearchRoute() {
     }
   }, [q, isOpen, query, setQuery, openSearch]);
 
-  // Keep URL synchronized with search query
   useEffect(() => {
     if (!isOpen) return;
 
@@ -123,7 +140,6 @@ function SearchRoute() {
     }
   }, [query, isOpen]);
 
-  // If search closes while on /search, return to previous page
   useEffect(() => {
     if (isOpen) return;
 
@@ -146,25 +162,78 @@ function SearchRoute() {
 function AppRoutes() {
   return (
     <UnifiedSearchProvider>
-      {/* Global search overlay */}
       <SearchOverlay />
 
       <Routes>
 
         {/* ======================================================
-            HOME
+            MINTZA SOCIAL
         ====================================================== */}
-        <Route path="/" element={<Home />} />
+
+        <Route
+          path="/"
+          element={
+            <SocialLayout>
+              <Home />
+            </SocialLayout>
+          }
+        />
+
+        <Route
+          path="/explore"
+          element={
+            <SocialLayout>
+              <ExplorePage />
+            </SocialLayout>
+          }
+        />
+
+        <Route
+          path="/music"
+          element={
+            <SocialLayout>
+              <Music />
+            </SocialLayout>
+          }
+        />
+
+        <Route
+          path="/lives"
+          element={
+            <SocialLayout>
+              <Livestreams />
+            </SocialLayout>
+          }
+        />
+
+        <Route
+          path="/messages"
+          element={
+            <SocialLayout>
+              <Messages />
+            </SocialLayout>
+          }
+        />
+
+        <Route
+          path="/myprofile"
+          element={
+            <SocialLayout>
+              <MyProfilePage />
+            </SocialLayout>
+          }
+        />
 
         {/* ======================================================
             SEARCH
-            IMPORTANT: Use SearchRoute, NOT another provider
         ====================================================== */}
+
         <Route path="/search" element={<SearchRoute />} />
 
         {/* ======================================================
             AUTH & VERIFICATION
         ====================================================== */}
+
         <Route path="/auth" element={<AuthPage />} />
         <Route path="/auth/callback" element={<AuthCallBack />} />
         <Route path="/callback" element={<CallBack />} />
@@ -174,56 +243,53 @@ function AppRoutes() {
         {/* ======================================================
             SOUND
         ====================================================== */}
+
         <Route path="/sound/:soundId" element={<SoundPage />} />
 
         {/* ======================================================
             VIDEO WATCH
         ====================================================== */}
+
         <Route path="/watch/:id" element={<Watch />} />
         <Route path="/watch" element={<Watch />} />
 
         {/* ======================================================
-            LIVESTREAMS
+            LIVESTREAM
         ====================================================== */}
+
         <Route path="/watchs/:id" element={<WatchStream />} />
         <Route path="/start" element={<StartStream />} />
-        <Route path="/lives" element={<Livestreams />} />
 
         {/* ======================================================
             UPLOAD
         ====================================================== */}
+
         <Route path="/uploadv" element={<VideoUploadPage />} />
         <Route path="/uploads" element={<UploadShorts />} />
         <Route path="/uploadm" element={<MusicUploadPage />} />
 
         {/* ======================================================
-            BROWSE & DISCOVER
+            BROWSE
         ====================================================== */}
-        <Route path="/explore" element={<ExplorePage />} />
+
         <Route path="/shorts/:id" element={<ShortsPage />} />
         <Route path="/shorts" element={<ShortsPage />} />
-        <Route path="/music" element={<Music />} />
         <Route path="/kids" element={<KidsBrowse />} />
         <Route path="/library" element={<Library />} />
 
-  {/* ======================================================
-    PROFILES
-====================================================== */}
+        {/* ======================================================
+            PROFILES
+        ====================================================== */}
 
-<Route
-  path="/myprofile"
-  element={<MyProfilePage />}
-/>
-
-
-<Route
-  path="/viewprofile/:username"
-  element={<ViewProfilePage />}
-/>
+        <Route
+          path="/viewprofile/:username"
+          element={<ViewProfilePage />}
+        />
 
         {/* ======================================================
             CREATOR & ADMIN
         ====================================================== */}
+
         <Route path="/dashboard" element={<CreatorDashboard />} />
         <Route path="/admin" element={<AdminDashboard />} />
         <Route path="/apply" element={<ApplyPage />} />
@@ -231,37 +297,50 @@ function AppRoutes() {
         {/* ======================================================
             SHOPPING & PREMIUM
         ====================================================== */}
+
         <Route path="/coin" element={<ShopPage />} />
         <Route path="/shop" element={<BrowsePage />} />
         <Route path="/createproduct" element={<CreateProduct />} />
         <Route path="/orders" element={<Orders />} />
         <Route path="/premium" element={<Premium />} />
 
-        <Route
-  path="/pet"
-  element={<PetSittingArea />}
-/>
-        
         {/* ======================================================
-            SOCIAL & MESSAGING
+            PET
         ====================================================== */}
 
-        {/* Direct chat by ID */}
-        <Route path="/chat/:id" element={<ChatModule />} />
+        <Route
+          path="/pet"
+          element={<PetSittingArea />}
+        />
 
-        {/* IMPORTANT:
-            MessageButton navigates to /chat with state.
-            This route allows that navigation to work.
-        */}
-        <Route path="/chat" element={<ChatModule />} />
+        {/* ======================================================
+            SOCIAL / CHAT
+        ====================================================== */}
 
-        <Route path="/messages" element={<Messages />} />
-        <Route path="/messagerequest" element={<MessageRequest />} />
-        <Route path="/notifications" element={<Notifications />} />
+        <Route
+          path="/chat/:id"
+          element={<ChatModule />}
+        />
+
+        <Route
+          path="/chat"
+          element={<ChatModule />}
+        />
+
+        <Route
+          path="/messagerequest"
+          element={<MessageRequest />}
+        />
+
+        <Route
+          path="/notifications"
+          element={<Notifications />}
+        />
 
         {/* ======================================================
             CONNECTIONS
         ====================================================== */}
+
         <Route
           path="/followers/:userId"
           element={<ConnectionsList />}
@@ -275,15 +354,34 @@ function AppRoutes() {
         {/* ======================================================
             FAITH
         ====================================================== */}
+
         <Route path="/faith" element={<Faith />} />
-        <Route path="/faith/read" element={<FaithRead />} />
+
+        <Route
+          path="/faith/read"
+          element={<FaithRead />}
+        />
+
         <Route
           path="/faith/read/:book/:chapter"
           element={<FaithRead />}
         />
-        <Route path="/faith/search" element={<FaithSearch />} />
-        <Route path="/faith/prayers" element={<FaithPrayers />} />
-        <Route path="/faith/bookmarks" element={<FaithBookmarks />} />
+
+        <Route
+          path="/faith/search"
+          element={<FaithSearch />}
+        />
+
+        <Route
+          path="/faith/prayers"
+          element={<FaithPrayers />}
+        />
+
+        <Route
+          path="/faith/bookmarks"
+          element={<FaithBookmarks />}
+        />
+
         <Route
           path="/faith/devotional"
           element={<FaithDevotional />}
@@ -292,6 +390,7 @@ function AppRoutes() {
         {/* ======================================================
             SETTINGS
         ====================================================== */}
+
         <Route
           path="/settings"
           element={<SettingsAndPrivacy />}
@@ -300,10 +399,27 @@ function AppRoutes() {
         {/* ======================================================
             GAMES
         ====================================================== */}
-        <Route path="/games" element={<GamesHub />} />
-        <Route path="/games/clicker" element={<CoinClicker />} />
-        <Route path="/games/catcher" element={<CoinCatcher />} />
-        <Route path="/games/memory" element={<MemoryMatch />} />
+
+        <Route
+          path="/games"
+          element={<GamesHub />}
+        />
+
+        <Route
+          path="/games/clicker"
+          element={<CoinClicker />}
+        />
+
+        <Route
+          path="/games/catcher"
+          element={<CoinCatcher />}
+        />
+
+        <Route
+          path="/games/memory"
+          element={<MemoryMatch />}
+        />
+
         <Route
           path="/games/wordscramble"
           element={<WordScramble />}
@@ -312,7 +428,11 @@ function AppRoutes() {
         {/* ======================================================
             404
         ====================================================== */}
-        <Route path="*" element={<NotFound />} />
+
+        <Route
+          path="*"
+          element={<NotFound />}
+        />
 
       </Routes>
     </UnifiedSearchProvider>
