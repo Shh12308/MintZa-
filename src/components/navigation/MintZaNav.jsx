@@ -1,62 +1,138 @@
-import React, { useState } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import React, { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Home,
   Compass,
-  Plus,
-  MessageCircle,
-  User,
-  Trophy,
-  Users,
-  X,
-  Video,
-  Image,
+  Play,
   Music,
   Radio,
-  PenLine,
+  MessageCircle,
+  User,
+  Gamepad2,
+  ShoppingBag,
+  Crown,
+  Heart,
+  Settings,
+  Bell,
+  Library,
+  X,
+  Menu,
+  Plus,
+  Upload,
+  ChevronRight,
 } from "lucide-react";
 
-const MAIN_PAGES = [
+const PAGE_GROUPS = [
   {
-    path: "/",
-    label: "Home",
-    icon: Home,
+    title: "Main",
+    items: [
+      {
+        label: "Home",
+        description: "Your personalised feed",
+        icon: Home,
+        path: "/",
+      },
+      {
+        label: "Explore",
+        description: "Discover new content",
+        icon: Compass,
+        path: "/explore",
+      },
+      {
+        label: "Shorts",
+        description: "Quick videos",
+        icon: Play,
+        path: "/shorts",
+      },
+      {
+        label: "Music",
+        description: "Listen & discover",
+        icon: Music,
+        path: "/music",
+      },
+      {
+        label: "Live",
+        description: "Watch live creators",
+        icon: Radio,
+        path: "/lives",
+      },
+    ],
   },
+
   {
-    path: "/explore",
-    label: "Discover",
-    icon: Compass,
+    title: "You",
+    items: [
+      {
+        label: "Messages",
+        description: "Chat with friends",
+        icon: MessageCircle,
+        path: "/messages",
+      },
+      {
+        label: "Notifications",
+        description: "See what's happening",
+        icon: Bell,
+        path: "/notifications",
+      },
+      {
+        label: "Profile",
+        description: "Your MintZa profile",
+        icon: User,
+        path: "/myprofile",
+      },
+      {
+        label: "Library",
+        description: "Saved content",
+        icon: Library,
+        path: "/library",
+      },
+    ],
   },
+
   {
-    path: "/messages",
-    label: "Messages",
-    icon: MessageCircle,
-  },
-  {
-    path: "/myprofile",
-    label: "Profile",
-    icon: User,
+    title: "More MintZa",
+    items: [
+      {
+        label: "Games",
+        description: "Play MintZa games",
+        icon: Gamepad2,
+        path: "/games",
+      },
+      {
+        label: "Shop",
+        description: "Explore the marketplace",
+        icon: ShoppingBag,
+        path: "/shop",
+      },
+      {
+        label: "Premium",
+        description: "Unlock more features",
+        icon: Crown,
+        path: "/premium",
+      },
+      {
+        label: "Faith",
+        description: "Faith & devotionals",
+        icon: Heart,
+        path: "/faith",
+      },
+    ],
   },
 ];
 
-const CREATE_OPTIONS = [
+const CREATE_ITEMS = [
   {
-    label: "Video",
-    icon: Video,
+    label: "Upload Video",
+    icon: Upload,
     path: "/uploadv",
   },
   {
-    label: "Short",
-    icon: Video,
+    label: "Create Short",
+    icon: Play,
     path: "/uploads",
   },
   {
-    label: "Photo",
-    icon: Image,
-    path: "/create",
-  },
-  {
-    label: "Music",
+    label: "Upload Music",
     icon: Music,
     path: "/uploadm",
   },
@@ -65,18 +141,79 @@ const CREATE_OPTIONS = [
     icon: Radio,
     path: "/start",
   },
-  {
-    label: "Quest",
-    icon: Trophy,
-    path: "/quests",
-  },
 ];
 
 export default function MintZaNav() {
   const navigate = useNavigate();
   const location = useLocation();
 
+  const [open, setOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+
+  const menuRef = useRef(null);
+
+  /* ============================================================
+     CLOSE MENU WHEN CLICKING OUTSIDE
+  ============================================================ */
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(event.target)
+      ) {
+        setOpen(false);
+        setCreateOpen(false);
+      }
+    };
+
+    document.addEventListener(
+      "mousedown",
+      handleClickOutside
+    );
+
+    return () => {
+      document.removeEventListener(
+        "mousedown",
+        handleClickOutside
+      );
+    };
+  }, []);
+
+  /* ============================================================
+     CLOSE WITH ESC
+  ============================================================ */
+
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        setCreateOpen(false);
+      }
+    };
+
+    document.addEventListener(
+      "keydown",
+      handleKeyDown
+    );
+
+    return () => {
+      document.removeEventListener(
+        "keydown",
+        handleKeyDown
+      );
+    };
+  }, []);
+
+  /* ============================================================
+     NAVIGATION
+  ============================================================ */
+
+  const goTo = (path) => {
+    setOpen(false);
+    setCreateOpen(false);
+    navigate(path);
+  };
 
   const isActive = (path) => {
     if (path === "/") {
@@ -86,367 +223,387 @@ export default function MintZaNav() {
     return location.pathname.startsWith(path);
   };
 
-  const openCreate = () => {
-    setCreateOpen(true);
-  };
-
-  const closeCreate = () => {
-    setCreateOpen(false);
-  };
-
-  const goTo = (path) => {
-    setCreateOpen(false);
-    navigate(path);
-  };
-
   return (
     <>
-      {/* =====================================================
-          MOBILE BOTTOM NAV
-      ====================================================== */}
+      {/* ========================================================
+          FLOATING MENU BUTTON
+      ======================================================== */}
 
-      <nav
+      <div
+        ref={menuRef}
         className="
-          fixed bottom-0 left-0 right-0 z-[9000]
-          border-t border-white/[0.08]
-          bg-[#080a10]/95
-          backdrop-blur-2xl
-          md:hidden
+          fixed
+          bottom-5
+          left-5
+          z-[9998]
+          md:bottom-6
+          md:left-6
         "
       >
-        <div
-          className="
-            mx-auto
-            flex h-[68px]
-            max-w-xl
-            items-center
-            justify-around
-            px-3
-          "
-        >
-          {/* Home */}
-          <NavItem
-            icon={Home}
-            label="Home"
-            active={isActive("/")}
-            onClick={() => navigate("/")}
-          />
-
-          {/* Discover */}
-          <NavItem
-            icon={Compass}
-            label="Discover"
-            active={isActive("/explore")}
-            onClick={() => navigate("/explore")}
-          />
-
-          {/* CREATE */}
-          <button
-            type="button"
-            onClick={openCreate}
-            aria-label="Create"
-            className="
-              relative
-              flex h-12 w-12
-              items-center justify-center
-              rounded-2xl
-              bg-white
-              text-black
-              shadow-[0_6px_25px_rgba(255,255,255,.12)]
-              transition
-              hover:scale-105
-              active:scale-95
-            "
-          >
-            <Plus
-              size={25}
-              strokeWidth={2.5}
-              className={`
-                transition-transform duration-200
-                ${createOpen ? "rotate-45" : ""}
-              `}
-            />
-          </button>
-
-          {/* Messages */}
-          <NavItem
-            icon={MessageCircle}
-            label="Messages"
-            active={isActive("/messages")}
-            onClick={() => navigate("/messages")}
-          />
-
-          {/* Profile */}
-          <NavItem
-            icon={User}
-            label="Profile"
-            active={isActive("/myprofile")}
-            onClick={() => navigate("/myprofile")}
-          />
-        </div>
-      </nav>
-
-      {/* =====================================================
-          DESKTOP NAV
-      ====================================================== */}
-
-      <aside
-        className="
-          fixed left-0 top-0 bottom-0 z-[9000]
-          hidden w-[82px]
-          flex-col items-center
-          border-r border-white/[0.07]
-          bg-[#080a10]/95
-          py-5
-          backdrop-blur-2xl
-          md:flex
-          lg:w-[230px]
-          lg:items-stretch
-          lg:px-3
-        "
-      >
-        {/* Logo */}
         <button
           type="button"
-          onClick={() => navigate("/")}
+          onClick={() => {
+            setOpen((value) => !value);
+            setCreateOpen(false);
+          }}
+          aria-label="Open MintZa navigation"
+          aria-expanded={open}
           className="
-            mb-8
-            flex items-center justify-center
-            lg:justify-start
-            lg:px-3
+            group
+            flex
+            items-center
+            gap-2
+            rounded-2xl
+            border
+            border-white/10
+            bg-[#11141c]/95
+            px-4
+            py-3
+            text-white
+            shadow-[0_10px_40px_rgba(0,0,0,.45)]
+            backdrop-blur-xl
+            transition-all
+            duration-200
+            hover:-translate-y-1
+            hover:border-cyan-300/30
+            hover:bg-[#171b25]
+            active:scale-95
           "
         >
           <span
             className="
-              text-xl font-black
-              tracking-tight
-              text-white
+              flex
+              h-8
+              w-8
+              items-center
+              justify-center
+              rounded-xl
+              bg-cyan-300/10
+              text-cyan-300
             "
           >
-            <span className="text-cyan-300">M</span>
-            <span className="hidden lg:inline">intZa</span>
+            {open ? (
+              <X size={19} />
+            ) : (
+              <Menu size={19} />
+            )}
+          </span>
+
+          <span className="hidden text-sm font-bold sm:block">
+            MintZa
           </span>
         </button>
 
-        {/* Navigation */}
-        <div className="flex flex-1 flex-col gap-2">
-          {MAIN_PAGES.slice(0, 2).map((item) => (
-            <DesktopNavItem
-              key={item.path}
-              {...item}
-              active={isActive(item.path)}
-              onClick={() => navigate(item.path)}
-            />
-          ))}
+        {/* ======================================================
+            MENU PANEL
+        ====================================================== */}
 
-          {/* Create */}
-          <button
-            type="button"
-            onClick={openCreate}
+        {open && (
+          <div
             className="
-              group
-              flex items-center
-              justify-center
-              gap-3
-              rounded-xl
-              px-3 py-3
-              text-gray-400
-              transition
-              hover:bg-white/[0.06]
-              hover:text-white
-              lg:justify-start
+              absolute
+              bottom-[calc(100%+12px)]
+              left-0
+              w-[330px]
+              max-w-[calc(100vw-32px)]
+              overflow-hidden
+              rounded-3xl
+              border
+              border-white/10
+              bg-[#0d1017]/98
+              shadow-[0_25px_80px_rgba(0,0,0,.55)]
+              backdrop-blur-2xl
+              animate-[mintzaMenuIn_.18s_ease-out]
             "
           >
-            <span
+            {/* ==================================================
+                HEADER
+            ================================================== */}
+
+            <div
               className="
-                flex h-9 w-9
-                shrink-0
-                items-center justify-center
-                rounded-xl
-                bg-white
-                text-black
+                flex
+                items-center
+                justify-between
+                border-b
+                border-white/[0.07]
+                px-5
+                py-4
               "
             >
-              <Plus size={19} />
-            </span>
-
-            <span className="hidden text-sm font-semibold lg:block">
-              Create
-            </span>
-          </button>
-
-          {/* Quests */}
-          <DesktopNavItem
-            path="/quests"
-            label="Quests"
-            icon={Trophy}
-            active={isActive("/quests")}
-            onClick={() => navigate("/quests")}
-          />
-
-          {/* Circles */}
-          <DesktopNavItem
-            path="/circles"
-            label="Circles"
-            icon={Users}
-            active={isActive("/circles")}
-            onClick={() => navigate("/circles")}
-          />
-
-          {/* Music */}
-          <DesktopNavItem
-            path="/music"
-            label="Music"
-            icon={Music}
-            active={isActive("/music")}
-            onClick={() => navigate("/music")}
-          />
-
-          {/* Live */}
-          <DesktopNavItem
-            path="/lives"
-            label="Live"
-            icon={Radio}
-            active={isActive("/lives")}
-            onClick={() => navigate("/lives")}
-          />
-        </div>
-
-        {/* Bottom */}
-        <div className="mt-auto">
-          <DesktopNavItem
-            path="/messages"
-            label="Messages"
-            icon={MessageCircle}
-            active={isActive("/messages")}
-            onClick={() => navigate("/messages")}
-          />
-
-          <DesktopNavItem
-            path="/myprofile"
-            label="Profile"
-            icon={User}
-            active={isActive("/myprofile")}
-            onClick={() => navigate("/myprofile")}
-          />
-        </div>
-      </aside>
-
-      {/* =====================================================
-          CREATE SHEET
-      ====================================================== */}
-
-      {createOpen && (
-        <div
-          className="
-            fixed inset-0 z-[10000]
-            flex items-end justify-center
-            bg-black/60
-            p-4
-            backdrop-blur-sm
-            md:items-center
-          "
-          onClick={closeCreate}
-        >
-          <div
-            onClick={(event) => event.stopPropagation()}
-            className="
-              w-full max-w-md
-              rounded-3xl
-              border border-white/[0.1]
-              bg-[#10131b]
-              p-5
-              shadow-2xl
-              animate-[navSheet_.2s_ease-out]
-            "
-          >
-            {/* Header */}
-            <div className="mb-5 flex items-center justify-between">
               <div>
-                <h2 className="text-xl font-bold text-white">
-                  Create
-                </h2>
+                <p className="text-lg font-black text-white">
+                  MintZa
+                </p>
 
-                <p className="mt-1 text-xs text-gray-500">
-                  Make something for MintZa
+                <p className="text-xs text-gray-500">
+                  Where would you like to go?
                 </p>
               </div>
 
               <button
                 type="button"
-                onClick={closeCreate}
+                onClick={() => setOpen(false)}
                 className="
-                  flex h-9 w-9
-                  items-center justify-center
+                  flex
+                  h-8
+                  w-8
+                  items-center
+                  justify-center
                   rounded-full
-                  bg-white/5
-                  text-gray-400
+                  text-gray-500
                   transition
                   hover:bg-white/10
                   hover:text-white
                 "
               >
-                <X size={18} />
+                <X size={17} />
               </button>
             </div>
 
-            {/* Options */}
-            <div className="grid grid-cols-3 gap-3">
-              {CREATE_OPTIONS.map((option) => {
-                const Icon = option.icon;
+            {/* ==================================================
+                PAGE GROUPS
+            ================================================== */}
 
-                return (
-                  <button
-                    key={option.label}
-                    type="button"
-                    onClick={() => goTo(option.path)}
+            <div
+              className="
+                max-h-[65vh]
+                overflow-y-auto
+                p-3
+              "
+            >
+              {PAGE_GROUPS.map((group) => (
+                <div
+                  key={group.title}
+                  className="mb-4 last:mb-1"
+                >
+                  <p
                     className="
-                      group
-                      flex flex-col
-                      items-center
-                      justify-center
-                      gap-2
-                      rounded-2xl
-                      border border-white/[0.07]
-                      bg-white/[0.035]
-                      p-4
-                      transition
-                      hover:-translate-y-1
-                      hover:bg-white/[0.07]
-                      hover:border-cyan-300/20
-                      active:scale-95
+                      px-3
+                      pb-2
+                      text-[10px]
+                      font-bold
+                      uppercase
+                      tracking-[0.18em]
+                      text-gray-600
                     "
                   >
-                    <span
-                      className="
-                        flex h-11 w-11
-                        items-center justify-center
-                        rounded-xl
-                        bg-cyan-300/10
-                        text-cyan-300
-                        transition
-                        group-hover:bg-cyan-300/15
-                      "
-                    >
-                      <Icon size={20} />
+                    {group.title}
+                  </p>
+
+                  <div className="space-y-1">
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      const active = isActive(item.path);
+
+                      return (
+                        <button
+                          key={item.path}
+                          type="button"
+                          onClick={() => goTo(item.path)}
+                          className={`
+                            group/item
+                            flex
+                            w-full
+                            items-center
+                            gap-3
+                            rounded-2xl
+                            px-3
+                            py-3
+                            text-left
+                            transition-all
+                            ${
+                              active
+                                ? "bg-cyan-300/10"
+                                : "hover:bg-white/[0.055]"
+                            }
+                          `}
+                        >
+                          <span
+                            className={`
+                              flex
+                              h-10
+                              w-10
+                              shrink-0
+                              items-center
+                              justify-center
+                              rounded-xl
+                              transition
+                              ${
+                                active
+                                  ? "bg-cyan-300/15 text-cyan-300"
+                                  : "bg-white/[0.045] text-gray-400 group-hover/item:text-white"
+                              }
+                            `}
+                          >
+                            <Icon size={19} />
+                          </span>
+
+                          <span className="min-w-0 flex-1">
+                            <span
+                              className={`
+                                block
+                                text-sm
+                                font-semibold
+                                ${
+                                  active
+                                    ? "text-cyan-300"
+                                    : "text-gray-200"
+                                }
+                              `}
+                            >
+                              {item.label}
+                            </span>
+
+                            <span className="block truncate text-[11px] text-gray-600">
+                              {item.description}
+                            </span>
+                          </span>
+
+                          <ChevronRight
+                            size={16}
+                            className="
+                              text-gray-700
+                              transition
+                              group-hover/item:translate-x-0.5
+                              group-hover/item:text-gray-400
+                            "
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+
+              {/* ==================================================
+                  CREATE
+              ================================================== */}
+
+              <div className="border-t border-white/[0.07] pt-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCreateOpen((value) => !value)
+                  }
+                  className="
+                    flex
+                    w-full
+                    items-center
+                    gap-3
+                    rounded-2xl
+                    bg-white/[0.035]
+                    px-3
+                    py-3
+                    text-left
+                    transition
+                    hover:bg-white/[0.07]
+                  "
+                >
+                  <span
+                    className="
+                      flex
+                      h-10
+                      w-10
+                      items-center
+                      justify-center
+                      rounded-xl
+                      bg-white
+                      text-black
+                    "
+                  >
+                    <Plus size={20} />
+                  </span>
+
+                  <span className="flex-1">
+                    <span className="block text-sm font-bold text-white">
+                      Create
                     </span>
 
-                    <span className="text-xs font-semibold text-gray-300">
-                      {option.label}
+                    <span className="block text-[11px] text-gray-600">
+                      Share something with MintZa
                     </span>
-                  </button>
-                );
-              })}
+                  </span>
+
+                  <ChevronRight
+                    size={16}
+                    className={`
+                      text-gray-500
+                      transition-transform
+                      ${
+                        createOpen
+                          ? "rotate-90"
+                          : ""
+                      }
+                    `}
+                  />
+                </button>
+
+                {/* CREATE OPTIONS */}
+
+                {createOpen && (
+                  <div
+                    className="
+                      mt-2
+                      grid
+                      grid-cols-2
+                      gap-2
+                      rounded-2xl
+                      bg-black/20
+                      p-2
+                    "
+                  >
+                    {CREATE_ITEMS.map((item) => {
+                      const Icon = item.icon;
+
+                      return (
+                        <button
+                          key={item.path}
+                          type="button"
+                          onClick={() => goTo(item.path)}
+                          className="
+                            flex
+                            items-center
+                            gap-2
+                            rounded-xl
+                            border
+                            border-white/[0.05]
+                            bg-white/[0.025]
+                            p-3
+                            text-left
+                            transition
+                            hover:bg-white/[0.07]
+                            active:scale-95
+                          "
+                        >
+                          <Icon
+                            size={17}
+                            className="text-cyan-300"
+                          />
+
+                          <span className="text-[11px] font-semibold text-gray-300">
+                            {item.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
+
+      {/* ========================================================
+          ANIMATION
+      ======================================================== */}
 
       <style>{`
-        @keyframes navSheet {
+        @keyframes mintzaMenuIn {
           from {
             opacity: 0;
-            transform: translateY(20px) scale(.98);
+            transform: translateY(8px) scale(.97);
           }
 
           to {
@@ -456,100 +613,5 @@ export default function MintZaNav() {
         }
       `}</style>
     </>
-  );
-}
-
-/* ============================================================
-   MOBILE ITEM
-============================================================ */
-
-function NavItem({
-  icon: Icon,
-  label,
-  active,
-  onClick,
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="
-        flex min-w-[50px]
-        flex-col items-center
-        justify-center
-        gap-1
-        py-1
-      "
-    >
-      <span
-        className={`
-          transition
-          ${
-            active
-              ? "text-cyan-300"
-              : "text-gray-500"
-          }
-        `}
-      >
-        <Icon
-          size={21}
-          strokeWidth={active ? 2.5 : 1.8}
-        />
-      </span>
-
-      <span
-        className={`
-          text-[9px] font-medium
-          ${
-            active
-              ? "text-cyan-300"
-              : "text-gray-600"
-          }
-        `}
-      >
-        {label}
-      </span>
-    </button>
-  );
-}
-
-/* ============================================================
-   DESKTOP ITEM
-============================================================ */
-
-function DesktopNavItem({
-  icon: Icon,
-  label,
-  active,
-  onClick,
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`
-        flex items-center
-        justify-center
-        gap-3
-        rounded-xl
-        px-3 py-3
-        transition
-        lg:justify-start
-        ${
-          active
-            ? "bg-cyan-300/10 text-cyan-300"
-            : "text-gray-500 hover:bg-white/[0.05] hover:text-white"
-        }
-      `}
-    >
-      <Icon
-        size={20}
-        strokeWidth={active ? 2.4 : 1.8}
-      />
-
-      <span className="hidden text-sm font-semibold lg:block">
-        {label}
-      </span>
-    </button>
   );
 }
