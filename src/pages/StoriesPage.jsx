@@ -1,4 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   ArrowLeft,
   ChevronLeft,
@@ -15,14 +21,19 @@ import {
 import { useNavigate } from "react-router-dom";
 
 /*
+  ============================================================
   MintZa Stories V1
+  ============================================================
 
-  Frontend-only for now.
+  Frontend-only story viewer.
 
-  Later replace MOCK_STORIES with:
-    GET /api/stories
+  Later replace MOCK_STORIES with your Node/PostgreSQL API.
 
-  Suggested backend shape:
+  Suggested API:
+
+  GET /api/stories
+
+  Example story:
 
   {
     id,
@@ -40,6 +51,8 @@ import { useNavigate } from "react-router-dom";
     allowReplies,
     visibility
   }
+
+  ============================================================
 */
 
 const STORY_DURATION = 5000;
@@ -54,11 +67,12 @@ const MOCK_STORIES = [
       avatar: "https://i.pravatar.cc/150?img=12",
     },
     mediaUrl:
-      "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=900&q=85",
+      "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=1200&q=85",
     mediaType: "image",
     caption: "Having a good day 💙",
     allowReplies: true,
   },
+
   {
     id: "story-2",
     user: {
@@ -68,11 +82,12 @@ const MOCK_STORIES = [
       avatar: "https://i.pravatar.cc/150?img=32",
     },
     mediaUrl:
-      "https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=900&q=85",
+      "https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1200&q=85",
     mediaType: "image",
     caption: "Weekend vibes ✨",
     allowReplies: true,
   },
+
   {
     id: "story-3",
     user: {
@@ -82,11 +97,12 @@ const MOCK_STORIES = [
       avatar: "https://i.pravatar.cc/150?img=49",
     },
     mediaUrl:
-      "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=900&q=85",
+      "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1200&q=85",
     mediaType: "image",
     caption: "Go outside today 🌿",
     allowReplies: false,
   },
+
   {
     id: "story-4",
     user: {
@@ -96,7 +112,7 @@ const MOCK_STORIES = [
       avatar: "https://i.pravatar.cc/150?img=47",
     },
     mediaUrl:
-      "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=85",
+      "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1200&q=85",
     mediaType: "image",
     caption: "Night sky 🌙",
     allowReplies: true,
@@ -106,6 +122,8 @@ const MOCK_STORIES = [
 export default function StoriesPage() {
   const navigate = useNavigate();
 
+  const stories = useMemo(() => MOCK_STORIES, []);
+
   const [activeIndex, setActiveIndex] = useState(0);
   const [progress, setProgress] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -114,50 +132,89 @@ export default function StoriesPage() {
   const [reply, setReply] = useState("");
   const [showMore, setShowMore] = useState(false);
 
-  const timerRef = useRef(null);
-  const progressRef = useRef(null);
-
-  const stories = useMemo(() => MOCK_STORIES, []);
+  const animationFrameRef = useRef(null);
+  const startTimeRef = useRef(null);
 
   const story = stories[activeIndex];
 
-  const goNext = () => {
+  /*
+    ============================================================
+    Reset story state
+    ============================================================
+  */
+
+  const resetStoryState = useCallback(() => {
+    setProgress(0);
+    setLiked(false);
+    setReply("");
+    setShowMore(false);
+  }, []);
+
+  /*
+    ============================================================
+    NEXT STORY
+    ============================================================
+  */
+
+  const goNext = useCallback(() => {
     if (activeIndex >= stories.length - 1) {
       navigate("/");
       return;
     }
 
     setActiveIndex((value) => value + 1);
-    setProgress(0);
-    setLiked(false);
-    setReply("");
-  };
+    resetStoryState();
+  }, [
+    activeIndex,
+    stories.length,
+    navigate,
+    resetStoryState,
+  ]);
 
-  const goPrevious = () => {
+  /*
+    ============================================================
+    PREVIOUS STORY
+    ============================================================
+  */
+
+  const goPrevious = useCallback(() => {
     if (activeIndex <= 0) {
       setProgress(0);
       return;
     }
 
     setActiveIndex((value) => value - 1);
-    setProgress(0);
-    setLiked(false);
-    setReply("");
-  };
+    resetStoryState();
+  }, [activeIndex, resetStoryState]);
 
   /*
-    Story timer.
+    ============================================================
+    STORY TIMER
+    ============================================================
 
-    requestAnimationFrame makes the progress animation
-    smoother than repeatedly changing state every 100ms.
+    requestAnimationFrame gives us a smoother progress bar
+    than repeatedly using setInterval.
   */
+
   useEffect(() => {
-    if (paused) return;
+    if (paused) {
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
 
-    let startTime = performance.now();
+      return undefined;
+    }
 
-    const animate = (now) => {
-      const elapsed = now - startTime;
+    startTimeRef.current = performance.now();
+
+    const animate = (currentTime) => {
+      if (!startTimeRef.current) {
+        startTimeRef.current = currentTime;
+      }
+
+      const elapsed =
+        currentTime - startTimeRef.current;
+
       const percentage = Math.min(
         (elapsed / STORY_DURATION) * 100,
         100
@@ -170,22 +227,28 @@ export default function StoriesPage() {
         return;
       }
 
-      progressRef.current = requestAnimationFrame(animate);
+      animationFrameRef.current =
+        requestAnimationFrame(animate);
     };
 
-    progressRef.current = requestAnimationFrame(animate);
+    animationFrameRef.current =
+      requestAnimationFrame(animate);
 
     return () => {
-      if (progressRef.current) {
-        cancelAnimationFrame(progressRef.current);
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(
+          animationFrameRef.current
+        );
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeIndex, paused]);
+  }, [activeIndex, paused, goNext]);
 
   /*
-    Keyboard controls.
+    ============================================================
+    KEYBOARD CONTROLS
+    ============================================================
   */
+
   useEffect(() => {
     const handleKeyDown = (event) => {
       if (event.key === "ArrowRight") {
@@ -202,35 +265,85 @@ export default function StoriesPage() {
 
       if (event.key === " ") {
         event.preventDefault();
+
         setPaused((value) => !value);
       }
     };
 
-    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener(
+      "keydown",
+      handleKeyDown
+    );
 
     return () => {
-      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener(
+        "keydown",
+        handleKeyDown
+      );
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeIndex]);
+  }, [goNext, goPrevious, navigate]);
+
+  /*
+    ============================================================
+    REPLY
+    ============================================================
+  */
 
   const submitReply = (event) => {
     event.preventDefault();
 
-    if (!reply.trim()) return;
+    const message = reply.trim();
+
+    if (!message) return;
 
     /*
-      Later:
+      Later connect this to:
+
       POST /api/stories/:storyId/replies
+
+      Example:
+
+      {
+        message
+      }
     */
 
     console.log("Story reply:", {
       storyId: story.id,
-      message: reply.trim(),
+      message,
     });
 
     setReply("");
+    setPaused(false);
   };
+
+  /*
+    ============================================================
+    POINTER / TOUCH PAUSE
+    ============================================================
+  */
+
+  const handlePointerDown = () => {
+    setPaused(true);
+  };
+
+  const handlePointerUp = () => {
+    setPaused(false);
+  };
+
+  const handlePointerCancel = () => {
+    setPaused(false);
+  };
+
+  /*
+    ============================================================
+    SAFETY CHECK
+    ============================================================
+  */
+
+  if (!story) {
+    return null;
+  }
 
   return (
     <div className="fixed inset-0 z-[9999] bg-black text-white overflow-hidden">
@@ -242,18 +355,19 @@ export default function StoriesPage() {
         <img
           src={story.mediaUrl}
           alt=""
-          className="h-full w-full object-cover blur-3xl scale-110 opacity-30"
+          className="w-full h-full object-cover blur-3xl scale-110 opacity-30"
         />
 
-        <div className="absolute inset-0 bg-black/60" />
+        <div className="absolute inset-0 bg-black/65" />
       </div>
 
       {/* =====================================================
-          TOP BAR
+          TOP PROGRESS + HEADER
       ====================================================== */}
 
-      <div className="absolute top-0 left-0 right-0 z-30 px-3 sm:px-5 pt-3">
-        {/* Progress */}
+      <div className="absolute top-0 left-0 right-0 z-50 px-3 sm:px-5 pt-3">
+        {/* Progress bars */}
+
         <div className="flex gap-1.5 mb-4">
           {stories.map((item, index) => (
             <div
@@ -275,9 +389,20 @@ export default function StoriesPage() {
           ))}
         </div>
 
+        {/* Header */}
+
         <div className="flex items-center justify-between">
           {/* User */}
-          <div className="flex items-center gap-3">
+
+          <button
+            type="button"
+            onClick={() =>
+              navigate(
+                `/viewprofile/${story.user.username}`
+              )
+            }
+            className="flex items-center gap-3 text-left"
+          >
             <img
               src={story.user.avatar}
               alt={story.user.displayName}
@@ -293,15 +418,20 @@ export default function StoriesPage() {
                 @{story.user.username}
               </p>
             </div>
-          </div>
+          </button>
 
-          {/* Controls */}
+          {/* Header controls */}
+
           <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() => setMuted((value) => !value)}
+              onClick={() =>
+                setMuted((value) => !value)
+              }
               className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/10 transition"
-              aria-label={muted ? "Unmute" : "Mute"}
+              aria-label={
+                muted ? "Unmute story" : "Mute story"
+              }
             >
               {muted ? (
                 <VolumeX size={20} />
@@ -312,7 +442,9 @@ export default function StoriesPage() {
 
             <button
               type="button"
-              onClick={() => setShowMore((value) => !value)}
+              onClick={() =>
+                setShowMore((value) => !value)
+              }
               className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/10 transition"
               aria-label="More options"
             >
@@ -336,13 +468,16 @@ export default function StoriesPage() {
       ====================================================== */}
 
       {showMore && (
-        <div className="absolute top-20 right-4 z-50 w-52 rounded-2xl bg-zinc-900/95 border border-white/10 shadow-2xl overflow-hidden backdrop-blur-xl">
+        <div className="absolute top-20 right-4 z-[100] w-56 rounded-2xl bg-zinc-900/95 border border-white/10 shadow-2xl overflow-hidden backdrop-blur-xl">
           <button
             type="button"
-            className="w-full text-left px-4 py-3 text-sm hover:bg-white/10"
+            className="w-full text-left px-4 py-3 text-sm hover:bg-white/10 transition"
             onClick={() => {
               setShowMore(false);
-              alert("Report flow coming soon.");
+
+              alert(
+                "Report flow will connect to your moderation system."
+              );
             }}
           >
             Report story
@@ -350,64 +485,110 @@ export default function StoriesPage() {
 
           <button
             type="button"
-            className="w-full text-left px-4 py-3 text-sm hover:bg-white/10"
+            className="w-full text-left px-4 py-3 text-sm hover:bg-white/10 transition"
             onClick={() => {
               setShowMore(false);
-              alert("Mute story flow coming soon.");
+
+              alert(
+                `Stories from ${story.user.displayName} muted.`
+              );
             }}
           >
-            Mute stories from {story.user.displayName}
+            Mute {story.user.displayName}
+          </button>
+
+          <button
+            type="button"
+            className="w-full text-left px-4 py-3 text-sm text-red-400 hover:bg-red-500/10 transition"
+            onClick={() => {
+              setShowMore(false);
+
+              alert(
+                "Block flow will connect to your user system."
+              );
+            }}
+          >
+            Block user
           </button>
         </div>
       )}
 
       {/* =====================================================
-          STORY
+          STORY VIEWER
       ====================================================== */}
 
       <div
-        className="relative z-10 h-full flex items-center justify-center px-2 sm:px-6"
-        onMouseDown={() => setPaused(true)}
-        onMouseUp={() => setPaused(false)}
-        onMouseLeave={() => setPaused(false)}
-        onTouchStart={() => setPaused(true)}
-        onTouchEnd={() => setPaused(false)}
+        className="relative z-10 h-full flex items-center justify-center px-0 sm:px-6"
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
       >
         <div className="relative w-full h-full sm:h-[92vh] sm:max-w-[520px] sm:rounded-[28px] overflow-hidden sm:shadow-2xl bg-zinc-950">
-          <img
-            src={story.mediaUrl}
-            alt={`${story.user.displayName}'s story`}
-            className="absolute inset-0 w-full h-full object-cover"
+          {/* =================================================
+              STORY MEDIA
+          ================================================== */}
+
+          {story.mediaType === "video" ? (
+            <video
+              key={story.id}
+              src={story.mediaUrl}
+              autoPlay
+              muted={muted}
+              playsInline
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+          ) : (
+            <img
+              key={story.id}
+              src={story.mediaUrl}
+              alt={`${story.user.displayName}'s story`}
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+          )}
+
+          {/* Story gradient */}
+
+          <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/75 pointer-events-none" />
+
+          {/* =================================================
+              LEFT NAVIGATION
+          ================================================== */}
+
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              goPrevious();
+            }}
+            className="absolute left-0 top-0 bottom-0 w-[32%] z-30"
+            aria-label="Previous story"
           />
 
-          {/* Gradient */}
-          <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/70 pointer-events-none" />
+          {/* =================================================
+              RIGHT NAVIGATION
+          ================================================== */}
 
-          {/* Left navigation zone */}
           <button
             type="button"
-            onClick={goPrevious}
-            className="absolute left-0 top-0 bottom-0 w-[30%] z-20 cursor-pointer"
-            aria-label="Previous story"
-          >
-            <span className="sr-only">Previous story</span>
-          </button>
-
-          {/* Right navigation zone */}
-          <button
-            type="button"
-            onClick={goNext}
-            className="absolute right-0 top-0 bottom-0 w-[30%] z-20 cursor-pointer"
+            onClick={(event) => {
+              event.stopPropagation();
+              goNext();
+            }}
+            className="absolute right-0 top-0 bottom-0 w-[32%] z-30"
             aria-label="Next story"
-          >
-            <span className="sr-only">Next story</span>
-          </button>
+          />
 
-          {/* Desktop navigation arrows */}
+          {/* =================================================
+              DESKTOP ARROWS
+          ================================================== */}
+
           <button
             type="button"
-            onClick={goPrevious}
-            className="hidden sm:flex absolute left-[-60px] top-1/2 -translate-y-1/2 z-40 w-12 h-12 rounded-full bg-black/50 backdrop-blur items-center justify-center hover:bg-black/70 transition"
+            onClick={(event) => {
+              event.stopPropagation();
+              goPrevious();
+            }}
+            className="hidden sm:flex absolute left-[-65px] top-1/2 -translate-y-1/2 z-[70] w-12 h-12 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 items-center justify-center hover:bg-black/70 transition"
             aria-label="Previous story"
           >
             <ChevronLeft size={25} />
@@ -415,19 +596,39 @@ export default function StoriesPage() {
 
           <button
             type="button"
-            onClick={goNext}
-            className="hidden sm:flex absolute right-[-60px] top-1/2 -translate-y-1/2 z-40 w-12 h-12 rounded-full bg-black/50 backdrop-blur items-center justify-center hover:bg-black/70 transition"
+            onClick={(event) => {
+              event.stopPropagation();
+              goNext();
+            }}
+            className="hidden sm:flex absolute right-[-65px] top-1/2 -translate-y-1/2 z-[70] w-12 h-12 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 items-center justify-center hover:bg-black/70 transition"
             aria-label="Next story"
           >
             <ChevronRight size={25} />
           </button>
 
-          {/* Caption */}
+          {/* =================================================
+              CAPTION
+          ================================================== */}
+
           {story.caption && (
-            <div className="absolute bottom-28 left-5 right-5 z-30 pointer-events-none">
-              <p className="text-lg sm:text-xl font-medium drop-shadow-lg">
+            <div className="absolute bottom-28 left-5 right-5 z-40 pointer-events-none">
+              <p className="text-lg sm:text-xl font-medium leading-relaxed drop-shadow-lg">
                 {story.caption}
               </p>
+            </div>
+          )}
+
+          {/* =================================================
+              PAUSED INDICATOR
+          ================================================== */}
+
+          {paused && (
+            <div className="absolute inset-0 z-50 flex items-center justify-center pointer-events-none">
+              <div className="w-16 h-16 rounded-full bg-black/45 backdrop-blur-xl border border-white/10 flex items-center justify-center shadow-xl">
+                <span className="text-xl font-bold">
+                  II
+                </span>
+              </div>
             </div>
           )}
 
@@ -435,12 +636,17 @@ export default function StoriesPage() {
               BOTTOM ACTIONS
           ================================================== */}
 
-          <div className="absolute bottom-0 left-0 right-0 z-40 p-4 sm:p-5">
+          <div className="absolute bottom-0 left-0 right-0 z-50 p-4 sm:p-5">
             <div className="flex items-center gap-2">
+              {/* Reply */}
+
               {story.allowReplies ? (
                 <form
                   onSubmit={submitReply}
-                  className="flex-1 flex items-center rounded-full bg-black/45 backdrop-blur-xl border border-white/20 px-4 h-12"
+                  onPointerDown={(event) =>
+                    event.stopPropagation()
+                  }
+                  className="flex-1 flex items-center rounded-full bg-black/50 backdrop-blur-xl border border-white/20 px-4 h-12"
                 >
                   <input
                     value={reply}
@@ -451,6 +657,7 @@ export default function StoriesPage() {
                     onBlur={() => setPaused(false)}
                     placeholder="Reply to story..."
                     className="flex-1 bg-transparent outline-none text-sm placeholder:text-white/50"
+                    maxLength={500}
                   />
 
                   <button
@@ -462,80 +669,103 @@ export default function StoriesPage() {
                   </button>
                 </form>
               ) : (
-                <div className="flex-1 h-12 rounded-full bg-black/45 backdrop-blur-xl border border-white/20 flex items-center px-4">
+                <div className="flex-1 h-12 rounded-full bg-black/50 backdrop-blur-xl border border-white/20 flex items-center px-4">
                   <span className="text-sm text-white/50">
                     Replies are disabled
                   </span>
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => setLiked((value) => !value)}
-                className={`w-12 h-12 rounded-full backdrop-blur-xl border flex items-center justify-center transition ${
-                  liked
-                    ? "bg-pink-500/30 border-pink-400/50"
-                    : "bg-black/45 border-white/20 hover:bg-white/10"
-                }`}
-                aria-label="Like story"
-              >
-                <Heart
-                  size={21}
-                  fill={liked ? "currentColor" : "none"}
-                  className={liked ? "text-pink-400" : ""}
-                />
-              </button>
+              {/* Like */}
 
               <button
                 type="button"
-                className="w-12 h-12 rounded-full bg-black/45 backdrop-blur-xl border border-white/20 flex items-center justify-center hover:bg-white/10 transition"
+                onPointerDown={(event) =>
+                  event.stopPropagation()
+                }
+                onClick={() =>
+                  setLiked((value) => !value)
+                }
+                className={`w-12 h-12 rounded-full backdrop-blur-xl border flex items-center justify-center transition ${
+                  liked
+                    ? "bg-pink-500/30 border-pink-400/50"
+                    : "bg-black/50 border-white/20 hover:bg-white/10"
+                }`}
+                aria-label={
+                  liked
+                    ? "Unlike story"
+                    : "Like story"
+                }
+              >
+                <Heart
+                  size={21}
+                  fill={
+                    liked ? "currentColor" : "none"
+                  }
+                  className={
+                    liked
+                      ? "text-pink-400"
+                      : ""
+                  }
+                />
+              </button>
+
+              {/* Message */}
+
+              <button
+                type="button"
+                onPointerDown={(event) =>
+                  event.stopPropagation()
+                }
+                className="w-12 h-12 rounded-full bg-black/50 backdrop-blur-xl border border-white/20 flex items-center justify-center hover:bg-white/10 transition"
                 aria-label="Message"
               >
                 <MessageCircle size={21} />
               </button>
             </div>
           </div>
-
-          {/* Pause indicator */}
-          {paused && (
-            <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none">
-              <div className="w-14 h-14 rounded-full bg-black/45 backdrop-blur flex items-center justify-center">
-                <span className="text-xl">Ⅱ</span>
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
       {/* =====================================================
-          BACK BUTTON
+          DESKTOP BACK BUTTON
       ====================================================== */}
 
       <button
         type="button"
         onClick={() => navigate("/")}
-        className="absolute bottom-5 left-5 z-50 hidden sm:flex items-center gap-2 px-4 py-2.5 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 text-sm text-white/80 hover:text-white hover:bg-black/70 transition"
+        className="absolute bottom-5 left-5 z-[100] hidden sm:flex items-center gap-2 px-4 py-2.5 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 text-sm text-white/80 hover:text-white hover:bg-black/70 transition"
       >
         <ArrowLeft size={17} />
         Back to MintZa
+      </button>
+
+      {/* =====================================================
+          CREATE STORY
+      ====================================================== */}
+
+      <button
+        type="button"
+        onClick={() => navigate("/stories/create")}
+        className="absolute bottom-5 right-5 z-[100] hidden sm:flex items-center gap-2 px-4 py-2.5 rounded-full bg-white text-black font-semibold text-sm hover:bg-white/90 active:scale-95 transition"
+      >
+        <Plus size={17} />
+        Create story
       </button>
     </div>
   );
 }
 
 /*
-  Optional future Create Story button component.
+  ============================================================
+  CREATE STORY BUTTON
+  ============================================================
 
-  Keep this separate when you build the composer:
+  Can also be imported elsewhere:
 
-  - Camera
-  - Gallery
-  - Text
-  - Music
-  - Stickers
-  - Privacy
-  - Upload
+  import { CreateStoryButton } from "./StoriesPage";
 */
+
 export function CreateStoryButton() {
   const navigate = useNavigate();
 
