@@ -38,7 +38,7 @@ import {
 import { BACKEND } from '../utils/api';
 
 import VideoGrid from '../components/VideoGrid';
-
+import StoriesBar from "../components/stories/StoriesBar";
 import {
   SearchBar,
   QuickSearchDropdown
