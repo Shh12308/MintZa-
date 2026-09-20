@@ -15,6 +15,7 @@ import MintZaNav from "../components/navigation/MintZaNav";
 // Lazy-loaded Pages
 // ================================================================
 
+const StoriesPage = lazy(() => import("../pages/StoriesPage"));
 const PetSittingArea = lazy(() => import("../components/PetSittingArea"));
 const SoundPage = lazy(() => import("../components/SoundPage"));
 const Home = lazy(() => import("../pages/MintZaHome"));
@@ -257,6 +258,8 @@ function AppRoutes() {
             LIVESTREAM
         ====================================================== */}
 
+        <Route path="/stories" element={<StoriesPage />} />
+        
         <Route path="/watchs/:id" element={<WatchStream />} />
         <Route path="/start" element={<StartStream />} />
 
