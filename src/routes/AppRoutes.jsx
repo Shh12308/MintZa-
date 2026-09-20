@@ -17,7 +17,7 @@ import MintZaNav from "../components/navigation/MintZaNav";
 
 const StoriesPage = lazy(() => import("../pages/StoriesPage"));
 const StoryViewerPage = lazy(
-  () => import("../components/StoryViewer")
+  () => import("../components/stories/StoryViewer")
 );
 
 const PetSittingArea = lazy(
