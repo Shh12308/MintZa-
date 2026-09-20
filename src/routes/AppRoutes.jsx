@@ -15,6 +15,7 @@ import MintZaNav from "../components/navigation/MintZaNav";
 // Lazy-loaded Pages
 // ================================================================
 
+const CreateStory = lazy(() => import("../pages/CreateStory"));
 const StoriesPage = lazy(() => import("../pages/StoriesPage"));
 const StoryViewerPage = lazy(
   () => import("../components/stories/StoryViewer")
@@ -542,6 +543,24 @@ function AppRoutes() {
           path="/viewprofile/:username"
           element={<ViewProfilePage />}
         />
+
+        <Route
+  path="/stories/create"
+  element={
+    <SocialLayout>
+      <CreateStory />
+    </SocialLayout>
+  }
+/>
+
+<Route
+  path="/stories"
+  element={
+    <SocialLayout>
+      <StoriesPage />
+    </SocialLayout>
+  }
+/>
 
         {/* ======================================================
             CREATOR / ADMIN
