@@ -16,66 +16,209 @@ import MintZaNav from "../components/navigation/MintZaNav";
 // ================================================================
 
 const StoriesPage = lazy(() => import("../pages/StoriesPage"));
-const PetSittingArea = lazy(() => import("../components/PetSittingArea"));
-const SoundPage = lazy(() => import("../components/SoundPage"));
-const Home = lazy(() => import("../pages/MintZaHome"));
-const NotFound = lazy(() => import("../pages/NotFound"));
-const UploadShorts = lazy(() => import("../pages/UploadShorts"));
-const CallBack = lazy(() => import("../pages/CallBack"));
-const Faith = lazy(() => import("../pages/Faith"));
-const FaithRead = lazy(() => import("../pages/FaithRead"));
-const FaithSearch = lazy(() => import("../pages/FaithSearch"));
-const FaithPrayers = lazy(() => import("../pages/FaithPrayers"));
-const FaithBookmarks = lazy(() => import("../pages/FaithBookmarks"));
-const FaithDevotional = lazy(() => import("../pages/FaithDevotional"));
+const StoryViewerPage = lazy(
+  () => import("../pages/StoryViewerPage")
+);
 
-const AuthCallBack = lazy(() => import("../pages/AuthCallBack"));
-const Verification = lazy(() => import("../pages/Verification"));
-const Library = lazy(() => import("../pages/Library"));
-const StartStream = lazy(() => import("../pages/StartStream"));
-const Notifications = lazy(() => import("../pages/NotificationsPage"));
-const ForgotPassword = lazy(() => import("../components/ForgotPassword"));
-const WatchStream = lazy(() => import("../pages/WatchStream"));
-const Orders = lazy(() => import("../pages/Orders"));
-const KidsBrowse = lazy(() => import("../pages/Kids"));
-const Watch = lazy(() => import("../components/Watch"));
-const VideoUploadPage = lazy(() => import("../pages/UploadVideo"));
-const CreatorDashboard = lazy(() => import("../pages/CreatorDashboard"));
-const MusicUploadPage = lazy(() => import("../pages/UploadMusicPage"));
-const CreateProduct = lazy(() => import("../pages/CreateProduct"));
-const ApplyPage = lazy(() => import("../pages/Apply"));
-const ConnectionsList = lazy(() => import("../pages/ConnectionsList"));
+const PetSittingArea = lazy(
+  () => import("../components/PetSittingArea")
+);
 
-const ExplorePage = lazy(() => import("../pages/ExplorePage"));
-const Premium = lazy(() => import("../pages/Premium"));
-const ViewProfilePage = lazy(() => import("../components/ViewProfilePage"));
-const AuthPage = lazy(() => import("../pages/AuthPage"));
-const Music = lazy(() => import("../pages/Music"));
-const SettingsAndPrivacy = lazy(() => import("../pages/SettingsAndPrivacy"));
-const ShopPage = lazy(() => import("../pages/BuyCoin"));
-const ShortsPage = lazy(() => import("../pages/ShortsPage"));
-const AdminDashboard = lazy(() => import("../pages/AdminDashboard"));
-const MyProfilePage = lazy(() => import("../pages/Profile"));
-const BrowsePage = lazy(() => import("../pages/BrowsePage"));
-const Messages = lazy(() => import("../pages/Messages"));
-const Livestreams = lazy(() => import("../pages/Livestreams"));
+const SoundPage = lazy(
+  () => import("../components/SoundPage")
+);
+
+const Home = lazy(
+  () => import("../pages/MintZaHome")
+);
+
+const NotFound = lazy(
+  () => import("../pages/NotFound")
+);
+
+const UploadShorts = lazy(
+  () => import("../pages/UploadShorts")
+);
+
+const CallBack = lazy(
+  () => import("../pages/CallBack")
+);
+
+const Faith = lazy(
+  () => import("../pages/Faith")
+);
+
+const FaithRead = lazy(
+  () => import("../pages/FaithRead")
+);
+
+const FaithSearch = lazy(
+  () => import("../pages/FaithSearch")
+);
+
+const FaithPrayers = lazy(
+  () => import("../pages/FaithPrayers")
+);
+
+const FaithBookmarks = lazy(
+  () => import("../pages/FaithBookmarks")
+);
+
+const FaithDevotional = lazy(
+  () => import("../pages/FaithDevotional")
+);
+
+const AuthCallBack = lazy(
+  () => import("../pages/AuthCallBack")
+);
+
+const Verification = lazy(
+  () => import("../pages/Verification")
+);
+
+const Library = lazy(
+  () => import("../pages/Library")
+);
+
+const StartStream = lazy(
+  () => import("../pages/StartStream")
+);
+
+const Notifications = lazy(
+  () => import("../pages/NotificationsPage")
+);
+
+const ForgotPassword = lazy(
+  () => import("../components/ForgotPassword")
+);
+
+const WatchStream = lazy(
+  () => import("../pages/WatchStream")
+);
+
+const Orders = lazy(
+  () => import("../pages/Orders")
+);
+
+const KidsBrowse = lazy(
+  () => import("../pages/Kids")
+);
+
+const Watch = lazy(
+  () => import("../components/Watch")
+);
+
+const VideoUploadPage = lazy(
+  () => import("../pages/UploadVideo")
+);
+
+const CreatorDashboard = lazy(
+  () => import("../pages/CreatorDashboard")
+);
+
+const MusicUploadPage = lazy(
+  () => import("../pages/UploadMusicPage")
+);
+
+const CreateProduct = lazy(
+  () => import("../pages/CreateProduct")
+);
+
+const ApplyPage = lazy(
+  () => import("../pages/Apply")
+);
+
+const ConnectionsList = lazy(
+  () => import("../pages/ConnectionsList")
+);
+
+const ExplorePage = lazy(
+  () => import("../pages/ExplorePage")
+);
+
+const Premium = lazy(
+  () => import("../pages/Premium")
+);
+
+const ViewProfilePage = lazy(
+  () => import("../components/ViewProfilePage")
+);
+
+const AuthPage = lazy(
+  () => import("../pages/AuthPage")
+);
+
+const Music = lazy(
+  () => import("../pages/Music")
+);
+
+const SettingsAndPrivacy = lazy(
+  () => import("../pages/SettingsAndPrivacy")
+);
+
+const ShopPage = lazy(
+  () => import("../pages/BuyCoin")
+);
+
+const ShortsPage = lazy(
+  () => import("../pages/ShortsPage")
+);
+
+const AdminDashboard = lazy(
+  () => import("../pages/AdminDashboard")
+);
+
+const MyProfilePage = lazy(
+  () => import("../pages/Profile")
+);
+
+const BrowsePage = lazy(
+  () => import("../pages/BrowsePage")
+);
+
+const Messages = lazy(
+  () => import("../pages/Messages")
+);
+
+const Livestreams = lazy(
+  () => import("../pages/Livestreams")
+);
 
 // ================================================================
-// Lazy-loaded Games
+// Games
 // ================================================================
 
-const GamesHub = lazy(() => import("../pages/Games"));
-const CoinClicker = lazy(() => import("../pages/games/CoinClicker"));
-const CoinCatcher = lazy(() => import("../pages/games/CoinCatcher"));
-const MemoryMatch = lazy(() => import("../pages/games/MemoryMatch"));
-const WordScramble = lazy(() => import("../pages/games/WordScramble"));
+const GamesHub = lazy(
+  () => import("../pages/Games")
+);
+
+const CoinClicker = lazy(
+  () => import("../pages/games/CoinClicker")
+);
+
+const CoinCatcher = lazy(
+  () => import("../pages/games/CoinCatcher")
+);
+
+const MemoryMatch = lazy(
+  () => import("../pages/games/MemoryMatch")
+);
+
+const WordScramble = lazy(
+  () => import("../pages/games/WordScramble")
+);
 
 // ================================================================
 // Lazy-loaded Components
 // ================================================================
 
-const ChatModule = lazy(() => import("../components/ChatModule"));
-const MessageRequest = lazy(() => import("../components/MessageRequest"));
+const ChatModule = lazy(
+  () => import("../components/ChatModule")
+);
+
+const MessageRequest = lazy(
+  () => import("../components/MessageRequest")
+);
 
 // ================================================================
 // SOCIAL LAYOUT
@@ -86,7 +229,15 @@ function SocialLayout({ children }) {
     <>
       <MintZaNav />
 
-      <main className="min-h-screen pb-20 md:ml-[82px] md:pb-0 lg:ml-[230px]">
+      <main
+        className="
+          min-h-screen
+          pb-20
+          md:ml-[82px]
+          md:pb-0
+          lg:ml-[230px]
+        "
+      >
         {children}
       </main>
     </>
@@ -94,7 +245,7 @@ function SocialLayout({ children }) {
 }
 
 // ================================================================
-// SEARCH ROUTE WRAPPER
+// SEARCH ROUTE
 // ================================================================
 
 function SearchRoute() {
@@ -123,7 +274,13 @@ function SearchRoute() {
 
       return () => clearTimeout(timer);
     }
-  }, [q, isOpen, query, setQuery, openSearch]);
+  }, [
+    q,
+    isOpen,
+    query,
+    setQuery,
+    openSearch,
+  ]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -133,11 +290,17 @@ function SearchRoute() {
       : "";
 
     const newUrl = `/search${encodedQuery}`;
+
     const currentUrl =
-      window.location.pathname + window.location.search;
+      window.location.pathname +
+      window.location.search;
 
     if (currentUrl !== newUrl) {
-      window.history.replaceState(null, "", newUrl);
+      window.history.replaceState(
+        null,
+        "",
+        newUrl
+      );
     }
   }, [query, isOpen]);
 
@@ -148,7 +311,11 @@ function SearchRoute() {
       if (window.history.length > 1) {
         window.history.back();
       } else {
-        window.history.replaceState(null, "", "/");
+        window.history.replaceState(
+          null,
+          "",
+          "/"
+        );
       }
     }
   }, [isOpen]);
@@ -168,7 +335,7 @@ function AppRoutes() {
       <Routes>
 
         {/* ======================================================
-            MINTZA SOCIAL
+            MAIN SOCIAL PAGES
         ====================================================== */}
 
         <Route
@@ -226,59 +393,146 @@ function AppRoutes() {
         />
 
         {/* ======================================================
+            STORIES
+        ====================================================== */}
+
+        {/* Stories friends grid */}
+
+        <Route
+          path="/stories"
+          element={
+            <SocialLayout>
+              <StoriesPage />
+            </SocialLayout>
+          }
+        />
+
+        {/* Individual user's stories */}
+
+        <Route
+          path="/stories/:userId"
+          element={
+            <StoryViewerPage />
+          }
+        />
+
+        {/* ======================================================
             SEARCH
         ====================================================== */}
 
-        <Route path="/search" element={<SearchRoute />} />
+        <Route
+          path="/search"
+          element={<SearchRoute />}
+        />
 
         {/* ======================================================
-            AUTH & VERIFICATION
+            AUTH
         ====================================================== */}
 
-        <Route path="/auth" element={<AuthPage />} />
-        <Route path="/auth/callback" element={<AuthCallBack />} />
-        <Route path="/callback" element={<CallBack />} />
-        <Route path="/verify" element={<Verification />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route
+          path="/auth"
+          element={<AuthPage />}
+        />
+
+        <Route
+          path="/auth/callback"
+          element={<AuthCallBack />}
+        />
+
+        <Route
+          path="/callback"
+          element={<CallBack />}
+        />
+
+        <Route
+          path="/verify"
+          element={<Verification />}
+        />
+
+        <Route
+          path="/forgot-password"
+          element={<ForgotPassword />}
+        />
 
         {/* ======================================================
             SOUND
         ====================================================== */}
 
-        <Route path="/sound/:soundId" element={<SoundPage />} />
+        <Route
+          path="/sound/:soundId"
+          element={<SoundPage />}
+        />
 
         {/* ======================================================
-            VIDEO WATCH
+            WATCH
         ====================================================== */}
 
-        <Route path="/watch/:id" element={<Watch />} />
-        <Route path="/watch" element={<Watch />} />
+        <Route
+          path="/watch/:id"
+          element={<Watch />}
+        />
+
+        <Route
+          path="/watch"
+          element={<Watch />}
+        />
 
         {/* ======================================================
             LIVESTREAM
         ====================================================== */}
 
-        <Route path="/stories" element={<StoriesPage />} />
-        
-        <Route path="/watchs/:id" element={<WatchStream />} />
-        <Route path="/start" element={<StartStream />} />
+        <Route
+          path="/watchs/:id"
+          element={<WatchStream />}
+        />
+
+        <Route
+          path="/start"
+          element={<StartStream />}
+        />
 
         {/* ======================================================
             UPLOAD
         ====================================================== */}
 
-        <Route path="/uploadv" element={<VideoUploadPage />} />
-        <Route path="/uploads" element={<UploadShorts />} />
-        <Route path="/uploadm" element={<MusicUploadPage />} />
+        <Route
+          path="/uploadv"
+          element={<VideoUploadPage />}
+        />
+
+        <Route
+          path="/uploads"
+          element={<UploadShorts />}
+        />
+
+        <Route
+          path="/uploadm"
+          element={<MusicUploadPage />}
+        />
 
         {/* ======================================================
             BROWSE
         ====================================================== */}
 
-        <Route path="/shorts/:id" element={<ShortsPage />} />
-        <Route path="/shorts" element={<ShortsPage />} />
-        <Route path="/kids" element={<KidsBrowse />} />
-        <Route path="/library" element={<Library />} />
+        <Route
+          path="/shorts/:id"
+          element={<ShortsPage />}
+        />
+
+        <Route
+          path="/shorts"
+          element={<ShortsPage />}
+        />
+
+        <Route
+          path="/kids"
+          element={<KidsBrowse />}
+        />
+
+        <Route
+          path="/library"
+          element={<Library />}
+        />
 
         {/* ======================================================
             PROFILES
@@ -290,22 +544,52 @@ function AppRoutes() {
         />
 
         {/* ======================================================
-            CREATOR & ADMIN
+            CREATOR / ADMIN
         ====================================================== */}
 
-        <Route path="/dashboard" element={<CreatorDashboard />} />
-        <Route path="/admin" element={<AdminDashboard />} />
-        <Route path="/apply" element={<ApplyPage />} />
+        <Route
+          path="/dashboard"
+          element={<CreatorDashboard />}
+        />
+
+        <Route
+          path="/admin"
+          element={<AdminDashboard />}
+        />
+
+        <Route
+          path="/apply"
+          element={<ApplyPage />}
+        />
 
         {/* ======================================================
-            SHOPPING & PREMIUM
+            SHOP / PREMIUM
         ====================================================== */}
 
-        <Route path="/coin" element={<ShopPage />} />
-        <Route path="/shop" element={<BrowsePage />} />
-        <Route path="/createproduct" element={<CreateProduct />} />
-        <Route path="/orders" element={<Orders />} />
-        <Route path="/premium" element={<Premium />} />
+        <Route
+          path="/coin"
+          element={<ShopPage />}
+        />
+
+        <Route
+          path="/shop"
+          element={<BrowsePage />}
+        />
+
+        <Route
+          path="/createproduct"
+          element={<CreateProduct />}
+        />
+
+        <Route
+          path="/orders"
+          element={<Orders />}
+        />
+
+        <Route
+          path="/premium"
+          element={<Premium />}
+        />
 
         {/* ======================================================
             PET
@@ -317,7 +601,7 @@ function AppRoutes() {
         />
 
         {/* ======================================================
-            SOCIAL / CHAT
+            CHAT
         ====================================================== */}
 
         <Route
@@ -358,7 +642,10 @@ function AppRoutes() {
             FAITH
         ====================================================== */}
 
-        <Route path="/faith" element={<Faith />} />
+        <Route
+          path="/faith"
+          element={<Faith />}
+        />
 
         <Route
           path="/faith/read"
