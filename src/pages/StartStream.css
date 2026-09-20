@@ -1,0 +1,806 @@
+/* =========================================================
+   START STREAM — TIKTOK / TWITCH CREATOR STUDIO
+========================================================= */
+
+.live-studio-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      circle at 20% 0%,
+      rgba(124, 58, 237, 0.08),
+      transparent 35%
+    ),
+    #08080b;
+  color: white;
+}
+
+/* =========================================================
+   TOP BAR
+========================================================= */
+
+.live-topbar {
+  position: relative;
+  z-index: 50;
+
+  min-height: 68px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 10px 16px;
+
+  border-bottom: 1px solid rgba(255,255,255,.07);
+
+  background: rgba(8,8,11,.82);
+
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+
+  transition:
+    transform .3s ease,
+    opacity .3s ease;
+}
+
+.live-topbar-hidden {
+  transform: translateY(-100%);
+  opacity: 0;
+}
+
+.live-topbar-visible {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.live-brand {
+  width: 34px;
+  height: 34px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 11px;
+
+  background:
+    linear-gradient(
+      135deg,
+      #7c3aed,
+      #ec4899
+    );
+
+  box-shadow:
+    0 8px 25px rgba(124,58,237,.25);
+}
+
+/* =========================================================
+   LIVE BADGES
+========================================================= */
+
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+
+  padding: 6px 10px;
+
+  border-radius: 999px;
+
+  background:
+    rgba(239,68,68,.15);
+
+  border:
+    1px solid rgba(239,68,68,.2);
+
+  color: #fca5a5;
+
+  font-size: 10px;
+  font-weight: 800;
+
+  letter-spacing: .08em;
+}
+
+.live-pill-large {
+  padding: 7px 12px;
+  font-size: 11px;
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+
+  border-radius: 50%;
+
+  background: #ef4444;
+
+  box-shadow:
+    0 0 0 0 rgba(239,68,68,.7);
+
+  animation:
+    livePulse 1.7s infinite;
+}
+
+.viewer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  padding: 6px 10px;
+
+  border-radius: 999px;
+
+  background:
+    rgba(0,0,0,.35);
+
+  border:
+    1px solid rgba(255,255,255,.08);
+
+  color: rgba(255,255,255,.8);
+
+  font-size: 11px;
+
+  backdrop-filter: blur(12px);
+}
+
+.viewer-pill-large {
+  padding: 7px 11px;
+}
+
+/* =========================================================
+   MAIN
+========================================================= */
+
+.live-main {
+  min-height: 0;
+  flex: 1;
+
+  display: grid;
+
+  grid-template-columns:
+    minmax(0,1fr)
+    360px;
+}
+
+/* =========================================================
+   VIDEO COLUMN
+========================================================= */
+
+.live-video-column {
+  min-width: 0;
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+
+  background: #050507;
+}
+
+.live-video-stage {
+  position: relative;
+
+  min-height: 0;
+  flex: 1;
+
+  overflow: hidden;
+
+  background:
+    radial-gradient(
+      circle at center,
+      #18181d,
+      #050507
+    );
+}
+
+.live-video-stage-portrait {
+  width: min(
+    100%,
+    620px
+  );
+
+  margin: 0 auto;
+
+  aspect-ratio: 9 / 16;
+
+  flex: none;
+
+  height: calc(
+    100vh - 150px
+  );
+}
+
+.live-empty-video {
+  position: absolute;
+  inset: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+
+  color: #6b7280;
+
+  font-size: 13px;
+}
+
+/* =========================================================
+   CAMERA PIP
+========================================================= */
+
+.live-camera-pip {
+  position: absolute;
+
+  right: 20px;
+  bottom: 100px;
+
+  width: 220px;
+  height: 145px;
+
+  overflow: hidden;
+
+  border-radius: 18px;
+
+  border:
+    1px solid rgba(255,255,255,.16);
+
+  background: #000;
+
+  box-shadow:
+    0 20px 60px rgba(0,0,0,.6);
+
+  z-index: 10;
+
+  animation:
+    pipEnter .35s cubic-bezier(
+      .16,
+      1,
+      .3,
+      1
+    );
+}
+
+.live-camera-pip-side {
+  top: 20px;
+  right: 20px;
+  bottom: 20px;
+
+  width: 180px;
+  height: auto;
+}
+
+/* =========================================================
+   VIDEO CONTROLS
+========================================================= */
+
+.live-video-controls {
+  position: absolute;
+
+  left: 0;
+  right: 0;
+  bottom: 0;
+
+  padding:
+    70px 20px
+    20px;
+
+  background:
+    linear-gradient(
+      to bottom,
+      transparent,
+      rgba(0,0,0,.78)
+    );
+
+  transition:
+    opacity .3s ease,
+    transform .3s ease;
+
+  z-index: 20;
+}
+
+.live-video-controls-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.live-video-controls-hidden {
+  opacity: 0;
+  transform: translateY(20px);
+  pointer-events: none;
+}
+
+.live-control-button {
+  width: 40px;
+  height: 40px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 12px;
+
+  transition:
+    transform .2s ease,
+    background .2s ease;
+
+  color: white;
+}
+
+.live-control-button:hover {
+  transform: translateY(-2px);
+}
+
+.live-control-green {
+  background:
+    rgba(16,185,129,.85);
+}
+
+.live-control-red {
+  background:
+    rgba(239,68,68,.85);
+}
+
+.live-control-dark {
+  background:
+    rgba(255,255,255,.08);
+}
+
+.live-control-dark:hover {
+  background:
+    rgba(255,255,255,.14);
+}
+
+/* =========================================================
+   CREATOR STATS
+========================================================= */
+
+.creator-stat {
+  min-width: 0;
+
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  padding: 12px;
+
+  border-radius: 14px;
+
+  background:
+    rgba(255,255,255,.025);
+
+  border:
+    1px solid rgba(255,255,255,.05);
+}
+
+.creator-stat-label {
+  display: block;
+
+  margin-bottom: 2px;
+
+  color: #6b7280;
+
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+
+.creator-stat strong {
+  display: block;
+
+  font-size: 12px;
+}
+
+/* =========================================================
+   CHAT
+========================================================= */
+
+.live-chat-panel {
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+
+  border-left:
+    1px solid rgba(255,255,255,.07);
+
+  background:
+    rgba(12,12,16,.94);
+}
+
+.live-chat-header {
+  min-height: 64px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 10px 14px;
+
+  border-bottom:
+    1px solid rgba(255,255,255,.07);
+}
+
+.live-chat-messages {
+  min-height: 0;
+  flex: 1;
+
+  overflow-y: auto;
+
+  padding: 12px;
+
+  scrollbar-width: thin;
+  scrollbar-color:
+    rgba(255,255,255,.12)
+    transparent;
+}
+
+.live-chat-messages::-webkit-scrollbar {
+  width: 5px;
+}
+
+.live-chat-messages::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+
+  background:
+    rgba(255,255,255,.12);
+}
+
+.chat-message {
+  position: relative;
+
+  padding: 8px 9px;
+
+  border-radius: 11px;
+
+  transition:
+    background .2s ease;
+}
+
+.chat-message:hover {
+  background:
+    rgba(255,255,255,.035);
+}
+
+.chat-message-super {
+  margin: 3px 0;
+
+  background:
+    linear-gradient(
+      135deg,
+      rgba(245,158,11,.12),
+      rgba(245,158,11,.04)
+    );
+
+  border:
+    1px solid rgba(245,158,11,.18);
+}
+
+.chat-message-gift {
+  margin: 3px 0;
+
+  background:
+    linear-gradient(
+      135deg,
+      rgba(168,85,247,.12),
+      rgba(168,85,247,.04)
+    );
+
+  border:
+    1px solid rgba(168,85,247,.14);
+}
+
+.chat-message-raid {
+  margin: 4px 0;
+
+  text-align: center;
+
+  background:
+    rgba(239,68,68,.08);
+
+  border:
+    1px solid rgba(239,68,68,.15);
+}
+
+/* =========================================================
+   GIFTS
+========================================================= */
+
+.live-gift-flying {
+  position: absolute;
+
+  bottom: 15%;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  animation:
+    giftFly 4s
+    cubic-bezier(
+      .2,
+      .8,
+      .2,
+      1
+    )
+    forwards;
+}
+
+/* =========================================================
+   ANIMATIONS
+========================================================= */
+
+@keyframes livePulse {
+  0% {
+    box-shadow:
+      0 0 0 0
+      rgba(239,68,68,.65);
+  }
+
+  70% {
+    box-shadow:
+      0 0 0 7px
+      rgba(239,68,68,0);
+  }
+
+  100% {
+    box-shadow:
+      0 0 0 0
+      rgba(239,68,68,0);
+  }
+}
+
+@keyframes pipEnter {
+  from {
+    opacity: 0;
+    transform:
+      scale(.85)
+      translateY(15px);
+  }
+
+  to {
+    opacity: 1;
+    transform:
+      scale(1)
+      translateY(0);
+  }
+}
+
+@keyframes giftFly {
+  0% {
+    opacity: 0;
+
+    transform:
+      translateY(100px)
+      scale(.5)
+      rotate(-10deg);
+  }
+
+  10% {
+    opacity: 1;
+  }
+
+  45% {
+    transform:
+      translateY(-20vh)
+      scale(1.1)
+      rotate(8deg);
+  }
+
+  100% {
+    opacity: 0;
+
+    transform:
+      translateY(-75vh)
+      scale(.75)
+      rotate(-12deg);
+  }
+}
+
+@keyframes reactionPop {
+  0% {
+    opacity: 0;
+    transform:
+      scale(.3)
+      translateY(30px);
+  }
+
+  20% {
+    opacity: 1;
+    transform:
+      scale(1.25)
+      translateY(0);
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+
+    transform:
+      scale(.9)
+      translateY(-100px);
+  }
+}
+
+/* =========================================================
+   MOBILE
+========================================================= */
+
+@media (max-width: 1024px) {
+  .live-main {
+    grid-template-columns: 1fr;
+  }
+
+  .live-chat-panel {
+    position: fixed;
+
+    inset:
+      70px
+      0
+      0
+      0;
+
+    z-index: 90;
+
+    transform:
+      translateY(100%);
+
+    transition:
+      transform .35s
+      cubic-bezier(
+        .16,
+        1,
+        .3,
+        1
+      );
+  }
+
+  .live-chat-mobile-open {
+    transform:
+      translateY(0);
+  }
+
+  .live-video-stage {
+    height:
+      calc(
+        100vh - 70px
+      );
+
+    aspect-ratio: auto;
+  }
+
+  .live-video-column {
+    min-height: 0;
+  }
+
+  .live-video-column-portrait
+    .live-video-stage {
+    width: 100%;
+    height: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .live-topbar {
+    min-height: 58px;
+
+    padding:
+      8px 10px;
+  }
+
+  .live-topbar
+    h1 {
+    max-width: 150px;
+  }
+
+  .live-topbar
+    > div:last-child
+    button {
+    padding:
+      8px;
+  }
+
+  .live-topbar
+    > div:last-child
+    button:last-child {
+    padding:
+      8px 10px;
+  }
+
+  .live-brand {
+    width: 30px;
+    height: 30px;
+  }
+
+  .live-video-controls {
+    padding:
+      80px
+      10px
+      10px;
+  }
+
+  .live-camera-pip {
+    right: 12px;
+    bottom: 110px;
+
+    width: 125px;
+    height: 175px;
+
+    border-radius: 15px;
+  }
+
+  .live-control-button {
+    width: 38px;
+    height: 38px;
+  }
+
+  .live-pill-large {
+    padding:
+      6px 9px;
+  }
+
+  .viewer-pill-large {
+    padding:
+      6px 9px;
+  }
+}
+
+/* =========================================================
+   PORTRAIT / TIKTOK MODE
+========================================================= */
+
+.live-studio-portrait
+  .live-video-stage-portrait {
+  background: #000;
+}
+
+.live-studio-portrait
+  .live-video-stage-portrait
+  video {
+  object-fit: cover;
+}
+
+/* =========================================================
+   ACCESSIBILITY
+========================================================= */
+
+button {
+  -webkit-tap-highlight-color:
+    transparent;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline:
+    2px solid
+    rgba(139,92,246,.8);
+
+  outline-offset: 2px;
+}
+
+/* =========================================================
+   REDUCED MOTION
+========================================================= */
+
+@media (
+  prefers-reduced-motion: reduce
+) {
+  *,
+  *::before,
+  *::after {
+    animation-duration:
+      .01ms !important;
+
+    animation-iteration-count:
+      1 !important;
+
+    transition-duration:
+      .01ms !important;
+  }
+}
