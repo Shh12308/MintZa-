@@ -1,19 +1,8 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import AgoraRTC from "agora-rtc-sdk-ng";
-import {
-  Gift,
-  Coins,
-  X,
-  Send,
-  Heart,
-  Sparkles,
-  MoreHorizontal,
-  MessageCircle,
-  ShieldCheck,
-  Wind,
-  Smile,
-} from "lucide-react";
+import { Gift, Coins, X, Send } from "lucide-react";
+
 import { BACKEND } from "../utils/api";
 import { useSocketEvent } from "../hooks/useSocket";
 
@@ -55,160 +44,480 @@ const GIFTS_DATA = [
   },
 ];
 
-const getAgoraToken = async (channelName) => {
-  try {
-    const token = localStorage.getItem("mintza_token");
+/*
+ * ============================================================
+ * API HELPERS
+ * ============================================================
+ */
 
-    if (!token) return null;
-
-    const res = await fetch(`${BACKEND}/api/agora/token`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
+const getAuthHeaders = (token) => ({
+  "Content-Type": "application/json",
+  ...(token
+    ? {
         Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ channelName }),
+      }
+    : {}),
+});
+
+/*
+ * Get the currently authenticated Mintza user.
+ *
+ * IMPORTANT:
+ * user.uuid is the canonical Mintza identity.
+ *
+ * We do NOT generate a UUID in the browser and we do NOT
+ * allow the client to choose which account it represents.
+ */
+const getCurrentUser = async (token) => {
+  if (!token) return null;
+
+  try {
+    const res = await fetch(`${BACKEND}/api/users/me`, {
+      method: "GET",
+      headers: getAuthHeaders(token),
     });
 
-    if (!res.ok) return null;
+    if (!res.ok) {
+      console.error(
+        "Failed to fetch current user:",
+        res.status,
+        res.statusText
+      );
+      return null;
+    }
 
-    return await res.json();
-  } catch {
+    const data = await res.json();
+
+    /*
+     * Supports either:
+     *
+     * { user: {...} }
+     *
+     * or:
+     *
+     * {...}
+     */
+    const user = data?.user ?? data;
+
+    if (!user?.uuid) {
+      console.error(
+        "Current user response does not contain user.uuid:",
+        data
+      );
+      return null;
+    }
+
+    return user;
+  } catch (error) {
+    console.error("Current user fetch error:", error);
     return null;
   }
 };
 
+/*
+ * Agora token.
+ *
+ * The backend should determine the authenticated user from
+ * the Authorization JWT.
+ *
+ * The frontend sends the channel name only.
+ *
+ * Backend should return something like:
+ *
+ * {
+ *   token: "...",
+ *   appId: "...",
+ *   uid: 9
+ * }
+ *
+ * uid is Agora's numeric UID.
+ *
+ * user.uuid remains Mintza's canonical identity.
+ */
+const getAgoraToken = async (channelName, token) => {
+  if (!channelName || !token) return null;
+
+  try {
+    const res = await fetch(`${BACKEND}/api/agora/token`, {
+      method: "POST",
+      headers: getAuthHeaders(token),
+      body: JSON.stringify({
+        channelName,
+      }),
+    });
+
+    if (!res.ok) {
+      console.error(
+        "Agora token request failed:",
+        res.status,
+        res.statusText
+      );
+      return null;
+    }
+
+    const data = await res.json();
+
+    if (!data?.token || !data?.appId) {
+      console.error("Invalid Agora token response:", data);
+      return null;
+    }
+
+    return data;
+  } catch (error) {
+    console.error("Agora token error:", error);
+    return null;
+  }
+};
+
+/*
+ * ============================================================
+ * COMPONENT
+ * ============================================================
+ */
+
 const WatchStream = ({ role = "audience" }) => {
   const isHost = role === "host";
 
-  const { id } = useParams();
+  const { id: streamId } = useParams();
   const navigate = useNavigate();
 
   const videoRef = useRef(null);
   const tracksRef = useRef([]);
+  const agoraClientRef = useRef(null);
+
+  /*
+   * Keep the latest authenticated user available to callbacks.
+   */
+  const userRef = useRef(null);
+
+  /*
+   * Prevent duplicate gift/chat actions while a request/socket
+   * operation is being processed.
+   */
+  const sendingGiftRef = useRef(false);
+
+  const [currentUser, setCurrentUser] = useState(null);
 
   const [isLive, setIsLive] = useState(false);
   const [streamEnded, setStreamEnded] = useState(false);
+
   const [agoraError, setAgoraError] = useState(null);
+  const [agoraConnected, setAgoraConnected] = useState(false);
 
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
+
   const [streamData, setStreamData] = useState(null);
 
   const [balance, setBalance] = useState(0);
   const [isGiftMenuOpen, setIsGiftMenuOpen] = useState(false);
   const [viewers, setViewers] = useState(0);
 
-  const [showWellness, setShowWellness] = useState(false);
-  const [likes, setLikes] = useState(0);
-  const [liked, setLiked] = useState(false);
-
   const token = localStorage.getItem("mintza_token");
 
   /*
-   * ---------------------------------------------------------
+   * ==========================================================
+   * CURRENT USER
+   * ==========================================================
+   *
+   * user.uuid is the canonical Mintza identity.
+   */
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadUser = async () => {
+      if (!token) {
+        setCurrentUser(null);
+        userRef.current = null;
+        return;
+      }
+
+      const user = await getCurrentUser(token);
+
+      if (cancelled) return;
+
+      if (!user) {
+        console.error("Unable to identify logged-in Mintza user.");
+        setCurrentUser(null);
+        userRef.current = null;
+        return;
+      }
+
+      if (!user.uuid) {
+        console.error("Authenticated user has no UUID.");
+        setCurrentUser(null);
+        userRef.current = null;
+        return;
+      }
+
+      userRef.current = user;
+      setCurrentUser(user);
+    };
+
+    loadUser();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  /*
+   * ==========================================================
    * FETCH STREAM
-   * ---------------------------------------------------------
+   * ==========================================================
    */
 
   useEffect(() => {
+    let cancelled = false;
+
     const fetchStream = async () => {
+      if (!streamId) return;
+
       try {
-        const res = await fetch(`${BACKEND}/api/livestreams/${id}`);
+        const res = await fetch(
+          `${BACKEND}/api/livestreams/${streamId}`
+        );
 
-        if (res.ok) {
-          const data = await res.json();
-
-          setStreamData(data.stream);
-          setIsLive(Boolean(data.stream?.is_live));
+        if (!res.ok) {
+          console.error(
+            "Stream request failed:",
+            res.status,
+            res.statusText
+          );
+          return;
         }
-      } catch (err) {
-        console.error("Stream load error:", err);
+
+        const data = await res.json();
+
+        if (cancelled) return;
+
+        const stream = data?.stream ?? data;
+
+        setStreamData(stream);
+        setIsLive(Boolean(stream?.is_live));
+
+        /*
+         * Optional consistency check.
+         *
+         * The backend should ideally return creator_uuid.
+         *
+         * We do NOT use this to authenticate the user.
+         * Authentication still comes from the JWT.
+         */
+        if (stream?.creator_uuid) {
+          console.debug(
+            "Stream creator UUID:",
+            stream.creator_uuid
+          );
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Stream load error:", error);
+        }
       }
     };
 
     fetchStream();
-  }, [id]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [streamId]);
 
   /*
-   * ---------------------------------------------------------
-   * FETCH WALLET
-   * ---------------------------------------------------------
+   * ==========================================================
+   * WALLET
+   * ==========================================================
    */
 
-  useEffect(() => {
-    if (!token) return;
+  const fetchBalance = useCallback(async () => {
+    if (!token) {
+      setBalance(0);
+      return;
+    }
 
-    const fetchBalance = async () => {
-      try {
-        const res = await fetch(`${BACKEND}/api/wallet/balance`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
+    try {
+      const res = await fetch(`${BACKEND}/api/wallet/balance`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
-        if (res.ok) {
-          const data = await res.json();
-          setBalance(data.balance ?? 0);
-        }
-      } catch (err) {
-        console.error("Balance fetch error:", err);
+      if (!res.ok) {
+        console.error(
+          "Wallet request failed:",
+          res.status,
+          res.statusText
+        );
+        return;
       }
-    };
 
-    fetchBalance();
+      const data = await res.json();
+
+      setBalance(Number(data?.balance ?? 0));
+    } catch (error) {
+      console.error("Balance fetch error:", error);
+    }
   }, [token]);
 
+  useEffect(() => {
+    fetchBalance();
+  }, [fetchBalance]);
+
   /*
-   * ---------------------------------------------------------
+   * ==========================================================
    * SOCKET EVENTS
-   * ---------------------------------------------------------
+   * ==========================================================
+   *
+   * The server should associate the socket with the authenticated
+   * user UUID from the JWT/session.
+   *
+   * We don't trust a userUuid coming from an incoming message.
    */
 
-  useSocketEvent("viewer-count", ({ count }) => {
-    setViewers(count);
+  useSocketEvent("viewer-count", (data) => {
+    /*
+     * Some socket implementations send:
+     *
+     * { streamId, count }
+     *
+     * Others may send just:
+     *
+     * { count }
+     */
+    if (
+      data?.streamId &&
+      String(data.streamId) !== String(streamId)
+    ) {
+      return;
+    }
+
+    setViewers(Number(data?.count ?? 0));
   });
 
   useSocketEvent("chat-message", (msg) => {
-    setMessages((prev) => [...prev.slice(-49), msg]);
+    /*
+     * Ignore messages belonging to another stream if the backend
+     * sends streamId.
+     */
+    if (
+      msg?.streamId &&
+      String(msg.streamId) !== String(streamId)
+    ) {
+      return;
+    }
+
+    const normalizedMessage = {
+      ...msg,
+
+      /*
+       * Preserve the server's UUID if supplied.
+       */
+      userUuid:
+        msg?.userUuid ??
+        msg?.user_uuid ??
+        msg?.user?.uuid ??
+        null,
+
+      id: msg?.id ?? `${Date.now()}-${Math.random()}`,
+    };
+
+    setMessages((prev) => [
+      ...prev.slice(-49),
+      normalizedMessage,
+    ]);
   });
 
   useSocketEvent("gift-received", (data) => {
-    const gift = GIFTS_DATA.find((g) => g.id === data.giftId);
+    /*
+     * Ignore gifts from another stream.
+     */
+    if (
+      data?.streamId &&
+      String(data.streamId) !== String(streamId)
+    ) {
+      return;
+    }
+
+    const gift = GIFTS_DATA.find(
+      (item) => Number(item.id) === Number(data?.giftId)
+    );
 
     if (!gift) return;
 
     playGiftSound(gift.sound);
 
+    const senderName =
+      data?.username ??
+      data?.user?.username ??
+      "Someone";
+
+    const senderUuid =
+      data?.userUuid ??
+      data?.user_uuid ??
+      data?.user?.uuid ??
+      null;
+
     setMessages((prev) => [
-      ...prev.slice(-49),
+      ...prev,
       {
-        id: Date.now(),
-        text: `${data.username} sent a ${gift.name}!`,
+        id: `${Date.now()}-gift`,
+        text: `${senderName} sent a ${gift.name}!`,
         user: "System",
+        userUuid: senderUuid,
         isSystem: true,
       },
     ]);
   });
 
+  /*
+   * ==========================================================
+   * GIFT SOUND
+   * ==========================================================
+   */
+
   const playGiftSound = (soundPath) => {
+    if (!soundPath) return;
+
     try {
       const audio = new Audio(soundPath);
-      audio.volume = 0.6;
-      audio.play().catch(() => {});
+
+      audio.play().catch(() => {
+        /*
+         * Browser may block autoplay.
+         * That's okay.
+         */
+      });
     } catch {
       // Ignore audio errors.
     }
   };
 
   /*
-   * ---------------------------------------------------------
+   * ==========================================================
    * AGORA
-   * ---------------------------------------------------------
+   * ==========================================================
+   *
+   * IMPORTANT:
+   *
+   * Mintza identity:
+   *
+   *     currentUser.uuid
+   *
+   * Agora identity:
+   *
+   *     tokenData.uid
+   *
+   * The backend is responsible for mapping the authenticated
+   * Mintza UUID -> stable Agora numeric UID.
    */
 
   useEffect(() => {
-    if (!isLive || !id) return;
+    if (!isLive) return;
+    if (!streamId) return;
+    if (!currentUser?.uuid) return;
+    if (!token) return;
 
     let disposed = false;
 
@@ -217,75 +526,237 @@ const WatchStream = ({ role = "audience" }) => {
       codec: "vp8",
     });
 
-    client.on("user-published", async (user, mediaType) => {
+    agoraClientRef.current = client;
+
+    const handleUserPublished = async (
+      user,
+      mediaType
+    ) => {
       try {
         await client.subscribe(user, mediaType);
 
         if (disposed) return;
 
         if (mediaType === "video") {
-          user.videoTrack?.play(videoRef.current);
+          if (user.videoTrack && videoRef.current) {
+            user.videoTrack.play(videoRef.current);
+          }
         }
 
-        if (mediaType === "audio" && user.audioTrack) {
-          user.audioTrack.play();
+        if (mediaType === "audio") {
+          if (user.audioTrack) {
+            user.audioTrack.play();
+          }
         }
-      } catch (e) {
-        if (e?.code !== "OPERATION_ABORTED") {
-          console.error("Subscribe failed:", e);
+      } catch (error) {
+        if (error?.code !== "OPERATION_ABORTED") {
+          console.error(
+            "Agora subscribe failed:",
+            error
+          );
         }
       }
-    });
+    };
 
-    client.on("user-left", () => {
+    const handleUserLeft = (user) => {
+      console.debug(
+        "Agora user left:",
+        user?.uid
+      );
+
       if (!isHost) {
+        /*
+         * For a single-host stream, this generally means the
+         * broadcaster left.
+         */
         setStreamEnded(true);
+        setIsLive(false);
       }
-    });
+    };
+
+    const handleConnectionStateChange = (
+      curState,
+      prevState,
+      reason
+    ) => {
+      console.debug(
+        "Agora connection:",
+        prevState,
+        "->",
+        curState,
+        reason
+      );
+
+      if (curState === "CONNECTED") {
+        setAgoraConnected(true);
+        setAgoraError(null);
+      }
+
+      if (
+        curState === "RECONNECTING" ||
+        curState === "DISCONNECTED"
+      ) {
+        setAgoraConnected(false);
+      }
+
+      if (curState === "FAILED") {
+        setAgoraConnected(false);
+        setAgoraError(
+          "The live connection was interrupted. Please try again."
+        );
+      }
+    };
+
+    client.on(
+      "user-published",
+      handleUserPublished
+    );
+
+    client.on(
+      "user-left",
+      handleUserLeft
+    );
+
+    client.on(
+      "connection-state-change",
+      handleConnectionStateChange
+    );
 
     const initAgora = async () => {
       try {
-        const tokenData = await getAgoraToken(id);
+        setAgoraError(null);
+
+        /*
+         * Request the Agora token using the logged-in JWT.
+         *
+         * Backend MUST derive the Mintza UUID from the JWT.
+         */
+        const tokenData = await getAgoraToken(
+          streamId,
+          token
+        );
 
         if (!tokenData?.token || !tokenData?.appId) {
-          throw new Error("Failed to get valid Agora credentials");
+          throw new Error(
+            "Failed to get valid Agora credentials."
+          );
+        }
+
+        /*
+         * Agora UID must come from the backend.
+         *
+         * This is deliberately NOT currentUser.uuid.
+         */
+        const agoraUid =
+          tokenData.uid ??
+          tokenData.userId ??
+          null;
+
+        if (
+          agoraUid === null ||
+          agoraUid === undefined
+        ) {
+          throw new Error(
+            "Backend did not return an Agora UID."
+          );
         }
 
         if (disposed) return;
 
+        console.debug("Mintza user UUID:", currentUser.uuid);
+        console.debug("Agora UID:", agoraUid);
+        console.debug("Agora channel:", streamId);
+
+        /*
+         * Join using:
+         *
+         * channel = streamId
+         * token = backend-generated token
+         * uid = backend-generated numeric UID
+         */
         await client.join(
           tokenData.appId,
-          id,
+          String(streamId),
           tokenData.token,
-          tokenData.uid ?? null
+          agoraUid
         );
 
         if (disposed) {
           try {
             await client.leave();
-          } catch {}
+          } catch {
+            // Ignore cleanup errors.
+          }
 
           return;
         }
 
+        setAgoraConnected(true);
+
+        /*
+         * HOST
+         * ----
+         * Host publishes camera/microphone.
+         */
         if (isHost) {
           const [mic, cam] =
             await AgoraRTC.createMicrophoneAndCameraTracks();
 
+          if (disposed) {
+            mic.close();
+            cam.close();
+
+            try {
+              await client.leave();
+            } catch {
+              // Ignore cleanup errors.
+            }
+
+            return;
+          }
+
           tracksRef.current = [mic, cam];
 
-          await client.publish([mic, cam]);
+          await client.publish([
+            mic,
+            cam,
+          ]);
 
-          cam.play(videoRef.current);
+          if (videoRef.current) {
+            cam.play(videoRef.current);
+          }
         }
-      } catch (err) {
-        if (disposed || err?.code === "OPERATION_ABORTED") return;
+      } catch (error) {
+        if (
+          disposed ||
+          error?.code === "OPERATION_ABORTED"
+        ) {
+          return;
+        }
 
-        console.error("Agora error:", err);
-
-        setAgoraError(
-          "Could not connect to the stream. Please try again."
+        console.error(
+          "Agora connection error:",
+          error
         );
+
+        setAgoraConnected(false);
+
+        /*
+         * WS_ABORT / WebSocket errors are generally connection
+         * problems rather than user identity problems.
+         */
+        if (
+          error?.code === "WS_ABORT" ||
+          error?.message?.includes("WebSocket")
+        ) {
+          setAgoraError(
+            "The live connection was interrupted. Agora is trying to reconnect."
+          );
+        } else {
+          setAgoraError(
+            "Could not connect to the stream. Please try again."
+          );
+        }
       }
     };
 
@@ -294,22 +765,57 @@ const WatchStream = ({ role = "audience" }) => {
     return () => {
       disposed = true;
 
+      setAgoraConnected(false);
+
+      client.off(
+        "user-published",
+        handleUserPublished
+      );
+
+      client.off(
+        "user-left",
+        handleUserLeft
+      );
+
+      client.off(
+        "connection-state-change",
+        handleConnectionStateChange
+      );
+
       for (const track of tracksRef.current) {
         try {
+          track.stop();
+        } catch {
+          // Ignore.
+        }
+
+        try {
           track.close();
-        } catch {}
+        } catch {
+          // Ignore.
+        }
       }
 
       tracksRef.current = [];
 
       client.leave().catch(() => {});
+
+      if (agoraClientRef.current === client) {
+        agoraClientRef.current = null;
+      }
     };
-  }, [isLive, id, isHost]);
+  }, [
+    isLive,
+    streamId,
+    currentUser?.uuid,
+    token,
+    isHost,
+  ]);
 
   /*
-   * ---------------------------------------------------------
-   * CHAT
-   * ---------------------------------------------------------
+   * ==========================================================
+   * SEND CHAT
+   * ==========================================================
    */
 
   const sendMessage = () => {
@@ -317,601 +823,594 @@ const WatchStream = ({ role = "audience" }) => {
 
     if (!text) return;
 
+    if (!token) {
+      alert("Please log in to chat.");
+      return;
+    }
+
+    if (!currentUser?.uuid) {
+      alert(
+        "Your account could not be identified. Please refresh."
+      );
+      return;
+    }
+
     const socket = window.socket;
 
-    if (socket) {
-      socket.emit("stream-chat-message", {
-        streamId: id,
-        text,
-        token,
-      });
+    if (!socket) {
+      alert(
+        "Connection error. Please refresh the page."
+      );
+      return;
     }
+
+    /*
+     * IMPORTANT:
+     *
+     * userUuid is included for routing/debugging, but the
+     * backend should ALWAYS verify the UUID against the
+     * authenticated JWT/socket session.
+     */
+    socket.emit("stream-chat-message", {
+      streamId: String(streamId),
+
+      /*
+       * Canonical Mintza identity.
+       */
+      userUuid: currentUser.uuid,
+
+      text,
+
+      /*
+       * Keep token only if your existing socket server
+       * specifically expects it.
+       *
+       * Prefer authenticating the socket once rather than
+       * sending JWTs with every message.
+       */
+      token,
+    });
 
     setInput("");
   };
 
   /*
-   * ---------------------------------------------------------
-   * GIFTS
-   * ---------------------------------------------------------
+   * ==========================================================
+   * SEND GIFT
+   * ==========================================================
    */
 
   const handleSendGift = (gift) => {
-    if (balance < gift.price) return;
+    if (!gift) return;
+
+    if (!token) {
+      alert("Please log in to send gifts.");
+      return;
+    }
+
+    if (!currentUser?.uuid) {
+      alert(
+        "Your account could not be identified. Please refresh."
+      );
+      return;
+    }
+
+    if (balance < gift.price) {
+      return;
+    }
+
+    if (sendingGiftRef.current) {
+      return;
+    }
 
     const socket = window.socket;
 
     if (!socket) {
-      alert("Connection error. Please refresh the page.");
+      alert(
+        "Connection error. Please refresh the page."
+      );
       return;
     }
 
-    socket.emit("send-gift", {
-      streamId: id,
-      giftId: gift.id,
-      amount: gift.price,
-    });
+    sendingGiftRef.current = true;
 
-    setBalance((prev) => prev - gift.price);
+    /*
+     * Optimistically close the menu.
+     */
+    setIsGiftMenuOpen(false);
+
+    /*
+     * The backend should derive the sender UUID from the
+     * authenticated socket/JWT.
+     */
+    socket.emit(
+      "send-gift",
+      {
+        streamId: String(streamId),
+
+        /*
+         * Canonical Mintza user identity.
+         */
+        userUuid: currentUser.uuid,
+
+        giftId: gift.id,
+        amount: gift.price,
+
+        token,
+      },
+      (response) => {
+        sendingGiftRef.current = false;
+
+        /*
+         * If your socket server supports acknowledgements,
+         * this gives us a proper success/failure path.
+         */
+        if (response?.success === false) {
+          console.error(
+            "Gift failed:",
+            response
+          );
+
+          /*
+           * Refresh balance because the server may have
+           * rejected the transaction.
+           */
+          fetchBalance();
+
+          alert(
+            response?.message ??
+              "Unable to send gift."
+          );
+
+          return;
+        }
+
+        /*
+         * If the backend confirms the transaction, refresh the
+         * authoritative wallet balance.
+         */
+        fetchBalance();
+      }
+    );
+
+    /*
+     * Fallback for socket servers that don't implement
+     * acknowledgements.
+     *
+     * We do NOT permanently trust the optimistic balance.
+     * The wallet endpoint remains authoritative.
+     */
+    setBalance((prev) =>
+      Math.max(0, prev - gift.price)
+    );
 
     setMessages((prev) => [
-      ...prev.slice(-49),
+      ...prev,
       {
-        id: Date.now(),
+        id: `${Date.now()}-local-gift`,
         text: `You sent a ${gift.name}!`,
         user: "You",
+        userUuid: currentUser.uuid,
         isSystem: true,
       },
     ]);
 
-    setIsGiftMenuOpen(false);
-  };
-
-  /*
-   * ---------------------------------------------------------
-   * LIKE
-   * ---------------------------------------------------------
-   */
-
-  const handleLike = () => {
-    setLiked(true);
-    setLikes((prev) => prev + 1);
-
+    /*
+     * Reset the lock if the socket server doesn't provide
+     * acknowledgements.
+     */
     window.setTimeout(() => {
-      setLiked(false);
-    }, 900);
+      sendingGiftRef.current = false;
+    }, 1500);
   };
 
   /*
-   * ---------------------------------------------------------
+   * ==========================================================
    * END STREAM
-   * ---------------------------------------------------------
+   * ==========================================================
    */
 
   const handleEndStream = async () => {
+    if (!isHost) return;
+
+    if (!token) {
+      navigate("/");
+      return;
+    }
+
     try {
-      await fetch(`${BACKEND}/api/livestreams/end/${id}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      });
-    } catch (err) {
-      console.error("Failed to end stream on backend:", err);
+      await fetch(
+        `${BACKEND}/api/livestreams/end/${streamId}`,
+        {
+          method: "POST",
+          headers: getAuthHeaders(token),
+
+          /*
+           * No user UUID is supplied here.
+           *
+           * Backend should identify the host from the JWT.
+           */
+        }
+      );
+    } catch (error) {
+      console.error(
+        "Failed to end stream on backend:",
+        error
+      );
     }
 
     navigate("/");
   };
 
   /*
-   * ---------------------------------------------------------
-   * LOADING
-   * ---------------------------------------------------------
+   * ==========================================================
+   * CLOSE GIFT MENU
+   * ==========================================================
    */
+
+  const closeGiftMenu = () => {
+    setIsGiftMenuOpen(false);
+  };
+
+  /*
+   * ==========================================================
+   * LOADING / AUTH
+   * ==========================================================
+   */
+
+  if (!token) {
+    return (
+      <div className="min-h-screen bg-black text-white flex items-center justify-center p-6">
+        <div className="text-center">
+          <h1 className="text-xl font-bold">
+            Please log in
+          </h1>
+
+          <p className="mt-2 text-sm text-gray-400">
+            You need an account to watch this stream.
+          </p>
+
+          <button
+            type="button"
+            onClick={() => navigate("/login")}
+            className="mt-5 rounded-lg bg-pink-600 px-5 py-3 font-semibold hover:bg-pink-700"
+          >
+            Log in
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <div className="min-h-screen bg-black text-white flex items-center justify-center">
+        <div className="text-gray-400">
+          Connecting your account...
+        </div>
+      </div>
+    );
+  }
 
   if (!streamData) {
     return (
-      <div className="min-h-screen bg-[#08080c] flex items-center justify-center text-white">
-        <div className="text-center">
-          <div className="mx-auto mb-4 h-10 w-10 rounded-full border-2 border-white/10 border-t-cyan-400 animate-spin" />
-          <p className="text-sm text-white/50">
-            Getting everything ready...
-          </p>
+      <div className="min-h-screen bg-black text-white flex items-center justify-center">
+        <div className="text-gray-400">
+          Loading stream...
         </div>
       </div>
     );
   }
 
   /*
-   * ---------------------------------------------------------
-   * PAGE
-   * ---------------------------------------------------------
+   * ==========================================================
+   * RENDER
+   * ==========================================================
    */
 
   return (
-    <div className="min-h-screen bg-[#08080c] text-white overflow-hidden">
-      {/* Background glow */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute left-1/2 top-[-250px] h-[600px] w-[600px] -translate-x-1/2 rounded-full bg-cyan-400/[0.06] blur-[120px]" />
+    <div className="watch-container bg-black min-h-screen text-white flex flex-col lg:flex-row">
+      {/* ======================================================
+          VIDEO
+      ====================================================== */}
 
-        <div className="absolute right-[-200px] bottom-[-200px] h-[500px] w-[500px] rounded-full bg-purple-500/[0.05] blur-[120px]" />
-      </div>
+      <div className="video-section flex-1 relative min-h-[70vh] lg:min-h-screen bg-gray-900">
+        {isLive ? (
+          <div
+            ref={videoRef}
+            className="video-player live-player absolute inset-0 w-full h-full"
+          />
+        ) : (
+          <video
+            src={streamData.video_url}
+            controls
+            playsInline
+            className="video-player absolute inset-0 w-full h-full object-contain"
+          />
+        )}
 
-      <div className="relative z-10 min-h-screen lg:flex">
-        {/* =================================================
-            VIDEO
-        ================================================= */}
+        {/* ====================================================
+            LIVE INDICATOR
+        ==================================================== */}
 
-        <main className="relative flex min-h-[72vh] flex-1 flex-col bg-black lg:min-h-screen">
-          {/* Video */}
-          <div className="absolute inset-0">
-            {isLive ? (
-              <div
-                ref={videoRef}
-                className="h-full w-full"
-              />
-            ) : (
-              <video
-                src={streamData.video_url}
-                controls
-                className="h-full w-full object-contain bg-black"
-              />
-            )}
+        {isLive && !streamEnded && (
+          <div className="absolute top-4 left-4 bg-red-600 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-2 z-10 shadow-lg">
+            <span className="w-1.5 h-1.5 bg-white rounded-full animate-pulse" />
 
-            {/* Video gradient */}
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/80" />
+            {isHost
+              ? "YOU ARE LIVE"
+              : "LIVE"}
+
+            <span className="opacity-80">
+              •
+            </span>
+
+            {viewers} Viewers
           </div>
+        )}
 
-          {/* =================================================
-              TOP CREATOR BAR
-          ================================================= */}
+        {/* ====================================================
+            CONNECTION STATUS
+        ==================================================== */}
 
-          <div className="absolute left-0 right-0 top-0 z-20 p-4 sm:p-5">
-            <div className="flex items-center justify-between gap-3">
-              {/* Creator */}
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 to-purple-500 text-lg font-black shadow-lg">
-                  {(streamData.creator_name ||
-                    "S")[0].toUpperCase()}
-                </div>
-
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate text-sm font-bold">
-                      {streamData.creator_name || "Streamer"}
-                    </p>
-
-                    <ShieldCheck
-                      size={14}
-                      className="shrink-0 text-cyan-300"
-                    />
-                  </div>
-
-                  <div className="mt-0.5 flex items-center gap-2 text-[11px] text-white/60">
-                    <span>
-                      {viewers || 0} watching
-                    </span>
-
-                    {isLive && (
-                      <>
-                        <span>•</span>
-                        <span className="flex items-center gap-1 text-red-300">
-                          <span className="h-1.5 w-1.5 rounded-full bg-red-400 animate-pulse" />
-                          LIVE
-                        </span>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                {!isHost && (
-                  <button
-                    type="button"
-                    className="ml-1 rounded-full bg-white px-4 py-2 text-xs font-bold text-black transition hover:scale-105"
-                  >
-                    Follow
-                  </button>
-                )}
-              </div>
-
-              {/* Right controls */}
-              <div className="flex items-center gap-2">
-                <div className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-black/30 px-3 py-2 backdrop-blur-md sm:flex">
-                  <Coins
-                    size={14}
-                    className="text-yellow-300"
-                  />
-
-                  <span className="text-xs font-bold text-yellow-200">
-                    {balance}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/30 backdrop-blur-md transition hover:bg-white/10"
-                >
-                  <MoreHorizontal size={19} />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* =================================================
-              LIVE BADGE
-          ================================================= */}
-
-          {isLive && !streamEnded && (
-            <div className="absolute left-4 top-24 z-20">
-              <div className="flex items-center gap-2 rounded-full border border-red-300/20 bg-red-500/15 px-3 py-1.5 text-[11px] font-bold backdrop-blur-md">
-                <span className="h-1.5 w-1.5 rounded-full bg-red-400 animate-pulse" />
-                LIVE
-              </div>
+        {isLive &&
+          !streamEnded &&
+          !agoraConnected &&
+          !agoraError && (
+            <div className="absolute top-4 right-4 z-10 rounded-full bg-black/70 px-3 py-1 text-xs text-yellow-300 backdrop-blur">
+              Connecting...
             </div>
           )}
 
-          {/* =================================================
-              WELLNESS PROMPT
-          ================================================= */}
+        {/* ====================================================
+            HOST END BUTTON
+        ==================================================== */}
 
-          {!isHost && isLive && (
+        {isHost && isLive && (
+          <button
+            type="button"
+            onClick={handleEndStream}
+            className="absolute bottom-4 right-4 bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg font-bold z-10 shadow-lg"
+          >
+            End Stream
+          </button>
+        )}
+
+        {/* ====================================================
+            STREAM ENDED
+        ==================================================== */}
+
+        {streamEnded && (
+          <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center gap-4 z-20">
+            <p className="text-lg font-bold">
+              This stream has ended.
+            </p>
+
             <button
               type="button"
-              onClick={() => setShowWellness(true)}
-              className="absolute bottom-24 left-4 z-20 flex items-center gap-2 rounded-full border border-white/10 bg-black/40 px-3 py-2 text-xs text-white/80 backdrop-blur-xl transition hover:bg-black/60 sm:bottom-6"
+              onClick={() => navigate("/")}
+              className="bg-pink-600 hover:bg-pink-700 px-4 py-2 rounded-lg"
             >
-              <Wind
-                size={14}
-                className="text-cyan-300"
-              />
-
-              <span>Need a little reset?</span>
+              Browse more streams
             </button>
+          </div>
+        )}
+
+        {/* ====================================================
+            AGORA ERROR
+        ==================================================== */}
+
+        {agoraError && (
+          <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center gap-4 z-20 p-6 text-center">
+            <p className="text-lg">
+              {agoraError}
+            </p>
+
+            <button
+              type="button"
+              onClick={() =>
+                window.location.reload()
+              }
+              className="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* ======================================================
+          SIDEBAR
+      ====================================================== */}
+
+      <div className="sidebar w-full lg:w-96 bg-gray-900 border-l border-gray-800 flex flex-col h-[500px] lg:h-screen">
+        {/* Header */}
+
+        <div className="p-4 border-b border-gray-800 flex justify-between items-center gap-3">
+          <div className="min-w-0">
+            <h2 className="font-bold truncate">
+              {streamData.title}
+            </h2>
+
+            <p className="text-xs text-gray-400 truncate">
+              by{" "}
+              {streamData.creator_name ||
+                streamData.creator?.username ||
+                "Streamer"}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1 bg-gray-800 px-2 py-1 rounded-full border border-gray-700 shrink-0">
+            <Coins className="w-3 h-3 text-yellow-400" />
+
+            <span className="text-xs font-bold text-yellow-400">
+              {balance}
+            </span>
+          </div>
+        </div>
+
+        {/* ====================================================
+            ACCOUNT DEBUG / IDENTITY
+        ==================================================== */}
+
+        {import.meta.env?.DEV && (
+          <div className="px-4 py-2 border-b border-gray-800 bg-black/20">
+            <p className="text-[10px] uppercase tracking-wider text-gray-600">
+              Logged in as
+            </p>
+
+            <p className="mt-0.5 text-[10px] text-gray-500 truncate">
+              {currentUser.username ||
+                currentUser.display_name ||
+                "User"}
+            </p>
+
+            <p className="text-[9px] text-gray-700 truncate">
+              UUID: {currentUser.uuid}
+            </p>
+          </div>
+        )}
+
+        {/* ====================================================
+            CHAT
+        ==================================================== */}
+
+        <div className="chat-messages flex-1 overflow-y-auto p-4 space-y-3">
+          {messages.length === 0 && (
+            <div className="text-center text-xs text-gray-600 py-8">
+              No messages yet.
+              <br />
+              Start the conversation.
+            </div>
           )}
 
-          {/* =================================================
-              RIGHT SOCIAL ACTIONS
-          ================================================= */}
+          {messages.map((msg) => {
+            const messageUuid =
+              msg?.userUuid ??
+              msg?.user_uuid ??
+              null;
 
-          {!isHost && (
-            <div className="absolute bottom-24 right-4 z-20 flex flex-col items-center gap-4 sm:bottom-8">
+            const isCurrentUser =
+              messageUuid &&
+              currentUser?.uuid &&
+              messageUuid === currentUser.uuid;
+
+            return (
+              <div
+                key={msg.id}
+                className={`text-sm break-words ${
+                  msg.isSystem
+                    ? "text-pink-400 italic text-center my-2"
+                    : "text-white"
+                }`}
+              >
+                {!msg.isSystem && (
+                  <span
+                    className={`font-bold mr-2 ${
+                      isCurrentUser
+                        ? "text-pink-400"
+                        : "text-blue-400"
+                    }`}
+                  >
+                    {isCurrentUser
+                      ? "You"
+                      : msg.user ||
+                        msg.username ||
+                        "User"}
+                    :
+                  </span>
+                )}
+
+                {msg.text}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* ====================================================
+            CHAT INPUT
+        ==================================================== */}
+
+        {!isHost && (
+          <div className="p-4 bg-gray-800 border-t border-gray-700">
+            <div className="flex gap-2">
+              <input
+                value={input}
+                onChange={(event) =>
+                  setInput(event.target.value)
+                }
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    sendMessage();
+                  }
+                }}
+                placeholder="Say something..."
+                maxLength={500}
+                className="flex-1 min-w-0 bg-gray-900 rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-blue-500 border border-gray-700"
+              />
+
               <button
                 type="button"
-                onClick={handleLike}
-                className="group flex flex-col items-center gap-1"
+                onClick={sendMessage}
+                disabled={!input.trim()}
+                className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed p-2 rounded-lg"
+                aria-label="Send message"
               >
-                <div
-                  className={`
-                    flex h-12 w-12 items-center justify-center
-                    rounded-full border border-white/10
-                    bg-black/30 backdrop-blur-xl
-                    transition
-                    ${
-                      liked
-                        ? "scale-110 bg-pink-500/20"
-                        : "group-hover:bg-white/10"
-                    }
-                  `}
-                >
-                  <Heart
-                    size={23}
-                    fill={liked ? "currentColor" : "none"}
-                    className={
-                      liked
-                        ? "text-pink-400"
-                        : "text-white"
-                    }
-                  />
-                </div>
-
-                <span className="text-[10px] font-semibold text-white/70">
-                  {likes}
-                </span>
+                <Send size={18} />
               </button>
 
               <button
                 type="button"
                 onClick={() =>
-                  document
-                    .getElementById("stream-chat")
-                    ?.focus()
+                  setIsGiftMenuOpen(true)
                 }
-                className="flex flex-col items-center gap-1"
+                className="bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600 p-2 rounded-lg"
+                aria-label="Send gift"
               >
-                <div className="flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-black/30 backdrop-blur-xl">
-                  <MessageCircle size={22} />
-                </div>
-
-                <span className="text-[10px] font-semibold text-white/70">
-                  Chat
-                </span>
+                <Gift size={18} />
               </button>
-
-              <button
-                type="button"
-                onClick={() => setIsGiftMenuOpen(true)}
-                className="flex flex-col items-center gap-1"
-              >
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-pink-500 to-purple-500 shadow-lg">
-                  <Gift size={21} />
-                </div>
-
-                <span className="text-[10px] font-semibold text-white/70">
-                  Gift
-                </span>
-              </button>
-            </div>
-          )}
-
-          {/* =================================================
-              HOST END BUTTON
-          ================================================= */}
-
-          {isHost && isLive && (
-            <button
-              type="button"
-              onClick={handleEndStream}
-              className="absolute bottom-5 right-5 z-30 rounded-full bg-red-500 px-5 py-3 text-sm font-bold shadow-xl transition hover:bg-red-600"
-            >
-              End live
-            </button>
-          )}
-
-          {/* =================================================
-              STREAM ENDED
-          ================================================= */}
-
-          {streamEnded && (
-            <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/85 px-6 text-center backdrop-blur-sm">
-              <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-white/10">
-                <Sparkles size={27} />
-              </div>
-
-              <h2 className="text-2xl font-bold">
-                This live has ended
-              </h2>
-
-              <p className="mt-2 max-w-sm text-sm text-white/50">
-                Thanks for hanging out. There are more
-                things waiting for you.
-              </p>
-
-              <button
-                type="button"
-                onClick={() => navigate("/")}
-                className="mt-6 rounded-full bg-white px-6 py-3 text-sm font-bold text-black"
-              >
-                Browse more
-              </button>
-            </div>
-          )}
-
-          {/* =================================================
-              AGORA ERROR
-          ================================================= */}
-
-          {agoraError && (
-            <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/85 px-6 text-center backdrop-blur-sm">
-              <h2 className="text-xl font-bold">
-                Something went wrong
-              </h2>
-
-              <p className="mt-2 max-w-sm text-sm text-white/50">
-                {agoraError}
-              </p>
-
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="mt-6 rounded-full bg-white px-6 py-3 text-sm font-bold text-black"
-              >
-                Try again
-              </button>
-            </div>
-          )}
-        </main>
-
-        {/* ===================================================
-            CHAT PANEL
-        =================================================== */}
-
-        <aside
-          id="stream-chat"
-          className="
-            relative
-            flex
-            h-[430px]
-            w-full
-            flex-col
-            border-t border-white/[0.07]
-            bg-[#0d0d13]
-            lg:h-screen
-            lg:w-[380px]
-            lg:border-l
-            lg:border-t-0
-          "
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
-            <div>
-              <p className="text-sm font-bold">
-                Live chat
-              </p>
-
-              <p className="mt-0.5 text-[11px] text-white/40">
-                Be kind. Have fun.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5">
-              <Sparkles
-                size={12}
-                className="text-cyan-300"
-              />
-
-              <span className="text-[10px] font-semibold text-white/60">
-                good vibes
-              </span>
             </div>
           </div>
-
-          {/* Messages */}
-          <div className="flex-1 overflow-y-auto px-4 py-4">
-            {messages.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center text-center">
-                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-white/[0.04]">
-                  <MessageCircle
-                    size={22}
-                    className="text-white/30"
-                  />
-                </div>
-
-                <p className="text-sm font-semibold text-white/70">
-                  You're early 👋
-                </p>
-
-                <p className="mt-1 max-w-[220px] text-xs leading-5 text-white/35">
-                  Say hi and start the conversation.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {messages.map((msg) => (
-                  <div
-                    key={msg.id}
-                    className={
-                      msg.isSystem
-                        ? "rounded-xl bg-pink-400/[0.06] px-3 py-2 text-center text-xs text-pink-300"
-                        : "rounded-2xl bg-white/[0.035] px-3 py-2.5"
-                    }
-                  >
-                    {!msg.isSystem && (
-                      <div className="mb-1 flex items-center gap-2">
-                        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 to-purple-500 text-[8px] font-bold">
-                          {(msg.user || "U")[0].toUpperCase()}
-                        </div>
-
-                        <span className="text-[11px] font-bold text-cyan-300">
-                          {msg.user === "You"
-                            ? "You"
-                            : msg.user}
-                        </span>
-                      </div>
-                    )}
-
-                    <p className="break-words text-sm leading-5 text-white/80">
-                      {msg.text}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Composer */}
-          {!isHost && (
-            <div className="border-t border-white/[0.07] bg-[#0d0d13] p-3">
-              <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-1.5">
-                <button
-                  type="button"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white/40 transition hover:bg-white/10 hover:text-white"
-                >
-                  <Smile size={18} />
-                </button>
-
-                <input
-                  id="stream-chat"
-                  value={input}
-                  onChange={(e) =>
-                    setInput(e.target.value)
-                  }
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      sendMessage();
-                    }
-                  }}
-                  placeholder="Say something..."
-                  className="min-w-0 flex-1 bg-transparent px-1 text-sm text-white outline-none placeholder:text-white/30"
-                />
-
-                <button
-                  type="button"
-                  onClick={sendMessage}
-                  disabled={!input.trim()}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-black transition disabled:opacity-30"
-                >
-                  <Send size={16} />
-                </button>
-              </div>
-
-              <div className="mt-2 flex items-center justify-between px-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setIsGiftMenuOpen(true)
-                  }
-                  className="flex items-center gap-1.5 text-[11px] font-semibold text-pink-300 transition hover:text-pink-200"
-                >
-                  <Gift size={13} />
-                  Send a gift
-                </button>
-
-                <span className="text-[10px] text-white/25">
-                  {balance} coins
-                </span>
-              </div>
-            </div>
-          )}
-        </aside>
+        )}
       </div>
 
-      {/* =====================================================
-          WELLNESS MODAL
-      ===================================================== */}
-
-      {showWellness && (
-        <WellnessPrompt
-          onClose={() => setShowWellness(false)}
-        />
-      )}
-
-      {/* =====================================================
+      {/* ======================================================
           GIFT MODAL
-      ===================================================== */}
+      ====================================================== */}
 
       {isGiftMenuOpen && (
-        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-5">
-          <div className="w-full max-w-lg rounded-t-[28px] border border-white/10 bg-[#111118] p-5 shadow-2xl sm:rounded-[28px]">
-            <div className="mb-5 flex items-center justify-between">
-              <div>
-                <div className="flex items-center gap-2">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-pink-500 to-purple-500">
-                    <Gift size={17} />
-                  </div>
+        <div className="fixed inset-0 bg-black/80 z-50 flex items-end sm:items-center justify-center">
+          <div className="bg-gray-900 w-full sm:w-[500px] rounded-t-2xl sm:rounded-2xl p-6 border border-gray-700 shadow-2xl">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-xl font-bold flex items-center gap-2">
+                <Coins className="text-yellow-400" />
 
-                  <h3 className="text-lg font-bold">
-                    Send some love
-                  </h3>
-                </div>
-
-                <p className="mt-1 pl-11 text-xs text-white/40">
-                  Your balance: {balance} coins
-                </p>
-              </div>
+                Send Gift
+              </h3>
 
               <button
                 type="button"
-                onClick={() =>
-                  setIsGiftMenuOpen(false)
-                }
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.05] text-white/50 transition hover:bg-white/10 hover:text-white"
+                onClick={closeGiftMenu}
+                className="text-gray-400 hover:text-white"
+                aria-label="Close gift menu"
               >
-                <X size={19} />
+                <X />
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+            <div className="mb-4 flex items-center justify-between rounded-xl bg-gray-800 px-4 py-3">
+              <span className="text-sm text-gray-400">
+                Your balance
+              </span>
+
+              <span className="flex items-center gap-1 font-bold text-yellow-400">
+                <Coins className="w-4 h-4" />
+                {balance}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 max-h-[50vh] overflow-y-auto">
               {GIFTS_DATA.map((gift) => {
                 const canAfford =
                   balance >= gift.price;
@@ -924,25 +1423,21 @@ const WatchStream = ({ role = "audience" }) => {
                       handleSendGift(gift)
                     }
                     disabled={!canAfford}
-                    className={`
-                      group flex min-h-[115px] flex-col items-center justify-center rounded-2xl border p-3 transition
-                      ${
-                        canAfford
-                          ? "border-white/10 bg-white/[0.035] hover:-translate-y-1 hover:border-pink-400/30 hover:bg-pink-400/[0.06]"
-                          : "cursor-not-allowed border-white/[0.04] bg-white/[0.015] opacity-35"
-                      }
-                    `}
+                    className={`flex flex-col items-center justify-center p-3 rounded-xl border transition-all ${
+                      canAfford
+                        ? "bg-gray-800 border-gray-700 hover:bg-gray-700 hover:border-pink-500 active:scale-95"
+                        : "bg-gray-900 border-gray-800 opacity-50 cursor-not-allowed"
+                    }`}
                   >
-                    <span className="text-3xl transition group-hover:scale-110">
+                    <span className="text-3xl mb-2">
                       {gift.icon}
                     </span>
 
-                    <span className="mt-2 text-xs font-bold">
+                    <span className="text-xs font-bold text-white">
                       {gift.name}
                     </span>
 
-                    <span className="mt-1 flex items-center gap-1 text-[10px] text-yellow-300">
-                      <Coins size={10} />
+                    <span className="text-[10px] text-yellow-400 font-mono mt-1">
                       {gift.price}
                     </span>
                   </button>
@@ -951,13 +1446,14 @@ const WatchStream = ({ role = "audience" }) => {
             </div>
 
             {balance < 10 && (
-              <div className="mt-5 rounded-2xl border border-yellow-300/10 bg-yellow-300/[0.04] p-3 text-center text-xs text-white/50">
-                You're running low on coins.{" "}
+              <div className="mt-4 text-center text-sm text-gray-400">
+                Not enough coins?{" "}
                 <Link
                   to="/shop"
-                  className="font-bold text-pink-300 hover:text-pink-200"
+                  onClick={closeGiftMenu}
+                  className="text-pink-500 hover:underline"
                 >
-                  Get more
+                  Buy more
                 </Link>
               </div>
             )}
@@ -967,99 +1463,5 @@ const WatchStream = ({ role = "audience" }) => {
     </div>
   );
 };
-
-/*
-|--------------------------------------------------------------------------
-| WELLNESS PROMPT
-|--------------------------------------------------------------------------
-*/
-
-function WellnessPrompt({ onClose }) {
-  return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 p-5 backdrop-blur-md">
-      <div className="relative w-full max-w-md overflow-hidden rounded-[30px] border border-white/10 bg-[#111118] p-7 text-center shadow-2xl">
-        {/* Decorative glow */}
-        <div className="pointer-events-none absolute left-1/2 top-[-100px] h-64 w-64 -translate-x-1/2 rounded-full bg-cyan-400/10 blur-[80px]" />
-
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.05] text-white/40 transition hover:bg-white/10 hover:text-white"
-        >
-          <X size={17} />
-        </button>
-
-        <div className="relative">
-          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400/20 to-purple-400/20 text-cyan-300">
-            <Wind size={28} />
-          </div>
-
-          <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-cyan-300/10 bg-cyan-300/[0.05] px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-cyan-300">
-            <Sparkles size={12} />
-            Quick reset
-          </div>
-
-          <h2 className="text-2xl font-bold">
-            Take a tiny breather?
-          </h2>
-
-          <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-white/45">
-            You've been scrolling for a while.
-            Nothing dramatic — just a little reminder
-            to look away from the screen and breathe.
-          </p>
-
-          <div className="mt-6 grid grid-cols-3 gap-2">
-            <WellnessTip
-              emoji="💧"
-              title="Water"
-              text="Have a sip"
-            />
-
-            <WellnessTip
-              emoji="👀"
-              title="Eyes"
-              text="Look away"
-            />
-
-            <WellnessTip
-              emoji="🌬️"
-              title="Breathe"
-              text="Slow down"
-            />
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="mt-6 w-full rounded-2xl bg-white px-5 py-3.5 text-sm font-bold text-black transition hover:bg-white/90"
-          >
-            I'm good 💙
-          </button>
-
-          <p className="mt-3 text-[10px] text-white/25">
-            You can always come back when you're ready.
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function WellnessTip({ emoji, title, text }) {
-  return (
-    <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3">
-      <div className="text-xl">{emoji}</div>
-
-      <p className="mt-2 text-[11px] font-bold">
-        {title}
-      </p>
-
-      <p className="mt-1 text-[9px] text-white/30">
-        {text}
-      </p>
-    </div>
-  );
-}
 
 export default WatchStream;
