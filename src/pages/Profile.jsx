@@ -38,29 +38,45 @@ import { BACKEND } from "../utils/api";
 // API
 // ============================================================
 
-const getToken = () => localStorage.getItem("mintza_token");
+const getToken = () => {
+  return localStorage.getItem("mintza_token");
+};
 
 const getAuthHeaders = () => {
   const token = getToken();
 
-  return token
-    ? {
-        Authorization: `Bearer ${token}`,
-      }
-    : {};
+  if (!token) {
+    return {};
+  }
+
+  return {
+    Authorization: `Bearer ${token}`,
+  };
 };
 
 const api = async (config) => {
-  const response = await axios({
-    baseURL: BACKEND,
-    ...config,
-    headers: {
-      ...(config.headers || {}),
-      ...getAuthHeaders(),
-    },
-  });
+  try {
+    const response = await axios({
+      baseURL: BACKEND,
+      ...config,
+      headers: {
+        Accept: "application/json",
+        ...(config.headers || {}),
+        ...getAuthHeaders(),
+      },
+    });
 
-  return response.data;
+    return response.data;
+  } catch (error) {
+    console.error("API request failed:", {
+      url: config.url,
+      method: config.method,
+      status: error?.response?.status,
+      data: error?.response?.data,
+    });
+
+    throw error;
+  }
 };
 
 const fetchProfile = () =>
@@ -186,48 +202,91 @@ const getArray = (data, keys = []) => {
 };
 
 const getProfileObject = (data) => {
-  if (!data) return null;
+  if (!data) {
+    return null;
+  }
 
-  if (data.user) {
+  // Direct user object
+  if (data.user && typeof data.user === "object") {
     return data.user;
   }
 
-  if (data.profile) {
+  // Direct profile object
+  if (data.profile && typeof data.profile === "object") {
     return data.profile;
   }
 
-  if (data.data?.user) {
+  // Nested API response
+  if (data.data?.user && typeof data.data.user === "object") {
     return data.data.user;
   }
 
-  if (data.data?.profile) {
+  if (
+    data.data?.profile &&
+    typeof data.data.profile === "object"
+  ) {
     return data.data.profile;
   }
 
-  if (data.data) {
+  // { data: { id, username, ... } }
+  if (
+    data.data &&
+    typeof data.data === "object" &&
+    !Array.isArray(data.data)
+  ) {
     return data.data;
   }
 
-  return data;
+  // { id, username, ... }
+  if (typeof data === "object" && !Array.isArray(data)) {
+    return data;
+  }
+
+  return null;
 };
 
 const normalizeProfile = (raw) => {
-  const d = getProfileObject(raw) || {};
+  const d = getProfileObject(raw);
+
+  if (!d) {
+    return null;
+  }
 
   return {
-    id: d.id,
-    username: d.username || d.user_name || "",
+    id:
+      d.id ??
+      d.user_id ??
+      d.userId ??
+      null,
+
+    username:
+      d.username ??
+      d.user_name ??
+      d.handle ??
+      "",
+
     displayName:
-      d.display_name ||
-      d.displayName ||
-      d.name ||
-      d.username ||
+      d.display_name ??
+      d.displayName ??
+      d.name ??
+      d.username ??
+      d.user_name ??
       "User",
 
-    email: d.email || "",
-    bio: d.bio || "",
-    location: d.location || "",
-    website: d.website || "",
+    email: d.email ?? "",
+
+    bio:
+      d.bio ??
+      d.description ??
+      "",
+
+    location:
+      d.location ??
+      "",
+
+    website:
+      d.website ??
+      "",
 
     is_verified:
       d.is_verified === true ||
@@ -236,52 +295,55 @@ const normalizeProfile = (raw) => {
       d.verified === true,
 
     profilePicture:
-      d.profile_url ||
-      d.profile_pic ||
-      d.profile_picture ||
-      d.avatar_url ||
-      d.avatar ||
+      d.profile_url ??
+      d.profile_pic ??
+      d.profile_picture ??
+      d.avatar_url ??
+      d.avatar ??
       null,
 
     coverPhoto:
-      d.cover_url ||
-      d.cover_photo ||
-      d.coverPhoto ||
+      d.cover_url ??
+      d.cover_photo ??
+      d.coverPhoto ??
       null,
 
     stats: {
       subscribers:
         Number(
           d.subscribers_count ??
-            d.subscriber_count ??
-            d.followers_count ??
-            0
+          d.subscriber_count ??
+          d.followers_count ??
+          d.following_count ??
+          0
         ) || 0,
 
       totalViews:
         Number(
           d.total_views ??
-            d.views_count ??
-            d.totalViews ??
-            0
+          d.views_count ??
+          d.totalViews ??
+          0
         ) || 0,
 
       videoCount:
         Number(
           d.video_count ??
-            d.videos_count ??
-            0
+          d.videos_count ??
+          0
         ) || 0,
 
       shortCount:
         Number(
           d.short_count ??
-            d.shorts_count ??
-            0
+          d.shorts_count ??
+          0
         ) || 0,
     },
 
-    role: d.role || "user",
+    role:
+      d.role ??
+      "user",
   };
 };
 
@@ -1311,95 +1373,112 @@ export default function MyProfilePage() {
   // LOAD PROFILE
   // ==========================================================
 
-  const loadProfile = async ({
-    silent = false,
-  } = {}) => {
-    try {
-      if (silent) {
-        setRefreshing(true);
-      } else {
-        setIsLoading(true);
-      }
+  const loadProfile = async ({ silent = false } = {}) => {
+  try {
+    if (silent) {
+      setRefreshing(true);
+    } else {
+      setIsLoading(true);
+    }
 
-      setError("");
+    setError("");
 
-      const profilePromise =
-        fetchProfile();
+    const token = getToken();
 
-      const videosPromise =
-        fetchMyVideos().catch(() => []);
+    if (!token) {
+      navigate("/auth", { replace: true });
+      return;
+    }
 
-      const shortsPromise =
-        fetchMyShorts().catch(() => []);
+    const [profileData, videosData, shortsData] =
+      await Promise.all([
+        fetchProfile(),
 
-      const [
-        profileData,
-        videosData,
-        shortsData,
-      ] = await Promise.all([
-        profilePromise,
-        videosPromise,
-        shortsPromise,
+        fetchMyVideos().catch((error) => {
+          console.warn(
+            "Could not load videos:",
+            error?.response?.data || error
+          );
+
+          return [];
+        }),
+
+        fetchMyShorts().catch((error) => {
+          console.warn(
+            "Could not load shorts:",
+            error?.response?.data || error
+          );
+
+          return [];
+        }),
       ]);
 
-      const normalized =
-        normalizeProfile(profileData);
+    console.log("PROFILE API RESPONSE:", profileData);
 
-      if (!normalized?.username && !normalized?.id) {
-        throw new Error(
-          "Invalid profile data received from server."
-        );
-      }
+    const normalized = normalizeProfile(profileData);
 
-      setProfile(normalized);
+    console.log("NORMALIZED PROFILE:", normalized);
 
-      setVideos(
-        getArray(videosData, [
-          "videos",
-          "data",
-          "items",
-        ])
+    if (!normalized) {
+      throw new Error(
+        "The server returned an empty profile."
       );
-
-      setShorts(
-        getArray(shortsData, [
-          "shorts",
-          "data",
-          "items",
-        ])
-      );
-    } catch (err) {
-      console.error(
-        "Failed to load profile:",
-        err
-      );
-
-      const status =
-        err?.response?.status;
-
-      if (status === 401) {
-        localStorage.removeItem(
-          "mintza_token"
-        );
-
-        navigate("/auth", {
-          replace: true,
-        });
-
-        return;
-      }
-
-      setError(
-        getErrorMessage(
-          err,
-          "Failed to load profile. Please try again."
-        )
-      );
-    } finally {
-      setIsLoading(false);
-      setRefreshing(false);
     }
-  };
+
+    setProfile(normalized);
+
+    setVideos(
+      getArray(profileData, [
+        "videos",
+        "data",
+        "items",
+      ])
+    );
+
+    setVideos(
+      getArray(videosData, [
+        "videos",
+        "data",
+        "items",
+      ])
+    );
+
+    setShorts(
+      getArray(shortsData, [
+        "shorts",
+        "data",
+        "items",
+      ])
+    );
+  } catch (err) {
+    console.error(
+      "Failed to load profile:",
+      err
+    );
+
+    const status = err?.response?.status;
+
+    if (status === 401) {
+      localStorage.removeItem("mintza_token");
+
+      navigate("/auth", {
+        replace: true,
+      });
+
+      return;
+    }
+
+    setError(
+      getErrorMessage(
+        err,
+        "Failed to load profile. Please try again."
+      )
+    );
+  } finally {
+    setIsLoading(false);
+    setRefreshing(false);
+  }
+};
 
   useEffect(() => {
     if (!getToken()) {
