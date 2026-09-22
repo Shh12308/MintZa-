@@ -79,77 +79,101 @@ export default function MusicUploadPage() {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
-  // ============================================================
-  // GET CURRENT USER
-  // IMPORTANT:
-  // Use /api/users/me because this is the endpoint that is
-  // currently working in your backend.
-  // ============================================================
-  useEffect(() => {
-    let cancelled = false;
-    const fetchUser = async () => {
-      setLoadingUser(true);
-      setError(null);
-      const token = getToken();
-      if (!token) {
-        if (!cancelled) {
-          setError("You must be logged in to upload music.");
-          setLoadingUser(false);
-        }
-        return;
-      }
-      try {
-        console.log("Loading authenticated user...");
-        const response = await axios.get(
+useEffect(() => {
+  let cancelled = false;
+
+  const fetchUser = async () => {
+    setLoadingUser(true);
+    setError(null);
+
+    const token =
+      localStorage.getItem(
+        "mintza_token"
+      );
+
+    if (!token) {
+      setError(
+        "You must be logged in to upload music."
+      );
+
+      setLoadingUser(false);
+      return;
+    }
+
+    try {
+      const response =
+        await axios.get(
           `${BACKEND}/api/users/me`,
           {
             headers: {
-              Accept: "application/json",
-              Authorization: `Bearer ${token}`,
+              Accept:
+                "application/json",
+              Authorization:
+                `Bearer ${token}`,
             },
           }
         );
-        if (cancelled) return;
-        const currentUser = response.data?.user;
-        console.log("Current user:", currentUser);
-        if (!currentUser) {
-          throw new Error(
-            "The server did not return a user."
-          );
-        }
-        setUser(currentUser);
-      } catch (err) {
-        console.error(
-          "Failed to fetch current user:",
-          err.response?.data || err
-        );
-        if (!cancelled) {
-          if (
-            err.response?.status === 401 ||
-            err.response?.status === 403
-          ) {
-            setError(
-              "Your session has expired. Please login again."
-            );
-          } else {
-            setError(
-              err.response?.data?.error ||
-                err.response?.data?.message ||
-                "Could not load your account."
-            );
-          }
-        }
-      } finally {
-        if (!cancelled) {
-          setLoadingUser(false);
-        }
+
+      if (cancelled) {
+        return;
       }
-    };
-    fetchUser();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+
+      const currentUser =
+        response.data?.user ??
+        response.data;
+
+      if (!currentUser) {
+        throw new Error(
+          "User profile was not returned."
+        );
+      }
+
+      setUser(currentUser);
+
+    } catch (err) {
+      console.error(
+        "Failed to fetch user:",
+        err.response?.data || err
+      );
+
+      if (cancelled) {
+        return;
+      }
+
+      if (
+        err.response?.status === 401 ||
+        err.response?.status === 403
+      ) {
+        localStorage.removeItem(
+          "mintza_token"
+        );
+
+        setUser(null);
+
+        setError(
+          "Your session has expired. Please login again."
+        );
+      } else {
+        setError(
+          err.response?.data?.error ||
+            err.response?.data?.message ||
+            "Could not verify your account. Please try again."
+        );
+      }
+
+    } finally {
+      if (!cancelled) {
+        setLoadingUser(false);
+      }
+    }
+  };
+
+  fetchUser();
+
+  return () => {
+    cancelled = true;
+  };
+}, []);
   // ============================================================
   // COVER PREVIEW CLEANUP
   // ============================================================
