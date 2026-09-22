@@ -1,13 +1,7 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import axios from "axios";
 
 const API = "https://quick-production-b60d.up.railway.app/api";
-
-/*
-|--------------------------------------------------------------------------
-| AUTH
-|--------------------------------------------------------------------------
-*/
 
 const getToken = () => {
   return localStorage.getItem("mintza_token");
@@ -20,110 +14,67 @@ const getAuthConfig = () => {
     headers: token
       ? {
           Authorization: `Bearer ${token}`,
-          Accept: "application/json",
         }
-      : {
-          Accept: "application/json",
-        },
+      : {},
   };
 };
-
-/*
-|--------------------------------------------------------------------------
-| NOTIFICATIONS
-|--------------------------------------------------------------------------
-*/
 
 export default function Notifications() {
   const [notifications, setNotifications] = useState([]);
   const [user, setUser] = useState(null);
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
   const [selectedLogin, setSelectedLogin] = useState(null);
   const [selectedUpdate, setSelectedUpdate] = useState(null);
   const [selectedWarning, setSelectedWarning] = useState(null);
 
-  /*
-  |--------------------------------------------------------------------------
-  | FETCH CURRENT USER + NOTIFICATIONS
-  |--------------------------------------------------------------------------
-  */
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   const fetchAll = useCallback(async () => {
     const token = getToken();
 
     if (!token) {
-      setError("You must be logged in.");
+      setError("Please login to view notifications.");
       setNotifications([]);
-      setUser(null);
       setLoading(false);
       return;
     }
 
     try {
-      setError("");
-
       const config = getAuthConfig();
 
-      /*
-       * IMPORTANT:
-       *
-       * Correct endpoint:
-       * /api/users/me
-       *
-       * NOT:
-       * /api/me
-       */
-
-      const [meResponse, notificationsResponse] =
+      const [{ data: me }, { data: notificationData }] =
         await Promise.all([
           axios.get(`${API}/users/me`, config),
           axios.get(`${API}/notifications`, config),
         ]);
 
-      const currentUser =
-        meResponse.data?.user ||
-        meResponse.data ||
-        null;
+      setUser(me?.user || null);
 
-      const notificationData =
-        notificationsResponse.data?.notifications ||
-        notificationsResponse.data?.data ||
-        notificationsResponse.data ||
-        [];
+      const list = Array.isArray(
+        notificationData?.notifications
+      )
+        ? notificationData.notifications
+        : [];
 
-      setUser(currentUser);
-
-      setNotifications(
-        Array.isArray(notificationData)
-          ? notificationData
-          : []
-      );
+      setNotifications(list);
+      setError(null);
     } catch (err) {
-      console.error("Notifications fetch error:", {
-        status: err?.response?.status,
-        data: err?.response?.data,
-        message: err?.message,
-      });
+      console.error(
+        "[NOTIFICATIONS] Fetch error:",
+        err.response?.data || err
+      );
 
       if (
-        err?.response?.status === 401 ||
-        err?.response?.status === 403
+        err.response?.status === 401 ||
+        err.response?.status === 403
       ) {
         setError(
-          "Your session has expired. Please log in again."
+          "Your session has expired. Please login again."
         );
-
-        /*
-         * Do not automatically remove the token here unless
-         * your application wants forced logout behaviour.
-         */
       } else {
         setError(
-          err?.response?.data?.error ||
-            err?.response?.data?.message ||
+          err.response?.data?.error ||
             "Failed to load notifications."
         );
       }
@@ -134,33 +85,15 @@ export default function Notifications() {
     }
   }, []);
 
-  /*
-  |--------------------------------------------------------------------------
-  | INITIAL LOAD + POLLING
-  |--------------------------------------------------------------------------
-  */
-
   useEffect(() => {
     fetchAll();
 
-    const interval = setInterval(() => {
-      fetchAll();
-    }, 5000);
+    const interval = setInterval(fetchAll, 10000);
 
-    return () => {
-      clearInterval(interval);
-    };
+    return () => clearInterval(interval);
   }, [fetchAll]);
 
-  /*
-  |--------------------------------------------------------------------------
-  | MARK AS READ
-  |--------------------------------------------------------------------------
-  */
-
   const markAsRead = async (id) => {
-    if (!id) return;
-
     try {
       await axios.put(
         `${API}/notifications/${id}/read`,
@@ -174,27 +107,20 @@ export default function Notifications() {
             ? {
                 ...notification,
                 read: true,
+                is_read: true,
               }
             : notification
         )
       );
     } catch (err) {
-      console.error("MARK READ ERROR:", {
-        status: err?.response?.status,
-        data: err?.response?.data,
-      });
+      console.error(
+        "[NOTIFICATIONS] Mark read error:",
+        err.response?.data || err
+      );
     }
   };
 
-  /*
-  |--------------------------------------------------------------------------
-  | DELETE
-  |--------------------------------------------------------------------------
-  */
-
   const deleteNotification = async (id) => {
-    if (!id) return;
-
     try {
       await axios.delete(
         `${API}/notifications/${id}`,
@@ -207,160 +133,107 @@ export default function Notifications() {
         )
       );
     } catch (err) {
-      console.error("DELETE NOTIFICATION ERROR:", {
-        status: err?.response?.status,
-        data: err?.response?.data,
-      });
+      console.error(
+        "[NOTIFICATIONS] Delete error:",
+        err.response?.data || err
+      );
     }
   };
 
-  /*
-  |--------------------------------------------------------------------------
-  | CLICK NOTIFICATION
-  |--------------------------------------------------------------------------
-  */
-
-  const handleNotificationClick = (notification) => {
-    if (!notification) return;
-
-    if (!notification.read) {
-      markAsRead(notification.id);
-    }
-
-    const type = String(
-      notification.type || ""
-    ).toLowerCase();
-
-    if (type === "login") {
-      setSelectedLogin(notification);
-      return;
-    }
-
-    if (type === "warning") {
-      setSelectedWarning(notification);
-      return;
-    }
-
-    if (
-      type === "app update" ||
-      type === "app_update" ||
-      type === "update"
-    ) {
-      setSelectedUpdate(notification);
-    }
-  };
-
-  /*
-  |--------------------------------------------------------------------------
-  | TIME
-  |--------------------------------------------------------------------------
-  */
+  const unreadCount = notifications.filter(
+    (notification) =>
+      !notification.read && !notification.is_read
+  ).length;
 
   const formatTime = (time) => {
     if (!time) return "";
 
     const timestamp = new Date(time).getTime();
 
-    if (Number.isNaN(timestamp)) {
-      return "";
-    }
+    if (Number.isNaN(timestamp)) return "";
 
     const diff = Math.max(
       0,
       Date.now() - timestamp
     );
 
-    const minutes = Math.floor(
-      diff / 60000
-    );
+    const minutes = Math.floor(diff / 60000);
+    const hours = Math.floor(diff / 3600000);
+    const days = Math.floor(diff / 86400000);
 
-    const hours = Math.floor(
-      diff / 3600000
-    );
+    if (minutes < 1) return "now";
+    if (minutes < 60) return `${minutes}m`;
+    if (hours < 24) return `${hours}h`;
 
-    const days = Math.floor(
-      diff / 86400000
-    );
-
-    if (minutes < 1) {
-      return "now";
-    }
-
-    if (minutes < 60) {
-      return `${minutes}m`;
-    }
-
-    if (hours < 24) {
-      return `${hours}h`;
-    }
-
-    if (days < 30) {
-      return `${days}d`;
-    }
-
-    return new Date(time).toLocaleDateString();
+    return `${days}d`;
   };
-
-  /*
-  |--------------------------------------------------------------------------
-  | TYPE HELPERS
-  |--------------------------------------------------------------------------
-  */
 
   const getType = (notification) => {
     return String(
-      notification?.type || ""
+      notification.type || ""
     ).toLowerCase();
   };
 
   const getIcon = (notification) => {
     const type = getType(notification);
 
-    if (type === "login") {
+    if (
+      type.includes("login") ||
+      type.includes("security")
+    ) {
       return "🔐";
     }
 
-    if (type === "warning") {
+    if (
+      type.includes("warning") ||
+      type.includes("moderation")
+    ) {
       return "⚠️";
     }
 
     if (
-      type === "app update" ||
-      type === "app_update" ||
-      type === "update"
+      type.includes("update") ||
+      type.includes("system")
     ) {
       return "📢";
     }
+
+    if (type.includes("like")) return "❤️";
+    if (type.includes("comment")) return "💬";
+    if (type.includes("follow")) return "👤";
+    if (type.includes("message")) return "💌";
 
     return "🔔";
   };
 
   const getTitle = (notification) => {
+    if (notification.title) {
+      return notification.title;
+    }
+
     const type = getType(notification);
 
-    if (type === "login") {
+    if (type.includes("login")) {
       return "New login detected";
     }
 
-    if (type === "warning") {
-      return notification.reason
-        ? `⚠️ Warning: ${notification.reason}`
-        : "⚠️ Warning";
+    if (type.includes("warning")) {
+      return `Warning${
+        notification.reason
+          ? `: ${notification.reason}`
+          : ""
+      }`;
     }
 
-    if (
-      type === "app update" ||
-      type === "app_update" ||
-      type === "update"
-    ) {
+    if (type.includes("update")) {
       return notification.version
         ? `Update available — v${notification.version}`
         : "Update available";
     }
 
     return (
-      notification.title ||
       notification.message ||
+      notification.text ||
       "Notification"
     );
   };
@@ -368,104 +241,87 @@ export default function Notifications() {
   const getDescription = (notification) => {
     const type = getType(notification);
 
-    if (type === "login") {
-      const device =
-        notification.device || "Unknown device";
-
-      const browser =
-        notification.browser || "Unknown browser";
-
-      const location =
+    if (type.includes("login")) {
+      return [
+        notification.device,
+        notification.browser,
         notification.location ||
-        notification.ip ||
-        "Unknown location";
-
-      return `${device} • ${browser} • ${location}`;
+          notification.ip,
+      ]
+        .filter(Boolean)
+        .join(" • ");
     }
 
-    if (type === "warning") {
-      const action =
-        notification.actionType || "Warning";
-
-      const issuedBy =
-        notification.issuedBy || "System";
-
-      return `${action} — ${issuedBy}`;
+    if (type.includes("warning")) {
+      return [
+        notification.actionType,
+        notification.issuedBy || "System",
+      ]
+        .filter(Boolean)
+        .join(" — ");
     }
 
-    if (
-      type === "app update" ||
-      type === "app_update" ||
-      type === "update"
-    ) {
+    if (type.includes("update")) {
       return (
         notification.summary ||
         notification.message ||
-        "A new update is available."
+        notification.text ||
+        ""
       );
     }
 
     return (
       notification.message ||
-      notification.summary ||
+      notification.text ||
       ""
     );
   };
 
-  /*
-  |--------------------------------------------------------------------------
-  | COUNTS
-  |--------------------------------------------------------------------------
-  */
+  const openNotification = (notification) => {
+    if (
+      !notification.read &&
+      !notification.is_read
+    ) {
+      markAsRead(notification.id);
+    }
 
-  const unreadCount = notifications.filter(
-    (notification) => !notification.read
-  ).length;
+    const type = getType(notification);
 
-  /*
-  |--------------------------------------------------------------------------
-  | LOADING
-  |--------------------------------------------------------------------------
-  */
+    if (type.includes("login")) {
+      setSelectedLogin(notification);
+      return;
+    }
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center">
-        <div className="text-gray-400 text-sm">
-          Loading notifications...
-        </div>
-      </div>
-    );
-  }
+    if (
+      type.includes("warning") ||
+      type.includes("moderation")
+    ) {
+      setSelectedWarning(notification);
+      return;
+    }
 
-  /*
-  |--------------------------------------------------------------------------
-  | PAGE
-  |--------------------------------------------------------------------------
-  */
+    if (
+      type.includes("update") ||
+      type.includes("system")
+    ) {
+      setSelectedUpdate(notification);
+    }
+  };
 
   return (
     <div className="bg-black text-white min-h-screen">
       {/* HEADER */}
 
-      <header className="px-6 py-4 border-b border-gray-800 flex items-center justify-between fixed top-0 left-0 right-0 bg-black/95 backdrop-blur z-20">
-        <div>
-          <h1 className="text-xl font-bold">
-            Notifications
-          </h1>
-
-          {user?.username && (
-            <div className="text-xs text-gray-500 mt-1">
-              @{user.username}
-            </div>
-          )}
-        </div>
+      <header className="px-6 py-4 border-b border-gray-800 flex items-center justify-between fixed top-0 w-full bg-black/95 backdrop-blur z-20">
+        <h1 className="text-xl font-bold">
+          Notifications
+        </h1>
 
         <div className="relative">
           <svg
             className="h-7 w-7"
             fill="none"
-            stroke="currentColor"
+            stroke="white"
             strokeWidth="1.5"
             viewBox="0 0 24 24"
           >
@@ -477,10 +333,8 @@ export default function Notifications() {
           </svg>
 
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] flex items-center justify-center bg-red-500 text-white text-[10px] font-bold px-1 rounded-full">
-              {unreadCount > 99
-                ? "99+"
-                : unreadCount}
+            <span className="absolute -top-1 -right-2 bg-red-500 text-xs min-w-5 h-5 px-1 flex items-center justify-center rounded-full">
+              {unreadCount}
             </span>
           )}
         </div>
@@ -488,32 +342,50 @@ export default function Notifications() {
 
       {/* FEED */}
 
-      <main className="pt-24 pb-32 px-4 max-w-3xl mx-auto">
-        {error && (
-          <div className="mb-4 bg-red-950/50 border border-red-800 text-red-400 p-3 rounded-xl text-sm">
-            {error}
-          </div>
-        )}
-
-        {notifications.length === 0 && !error && (
+      <main className="pt-20 pb-32 px-4 max-w-3xl mx-auto space-y-3">
+        {loading && (
           <div className="text-gray-400 text-center mt-20 text-sm">
-            No notifications
+            Loading notifications...
           </div>
         )}
 
-        <div className="space-y-3">
-          {notifications.map((notification) => (
+        {!loading && error && (
+          <div className="mt-8 bg-red-950/40 border border-red-900 rounded-xl p-4 text-red-300 text-sm">
+            {error}
+
+            <button
+              type="button"
+              onClick={fetchAll}
+              className="block mt-3 bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg text-white"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {!loading &&
+          !error &&
+          notifications.length === 0 && (
+            <div className="text-gray-400 text-center mt-20 text-sm">
+              No notifications
+            </div>
+          )}
+
+        {notifications.map((notification) => {
+          const isRead =
+            notification.read ||
+            notification.is_read;
+
+          return (
             <div
               key={notification.id}
-              className={`p-4 rounded-xl flex items-start gap-3 cursor-pointer transition-colors ${
-                notification.read
+              className={`p-4 rounded-xl flex items-start gap-3 cursor-pointer transition ${
+                isRead
                   ? "bg-gray-900 hover:bg-gray-800"
-                  : "bg-gray-800 hover:bg-gray-750 border border-gray-700"
+                  : "bg-gray-800 hover:bg-gray-750"
               }`}
               onClick={() =>
-                handleNotificationClick(
-                  notification
-                )
+                openNotification(notification)
               }
               onContextMenu={(event) => {
                 event.preventDefault();
@@ -542,10 +414,8 @@ export default function Notifications() {
                   {getTitle(notification)}
                 </div>
 
-                <div className="text-xs text-gray-400 mt-1 break-words">
-                  {getDescription(
-                    notification
-                  )}
+                <div className="text-xs text-gray-400 mt-1">
+                  {getDescription(notification)}
                 </div>
               </div>
 
@@ -554,44 +424,38 @@ export default function Notifications() {
               <div className="text-xs text-gray-500 shrink-0">
                 {formatTime(
                   notification.time ||
-                    notification.created_at ||
-                    notification.createdAt
+                    notification.created_at
                 )}
               </div>
 
-              {/* UNREAD */}
+              {/* UNREAD DOT */}
 
-              {!notification.read && (
-                <div className="w-2 h-2 bg-blue-500 rounded-full shrink-0 mt-2" />
+              {!isRead && (
+                <div className="w-2 h-2 bg-blue-500 rounded-full mt-2 shrink-0" />
               )}
             </div>
-          ))}
-        </div>
+          );
+        })}
       </main>
 
       {/* LOGIN MODAL */}
 
       {selectedLogin && (
         <Modal
-          close={() =>
-            setSelectedLogin(null)
-          }
+          close={() => setSelectedLogin(null)}
         >
-          <h3 className="text-lg font-bold mb-4">
+          <h3 className="text-lg font-bold mb-3">
             Login Details
           </h3>
 
-          <div className="space-y-2 text-sm text-gray-300">
+          <div className="space-y-2 text-sm">
             <div>
-              <b className="text-white">IP:</b>{" "}
-              {selectedLogin.ip ||
-                "Unknown"}
+              <b>IP:</b>{" "}
+              {selectedLogin.ip || "Unknown"}
             </div>
 
             <div>
-              <b className="text-white">
-                Time:
-              </b>{" "}
+              <b>Time:</b>{" "}
               {selectedLogin.time
                 ? new Date(
                     selectedLogin.time
@@ -600,36 +464,29 @@ export default function Notifications() {
             </div>
 
             <div>
-              <b className="text-white">
-                Device:
-              </b>{" "}
+              <b>Device:</b>{" "}
               {selectedLogin.device ||
                 "Unknown"}
             </div>
 
             <div>
-              <b className="text-white">
-                Browser:
-              </b>{" "}
+              <b>Browser:</b>{" "}
               {selectedLogin.browser ||
                 "Unknown"}
             </div>
 
             <div>
-              <b className="text-white">
-                Location:
-              </b>{" "}
+              <b>Location:</b>{" "}
               {selectedLogin.location ||
                 "Unknown"}
             </div>
           </div>
 
           <button
-            type="button"
             onClick={() =>
               setSelectedLogin(null)
             }
-            className="bg-red-600 hover:bg-red-700 w-full mt-5 py-2 rounded-lg font-semibold"
+            className="bg-red-600 hover:bg-red-700 w-full mt-4 py-2 rounded"
           >
             Close
           </button>
@@ -644,23 +501,20 @@ export default function Notifications() {
             setSelectedWarning(null)
           }
         >
-          <h3 className="text-lg font-bold mb-4">
+          <h3 className="text-lg font-bold mb-3">
             ⚠️ Warning Details
           </h3>
 
-          <div className="space-y-2 text-sm text-gray-300">
+          <div className="space-y-2 text-sm">
             <div>
-              <b className="text-white">
-                Reason:
-              </b>{" "}
+              <b>Reason:</b>{" "}
               {selectedWarning.reason ||
-                "Not specified"}
+                selectedWarning.message ||
+                "Unknown"}
             </div>
 
             <div>
-              <b className="text-white">
-                Issued:
-              </b>{" "}
+              <b>Issued:</b>{" "}
               {selectedWarning.time
                 ? new Date(
                     selectedWarning.time
@@ -669,28 +523,23 @@ export default function Notifications() {
             </div>
 
             <div>
-              <b className="text-white">
-                Category:
-              </b>{" "}
+              <b>Category:</b>{" "}
               {selectedWarning.actionType ||
-                "Warning"}
+                "Unknown"}
             </div>
 
             <div>
-              <b className="text-white">
-                Moderator:
-              </b>{" "}
+              <b>Moderator:</b>{" "}
               {selectedWarning.issuedBy ||
                 "System"}
             </div>
           </div>
 
           <button
-            type="button"
             onClick={() =>
               setSelectedWarning(null)
             }
-            className="bg-yellow-600 hover:bg-yellow-700 w-full mt-5 py-2 rounded-lg font-semibold"
+            className="bg-yellow-600 hover:bg-yellow-700 w-full mt-4 py-2 rounded"
           >
             Acknowledge
           </button>
@@ -705,26 +554,25 @@ export default function Notifications() {
             setSelectedUpdate(null)
           }
         >
-          <h3 className="text-lg font-bold mb-4">
-            Update
+          <h3 className="text-lg font-bold mb-3">
             {selectedUpdate.version
-              ? ` — v${selectedUpdate.version}`
-              : ""}
+              ? `Update — v${selectedUpdate.version}`
+              : "App Update"}
           </h3>
 
-          <pre className="text-sm whitespace-pre-wrap text-gray-300 font-sans">
+          <pre className="text-sm whitespace-pre-wrap text-gray-300">
             {selectedUpdate.changelog ||
               selectedUpdate.summary ||
               selectedUpdate.message ||
-              "No update details available."}
+              selectedUpdate.text ||
+              "No additional details."}
           </pre>
 
           <button
-            type="button"
             onClick={() =>
               setSelectedUpdate(null)
             }
-            className="bg-gray-700 hover:bg-gray-600 w-full mt-5 py-2 rounded-lg font-semibold"
+            className="bg-gray-700 hover:bg-gray-600 w-full mt-4 py-2 rounded"
           >
             Close
           </button>
@@ -734,29 +582,14 @@ export default function Notifications() {
   );
 }
 
-/*
-|--------------------------------------------------------------------------
-| MODAL
-|--------------------------------------------------------------------------
-*/
-
 function Modal({ children, close }) {
   return (
-    <div
-      className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-40 p-4"
-      onClick={close}
-    >
-      <div
-        className="bg-gray-900 border border-gray-800 p-6 w-full max-w-md rounded-xl relative shadow-2xl"
-        onClick={(event) =>
-          event.stopPropagation()
-        }
-      >
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-40 p-4">
+      <div className="bg-gray-900 p-6 w-full max-w-md rounded-xl relative border border-gray-800">
         <button
           type="button"
-          className="absolute right-3 top-2 text-gray-500 hover:text-white text-xl"
+          className="absolute right-3 top-2 text-gray-500 hover:text-white"
           onClick={close}
-          aria-label="Close"
         >
           ✕
         </button>
