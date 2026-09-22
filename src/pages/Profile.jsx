@@ -79,6 +79,10 @@ const api = async (config) => {
   }
 };
 
+// ------------------------------------------------------------
+// PROFILE
+// ------------------------------------------------------------
+
 const fetchProfile = () =>
   api({
     url: "/api/users/profile",
@@ -92,11 +96,19 @@ const updateProfile = (data) =>
     data,
   });
 
+// ------------------------------------------------------------
+// VIDEOS
+// ------------------------------------------------------------
+
 const fetchMyVideos = () =>
   api({
     url: "/api/users/my/videos",
     method: "GET",
   });
+
+// ------------------------------------------------------------
+// SHORTS
+// ------------------------------------------------------------
 
 const fetchMyShorts = () =>
   api({
@@ -104,8 +116,13 @@ const fetchMyShorts = () =>
     method: "GET",
   });
 
+// ------------------------------------------------------------
+// PROFILE PICTURE
+// ------------------------------------------------------------
+
 const uploadProfilePicture = (file) => {
   const formData = new FormData();
+
   formData.append("profile_pic", file);
 
   return api({
@@ -115,8 +132,13 @@ const uploadProfilePicture = (file) => {
   });
 };
 
+// ------------------------------------------------------------
+// COVER PHOTO
+// ------------------------------------------------------------
+
 const uploadCoverPicture = (file) => {
   const formData = new FormData();
+
   formData.append("cover_photo", file);
 
   return api({
@@ -126,6 +148,10 @@ const uploadCoverPicture = (file) => {
   });
 };
 
+// ------------------------------------------------------------
+// LOGOUT
+// ------------------------------------------------------------
+
 const logoutUser = async () => {
   try {
     await api({
@@ -133,7 +159,7 @@ const logoutUser = async () => {
       method: "POST",
     });
   } catch (error) {
-    // Logout locally even if backend logout fails.
+    console.warn("Backend logout failed:", error);
   }
 
   localStorage.removeItem("mintza_token");
