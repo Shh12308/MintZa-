@@ -1,10 +1,55 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+
+import {
+  useNavigate,
+  useParams,
+  Link,
+} from "react-router-dom";
+
+import {
+  Coins,
+  Gift,
+  X,
+  Send,
+  Scissors,
+  Users,
+  Radio,
+  Mic,
+  MicOff,
+  Video,
+  VideoOff,
+} from "lucide-react";
+
 import AgoraRTC from "agora-rtc-sdk-ng";
-import { Gift, Coins, X, Send } from "lucide-react";
 
 import { BACKEND } from "../utils/api";
-import { useSocketEvent } from "../hooks/useSocket";
+import { socket } from "../utils/socket";
+
+import HypeTrain from "../components/HypeTrain";
+import ClipCreator from "../components/ClipCreator";
+
+import {
+  ViewerChannelPoints,
+  StreamerRewardsPanel,
+} from "../components/ChannelPoints";
+
+import {
+  SuperChatButton,
+  SuperChatMessage,
+} from "../components/SuperChat";
+
+import GiftAnimation from "../components/GiftAnimation";
+
+/*
+|--------------------------------------------------------------------------
+| GIFTS
+|--------------------------------------------------------------------------
+*/
 
 const GIFTS_DATA = [
   {
@@ -45,10 +90,13 @@ const GIFTS_DATA = [
 ];
 
 /*
- * ============================================================
- * API HELPERS
- * ============================================================
- */
+|--------------------------------------------------------------------------
+| AUTH HELPERS
+|--------------------------------------------------------------------------
+*/
+
+const getToken = () =>
+  localStorage.getItem("mintza_token");
 
 const getAuthHeaders = (token) => ({
   "Content-Type": "application/json",
@@ -60,168 +108,265 @@ const getAuthHeaders = (token) => ({
 });
 
 /*
- * Get the currently authenticated Mintza user.
- *
- * IMPORTANT:
- * user.uuid is the canonical Mintza identity.
- *
- * We do NOT generate a UUID in the browser and we do NOT
- * allow the client to choose which account it represents.
- */
+|--------------------------------------------------------------------------
+| CURRENT USER
+|--------------------------------------------------------------------------
+*/
+
 const getCurrentUser = async (token) => {
   if (!token) return null;
 
   try {
-    const res = await fetch(`${BACKEND}/api/users/me`, {
-      method: "GET",
-      headers: getAuthHeaders(token),
-    });
+    const response = await fetch(
+      `${BACKEND}/api/users/me`,
+      {
+        method: "GET",
+        headers: getAuthHeaders(token),
+      }
+    );
 
-    if (!res.ok) {
+    if (!response.ok) {
       console.error(
         "Failed to fetch current user:",
-        res.status,
-        res.statusText
+        response.status
       );
+
       return null;
     }
 
-    const data = await res.json();
+    const data = await response.json();
 
-    /*
-     * Supports either:
-     *
-     * { user: {...} }
-     *
-     * or:
-     *
-     * {...}
-     */
-    const user = data?.user ?? data;
+    const user =
+      data?.user ??
+      data;
 
     if (!user?.uuid) {
       console.error(
-        "Current user response does not contain user.uuid:",
+        "Authenticated user has no UUID:",
         data
       );
+
       return null;
     }
 
     return user;
   } catch (error) {
-    console.error("Current user fetch error:", error);
+    console.error(
+      "Current user request failed:",
+      error
+    );
+
     return null;
   }
 };
 
 /*
- * Agora token.
- *
- * The backend should determine the authenticated user from
- * the Authorization JWT.
- *
- * The frontend sends the channel name only.
- *
- * Backend should return something like:
- *
- * {
- *   token: "...",
- *   appId: "...",
- *   uid: 9
- * }
- *
- * uid is Agora's numeric UID.
- *
- * user.uuid remains Mintza's canonical identity.
- */
-const getAgoraToken = async (channelName, token) => {
-  if (!channelName || !token) return null;
+|--------------------------------------------------------------------------
+| AGORA TOKEN
+|--------------------------------------------------------------------------
+|
+| IMPORTANT:
+|
+| The backend identifies the Mintza user from the JWT.
+|
+| The frontend does NOT generate an Agora UID.
+|
+| Expected backend response:
+|
+| {
+|   token: "...",
+|   appId: "...",
+|   uid: 123456
+| }
+|
+|--------------------------------------------------------------------------
+*/
+
+const getAgoraToken = async (
+  channelName,
+  token
+) => {
+  if (!channelName || !token) {
+    return null;
+  }
 
   try {
-    const res = await fetch(`${BACKEND}/api/agora/token`, {
-      method: "POST",
-      headers: getAuthHeaders(token),
-      body: JSON.stringify({
-        channelName,
-      }),
-    });
+    const response = await fetch(
+      `${BACKEND}/api/agora/token`,
+      {
+        method: "POST",
+        headers: getAuthHeaders(token),
+        body: JSON.stringify({
+          channelName,
+        }),
+      }
+    );
 
-    if (!res.ok) {
+    if (!response.ok) {
       console.error(
         "Agora token request failed:",
-        res.status,
-        res.statusText
+        response.status
       );
+
       return null;
     }
 
-    const data = await res.json();
+    const data = await response.json();
 
-    if (!data?.token || !data?.appId) {
-      console.error("Invalid Agora token response:", data);
+    if (
+      !data?.token ||
+      !data?.appId ||
+      data?.uid === undefined ||
+      data?.uid === null
+    ) {
+      console.error(
+        "Invalid Agora token response:",
+        data
+      );
+
       return null;
     }
 
     return data;
   } catch (error) {
-    console.error("Agora token error:", error);
+    console.error(
+      "Agora token error:",
+      error
+    );
+
     return null;
   }
 };
 
 /*
- * ============================================================
- * COMPONENT
- * ============================================================
- */
+|--------------------------------------------------------------------------
+| WATCH STREAM
+|--------------------------------------------------------------------------
+*/
 
-const WatchStream = ({ role = "audience" }) => {
-  const isHost = role === "host";
-
+export default function WatchStream({
+  role = "audience",
+}) {
   const { id: streamId } = useParams();
   const navigate = useNavigate();
 
-  const videoRef = useRef(null);
-  const tracksRef = useRef([]);
-  const agoraClientRef = useRef(null);
+  const isHost = role === "host";
 
   /*
-   * Keep the latest authenticated user available to callbacks.
-   */
+  |--------------------------------------------------------------------------
+  | AUTH
+  |--------------------------------------------------------------------------
+  */
+
+  const token = getToken();
+
   const userRef = useRef(null);
 
-  /*
-   * Prevent duplicate gift/chat actions while a request/socket
-   * operation is being processed.
-   */
-  const sendingGiftRef = useRef(false);
-
-  const [currentUser, setCurrentUser] = useState(null);
-
-  const [isLive, setIsLive] = useState(false);
-  const [streamEnded, setStreamEnded] = useState(false);
-
-  const [agoraError, setAgoraError] = useState(null);
-  const [agoraConnected, setAgoraConnected] = useState(false);
-
-  const [messages, setMessages] = useState([]);
-  const [input, setInput] = useState("");
-
-  const [streamData, setStreamData] = useState(null);
-
-  const [balance, setBalance] = useState(0);
-  const [isGiftMenuOpen, setIsGiftMenuOpen] = useState(false);
-  const [viewers, setViewers] = useState(0);
-
-  const token = localStorage.getItem("mintza_token");
+  const [currentUser, setCurrentUser] =
+    useState(null);
 
   /*
-   * ==========================================================
-   * CURRENT USER
-   * ==========================================================
-   *
-   * user.uuid is the canonical Mintza identity.
-   */
+  |--------------------------------------------------------------------------
+  | STREAM
+  |--------------------------------------------------------------------------
+  */
+
+  const [streamData, setStreamData] =
+    useState(null);
+
+  const [isLive, setIsLive] =
+    useState(false);
+
+  const [streamEnded, setStreamEnded] =
+    useState(false);
+
+  /*
+  |--------------------------------------------------------------------------
+  | AGORA
+  |--------------------------------------------------------------------------
+  */
+
+  const agoraClientRef =
+    useRef(null);
+
+  const localTracksRef =
+    useRef([]);
+
+  const videoRef =
+    useRef(null);
+
+  const [agoraConnected, setAgoraConnected] =
+    useState(false);
+
+  const [agoraError, setAgoraError] =
+    useState(null);
+
+  const [micEnabled, setMicEnabled] =
+    useState(true);
+
+  const [cameraEnabled, setCameraEnabled] =
+    useState(true);
+
+  /*
+  |--------------------------------------------------------------------------
+  | CHAT
+  |--------------------------------------------------------------------------
+  */
+
+  const [messages, setMessages] =
+    useState([]);
+
+  const [input, setInput] =
+    useState("");
+
+  /*
+  |--------------------------------------------------------------------------
+  | VIEWERS
+  |--------------------------------------------------------------------------
+  */
+
+  const [viewers, setViewers] =
+    useState(0);
+
+  /*
+  |--------------------------------------------------------------------------
+  | WALLET
+  |--------------------------------------------------------------------------
+  */
+
+  const [balance, setBalance] =
+    useState(0);
+
+  /*
+  |--------------------------------------------------------------------------
+  | GIFTS
+  |--------------------------------------------------------------------------
+  */
+
+  const [isGiftMenuOpen, setIsGiftMenuOpen] =
+    useState(false);
+
+  const [giftsFlying, setGiftsFlying] =
+    useState([]);
+
+  const sendingGiftRef =
+    useRef(false);
+
+  /*
+  |--------------------------------------------------------------------------
+  | CLIP
+  |--------------------------------------------------------------------------
+  */
+
+  const [showClipCreator, setShowClipCreator] =
+    useState(false);
+
+  /*
+  |--------------------------------------------------------------------------
+  | LOAD USER
+  |--------------------------------------------------------------------------
+  */
+
   useEffect(() => {
     let cancelled = false;
 
@@ -232,25 +377,20 @@ const WatchStream = ({ role = "audience" }) => {
         return;
       }
 
-      const user = await getCurrentUser(token);
+      const user =
+        await getCurrentUser(token);
 
       if (cancelled) return;
 
-      if (!user) {
-        console.error("Unable to identify logged-in Mintza user.");
+      if (!user?.uuid) {
         setCurrentUser(null);
         userRef.current = null;
-        return;
-      }
 
-      if (!user.uuid) {
-        console.error("Authenticated user has no UUID.");
-        setCurrentUser(null);
-        userRef.current = null;
         return;
       }
 
       userRef.current = user;
+
       setCurrentUser(user);
     };
 
@@ -262,62 +402,56 @@ const WatchStream = ({ role = "audience" }) => {
   }, [token]);
 
   /*
-   * ==========================================================
-   * FETCH STREAM
-   * ==========================================================
-   */
+  |--------------------------------------------------------------------------
+  | LOAD STREAM
+  |--------------------------------------------------------------------------
+  */
 
   useEffect(() => {
     let cancelled = false;
 
-    const fetchStream = async () => {
+    const loadStream = async () => {
       if (!streamId) return;
 
       try {
-        const res = await fetch(
+        const response = await fetch(
           `${BACKEND}/api/livestreams/${streamId}`
         );
 
-        if (!res.ok) {
+        if (!response.ok) {
           console.error(
-            "Stream request failed:",
-            res.status,
-            res.statusText
+            "Failed to load stream:",
+            response.status
           );
+
           return;
         }
 
-        const data = await res.json();
+        const data =
+          await response.json();
 
         if (cancelled) return;
 
-        const stream = data?.stream ?? data;
+        const stream =
+          data?.stream ??
+          data;
 
         setStreamData(stream);
-        setIsLive(Boolean(stream?.is_live));
 
-        /*
-         * Optional consistency check.
-         *
-         * The backend should ideally return creator_uuid.
-         *
-         * We do NOT use this to authenticate the user.
-         * Authentication still comes from the JWT.
-         */
-        if (stream?.creator_uuid) {
-          console.debug(
-            "Stream creator UUID:",
-            stream.creator_uuid
-          );
-        }
+        setIsLive(
+          Boolean(stream?.is_live)
+        );
       } catch (error) {
         if (!cancelled) {
-          console.error("Stream load error:", error);
+          console.error(
+            "Stream request failed:",
+            error
+          );
         }
       }
     };
 
-    fetchStream();
+    loadStream();
 
     return () => {
       cancelled = true;
@@ -325,193 +459,351 @@ const WatchStream = ({ role = "audience" }) => {
   }, [streamId]);
 
   /*
-   * ==========================================================
-   * WALLET
-   * ==========================================================
-   */
+  |--------------------------------------------------------------------------
+  | WALLET BALANCE
+  |--------------------------------------------------------------------------
+  */
 
-  const fetchBalance = useCallback(async () => {
-    if (!token) {
-      setBalance(0);
-      return;
-    }
-
-    try {
-      const res = await fetch(`${BACKEND}/api/wallet/balance`, {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (!res.ok) {
-        console.error(
-          "Wallet request failed:",
-          res.status,
-          res.statusText
-        );
+  const fetchBalance =
+    useCallback(async () => {
+      if (!token) {
+        setBalance(0);
         return;
       }
 
-      const data = await res.json();
+      try {
+        const response =
+          await fetch(
+            `${BACKEND}/api/wallet/balance`,
+            {
+              headers: {
+                Authorization:
+                  `Bearer ${token}`,
+              },
+            }
+          );
 
-      setBalance(Number(data?.balance ?? 0));
-    } catch (error) {
-      console.error("Balance fetch error:", error);
-    }
-  }, [token]);
+        if (!response.ok) {
+          console.error(
+            "Wallet request failed:",
+            response.status
+          );
+
+          return;
+        }
+
+        const data =
+          await response.json();
+
+        setBalance(
+          Number(
+            data?.balance ?? 0
+          )
+        );
+      } catch (error) {
+        console.error(
+          "Balance request failed:",
+          error
+        );
+      }
+    }, [token]);
 
   useEffect(() => {
     fetchBalance();
   }, [fetchBalance]);
 
   /*
-   * ==========================================================
-   * SOCKET EVENTS
-   * ==========================================================
-   *
-   * The server should associate the socket with the authenticated
-   * user UUID from the JWT/session.
-   *
-   * We don't trust a userUuid coming from an incoming message.
-   */
+  |--------------------------------------------------------------------------
+  | SOCKET: VIEWER COUNT
+  |--------------------------------------------------------------------------
+  */
 
-  useSocketEvent("viewer-count", (data) => {
-    /*
-     * Some socket implementations send:
-     *
-     * { streamId, count }
-     *
-     * Others may send just:
-     *
-     * { count }
-     */
-    if (
-      data?.streamId &&
-      String(data.streamId) !== String(streamId)
-    ) {
+  useEffect(() => {
+    if (!socket || !streamId) {
       return;
     }
 
-    setViewers(Number(data?.count ?? 0));
-  });
+    const handleViewerCount =
+      (data) => {
+        if (
+          data?.streamId &&
+          String(data.streamId) !==
+            String(streamId)
+        ) {
+          return;
+        }
 
-  useSocketEvent("chat-message", (msg) => {
-    /*
-     * Ignore messages belonging to another stream if the backend
-     * sends streamId.
-     */
-    if (
-      msg?.streamId &&
-      String(msg.streamId) !== String(streamId)
-    ) {
-      return;
-    }
+        setViewers(
+          Number(
+            data?.count ?? 0
+          )
+        );
+      };
 
-    const normalizedMessage = {
-      ...msg,
-
-      /*
-       * Preserve the server's UUID if supplied.
-       */
-      userUuid:
-        msg?.userUuid ??
-        msg?.user_uuid ??
-        msg?.user?.uuid ??
-        null,
-
-      id: msg?.id ?? `${Date.now()}-${Math.random()}`,
-    };
-
-    setMessages((prev) => [
-      ...prev.slice(-49),
-      normalizedMessage,
-    ]);
-  });
-
-  useSocketEvent("gift-received", (data) => {
-    /*
-     * Ignore gifts from another stream.
-     */
-    if (
-      data?.streamId &&
-      String(data.streamId) !== String(streamId)
-    ) {
-      return;
-    }
-
-    const gift = GIFTS_DATA.find(
-      (item) => Number(item.id) === Number(data?.giftId)
+    socket.on(
+      "viewer-count",
+      handleViewerCount
     );
 
-    if (!gift) return;
-
-    playGiftSound(gift.sound);
-
-    const senderName =
-      data?.username ??
-      data?.user?.username ??
-      "Someone";
-
-    const senderUuid =
-      data?.userUuid ??
-      data?.user_uuid ??
-      data?.user?.uuid ??
-      null;
-
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `${Date.now()}-gift`,
-        text: `${senderName} sent a ${gift.name}!`,
-        user: "System",
-        userUuid: senderUuid,
-        isSystem: true,
-      },
-    ]);
-  });
+    return () => {
+      socket.off(
+        "viewer-count",
+        handleViewerCount
+      );
+    };
+  }, [streamId]);
 
   /*
-   * ==========================================================
-   * GIFT SOUND
-   * ==========================================================
-   */
+  |--------------------------------------------------------------------------
+  | SOCKET: CHAT
+  |--------------------------------------------------------------------------
+  */
 
-  const playGiftSound = (soundPath) => {
-    if (!soundPath) return;
-
-    try {
-      const audio = new Audio(soundPath);
-
-      audio.play().catch(() => {
-        /*
-         * Browser may block autoplay.
-         * That's okay.
-         */
-      });
-    } catch {
-      // Ignore audio errors.
+  useEffect(() => {
+    if (!socket || !streamId) {
+      return;
     }
-  };
+
+    const handleChatMessage =
+      (msg) => {
+        if (
+          msg?.streamId &&
+          String(msg.streamId) !==
+            String(streamId)
+        ) {
+          return;
+        }
+
+        const normalized = {
+          ...msg,
+
+          id:
+            msg?.id ??
+            `${Date.now()}-${Math.random()}`,
+
+          userUuid:
+            msg?.userUuid ??
+            msg?.user_uuid ??
+            msg?.user?.uuid ??
+            null,
+        };
+
+        setMessages(
+          (previous) => [
+            ...previous.slice(-99),
+            normalized,
+          ]
+        );
+      };
+
+    socket.on(
+      "chat-message",
+      handleChatMessage
+    );
+
+    return () => {
+      socket.off(
+        "chat-message",
+        handleChatMessage
+      );
+    };
+  }, [streamId]);
 
   /*
-   * ==========================================================
-   * AGORA
-   * ==========================================================
-   *
-   * IMPORTANT:
-   *
-   * Mintza identity:
-   *
-   *     currentUser.uuid
-   *
-   * Agora identity:
-   *
-   *     tokenData.uid
-   *
-   * The backend is responsible for mapping the authenticated
-   * Mintza UUID -> stable Agora numeric UID.
-   */
+  |--------------------------------------------------------------------------
+  | SOCKET: GIFTS
+  |--------------------------------------------------------------------------
+  */
+
+  useEffect(() => {
+    if (!socket || !streamId) {
+      return;
+    }
+
+    const handleGift =
+      (data) => {
+        if (
+          data?.streamId &&
+          String(data.streamId) !==
+            String(streamId)
+        ) {
+          return;
+        }
+
+        const gift =
+          GIFTS_DATA.find(
+            (item) =>
+              Number(item.id) ===
+              Number(data?.giftId)
+          );
+
+        if (!gift) return;
+
+        playGiftSound(
+          gift.sound
+        );
+
+        const sender =
+          data?.username ??
+          data?.user?.username ??
+          "Someone";
+
+        const giftAnimation = {
+          id:
+            `${Date.now()}-${Math.random()}`,
+
+          ...gift,
+
+          sender,
+
+          startX:
+            Math.random() *
+              70 +
+            15,
+
+          duration:
+            3000 +
+            Math.random() *
+              2000,
+        };
+
+        setGiftsFlying(
+          (previous) => [
+            ...previous,
+            giftAnimation,
+          ]
+        );
+
+        window.setTimeout(
+          () => {
+            setGiftsFlying(
+              (previous) =>
+                previous.filter(
+                  (item) =>
+                    item.id !==
+                    giftAnimation.id
+                )
+            );
+          },
+          giftAnimation.duration
+        );
+
+        setMessages(
+          (previous) => [
+            ...previous,
+            {
+              id:
+                `${Date.now()}-gift`,
+
+              text:
+                `${sender} sent a ${gift.name}!`,
+
+              user: "System",
+
+              userUuid:
+                data?.userUuid ??
+                data?.user_uuid ??
+                data?.user?.uuid ??
+                null,
+
+              isSystem: true,
+            },
+          ]
+        );
+      };
+
+    socket.on(
+      "gift-received",
+      handleGift
+    );
+
+    return () => {
+      socket.off(
+        "gift-received",
+        handleGift
+      );
+    };
+  }, [streamId]);
+
+  /*
+  |--------------------------------------------------------------------------
+  | SOCKET: SUPER CHAT
+  |--------------------------------------------------------------------------
+  */
+
+  useEffect(() => {
+    if (!socket || !streamId) {
+      return;
+    }
+
+    const handleSuperChat =
+      (data) => {
+        if (
+          data?.streamId &&
+          String(data.streamId) !==
+            String(streamId)
+        ) {
+          return;
+        }
+
+        setMessages(
+          (previous) => [
+            ...previous,
+            {
+              ...data,
+
+              type: "super-chat",
+
+              id:
+                data?.id ??
+                `${Date.now()}-super-chat`,
+            },
+          ]
+        );
+      };
+
+    socket.on(
+      "super-chat",
+      handleSuperChat
+    );
+
+    return () => {
+      socket.off(
+        "super-chat",
+        handleSuperChat
+      );
+    };
+  }, [streamId]);
+
+  /*
+  |--------------------------------------------------------------------------
+  | GIFT SOUND
+  |--------------------------------------------------------------------------
+  */
+
+  const playGiftSound =
+    (soundPath) => {
+      if (!soundPath) return;
+
+      try {
+        const audio =
+          new Audio(soundPath);
+
+        audio.volume = 0.7;
+
+        audio
+          .play()
+          .catch(() => {});
+      } catch {
+        // Ignore browser audio errors.
+      }
+    };
+
+  /*
+  |--------------------------------------------------------------------------
+  | AGORA
+  |--------------------------------------------------------------------------
+  */
 
   useEffect(() => {
     if (!isLive) return;
@@ -521,95 +813,163 @@ const WatchStream = ({ role = "audience" }) => {
 
     let disposed = false;
 
-    const client = AgoraRTC.createClient({
-      mode: "rtc",
-      codec: "vp8",
-    });
+    const client =
+      AgoraRTC.createClient({
+        mode: "rtc",
+        codec: "vp8",
+      });
 
-    agoraClientRef.current = client;
+    agoraClientRef.current =
+      client;
 
-    const handleUserPublished = async (
-      user,
-      mediaType
-    ) => {
-      try {
-        await client.subscribe(user, mediaType);
+    /*
+    |--------------------------------------------------------------------------
+    | Remote user published
+    |--------------------------------------------------------------------------
+    */
 
-        if (disposed) return;
+    const handleUserPublished =
+      async (
+        user,
+        mediaType
+      ) => {
+        try {
+          await client.subscribe(
+            user,
+            mediaType
+          );
 
-        if (mediaType === "video") {
-          if (user.videoTrack && videoRef.current) {
-            user.videoTrack.play(videoRef.current);
+          if (disposed) {
+            return;
+          }
+
+          if (
+            mediaType === "video"
+          ) {
+            if (
+              user.videoTrack &&
+              videoRef.current
+            ) {
+              user.videoTrack.play(
+                videoRef.current
+              );
+            }
+          }
+
+          if (
+            mediaType === "audio"
+          ) {
+            if (user.audioTrack) {
+              user.audioTrack.play();
+            }
+          }
+        } catch (error) {
+          if (
+            error?.code !==
+            "OPERATION_ABORTED"
+          ) {
+            console.error(
+              "Agora subscribe failed:",
+              error
+            );
           }
         }
+      };
 
-        if (mediaType === "audio") {
-          if (user.audioTrack) {
-            user.audioTrack.play();
-          }
+    /*
+    |--------------------------------------------------------------------------
+    | Remote user unpublished
+    |--------------------------------------------------------------------------
+    */
+
+    const handleUserUnpublished =
+      (
+        user,
+        mediaType
+      ) => {
+        console.debug(
+          "Agora user unpublished:",
+          user?.uid,
+          mediaType
+        );
+      };
+
+    /*
+    |--------------------------------------------------------------------------
+    | Remote user left
+    |--------------------------------------------------------------------------
+    */
+
+    const handleUserLeft =
+      (user) => {
+        console.debug(
+          "Agora user left:",
+          user?.uid
+        );
+
+        if (!isHost) {
+          setStreamEnded(true);
+          setIsLive(false);
         }
-      } catch (error) {
-        if (error?.code !== "OPERATION_ABORTED") {
-          console.error(
-            "Agora subscribe failed:",
-            error
+      };
+
+    /*
+    |--------------------------------------------------------------------------
+    | Connection state
+    |--------------------------------------------------------------------------
+    */
+
+    const handleConnectionStateChange =
+      (
+        currentState,
+        previousState,
+        reason
+      ) => {
+        console.debug(
+          "Agora:",
+          previousState,
+          "->",
+          currentState,
+          reason
+        );
+
+        if (
+          currentState ===
+          "CONNECTED"
+        ) {
+          setAgoraConnected(true);
+          setAgoraError(null);
+        }
+
+        if (
+          currentState ===
+            "RECONNECTING" ||
+          currentState ===
+            "DISCONNECTED"
+        ) {
+          setAgoraConnected(false);
+        }
+
+        if (
+          currentState ===
+          "FAILED"
+        ) {
+          setAgoraConnected(false);
+
+          setAgoraError(
+            "The live connection failed. Please try again."
           );
         }
-      }
-    };
-
-    const handleUserLeft = (user) => {
-      console.debug(
-        "Agora user left:",
-        user?.uid
-      );
-
-      if (!isHost) {
-        /*
-         * For a single-host stream, this generally means the
-         * broadcaster left.
-         */
-        setStreamEnded(true);
-        setIsLive(false);
-      }
-    };
-
-    const handleConnectionStateChange = (
-      curState,
-      prevState,
-      reason
-    ) => {
-      console.debug(
-        "Agora connection:",
-        prevState,
-        "->",
-        curState,
-        reason
-      );
-
-      if (curState === "CONNECTED") {
-        setAgoraConnected(true);
-        setAgoraError(null);
-      }
-
-      if (
-        curState === "RECONNECTING" ||
-        curState === "DISCONNECTED"
-      ) {
-        setAgoraConnected(false);
-      }
-
-      if (curState === "FAILED") {
-        setAgoraConnected(false);
-        setAgoraError(
-          "The live connection was interrupted. Please try again."
-        );
-      }
-    };
+      };
 
     client.on(
       "user-published",
       handleUserPublished
+    );
+
+    client.on(
+      "user-unpublished",
+      handleUserUnpublished
     );
 
     client.on(
@@ -622,145 +982,168 @@ const WatchStream = ({ role = "audience" }) => {
       handleConnectionStateChange
     );
 
-    const initAgora = async () => {
-      try {
-        setAgoraError(null);
+    /*
+    |--------------------------------------------------------------------------
+    | Initialize
+    |--------------------------------------------------------------------------
+    */
 
-        /*
-         * Request the Agora token using the logged-in JWT.
-         *
-         * Backend MUST derive the Mintza UUID from the JWT.
-         */
-        const tokenData = await getAgoraToken(
-          streamId,
-          token
-        );
+    const initAgora =
+      async () => {
+        try {
+          setAgoraError(null);
 
-        if (!tokenData?.token || !tokenData?.appId) {
-          throw new Error(
-            "Failed to get valid Agora credentials."
-          );
-        }
+          const tokenData =
+            await getAgoraToken(
+              streamId,
+              token
+            );
 
-        /*
-         * Agora UID must come from the backend.
-         *
-         * This is deliberately NOT currentUser.uuid.
-         */
-        const agoraUid =
-          tokenData.uid ??
-          tokenData.userId ??
-          null;
-
-        if (
-          agoraUid === null ||
-          agoraUid === undefined
-        ) {
-          throw new Error(
-            "Backend did not return an Agora UID."
-          );
-        }
-
-        if (disposed) return;
-
-        console.debug("Mintza user UUID:", currentUser.uuid);
-        console.debug("Agora UID:", agoraUid);
-        console.debug("Agora channel:", streamId);
-
-        /*
-         * Join using:
-         *
-         * channel = streamId
-         * token = backend-generated token
-         * uid = backend-generated numeric UID
-         */
-        await client.join(
-          tokenData.appId,
-          String(streamId),
-          tokenData.token,
-          agoraUid
-        );
-
-        if (disposed) {
-          try {
-            await client.leave();
-          } catch {
-            // Ignore cleanup errors.
+          if (
+            !tokenData?.token ||
+            !tokenData?.appId
+          ) {
+            throw new Error(
+              "Invalid Agora credentials."
+            );
           }
 
-          return;
-        }
+          const agoraUid =
+            tokenData.uid;
 
-        setAgoraConnected(true);
+          if (
+            agoraUid ===
+              undefined ||
+            agoraUid === null
+          ) {
+            throw new Error(
+              "Backend did not return an Agora UID."
+            );
+          }
 
-        /*
-         * HOST
-         * ----
-         * Host publishes camera/microphone.
-         */
-        if (isHost) {
-          const [mic, cam] =
-            await AgoraRTC.createMicrophoneAndCameraTracks();
+          if (disposed) return;
+
+          console.debug(
+            "Mintza UUID:",
+            currentUser.uuid
+          );
+
+          console.debug(
+            "Agora UID:",
+            agoraUid
+          );
+
+          console.debug(
+            "Agora channel:",
+            streamId
+          );
+
+          await client.join(
+            tokenData.appId,
+            String(streamId),
+            tokenData.token,
+            agoraUid
+          );
 
           if (disposed) {
-            mic.close();
-            cam.close();
-
             try {
               await client.leave();
-            } catch {
-              // Ignore cleanup errors.
-            }
+            } catch {}
 
             return;
           }
 
-          tracksRef.current = [mic, cam];
+          setAgoraConnected(true);
 
-          await client.publish([
-            mic,
-            cam,
-          ]);
+          /*
+          |--------------------------------------------------------------------------
+          | HOST
+          |--------------------------------------------------------------------------
+          */
 
-          if (videoRef.current) {
-            cam.play(videoRef.current);
+          if (isHost) {
+            const [
+              microphoneTrack,
+              cameraTrack,
+            ] =
+              await AgoraRTC.createMicrophoneAndCameraTracks();
+
+            if (disposed) {
+              microphoneTrack.close();
+              cameraTrack.close();
+
+              try {
+                await client.leave();
+              } catch {}
+
+              return;
+            }
+
+            localTracksRef.current =
+              [
+                microphoneTrack,
+                cameraTrack,
+              ];
+
+            await client.publish(
+              [
+                microphoneTrack,
+                cameraTrack,
+              ]
+            );
+
+            if (
+              videoRef.current
+            ) {
+              cameraTrack.play(
+                videoRef.current
+              );
+            }
+
+            setMicEnabled(true);
+            setCameraEnabled(true);
+          }
+        } catch (error) {
+          if (
+            disposed ||
+            error?.code ===
+              "OPERATION_ABORTED"
+          ) {
+            return;
+          }
+
+          console.error(
+            "Agora connection error:",
+            error
+          );
+
+          setAgoraConnected(false);
+
+          if (
+            error?.code ===
+              "WS_ABORT" ||
+            error?.message?.includes(
+              "WebSocket"
+            )
+          ) {
+            setAgoraError(
+              "The live connection was interrupted. Please try again."
+            );
+          } else {
+            setAgoraError(
+              "Could not connect to the livestream."
+            );
           }
         }
-      } catch (error) {
-        if (
-          disposed ||
-          error?.code === "OPERATION_ABORTED"
-        ) {
-          return;
-        }
-
-        console.error(
-          "Agora connection error:",
-          error
-        );
-
-        setAgoraConnected(false);
-
-        /*
-         * WS_ABORT / WebSocket errors are generally connection
-         * problems rather than user identity problems.
-         */
-        if (
-          error?.code === "WS_ABORT" ||
-          error?.message?.includes("WebSocket")
-        ) {
-          setAgoraError(
-            "The live connection was interrupted. Agora is trying to reconnect."
-          );
-        } else {
-          setAgoraError(
-            "Could not connect to the stream. Please try again."
-          );
-        }
-      }
-    };
+      };
 
     initAgora();
+
+    /*
+    |--------------------------------------------------------------------------
+    | Cleanup
+    |--------------------------------------------------------------------------
+    */
 
     return () => {
       disposed = true;
@@ -773,6 +1156,11 @@ const WatchStream = ({ role = "audience" }) => {
       );
 
       client.off(
+        "user-unpublished",
+        handleUserUnpublished
+      );
+
+      client.off(
         "user-left",
         handleUserLeft
       );
@@ -782,26 +1170,31 @@ const WatchStream = ({ role = "audience" }) => {
         handleConnectionStateChange
       );
 
-      for (const track of tracksRef.current) {
+      for (
+        const track of
+          localTracksRef.current
+      ) {
         try {
           track.stop();
-        } catch {
-          // Ignore.
-        }
+        } catch {}
 
         try {
           track.close();
-        } catch {
-          // Ignore.
-        }
+        } catch {}
       }
 
-      tracksRef.current = [];
+      localTracksRef.current =
+        [];
 
-      client.leave().catch(() => {});
+      client.leave()
+        .catch(() => {});
 
-      if (agoraClientRef.current === client) {
-        agoraClientRef.current = null;
+      if (
+        agoraClientRef.current ===
+        client
+      ) {
+        agoraClientRef.current =
+          null;
       }
     };
   }, [
@@ -813,250 +1206,392 @@ const WatchStream = ({ role = "audience" }) => {
   ]);
 
   /*
-   * ==========================================================
-   * SEND CHAT
-   * ==========================================================
-   */
+  |--------------------------------------------------------------------------
+  | TOGGLE MICROPHONE
+  |--------------------------------------------------------------------------
+  */
 
-  const sendMessage = () => {
-    const text = input.trim();
-
-    if (!text) return;
-
-    if (!token) {
-      alert("Please log in to chat.");
-      return;
-    }
-
-    if (!currentUser?.uuid) {
-      alert(
-        "Your account could not be identified. Please refresh."
-      );
-      return;
-    }
-
-    const socket = window.socket;
-
-    if (!socket) {
-      alert(
-        "Connection error. Please refresh the page."
-      );
-      return;
-    }
-
-    /*
-     * IMPORTANT:
-     *
-     * userUuid is included for routing/debugging, but the
-     * backend should ALWAYS verify the UUID against the
-     * authenticated JWT/socket session.
-     */
-    socket.emit("stream-chat-message", {
-      streamId: String(streamId),
-
-      /*
-       * Canonical Mintza identity.
-       */
-      userUuid: currentUser.uuid,
-
-      text,
-
-      /*
-       * Keep token only if your existing socket server
-       * specifically expects it.
-       *
-       * Prefer authenticating the socket once rather than
-       * sending JWTs with every message.
-       */
-      token,
-    });
-
-    setInput("");
-  };
-
-  /*
-   * ==========================================================
-   * SEND GIFT
-   * ==========================================================
-   */
-
-  const handleSendGift = (gift) => {
-    if (!gift) return;
-
-    if (!token) {
-      alert("Please log in to send gifts.");
-      return;
-    }
-
-    if (!currentUser?.uuid) {
-      alert(
-        "Your account could not be identified. Please refresh."
-      );
-      return;
-    }
-
-    if (balance < gift.price) {
-      return;
-    }
-
-    if (sendingGiftRef.current) {
-      return;
-    }
-
-    const socket = window.socket;
-
-    if (!socket) {
-      alert(
-        "Connection error. Please refresh the page."
-      );
-      return;
-    }
-
-    sendingGiftRef.current = true;
-
-    /*
-     * Optimistically close the menu.
-     */
-    setIsGiftMenuOpen(false);
-
-    /*
-     * The backend should derive the sender UUID from the
-     * authenticated socket/JWT.
-     */
-    socket.emit(
-      "send-gift",
-      {
-        streamId: String(streamId),
-
-        /*
-         * Canonical Mintza user identity.
-         */
-        userUuid: currentUser.uuid,
-
-        giftId: gift.id,
-        amount: gift.price,
-
-        token,
-      },
-      (response) => {
-        sendingGiftRef.current = false;
-
-        /*
-         * If your socket server supports acknowledgements,
-         * this gives us a proper success/failure path.
-         */
-        if (response?.success === false) {
-          console.error(
-            "Gift failed:",
-            response
+  const toggleMicrophone =
+    useCallback(
+      async () => {
+        const track =
+          localTracksRef.current.find(
+            (item) =>
+              item.trackMediaType ===
+              "audio"
           );
 
-          /*
-           * Refresh balance because the server may have
-           * rejected the transaction.
-           */
-          fetchBalance();
+        if (!track) return;
 
+        const next =
+          !micEnabled;
+
+        await track.setEnabled(
+          next
+        );
+
+        setMicEnabled(next);
+      },
+      [micEnabled]
+    );
+
+  /*
+  |--------------------------------------------------------------------------
+  | TOGGLE CAMERA
+  |--------------------------------------------------------------------------
+  */
+
+  const toggleCamera =
+    useCallback(
+      async () => {
+        const track =
+          localTracksRef.current.find(
+            (item) =>
+              item.trackMediaType ===
+              "video"
+          );
+
+        if (!track) return;
+
+        const next =
+          !cameraEnabled;
+
+        await track.setEnabled(
+          next
+        );
+
+        setCameraEnabled(next);
+      },
+      [cameraEnabled]
+    );
+
+  /*
+  |--------------------------------------------------------------------------
+  | SEND CHAT
+  |--------------------------------------------------------------------------
+  */
+
+  const sendMessage =
+    useCallback(() => {
+      const text =
+        input.trim();
+
+      if (!text) return;
+
+      if (!token) {
+        alert(
+          "Please log in to chat."
+        );
+
+        return;
+      }
+
+      if (!currentUser?.uuid) {
+        alert(
+          "Your account could not be identified."
+        );
+
+        return;
+      }
+
+      if (!socket) {
+        alert(
+          "Connection error. Please refresh."
+        );
+
+        return;
+      }
+
+      /*
+       * The backend must derive the actual
+       * user UUID from the authenticated
+       * socket/JWT.
+       */
+
+      socket.emit(
+        "stream-chat-message",
+        {
+          streamId:
+            String(streamId),
+
+          text,
+
+          /*
+           * Kept for compatibility.
+           * Do not trust this on the server.
+           */
+          userUuid:
+            currentUser.uuid,
+        }
+      );
+
+      setInput("");
+    }, [
+      input,
+      token,
+      currentUser?.uuid,
+      streamId,
+    ]);
+
+  /*
+  |--------------------------------------------------------------------------
+  | SEND GIFT
+  |--------------------------------------------------------------------------
+  */
+
+  const handleSendGift =
+    useCallback(
+      (
+        gift
+      ) => {
+        if (!gift) return;
+
+        if (!token) {
           alert(
-            response?.message ??
-              "Unable to send gift."
+            "Please log in to send gifts."
           );
 
           return;
         }
 
-        /*
-         * If the backend confirms the transaction, refresh the
-         * authoritative wallet balance.
-         */
-        fetchBalance();
-      }
-    );
+        if (!currentUser?.uuid) {
+          alert(
+            "Your account could not be identified."
+          );
 
-    /*
-     * Fallback for socket servers that don't implement
-     * acknowledgements.
-     *
-     * We do NOT permanently trust the optimistic balance.
-     * The wallet endpoint remains authoritative.
-     */
-    setBalance((prev) =>
-      Math.max(0, prev - gift.price)
-    );
-
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `${Date.now()}-local-gift`,
-        text: `You sent a ${gift.name}!`,
-        user: "You",
-        userUuid: currentUser.uuid,
-        isSystem: true,
-      },
-    ]);
-
-    /*
-     * Reset the lock if the socket server doesn't provide
-     * acknowledgements.
-     */
-    window.setTimeout(() => {
-      sendingGiftRef.current = false;
-    }, 1500);
-  };
-
-  /*
-   * ==========================================================
-   * END STREAM
-   * ==========================================================
-   */
-
-  const handleEndStream = async () => {
-    if (!isHost) return;
-
-    if (!token) {
-      navigate("/");
-      return;
-    }
-
-    try {
-      await fetch(
-        `${BACKEND}/api/livestreams/end/${streamId}`,
-        {
-          method: "POST",
-          headers: getAuthHeaders(token),
-
-          /*
-           * No user UUID is supplied here.
-           *
-           * Backend should identify the host from the JWT.
-           */
+          return;
         }
-      );
-    } catch (error) {
-      console.error(
-        "Failed to end stream on backend:",
-        error
-      );
-    }
 
-    navigate("/");
-  };
+        if (
+          balance <
+          gift.price
+        ) {
+          alert(
+            "Not enough coins."
+          );
+
+          return;
+        }
+
+        if (
+          sendingGiftRef.current
+        ) {
+          return;
+        }
+
+        if (!socket) {
+          alert(
+            "Connection error. Please refresh."
+          );
+
+          return;
+        }
+
+        sendingGiftRef.current =
+          true;
+
+        setIsGiftMenuOpen(
+          false
+        );
+
+        /*
+         * Send transaction request.
+         *
+         * Server should authenticate
+         * the sender from the socket/JWT.
+         */
+
+        socket.emit(
+          "send-gift",
+          {
+            streamId:
+              String(streamId),
+
+            giftId:
+              gift.id,
+
+            amount:
+              gift.price,
+
+            userUuid:
+              currentUser.uuid,
+          },
+          (response) => {
+            sendingGiftRef.current =
+              false;
+
+            if (
+              response?.success ===
+              false
+            ) {
+              fetchBalance();
+
+              alert(
+                response?.message ??
+                  "Unable to send gift."
+              );
+
+              return;
+            }
+
+            fetchBalance();
+          }
+        );
+
+        /*
+         * Temporary optimistic update.
+         *
+         * Server remains authoritative.
+         */
+
+        setBalance(
+          (previous) =>
+            Math.max(
+              0,
+              previous -
+                gift.price
+            )
+        );
+
+        setMessages(
+          (previous) => [
+            ...previous,
+            {
+              id:
+                `${Date.now()}-local-gift`,
+
+              text:
+                `You sent a ${gift.name}!`,
+
+              user: "You",
+
+              userUuid:
+                currentUser.uuid,
+
+              isSystem: true,
+            },
+          ]
+        );
+
+        window.setTimeout(
+          () => {
+            sendingGiftRef.current =
+              false;
+          },
+          1500
+        );
+      },
+      [
+        token,
+        currentUser?.uuid,
+        balance,
+        streamId,
+        fetchBalance,
+      ]
+    );
 
   /*
-   * ==========================================================
-   * CLOSE GIFT MENU
-   * ==========================================================
-   */
+  |--------------------------------------------------------------------------
+  | SUPER CHAT
+  |--------------------------------------------------------------------------
+  */
 
-  const closeGiftMenu = () => {
-    setIsGiftMenuOpen(false);
-  };
+  const handleSuperChat =
+    useCallback(
+      (superChat) => {
+        if (!socket) return;
+
+        if (!token) {
+          alert(
+            "Please log in first."
+          );
+
+          return;
+        }
+
+        socket.emit(
+          "send-super-chat",
+          {
+            streamId:
+              String(streamId),
+
+            amount:
+              Number(
+                superChat.amount
+              ),
+
+            message:
+              superChat.message,
+          },
+          (response) => {
+            if (
+              response?.success ===
+              false
+            ) {
+              alert(
+                response?.message ??
+                  "Unable to send Super Chat."
+              );
+            }
+          }
+        );
+      },
+      [streamId, token]
+    );
 
   /*
-   * ==========================================================
-   * LOADING / AUTH
-   * ==========================================================
-   */
+  |--------------------------------------------------------------------------
+  | END STREAM
+  |--------------------------------------------------------------------------
+  */
+
+  const handleEndStream =
+    useCallback(
+      async () => {
+        if (!isHost) return;
+
+        if (!token) {
+          navigate("/");
+          return;
+        }
+
+        try {
+          await fetch(
+            `${BACKEND}/api/livestreams/end/${streamId}`,
+            {
+              method: "POST",
+
+              headers:
+                getAuthHeaders(
+                  token
+                ),
+            }
+          );
+        } catch (error) {
+          console.error(
+            "End stream error:",
+            error
+          );
+        }
+
+        setIsLive(false);
+        setStreamEnded(true);
+
+        navigate("/");
+      },
+      [
+        isHost,
+        token,
+        streamId,
+        navigate,
+      ]
+    );
+
+  /*
+  |--------------------------------------------------------------------------
+  | NOT LOGGED IN
+  |--------------------------------------------------------------------------
+  */
 
   if (!token) {
     return (
@@ -1067,12 +1602,15 @@ const WatchStream = ({ role = "audience" }) => {
           </h1>
 
           <p className="mt-2 text-sm text-gray-400">
-            You need an account to watch this stream.
+            You need an account to watch
+            this stream.
           </p>
 
           <button
             type="button"
-            onClick={() => navigate("/login")}
+            onClick={() =>
+              navigate("/login")
+            }
             className="mt-5 rounded-lg bg-pink-600 px-5 py-3 font-semibold hover:bg-pink-700"
           >
             Log in
@@ -1081,6 +1619,12 @@ const WatchStream = ({ role = "audience" }) => {
       </div>
     );
   }
+
+  /*
+  |--------------------------------------------------------------------------
+  | LOADING USER
+  |--------------------------------------------------------------------------
+  */
 
   if (!currentUser) {
     return (
@@ -1091,6 +1635,12 @@ const WatchStream = ({ role = "audience" }) => {
       </div>
     );
   }
+
+  /*
+  |--------------------------------------------------------------------------
+  | LOADING STREAM
+  |--------------------------------------------------------------------------
+  */
 
   if (!streamData) {
     return (
@@ -1103,208 +1653,434 @@ const WatchStream = ({ role = "audience" }) => {
   }
 
   /*
-   * ==========================================================
-   * RENDER
-   * ==========================================================
-   */
+  |--------------------------------------------------------------------------
+  | RENDER
+  |--------------------------------------------------------------------------
+  */
 
   return (
-    <div className="watch-container bg-black min-h-screen text-white flex flex-col lg:flex-row">
-      {/* ======================================================
-          VIDEO
-      ====================================================== */}
+    <div className="min-h-screen bg-black text-white flex flex-col lg:flex-row overflow-hidden">
 
-      <div className="video-section flex-1 relative min-h-[70vh] lg:min-h-screen bg-gray-900">
-        {isLive ? (
-          <div
-            ref={videoRef}
-            className="video-player live-player absolute inset-0 w-full h-full"
-          />
-        ) : (
-          <video
-            src={streamData.video_url}
-            controls
-            playsInline
-            className="video-player absolute inset-0 w-full h-full object-contain"
-          />
-        )}
+      {/* ==================================================================
+          VIDEO AREA
+      ================================================================== */}
 
-        {/* ====================================================
-            LIVE INDICATOR
-        ==================================================== */}
+      <main className="relative flex-1 min-h-[65vh] lg:min-h-screen bg-gray-950">
 
-        {isLive && !streamEnded && (
-          <div className="absolute top-4 left-4 bg-red-600 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-2 z-10 shadow-lg">
-            <span className="w-1.5 h-1.5 bg-white rounded-full animate-pulse" />
+        {/* --------------------------------------------------------------
+            AGORA VIDEO
+        -------------------------------------------------------------- */}
 
-            {isHost
-              ? "YOU ARE LIVE"
-              : "LIVE"}
+        <div
+          ref={videoRef}
+          className="absolute inset-0 w-full h-full"
+        />
 
-            <span className="opacity-80">
-              •
-            </span>
-
-            {viewers} Viewers
-          </div>
-        )}
-
-        {/* ====================================================
-            CONNECTION STATUS
-        ==================================================== */}
+        {/* --------------------------------------------------------------
+            LIVE STATUS
+        -------------------------------------------------------------- */}
 
         {isLive &&
-          !streamEnded &&
+          !streamEnded && (
+            <div className="absolute top-4 left-4 z-20 flex items-center gap-2">
+
+              <div className="flex items-center gap-2 bg-red-600 px-3 py-1.5 rounded-full text-xs font-bold shadow-lg">
+                <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+
+                {isHost
+                  ? "YOU ARE LIVE"
+                  : "LIVE"}
+              </div>
+
+              <div className="flex items-center gap-1 bg-black/70 backdrop-blur px-3 py-1.5 rounded-full text-xs">
+                <Users className="w-3 h-3" />
+
+                {viewers}
+              </div>
+
+            </div>
+          )}
+
+        {/* --------------------------------------------------------------
+            AGORA CONNECTION
+        -------------------------------------------------------------- */}
+
+        {isLive &&
           !agoraConnected &&
-          !agoraError && (
-            <div className="absolute top-4 right-4 z-10 rounded-full bg-black/70 px-3 py-1 text-xs text-yellow-300 backdrop-blur">
+          !agoraError &&
+          !streamEnded && (
+            <div className="absolute top-4 right-4 z-20 bg-black/70 backdrop-blur px-3 py-2 rounded-full text-xs text-yellow-300">
               Connecting...
             </div>
           )}
 
-        {/* ====================================================
-            HOST END BUTTON
-        ==================================================== */}
+        {/* --------------------------------------------------------------
+            AGORA ERROR
+        -------------------------------------------------------------- */}
 
-        {isHost && isLive && (
-          <button
-            type="button"
-            onClick={handleEndStream}
-            className="absolute bottom-4 right-4 bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg font-bold z-10 shadow-lg"
-          >
-            End Stream
-          </button>
-        )}
+        {agoraError && (
+          <div className="absolute inset-0 z-40 bg-black/80 flex items-center justify-center p-6">
 
-        {/* ====================================================
-            STREAM ENDED
-        ==================================================== */}
+            <div className="text-center max-w-md">
 
-        {streamEnded && (
-          <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center gap-4 z-20">
-            <p className="text-lg font-bold">
-              This stream has ended.
-            </p>
+              <Radio className="w-10 h-10 mx-auto text-red-400 mb-4" />
 
-            <button
-              type="button"
-              onClick={() => navigate("/")}
-              className="bg-pink-600 hover:bg-pink-700 px-4 py-2 rounded-lg"
-            >
-              Browse more streams
-            </button>
+              <p className="text-lg font-semibold">
+                {agoraError}
+              </p>
+
+              <button
+                type="button"
+                onClick={() =>
+                  window.location.reload()
+                }
+                className="mt-5 px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700"
+              >
+                Retry
+              </button>
+
+            </div>
+
           </div>
         )}
 
-        {/* ====================================================
-            AGORA ERROR
-        ==================================================== */}
+        {/* --------------------------------------------------------------
+            STREAM ENDED
+        -------------------------------------------------------------- */}
 
-        {agoraError && (
-          <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center gap-4 z-20 p-6 text-center">
-            <p className="text-lg">
-              {agoraError}
-            </p>
+        {streamEnded && (
+          <div className="absolute inset-0 z-40 bg-black/85 flex items-center justify-center">
+
+            <div className="text-center">
+
+              <h2 className="text-2xl font-bold">
+                This stream has ended
+              </h2>
+
+              <button
+                type="button"
+                onClick={() =>
+                  navigate("/")
+                }
+                className="mt-5 px-5 py-2 bg-pink-600 rounded-lg"
+              >
+                Browse streams
+              </button>
+
+            </div>
+
+          </div>
+        )}
+
+        {/* --------------------------------------------------------------
+            STREAM INFO
+        -------------------------------------------------------------- */}
+
+        <div className="absolute bottom-0 left-0 right-0 z-20 bg-gradient-to-t from-black via-black/70 to-transparent p-5 pt-20">
+
+          <h1 className="text-xl md:text-2xl font-bold">
+            {streamData.title}
+          </h1>
+
+          <p className="text-sm text-gray-300 mt-1">
+            {streamData.creator_name ??
+              streamData.creator?.username ??
+              "Streamer"}
+          </p>
+
+        </div>
+
+        {/* --------------------------------------------------------------
+            HOST CONTROLS
+        -------------------------------------------------------------- */}
+
+        {isHost && isLive && (
+          <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2">
+
+            <button
+              type="button"
+              onClick={toggleMicrophone}
+              className={`p-3 rounded-full ${
+                micEnabled
+                  ? "bg-gray-800"
+                  : "bg-red-600"
+              }`}
+              title={
+                micEnabled
+                  ? "Mute microphone"
+                  : "Enable microphone"
+              }
+            >
+              {micEnabled ? (
+                <Mic />
+              ) : (
+                <MicOff />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleCamera}
+              className={`p-3 rounded-full ${
+                cameraEnabled
+                  ? "bg-gray-800"
+                  : "bg-red-600"
+              }`}
+              title={
+                cameraEnabled
+                  ? "Turn camera off"
+                  : "Turn camera on"
+              }
+            >
+              {cameraEnabled ? (
+                <Video />
+              ) : (
+                <VideoOff />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={
+                handleEndStream
+              }
+              className="px-5 py-3 rounded-full bg-red-600 hover:bg-red-700 font-bold"
+            >
+              End Stream
+            </button>
+
+          </div>
+        )}
+
+        {/* --------------------------------------------------------------
+            VIEWER CONTROLS
+        -------------------------------------------------------------- */}
+
+        {!isHost && (
+          <div className="absolute bottom-5 left-5 z-30 flex gap-2">
 
             <button
               type="button"
               onClick={() =>
-                window.location.reload()
+                setShowClipCreator(
+                  true
+                )
               }
-              className="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg"
+              className="flex items-center gap-2 bg-gray-900/90 hover:bg-gray-800 px-4 py-2 rounded-lg text-sm"
             >
-              Retry
+              <Scissors className="w-4 h-4" />
+              Clip
             </button>
+
           </div>
         )}
-      </div>
 
-      {/* ======================================================
-          SIDEBAR
-      ====================================================== */}
+        {/* --------------------------------------------------------------
+            GIFT ANIMATIONS
+        -------------------------------------------------------------- */}
 
-      <div className="sidebar w-full lg:w-96 bg-gray-900 border-l border-gray-800 flex flex-col h-[500px] lg:h-screen">
-        {/* Header */}
+        <div className="absolute inset-0 pointer-events-none z-50">
 
-        <div className="p-4 border-b border-gray-800 flex justify-between items-center gap-3">
-          <div className="min-w-0">
-            <h2 className="font-bold truncate">
-              {streamData.title}
-            </h2>
+          {giftsFlying.map(
+            (gift) => (
+              <GiftAnimation
+                key={gift.id}
+                gift={gift}
+                onFinish={() => {
+                  setGiftsFlying(
+                    (previous) =>
+                      previous.filter(
+                        (item) =>
+                          item.id !==
+                          gift.id
+                      )
+                  );
+                }}
+              />
+            )
+          )}
 
-            <p className="text-xs text-gray-400 truncate">
-              by{" "}
-              {streamData.creator_name ||
-                streamData.creator?.username ||
-                "Streamer"}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-1 bg-gray-800 px-2 py-1 rounded-full border border-gray-700 shrink-0">
-            <Coins className="w-3 h-3 text-yellow-400" />
-
-            <span className="text-xs font-bold text-yellow-400">
-              {balance}
-            </span>
-          </div>
         </div>
 
-        {/* ====================================================
-            ACCOUNT DEBUG / IDENTITY
-        ==================================================== */}
+        {/* --------------------------------------------------------------
+            HYPE TRAIN
+        -------------------------------------------------------------- */}
 
-        {import.meta.env?.DEV && (
-          <div className="px-4 py-2 border-b border-gray-800 bg-black/20">
-            <p className="text-[10px] uppercase tracking-wider text-gray-600">
-              Logged in as
-            </p>
+        <HypeTrain
+          streamId={streamId}
+          socket={socket}
+        />
 
-            <p className="mt-0.5 text-[10px] text-gray-500 truncate">
-              {currentUser.username ||
-                currentUser.display_name ||
-                "User"}
-            </p>
+        {/* --------------------------------------------------------------
+            CLIP CREATOR
+        -------------------------------------------------------------- */}
 
-            <p className="text-[9px] text-gray-700 truncate">
-              UUID: {currentUser.uuid}
-            </p>
+        {showClipCreator && (
+          <ClipCreator
+            videoRef={videoRef}
+            streamId={streamId}
+            streamerId={
+              streamData.creator_uuid ??
+              streamData.creator?.uuid
+            }
+            onClose={() =>
+              setShowClipCreator(
+                false
+              )
+            }
+            onClipCreated={(clip) => {
+              console.log(
+                "Clip created:",
+                clip
+              );
+
+              setShowClipCreator(
+                false
+              );
+            }}
+          />
+        )}
+
+      </main>
+
+      {/* ==================================================================
+          SIDEBAR
+      ================================================================== */}
+
+      <aside className="w-full lg:w-[400px] bg-gray-900 border-l border-gray-800 flex flex-col lg:h-screen">
+
+        {/* --------------------------------------------------------------
+            HEADER
+        -------------------------------------------------------------- */}
+
+        <header className="p-4 border-b border-gray-800">
+
+          <div className="flex items-center justify-between gap-3">
+
+            <div className="min-w-0">
+
+              <h2 className="font-bold truncate">
+                {streamData.title}
+              </h2>
+
+              <p className="text-xs text-gray-400 truncate">
+                by{" "}
+                {streamData.creator_name ??
+                  streamData.creator?.username ??
+                  "Streamer"}
+              </p>
+
+            </div>
+
+            <div className="flex items-center gap-1 bg-gray-800 px-3 py-1.5 rounded-full shrink-0">
+
+              <Coins className="w-4 h-4 text-yellow-400" />
+
+              <span className="font-bold text-yellow-400">
+                {balance.toLocaleString()}
+              </span>
+
+            </div>
+
+          </div>
+
+        </header>
+
+        {/* --------------------------------------------------------------
+            VIEWER FEATURES
+        -------------------------------------------------------------- */}
+
+        {!isHost && (
+          <div className="p-3 border-b border-gray-800 flex flex-wrap items-center gap-2">
+
+            <ViewerChannelPoints
+              streamId={streamId}
+              socket={socket}
+              userId={
+                currentUser.uuid
+              }
+            />
+
+            <SuperChatButton
+              streamId={streamId}
+              onSuperChat={
+                handleSuperChat
+              }
+            />
+
           </div>
         )}
 
-        {/* ====================================================
+        {/* --------------------------------------------------------------
             CHAT
-        ==================================================== */}
+        -------------------------------------------------------------- */}
 
-        <div className="chat-messages flex-1 overflow-y-auto p-4 space-y-3">
-          {messages.length === 0 && (
-            <div className="text-center text-xs text-gray-600 py-8">
+        <section className="flex-1 min-h-[350px] overflow-y-auto p-4">
+
+          {messages.length ===
+            0 && (
+            <div className="text-center text-gray-600 text-sm py-10">
               No messages yet.
               <br />
               Start the conversation.
             </div>
           )}
 
-          {messages.map((msg) => {
-            const messageUuid =
-              msg?.userUuid ??
-              msg?.user_uuid ??
-              null;
+          {messages.map(
+            (message) => {
 
-            const isCurrentUser =
-              messageUuid &&
-              currentUser?.uuid &&
-              messageUuid === currentUser.uuid;
+              if (
+                message.type ===
+                "super-chat"
+              ) {
+                return (
+                  <SuperChatMessage
+                    key={
+                      message.id
+                    }
+                    superChat={
+                      message
+                    }
+                  />
+                );
+              }
 
-            return (
-              <div
-                key={msg.id}
-                className={`text-sm break-words ${
-                  msg.isSystem
-                    ? "text-pink-400 italic text-center my-2"
-                    : "text-white"
-                }`}
-              >
-                {!msg.isSystem && (
+              const messageUuid =
+                message?.userUuid ??
+                message?.user_uuid ??
+                null;
+
+              const isCurrentUser =
+                Boolean(
+                  messageUuid &&
+                    currentUser?.uuid &&
+                    messageUuid ===
+                      currentUser.uuid
+                );
+
+              if (
+                message.isSystem
+              ) {
+                return (
+                  <div
+                    key={
+                      message.id
+                    }
+                    className="text-center text-pink-400 italic text-sm my-3"
+                  >
+                    {message.text}
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={
+                    message.id
+                  }
+                  className="mb-3 text-sm break-words"
+                >
+
                   <span
                     className={`font-bold mr-2 ${
                       isCurrentUser
@@ -1314,154 +2090,225 @@ const WatchStream = ({ role = "audience" }) => {
                   >
                     {isCurrentUser
                       ? "You"
-                      : msg.user ||
-                        msg.username ||
+                      : message.user ??
+                        message.username ??
                         "User"}
                     :
                   </span>
-                )}
 
-                {msg.text}
-              </div>
-            );
-          })}
-        </div>
+                  <span className="text-gray-200">
+                    {message.text}
+                  </span>
 
-        {/* ====================================================
+                </div>
+              );
+            }
+          )}
+
+        </section>
+
+        {/* --------------------------------------------------------------
             CHAT INPUT
-        ==================================================== */}
+        -------------------------------------------------------------- */}
 
         {!isHost && (
-          <div className="p-4 bg-gray-800 border-t border-gray-700">
+          <div className="p-3 border-t border-gray-800 bg-gray-900">
+
             <div className="flex gap-2">
+
               <input
                 value={input}
                 onChange={(event) =>
-                  setInput(event.target.value)
+                  setInput(
+                    event.target.value
+                  )
                 }
                 onKeyDown={(event) => {
-                  if (event.key === "Enter") {
+                  if (
+                    event.key ===
+                    "Enter"
+                  ) {
                     event.preventDefault();
+
                     sendMessage();
                   }
                 }}
                 placeholder="Say something..."
                 maxLength={500}
-                className="flex-1 min-w-0 bg-gray-900 rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-blue-500 border border-gray-700"
+                className="flex-1 min-w-0 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-blue-500"
               />
 
               <button
                 type="button"
-                onClick={sendMessage}
-                disabled={!input.trim()}
-                className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed p-2 rounded-lg"
-                aria-label="Send message"
+                onClick={
+                  sendMessage
+                }
+                disabled={
+                  !input.trim()
+                }
+                className="p-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40"
               >
-                <Send size={18} />
+                <Send className="w-5 h-5" />
               </button>
 
               <button
                 type="button"
                 onClick={() =>
-                  setIsGiftMenuOpen(true)
+                  setIsGiftMenuOpen(
+                    true
+                  )
                 }
-                className="bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600 p-2 rounded-lg"
-                aria-label="Send gift"
+                className="p-2 rounded-lg bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600"
               >
-                <Gift size={18} />
+                <Gift className="w-5 h-5" />
               </button>
+
             </div>
+
           </div>
         )}
-      </div>
 
-      {/* ======================================================
+        {/* --------------------------------------------------------------
+            STREAMER REWARDS
+        -------------------------------------------------------------- */}
+
+        {isHost && (
+          <StreamerRewardsPanel
+            streamId={streamId}
+            socket={socket}
+          />
+        )}
+
+      </aside>
+
+      {/* ==================================================================
           GIFT MODAL
-      ====================================================== */}
+      ================================================================== */}
 
       {isGiftMenuOpen && (
-        <div className="fixed inset-0 bg-black/80 z-50 flex items-end sm:items-center justify-center">
-          <div className="bg-gray-900 w-full sm:w-[500px] rounded-t-2xl sm:rounded-2xl p-6 border border-gray-700 shadow-2xl">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-xl font-bold flex items-center gap-2">
-                <Coins className="text-yellow-400" />
+        <div className="fixed inset-0 z-[100] bg-black/80 flex items-end sm:items-center justify-center">
 
+          <div className="bg-gray-900 w-full sm:w-[500px] sm:rounded-2xl rounded-t-2xl border border-gray-700 shadow-2xl p-6">
+
+            <div className="flex items-center justify-between mb-5">
+
+              <h3 className="text-xl font-bold flex items-center gap-2">
+                <Gift className="text-pink-400" />
                 Send Gift
               </h3>
 
               <button
                 type="button"
-                onClick={closeGiftMenu}
+                onClick={() =>
+                  setIsGiftMenuOpen(
+                    false
+                  )
+                }
                 className="text-gray-400 hover:text-white"
-                aria-label="Close gift menu"
               >
                 <X />
               </button>
+
             </div>
 
-            <div className="mb-4 flex items-center justify-between rounded-xl bg-gray-800 px-4 py-3">
+            {/* Balance */}
+
+            <div className="flex items-center justify-between bg-gray-800 rounded-xl p-4 mb-5">
+
               <span className="text-sm text-gray-400">
                 Your balance
               </span>
 
               <span className="flex items-center gap-1 font-bold text-yellow-400">
+
                 <Coins className="w-4 h-4" />
-                {balance}
+
+                {balance.toLocaleString()}
+
               </span>
+
             </div>
 
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 max-h-[50vh] overflow-y-auto">
-              {GIFTS_DATA.map((gift) => {
-                const canAfford =
-                  balance >= gift.price;
+            {/* Gifts */}
 
-                return (
-                  <button
-                    key={gift.id}
-                    type="button"
-                    onClick={() =>
-                      handleSendGift(gift)
-                    }
-                    disabled={!canAfford}
-                    className={`flex flex-col items-center justify-center p-3 rounded-xl border transition-all ${
-                      canAfford
-                        ? "bg-gray-800 border-gray-700 hover:bg-gray-700 hover:border-pink-500 active:scale-95"
-                        : "bg-gray-900 border-gray-800 opacity-50 cursor-not-allowed"
-                    }`}
-                  >
-                    <span className="text-3xl mb-2">
-                      {gift.icon}
-                    </span>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
 
-                    <span className="text-xs font-bold text-white">
-                      {gift.name}
-                    </span>
+              {GIFTS_DATA.map(
+                (gift) => {
 
-                    <span className="text-[10px] text-yellow-400 font-mono mt-1">
-                      {gift.price}
-                    </span>
-                  </button>
-                );
-              })}
+                  const canAfford =
+                    balance >=
+                    gift.price;
+
+                  return (
+                    <button
+                      key={
+                        gift.id
+                      }
+                      type="button"
+                      disabled={
+                        !canAfford ||
+                        sendingGiftRef.current
+                      }
+                      onClick={() =>
+                        handleSendGift(
+                          gift
+                        )
+                      }
+                      className={`p-3 rounded-xl border flex flex-col items-center transition-all ${
+                        canAfford
+                          ? "bg-gray-800 border-gray-700 hover:border-pink-500 hover:bg-gray-700 active:scale-95"
+                          : "bg-gray-900 border-gray-800 opacity-40 cursor-not-allowed"
+                      }`}
+                    >
+
+                      <span className="text-3xl">
+                        {gift.icon}
+                      </span>
+
+                      <span className="text-xs font-bold mt-2">
+                        {gift.name}
+                      </span>
+
+                      <span className="text-xs text-yellow-400 mt-1">
+                        {gift.price}
+                      </span>
+
+                    </button>
+                  );
+                }
+              )}
+
             </div>
 
-            {balance < 10 && (
-              <div className="mt-4 text-center text-sm text-gray-400">
+            {/* Shop */}
+
+            {balance <
+              10 && (
+              <div className="mt-5 text-center text-sm text-gray-400">
+
                 Not enough coins?{" "}
+
                 <Link
                   to="/shop"
-                  onClick={closeGiftMenu}
-                  className="text-pink-500 hover:underline"
+                  onClick={() =>
+                    setIsGiftMenuOpen(
+                      false
+                    )
+                  }
+                  className="text-pink-400 hover:underline"
                 >
                   Buy more
                 </Link>
+
               </div>
             )}
+
           </div>
+
         </div>
       )}
+
     </div>
   );
-};
-
-export default WatchStream;
+}
