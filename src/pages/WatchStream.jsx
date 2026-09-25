@@ -157,21 +157,14 @@ const getCurrentUser = async (token) => {
 
     const data = await response.json();
 
-    const user =
-      data?.user ??
-      data;
+    const rawUser = data?.user ?? data;
 
-    /*
-     * Support all possible backend names:
-     *
-     * uuid
-     * public_id
-     * publicId
-     */
-    const uuid =
-      getUserUuid(user);
+    const publicUuid =
+      rawUser?.public_id ??
+      rawUser?.uuid ??
+      null;
 
-    if (!uuid) {
+    if (!publicUuid) {
       console.error(
         "Authenticated user has no public UUID:",
         data
@@ -180,15 +173,9 @@ const getCurrentUser = async (token) => {
       return null;
     }
 
-    /*
-     * Normalize the public UUID to user.uuid.
-     *
-     * This means the rest of the component can
-     * safely use currentUser.uuid.
-     */
     return {
-      ...user,
-      uuid,
+      ...rawUser,
+      uuid: publicUuid,
     };
   } catch (error) {
     console.error(
