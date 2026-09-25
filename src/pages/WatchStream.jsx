@@ -98,27 +98,6 @@ const GIFTS_DATA = [
 const getToken = () =>
   localStorage.getItem("mintza_token");
 
-/*
-|--------------------------------------------------------------------------
-| PUBLIC USER UUID
-|--------------------------------------------------------------------------
-|
-| Your Neon users table uses:
-|
-| id         -> internal numeric database ID
-| public_id  -> long UUID exposed to clients
-|
-| We normalize public_id to uuid so the rest of this
-| component can consistently use currentUser.uuid.
-|--------------------------------------------------------------------------
-*/
-
-const getUserUuid = (user) =>
-  user?.uuid ??
-  user?.public_id ??
-  user?.publicId ??
-  null;
-
 const getAuthHeaders = (token) => ({
   "Content-Type": "application/json",
   ...(token
@@ -131,6 +110,14 @@ const getAuthHeaders = (token) => ({
 /*
 |--------------------------------------------------------------------------
 | CURRENT USER
+|--------------------------------------------------------------------------
+|
+| Database:
+|
+| id         = internal numeric database ID
+| public_id  = public UUID
+|
+| We use public_id in the frontend.
 |--------------------------------------------------------------------------
 */
 
@@ -157,26 +144,20 @@ const getCurrentUser = async (token) => {
 
     const data = await response.json();
 
-    const rawUser = data?.user ?? data;
+    const user =
+      data?.user ??
+      data;
 
-    const publicUuid =
-      rawUser?.public_id ??
-      rawUser?.uuid ??
-      null;
-
-    if (!publicUuid) {
+    if (!user?.public_id) {
       console.error(
-        "Authenticated user has no public UUID:",
+        "Authenticated user has no public_id:",
         data
       );
 
       return null;
     }
 
-    return {
-      ...rawUser,
-      uuid: publicUuid,
-    };
+    return user;
   } catch (error) {
     console.error(
       "Current user request failed:",
@@ -190,22 +171,6 @@ const getCurrentUser = async (token) => {
 /*
 |--------------------------------------------------------------------------
 | AGORA TOKEN
-|--------------------------------------------------------------------------
-|
-| IMPORTANT:
-|
-| The backend identifies the Mintza user from the JWT.
-|
-| The frontend does NOT generate an Agora UID.
-|
-| Expected backend response:
-|
-| {
-|   token: "...",
-|   appId: "...",
-|   uid: 123456
-| }
-|
 |--------------------------------------------------------------------------
 */
 
@@ -277,8 +242,7 @@ export default function WatchStream({
   const { id: streamId } = useParams();
   const navigate = useNavigate();
 
-  const isHost =
-    role === "host";
+  const isHost = role === "host";
 
   /*
   |--------------------------------------------------------------------------
@@ -286,16 +250,12 @@ export default function WatchStream({
   |--------------------------------------------------------------------------
   */
 
-  const token =
-    getToken();
+  const token = getToken();
 
-  const userRef =
-    useRef(null);
+  const userRef = useRef(null);
 
-  const [
-    currentUser,
-    setCurrentUser,
-  ] = useState(null);
+  const [currentUser, setCurrentUser] =
+    useState(null);
 
   /*
   |--------------------------------------------------------------------------
@@ -303,20 +263,14 @@ export default function WatchStream({
   |--------------------------------------------------------------------------
   */
 
-  const [
-    streamData,
-    setStreamData,
-  ] = useState(null);
+  const [streamData, setStreamData] =
+    useState(null);
 
-  const [
-    isLive,
-    setIsLive,
-  ] = useState(false);
+  const [isLive, setIsLive] =
+    useState(false);
 
-  const [
-    streamEnded,
-    setStreamEnded,
-  ] = useState(false);
+  const [streamEnded, setStreamEnded] =
+    useState(false);
 
   /*
   |--------------------------------------------------------------------------
@@ -333,25 +287,17 @@ export default function WatchStream({
   const videoRef =
     useRef(null);
 
-  const [
-    agoraConnected,
-    setAgoraConnected,
-  ] = useState(false);
+  const [agoraConnected, setAgoraConnected] =
+    useState(false);
 
-  const [
-    agoraError,
-    setAgoraError,
-  ] = useState(null);
+  const [agoraError, setAgoraError] =
+    useState(null);
 
-  const [
-    micEnabled,
-    setMicEnabled,
-  ] = useState(true);
+  const [micEnabled, setMicEnabled] =
+    useState(true);
 
-  const [
-    cameraEnabled,
-    setCameraEnabled,
-  ] = useState(true);
+  const [cameraEnabled, setCameraEnabled] =
+    useState(true);
 
   /*
   |--------------------------------------------------------------------------
@@ -359,15 +305,11 @@ export default function WatchStream({
   |--------------------------------------------------------------------------
   */
 
-  const [
-    messages,
-    setMessages,
-  ] = useState([]);
+  const [messages, setMessages] =
+    useState([]);
 
-  const [
-    input,
-    setInput,
-  ] = useState("");
+  const [input, setInput] =
+    useState("");
 
   /*
   |--------------------------------------------------------------------------
@@ -375,10 +317,8 @@ export default function WatchStream({
   |--------------------------------------------------------------------------
   */
 
-  const [
-    viewers,
-    setViewers,
-  ] = useState(0);
+  const [viewers, setViewers] =
+    useState(0);
 
   /*
   |--------------------------------------------------------------------------
@@ -386,10 +326,8 @@ export default function WatchStream({
   |--------------------------------------------------------------------------
   */
 
-  const [
-    balance,
-    setBalance,
-  ] = useState(0);
+  const [balance, setBalance] =
+    useState(0);
 
   /*
   |--------------------------------------------------------------------------
@@ -397,15 +335,11 @@ export default function WatchStream({
   |--------------------------------------------------------------------------
   */
 
-  const [
-    isGiftMenuOpen,
-    setIsGiftMenuOpen,
-  ] = useState(false);
+  const [isGiftMenuOpen, setIsGiftMenuOpen] =
+    useState(false);
 
-  const [
-    giftsFlying,
-    setGiftsFlying,
-  ] = useState([]);
+  const [giftsFlying, setGiftsFlying] =
+    useState([]);
 
   const sendingGiftRef =
     useRef(false);
@@ -416,10 +350,32 @@ export default function WatchStream({
   |--------------------------------------------------------------------------
   */
 
-  const [
-    showClipCreator,
-    setShowClipCreator,
-  ] = useState(false);
+  const [showClipCreator, setShowClipCreator] =
+    useState(false);
+
+  /*
+  |--------------------------------------------------------------------------
+  | GIFT SOUND
+  |--------------------------------------------------------------------------
+  */
+
+  const playGiftSound =
+    (soundPath) => {
+      if (!soundPath) return;
+
+      try {
+        const audio =
+          new Audio(soundPath);
+
+        audio.volume = 0.7;
+
+        audio
+          .play()
+          .catch(() => {});
+      } catch {
+        // Ignore browser audio errors.
+      }
+    };
 
   /*
   |--------------------------------------------------------------------------
@@ -430,33 +386,28 @@ export default function WatchStream({
   useEffect(() => {
     let cancelled = false;
 
-    const loadUser =
-      async () => {
-        if (!token) {
-          setCurrentUser(null);
-          userRef.current = null;
-          return;
-        }
+    const loadUser = async () => {
+      if (!token) {
+        setCurrentUser(null);
+        userRef.current = null;
+        return;
+      }
 
-        const user =
-          await getCurrentUser(token);
+      const user =
+        await getCurrentUser(token);
 
-        if (cancelled) return;
+      if (cancelled) return;
 
-        if (!user?.uuid) {
-          setCurrentUser(null);
-          userRef.current = null;
+      if (!user?.public_id) {
+        setCurrentUser(null);
+        userRef.current = null;
+        return;
+      }
 
-          return;
-        }
+      userRef.current = user;
 
-        userRef.current =
-          user;
-
-        setCurrentUser(
-          user
-        );
-      };
+      setCurrentUser(user);
+    };
 
     loadUser();
 
@@ -474,52 +425,46 @@ export default function WatchStream({
   useEffect(() => {
     let cancelled = false;
 
-    const loadStream =
-      async () => {
-        if (!streamId) return;
+    const loadStream = async () => {
+      if (!streamId) return;
 
-        try {
-          const response =
-            await fetch(
-              `${BACKEND}/api/livestreams/${streamId}`
-            );
+      try {
+        const response = await fetch(
+          `${BACKEND}/api/livestreams/${streamId}`
+        );
 
-          if (!response.ok) {
-            console.error(
-              "Failed to load stream:",
-              response.status
-            );
-
-            return;
-          }
-
-          const data =
-            await response.json();
-
-          if (cancelled) return;
-
-          const stream =
-            data?.stream ??
-            data;
-
-          setStreamData(
-            stream
+        if (!response.ok) {
+          console.error(
+            "Failed to load stream:",
+            response.status
           );
 
-          setIsLive(
-            Boolean(
-              stream?.is_live
-            )
-          );
-        } catch (error) {
-          if (!cancelled) {
-            console.error(
-              "Stream request failed:",
-              error
-            );
-          }
+          return;
         }
-      };
+
+        const data =
+          await response.json();
+
+        if (cancelled) return;
+
+        const stream =
+          data?.stream ??
+          data;
+
+        setStreamData(stream);
+
+        setIsLive(
+          Boolean(stream?.is_live)
+        );
+      } catch (error) {
+        if (!cancelled) {
+          console.error(
+            "Stream request failed:",
+            error
+          );
+        }
+      }
+    };
 
     loadStream();
 
@@ -535,52 +480,48 @@ export default function WatchStream({
   */
 
   const fetchBalance =
-    useCallback(
-      async () => {
-        if (!token) {
-          setBalance(0);
+    useCallback(async () => {
+      if (!token) {
+        setBalance(0);
+        return;
+      }
+
+      try {
+        const response =
+          await fetch(
+            `${BACKEND}/api/wallet/balance`,
+            {
+              headers: {
+                Authorization:
+                  `Bearer ${token}`,
+              },
+            }
+          );
+
+        if (!response.ok) {
+          console.error(
+            "Wallet request failed:",
+            response.status
+          );
+
           return;
         }
 
-        try {
-          const response =
-            await fetch(
-              `${BACKEND}/api/wallet/balance`,
-              {
-                headers: {
-                  Authorization:
-                    `Bearer ${token}`,
-                },
-              }
-            );
+        const data =
+          await response.json();
 
-          if (!response.ok) {
-            console.error(
-              "Wallet request failed:",
-              response.status
-            );
-
-            return;
-          }
-
-          const data =
-            await response.json();
-
-          setBalance(
-            Number(
-              data?.balance ??
-                0
-            )
-          );
-        } catch (error) {
-          console.error(
-            "Balance request failed:",
-            error
-          );
-        }
-      },
-      [token]
-    );
+        setBalance(
+          Number(
+            data?.balance ?? 0
+          )
+        );
+      } catch (error) {
+        console.error(
+          "Balance request failed:",
+          error
+        );
+      }
+    }, [token]);
 
   useEffect(() => {
     fetchBalance();
@@ -593,10 +534,7 @@ export default function WatchStream({
   */
 
   useEffect(() => {
-    if (
-      !socket ||
-      !streamId
-    ) {
+    if (!socket || !streamId) {
       return;
     }
 
@@ -604,9 +542,7 @@ export default function WatchStream({
       (data) => {
         if (
           data?.streamId &&
-          String(
-            data.streamId
-          ) !==
+          String(data.streamId) !==
             String(streamId)
         ) {
           return;
@@ -614,8 +550,7 @@ export default function WatchStream({
 
         setViewers(
           Number(
-            data?.count ??
-              0
+            data?.count ?? 0
           )
         );
       };
@@ -640,10 +575,7 @@ export default function WatchStream({
   */
 
   useEffect(() => {
-    if (
-      !socket ||
-      !streamId
-    ) {
+    if (!socket || !streamId) {
       return;
     }
 
@@ -651,9 +583,7 @@ export default function WatchStream({
       (msg) => {
         if (
           msg?.streamId &&
-          String(
-            msg.streamId
-          ) !==
+          String(msg.streamId) !==
             String(streamId)
         ) {
           return;
@@ -669,16 +599,14 @@ export default function WatchStream({
           userUuid:
             msg?.userUuid ??
             msg?.user_uuid ??
-            msg?.user?.uuid ??
             msg?.user?.public_id ??
+            msg?.user?.uuid ??
             null,
         };
 
         setMessages(
           (previous) => [
-            ...previous.slice(
-              -99
-            ),
+            ...previous.slice(-99),
             normalized,
           ]
         );
@@ -704,10 +632,7 @@ export default function WatchStream({
   */
 
   useEffect(() => {
-    if (
-      !socket ||
-      !streamId
-    ) {
+    if (!socket || !streamId) {
       return;
     }
 
@@ -715,9 +640,7 @@ export default function WatchStream({
       (data) => {
         if (
           data?.streamId &&
-          String(
-            data.streamId
-          ) !==
+          String(data.streamId) !==
             String(streamId)
         ) {
           return;
@@ -726,12 +649,8 @@ export default function WatchStream({
         const gift =
           GIFTS_DATA.find(
             (item) =>
-              Number(
-                item.id
-              ) ===
-              Number(
-                data?.giftId
-              )
+              Number(item.id) ===
+              Number(data?.giftId)
           );
 
         if (!gift) return;
@@ -795,18 +714,16 @@ export default function WatchStream({
               text:
                 `${sender} sent a ${gift.name}!`,
 
-              user:
-                "System",
+              user: "System",
 
               userUuid:
                 data?.userUuid ??
                 data?.user_uuid ??
-                data?.user?.uuid ??
                 data?.user?.public_id ??
+                data?.user?.uuid ??
                 null,
 
-              isSystem:
-                true,
+              isSystem: true,
             },
           ]
         );
@@ -832,10 +749,7 @@ export default function WatchStream({
   */
 
   useEffect(() => {
-    if (
-      !socket ||
-      !streamId
-    ) {
+    if (!socket || !streamId) {
       return;
     }
 
@@ -843,9 +757,7 @@ export default function WatchStream({
       (data) => {
         if (
           data?.streamId &&
-          String(
-            data.streamId
-          ) !==
+          String(data.streamId) !==
             String(streamId)
         ) {
           return;
@@ -857,8 +769,7 @@ export default function WatchStream({
             {
               ...data,
 
-              type:
-                "super-chat",
+              type: "super-chat",
 
               id:
                 data?.id ??
@@ -883,36 +794,6 @@ export default function WatchStream({
 
   /*
   |--------------------------------------------------------------------------
-  | GIFT SOUND
-  |--------------------------------------------------------------------------
-  */
-
-  const playGiftSound =
-    (soundPath) => {
-      if (!soundPath)
-        return;
-
-      try {
-        const audio =
-          new Audio(
-            soundPath
-          );
-
-        audio.volume =
-          0.7;
-
-        audio
-          .play()
-          .catch(
-            () => {}
-          );
-      } catch {
-        // Ignore browser audio errors.
-      }
-    };
-
-  /*
-  |--------------------------------------------------------------------------
   | AGORA
   |--------------------------------------------------------------------------
   */
@@ -920,12 +801,10 @@ export default function WatchStream({
   useEffect(() => {
     if (!isLive) return;
     if (!streamId) return;
-    if (!currentUser?.uuid)
-      return;
+    if (!currentUser?.public_id) return;
     if (!token) return;
 
-    let disposed =
-      false;
+    let disposed = false;
 
     const client =
       AgoraRTC.createClient({
@@ -938,7 +817,7 @@ export default function WatchStream({
 
     /*
     |--------------------------------------------------------------------------
-    | Remote user published
+    | REMOTE USER PUBLISHED
     |--------------------------------------------------------------------------
     */
 
@@ -958,8 +837,7 @@ export default function WatchStream({
           }
 
           if (
-            mediaType ===
-            "video"
+            mediaType === "video"
           ) {
             if (
               user.videoTrack &&
@@ -972,12 +850,9 @@ export default function WatchStream({
           }
 
           if (
-            mediaType ===
-            "audio"
+            mediaType === "audio"
           ) {
-            if (
-              user.audioTrack
-            ) {
+            if (user.audioTrack) {
               user.audioTrack.play();
             }
           }
@@ -996,7 +871,7 @@ export default function WatchStream({
 
     /*
     |--------------------------------------------------------------------------
-    | Remote user unpublished
+    | REMOTE USER UNPUBLISHED
     |--------------------------------------------------------------------------
     */
 
@@ -1014,7 +889,7 @@ export default function WatchStream({
 
     /*
     |--------------------------------------------------------------------------
-    | Remote user left
+    | REMOTE USER LEFT
     |--------------------------------------------------------------------------
     */
 
@@ -1026,17 +901,14 @@ export default function WatchStream({
         );
 
         if (!isHost) {
-          setStreamEnded(
-            true
-          );
-
+          setStreamEnded(true);
           setIsLive(false);
         }
       };
 
     /*
     |--------------------------------------------------------------------------
-    | Connection state
+    | CONNECTION STATE
     |--------------------------------------------------------------------------
     */
 
@@ -1058,13 +930,8 @@ export default function WatchStream({
           currentState ===
           "CONNECTED"
         ) {
-          setAgoraConnected(
-            true
-          );
-
-          setAgoraError(
-            null
-          );
+          setAgoraConnected(true);
+          setAgoraError(null);
         }
 
         if (
@@ -1073,18 +940,14 @@ export default function WatchStream({
           currentState ===
             "DISCONNECTED"
         ) {
-          setAgoraConnected(
-            false
-          );
+          setAgoraConnected(false);
         }
 
         if (
           currentState ===
           "FAILED"
         ) {
-          setAgoraConnected(
-            false
-          );
+          setAgoraConnected(false);
 
           setAgoraError(
             "The live connection failed. Please try again."
@@ -1114,16 +977,14 @@ export default function WatchStream({
 
     /*
     |--------------------------------------------------------------------------
-    | Initialize
+    | INITIALIZE AGORA
     |--------------------------------------------------------------------------
     */
 
     const initAgora =
       async () => {
         try {
-          setAgoraError(
-            null
-          );
+          setAgoraError(null);
 
           const tokenData =
             await getAgoraToken(
@@ -1146,20 +1007,18 @@ export default function WatchStream({
           if (
             agoraUid ===
               undefined ||
-            agoraUid ===
-              null
+            agoraUid === null
           ) {
             throw new Error(
               "Backend did not return an Agora UID."
             );
           }
 
-          if (disposed)
-            return;
+          if (disposed) return;
 
           console.debug(
-            "Mintza UUID:",
-            currentUser.uuid
+            "Mintza public ID:",
+            currentUser.public_id
           );
 
           console.debug(
@@ -1187,9 +1046,7 @@ export default function WatchStream({
             return;
           }
 
-          setAgoraConnected(
-            true
-          );
+          setAgoraConnected(true);
 
           /*
           |--------------------------------------------------------------------------
@@ -1236,13 +1093,8 @@ export default function WatchStream({
               );
             }
 
-            setMicEnabled(
-              true
-            );
-
-            setCameraEnabled(
-              true
-            );
+            setMicEnabled(true);
+            setCameraEnabled(true);
           }
         } catch (error) {
           if (
@@ -1258,9 +1110,7 @@ export default function WatchStream({
             error
           );
 
-          setAgoraConnected(
-            false
-          );
+          setAgoraConnected(false);
 
           if (
             error?.code ===
@@ -1284,16 +1134,14 @@ export default function WatchStream({
 
     /*
     |--------------------------------------------------------------------------
-    | Cleanup
+    | CLEANUP
     |--------------------------------------------------------------------------
     */
 
     return () => {
       disposed = true;
 
-      setAgoraConnected(
-        false
-      );
+      setAgoraConnected(false);
 
       client.off(
         "user-published",
@@ -1331,11 +1179,8 @@ export default function WatchStream({
       localTracksRef.current =
         [];
 
-      client
-        .leave()
-        .catch(
-          () => {}
-        );
+      client.leave()
+        .catch(() => {});
 
       if (
         agoraClientRef.current ===
@@ -1348,7 +1193,7 @@ export default function WatchStream({
   }, [
     isLive,
     streamId,
-    currentUser?.uuid,
+    currentUser?.public_id,
     token,
     isHost,
   ]);
@@ -1369,19 +1214,23 @@ export default function WatchStream({
               "audio"
           );
 
-        if (!track)
-          return;
+        if (!track) return;
 
         const next =
           !micEnabled;
 
-        await track.setEnabled(
-          next
-        );
+        try {
+          await track.setEnabled(
+            next
+          );
 
-        setMicEnabled(
-          next
-        );
+          setMicEnabled(next);
+        } catch (error) {
+          console.error(
+            "Microphone toggle failed:",
+            error
+          );
+        }
       },
       [micEnabled]
     );
@@ -1402,19 +1251,23 @@ export default function WatchStream({
               "video"
           );
 
-        if (!track)
-          return;
+        if (!track) return;
 
         const next =
           !cameraEnabled;
 
-        await track.setEnabled(
-          next
-        );
+        try {
+          await track.setEnabled(
+            next
+          );
 
-        setCameraEnabled(
-          next
-        );
+          setCameraEnabled(next);
+        } catch (error) {
+          console.error(
+            "Camera toggle failed:",
+            error
+          );
+        }
       },
       [cameraEnabled]
     );
@@ -1426,71 +1279,61 @@ export default function WatchStream({
   */
 
   const sendMessage =
-    useCallback(
-      () => {
-        const text =
-          input.trim();
+    useCallback(() => {
+      const text =
+        input.trim();
 
-        if (!text)
-          return;
+      if (!text) return;
 
-        if (!token) {
-          alert(
-            "Please log in to chat."
-          );
-
-          return;
-        }
-
-        if (
-          !currentUser?.uuid
-        ) {
-          alert(
-            "Your account could not be identified."
-          );
-
-          return;
-        }
-
-        if (!socket) {
-          alert(
-            "Connection error. Please refresh."
-          );
-
-          return;
-        }
-
-        socket.emit(
-          "stream-chat-message",
-          {
-            streamId:
-              String(
-                streamId
-              ),
-
-            text,
-
-            /*
-             * Compatibility only.
-             *
-             * The server should NEVER trust
-             * this value. It should derive the
-             * authenticated user from the JWT.
-             */
-            userUuid:
-              currentUser.uuid,
-          }
+      if (!token) {
+        alert(
+          "Please log in to chat."
         );
 
-        setInput("");
-      },
-      [
-        input,
-        token,
-        currentUser?.uuid,
-        streamId,
-      ]
-    );
+        return;
+      }
+
+      if (!currentUser?.public_id) {
+        alert(
+          "Your account could not be identified."
+        );
+
+        return;
+      }
+
+      if (!socket) {
+        alert(
+          "Connection error. Please refresh."
+        );
+
+        return;
+      }
+
+      socket.emit(
+        "stream-chat-message",
+        {
+          streamId:
+            String(streamId),
+
+          text,
+
+          /*
+           * Compatibility only.
+           * The server MUST use the
+           * authenticated socket/JWT user.
+           */
+          userUuid:
+            currentUser.public_id,
+        }
+      );
+
+      setInput("");
+    }, [
+      input,
+      token,
+      currentUser?.public_id,
+      streamId,
+    ]);
 
   /*
   |--------------------------------------------------------------------------
@@ -1503,8 +1346,7 @@ export default function WatchStream({
       (
         gift
       ) => {
-        if (!gift)
-          return;
+        if (!gift) return;
 
         if (!token) {
           alert(
@@ -1514,9 +1356,7 @@ export default function WatchStream({
           return;
         }
 
-        if (
-          !currentUser?.uuid
-        ) {
+        if (!currentUser?.public_id) {
           alert(
             "Your account could not be identified."
           );
@@ -1560,9 +1400,7 @@ export default function WatchStream({
           "send-gift",
           {
             streamId:
-              String(
-                streamId
-              ),
+              String(streamId),
 
             giftId:
               gift.id,
@@ -1570,8 +1408,13 @@ export default function WatchStream({
             amount:
               gift.price,
 
+            /*
+             * Compatibility only.
+             * Server should authenticate
+             * the actual sender.
+             */
             userUuid:
-              currentUser.uuid,
+              currentUser.public_id,
           },
           (response) => {
             sendingGiftRef.current =
@@ -1595,6 +1438,11 @@ export default function WatchStream({
           }
         );
 
+        /*
+         * Optimistic balance update.
+         * Server remains authoritative.
+         */
+
         setBalance(
           (previous) =>
             Math.max(
@@ -1614,14 +1462,12 @@ export default function WatchStream({
               text:
                 `You sent a ${gift.name}!`,
 
-              user:
-                "You",
+              user: "You",
 
               userUuid:
-                currentUser.uuid,
+                currentUser.public_id,
 
-              isSystem:
-                true,
+              isSystem: true,
             },
           ]
         );
@@ -1636,7 +1482,7 @@ export default function WatchStream({
       },
       [
         token,
-        currentUser?.uuid,
+        currentUser?.public_id,
         balance,
         streamId,
         fetchBalance,
@@ -1652,8 +1498,7 @@ export default function WatchStream({
   const handleSuperChat =
     useCallback(
       (superChat) => {
-        if (!socket)
-          return;
+        if (!socket) return;
 
         if (!token) {
           alert(
@@ -1667,9 +1512,7 @@ export default function WatchStream({
           "send-super-chat",
           {
             streamId:
-              String(
-                streamId
-              ),
+              String(streamId),
 
             amount:
               Number(
@@ -1704,8 +1547,7 @@ export default function WatchStream({
   const handleEndStream =
     useCallback(
       async () => {
-        if (!isHost)
-          return;
+        if (!isHost) return;
 
         if (!token) {
           navigate("/");
@@ -1713,17 +1555,25 @@ export default function WatchStream({
         }
 
         try {
-          await fetch(
-            `${BACKEND}/api/livestreams/end/${streamId}`,
-            {
-              method: "POST",
+          const response =
+            await fetch(
+              `${BACKEND}/api/livestreams/end/${streamId}`,
+              {
+                method: "POST",
 
-              headers:
-                getAuthHeaders(
-                  token
-                ),
-            }
-          );
+                headers:
+                  getAuthHeaders(
+                    token
+                  ),
+              }
+            );
+
+          if (!response.ok) {
+            console.error(
+              "End stream request failed:",
+              response.status
+            );
+          }
         } catch (error) {
           console.error(
             "End stream error:",
@@ -1732,9 +1582,7 @@ export default function WatchStream({
         }
 
         setIsLive(false);
-        setStreamEnded(
-          true
-        );
+        setStreamEnded(true);
 
         navigate("/");
       },
@@ -1769,9 +1617,7 @@ export default function WatchStream({
           <button
             type="button"
             onClick={() =>
-              navigate(
-                "/login"
-              )
+              navigate("/login")
             }
             className="mt-5 rounded-lg bg-pink-600 px-5 py-3 font-semibold hover:bg-pink-700"
           >
@@ -1792,11 +1638,9 @@ export default function WatchStream({
   if (!currentUser) {
     return (
       <div className="min-h-screen bg-black text-white flex items-center justify-center">
-
         <div className="text-gray-400">
           Connecting your account...
         </div>
-
       </div>
     );
   }
@@ -1810,11 +1654,9 @@ export default function WatchStream({
   if (!streamData) {
     return (
       <div className="min-h-screen bg-black text-white flex items-center justify-center">
-
         <div className="text-gray-400">
           Loading stream...
         </div>
-
       </div>
     );
   }
@@ -1828,9 +1670,9 @@ export default function WatchStream({
   return (
     <div className="min-h-screen bg-black text-white flex flex-col lg:flex-row overflow-hidden">
 
-      {/* ==================================================================
+      {/* ================================================================
           VIDEO AREA
-      ================================================================== */}
+      ================================================================ */}
 
       <main className="relative flex-1 min-h-[65vh] lg:min-h-screen bg-gray-950">
 
@@ -1838,6 +1680,8 @@ export default function WatchStream({
           ref={videoRef}
           className="absolute inset-0 w-full h-full"
         />
+
+        {/* LIVE STATUS */}
 
         {isLive &&
           !streamEnded && (
@@ -1864,6 +1708,8 @@ export default function WatchStream({
             </div>
           )}
 
+        {/* AGORA CONNECTION */}
+
         {isLive &&
           !agoraConnected &&
           !agoraError &&
@@ -1872,6 +1718,8 @@ export default function WatchStream({
               Connecting...
             </div>
           )}
+
+        {/* AGORA ERROR */}
 
         {agoraError && (
           <div className="absolute inset-0 z-40 bg-black/80 flex items-center justify-center p-6">
@@ -1899,6 +1747,8 @@ export default function WatchStream({
           </div>
         )}
 
+        {/* STREAM ENDED */}
+
         {streamEnded && (
           <div className="absolute inset-0 z-40 bg-black/85 flex items-center justify-center">
 
@@ -1923,6 +1773,8 @@ export default function WatchStream({
           </div>
         )}
 
+        {/* STREAM INFO */}
+
         <div className="absolute bottom-0 left-0 right-0 z-20 bg-gradient-to-t from-black via-black/70 to-transparent p-5 pt-20">
 
           <h1 className="text-xl md:text-2xl font-bold">
@@ -1937,68 +1789,71 @@ export default function WatchStream({
 
         </div>
 
-        {isHost &&
-          isLive && (
-            <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2">
+        {/* HOST CONTROLS */}
 
-              <button
-                type="button"
-                onClick={
-                  toggleMicrophone
-                }
-                className={`p-3 rounded-full ${
-                  micEnabled
-                    ? "bg-gray-800"
-                    : "bg-red-600"
-                }`}
-                title={
-                  micEnabled
-                    ? "Mute microphone"
-                    : "Enable microphone"
-                }
-              >
-                {micEnabled ? (
-                  <Mic />
-                ) : (
-                  <MicOff />
-                )}
-              </button>
+        {isHost && isLive && (
+          <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2">
 
-              <button
-                type="button"
-                onClick={
-                  toggleCamera
-                }
-                className={`p-3 rounded-full ${
-                  cameraEnabled
-                    ? "bg-gray-800"
-                    : "bg-red-600"
-                }`}
-                title={
-                  cameraEnabled
-                    ? "Turn camera off"
-                    : "Turn camera on"
-                }
-              >
-                {cameraEnabled ? (
-                  <Video />
-                ) : (
-                  <VideoOff />
-                )}
-              </button>
+            <button
+              type="button"
+              onClick={
+                toggleMicrophone
+              }
+              className={`p-3 rounded-full ${
+                micEnabled
+                  ? "bg-gray-800"
+                  : "bg-red-600"
+              }`}
+              title={
+                micEnabled
+                  ? "Mute microphone"
+                  : "Enable microphone"
+              }
+            >
+              {micEnabled ? (
+                <Mic />
+              ) : (
+                <MicOff />
+              )}
+            </button>
 
-              <button
-                type="button"
-                onClick={
-                  handleEndStream
-                }
-                className="px-5 py-3 rounded-full bg-red-600 hover:bg-red-700 font-bold"
-              >
-                End Stream
-              </button>
+            <button
+              type="button"
+              onClick={
+                toggleCamera
+              }
+              className={`p-3 rounded-full ${
+                cameraEnabled
+                  ? "bg-gray-800"
+                  : "bg-red-600"
+              }`}
+              title={
+                cameraEnabled
+                  ? "Turn camera off"
+                  : "Turn camera on"
+              }
+            >
+              {cameraEnabled ? (
+                <Video />
+              ) : (
+                <VideoOff />
+              )}
+            </button>
 
-            </div>
-          )}
+            <button
+              type="button"
+              onClick={
+                handleEndStream
+              }
+              className="px-5 py-3 rounded-full bg-red-600 hover:bg-red-700 font-bold"
+            >
+              End Stream
+            </button>
+
+          </div>
+        )}
+
+        {/* VIEWER CONTROLS */}
 
         {!isHost && (
           <div className="absolute bottom-5 left-5 z-30 flex gap-2">
@@ -2019,14 +1874,14 @@ export default function WatchStream({
           </div>
         )}
 
+        {/* GIFT ANIMATIONS */}
+
         <div className="absolute inset-0 pointer-events-none z-50">
 
           {giftsFlying.map(
             (gift) => (
               <GiftAnimation
-                key={
-                  gift.id
-                }
+                key={gift.id}
                 gift={gift}
                 onFinish={() => {
                   setGiftsFlying(
@@ -2044,35 +1899,31 @@ export default function WatchStream({
 
         </div>
 
+        {/* HYPE TRAIN */}
+
         <HypeTrain
-          streamId={
-            streamId
-          }
+          streamId={streamId}
           socket={socket}
         />
 
+        {/* CLIP CREATOR */}
+
         {showClipCreator && (
           <ClipCreator
-            videoRef={
-              videoRef
-            }
-            streamId={
-              streamId
-            }
+            videoRef={videoRef}
+            streamId={streamId}
             streamerId={
-              streamData.creator_uuid ??
-              streamData.creator?.uuid ??
               streamData.creator_public_id ??
-              streamData.creator?.public_id
+              streamData.creator_uuid ??
+              streamData.creator?.public_id ??
+              streamData.creator?.uuid
             }
             onClose={() =>
               setShowClipCreator(
                 false
               )
             }
-            onClipCreated={(
-              clip
-            ) => {
+            onClipCreated={(clip) => {
               console.log(
                 "Clip created:",
                 clip
@@ -2087,11 +1938,13 @@ export default function WatchStream({
 
       </main>
 
-      {/* ==================================================================
+      {/* ================================================================
           SIDEBAR
-      ================================================================== */}
+      ================================================================ */}
 
       <aside className="w-full lg:w-[400px] bg-gray-900 border-l border-gray-800 flex flex-col lg:h-screen">
+
+        {/* HEADER */}
 
         <header className="p-4 border-b border-gray-800">
 
@@ -2126,25 +1979,21 @@ export default function WatchStream({
 
         </header>
 
+        {/* VIEWER FEATURES */}
+
         {!isHost && (
           <div className="p-3 border-b border-gray-800 flex flex-wrap items-center gap-2">
 
             <ViewerChannelPoints
-              streamId={
-                streamId
-              }
-              socket={
-                socket
-              }
+              streamId={streamId}
+              socket={socket}
               userId={
-                currentUser.uuid
+                currentUser.public_id
               }
             />
 
             <SuperChatButton
-              streamId={
-                streamId
-              }
+              streamId={streamId}
               onSuperChat={
                 handleSuperChat
               }
@@ -2153,16 +2002,16 @@ export default function WatchStream({
           </div>
         )}
 
+        {/* CHAT */}
+
         <section className="flex-1 min-h-[350px] overflow-y-auto p-4">
 
           {messages.length ===
             0 && (
             <div className="text-center text-gray-600 text-sm py-10">
-
               No messages yet.
               <br />
               Start the conversation.
-
             </div>
           )}
 
@@ -2188,20 +2037,16 @@ export default function WatchStream({
               const messageUuid =
                 message?.userUuid ??
                 message?.user_uuid ??
-                message?.user?.uuid ??
                 message?.user?.public_id ??
+                message?.user?.uuid ??
                 null;
 
               const isCurrentUser =
                 Boolean(
                   messageUuid &&
-                    currentUser?.uuid &&
-                    String(
-                      messageUuid
-                    ) ===
-                      String(
-                        currentUser.uuid
-                      )
+                    currentUser?.public_id &&
+                    messageUuid ===
+                      currentUser.public_id
                 );
 
               if (
@@ -2253,25 +2098,21 @@ export default function WatchStream({
 
         </section>
 
+        {/* CHAT INPUT */}
+
         {!isHost && (
           <div className="p-3 border-t border-gray-800 bg-gray-900">
 
             <div className="flex gap-2">
 
               <input
-                value={
-                  input
-                }
-                onChange={(
-                  event
-                ) =>
+                value={input}
+                onChange={(event) =>
                   setInput(
                     event.target.value
                   )
                 }
-                onKeyDown={(
-                  event
-                ) => {
+                onKeyDown={(event) => {
                   if (
                     event.key ===
                     "Enter"
@@ -2282,9 +2123,7 @@ export default function WatchStream({
                   }
                 }}
                 placeholder="Say something..."
-                maxLength={
-                  500
-                }
+                maxLength={500}
                 className="flex-1 min-w-0 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-blue-500"
               />
 
@@ -2318,22 +2157,20 @@ export default function WatchStream({
           </div>
         )}
 
+        {/* STREAMER REWARDS */}
+
         {isHost && (
           <StreamerRewardsPanel
-            streamId={
-              streamId
-            }
-            socket={
-              socket
-            }
+            streamId={streamId}
+            socket={socket}
           />
         )}
 
       </aside>
 
-      {/* ==================================================================
+      {/* ================================================================
           GIFT MODAL
-      ================================================================== */}
+      ================================================================ */}
 
       {isGiftMenuOpen && (
         <div className="fixed inset-0 z-[100] bg-black/80 flex items-end sm:items-center justify-center">
@@ -2361,6 +2198,8 @@ export default function WatchStream({
 
             </div>
 
+            {/* BALANCE */}
+
             <div className="flex items-center justify-between bg-gray-800 rounded-xl p-4 mb-5">
 
               <span className="text-sm text-gray-400">
@@ -2376,6 +2215,8 @@ export default function WatchStream({
               </span>
 
             </div>
+
+            {/* GIFTS */}
 
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
 
@@ -2426,6 +2267,8 @@ export default function WatchStream({
               )}
 
             </div>
+
+            {/* SHOP */}
 
             {balance <
               10 && (
