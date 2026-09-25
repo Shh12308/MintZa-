@@ -133,58 +133,80 @@ const getCurrentUser = async (token) => {
       }
     );
 
+    console.log(
+      "👤 /api/users/me status:",
+      response.status
+    );
+
     if (!response.ok) {
+      const text = await response.text();
+
       console.error(
-        "Failed to fetch current user:",
-        response.status
+        "❌ /api/users/me failed:",
+        response.status,
+        text
       );
 
       return null;
     }
 
-    const data = await response.json();
+    const data =
+      await response.json();
 
     console.log(
-      "👤 /api/users/me response:",
-      data
+      "👤 /api/users/me FULL RESPONSE:",
+      JSON.stringify(
+        data,
+        null,
+        2
+      )
     );
 
     const user =
       data?.user ??
       data;
 
+    console.log(
+      "👤 USER KEYS:",
+      Object.keys(user || {})
+    );
+
     /*
-     * Your database/API currently calls
-     * the public UUID `public_id`.
-     *
-     * The WatchStream component uses
-     * `uuid`, so normalize it here.
+     * Accept whichever name the backend
+     * currently uses for the public UUID.
      */
     const uuid =
       user?.uuid ??
-      user?.public_id;
+      user?.public_id ??
+      user?.publicId ??
+      user?.user_uuid ??
+      user?.userUuid;
 
     if (!uuid) {
       console.error(
-        "Authenticated user has no public UUID:",
-        data
+        "❌ Authenticated user has no public UUID.",
+        "User returned by backend:",
+        user
       );
 
       return null;
     }
 
-    return {
+    const normalizedUser = {
       ...user,
 
-      /*
-       * Always give the frontend
-       * the property it expects.
-       */
-      uuid,
+      uuid: String(uuid),
     };
+
+    console.log(
+      "✅ Authenticated user:",
+      normalizedUser
+    );
+
+    return normalizedUser;
   } catch (error) {
     console.error(
-      "Current user request failed:",
+      "❌ Current user request failed:",
       error
     );
 
