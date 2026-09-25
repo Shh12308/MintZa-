@@ -144,20 +144,44 @@ const getCurrentUser = async (token) => {
 
     const data = await response.json();
 
+    console.log(
+      "👤 /api/users/me response:",
+      data
+    );
+
     const user =
       data?.user ??
       data;
 
-    if (!user?.public_id) {
+    /*
+     * Your database/API currently calls
+     * the public UUID `public_id`.
+     *
+     * The WatchStream component uses
+     * `uuid`, so normalize it here.
+     */
+    const uuid =
+      user?.uuid ??
+      user?.public_id;
+
+    if (!uuid) {
       console.error(
-        "Authenticated user has no public_id:",
+        "Authenticated user has no public UUID:",
         data
       );
 
       return null;
     }
 
-    return user;
+    return {
+      ...user,
+
+      /*
+       * Always give the frontend
+       * the property it expects.
+       */
+      uuid,
+    };
   } catch (error) {
     console.error(
       "Current user request failed:",
