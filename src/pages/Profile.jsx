@@ -57,13 +57,31 @@ const getAuthHeaders = () => {
 
 const api = async (config) => {
   try {
+    const isFormData =
+      typeof FormData !== "undefined" &&
+      config.data instanceof FormData;
+
     const response = await axios({
       baseURL: BACKEND,
       ...config,
+
       headers: {
         Accept: "application/json",
+
         ...(config.headers || {}),
+
         ...getAuthHeaders(),
+
+        // IMPORTANT:
+        // Do not manually set Content-Type for FormData.
+        // The browser/Axios will automatically set:
+        // multipart/form-data; boundary=...
+        ...(isFormData
+          ? {}
+          : {
+              "Content-Type":
+                "application/json",
+            }),
       },
     });
 
@@ -122,9 +140,19 @@ const fetchMyShorts = () =>
 // ============================================================
 
 const uploadProfilePicture = (file) => {
+  if (!file) {
+    throw new Error(
+      "No profile picture selected"
+    );
+  }
+
   const formData = new FormData();
 
-  formData.append("profile_pic", file);
+  formData.append(
+    "profile_pic",
+    file,
+    file.name
+  );
 
   return api({
     url: "/api/users/profile/pic",
@@ -138,9 +166,19 @@ const uploadProfilePicture = (file) => {
 // ============================================================
 
 const uploadCoverPicture = (file) => {
+  if (!file) {
+    throw new Error(
+      "No cover photo selected"
+    );
+  }
+
   const formData = new FormData();
 
-  formData.append("cover_photo", file);
+  formData.append(
+    "cover_photo",
+    file,
+    file.name
+  );
 
   return api({
     url: "/api/users/cover",
@@ -160,12 +198,16 @@ const logoutUser = async () => {
       method: "POST",
     });
   } catch (error) {
-    console.warn("Backend logout failed:", error);
+    console.warn(
+      "Backend logout failed:",
+      error
+    );
   }
 
-  localStorage.removeItem("mintza_token");
+  localStorage.removeItem(
+    "mintza_token"
+  );
 };
-
 // ============================================================
 // HELPERS
 // ============================================================
