@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
+
 import {
   Play,
   Grid,
@@ -29,6 +30,9 @@ import {
   VolumeX,
   Volume1,
   Volume2,
+  Share2,
+  UserPlus,
+  Settings,
 } from "lucide-react";
 
 import { useMusicPlayer } from "../context/MusicPlayerContext";
@@ -201,13 +205,19 @@ const formatDuration = (seconds) => {
   }
 
   const hours = Math.floor(s / 3600);
-  const minutes = Math.floor((s % 3600) / 60);
+
+  const minutes = Math.floor(
+    (s % 3600) / 60
+  );
+
   const secs = Math.floor(s % 60)
     .toString()
     .padStart(2, "0");
 
   if (hours > 0) {
-    return `${hours}:${minutes.toString().padStart(2, "0")}:${secs}`;
+    return `${hours}:${minutes
+      .toString()
+      .padStart(2, "0")}:${secs}`;
   }
 
   return `${minutes}:${secs}`;
@@ -232,18 +242,24 @@ const getProfileObject = (data) => {
     return null;
   }
 
-  // Direct user object
-  if (data.user && typeof data.user === "object") {
+  if (
+    data.user &&
+    typeof data.user === "object"
+  ) {
     return data.user;
   }
 
-  // Direct profile object
-  if (data.profile && typeof data.profile === "object") {
+  if (
+    data.profile &&
+    typeof data.profile === "object"
+  ) {
     return data.profile;
   }
 
-  // Nested API response
-  if (data.data?.user && typeof data.data.user === "object") {
+  if (
+    data.data?.user &&
+    typeof data.data.user === "object"
+  ) {
     return data.data.user;
   }
 
@@ -254,7 +270,6 @@ const getProfileObject = (data) => {
     return data.data.profile;
   }
 
-  // { data: { id, username, ... } }
   if (
     data.data &&
     typeof data.data === "object" &&
@@ -263,8 +278,10 @@ const getProfileObject = (data) => {
     return data.data;
   }
 
-  // { id, username, ... }
-  if (typeof data === "object" && !Array.isArray(data)) {
+  if (
+    typeof data === "object" &&
+    !Array.isArray(data)
+  ) {
     return data;
   }
 
@@ -340,6 +357,11 @@ const normalizeProfile = (raw) => {
           d.subscribers_count ??
           d.subscriber_count ??
           d.followers_count ??
+          0
+        ) || 0,
+
+      following:
+        Number(
           d.following_count ??
           0
         ) || 0,
@@ -349,6 +371,13 @@ const normalizeProfile = (raw) => {
           d.total_views ??
           d.views_count ??
           d.totalViews ??
+          0
+        ) || 0,
+
+      likes:
+        Number(
+          d.likes_count ??
+          d.total_likes ??
           0
         ) || 0,
 
@@ -374,11 +403,15 @@ const normalizeProfile = (raw) => {
 };
 
 const normalizeWebsite = (website) => {
-  if (!website) return "";
+  if (!website) {
+    return "";
+  }
 
   const value = website.trim();
 
-  if (!value) return "";
+  if (!value) {
+    return "";
+  }
 
   if (/^https?:\/\//i.test(value)) {
     return value;
@@ -387,7 +420,10 @@ const normalizeWebsite = (website) => {
   return `https://${value}`;
 };
 
-const getErrorMessage = (error, fallback) => {
+const getErrorMessage = (
+  error,
+  fallback
+) => {
   return (
     error?.response?.data?.error ||
     error?.response?.data?.message ||
@@ -403,10 +439,10 @@ const getErrorMessage = (error, fallback) => {
 function LoadingProfile() {
   return (
     <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center">
-      <div className="w-12 h-12 border-2 border-gray-700 border-t-blue-500 rounded-full animate-spin mb-4" />
+      <div className="w-10 h-10 border-2 border-gray-800 border-t-white rounded-full animate-spin mb-4" />
 
-      <p className="text-gray-400 animate-pulse">
-        Loading your profile...
+      <p className="text-gray-500 text-sm">
+        Loading profile...
       </p>
     </div>
   );
@@ -416,12 +452,607 @@ function LoadingProfile() {
 // EMPTY STATE
 // ============================================================
 
-function EmptyState({ message, icon }) {
+function EmptyState({
+  message,
+  icon,
+}) {
   return (
-    <div className="w-full text-center py-20 px-6 text-gray-500 border border-dashed border-gray-800 rounded-2xl flex flex-col items-center justify-center gap-4">
-      {icon}
+    <div className="w-full py-20 flex flex-col items-center justify-center text-center">
+      <div className="w-16 h-16 rounded-full border border-white/10 flex items-center justify-center mb-4">
+        {icon}
+      </div>
 
-      <p className="text-sm">{message}</p>
+      <p className="text-gray-500 text-sm">
+        {message}
+      </p>
+    </div>
+  );
+}
+
+// ============================================================
+// EDIT PROFILE MODAL
+// ============================================================
+
+function EditProfileModal({
+  isOpen,
+  onClose,
+  profile,
+  onSave,
+  onUploadProfilePic,
+  onUploadCoverPhoto,
+  uploadingProfilePic,
+  uploadingCoverPhoto,
+}) {
+  const [formData, setFormData] =
+    useState({
+      displayName: "",
+      bio: "",
+      location: "",
+      website: "",
+    });
+
+  const [saving, setSaving] =
+    useState(false);
+
+  const [saveError, setSaveError] =
+    useState("");
+
+  const profilePicRef =
+    useRef(null);
+
+  const coverPhotoRef =
+    useRef(null);
+
+  useEffect(() => {
+    if (!isOpen || !profile) {
+      return;
+    }
+
+    setFormData({
+      displayName:
+        profile.displayName ||
+        profile.username ||
+        "",
+
+      bio: profile.bio || "",
+
+      location:
+        profile.location || "",
+
+      website:
+        profile.website || "",
+    });
+
+    setSaveError("");
+
+    if (profilePicRef.current) {
+      profilePicRef.current.value = "";
+    }
+
+    if (coverPhotoRef.current) {
+      coverPhotoRef.current.value = "";
+    }
+  }, [isOpen, profile]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    const handleEscape = (event) => {
+      if (
+        event.key === "Escape" &&
+        !saving
+      ) {
+        onClose();
+      }
+    };
+
+    document.addEventListener(
+      "keydown",
+      handleEscape
+    );
+
+    return () => {
+      document.removeEventListener(
+        "keydown",
+        handleEscape
+      );
+    };
+  }, [
+    isOpen,
+    saving,
+    onClose,
+  ]);
+
+  const handleChange = (event) => {
+    const {
+      name,
+      value,
+    } = event.target;
+
+    setFormData((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+  };
+
+  const handleSave = async () => {
+    if (saving) {
+      return;
+    }
+
+    setSaving(true);
+    setSaveError("");
+
+    try {
+      await onSave(formData);
+
+      const profileFile =
+        profilePicRef.current
+          ?.files?.[0];
+
+      const coverFile =
+        coverPhotoRef.current
+          ?.files?.[0];
+
+      if (profileFile) {
+        await onUploadProfilePic(
+          profileFile
+        );
+      }
+
+      if (coverFile) {
+        await onUploadCoverPhoto(
+          coverFile
+        );
+      }
+
+      onClose();
+    } catch (error) {
+      setSaveError(
+        getErrorMessage(
+          error,
+          "Something went wrong."
+        )
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!isOpen || !profile) {
+    return null;
+  }
+
+  const busy =
+    saving ||
+    uploadingProfilePic ||
+    uploadingCoverPhoto;
+
+  return (
+    <div
+      className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto"
+      onMouseDown={(event) => {
+        if (
+          event.target ===
+            event.currentTarget &&
+          !busy
+        ) {
+          onClose();
+        }
+      }}
+    >
+      <div className="w-full max-w-lg bg-[#121212] border border-white/10 rounded-2xl overflow-hidden shadow-2xl">
+        {/* Header */}
+
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
+          <h2 className="text-lg font-bold">
+            Edit profile
+          </h2>
+
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            className="p-2 text-gray-400 hover:text-white rounded-full hover:bg-white/10"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        {saveError && (
+          <div className="mx-5 mt-4 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
+            {saveError}
+          </div>
+        )}
+
+        <div className="p-5 space-y-6">
+          {/* Profile picture */}
+
+          <div className="flex flex-col items-center">
+            <div className="relative">
+              <div className="w-28 h-28 rounded-full overflow-hidden bg-gradient-to-br from-purple-600 to-blue-600 border-4 border-[#202020]">
+                {profile.profilePicture ? (
+                  <img
+                    src={
+                      profile.profilePicture
+                    }
+                    alt={
+                      profile.displayName
+                    }
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-3xl font-bold">
+                    {profile.displayName
+                      ?.charAt(0)
+                      ?.toUpperCase() ||
+                      "U"}
+                  </div>
+                )}
+              </div>
+
+              <label
+                htmlFor="profile-upload"
+                className="absolute bottom-0 right-0 w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center cursor-pointer border-4 border-[#121212]"
+              >
+                <Camera size={16} />
+              </label>
+
+              <input
+                ref={profilePicRef}
+                id="profile-upload"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="hidden"
+                disabled={busy}
+              />
+            </div>
+
+            <p className="text-xs text-gray-500 mt-3">
+              Change profile photo
+            </p>
+          </div>
+
+          {/* Cover */}
+
+          <div>
+            <label className="block text-sm text-gray-400 mb-2">
+              Cover photo
+            </label>
+
+            <div className="relative h-28 rounded-xl overflow-hidden bg-gradient-to-r from-purple-950 to-blue-950 border border-white/10">
+              {profile.coverPhoto && (
+                <img
+                  src={
+                    profile.coverPhoto
+                  }
+                  alt="Cover"
+                  className="w-full h-full object-cover"
+                />
+              )}
+
+              <label
+                htmlFor="cover-upload"
+                className="absolute inset-0 flex items-center justify-center bg-black/40 cursor-pointer"
+              >
+                <span className="px-4 py-2 bg-black/70 rounded-full text-sm font-medium">
+                  <Camera
+                    size={15}
+                    className="inline mr-2"
+                  />
+                  Change cover
+                </span>
+              </label>
+
+              <input
+                ref={coverPhotoRef}
+                id="cover-upload"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="hidden"
+                disabled={busy}
+              />
+            </div>
+          </div>
+
+          {/* Name */}
+
+          <div>
+            <label className="block text-sm text-gray-400 mb-2">
+              Name
+            </label>
+
+            <input
+              type="text"
+              name="displayName"
+              value={
+                formData.displayName
+              }
+              onChange={handleChange}
+              maxLength={80}
+              className="w-full bg-[#1b1b1b] border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500"
+              placeholder="Your name"
+            />
+          </div>
+
+          {/* Bio */}
+
+          <div>
+            <label className="block text-sm text-gray-400 mb-2">
+              Bio
+            </label>
+
+            <textarea
+              name="bio"
+              value={formData.bio}
+              onChange={handleChange}
+              rows={4}
+              maxLength={500}
+              className="w-full bg-[#1b1b1b] border border-white/10 rounded-xl px-4 py-3 text-white resize-none focus:outline-none focus:border-blue-500"
+              placeholder="Tell people about yourself..."
+            />
+
+            <div className="text-right text-xs text-gray-600 mt-1">
+              {formData.bio.length}/500
+            </div>
+          </div>
+
+          {/* Location / website */}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm text-gray-400 mb-2">
+                Location
+              </label>
+
+              <input
+                type="text"
+                name="location"
+                value={
+                  formData.location
+                }
+                onChange={handleChange}
+                maxLength={100}
+                className="w-full bg-[#1b1b1b] border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500"
+                placeholder="London, UK"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm text-gray-400 mb-2">
+                Website
+              </label>
+
+              <input
+                type="text"
+                name="website"
+                value={
+                  formData.website
+                }
+                onChange={handleChange}
+                maxLength={200}
+                className="w-full bg-[#1b1b1b] border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500"
+                placeholder="example.com"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+
+        <div className="px-5 py-4 border-t border-white/10 flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            className="px-5 py-2.5 rounded-xl text-gray-400 hover:text-white hover:bg-white/5"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={busy}
+            className="px-6 py-2.5 rounded-xl bg-white text-black font-semibold hover:bg-gray-200 disabled:opacity-50"
+          >
+            {busy
+              ? "Saving..."
+              : "Save"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// MEDIA GRID
+// ============================================================
+
+function MediaGrid({
+  items,
+  type,
+  onOpen,
+}) {
+  if (!items.length) {
+    return null;
+  }
+
+  return (
+    <div className="grid grid-cols-3 gap-[2px] sm:gap-1">
+      {items.map((item) => {
+        const image =
+          item.thumbnail_url ||
+          item.thumbnail ||
+          item.cover ||
+          "/default-cover.jpg";
+
+        const isVideo =
+          type === "videos";
+
+        const isShort =
+          type === "shorts";
+
+        return (
+          <button
+            type="button"
+            key={item.id}
+            onClick={() =>
+              onOpen(item)
+            }
+            className="relative aspect-square bg-[#151515] overflow-hidden group"
+          >
+            <img
+              src={image}
+              alt={
+                item.title ||
+                "Post"
+              }
+              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+              onError={(event) => {
+                event.currentTarget.src =
+                  "/default-cover.jpg";
+              }}
+            />
+
+            {/* Hover overlay */}
+
+            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/50 transition flex items-center justify-center">
+              <div className="opacity-0 group-hover:opacity-100 transition flex items-center gap-4 text-white font-semibold">
+                <span className="flex items-center gap-1">
+                  <Heart
+                    size={18}
+                    fill="currentColor"
+                  />
+                  {formatNumber(
+                    item.likes
+                  )}
+                </span>
+
+                <span className="flex items-center gap-1">
+                  <Eye size={18} />
+                  {formatNumber(
+                    item.views
+                  )}
+                </span>
+              </div>
+            </div>
+
+            {/* Video icon */}
+
+            {(isVideo || isShort) && (
+              <div className="absolute top-2 right-2">
+                <div className="w-7 h-7 rounded-full bg-black/60 backdrop-blur flex items-center justify-center">
+                  <Play
+                    size={13}
+                    fill="currentColor"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Duration */}
+
+            {Number(
+              item.duration
+            ) > 0 && (
+              <div className="absolute bottom-2 right-2 bg-black/75 rounded px-1.5 py-0.5 text-[10px] font-medium">
+                {formatDuration(
+                  item.duration
+                )}
+              </div>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// ============================================================
+// MUSIC LIST
+// ============================================================
+
+function MusicList({
+  tracks,
+  onPlay,
+  currentTrackId,
+}) {
+  return (
+    <div className="divide-y divide-white/5">
+      {tracks.map(
+        (track, index) => {
+          const image =
+            track.thumbnail_url ||
+            track.cover ||
+            "/default-cover.jpg";
+
+          const isPlaying =
+            currentTrackId ===
+            track.id;
+
+          return (
+            <button
+              type="button"
+              key={track.id}
+              onClick={() =>
+                onPlay(track)
+              }
+              className={`w-full flex items-center gap-3 py-3 text-left transition ${
+                isPlaying
+                  ? "bg-white/5"
+                  : "hover:bg-white/5"
+              }`}
+            >
+              <span className="w-6 text-center text-xs text-gray-600">
+                {index + 1}
+              </span>
+
+              <img
+                src={image}
+                alt={
+                  track.title ||
+                  "Track"
+                }
+                className="w-12 h-12 rounded-lg object-cover bg-gray-900"
+              />
+
+              <div className="flex-1 min-w-0">
+                <p
+                  className={`text-sm font-medium truncate ${
+                    isPlaying
+                      ? "text-green-400"
+                      : "text-white"
+                  }`}
+                >
+                  {track.title ||
+                    "Untitled track"}
+                </p>
+
+                <p className="text-xs text-gray-500 truncate mt-1">
+                  {track.artist ||
+                    track.artist_name ||
+                    "You"}
+                </p>
+              </div>
+
+              <span className="text-xs text-gray-600">
+                {formatDuration(
+                  track.duration
+                )}
+              </span>
+
+              <MoreHorizontal
+                size={18}
+                className="text-gray-600"
+              />
+            </button>
+          );
+        }
+      )}
     </div>
   );
 }
@@ -452,8 +1083,15 @@ function NowPlaying() {
     setShowFull,
   } = useMusicPlayer();
 
-  const [touchStartY, setTouchStartY] = useState(null);
-  const [touchEndY, setTouchEndY] = useState(null);
+  const [
+    touchStartY,
+    setTouchStartY,
+  ] = useState(null);
+
+  const [
+    touchEndY,
+    setTouchEndY,
+  ] = useState(null);
 
   if (!currentTrack) {
     return null;
@@ -467,23 +1105,38 @@ function NowPlaying() {
 
   const isFav =
     Array.isArray(favorites) &&
-    favorites.includes(currentTrack.id);
+    favorites.includes(
+      currentTrack.id
+    );
 
-  const handleTouchStart = (event) => {
-    setTouchStartY(event.touches[0].clientY);
+  const handleTouchStart = (
+    event
+  ) => {
+    setTouchStartY(
+      event.touches[0].clientY
+    );
+
     setTouchEndY(null);
   };
 
-  const handleTouchMove = (event) => {
-    setTouchEndY(event.touches[0].clientY);
+  const handleTouchMove = (
+    event
+  ) => {
+    setTouchEndY(
+      event.touches[0].clientY
+    );
   };
 
   const handleTouchEnd = () => {
-    if (touchStartY === null || touchEndY === null) {
+    if (
+      touchStartY === null ||
+      touchEndY === null
+    ) {
       return;
     }
 
-    const difference = touchStartY - touchEndY;
+    const difference =
+      touchStartY - touchEndY;
 
     if (difference > 50) {
       nextTrack();
@@ -509,8 +1162,10 @@ function NowPlaying() {
 
   return (
     <div
-      className="fixed inset-0 bg-black flex flex-col items-center justify-between text-white z-[100]"
-      onTouchStart={handleTouchStart}
+      className="fixed inset-0 z-[200] bg-black flex flex-col items-center justify-between text-white"
+      onTouchStart={
+        handleTouchStart
+      }
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
     >
@@ -521,96 +1176,121 @@ function NowPlaying() {
         }}
       />
 
-      <div className="absolute inset-0 bg-black/50" />
+      <div className="absolute inset-0 bg-black/60" />
 
       <button
         type="button"
-        onClick={() => setShowFull(false)}
-        className="absolute top-5 left-5 z-20 p-2.5 bg-gray-800/80 backdrop-blur rounded-full hover:bg-gray-700 transition"
+        onClick={() =>
+          setShowFull(false)
+        }
+        className="absolute top-5 left-5 z-20 p-2.5 bg-gray-800/80 rounded-full"
       >
         <Minimize size={22} />
       </button>
 
-      <div className="relative z-10 w-full h-full flex flex-col p-5 sm:p-6 max-w-xl mx-auto">
-        <div className="h-10 shrink-0" />
+      <div className="relative z-10 w-full h-full max-w-xl mx-auto p-5 flex flex-col">
+        <div className="h-10" />
 
-        <div className="flex-1 flex items-center justify-center w-full px-2 sm:px-4 min-h-0">
+        <div className="flex-1 flex items-center justify-center">
           <img
             src={cover}
-            alt={currentTrack.title || "Now playing"}
-            className="w-full max-w-[520px] aspect-square object-cover rounded-2xl shadow-2xl bg-gray-900"
-            onError={(event) => {
-              event.currentTarget.src = "/default-cover.jpg";
-            }}
+            alt={
+              currentTrack.title ||
+              "Now playing"
+            }
+            className="w-full max-w-[520px] aspect-square object-cover rounded-2xl shadow-2xl"
           />
         </div>
 
-        <div className="text-center mt-5 mb-4 px-3">
-          <h2 className="text-xl sm:text-2xl font-bold truncate">
-            {currentTrack.title || "Unknown track"}
+        <div className="text-center mt-5 mb-4">
+          <h2 className="text-xl font-bold truncate">
+            {currentTrack.title ||
+              "Unknown track"}
           </h2>
 
-          <p className="text-sm sm:text-lg text-gray-300 truncate mt-1">
+          <p className="text-gray-400 mt-1">
             {currentTrack.artist ||
               currentTrack.artist_name ||
               "You"}
           </p>
         </div>
 
-        <div className="w-full mb-5 px-2">
+        <div className="mb-5">
           <input
             type="range"
             min="0"
-            max={duration || 100}
-            value={Math.min(progress || 0, duration || 100)}
-            onChange={(event) =>
-              seek(Number(event.target.value))
+            max={
+              duration || 100
             }
-            className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-white"
+            value={Math.min(
+              progress || 0,
+              duration || 100
+            )}
+            onChange={(event) =>
+              seek(
+                Number(
+                  event.target.value
+                )
+              )
+            }
+            className="w-full accent-white"
           />
 
-          <div className="flex justify-between text-xs text-gray-400 mt-2 font-mono">
-            <span>{formatDuration(progress)}</span>
-            <span>{formatDuration(duration)}</span>
+          <div className="flex justify-between text-xs text-gray-500">
+            <span>
+              {formatDuration(
+                progress
+              )}
+            </span>
+
+            <span>
+              {formatDuration(
+                duration
+              )}
+            </span>
           </div>
         </div>
 
-        <div className="w-full flex items-center justify-between px-2 sm:px-4 mb-6">
+        <div className="flex items-center justify-between mb-6">
           <button
             type="button"
-            onClick={() => setShuffle(!shuffle)}
-            className={`p-3 rounded-full transition ${
+            onClick={() =>
+              setShuffle(!shuffle)
+            }
+            className={
               shuffle
-                ? "text-blue-500"
-                : "text-gray-400 hover:text-white"
-            }`}
+                ? "text-blue-400"
+                : "text-gray-500"
+            }
           >
-            <Shuffle
-              size={22}
-              fill={shuffle ? "currentColor" : "none"}
-            />
+            <Shuffle size={21} />
           </button>
 
           <button
             type="button"
             onClick={prevTrack}
-            className="p-3 text-gray-300 hover:text-white"
           >
-            <SkipBack size={26} fill="currentColor" />
+            <SkipBack
+              size={26}
+              fill="currentColor"
+            />
           </button>
 
           <button
             type="button"
             onClick={togglePlay}
-            className="w-16 h-16 rounded-full bg-white text-black hover:scale-105 transition shadow-lg flex items-center justify-center"
+            className="w-16 h-16 rounded-full bg-white text-black flex items-center justify-center"
           >
             {playing ? (
-              <Pause size={30} fill="currentColor" />
+              <Pause
+                size={29}
+                fill="currentColor"
+              />
             ) : (
               <Play
-                size={30}
-                className="ml-1"
+                size={29}
                 fill="currentColor"
+                className="ml-1"
               />
             )}
           </button>
@@ -618,69 +1298,75 @@ function NowPlaying() {
           <button
             type="button"
             onClick={nextTrack}
-            className="p-3 text-gray-300 hover:text-white"
           >
-            <SkipForward size={26} fill="currentColor" />
+            <SkipForward
+              size={26}
+              fill="currentColor"
+            />
           </button>
 
           <button
             type="button"
             onClick={cycleRepeat}
-            className={`p-3 rounded-full transition ${
+            className={
               repeat !== "none"
-                ? "text-blue-500"
-                : "text-gray-400 hover:text-white"
-            }`}
+                ? "text-blue-400"
+                : "text-gray-500"
+            }
           >
             {repeat === "one" ? (
-              <Repeat1 size={22} />
+              <Repeat1 size={21} />
             ) : (
-              <Repeat
-                size={22}
-                fill={
-                  repeat === "all"
-                    ? "currentColor"
-                    : "none"
-                }
-              />
+              <Repeat size={21} />
             )}
           </button>
         </div>
 
-        <div className="w-full flex items-center justify-between px-3 pb-3">
+        <div className="flex items-center justify-between pb-4">
           <button
             type="button"
             onClick={() =>
               isFav
-                ? removeFromFavorites(currentTrack.id)
-                : addToFavorites(currentTrack.id)
+                ? removeFromFavorites(
+                    currentTrack.id
+                  )
+                : addToFavorites(
+                    currentTrack.id
+                  )
             }
-            className={`transition ${
+            className={
               isFav
                 ? "text-red-500"
-                : "text-gray-400 hover:text-white"
-            }`}
+                : "text-gray-500"
+            }
           >
             <Heart
-              size={23}
-              fill={isFav ? "currentColor" : "none"}
+              size={22}
+              fill={
+                isFav
+                  ? "currentColor"
+                  : "none"
+              }
             />
           </button>
 
-          <div className="flex items-center gap-2 w-1/2 sm:w-1/3">
+          <div className="flex items-center gap-2 w-1/2">
             <button
               type="button"
               onClick={() =>
-                changeVolume(volume === 0 ? 0.8 : 0)
+                changeVolume(
+                  volume === 0
+                    ? 0.8
+                    : 0
+                )
               }
-              className="text-gray-400 hover:text-white"
             >
               {volume === 0 ? (
-                <VolumeX size={20} />
+                <VolumeX size={19} />
               ) : volume < 0.5 ? (
-                <Volume1 size={20} />
+                <Volume1 size={19} />
               ) : (
-                <Volume2 size={20} />
+                <Volume2 size={19} />
               )}
             </button>
 
@@ -691,655 +1377,19 @@ function NowPlaying() {
               step="0.05"
               value={volume}
               onChange={(event) =>
-                changeVolume(Number(event.target.value))
+                changeVolume(
+                  Number(
+                    event.target.value
+                  )
+                )
               }
-              className="flex-1 h-1 bg-gray-600 rounded-full appearance-none cursor-pointer"
+              className="flex-1 accent-white"
             />
           </div>
 
-          <button
-            type="button"
-            className="text-gray-400 hover:text-white"
-          >
-            <MoreHorizontal size={23} />
-          </button>
+          <MoreHorizontal size={22} />
         </div>
       </div>
-    </div>
-  );
-}
-
-// ============================================================
-// EDIT PROFILE MODAL
-// ============================================================
-
-function EditProfileModal({
-  isOpen,
-  onClose,
-  profile,
-  onSave,
-  onUploadProfilePic,
-  onUploadCoverPhoto,
-  uploadingProfilePic,
-  uploadingCoverPhoto,
-}) {
-  const [formData, setFormData] = useState({
-    displayName: "",
-    bio: "",
-    location: "",
-    website: "",
-  });
-
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState("");
-
-  const profilePicRef = useRef(null);
-  const coverPhotoRef = useRef(null);
-
-  useEffect(() => {
-    if (!isOpen || !profile) {
-      return;
-    }
-
-    setFormData({
-      displayName:
-        profile.displayName ||
-        profile.username ||
-        "",
-
-      bio: profile.bio || "",
-      location: profile.location || "",
-      website: profile.website || "",
-    });
-
-    setSaveError("");
-
-    if (profilePicRef.current) {
-      profilePicRef.current.value = "";
-    }
-
-    if (coverPhotoRef.current) {
-      coverPhotoRef.current.value = "";
-    }
-  }, [isOpen, profile]);
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const handleEscape = (event) => {
-      if (event.key === "Escape" && !saving) {
-        onClose();
-      }
-    };
-
-    document.addEventListener("keydown", handleEscape);
-
-    return () => {
-      document.removeEventListener(
-        "keydown",
-        handleEscape
-      );
-    };
-  }, [isOpen, saving, onClose]);
-
-  const handleChange = (event) => {
-    const { name, value } = event.target;
-
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
-  };
-
-  const handleSave = async () => {
-    if (saving) {
-      return;
-    }
-
-    setSaving(true);
-    setSaveError("");
-
-    try {
-      await onSave(formData);
-
-      const profileFile =
-        profilePicRef.current?.files?.[0];
-
-      const coverFile =
-        coverPhotoRef.current?.files?.[0];
-
-      if (profileFile) {
-        await onUploadProfilePic(profileFile);
-      }
-
-      if (coverFile) {
-        await onUploadCoverPhoto(coverFile);
-      }
-
-      onClose();
-    } catch (error) {
-      setSaveError(
-        getErrorMessage(
-          error,
-          "Something went wrong. Please try again."
-        )
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (!isOpen || !profile) {
-    return null;
-  }
-
-  const busy =
-    saving ||
-    uploadingProfilePic ||
-    uploadingCoverPhoto;
-
-  return (
-    <div
-      className="fixed inset-0 z-[90] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
-      onMouseDown={(event) => {
-        if (
-          event.target === event.currentTarget &&
-          !busy
-        ) {
-          onClose();
-        }
-      }}
-    >
-      <div className="bg-[#111113] border border-white/10 rounded-2xl w-full max-w-xl my-4 overflow-hidden shadow-2xl">
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
-          <h2 className="text-lg sm:text-xl font-bold text-white">
-            Edit Profile
-          </h2>
-
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={busy}
-            className="p-2 text-gray-400 hover:text-white hover:bg-white/10 rounded-full transition disabled:opacity-50"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        {saveError && (
-          <div className="mx-5 mt-4 bg-red-500/10 border border-red-500/30 text-red-400 text-sm rounded-xl px-4 py-3">
-            {saveError}
-          </div>
-        )}
-
-        <div className="p-5 sm:p-6 space-y-6">
-          {/* Cover */}
-          <div>
-            <label className="block text-sm font-medium text-gray-400 mb-2">
-              Cover photo
-            </label>
-
-            <div className="relative w-full h-32 sm:h-44 bg-gray-900 rounded-xl overflow-hidden border border-white/10 group">
-              {profile.coverPhoto ? (
-                <img
-                  src={profile.coverPhoto}
-                  alt="Cover"
-                  className="w-full h-full object-cover"
-                  onError={(event) => {
-                    event.currentTarget.style.display =
-                      "none";
-                  }}
-                />
-              ) : (
-                <div className="w-full h-full bg-gradient-to-br from-blue-900 via-purple-900 to-black" />
-              )}
-
-              <label
-                htmlFor="cover-upload"
-                className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer"
-              >
-                <span className="bg-white text-black px-4 py-2 rounded-full flex items-center gap-2 text-sm font-semibold">
-                  <Camera size={16} />
-
-                  {uploadingCoverPhoto
-                    ? "Uploading..."
-                    : "Change cover"}
-                </span>
-              </label>
-
-              <input
-                ref={coverPhotoRef}
-                id="cover-upload"
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                className="hidden"
-                disabled={busy}
-              />
-            </div>
-          </div>
-
-          {/* Avatar */}
-          <div className="flex items-center gap-5">
-            <div className="relative">
-              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full p-1 bg-black border-4 border-[#18181b] shadow-xl overflow-hidden">
-                {profile.profilePicture ? (
-                  <img
-                    src={profile.profilePicture}
-                    alt={profile.displayName}
-                    className="w-full h-full rounded-full object-cover"
-                    onError={(event) => {
-                      event.currentTarget.style.display =
-                        "none";
-                    }}
-                  />
-                ) : (
-                  <div className="w-full h-full rounded-full bg-gradient-to-br from-blue-600 to-purple-600 flex items-center justify-center text-3xl font-bold">
-                    {profile.displayName
-                      ?.charAt(0)
-                      ?.toUpperCase() || "U"}
-                  </div>
-                )}
-              </div>
-
-              <label
-                htmlFor="profile-upload"
-                className="absolute bottom-0 right-0 bg-blue-600 hover:bg-blue-700 text-white p-2 rounded-full cursor-pointer shadow-lg transition"
-              >
-                <Camera size={16} />
-              </label>
-
-              <input
-                ref={profilePicRef}
-                id="profile-upload"
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                className="hidden"
-                disabled={busy}
-              />
-            </div>
-
-            <div>
-              <p className="text-white font-semibold">
-                Profile picture
-              </p>
-
-              <p className="text-gray-500 text-xs mt-1">
-                JPG, PNG, WEBP or GIF
-              </p>
-            </div>
-          </div>
-
-          {/* Fields */}
-          <div className="space-y-5">
-            <div>
-              <label className="block text-sm font-medium text-gray-400 mb-2">
-                Name
-              </label>
-
-              <input
-                type="text"
-                name="displayName"
-                value={formData.displayName}
-                onChange={handleChange}
-                maxLength={80}
-                className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition"
-                placeholder="Your name"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-400 mb-2">
-                Bio
-              </label>
-
-              <textarea
-                name="bio"
-                value={formData.bio}
-                onChange={handleChange}
-                rows={4}
-                maxLength={500}
-                className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition resize-none"
-                placeholder="Tell people about yourself..."
-              />
-
-              <p className="text-right text-xs text-gray-600 mt-1">
-                {formData.bio.length}/500
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="flex items-center gap-2 text-sm font-medium text-gray-400 mb-2">
-                  <MapPin size={15} />
-                  Location
-                </label>
-
-                <input
-                  type="text"
-                  name="location"
-                  value={formData.location}
-                  onChange={handleChange}
-                  maxLength={100}
-                  className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition"
-                  placeholder="London, UK"
-                />
-              </div>
-
-              <div>
-                <label className="flex items-center gap-2 text-sm font-medium text-gray-400 mb-2">
-                  <ExternalLink size={15} />
-                  Website
-                </label>
-
-                <input
-                  type="text"
-                  name="website"
-                  value={formData.website}
-                  onChange={handleChange}
-                  maxLength={200}
-                  className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition"
-                  placeholder="https://example.com"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="px-5 py-4 border-t border-white/10 flex justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={busy}
-            className="px-5 py-2.5 rounded-xl text-gray-300 hover:text-white hover:bg-white/5 transition disabled:opacity-50"
-          >
-            Cancel
-          </button>
-
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={busy}
-            className="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-900 disabled:cursor-not-allowed text-white px-6 py-2.5 rounded-xl flex items-center gap-2 font-semibold transition"
-          >
-            {busy && (
-              <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-            )}
-
-            {busy ? "Saving..." : "Save changes"}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ============================================================
-// SHORTS GRID
-// ============================================================
-
-function ShortsGrid({ shorts, onPlay }) {
-  if (!shorts.length) {
-    return null;
-  }
-
-  return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
-      {shorts.map((item) => (
-        <div
-          key={item.id}
-          className="group cursor-pointer"
-          onClick={() => onPlay?.(item.id)}
-        >
-          <div className="relative aspect-[9/16] rounded-xl overflow-hidden bg-gray-900 border border-white/5 group-hover:border-pink-500/50 transition-all">
-            {item.thumbnail_url ? (
-              <img
-                src={item.thumbnail_url}
-                alt={item.title || "Short"}
-                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                onError={(event) => {
-                  event.currentTarget.style.display =
-                    "none";
-                }}
-              />
-            ) : (
-              <div className="w-full h-full bg-gradient-to-br from-purple-900 to-pink-900 flex items-center justify-center">
-                <Play size={32} />
-              </div>
-            )}
-
-            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent" />
-
-            <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
-              <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/20">
-                <Play
-                  className="text-white ml-0.5"
-                  size={22}
-                  fill="currentColor"
-                />
-              </div>
-            </div>
-
-            <div className="absolute bottom-0 left-0 right-0 p-3">
-              <p className="text-white text-xs font-semibold leading-tight line-clamp-2">
-                {item.title || "Untitled short"}
-              </p>
-
-              <div className="flex items-center gap-1 mt-2">
-                <Eye
-                  size={11}
-                  className="text-white/60"
-                />
-
-                <span className="text-white/70 text-[10px]">
-                  {formatNumber(item.views)}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// ============================================================
-// MUSIC LIST
-// ============================================================
-
-function MusicList({
-  tracks,
-  onPlay,
-  currentTrackId,
-}) {
-  const [hoveredId, setHoveredId] = useState(null);
-
-  return (
-    <div>
-      <div className="grid grid-cols-[35px_minmax(0,1fr)_110px_70px_35px] sm:grid-cols-[40px_minmax(0,1fr)_1fr_100px_50px] items-center gap-3 px-3 sm:px-4 py-3 border-b border-white/10 text-gray-500 text-[10px] sm:text-xs uppercase tracking-wider font-semibold">
-        <span className="text-center">#</span>
-        <span>Title</span>
-        <span className="hidden sm:block">
-          Added
-        </span>
-        <span className="text-right">
-          <Clock size={13} className="inline" />
-        </span>
-        <span />
-      </div>
-
-      <div className="space-y-1 mt-2">
-        {tracks.map((track, index) => {
-          const isHovered =
-            hoveredId === track.id;
-
-          const isPlaying =
-            currentTrackId === track.id;
-
-          const image =
-            track.thumbnail_url ||
-            track.cover ||
-            "/default-cover.jpg";
-
-          return (
-            <div
-              key={track.id}
-              className={`group grid grid-cols-[35px_minmax(0,1fr)_110px_70px_35px] sm:grid-cols-[40px_minmax(0,1fr)_1fr_100px_50px] items-center gap-3 px-3 sm:px-4 py-2.5 rounded-xl cursor-pointer transition ${
-                isPlaying
-                  ? "bg-white/10"
-                  : "hover:bg-white/5"
-              }`}
-              onMouseEnter={() =>
-                setHoveredId(track.id)
-              }
-              onMouseLeave={() =>
-                setHoveredId(null)
-              }
-              onClick={() => onPlay(track)}
-            >
-              <div className="flex items-center justify-center">
-                {isPlaying ? (
-                  <div className="flex items-end gap-[2px] h-4">
-                    <span className="w-[3px] bg-green-500 rounded-full animate-bounce h-3" />
-                    <span className="w-[3px] bg-green-500 rounded-full animate-bounce h-4 [animation-delay:150ms]" />
-                    <span className="w-[3px] bg-green-500 rounded-full animate-bounce h-2 [animation-delay:300ms]" />
-                  </div>
-                ) : isHovered ? (
-                  <Play
-                    size={15}
-                    fill="currentColor"
-                  />
-                ) : (
-                  <span className="text-gray-500 text-sm">
-                    {index + 1}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-md flex-shrink-0 overflow-hidden bg-gray-800">
-                  <img
-                    src={image}
-                    alt={track.title || "Track"}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-
-                <div className="min-w-0">
-                  <p
-                    className={`text-sm font-medium truncate ${
-                      isPlaying
-                        ? "text-green-500"
-                        : "text-white"
-                    }`}
-                  >
-                    {track.title ||
-                      "Untitled track"}
-                  </p>
-
-                  <p className="text-xs text-gray-500 truncate">
-                    {track.artist ||
-                      track.artist_name ||
-                      "You"}
-                  </p>
-                </div>
-              </div>
-
-              <div className="hidden sm:block text-xs text-gray-500 truncate">
-                {track.created_at
-                  ? new Date(
-                      track.created_at
-                    ).toLocaleDateString(
-                      undefined,
-                      {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      }
-                    )
-                  : ""}
-              </div>
-
-              <div className="text-right text-xs text-gray-500 font-mono">
-                {formatDuration(track.duration)}
-              </div>
-
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={(event) =>
-                    event.stopPropagation()
-                  }
-                  className="text-gray-500 hover:text-white p-1"
-                >
-                  <MoreHorizontal size={17} />
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-// ============================================================
-// MUSIC FEATURED CARD
-// ============================================================
-
-function MusicFeaturedCard({
-  track,
-  onPlay,
-  isPlaying,
-}) {
-  const image =
-    track.thumbnail_url ||
-    track.cover ||
-    "/default-cover.jpg";
-
-  return (
-    <div
-      className={`group bg-white/5 hover:bg-white/10 rounded-xl p-3 sm:p-4 cursor-pointer transition ${
-        isPlaying
-          ? "ring-1 ring-green-500"
-          : ""
-      }`}
-      onClick={() => onPlay(track)}
-    >
-      <div className="relative aspect-square rounded-lg overflow-hidden mb-3 shadow-xl bg-gray-900">
-        <img
-          src={image}
-          alt={track.title || "Track"}
-          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-        />
-
-        <div
-          className={`absolute bottom-2 right-2 w-11 h-11 rounded-full bg-green-500 flex items-center justify-center shadow-xl transition ${
-            isPlaying
-              ? "opacity-100"
-              : "opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0"
-          }`}
-        >
-          <Play
-            className="text-black ml-0.5"
-            size={20}
-            fill="currentColor"
-          />
-        </div>
-      </div>
-
-      <p className="text-white text-sm font-bold truncate">
-        {track.title || "Untitled track"}
-      </p>
-
-      <p className="text-gray-400 text-xs mt-1 truncate">
-        {track.artist ||
-          track.artist_name ||
-          "By you"}
-      </p>
     </div>
   );
 }
@@ -1349,7 +1399,8 @@ function MusicFeaturedCard({
 // ============================================================
 
 export default function MyProfilePage() {
-  const navigate = useNavigate();
+  const navigate =
+    useNavigate();
 
   const {
     tracks = [],
@@ -1358,40 +1409,62 @@ export default function MyProfilePage() {
     showFull,
   } = useMusicPlayer();
 
-  const [profile, setProfile] = useState(null);
-  const [videos, setVideos] = useState([]);
-  const [shorts, setShorts] = useState([]);
+  const [profile, setProfile] =
+    useState(null);
 
-  const [activeTab, setActiveTab] =
-    useState("videos");
+  const [videos, setVideos] =
+    useState([]);
 
-  const [showEditProfile, setShowEditProfile] =
-    useState(false);
+  const [shorts, setShorts] =
+    useState([]);
 
-  const [isLoading, setIsLoading] =
-    useState(true);
+  const [
+    activeTab,
+    setActiveTab,
+  ] = useState("videos");
 
-  const [error, setError] = useState("");
+  const [
+    showEditProfile,
+    setShowEditProfile,
+  ] = useState(false);
 
-  const [uploadingProfilePic, setUploadingProfilePic] =
-    useState(false);
+  const [
+    isLoading,
+    setIsLoading,
+  ] = useState(true);
 
-  const [uploadingCoverPhoto, setUploadingCoverPhoto] =
-    useState(false);
+  const [error, setError] =
+    useState("");
 
-  const [loggingOut, setLoggingOut] =
-    useState(false);
+  const [
+    uploadingProfilePic,
+    setUploadingProfilePic,
+  ] = useState(false);
 
-  const [refreshing, setRefreshing] =
-    useState(false);
+  const [
+    uploadingCoverPhoto,
+    setUploadingCoverPhoto,
+  ] = useState(false);
+
+  const [
+    loggingOut,
+    setLoggingOut,
+  ] = useState(false);
+
+  const [
+    refreshing,
+    setRefreshing,
+  ] = useState(false);
 
   // ==========================================================
-  // AUTH CHECK
+  // AUTH
   // ==========================================================
 
   useEffect(() => {
     if (!getToken()) {
-      navigate("/auth", { replace: true });
+      navigate("/auth", {
+        replace: true,
+      });
     }
   }, [navigate]);
 
@@ -1399,112 +1472,143 @@ export default function MyProfilePage() {
   // LOAD PROFILE
   // ==========================================================
 
-  const loadProfile = async ({ silent = false } = {}) => {
-  try {
-    if (silent) {
-      setRefreshing(true);
-    } else {
-      setIsLoading(true);
-    }
+  const loadProfile = async ({
+    silent = false,
+  } = {}) => {
+    try {
+      if (silent) {
+        setRefreshing(true);
+      } else {
+        setIsLoading(true);
+      }
 
-    setError("");
+      setError("");
 
-    const token = getToken();
+      const token =
+        getToken();
 
-    if (!token) {
-      navigate("/auth", { replace: true });
-      return;
-    }
+      if (!token) {
+        navigate("/auth", {
+          replace: true,
+        });
 
-    const [profileData, videosData, shortsData] =
-      await Promise.all([
+        return;
+      }
+
+      const [
+        profileData,
+        videosData,
+        shortsData,
+      ] = await Promise.all([
         fetchProfile(),
 
-        fetchMyVideos().catch((error) => {
-          console.warn(
-            "Could not load videos:",
-            error?.response?.data || error
-          );
+        fetchMyVideos().catch(
+          (error) => {
+            console.warn(
+              "Could not load videos:",
+              error?.response
+                ?.data || error
+            );
 
-          return [];
-        }),
+            return [];
+          }
+        ),
 
-        fetchMyShorts().catch((error) => {
-          console.warn(
-            "Could not load shorts:",
-            error?.response?.data || error
-          );
+        fetchMyShorts().catch(
+          (error) => {
+            console.warn(
+              "Could not load shorts:",
+              error?.response
+                ?.data || error
+            );
 
-          return [];
-        }),
+            return [];
+          }
+        ),
       ]);
 
-    console.log("PROFILE API RESPONSE:", profileData);
-
-    const normalized = normalizeProfile(profileData);
-
-    console.log("NORMALIZED PROFILE:", normalized);
-
-    if (!normalized) {
-      throw new Error(
-        "The server returned an empty profile."
+      console.log(
+        "PROFILE API RESPONSE:",
+        profileData
       );
+
+      const normalized =
+        normalizeProfile(
+          profileData
+        );
+
+      console.log(
+        "NORMALIZED PROFILE:",
+        normalized
+      );
+
+      if (!normalized) {
+        throw new Error(
+          "The server returned an empty profile."
+        );
+      }
+
+      setProfile(
+        normalized
+      );
+
+      // IMPORTANT:
+      // Only set videos from videosData.
+      // The old version accidentally set this twice.
+
+      setVideos(
+        getArray(
+          videosData,
+          [
+            "videos",
+            "data",
+            "items",
+          ]
+        )
+      );
+
+      setShorts(
+        getArray(
+          shortsData,
+          [
+            "shorts",
+            "data",
+            "items",
+          ]
+        )
+      );
+    } catch (err) {
+      console.error(
+        "Failed to load profile:",
+        err
+      );
+
+      const status =
+        err?.response?.status;
+
+      if (status === 401) {
+        localStorage.removeItem(
+          "mintza_token"
+        );
+
+        navigate("/auth", {
+          replace: true,
+        });
+
+        return;
+      }
+
+      setError(
+        getErrorMessage(
+          err,
+          "Failed to load profile. Please try again."
+        )
+      );
+    } finally {
+      setIsLoading(false);
+      setRefreshing(false);
     }
-
-    setProfile(normalized);
-
-    setVideos(
-      getArray(profileData, [
-        "videos",
-        "data",
-        "items",
-      ])
-    );
-
-    setVideos(
-      getArray(videosData, [
-        "videos",
-        "data",
-        "items",
-      ])
-    );
-
-    setShorts(
-      getArray(shortsData, [
-        "shorts",
-        "data",
-        "items",
-      ])
-    );
-  } catch (err) {
-    console.error(
-      "Failed to load profile:",
-      err
-    );
-
-    const status = err?.response?.status;
-
-    if (status === 401) {
-      localStorage.removeItem("mintza_token");
-
-      navigate("/auth", {
-        replace: true,
-      });
-
-      return;
-    }
-
-    setError(
-      getErrorMessage(
-        err,
-        "Failed to load profile. Please try again."
-      )
-    );
-  } finally {
-    setIsLoading(false);
-    setRefreshing(false);
-  }
-};
+  };
 
   useEffect(() => {
     if (!getToken()) {
@@ -1535,19 +1639,25 @@ export default function MyProfilePage() {
           data.website.trim(),
       });
 
-      setProfile((previous) =>
-        previous
-          ? {
-              ...previous,
-              displayName:
-                data.displayName.trim(),
-              bio: data.bio.trim(),
-              location:
-                data.location.trim(),
-              website:
-                data.website.trim(),
-            }
-          : previous
+      setProfile(
+        (previous) =>
+          previous
+            ? {
+                ...previous,
+
+                displayName:
+                  data.displayName.trim(),
+
+                bio:
+                  data.bio.trim(),
+
+                location:
+                  data.location.trim(),
+
+                website:
+                  data.website.trim(),
+              }
+            : previous
       );
     } catch (err) {
       const status =
@@ -1561,8 +1671,6 @@ export default function MyProfilePage() {
         navigate("/auth", {
           replace: true,
         });
-
-        throw err;
       }
 
       throw err;
@@ -1573,165 +1681,275 @@ export default function MyProfilePage() {
   // PROFILE PICTURE
   // ==========================================================
 
-  const handleUploadProfilePic = async (
-    file
-  ) => {
-    if (!file) return;
-
-    setUploadingProfilePic(true);
-
-    try {
-      const result =
-        await uploadProfilePicture(file);
-
-      const data =
-        result?.data || result || {};
-
-      const url =
-        data.profile_url ||
-        data.profile_pic ||
-        data.profile_picture ||
-        data.url;
-
-      if (url) {
-        setProfile((previous) =>
-          previous
-            ? {
-                ...previous,
-                profilePicture: `${url}${
-                  url.includes("?")
-                    ? "&"
-                    : "?"
-                }v=${Date.now()}`,
-              }
-            : previous
-        );
-      }
-    } catch (err) {
-      const status =
-        err?.response?.status;
-
-      if (status === 401) {
-        localStorage.removeItem(
-          "mintza_token"
-        );
-
-        navigate("/auth", {
-          replace: true,
-        });
+  const handleUploadProfilePic =
+    async (file) => {
+      if (!file) {
+        return;
       }
 
-      throw err;
-    } finally {
-      setUploadingProfilePic(false);
-    }
-  };
+      setUploadingProfilePic(
+        true
+      );
+
+      try {
+        const result =
+          await uploadProfilePicture(
+            file
+          );
+
+        const data =
+          result?.data ||
+          result ||
+          {};
+
+        const url =
+          data.profile_url ||
+          data.profile_pic ||
+          data.profile_picture ||
+          data.url;
+
+        if (url) {
+          setProfile(
+            (previous) =>
+              previous
+                ? {
+                    ...previous,
+                    profilePicture: `${url}${
+                      url.includes(
+                        "?"
+                      )
+                        ? "&"
+                        : "?"
+                    }v=${Date.now()}`,
+                  }
+                : previous
+          );
+        }
+      } catch (err) {
+        const status =
+          err?.response
+            ?.status;
+
+        if (status === 401) {
+          localStorage.removeItem(
+            "mintza_token"
+          );
+
+          navigate("/auth", {
+            replace: true,
+          });
+        }
+
+        throw err;
+      } finally {
+        setUploadingProfilePic(
+          false
+        );
+      }
+    };
 
   // ==========================================================
   // COVER PHOTO
   // ==========================================================
 
-  const handleUploadCoverPhoto = async (
-    file
-  ) => {
-    if (!file) return;
-
-    setUploadingCoverPhoto(true);
-
-    try {
-      const result =
-        await uploadCoverPicture(file);
-
-      const data =
-        result?.data || result || {};
-
-      const url =
-        data.cover_url ||
-        data.cover_photo ||
-        data.coverPhoto ||
-        data.url;
-
-      if (url) {
-        setProfile((previous) =>
-          previous
-            ? {
-                ...previous,
-                coverPhoto: `${url}${
-                  url.includes("?")
-                    ? "&"
-                    : "?"
-                }v=${Date.now()}`,
-              }
-            : previous
-        );
-      }
-    } catch (err) {
-      const status =
-        err?.response?.status;
-
-      if (status === 401) {
-        localStorage.removeItem(
-          "mintza_token"
-        );
-
-        navigate("/auth", {
-          replace: true,
-        });
+  const handleUploadCoverPhoto =
+    async (file) => {
+      if (!file) {
+        return;
       }
 
-      throw err;
-    } finally {
-      setUploadingCoverPhoto(false);
-    }
-  };
+      setUploadingCoverPhoto(
+        true
+      );
+
+      try {
+        const result =
+          await uploadCoverPicture(
+            file
+          );
+
+        const data =
+          result?.data ||
+          result ||
+          {};
+
+        const url =
+          data.cover_url ||
+          data.cover_photo ||
+          data.coverPhoto ||
+          data.url;
+
+        if (url) {
+          setProfile(
+            (previous) =>
+              previous
+                ? {
+                    ...previous,
+                    coverPhoto: `${url}${
+                      url.includes(
+                        "?"
+                      )
+                        ? "&"
+                        : "?"
+                    }v=${Date.now()}`,
+                  }
+                : previous
+          );
+        }
+      } catch (err) {
+        const status =
+          err?.response
+            ?.status;
+
+        if (status === 401) {
+          localStorage.removeItem(
+            "mintza_token"
+          );
+
+          navigate("/auth", {
+            replace: true,
+          });
+        }
+
+        throw err;
+      } finally {
+        setUploadingCoverPhoto(
+          false
+        );
+      }
+    };
 
   // ==========================================================
   // LOGOUT
   // ==========================================================
 
-  const handleLogout = async () => {
-    if (loggingOut) {
+  const handleLogout =
+    async () => {
+      if (loggingOut) {
+        return;
+      }
+
+      setLoggingOut(true);
+
+      try {
+        await logoutUser();
+      } finally {
+        navigate("/auth", {
+          replace: true,
+        });
+      }
+    };
+
+  // ==========================================================
+  // MEDIA OPEN
+  // ==========================================================
+
+  const handleOpenVideo = (
+    item
+  ) => {
+    if (!item?.id) {
       return;
     }
 
-    setLoggingOut(true);
+    navigate(
+      `/watch/${item.id}`
+    );
+  };
 
-    try {
-      await logoutUser();
-    } finally {
-      navigate("/auth", {
-        replace: true,
-      });
+  const handleOpenShort = (
+    item
+  ) => {
+    if (!item?.id) {
+      return;
     }
+
+    navigate(
+      `/shorts/${item.id}`
+    );
   };
 
   // ==========================================================
-  // PLAY MUSIC
+  // MUSIC
   // ==========================================================
 
-  const handlePlayMusic = (track) => {
-    if (!track) return;
+  const handlePlayMusic = (
+    track
+  ) => {
+    if (!track) {
+      return;
+    }
 
     playTrack(track);
   };
+
+  // ==========================================================
+  // SHARE PROFILE
+  // ==========================================================
+
+  const handleShareProfile =
+    async () => {
+      const url =
+        window.location.href;
+
+      try {
+        if (
+          navigator.share
+        ) {
+          await navigator.share(
+            {
+              title:
+                profile.displayName,
+
+              text: `Check out @${profile.username} on MintZa`,
+
+              url,
+            }
+          );
+
+          return;
+        }
+
+        if (
+          navigator.clipboard
+        ) {
+          await navigator.clipboard.writeText(
+            url
+          );
+
+          alert(
+            "Profile link copied!"
+          );
+        }
+      } catch (error) {
+        console.warn(
+          "Share cancelled or failed:",
+          error
+        );
+      }
+    };
 
   // ==========================================================
   // LOADING
   // ==========================================================
 
   if (isLoading) {
-    return <LoadingProfile />;
+    return (
+      <LoadingProfile />
+    );
   }
 
   // ==========================================================
   // ERROR
   // ==========================================================
 
-  if (error && !profile) {
+  if (
+    error &&
+    !profile
+  ) {
     return (
       <div className="min-h-screen bg-black text-white flex items-center justify-center p-5">
-        <div className="w-full max-w-md text-center">
-          <div className="w-16 h-16 mx-auto mb-5 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center">
+        <div className="text-center max-w-md">
+          <div className="w-16 h-16 rounded-full border border-red-500/20 bg-red-500/10 mx-auto mb-5 flex items-center justify-center">
             <X
               size={28}
               className="text-red-400"
@@ -1742,14 +1960,16 @@ export default function MyProfilePage() {
             Could not load profile
           </h2>
 
-          <p className="text-gray-400 text-sm mb-6">
+          <p className="text-gray-500 text-sm mb-6">
             {error}
           </p>
 
           <button
             type="button"
-            onClick={() => loadProfile()}
-            className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 rounded-xl font-semibold transition"
+            onClick={() =>
+              loadProfile()
+            }
+            className="px-6 py-2.5 rounded-xl bg-white text-black font-semibold"
           >
             Try again
           </button>
@@ -1763,88 +1983,50 @@ export default function MyProfilePage() {
   }
 
   // ==========================================================
-  // TABS
+  // TOTAL LIKES
   // ==========================================================
 
-  const tabs = [
-    {
-      key: "videos",
-      label: "Videos",
-      icon: Grid,
-      count: videos.length,
-    },
-    {
-      key: "shorts",
-      label: "Shorts",
-      icon: Play,
-      count: shorts.length,
-    },
-    {
-      key: "music",
-      label: "Music",
-      icon: Music,
-      count: tracks.length,
-    },
-    {
-      key: "about",
-      label: "About",
-      icon: null,
-      count: null,
-    },
-  ];
+  const totalLikes =
+    profile.stats.likes ||
+    [...videos, ...shorts]
+      .reduce(
+        (total, item) =>
+          total +
+          (Number(
+            item.likes
+          ) || 0),
+        0
+      );
 
-  const totalMusicViews = tracks.reduce(
-    (total, track) =>
-      total + (Number(track.views) || 0),
-    0
-  );
+  const followerCount =
+    profile.stats.subscribers;
+
+  const followingCount =
+    profile.stats.following;
 
   // ==========================================================
   // RENDER
   // ==========================================================
 
   return (
-    <div className="min-h-screen bg-black text-white font-sans">
+    <div className="min-h-screen bg-black text-white">
       {/* ======================================================
-          HEADER
+          TOP BAR
       ====================================================== */}
 
-      <header className="sticky top-0 z-30 bg-[#18181b]/95 backdrop-blur-xl border-b border-white/5">
-        <div className="container mx-auto max-w-7xl px-4 py-3 flex items-center justify-between">
+      <header className="sticky top-0 z-40 bg-black/90 backdrop-blur-xl border-b border-white/5">
+        <div className="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between">
           <Link
             to="/"
-            className="flex items-center gap-2 text-blue-500 font-bold text-xl hover:text-blue-400 transition"
+            className="font-black text-xl tracking-tight"
           >
-            <span className="text-2xl">
-              🟣
-            </span>
-
-            <span>MintZa</span>
+            <span className="text-purple-500">
+              ●
+            </span>{" "}
+            MintZa
           </Link>
 
-          <div className="flex items-center gap-2 sm:gap-4">
-            <div className="relative hidden sm:block">
-              <input
-                type="text"
-                placeholder="Search..."
-                className="bg-[#27272a] text-white placeholder-white/40 rounded-full pl-4 pr-10 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none w-56 md:w-64 border border-white/10"
-                onKeyDown={(event) => {
-                  if (
-                    event.key === "Enter" &&
-                    event.currentTarget.value.trim()
-                  ) {
-                    navigate(
-                      `/search?q=${encodeURIComponent(
-                        event.currentTarget.value.trim()
-                      )}`
-                    );
-                  }
-                }}
-              />
-
-              <Search className="absolute right-3 top-2.5 text-white/40 w-4 h-4" />
-            </div>
-
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() =>
@@ -1852,9 +2034,11 @@ export default function MyProfilePage() {
                   silent: true,
                 })
               }
-              disabled={refreshing}
-              className="text-gray-400 hover:text-white p-2 rounded-full hover:bg-white/10 transition disabled:opacity-50"
-              title="Refresh profile"
+              disabled={
+                refreshing
+              }
+              className="p-2.5 text-gray-400 hover:text-white rounded-full hover:bg-white/10"
+              title="Refresh"
             >
               <svg
                 className={`w-5 h-5 ${
@@ -1867,622 +2051,617 @@ export default function MyProfilePage() {
                 stroke="currentColor"
                 strokeWidth="2"
               >
-                <path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 5v4h4" />
-                <path d="M4 13a8.1 8.1 0 0 0 15.5 2M20 19v-4h-4" />
+                <path d="M20 11a8 8 0 0 0-15.5-2M4 5v4h4" />
+                <path d="M4 13a8 8 0 0 0 15.5 2M20 19v-4h-4" />
               </svg>
             </button>
 
             <button
               type="button"
-              onClick={handleLogout}
-              disabled={loggingOut}
-              className="text-gray-400 hover:text-white p-2 rounded-full hover:bg-white/10 transition disabled:opacity-50"
+              onClick={() =>
+                setShowEditProfile(
+                  true
+                )
+              }
+              className="p-2.5 text-gray-400 hover:text-white rounded-full hover:bg-white/10"
+              title="Settings"
+            >
+              <Settings size={20} />
+            </button>
+
+            <button
+              type="button"
+              onClick={
+                handleLogout
+              }
+              disabled={
+                loggingOut
+              }
+              className="p-2.5 text-gray-400 hover:text-white rounded-full hover:bg-white/10"
               title="Logout"
             >
-              {loggingOut ? (
-                <div className="w-5 h-5 border-2 border-gray-400/30 border-t-gray-400 rounded-full animate-spin" />
-              ) : (
-                <LogOut size={20} />
-              )}
+              <LogOut size={19} />
             </button>
           </div>
         </div>
       </header>
 
       {/* ======================================================
-          COVER
+          PROFILE HEADER
       ====================================================== */}
 
-      <section
-        className="relative cursor-pointer group"
-        onClick={() =>
-          setShowEditProfile(true)
-        }
-      >
-        <div className="h-44 sm:h-56 md:h-72 w-full bg-gradient-to-r from-gray-900 via-purple-950 to-black overflow-hidden">
-          {profile.coverPhoto ? (
-            <img
-              src={profile.coverPhoto}
-              alt="Profile cover"
-              className="w-full h-full object-cover opacity-80 transition-transform duration-700 group-hover:scale-[1.02]"
-              onError={(event) => {
-                event.currentTarget.style.display =
-                  "none";
-              }}
-            />
-          ) : (
-            <div className="w-full h-full bg-gradient-to-br from-blue-950 via-purple-950 to-black" />
-          )}
+      <main className="max-w-4xl mx-auto">
+        <section className="px-4 pt-8 pb-5 sm:pt-10">
+          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
+            {/* Avatar */}
 
-          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent" />
-
-          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition bg-black/30">
-            <div className="bg-black/60 backdrop-blur-md px-5 py-2.5 rounded-full flex items-center gap-2 text-sm font-medium">
-              <Camera size={18} />
-              Change cover photo
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ======================================================
-          PROFILE INFO
-      ====================================================== */}
-
-      <div className="container mx-auto max-w-7xl px-4">
-        <div className="flex flex-col md:flex-row gap-5 md:gap-6 items-start md:items-end -mt-14 md:-mt-12 relative z-10">
-          {/* Avatar */}
-
-          <button
-            type="button"
-            className="relative group flex-shrink-0 text-left"
-            onClick={() =>
-              setShowEditProfile(true)
-            }
-          >
-            <div className="w-28 h-28 sm:w-32 sm:h-32 md:w-36 md:h-36 rounded-full p-1 bg-black border-4 border-[#18181b] shadow-2xl overflow-hidden">
-              {profile.profilePicture ? (
-                <img
-                  src={profile.profilePicture}
-                  alt={profile.displayName}
-                  className="w-full h-full rounded-full object-cover"
-                  onError={(event) => {
-                    event.currentTarget.style.display =
-                      "none";
-                  }}
-                />
-              ) : (
-                <div className="w-full h-full rounded-full bg-gradient-to-br from-blue-600 to-purple-600 flex items-center justify-center text-3xl font-bold">
-                  {profile.displayName
-                    ?.charAt(0)
-                    ?.toUpperCase() || "U"}
+            <button
+              type="button"
+              onClick={() =>
+                setShowEditProfile(
+                  true
+                )
+              }
+              className="relative flex-shrink-0"
+            >
+              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full p-[3px] bg-gradient-to-tr from-yellow-400 via-pink-500 to-purple-600">
+                <div className="w-full h-full rounded-full bg-black p-[3px]">
+                  <div className="w-full h-full rounded-full overflow-hidden bg-gradient-to-br from-purple-600 to-blue-600">
+                    {profile.profilePicture ? (
+                      <img
+                        src={
+                          profile.profilePicture
+                        }
+                        alt={
+                          profile.displayName
+                        }
+                        className="w-full h-full object-cover"
+                        onError={(
+                          event
+                        ) => {
+                          event.currentTarget.style.display =
+                            "none";
+                        }}
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-4xl font-bold">
+                        {profile.displayName
+                          ?.charAt(
+                            0
+                          )
+                          ?.toUpperCase() ||
+                          "U"}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              )}
-            </div>
+              </div>
 
-            <div className="absolute inset-1 rounded-full bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
-              <Camera size={25} />
-            </div>
-          </button>
+              <div className="absolute bottom-0 right-1 w-8 h-8 rounded-full bg-blue-600 border-4 border-black flex items-center justify-center">
+                <Pencil size={13} />
+              </div>
+            </button>
 
-          {/* Details */}
+            {/* Details */}
 
-          <div className="flex-1 pb-3 md:pb-4 w-full">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-              <div className="min-w-0">
-                <h1 className="text-2xl sm:text-3xl font-bold text-white flex items-center gap-2 flex-wrap">
-                  <span className="break-words">
-                    {profile.displayName}
-                  </span>
+            <div className="flex-1 w-full text-center sm:text-left">
+              {/* Username */}
+
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <div className="flex items-center justify-center sm:justify-start gap-1.5">
+                  <h1 className="text-xl sm:text-2xl font-bold">
+                    @{profile.username}
+                  </h1>
 
                   {profile.is_verified && (
                     <Verified
-                      className="w-6 h-6 text-blue-400 flex-shrink-0"
+                      size={19}
+                      className="text-blue-400"
                       fill="currentColor"
                     />
                   )}
-                </h1>
+                </div>
 
-                <p className="text-gray-400 text-sm mt-1">
-                  @{profile.username}
-                </p>
-              </div>
-
-              <div className="flex gap-2 sm:gap-3 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setShowEditProfile(true)
-                  }
-                  className="px-4 sm:px-5 py-2.5 bg-white text-black hover:bg-gray-200 rounded-full font-semibold transition flex items-center gap-2 text-sm"
-                >
-                  <Pencil size={15} />
-                  Edit Profile
-                </button>
-
-                <Link
-                  to="/studio/upload"
-                  className="px-4 sm:px-5 py-2.5 bg-red-600 hover:bg-red-700 rounded-full font-semibold transition flex items-center gap-2 text-sm"
-                >
-                  <Play
-                    size={15}
-                    fill="currentColor"
-                  />
-                  Upload
-                </Link>
-              </div>
-            </div>
-
-            {/* Stats */}
-
-            <div className="flex items-center gap-5 sm:gap-7 mt-4 flex-wrap">
-              <div className="flex items-center gap-1.5 text-sm">
-                <Users
-                  size={15}
-                  className="text-gray-500"
-                />
-
-                <span className="text-white font-bold">
-                  {formatNumber(
-                    profile.stats.subscribers
-                  )}
-                </span>
-
-                <span className="text-gray-500">
-                  subscribers
-                </span>
-              </div>
-
-              <div className="flex items-center gap-1.5 text-sm">
-                <Eye
-                  size={15}
-                  className="text-gray-500"
-                />
-
-                <span className="text-white font-bold">
-                  {formatNumber(
-                    profile.stats.totalViews
-                  )}
-                </span>
-
-                <span className="text-gray-500">
-                  views
-                </span>
-              </div>
-
-              <div className="text-sm text-gray-500">
-                {videos.length} videos
-              </div>
-            </div>
-
-            {profile.bio && (
-              <p className="mt-3 text-gray-300 text-sm leading-relaxed max-w-2xl line-clamp-2">
-                {profile.bio}
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* ======================================================
-          TABS
-      ====================================================== */}
-
-      <div className="container mx-auto max-w-7xl px-4 mt-6">
-        <div className="flex gap-1 border-b border-gray-800 overflow-x-auto scrollbar-hide">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-
-            return (
-              <button
-                type="button"
-                key={tab.key}
-                onClick={() =>
-                  setActiveTab(tab.key)
-                }
-                className={`flex items-center gap-2 pb-3 px-3 sm:px-4 border-b-2 transition-all text-sm font-medium whitespace-nowrap ${
-                  activeTab === tab.key
-                    ? "border-white text-white"
-                    : "border-transparent text-gray-500 hover:text-gray-300"
-                }`}
-              >
-                {Icon && <Icon size={16} />}
-
-                {tab.label}
-
-                {tab.count !== null && (
-                  <span
-                    className={`text-xs px-1.5 py-0.5 rounded-full ${
-                      activeTab === tab.key
-                        ? "bg-white/15 text-white"
-                        : "bg-white/5 text-gray-600"
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ======================================================
-          CONTENT
-      ====================================================== */}
-
-      <main className="container mx-auto max-w-7xl px-4 py-8 pb-24">
-        {/* ====================================================
-            VIDEOS
-        ==================================================== */}
-
-        {activeTab === "videos" && (
-          <>
-            {videos.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-8">
-                {videos.map((item) => (
-                  <div
-                    key={item.id}
-                    className="group cursor-pointer"
-                    onClick={() =>
-                      navigate(
-                        `/watch/${item.id}`
-                      )
-                    }
-                  >
-                    <div className="relative aspect-video bg-gray-900 rounded-xl overflow-hidden border border-white/5 group-hover:border-blue-500/50 transition-all">
-                      {item.thumbnail_url ? (
-                        <img
-                          src={item.thumbnail_url}
-                          alt={
-                            item.title ||
-                            "Video"
-                          }
-                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        />
-                      ) : (
-                        <div className="w-full h-full bg-gradient-to-br from-gray-800 to-gray-950 flex items-center justify-center">
-                          <Play
-                            size={36}
-                            className="text-gray-600"
-                          />
-                        </div>
-                      )}
-
-                      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
-                        <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center">
-                          <Play
-                            className="text-white ml-1"
-                            size={24}
-                            fill="currentColor"
-                          />
-                        </div>
-                      </div>
-
-                      {Number(item.duration) > 0 && (
-                        <div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs font-medium px-1.5 py-0.5 rounded">
-                          {formatDuration(
-                            item.duration
-                          )}
-                        </div>
-                      )}
-
-                      {Number(item.views) > 0 && (
-                        <div className="absolute top-2 left-2 bg-black/70 text-white text-xs font-medium px-1.5 py-0.5 rounded">
-                          {formatNumber(
-                            item.views
-                          )}{" "}
-                          views
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="mt-3">
-                      <h3 className="text-white font-medium text-sm leading-snug line-clamp-2 group-hover:text-blue-400 transition">
-                        {item.title ||
-                          "Untitled video"}
-                      </h3>
-
-                      <p className="text-gray-500 text-xs mt-1">
-                        {formatNumber(
-                          item.views
-                        )} views
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <EmptyState
-                message="No videos uploaded yet"
-                icon={
-                  <Grid
-                    size={48}
-                    className="text-gray-700"
-                  />
-                }
-              />
-            )}
-          </>
-        )}
-
-        {/* ====================================================
-            SHORTS
-        ==================================================== */}
-
-        {activeTab === "shorts" && (
-          <>
-            <div className="flex items-center gap-3 mb-6">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-pink-500 via-red-500 to-yellow-400 flex items-center justify-center">
-                <Play
-                  size={17}
-                  className="text-white ml-0.5"
-                  fill="currentColor"
-                />
-              </div>
-
-              <div>
-                <h2 className="text-white font-bold text-lg">
-                  Your Shorts
-                </h2>
-
-                <p className="text-gray-500 text-xs">
-                  {shorts.length}{" "}
-                  {shorts.length === 1
-                    ? "short"
-                    : "shorts"}
-                </p>
-              </div>
-            </div>
-
-            {shorts.length > 0 ? (
-              <ShortsGrid
-                shorts={shorts}
-                onPlay={(id) =>
-                  navigate(`/shorts/${id}`)
-                }
-              />
-            ) : (
-              <EmptyState
-                message="No shorts uploaded yet"
-                icon={
-                  <Play
-                    size={48}
-                    className="text-gray-700"
-                  />
-                }
-              />
-            )}
-          </>
-        )}
-
-        {/* ====================================================
-            MUSIC
-        ==================================================== */}
-
-        {activeTab === "music" && (
-          <>
-            <div className="flex flex-col md:flex-row items-center md:items-end gap-6 mb-10">
-              <div className="w-44 h-44 sm:w-48 sm:h-48 md:w-52 md:h-52 rounded-xl overflow-hidden bg-gray-900 shadow-2xl flex-shrink-0">
-                {tracks.length > 0 ? (
-                  <img
-                    src={
-                      tracks[0].thumbnail_url ||
-                      tracks[0].cover ||
-                      "/default-cover.jpg"
-                    }
-                    alt="My Music"
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center">
-                    <Music
-                      size={50}
-                      className="text-gray-700"
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div className="text-center md:text-left">
-                <p className="text-xs font-bold uppercase tracking-widest text-gray-500">
-                  Playlist
-                </p>
-
-                <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-white mt-2">
-                  My Music
-                </h2>
-
-                <p className="text-gray-400 text-sm mt-3">
-                  {tracks.length}{" "}
-                  {tracks.length === 1
-                    ? "track"
-                    : "tracks"}{" "}
-                  ·{" "}
-                  {formatNumber(
-                    totalMusicViews
-                  )}{" "}
-                  total plays
-                </p>
-              </div>
-            </div>
-
-            {tracks.length > 0 && (
-              <>
-                <div className="flex items-center gap-4 mb-7">
+                <div className="hidden sm:flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() =>
-                      handlePlayMusic(
-                        tracks[0]
+                      setShowEditProfile(
+                        true
                       )
                     }
-                    className="w-14 h-14 rounded-full bg-green-500 hover:bg-green-400 text-black flex items-center justify-center shadow-lg shadow-green-500/20 hover:scale-105 transition"
+                    className="px-5 py-2 rounded-lg bg-white text-black text-sm font-bold hover:bg-gray-200"
                   >
-                    <Play
-                      className="ml-1"
-                      size={24}
-                      fill="currentColor"
+                    Edit profile
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={
+                      handleShareProfile
+                    }
+                    className="p-2 rounded-lg bg-white/10 hover:bg-white/15"
+                  >
+                    <Share2
+                      size={17}
                     />
                   </button>
                 </div>
+              </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 mb-8">
-                  {tracks
-                    .slice(0, 5)
-                    .map((track) => (
-                      <MusicFeaturedCard
-                        key={track.id}
-                        track={track}
-                        onPlay={
-                          handlePlayMusic
-                        }
-                        isPlaying={
-                          currentTrack?.id ===
-                          track.id
-                        }
-                      />
-                    ))}
+              {/* Stats */}
+
+              <div className="flex justify-center sm:justify-start gap-7 sm:gap-8 mt-5">
+                <div className="text-center sm:text-left">
+                  <p className="font-bold text-base">
+                    {formatNumber(
+                      videos.length +
+                        shorts.length
+                    )}
+                  </p>
+
+                  <p className="text-xs text-gray-500">
+                    Posts
+                  </p>
                 </div>
 
-                <div className="border-t border-white/10 my-7" />
+                <div className="text-center sm:text-left">
+                  <p className="font-bold text-base">
+                    {formatNumber(
+                      followerCount
+                    )}
+                  </p>
 
-                <MusicList
-                  tracks={tracks}
-                  onPlay={handlePlayMusic}
-                  currentTrackId={
-                    currentTrack?.id
+                  <p className="text-xs text-gray-500">
+                    Followers
+                  </p>
+                </div>
+
+                <div className="text-center sm:text-left">
+                  <p className="font-bold text-base">
+                    {formatNumber(
+                      followingCount
+                    )}
+                  </p>
+
+                  <p className="text-xs text-gray-500">
+                    Following
+                  </p>
+                </div>
+
+                <div className="text-center sm:text-left">
+                  <p className="font-bold text-base">
+                    {formatNumber(
+                      totalLikes
+                    )}
+                  </p>
+
+                  <p className="text-xs text-gray-500">
+                    Likes
+                  </p>
+                </div>
+              </div>
+
+              {/* Mobile actions */}
+
+              <div className="flex sm:hidden gap-2 mt-5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShowEditProfile(
+                      true
+                    )
                   }
-                />
-              </>
-            )}
+                  className="flex-1 py-2 rounded-lg bg-white text-black text-sm font-bold"
+                >
+                  Edit profile
+                </button>
 
-            {!tracks.length && (
-              <EmptyState
-                message="No music uploaded yet"
-                icon={
-                  <Music
-                    size={48}
-                    className="text-gray-700"
+                <button
+                  type="button"
+                  onClick={
+                    handleShareProfile
+                  }
+                  className="px-4 rounded-lg bg-white/10"
+                >
+                  <Share2
+                    size={17}
                   />
-                }
-              />
-            )}
-          </>
-        )}
+                </button>
+              </div>
 
-        {/* ====================================================
-            ABOUT
-        ==================================================== */}
+              {/* Name / bio */}
 
-        {activeTab === "about" && (
-          <div className="max-w-3xl space-y-8">
-            <div>
-              <h3 className="text-white font-semibold text-lg mb-3">
-                Description
-              </h3>
+              <div className="mt-5">
+                <p className="font-semibold">
+                  {profile.displayName}
+                </p>
 
-              <p className="text-gray-300 leading-relaxed whitespace-pre-line">
-                {profile.bio ||
-                  "No bio yet."}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {profile.email && (
-                <div className="bg-gray-900/50 border border-white/5 rounded-xl p-4">
-                  <div className="flex items-center gap-2 text-gray-500 text-sm mb-2">
-                    <Mail size={14} />
-                    Email
-                  </div>
-
-                  <p className="text-white font-medium text-sm break-all">
-                    {profile.email}
+                {profile.bio && (
+                  <p className="text-sm text-gray-300 whitespace-pre-line mt-1 max-w-xl">
+                    {profile.bio}
                   </p>
-                </div>
-              )}
+                )}
 
-              {profile.location && (
-                <div className="bg-gray-900/50 border border-white/5 rounded-xl p-4">
-                  <div className="flex items-center gap-2 text-gray-500 text-sm mb-2">
-                    <MapPin size={14} />
-                    Location
-                  </div>
-
-                  <p className="text-white font-medium">
-                    {profile.location}
+                {profile.location && (
+                  <p className="flex items-center justify-center sm:justify-start gap-1 text-xs text-gray-500 mt-2">
+                    <MapPin
+                      size={13}
+                    />
+                    {
+                      profile.location
+                    }
                   </p>
-                </div>
-              )}
+                )}
 
-              {profile.website && (
-                <div className="bg-gray-900/50 border border-white/5 rounded-xl p-4">
-                  <div className="flex items-center gap-2 text-gray-500 text-sm mb-2">
-                    <ExternalLink size={14} />
-                    Website
-                  </div>
-
+                {profile.website && (
                   <a
                     href={normalizeWebsite(
                       profile.website
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-blue-400 hover:text-blue-300 hover:underline font-medium text-sm break-all"
+                    className="inline-flex items-center gap-1 text-sm font-semibold text-blue-400 hover:text-blue-300 mt-2"
                   >
-                    {profile.website}
+                    <ExternalLink
+                      size={13}
+                    />
+                    {
+                      profile.website
+                    }
                   </a>
-                </div>
-              )}
-
-              <div className="bg-gray-900/50 border border-white/5 rounded-xl p-4">
-                <div className="flex items-center gap-2 text-gray-500 text-sm mb-2">
-                  <Users size={14} />
-                  Role
-                </div>
-
-                <p className="text-white font-medium capitalize">
-                  {profile.role}
-                </p>
-              </div>
-
-              <div className="bg-gray-900/50 border border-white/5 rounded-xl p-4">
-                <div className="flex items-center gap-2 text-gray-500 text-sm mb-2">
-                  <Grid size={14} />
-                  Videos
-                </div>
-
-                <p className="text-white font-medium">
-                  {videos.length}
-                </p>
-              </div>
-
-              <div className="bg-gray-900/50 border border-white/5 rounded-xl p-4">
-                <div className="flex items-center gap-2 text-gray-500 text-sm mb-2">
-                  <Play size={14} />
-                  Shorts
-                </div>
-
-                <p className="text-white font-medium">
-                  {shorts.length}
-                </p>
+                )}
               </div>
             </div>
           </div>
-        )}
+        </section>
+
+        {/* ====================================================
+            TABS
+        ==================================================== */}
+
+        <div className="border-b border-white/10 sticky top-14 z-30 bg-black/95 backdrop-blur-xl">
+          <div className="grid grid-cols-4">
+            <button
+              type="button"
+              onClick={() =>
+                setActiveTab(
+                  "videos"
+                )
+              }
+              className={`h-12 flex items-center justify-center border-b-2 transition ${
+                activeTab ===
+                "videos"
+                  ? "border-white text-white"
+                  : "border-transparent text-gray-600"
+              }`}
+            >
+              <Grid size={20} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setActiveTab(
+                  "shorts"
+                )
+              }
+              className={`h-12 flex items-center justify-center border-b-2 transition ${
+                activeTab ===
+                "shorts"
+                  ? "border-white text-white"
+                  : "border-transparent text-gray-600"
+              }`}
+            >
+              <Play
+                size={20}
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setActiveTab(
+                  "music"
+                )
+              }
+              className={`h-12 flex items-center justify-center border-b-2 transition ${
+                activeTab ===
+                "music"
+                  ? "border-white text-white"
+                  : "border-transparent text-gray-600"
+              }`}
+            >
+              <Music
+                size={20}
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setActiveTab(
+                  "about"
+                )
+              }
+              className={`h-12 flex items-center justify-center border-b-2 transition ${
+                activeTab ===
+                "about"
+                  ? "border-white text-white"
+                  : "border-transparent text-gray-600"
+              }`}
+            >
+              <MoreHorizontal
+                size={21}
+              />
+            </button>
+          </div>
+        </div>
+
+        {/* ====================================================
+            CONTENT
+        ==================================================== */}
+
+        <section className="pb-20">
+          {/* VIDEOS */}
+
+          {activeTab ===
+            "videos" && (
+            <>
+              {videos.length >
+              0 ? (
+                <MediaGrid
+                  items={videos}
+                  type="videos"
+                  onOpen={
+                    handleOpenVideo
+                  }
+                />
+              ) : (
+                <EmptyState
+                  message="No posts yet"
+                  icon={
+                    <Grid
+                      size={28}
+                      className="text-gray-600"
+                    />
+                  }
+                />
+              )}
+            </>
+          )}
+
+          {/* SHORTS */}
+
+          {activeTab ===
+            "shorts" && (
+            <>
+              {shorts.length >
+              0 ? (
+                <MediaGrid
+                  items={shorts}
+                  type="shorts"
+                  onOpen={
+                    handleOpenShort
+                  }
+                />
+              ) : (
+                <EmptyState
+                  message="No shorts yet"
+                  icon={
+                    <Play
+                      size={28}
+                      className="text-gray-600"
+                    />
+                  }
+                />
+              )}
+            </>
+          )}
+
+          {/* MUSIC */}
+
+          {activeTab ===
+            "music" && (
+            <div className="px-4 py-6">
+              {tracks.length >
+              0 ? (
+                <>
+                  <div className="flex items-center gap-4 mb-6">
+                    <div className="w-20 h-20 rounded-xl overflow-hidden bg-gray-900 flex-shrink-0">
+                      <img
+                        src={
+                          tracks[0]
+                            .thumbnail_url ||
+                          tracks[0]
+                            .cover ||
+                          "/default-cover.jpg"
+                        }
+                        alt="My Music"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+
+                    <div className="min-w-0">
+                      <p className="text-xs uppercase tracking-wider text-gray-600 font-bold">
+                        Music
+                      </p>
+
+                      <h2 className="text-xl font-bold mt-1">
+                        My tracks
+                      </h2>
+
+                      <p className="text-xs text-gray-500 mt-1">
+                        {
+                          tracks.length
+                        }{" "}
+                        tracks
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handlePlayMusic(
+                          tracks[0]
+                        )
+                      }
+                      className="ml-auto w-11 h-11 rounded-full bg-green-500 text-black flex items-center justify-center flex-shrink-0"
+                    >
+                      <Play
+                        size={19}
+                        fill="currentColor"
+                        className="ml-0.5"
+                      />
+                    </button>
+                  </div>
+
+                  <MusicList
+                    tracks={
+                      tracks
+                    }
+                    onPlay={
+                      handlePlayMusic
+                    }
+                    currentTrackId={
+                      currentTrack?.id
+                    }
+                  />
+                </>
+              ) : (
+                <EmptyState
+                  message="No music uploaded yet"
+                  icon={
+                    <Music
+                      size={28}
+                      className="text-gray-600"
+                    />
+                  }
+                />
+              )}
+            </div>
+          )}
+
+          {/* ABOUT */}
+
+          {activeTab ===
+            "about" && (
+            <div className="px-4 py-7 space-y-6">
+              <div>
+                <h3 className="font-bold text-lg">
+                  About
+                </h3>
+
+                <p className="text-gray-400 text-sm leading-relaxed mt-3 whitespace-pre-line">
+                  {profile.bio ||
+                    "No bio yet."}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {profile.email && (
+                  <div className="p-4 rounded-xl bg-white/5 border border-white/5">
+                    <Mail
+                      size={16}
+                      className="text-gray-500 mb-2"
+                    />
+
+                    <p className="text-xs text-gray-600">
+                      Email
+                    </p>
+
+                    <p className="text-sm mt-1 break-all">
+                      {
+                        profile.email
+                      }
+                    </p>
+                  </div>
+                )}
+
+                {profile.location && (
+                  <div className="p-4 rounded-xl bg-white/5 border border-white/5">
+                    <MapPin
+                      size={16}
+                      className="text-gray-500 mb-2"
+                    />
+
+                    <p className="text-xs text-gray-600">
+                      Location
+                    </p>
+
+                    <p className="text-sm mt-1">
+                      {
+                        profile.location
+                      }
+                    </p>
+                  </div>
+                )}
+
+                {profile.website && (
+                  <div className="p-4 rounded-xl bg-white/5 border border-white/5">
+                    <ExternalLink
+                      size={16}
+                      className="text-gray-500 mb-2"
+                    />
+
+                    <p className="text-xs text-gray-600">
+                      Website
+                    </p>
+
+                    <a
+                      href={normalizeWebsite(
+                        profile.website
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sm text-blue-400 hover:underline break-all"
+                    >
+                      {
+                        profile.website
+                      }
+                    </a>
+                  </div>
+                )}
+
+                <div className="p-4 rounded-xl bg-white/5 border border-white/5">
+                  <Users
+                    size={16}
+                    className="text-gray-500 mb-2"
+                  />
+
+                  <p className="text-xs text-gray-600">
+                    Role
+                  </p>
+
+                  <p className="text-sm mt-1 capitalize">
+                    {
+                      profile.role
+                    }
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
       </main>
 
       {/* ======================================================
-          EDIT MODAL
+          EDIT PROFILE
       ====================================================== */}
 
       <EditProfileModal
-        isOpen={showEditProfile}
+        isOpen={
+          showEditProfile
+        }
         onClose={() =>
-          setShowEditProfile(false)
+          setShowEditProfile(
+            false
+          )
         }
         profile={profile}
-        onSave={handleSaveProfile}
+        onSave={
+          handleSaveProfile
+        }
         onUploadProfilePic={
           handleUploadProfilePic
         }
@@ -2498,12 +2677,13 @@ export default function MyProfilePage() {
       />
 
       {/* ======================================================
-          FULL MUSIC PLAYER
+          MUSIC PLAYER
       ====================================================== */}
 
-      {showFull && currentTrack && (
-        <NowPlaying />
-      )}
+      {showFull &&
+        currentTrack && (
+          <NowPlaying />
+        )}
     </div>
   );
 }
