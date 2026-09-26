@@ -815,6 +815,10 @@ function NowPlaying() {
 // EDIT PROFILE MODAL
 // ============================================================
 
+// ============================================================
+// EDIT PROFILE MODAL
+// ============================================================
+
 function EditProfileModal({
   isOpen,
   onClose,
@@ -832,14 +836,35 @@ function EditProfileModal({
     website: "",
   });
 
-  const [saving, setSaving] =
-    useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
-  const [saveError, setSaveError] =
+  const [profilePreview, setProfilePreview] =
+    useState("");
+
+  const [coverPreview, setCoverPreview] =
     useState("");
 
   const profilePicRef = useRef(null);
   const coverPhotoRef = useRef(null);
+
+  // ==========================================================
+  // CONSTANTS
+  // ==========================================================
+
+  const MAX_PROFILE_IMAGE_SIZE = 5 * 1024 * 1024;
+  const MAX_COVER_IMAGE_SIZE = 10 * 1024 * 1024;
+
+  const ALLOWED_IMAGE_TYPES = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/gif",
+  ];
+
+  // ==========================================================
+  // RESET MODAL
+  // ==========================================================
 
   useEffect(() => {
     if (!isOpen || !profile) {
@@ -859,6 +884,14 @@ function EditProfileModal({
 
     setSaveError("");
 
+    setProfilePreview(
+      profile.profilePicture || ""
+    );
+
+    setCoverPreview(
+      profile.coverPhoto || ""
+    );
+
     if (profilePicRef.current) {
       profilePicRef.current.value = "";
     }
@@ -867,6 +900,38 @@ function EditProfileModal({
       coverPhotoRef.current.value = "";
     }
   }, [isOpen, profile]);
+
+  // ==========================================================
+  // CLEANUP PREVIEW URLS
+  // ==========================================================
+
+  useEffect(() => {
+    return () => {
+      if (
+        profilePreview?.startsWith(
+          "blob:"
+        )
+      ) {
+        URL.revokeObjectURL(
+          profilePreview
+        );
+      }
+
+      if (
+        coverPreview?.startsWith(
+          "blob:"
+        )
+      ) {
+        URL.revokeObjectURL(
+          coverPreview
+        );
+      }
+    };
+  }, [profilePreview, coverPreview]);
+
+  // ==========================================================
+  // ESCAPE KEY
+  // ==========================================================
 
   useEffect(() => {
     if (!isOpen) {
@@ -895,6 +960,10 @@ function EditProfileModal({
     };
   }, [isOpen, saving, onClose]);
 
+  // ==========================================================
+  // FORM CHANGE
+  // ==========================================================
+
   const handleChange = (event) => {
     const {
       name,
@@ -905,24 +974,407 @@ function EditProfileModal({
       ...previous,
       [name]: value,
     }));
+
+    if (saveError) {
+      setSaveError("");
+    }
   };
+
+  // ==========================================================
+  // IMAGE VALIDATION
+  // ==========================================================
+
+  const validateImage = (
+    file,
+    maxSize,
+    fieldName
+  ) => {
+    if (!file) {
+      return null;
+    }
+
+    if (
+      !ALLOWED_IMAGE_TYPES.includes(
+        file.type
+      )
+    ) {
+      return `${fieldName} must be JPG, PNG, WEBP, or GIF.`;
+    }
+
+    if (file.size > maxSize) {
+      return `${fieldName} is too large. Maximum size is ${
+        maxSize / (1024 * 1024)
+      }MB.`;
+    }
+
+    return null;
+  };
+
+  // ==========================================================
+  // IMAGE DIMENSION VALIDATION
+  // ==========================================================
+
+  const validateImageDimensions = (
+    file,
+    fieldName
+  ) => {
+    return new Promise((resolve) => {
+      if (!file) {
+        resolve(null);
+        return;
+      }
+
+      const objectUrl =
+        URL.createObjectURL(file);
+
+      const image = new Image();
+
+      image.onload = () => {
+        URL.revokeObjectURL(
+          objectUrl
+        );
+
+        const width = image.width;
+        const height = image.height;
+
+        if (
+          width < 200 ||
+          height < 100
+        ) {
+          resolve(
+            `${fieldName} is too small. Please choose a larger image.`
+          );
+
+          return;
+        }
+
+        resolve(null);
+      };
+
+      image.onerror = () => {
+        URL.revokeObjectURL(
+          objectUrl
+        );
+
+        resolve(
+          `${fieldName} could not be read as a valid image.`
+        );
+      };
+
+      image.src = objectUrl;
+    });
+  };
+
+  // ==========================================================
+  // PROFILE IMAGE CHANGE
+  // ==========================================================
+
+  const handleProfileImageChange = async (
+    event
+  ) => {
+    const file =
+      event.target.files?.[0];
+
+    if (!file) {
+      return;
+    }
+
+    const validationError =
+      validateImage(
+        file,
+        MAX_PROFILE_IMAGE_SIZE,
+        "Profile picture"
+      );
+
+    if (validationError) {
+      setSaveError(
+        validationError
+      );
+
+      event.target.value = "";
+      return;
+    }
+
+    const dimensionError =
+      await validateImageDimensions(
+        file,
+        "Profile picture"
+      );
+
+    if (dimensionError) {
+      setSaveError(
+        dimensionError
+      );
+
+      event.target.value = "";
+      return;
+    }
+
+    if (
+      profilePreview?.startsWith(
+        "blob:"
+      )
+    ) {
+      URL.revokeObjectURL(
+        profilePreview
+      );
+    }
+
+    const previewUrl =
+      URL.createObjectURL(file);
+
+    setProfilePreview(
+      previewUrl
+    );
+
+    setSaveError("");
+  };
+
+  // ==========================================================
+  // COVER IMAGE CHANGE
+  // ==========================================================
+
+  const handleCoverImageChange = async (
+    event
+  ) => {
+    const file =
+      event.target.files?.[0];
+
+    if (!file) {
+      return;
+    }
+
+    const validationError =
+      validateImage(
+        file,
+        MAX_COVER_IMAGE_SIZE,
+        "Cover photo"
+      );
+
+    if (validationError) {
+      setSaveError(
+        validationError
+      );
+
+      event.target.value = "";
+      return;
+    }
+
+    const dimensionError =
+      await validateImageDimensions(
+        file,
+        "Cover photo"
+      );
+
+    if (dimensionError) {
+      setSaveError(
+        dimensionError
+      );
+
+      event.target.value = "";
+      return;
+    }
+
+    if (
+      coverPreview?.startsWith(
+        "blob:"
+      )
+    ) {
+      URL.revokeObjectURL(
+        coverPreview
+      );
+    }
+
+    const previewUrl =
+      URL.createObjectURL(file);
+
+    setCoverPreview(
+      previewUrl
+    );
+
+    setSaveError("");
+  };
+
+  // ==========================================================
+  // WEBSITE VALIDATION
+  // ==========================================================
+
+  const validateWebsite = (
+    website
+  ) => {
+    const value =
+      website.trim();
+
+    if (!value) {
+      return null;
+    }
+
+    // Reject dangerous schemes.
+    if (
+      /^(javascript|data|vbscript|file):/i.test(
+        value
+      )
+    ) {
+      return "That website URL is not allowed.";
+    }
+
+    const normalized =
+      /^https?:\/\//i.test(
+        value
+      )
+        ? value
+        : `https://${value}`;
+
+    try {
+      const url = new URL(
+        normalized
+      );
+
+      if (
+        !["http:", "https:"].includes(
+          url.protocol
+        )
+      ) {
+        return "Only HTTP and HTTPS links are allowed.";
+      }
+
+      if (!url.hostname) {
+        return "Please enter a valid website URL.";
+      }
+
+      return null;
+    } catch {
+      return "Please enter a valid website URL.";
+    }
+  };
+
+  // ==========================================================
+  // FORM VALIDATION
+  // ==========================================================
+
+  const validateForm = () => {
+    const displayName =
+      formData.displayName.trim();
+
+    const bio =
+      formData.bio.trim();
+
+    const location =
+      formData.location.trim();
+
+    const website =
+      formData.website.trim();
+
+    if (!displayName) {
+      return "Name is required.";
+    }
+
+    if (displayName.length > 80) {
+      return "Name cannot be longer than 80 characters.";
+    }
+
+    if (bio.length > 500) {
+      return "Bio cannot be longer than 500 characters.";
+    }
+
+    if (location.length > 100) {
+      return "Location cannot be longer than 100 characters.";
+    }
+
+    if (website.length > 200) {
+      return "Website cannot be longer than 200 characters.";
+    }
+
+    const websiteError =
+      validateWebsite(
+        website
+      );
+
+    if (websiteError) {
+      return websiteError;
+    }
+
+    return null;
+  };
+
+  // ==========================================================
+  // SAVE
+  // ==========================================================
 
   const handleSave = async () => {
     if (saving) {
       return;
     }
 
+    const formError =
+      validateForm();
+
+    if (formError) {
+      setSaveError(formError);
+      return;
+    }
+
+    const profileFile =
+      profilePicRef.current?.files?.[0];
+
+    const coverFile =
+      coverPhotoRef.current?.files?.[0];
+
+    // Validate one more time immediately
+    // before sending anything to backend.
+    if (profileFile) {
+      const error =
+        validateImage(
+          profileFile,
+          MAX_PROFILE_IMAGE_SIZE,
+          "Profile picture"
+        );
+
+      if (error) {
+        setSaveError(error);
+        return;
+      }
+    }
+
+    if (coverFile) {
+      const error =
+        validateImage(
+          coverFile,
+          MAX_COVER_IMAGE_SIZE,
+          "Cover photo"
+        );
+
+      if (error) {
+        setSaveError(error);
+        return;
+      }
+    }
+
     setSaving(true);
     setSaveError("");
 
     try {
-      await onSave(formData);
+      // ------------------------------------------------------
+      // 1. SAVE PROFILE TEXT
+      // ------------------------------------------------------
 
-      const profileFile =
-        profilePicRef.current?.files?.[0];
+      await onSave({
+        displayName:
+          formData.displayName.trim(),
 
-      const coverFile =
-        coverPhotoRef.current?.files?.[0];
+        bio:
+          formData.bio.trim(),
+
+        location:
+          formData.location.trim(),
+
+        website:
+          formData.website.trim(),
+      });
+
+      // ------------------------------------------------------
+      // 2. UPLOAD PROFILE PICTURE
+      // ------------------------------------------------------
 
       if (profileFile) {
         await onUploadProfilePic(
@@ -930,24 +1382,41 @@ function EditProfileModal({
         );
       }
 
+      // ------------------------------------------------------
+      // 3. UPLOAD COVER
+      // ------------------------------------------------------
+
       if (coverFile) {
         await onUploadCoverPhoto(
           coverFile
         );
       }
 
+      // ------------------------------------------------------
+      // 4. CLOSE
+      // ------------------------------------------------------
+
       onClose();
     } catch (error) {
+      console.error(
+        "Profile save failed:",
+        error
+      );
+
       setSaveError(
         getErrorMessage(
           error,
-          "Something went wrong. Please try again."
+          "Something went wrong while saving your profile."
         )
       );
     } finally {
       setSaving(false);
     }
   };
+
+  // ==========================================================
+  // RETURN
+  // ==========================================================
 
   if (!isOpen || !profile) {
     return null;
@@ -972,6 +1441,10 @@ function EditProfileModal({
       }}
     >
       <div className="bg-[#111113] border border-white/10 rounded-2xl w-full max-w-xl my-4 overflow-hidden shadow-2xl">
+        {/* ==================================================
+            HEADER
+        ================================================== */}
+
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
           <h2 className="text-lg sm:text-xl font-bold text-white">
             Edit Profile
@@ -987,23 +1460,41 @@ function EditProfileModal({
           </button>
         </div>
 
+        {/* ==================================================
+            ERROR
+        ================================================== */}
+
         {saveError && (
           <div className="mx-5 mt-4 bg-red-500/10 border border-red-500/30 text-red-400 text-sm rounded-xl px-4 py-3">
             {saveError}
           </div>
         )}
 
+        {/* ==================================================
+            BODY
+        ================================================== */}
+
         <div className="p-5 sm:p-6 space-y-6">
+          {/* ==================================================
+              COVER
+          ================================================== */}
+
           <div>
-            <label className="block text-sm font-medium text-gray-400 mb-2">
-              Cover photo
-            </label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-sm font-medium text-gray-400">
+                Cover photo
+              </label>
+
+              <span className="text-[11px] text-gray-600">
+                Max 10MB
+              </span>
+            </div>
 
             <div className="relative w-full h-32 sm:h-44 bg-gray-900 rounded-xl overflow-hidden border border-white/10 group">
-              {profile.coverPhoto ? (
+              {coverPreview ? (
                 <img
-                  src={profile.coverPhoto}
-                  alt="Cover"
+                  src={coverPreview}
+                  alt="Cover preview"
                   className="w-full h-full object-cover"
                   onError={(event) => {
                     event.currentTarget.style.display =
@@ -1014,11 +1505,13 @@ function EditProfileModal({
                 <div className="w-full h-full bg-gradient-to-br from-blue-900 via-purple-900 to-black" />
               )}
 
+              <div className="absolute inset-0 bg-black/30 group-hover:bg-black/50 transition" />
+
               <label
                 htmlFor="cover-upload"
-                className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer"
+                className="absolute inset-0 flex items-center justify-center cursor-pointer"
               >
-                <span className="bg-white text-black px-4 py-2 rounded-full flex items-center gap-2 text-sm font-semibold">
+                <span className="bg-white text-black px-4 py-2 rounded-full flex items-center gap-2 text-sm font-semibold opacity-0 group-hover:opacity-100 transition">
                   <Camera size={16} />
 
                   {uploadingCoverPhoto
@@ -1034,20 +1527,30 @@ function EditProfileModal({
                 accept="image/jpeg,image/png,image/webp,image/gif"
                 className="hidden"
                 disabled={busy}
+                onChange={
+                  handleCoverImageChange
+                }
               />
             </div>
+
+            <p className="text-xs text-gray-600 mt-2">
+              JPG, PNG, WEBP or GIF
+            </p>
           </div>
+
+          {/* ==================================================
+              PROFILE PHOTO
+          ================================================== */}
 
           <div className="flex items-center gap-5">
             <div className="relative">
               <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full p-1 bg-black border-4 border-[#18181b] shadow-xl overflow-hidden">
-                {profile.profilePicture ? (
+                {profilePreview ? (
                   <img
-                    src={
-                      profile.profilePicture
-                    }
+                    src={profilePreview}
                     alt={
-                      profile.displayName
+                      profile.displayName ||
+                      "Profile"
                     }
                     className="w-full h-full rounded-full object-cover"
                     onError={(event) => {
@@ -1079,6 +1582,9 @@ function EditProfileModal({
                 accept="image/jpeg,image/png,image/webp,image/gif"
                 className="hidden"
                 disabled={busy}
+                onChange={
+                  handleProfileImageChange
+                }
               />
             </div>
 
@@ -1090,10 +1596,20 @@ function EditProfileModal({
               <p className="text-gray-500 text-xs mt-1">
                 JPG, PNG, WEBP or GIF
               </p>
+
+              <p className="text-gray-600 text-xs mt-1">
+                Max 5MB
+              </p>
             </div>
           </div>
 
+          {/* ==================================================
+              TEXT
+          ================================================== */}
+
           <div className="space-y-5">
+            {/* NAME */}
+
             <div>
               <label className="block text-sm font-medium text-gray-400 mb-2">
                 Name
@@ -1107,10 +1623,21 @@ function EditProfileModal({
                 }
                 onChange={handleChange}
                 maxLength={80}
-                className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition"
+                disabled={busy}
+                className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition disabled:opacity-50"
                 placeholder="Your name"
               />
+
+              <p className="text-right text-xs text-gray-600 mt-1">
+                {
+                  formData.displayName
+                    .length
+                }
+                /80
+              </p>
             </div>
+
+            {/* BIO */}
 
             <div>
               <label className="block text-sm font-medium text-gray-400 mb-2">
@@ -1123,16 +1650,22 @@ function EditProfileModal({
                 onChange={handleChange}
                 rows={4}
                 maxLength={500}
-                className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition resize-none"
+                disabled={busy}
+                className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition resize-none disabled:opacity-50"
                 placeholder="Tell people about yourself..."
               />
 
               <p className="text-right text-xs text-gray-600 mt-1">
-                {formData.bio.length}/500
+                {formData.bio.length}
+                /500
               </p>
             </div>
 
+            {/* LOCATION + WEBSITE */}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* LOCATION */}
+
               <div>
                 <label className="flex items-center gap-2 text-sm font-medium text-gray-400 mb-2">
                   <MapPin size={15} />
@@ -1147,10 +1680,13 @@ function EditProfileModal({
                   }
                   onChange={handleChange}
                   maxLength={100}
-                  className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition"
+                  disabled={busy}
+                  className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition disabled:opacity-50"
                   placeholder="London, UK"
                 />
               </div>
+
+              {/* WEBSITE */}
 
               <div>
                 <label className="flex items-center gap-2 text-sm font-medium text-gray-400 mb-2">
@@ -1168,13 +1704,22 @@ function EditProfileModal({
                   }
                   onChange={handleChange}
                   maxLength={200}
-                  className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition"
+                  disabled={busy}
+                  className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition disabled:opacity-50"
                   placeholder="https://example.com"
                 />
+
+                <p className="text-xs text-gray-600 mt-1">
+                  HTTP/HTTPS links only
+                </p>
               </div>
             </div>
           </div>
         </div>
+
+        {/* ==================================================
+            FOOTER
+        ================================================== */}
 
         <div className="px-5 py-4 border-t border-white/10 flex justify-end gap-3">
           <button
