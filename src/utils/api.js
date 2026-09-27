@@ -349,7 +349,6 @@ export async function declineChatRequest(requestId) {
   return apiPost(
     `/api/message-requests/${requestId}/decline`
   );
-}accept`);
 }
 
 // ============================================================
