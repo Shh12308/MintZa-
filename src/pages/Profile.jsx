@@ -1,6 +1,14 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React, {
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  Link,
+  useNavigate,
+} from "react-router-dom";
 import axios from "axios";
+
 import {
   Play,
   Grid,
@@ -12,9 +20,7 @@ import {
   Users,
   Eye,
   ExternalLink,
-  Mail,
   Camera,
-  Pencil,
   Heart,
   Clock,
   MoreHorizontal,
@@ -32,15 +38,22 @@ import {
   Plus,
 } from "lucide-react";
 
-import { useMusicPlayer } from "../context/MusicPlayerContext";
-import { BACKEND } from "../utils/api";
+import {
+  useMusicPlayer,
+} from "../context/MusicPlayerContext";
+
+import {
+  BACKEND,
+} from "../utils/api";
 
 // ============================================================
 // API
 // ============================================================
 
 const getToken = () => {
-  return localStorage.getItem("mintza_token");
+  return localStorage.getItem(
+    "mintza_token"
+  );
 };
 
 const getAuthHeaders = () => {
@@ -73,9 +86,7 @@ const api = async (config) => {
         ...getAuthHeaders(),
 
         // IMPORTANT:
-        // Do not manually set Content-Type for FormData.
-        // The browser/Axios will automatically set:
-        // multipart/form-data; boundary=...
+        // Never manually set Content-Type for FormData.
         ...(isFormData
           ? {}
           : {
@@ -87,12 +98,17 @@ const api = async (config) => {
 
     return response.data;
   } catch (error) {
-    console.error("API request failed:", {
-      url: config.url,
-      method: config.method,
-      status: error?.response?.status,
-      data: error?.response?.data,
-    });
+    console.error(
+      "API request failed:",
+      {
+        url: config.url,
+        method: config.method,
+        status:
+          error?.response?.status,
+        data:
+          error?.response?.data,
+      }
+    );
 
     throw error;
   }
@@ -113,6 +129,26 @@ const updateProfile = (data) =>
     url: "/api/users/profile",
     method: "PUT",
     data,
+  });
+
+// ============================================================
+// FOLLOWERS
+// ============================================================
+
+const fetchFollowers = (userId) =>
+  api({
+    url: `/api/users/${userId}/followers`,
+    method: "GET",
+  });
+
+// ============================================================
+// FOLLOWING
+// ============================================================
+
+const fetchFollowing = (userId) =>
+  api({
+    url: `/api/users/${userId}/following`,
+    method: "GET",
   });
 
 // ============================================================
@@ -139,14 +175,17 @@ const fetchMyShorts = () =>
 // PROFILE PICTURE
 // ============================================================
 
-const uploadProfilePicture = (file) => {
+const uploadProfilePicture = (
+  file
+) => {
   if (!file) {
     throw new Error(
       "No profile picture selected"
     );
   }
 
-  const formData = new FormData();
+  const formData =
+    new FormData();
 
   formData.append(
     "profile_pic",
@@ -165,14 +204,17 @@ const uploadProfilePicture = (file) => {
 // COVER PHOTO
 // ============================================================
 
-const uploadCoverPicture = (file) => {
+const uploadCoverPicture = (
+  file
+) => {
   if (!file) {
     throw new Error(
       "No cover photo selected"
     );
   }
 
-  const formData = new FormData();
+  const formData =
+    new FormData();
 
   formData.append(
     "cover_photo",
@@ -208,6 +250,7 @@ const logoutUser = async () => {
     "mintza_token"
   );
 };
+
 // ============================================================
 // HELPERS
 // ============================================================
@@ -216,19 +259,25 @@ const formatNumber = (num) => {
   const n = Number(num) || 0;
 
   if (n >= 1000000000) {
-    return `${(n / 1000000000)
+    return `${(
+      n / 1000000000
+    )
       .toFixed(1)
       .replace(/\.0$/, "")}B`;
   }
 
   if (n >= 1000000) {
-    return `${(n / 1000000)
+    return `${(
+      n / 1000000
+    )
       .toFixed(1)
       .replace(/\.0$/, "")}M`;
   }
 
   if (n >= 1000) {
-    return `${(n / 1000)
+    return `${(
+      n / 1000
+    )
       .toFixed(1)
       .replace(/\.0$/, "")}K`;
   }
@@ -236,16 +285,29 @@ const formatNumber = (num) => {
   return String(n);
 };
 
-const formatDuration = (seconds) => {
+const formatDuration = (
+  seconds
+) => {
   const s = Number(seconds);
 
-  if (!Number.isFinite(s) || s <= 0) {
+  if (
+    !Number.isFinite(s) ||
+    s <= 0
+  ) {
     return "0:00";
   }
 
-  const hours = Math.floor(s / 3600);
-  const minutes = Math.floor((s % 3600) / 60);
-  const secs = Math.floor(s % 60)
+  const hours = Math.floor(
+    s / 3600
+  );
+
+  const minutes = Math.floor(
+    (s % 3600) / 60
+  );
+
+  const secs = Math.floor(
+    s % 60
+  )
     .toString()
     .padStart(2, "0");
 
@@ -258,13 +320,18 @@ const formatDuration = (seconds) => {
   return `${minutes}:${secs}`;
 };
 
-const getArray = (data, keys = []) => {
+const getArray = (
+  data,
+  keys = []
+) => {
   if (Array.isArray(data)) {
     return data;
   }
 
   for (const key of keys) {
-    if (Array.isArray(data?.[key])) {
+    if (
+      Array.isArray(data?.[key])
+    ) {
       return data[key];
     }
   }
@@ -272,42 +339,49 @@ const getArray = (data, keys = []) => {
   return [];
 };
 
-const getProfileObject = (data) => {
+const getProfileObject = (
+  data
+) => {
   if (!data) {
     return null;
   }
 
   if (
     data.user &&
-    typeof data.user === "object"
+    typeof data.user ===
+      "object"
   ) {
     return data.user;
   }
 
   if (
     data.profile &&
-    typeof data.profile === "object"
+    typeof data.profile ===
+      "object"
   ) {
     return data.profile;
   }
 
   if (
     data.data?.user &&
-    typeof data.data.user === "object"
+    typeof data.data.user ===
+      "object"
   ) {
     return data.data.user;
   }
 
   if (
     data.data?.profile &&
-    typeof data.data.profile === "object"
+    typeof data.data.profile ===
+      "object"
   ) {
     return data.data.profile;
   }
 
   if (
     data.data &&
-    typeof data.data === "object" &&
+    typeof data.data ===
+      "object" &&
     !Array.isArray(data.data)
   ) {
     return data.data;
@@ -323,8 +397,11 @@ const getProfileObject = (data) => {
   return null;
 };
 
-const normalizeProfile = (raw) => {
-  const d = getProfileObject(raw);
+const normalizeProfile = (
+  raw
+) => {
+  const d =
+    getProfileObject(raw);
 
   if (!d) {
     return null;
@@ -351,7 +428,8 @@ const normalizeProfile = (raw) => {
       d.user_name ??
       "User",
 
-    email: d.email ?? "",
+    email:
+      d.email ?? "",
 
     bio:
       d.bio ??
@@ -392,6 +470,15 @@ const normalizeProfile = (raw) => {
           d.subscribers_count ??
             d.subscriber_count ??
             d.followers_count ??
+            d.followers ??
+            0
+        ) || 0,
+
+      following:
+        Number(
+          d.following_count ??
+            d.followingCount ??
+            d.following ??
             0
         ) || 0,
 
@@ -418,32 +505,45 @@ const normalizeProfile = (raw) => {
         ) || 0,
     },
 
-    role: d.role ?? "user",
+    role:
+      d.role ?? "user",
   };
 };
 
-const normalizeWebsite = (website) => {
+const normalizeWebsite = (
+  website
+) => {
   if (!website) {
     return "";
   }
 
-  const value = website.trim();
+  const value =
+    website.trim();
 
   if (!value) {
     return "";
   }
 
-  if (/^https?:\/\//i.test(value)) {
+  if (
+    /^https?:\/\//i.test(
+      value
+    )
+  ) {
     return value;
   }
 
   return `https://${value}`;
 };
 
-const getErrorMessage = (error, fallback) => {
+const getErrorMessage = (
+  error,
+  fallback
+) => {
   return (
-    error?.response?.data?.error ||
-    error?.response?.data?.message ||
+    error?.response?.data
+      ?.error ||
+    error?.response?.data
+      ?.message ||
     error?.message ||
     fallback
   );
@@ -469,12 +569,358 @@ function LoadingProfile() {
 // EMPTY STATE
 // ============================================================
 
-function EmptyState({ message, icon }) {
+function EmptyState({
+  message,
+  icon,
+}) {
   return (
     <div className="w-full text-center py-20 px-6 text-gray-500 border border-dashed border-gray-800 rounded-2xl flex flex-col items-center justify-center gap-4">
       {icon}
 
-      <p className="text-sm">{message}</p>
+      <p className="text-sm">
+        {message}
+      </p>
+    </div>
+  );
+}
+
+// ============================================================
+// FOLLOWERS / FOLLOWING MODAL
+// ============================================================
+
+function FollowListModal({
+  isOpen,
+  onClose,
+  profile,
+  type,
+  onNavigate,
+}) {
+  const [users, setUsers] =
+    useState([]);
+
+  const [loading, setLoading] =
+    useState(false);
+
+  const [error, setError] =
+    useState("");
+
+  useEffect(() => {
+    if (
+      !isOpen ||
+      !profile?.id ||
+      !type
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadUsers =
+      async () => {
+        setLoading(true);
+        setError("");
+
+        try {
+          const response =
+            type ===
+            "followers"
+              ? await fetchFollowers(
+                  profile.id
+                )
+              : await fetchFollowing(
+                  profile.id
+                );
+
+          if (cancelled) {
+            return;
+          }
+
+          const list =
+            response?.users ||
+            response?.data ||
+            response?.followers ||
+            response?.following ||
+            [];
+
+          setUsers(
+            Array.isArray(list)
+              ? list
+              : []
+          );
+        } catch (err) {
+          if (cancelled) {
+            return;
+          }
+
+          console.error(
+            `Failed to load ${type}:`,
+            err
+          );
+
+          setError(
+            getErrorMessage(
+              err,
+              `Failed to load ${type}.`
+            )
+          );
+        } finally {
+          if (!cancelled) {
+            setLoading(false);
+          }
+        }
+      };
+
+    loadUsers();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isOpen,
+    profile?.id,
+    type,
+  ]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    const handleEscape = (
+      event
+    ) => {
+      if (
+        event.key === "Escape"
+      ) {
+        onClose();
+      }
+    };
+
+    document.addEventListener(
+      "keydown",
+      handleEscape
+    );
+
+    return () => {
+      document.removeEventListener(
+        "keydown",
+        handleEscape
+      );
+    };
+  }, [isOpen, onClose]);
+
+  if (
+    !isOpen ||
+    !profile
+  ) {
+    return null;
+  }
+
+  const title =
+    type === "followers"
+      ? "Followers"
+      : "Following";
+
+  return (
+    <div
+      className="fixed inset-0 z-[95] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+      onMouseDown={(
+        event
+      ) => {
+        if (
+          event.target ===
+          event.currentTarget
+        ) {
+          onClose();
+        }
+      }}
+    >
+      <div className="w-full max-w-md bg-[#111113] border border-white/10 rounded-2xl overflow-hidden shadow-2xl max-h-[80vh] flex flex-col">
+        {/* HEADER */}
+
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
+          <h2 className="text-lg font-bold text-white">
+            {title}
+          </h2>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 text-gray-400 hover:text-white hover:bg-white/10 rounded-full transition"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        {/* CONTENT */}
+
+        <div className="overflow-y-auto">
+          {loading && (
+            <div className="flex flex-col items-center justify-center py-16">
+              <div className="w-8 h-8 border-2 border-gray-700 border-t-blue-500 rounded-full animate-spin mb-4" />
+
+              <p className="text-sm text-gray-500">
+                Loading{" "}
+                {title.toLowerCase()}
+                ...
+              </p>
+            </div>
+          )}
+
+          {!loading &&
+            error && (
+              <div className="px-5 py-12 text-center">
+                <p className="text-red-400 text-sm">
+                  {error}
+                </p>
+              </div>
+            )}
+
+          {!loading &&
+            !error &&
+            users.length ===
+              0 && (
+              <div className="px-5 py-16 text-center">
+                <Users
+                  size={40}
+                  className="mx-auto text-gray-700 mb-4"
+                />
+
+                <p className="text-gray-400 text-sm">
+                  {type ===
+                  "followers"
+                    ? "No followers yet"
+                    : "Not following anyone yet"}
+                </p>
+              </div>
+            )}
+
+          {!loading &&
+            !error &&
+            users.length >
+              0 && (
+              <div className="py-2">
+                {users.map(
+                  (user) => {
+                    const displayName =
+                      user.display_name ||
+                      user.displayName ||
+                      user.name ||
+                      user.username ||
+                      "User";
+
+                    const username =
+                      user.username ||
+                      user.user_name ||
+                      "";
+
+                    const avatar =
+                      user.profile_url ||
+                      user.profile_pic ||
+                      user.profile_picture ||
+                      user.avatar_url ||
+                      user.avatar ||
+                      null;
+
+                    const verified =
+                      user.is_verified ===
+                        true ||
+                      user.is_verified ===
+                        1 ||
+                      user.is_verified ===
+                        "1" ||
+                      user.verified ===
+                        true;
+
+                    return (
+                      <button
+                        type="button"
+                        key={
+                          user.id
+                        }
+                        onClick={() => {
+                          onClose();
+
+                          onNavigate(
+                            username,
+                            user.id
+                          );
+                        }}
+                        className="w-full flex items-center gap-3 px-5 py-3 hover:bg-white/5 transition text-left"
+                      >
+                        {/* AVATAR */}
+
+                        <div className="w-11 h-11 rounded-full overflow-hidden bg-gradient-to-br from-blue-600 to-purple-600 flex-shrink-0">
+                          {avatar ? (
+                            <img
+                              src={
+                                avatar
+                              }
+                              alt={
+                                displayName
+                              }
+                              className="w-full h-full object-cover"
+                              onError={(
+                                event
+                              ) => {
+                                event.currentTarget.style.display =
+                                  "none";
+                              }}
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-white font-bold">
+                              {displayName
+                                .charAt(
+                                  0
+                                )
+                                .toUpperCase()}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* USER INFO */}
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <p className="text-white font-semibold text-sm truncate">
+                              {
+                                displayName
+                              }
+                            </p>
+
+                            {verified && (
+                              <Verified
+                                size={
+                                  14
+                                }
+                                className="text-blue-400 flex-shrink-0"
+                                fill="currentColor"
+                              />
+                            )}
+                          </div>
+
+                          <p className="text-gray-500 text-xs truncate">
+                            @
+                            {
+                              username
+                            }
+                          </p>
+                        </div>
+
+                        <ExternalLink
+                          size={
+                            16
+                          }
+                          className="text-gray-600 flex-shrink-0"
+                        />
+                      </button>
+                    );
+                  }
+                )}
+              </div>
+            )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -505,11 +951,15 @@ function NowPlaying() {
     setShowFull,
   } = useMusicPlayer();
 
-  const [touchStartY, setTouchStartY] =
-    useState(null);
+  const [
+    touchStartY,
+    setTouchStartY,
+  ] = useState(null);
 
-  const [touchEndY, setTouchEndY] =
-    useState(null);
+  const [
+    touchEndY,
+    setTouchEndY,
+  ] = useState(null);
 
   if (!currentTrack) {
     return null;
@@ -523,15 +973,26 @@ function NowPlaying() {
 
   const isFav =
     Array.isArray(favorites) &&
-    favorites.includes(currentTrack.id);
+    favorites.includes(
+      currentTrack.id
+    );
 
-  const handleTouchStart = (event) => {
-    setTouchStartY(event.touches[0].clientY);
+  const handleTouchStart = (
+    event
+  ) => {
+    setTouchStartY(
+      event.touches[0].clientY
+    );
+
     setTouchEndY(null);
   };
 
-  const handleTouchMove = (event) => {
-    setTouchEndY(event.touches[0].clientY);
+  const handleTouchMove = (
+    event
+  ) => {
+    setTouchEndY(
+      event.touches[0].clientY
+    );
   };
 
   const handleTouchEnd = () => {
@@ -543,7 +1004,8 @@ function NowPlaying() {
     }
 
     const difference =
-      touchStartY - touchEndY;
+      touchStartY -
+      touchEndY;
 
     if (difference > 50) {
       nextTrack();
@@ -560,7 +1022,9 @@ function NowPlaying() {
   const cycleRepeat = () => {
     if (repeat === "none") {
       setRepeat("all");
-    } else if (repeat === "all") {
+    } else if (
+      repeat === "all"
+    ) {
       setRepeat("one");
     } else {
       setRepeat("none");
@@ -570,9 +1034,15 @@ function NowPlaying() {
   return (
     <div
       className="fixed inset-0 bg-black flex flex-col items-center justify-between text-white z-[100]"
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
+      onTouchStart={
+        handleTouchStart
+      }
+      onTouchMove={
+        handleTouchMove
+      }
+      onTouchEnd={
+        handleTouchEnd
+      }
     >
       <div
         className="absolute inset-0 bg-cover bg-center blur-3xl opacity-30 scale-110"
@@ -585,7 +1055,9 @@ function NowPlaying() {
 
       <button
         type="button"
-        onClick={() => setShowFull(false)}
+        onClick={() =>
+          setShowFull(false)
+        }
         className="absolute top-5 left-5 z-20 p-2.5 bg-gray-800/80 backdrop-blur rounded-full hover:bg-gray-700 transition"
       >
         <Minimize size={22} />
@@ -602,7 +1074,9 @@ function NowPlaying() {
               "Now playing"
             }
             className="w-full max-w-[520px] aspect-square object-cover rounded-2xl shadow-2xl bg-gray-900"
-            onError={(event) => {
+            onError={(
+              event
+            ) => {
               event.currentTarget.src =
                 "/default-cover.jpg";
             }}
@@ -631,9 +1105,13 @@ function NowPlaying() {
               progress || 0,
               duration || 100
             )}
-            onChange={(event) =>
+            onChange={(
+              event
+            ) =>
               seek(
-                Number(event.target.value)
+                Number(
+                  event.target.value
+                )
               )
             }
             className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-white"
@@ -641,11 +1119,15 @@ function NowPlaying() {
 
           <div className="flex justify-between text-xs text-gray-400 mt-2 font-mono">
             <span>
-              {formatDuration(progress)}
+              {formatDuration(
+                progress
+              )}
             </span>
 
             <span>
-              {formatDuration(duration)}
+              {formatDuration(
+                duration
+              )}
             </span>
           </div>
         </div>
@@ -654,7 +1136,9 @@ function NowPlaying() {
           <button
             type="button"
             onClick={() =>
-              setShuffle(!shuffle)
+              setShuffle(
+                !shuffle
+              )
             }
             className={`p-3 rounded-full transition ${
               shuffle
@@ -715,20 +1199,24 @@ function NowPlaying() {
 
           <button
             type="button"
-            onClick={cycleRepeat}
+            onClick={
+              cycleRepeat
+            }
             className={`p-3 rounded-full transition ${
               repeat !== "none"
                 ? "text-blue-500"
                 : "text-gray-400 hover:text-white"
             }`}
           >
-            {repeat === "one" ? (
+            {repeat ===
+            "one" ? (
               <Repeat1 size={22} />
             ) : (
               <Repeat
                 size={22}
                 fill={
-                  repeat === "all"
+                  repeat ===
+                  "all"
                     ? "currentColor"
                     : "none"
                 }
@@ -770,14 +1258,17 @@ function NowPlaying() {
               type="button"
               onClick={() =>
                 changeVolume(
-                  volume === 0 ? 0.8 : 0
+                  volume === 0
+                    ? 0.8
+                    : 0
                 )
               }
               className="text-gray-400 hover:text-white"
             >
               {volume === 0 ? (
                 <VolumeX size={20} />
-              ) : volume < 0.5 ? (
+              ) : volume <
+                0.5 ? (
                 <Volume1 size={20} />
               ) : (
                 <Volume2 size={20} />
@@ -790,9 +1281,13 @@ function NowPlaying() {
               max="1"
               step="0.05"
               value={volume}
-              onChange={(event) =>
+              onChange={(
+                event
+              ) =>
                 changeVolume(
-                  Number(event.target.value)
+                  Number(
+                    event.target.value
+                  )
                 )
               }
               className="flex-1 h-1 bg-gray-600 rounded-full appearance-none cursor-pointer"
@@ -803,17 +1298,15 @@ function NowPlaying() {
             type="button"
             className="text-gray-400 hover:text-white"
           >
-            <MoreHorizontal size={23} />
+            <MoreHorizontal
+              size={23}
+            />
           </button>
         </div>
       </div>
     </div>
   );
 }
-
-// ============================================================
-// EDIT PROFILE MODAL
-// ============================================================
 
 // ============================================================
 // EDIT PROFILE MODAL
@@ -829,45 +1322,31 @@ function EditProfileModal({
   uploadingProfilePic,
   uploadingCoverPhoto,
 }) {
-  const [formData, setFormData] = useState({
-    displayName: "",
-    bio: "",
-    location: "",
-    website: "",
-  });
+  const [formData, setFormData] =
+    useState({
+      displayName: "",
+      bio: "",
+      location: "",
+      website: "",
+    });
 
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState("");
+  const [saving, setSaving] =
+    useState(false);
 
-  const [profilePreview, setProfilePreview] =
+  const [saveError, setSaveError] =
     useState("");
 
-  const [coverPreview, setCoverPreview] =
-    useState("");
+  const profilePicRef =
+    useRef(null);
 
-  const profilePicRef = useRef(null);
-  const coverPhotoRef = useRef(null);
-
-  // ==========================================================
-  // CONSTANTS
-  // ==========================================================
-
-  const MAX_PROFILE_IMAGE_SIZE = 5 * 1024 * 1024;
-  const MAX_COVER_IMAGE_SIZE = 10 * 1024 * 1024;
-
-  const ALLOWED_IMAGE_TYPES = [
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "image/gif",
-  ];
-
-  // ==========================================================
-  // RESET MODAL
-  // ==========================================================
+  const coverPhotoRef =
+    useRef(null);
 
   useEffect(() => {
-    if (!isOpen || !profile) {
+    if (
+      !isOpen ||
+      !profile
+    ) {
       return;
     }
 
@@ -878,69 +1357,45 @@ function EditProfileModal({
         "",
 
       bio: profile.bio || "",
-      location: profile.location || "",
-      website: profile.website || "",
+
+      location:
+        profile.location || "",
+
+      website:
+        profile.website || "",
     });
 
     setSaveError("");
 
-    setProfilePreview(
-      profile.profilePicture || ""
-    );
-
-    setCoverPreview(
-      profile.coverPhoto || ""
-    );
-
-    if (profilePicRef.current) {
-      profilePicRef.current.value = "";
+    if (
+      profilePicRef.current
+    ) {
+      profilePicRef.current.value =
+        "";
     }
 
-    if (coverPhotoRef.current) {
-      coverPhotoRef.current.value = "";
+    if (
+      coverPhotoRef.current
+    ) {
+      coverPhotoRef.current.value =
+        "";
     }
-  }, [isOpen, profile]);
-
-  // ==========================================================
-  // CLEANUP PREVIEW URLS
-  // ==========================================================
-
-  useEffect(() => {
-    return () => {
-      if (
-        profilePreview?.startsWith(
-          "blob:"
-        )
-      ) {
-        URL.revokeObjectURL(
-          profilePreview
-        );
-      }
-
-      if (
-        coverPreview?.startsWith(
-          "blob:"
-        )
-      ) {
-        URL.revokeObjectURL(
-          coverPreview
-        );
-      }
-    };
-  }, [profilePreview, coverPreview]);
-
-  // ==========================================================
-  // ESCAPE KEY
-  // ==========================================================
+  }, [
+    isOpen,
+    profile,
+  ]);
 
   useEffect(() => {
     if (!isOpen) {
       return;
     }
 
-    const handleEscape = (event) => {
+    const handleEscape = (
+      event
+    ) => {
       if (
-        event.key === "Escape" &&
+        event.key ===
+          "Escape" &&
         !saving
       ) {
         onClose();
@@ -958,467 +1413,79 @@ function EditProfileModal({
         handleEscape
       );
     };
-  }, [isOpen, saving, onClose]);
+  }, [
+    isOpen,
+    saving,
+    onClose,
+  ]);
 
-  // ==========================================================
-  // FORM CHANGE
-  // ==========================================================
-
-  const handleChange = (event) => {
+  const handleChange = (
+    event
+  ) => {
     const {
       name,
       value,
     } = event.target;
 
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
-
-    if (saveError) {
-      setSaveError("");
-    }
+    setFormData(
+      (previous) => ({
+        ...previous,
+        [name]: value,
+      })
+    );
   };
 
-  // ==========================================================
-  // IMAGE VALIDATION
-  // ==========================================================
-
-  const validateImage = (
-    file,
-    maxSize,
-    fieldName
-  ) => {
-    if (!file) {
-      return null;
-    }
-
-    if (
-      !ALLOWED_IMAGE_TYPES.includes(
-        file.type
-      )
-    ) {
-      return `${fieldName} must be JPG, PNG, WEBP, or GIF.`;
-    }
-
-    if (file.size > maxSize) {
-      return `${fieldName} is too large. Maximum size is ${
-        maxSize / (1024 * 1024)
-      }MB.`;
-    }
-
-    return null;
-  };
-
-  // ==========================================================
-  // IMAGE DIMENSION VALIDATION
-  // ==========================================================
-
-  const validateImageDimensions = (
-    file,
-    fieldName
-  ) => {
-    return new Promise((resolve) => {
-      if (!file) {
-        resolve(null);
+  const handleSave =
+    async () => {
+      if (saving) {
         return;
       }
 
-      const objectUrl =
-        URL.createObjectURL(file);
+      setSaving(true);
+      setSaveError("");
 
-      const image = new Image();
-
-      image.onload = () => {
-        URL.revokeObjectURL(
-          objectUrl
+      try {
+        await onSave(
+          formData
         );
 
-        const width = image.width;
-        const height = image.height;
+        const profileFile =
+          profilePicRef.current
+            ?.files?.[0];
 
-        if (
-          width < 200 ||
-          height < 100
-        ) {
-          resolve(
-            `${fieldName} is too small. Please choose a larger image.`
+        const coverFile =
+          coverPhotoRef.current
+            ?.files?.[0];
+
+        if (profileFile) {
+          await onUploadProfilePic(
+            profileFile
           );
-
-          return;
         }
 
-        resolve(null);
-      };
+        if (coverFile) {
+          await onUploadCoverPhoto(
+            coverFile
+          );
+        }
 
-      image.onerror = () => {
-        URL.revokeObjectURL(
-          objectUrl
+        onClose();
+      } catch (error) {
+        setSaveError(
+          getErrorMessage(
+            error,
+            "Something went wrong. Please try again."
+          )
         );
-
-        resolve(
-          `${fieldName} could not be read as a valid image.`
-        );
-      };
-
-      image.src = objectUrl;
-    });
-  };
-
-  // ==========================================================
-  // PROFILE IMAGE CHANGE
-  // ==========================================================
-
-  const handleProfileImageChange = async (
-    event
-  ) => {
-    const file =
-      event.target.files?.[0];
-
-    if (!file) {
-      return;
-    }
-
-    const validationError =
-      validateImage(
-        file,
-        MAX_PROFILE_IMAGE_SIZE,
-        "Profile picture"
-      );
-
-    if (validationError) {
-      setSaveError(
-        validationError
-      );
-
-      event.target.value = "";
-      return;
-    }
-
-    const dimensionError =
-      await validateImageDimensions(
-        file,
-        "Profile picture"
-      );
-
-    if (dimensionError) {
-      setSaveError(
-        dimensionError
-      );
-
-      event.target.value = "";
-      return;
-    }
-
-    if (
-      profilePreview?.startsWith(
-        "blob:"
-      )
-    ) {
-      URL.revokeObjectURL(
-        profilePreview
-      );
-    }
-
-    const previewUrl =
-      URL.createObjectURL(file);
-
-    setProfilePreview(
-      previewUrl
-    );
-
-    setSaveError("");
-  };
-
-  // ==========================================================
-  // COVER IMAGE CHANGE
-  // ==========================================================
-
-  const handleCoverImageChange = async (
-    event
-  ) => {
-    const file =
-      event.target.files?.[0];
-
-    if (!file) {
-      return;
-    }
-
-    const validationError =
-      validateImage(
-        file,
-        MAX_COVER_IMAGE_SIZE,
-        "Cover photo"
-      );
-
-    if (validationError) {
-      setSaveError(
-        validationError
-      );
-
-      event.target.value = "";
-      return;
-    }
-
-    const dimensionError =
-      await validateImageDimensions(
-        file,
-        "Cover photo"
-      );
-
-    if (dimensionError) {
-      setSaveError(
-        dimensionError
-      );
-
-      event.target.value = "";
-      return;
-    }
-
-    if (
-      coverPreview?.startsWith(
-        "blob:"
-      )
-    ) {
-      URL.revokeObjectURL(
-        coverPreview
-      );
-    }
-
-    const previewUrl =
-      URL.createObjectURL(file);
-
-    setCoverPreview(
-      previewUrl
-    );
-
-    setSaveError("");
-  };
-
-  // ==========================================================
-  // WEBSITE VALIDATION
-  // ==========================================================
-
-  const validateWebsite = (
-    website
-  ) => {
-    const value =
-      website.trim();
-
-    if (!value) {
-      return null;
-    }
-
-    // Reject dangerous schemes.
-    if (
-      /^(javascript|data|vbscript|file):/i.test(
-        value
-      )
-    ) {
-      return "That website URL is not allowed.";
-    }
-
-    const normalized =
-      /^https?:\/\//i.test(
-        value
-      )
-        ? value
-        : `https://${value}`;
-
-    try {
-      const url = new URL(
-        normalized
-      );
-
-      if (
-        !["http:", "https:"].includes(
-          url.protocol
-        )
-      ) {
-        return "Only HTTP and HTTPS links are allowed.";
+      } finally {
+        setSaving(false);
       }
+    };
 
-      if (!url.hostname) {
-        return "Please enter a valid website URL.";
-      }
-
-      return null;
-    } catch {
-      return "Please enter a valid website URL.";
-    }
-  };
-
-  // ==========================================================
-  // FORM VALIDATION
-  // ==========================================================
-
-  const validateForm = () => {
-    const displayName =
-      formData.displayName.trim();
-
-    const bio =
-      formData.bio.trim();
-
-    const location =
-      formData.location.trim();
-
-    const website =
-      formData.website.trim();
-
-    if (!displayName) {
-      return "Name is required.";
-    }
-
-    if (displayName.length > 80) {
-      return "Name cannot be longer than 80 characters.";
-    }
-
-    if (bio.length > 500) {
-      return "Bio cannot be longer than 500 characters.";
-    }
-
-    if (location.length > 100) {
-      return "Location cannot be longer than 100 characters.";
-    }
-
-    if (website.length > 200) {
-      return "Website cannot be longer than 200 characters.";
-    }
-
-    const websiteError =
-      validateWebsite(
-        website
-      );
-
-    if (websiteError) {
-      return websiteError;
-    }
-
-    return null;
-  };
-
-  // ==========================================================
-  // SAVE
-  // ==========================================================
-
-  const handleSave = async () => {
-    if (saving) {
-      return;
-    }
-
-    const formError =
-      validateForm();
-
-    if (formError) {
-      setSaveError(formError);
-      return;
-    }
-
-    const profileFile =
-      profilePicRef.current?.files?.[0];
-
-    const coverFile =
-      coverPhotoRef.current?.files?.[0];
-
-    // Validate one more time immediately
-    // before sending anything to backend.
-    if (profileFile) {
-      const error =
-        validateImage(
-          profileFile,
-          MAX_PROFILE_IMAGE_SIZE,
-          "Profile picture"
-        );
-
-      if (error) {
-        setSaveError(error);
-        return;
-      }
-    }
-
-    if (coverFile) {
-      const error =
-        validateImage(
-          coverFile,
-          MAX_COVER_IMAGE_SIZE,
-          "Cover photo"
-        );
-
-      if (error) {
-        setSaveError(error);
-        return;
-      }
-    }
-
-    setSaving(true);
-    setSaveError("");
-
-    try {
-      // ------------------------------------------------------
-      // 1. SAVE PROFILE TEXT
-      // ------------------------------------------------------
-
-      await onSave({
-        displayName:
-          formData.displayName.trim(),
-
-        bio:
-          formData.bio.trim(),
-
-        location:
-          formData.location.trim(),
-
-        website:
-          formData.website.trim(),
-      });
-
-      // ------------------------------------------------------
-      // 2. UPLOAD PROFILE PICTURE
-      // ------------------------------------------------------
-
-      if (profileFile) {
-        await onUploadProfilePic(
-          profileFile
-        );
-      }
-
-      // ------------------------------------------------------
-      // 3. UPLOAD COVER
-      // ------------------------------------------------------
-
-      if (coverFile) {
-        await onUploadCoverPhoto(
-          coverFile
-        );
-      }
-
-      // ------------------------------------------------------
-      // 4. CLOSE
-      // ------------------------------------------------------
-
-      onClose();
-    } catch (error) {
-      console.error(
-        "Profile save failed:",
-        error
-      );
-
-      setSaveError(
-        getErrorMessage(
-          error,
-          "Something went wrong while saving your profile."
-        )
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  // ==========================================================
-  // RETURN
-  // ==========================================================
-
-  if (!isOpen || !profile) {
+  if (
+    !isOpen ||
+    !profile
+  ) {
     return null;
   }
 
@@ -1430,7 +1497,9 @@ function EditProfileModal({
   return (
     <div
       className="fixed inset-0 z-[90] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
-      onMouseDown={(event) => {
+      onMouseDown={(
+        event
+      ) => {
         if (
           event.target ===
             event.currentTarget &&
@@ -1441,10 +1510,6 @@ function EditProfileModal({
       }}
     >
       <div className="bg-[#111113] border border-white/10 rounded-2xl w-full max-w-xl my-4 overflow-hidden shadow-2xl">
-        {/* ==================================================
-            HEADER
-        ================================================== */}
-
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
           <h2 className="text-lg sm:text-xl font-bold text-white">
             Edit Profile
@@ -1460,43 +1525,31 @@ function EditProfileModal({
           </button>
         </div>
 
-        {/* ==================================================
-            ERROR
-        ================================================== */}
-
         {saveError && (
           <div className="mx-5 mt-4 bg-red-500/10 border border-red-500/30 text-red-400 text-sm rounded-xl px-4 py-3">
             {saveError}
           </div>
         )}
 
-        {/* ==================================================
-            BODY
-        ================================================== */}
-
         <div className="p-5 sm:p-6 space-y-6">
-          {/* ==================================================
-              COVER
-          ================================================== */}
+          {/* COVER */}
 
           <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="block text-sm font-medium text-gray-400">
-                Cover photo
-              </label>
-
-              <span className="text-[11px] text-gray-600">
-                Max 10MB
-              </span>
-            </div>
+            <label className="block text-sm font-medium text-gray-400 mb-2">
+              Cover photo
+            </label>
 
             <div className="relative w-full h-32 sm:h-44 bg-gray-900 rounded-xl overflow-hidden border border-white/10 group">
-              {coverPreview ? (
+              {profile.coverPhoto ? (
                 <img
-                  src={coverPreview}
-                  alt="Cover preview"
+                  src={
+                    profile.coverPhoto
+                  }
+                  alt="Cover"
                   className="w-full h-full object-cover"
-                  onError={(event) => {
+                  onError={(
+                    event
+                  ) => {
                     event.currentTarget.style.display =
                       "none";
                   }}
@@ -1505,13 +1558,11 @@ function EditProfileModal({
                 <div className="w-full h-full bg-gradient-to-br from-blue-900 via-purple-900 to-black" />
               )}
 
-              <div className="absolute inset-0 bg-black/30 group-hover:bg-black/50 transition" />
-
               <label
                 htmlFor="cover-upload"
-                className="absolute inset-0 flex items-center justify-center cursor-pointer"
+                className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer"
               >
-                <span className="bg-white text-black px-4 py-2 rounded-full flex items-center gap-2 text-sm font-semibold opacity-0 group-hover:opacity-100 transition">
+                <span className="bg-white text-black px-4 py-2 rounded-full flex items-center gap-2 text-sm font-semibold">
                   <Camera size={16} />
 
                   {uploadingCoverPhoto
@@ -1521,39 +1572,35 @@ function EditProfileModal({
               </label>
 
               <input
-                ref={coverPhotoRef}
+                ref={
+                  coverPhotoRef
+                }
                 id="cover-upload"
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif"
                 className="hidden"
                 disabled={busy}
-                onChange={
-                  handleCoverImageChange
-                }
               />
             </div>
-
-            <p className="text-xs text-gray-600 mt-2">
-              JPG, PNG, WEBP or GIF
-            </p>
           </div>
 
-          {/* ==================================================
-              PROFILE PHOTO
-          ================================================== */}
+          {/* PROFILE PHOTO */}
 
           <div className="flex items-center gap-5">
             <div className="relative">
               <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full p-1 bg-black border-4 border-[#18181b] shadow-xl overflow-hidden">
-                {profilePreview ? (
+                {profile.profilePicture ? (
                   <img
-                    src={profilePreview}
+                    src={
+                      profile.profilePicture
+                    }
                     alt={
-                      profile.displayName ||
-                      "Profile"
+                      profile.displayName
                     }
                     className="w-full h-full rounded-full object-cover"
-                    onError={(event) => {
+                    onError={(
+                      event
+                    ) => {
                       event.currentTarget.style.display =
                         "none";
                     }}
@@ -1561,7 +1608,9 @@ function EditProfileModal({
                 ) : (
                   <div className="w-full h-full rounded-full bg-gradient-to-br from-blue-600 to-purple-600 flex items-center justify-center text-3xl font-bold">
                     {profile.displayName
-                      ?.charAt(0)
+                      ?.charAt(
+                        0
+                      )
                       ?.toUpperCase() ||
                       "U"}
                   </div>
@@ -1576,15 +1625,14 @@ function EditProfileModal({
               </label>
 
               <input
-                ref={profilePicRef}
+                ref={
+                  profilePicRef
+                }
                 id="profile-upload"
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif"
                 className="hidden"
                 disabled={busy}
-                onChange={
-                  handleProfileImageChange
-                }
               />
             </div>
 
@@ -1596,20 +1644,12 @@ function EditProfileModal({
               <p className="text-gray-500 text-xs mt-1">
                 JPG, PNG, WEBP or GIF
               </p>
-
-              <p className="text-gray-600 text-xs mt-1">
-                Max 5MB
-              </p>
             </div>
           </div>
 
-          {/* ==================================================
-              TEXT
-          ================================================== */}
+          {/* FIELDS */}
 
           <div className="space-y-5">
-            {/* NAME */}
-
             <div>
               <label className="block text-sm font-medium text-gray-400 mb-2">
                 Name
@@ -1621,23 +1661,14 @@ function EditProfileModal({
                 value={
                   formData.displayName
                 }
-                onChange={handleChange}
+                onChange={
+                  handleChange
+                }
                 maxLength={80}
-                disabled={busy}
-                className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition disabled:opacity-50"
+                className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition"
                 placeholder="Your name"
               />
-
-              <p className="text-right text-xs text-gray-600 mt-1">
-                {
-                  formData.displayName
-                    .length
-                }
-                /80
-              </p>
             </div>
-
-            {/* BIO */}
 
             <div>
               <label className="block text-sm font-medium text-gray-400 mb-2">
@@ -1646,29 +1677,33 @@ function EditProfileModal({
 
               <textarea
                 name="bio"
-                value={formData.bio}
-                onChange={handleChange}
+                value={
+                  formData.bio
+                }
+                onChange={
+                  handleChange
+                }
                 rows={4}
                 maxLength={500}
-                disabled={busy}
-                className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition resize-none disabled:opacity-50"
+                className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition resize-none"
                 placeholder="Tell people about yourself..."
               />
 
               <p className="text-right text-xs text-gray-600 mt-1">
-                {formData.bio.length}
+                {
+                  formData.bio
+                    .length
+                }
                 /500
               </p>
             </div>
 
-            {/* LOCATION + WEBSITE */}
-
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* LOCATION */}
-
               <div>
                 <label className="flex items-center gap-2 text-sm font-medium text-gray-400 mb-2">
-                  <MapPin size={15} />
+                  <MapPin
+                    size={15}
+                  />
                   Location
                 </label>
 
@@ -1678,15 +1713,14 @@ function EditProfileModal({
                   value={
                     formData.location
                   }
-                  onChange={handleChange}
+                  onChange={
+                    handleChange
+                  }
                   maxLength={100}
-                  disabled={busy}
-                  className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition disabled:opacity-50"
+                  className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition"
                   placeholder="London, UK"
                 />
               </div>
-
-              {/* WEBSITE */}
 
               <div>
                 <label className="flex items-center gap-2 text-sm font-medium text-gray-400 mb-2">
@@ -1702,24 +1736,19 @@ function EditProfileModal({
                   value={
                     formData.website
                   }
-                  onChange={handleChange}
+                  onChange={
+                    handleChange
+                  }
                   maxLength={200}
-                  disabled={busy}
-                  className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition disabled:opacity-50"
+                  className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 transition"
                   placeholder="https://example.com"
                 />
-
-                <p className="text-xs text-gray-600 mt-1">
-                  HTTP/HTTPS links only
-                </p>
               </div>
             </div>
           </div>
         </div>
 
-        {/* ==================================================
-            FOOTER
-        ================================================== */}
+        {/* FOOTER */}
 
         <div className="px-5 py-4 border-t border-white/10 flex justify-end gap-3">
           <button
@@ -1733,7 +1762,9 @@ function EditProfileModal({
 
           <button
             type="button"
-            onClick={handleSave}
+            onClick={
+              handleSave
+            }
             disabled={busy}
             className="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-900 disabled:cursor-not-allowed text-white px-6 py-2.5 rounded-xl flex items-center gap-2 font-semibold transition"
           >
@@ -1765,63 +1796,68 @@ function ShortsGrid({
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
-      {shorts.map((item) => (
-        <div
-          key={item.id}
-          className="group cursor-pointer"
-          onClick={() =>
-            onPlay?.(item.id)
-          }
-        >
-          <div className="relative aspect-[9/16] rounded-xl overflow-hidden bg-gray-900 border border-white/5 group-hover:border-pink-500/50 transition-all">
-            {item.thumbnail_url ? (
-              <img
-                src={item.thumbnail_url}
-                alt={
-                  item.title || "Short"
-                }
-                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-              />
-            ) : (
-              <div className="w-full h-full bg-gradient-to-br from-purple-900 to-pink-900 flex items-center justify-center">
-                <Play size={32} />
-              </div>
-            )}
-
-            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent" />
-
-            <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
-              <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/20">
-                <Play
-                  className="text-white"
-                  size={22}
-                  fill="currentColor"
+      {shorts.map(
+        (item) => (
+          <div
+            key={item.id}
+            className="group cursor-pointer"
+            onClick={() =>
+              onPlay?.(item.id)
+            }
+          >
+            <div className="relative aspect-[9/16] rounded-xl overflow-hidden bg-gray-900 border border-white/5 group-hover:border-pink-500/50 transition-all">
+              {item.thumbnail_url ? (
+                <img
+                  src={
+                    item.thumbnail_url
+                  }
+                  alt={
+                    item.title ||
+                    "Short"
+                  }
+                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
+              ) : (
+                <div className="w-full h-full bg-gradient-to-br from-purple-900 to-pink-900 flex items-center justify-center">
+                  <Play size={32} />
+                </div>
+              )}
+
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent" />
+
+              <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
+                <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/20">
+                  <Play
+                    className="text-white"
+                    size={22}
+                    fill="currentColor"
+                  />
+                </div>
               </div>
-            </div>
 
-            <div className="absolute bottom-0 left-0 right-0 p-3">
-              <p className="text-white text-xs font-semibold leading-tight line-clamp-2">
-                {item.title ||
-                  "Untitled short"}
-              </p>
+              <div className="absolute bottom-0 left-0 right-0 p-3">
+                <p className="text-white text-xs font-semibold leading-tight line-clamp-2">
+                  {item.title ||
+                    "Untitled short"}
+                </p>
 
-              <div className="flex items-center gap-1 mt-2">
-                <Eye
-                  size={11}
-                  className="text-white/60"
-                />
+                <div className="flex items-center gap-1 mt-2">
+                  <Eye
+                    size={11}
+                    className="text-white/60"
+                  />
 
-                <span className="text-white/70 text-[10px]">
-                  {formatNumber(
-                    item.views
-                  )}
-                </span>
+                  <span className="text-white/70 text-[10px]">
+                    {formatNumber(
+                      item.views
+                    )}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      ))}
+        )
+      )}
     </div>
   );
 }
@@ -1835,8 +1871,10 @@ function MusicList({
   onPlay,
   currentTrackId,
 }) {
-  const [hoveredId, setHoveredId] =
-    useState(null);
+  const [
+    hoveredId,
+    setHoveredId,
+  ] = useState(null);
 
   return (
     <div>
@@ -1862,124 +1900,139 @@ function MusicList({
       </div>
 
       <div className="space-y-1 mt-2">
-        {tracks.map((track, index) => {
-          const isHovered =
-            hoveredId === track.id;
+        {tracks.map(
+          (
+            track,
+            index
+          ) => {
+            const isHovered =
+              hoveredId ===
+              track.id;
 
-          const isPlaying =
-            currentTrackId === track.id;
+            const isPlaying =
+              currentTrackId ===
+              track.id;
 
-          const image =
-            track.thumbnail_url ||
-            track.cover ||
-            "/default-cover.jpg";
+            const image =
+              track.thumbnail_url ||
+              track.cover ||
+              "/default-cover.jpg";
 
-          return (
-            <div
-              key={track.id}
-              className={`group grid grid-cols-[35px_minmax(0,1fr)_110px_70px_35px] sm:grid-cols-[40px_minmax(0,1fr)_1fr_100px_50px] items-center gap-3 px-3 sm:px-4 py-2.5 rounded-xl cursor-pointer transition ${
-                isPlaying
-                  ? "bg-white/10"
-                  : "hover:bg-white/5"
-              }`}
-              onMouseEnter={() =>
-                setHoveredId(track.id)
-              }
-              onMouseLeave={() =>
-                setHoveredId(null)
-              }
-              onClick={() =>
-                onPlay(track)
-              }
-            >
-              <div className="flex items-center justify-center">
-                {isPlaying ? (
-                  <div className="flex items-end gap-[2px] h-4">
-                    <span className="w-[3px] bg-green-500 rounded-full animate-bounce h-3" />
-                    <span className="w-[3px] bg-green-500 rounded-full animate-bounce h-4 [animation-delay:150ms]" />
-                    <span className="w-[3px] bg-green-500 rounded-full animate-bounce h-2 [animation-delay:300ms]" />
-                  </div>
-                ) : isHovered ? (
-                  <Play
-                    size={15}
-                    fill="currentColor"
-                  />
-                ) : (
-                  <span className="text-gray-500 text-sm">
-                    {index + 1}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-md flex-shrink-0 overflow-hidden bg-gray-800">
-                  <img
-                    src={image}
-                    alt={
-                      track.title ||
-                      "Track"
-                    }
-                    className="w-full h-full object-cover"
-                  />
+            return (
+              <div
+                key={track.id}
+                className={`group grid grid-cols-[35px_minmax(0,1fr)_110px_70px_35px] sm:grid-cols-[40px_minmax(0,1fr)_1fr_100px_50px] items-center gap-3 px-3 sm:px-4 py-2.5 rounded-xl cursor-pointer transition ${
+                  isPlaying
+                    ? "bg-white/10"
+                    : "hover:bg-white/5"
+                }`}
+                onMouseEnter={() =>
+                  setHoveredId(
+                    track.id
+                  )
+                }
+                onMouseLeave={() =>
+                  setHoveredId(
+                    null
+                  )
+                }
+                onClick={() =>
+                  onPlay(track)
+                }
+              >
+                <div className="flex items-center justify-center">
+                  {isPlaying ? (
+                    <div className="flex items-end gap-[2px] h-4">
+                      <span className="w-[3px] bg-green-500 rounded-full animate-bounce h-3" />
+                      <span className="w-[3px] bg-green-500 rounded-full animate-bounce h-4 [animation-delay:150ms]" />
+                      <span className="w-[3px] bg-green-500 rounded-full animate-bounce h-2 [animation-delay:300ms]" />
+                    </div>
+                  ) : isHovered ? (
+                    <Play
+                      size={15}
+                      fill="currentColor"
+                    />
+                  ) : (
+                    <span className="text-gray-500 text-sm">
+                      {index +
+                        1}
+                    </span>
+                  )}
                 </div>
 
-                <div className="min-w-0">
-                  <p
-                    className={`text-sm font-medium truncate ${
-                      isPlaying
-                        ? "text-green-500"
-                        : "text-white"
-                    }`}
-                  >
-                    {track.title ||
-                      "Untitled track"}
-                  </p>
-
-                  <p className="text-xs text-gray-500 truncate">
-                    {track.artist ||
-                      track.artist_name ||
-                      "You"}
-                  </p>
-                </div>
-              </div>
-
-              <div className="hidden sm:block text-xs text-gray-500 truncate">
-                {track.created_at
-                  ? new Date(
-                      track.created_at
-                    ).toLocaleDateString(
-                      undefined,
-                      {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-md flex-shrink-0 overflow-hidden bg-gray-800">
+                    <img
+                      src={image}
+                      alt={
+                        track.title ||
+                        "Track"
                       }
-                    )
-                  : ""}
-              </div>
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
 
-              <div className="text-right text-xs text-gray-500 font-mono">
-                {formatDuration(
-                  track.duration
-                )}
-              </div>
+                  <div className="min-w-0">
+                    <p
+                      className={`text-sm font-medium truncate ${
+                        isPlaying
+                          ? "text-green-500"
+                          : "text-white"
+                      }`}
+                    >
+                      {track.title ||
+                        "Untitled track"}
+                    </p>
 
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={(event) =>
-                    event.stopPropagation()
-                  }
-                  className="text-gray-500 hover:text-white p-1"
-                >
-                  <MoreHorizontal
-                    size={17}
-                  />
-                </button>
+                    <p className="text-xs text-gray-500 truncate">
+                      {track.artist ||
+                        track.artist_name ||
+                        "You"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="hidden sm:block text-xs text-gray-500 truncate">
+                  {track.created_at
+                    ? new Date(
+                        track.created_at
+                      ).toLocaleDateString(
+                        undefined,
+                        {
+                          month:
+                            "short",
+                          day: "numeric",
+                          year: "numeric",
+                        }
+                      )
+                    : ""}
+                </div>
+
+                <div className="text-right text-xs text-gray-500 font-mono">
+                  {formatDuration(
+                    track.duration
+                  )}
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={(
+                      event
+                    ) =>
+                      event.stopPropagation()
+                    }
+                    className="text-gray-500 hover:text-white p-1"
+                  >
+                    <MoreHorizontal
+                      size={17}
+                    />
+                  </button>
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          }
+        )}
       </div>
     </div>
   );
@@ -2006,13 +2059,16 @@ function MusicFeaturedCard({
           ? "ring-1 ring-green-500"
           : ""
       }`}
-      onClick={() => onPlay(track)}
+      onClick={() =>
+        onPlay(track)
+      }
     >
       <div className="relative aspect-square rounded-lg overflow-hidden mb-3 shadow-xl bg-gray-900">
         <img
           src={image}
           alt={
-            track.title || "Track"
+            track.title ||
+            "Track"
           }
           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
@@ -2051,7 +2107,8 @@ function MusicFeaturedCard({
 // ============================================================
 
 export default function MyProfilePage() {
-  const navigate = useNavigate();
+  const navigate =
+    useNavigate();
 
   const {
     tracks = [],
@@ -2069,13 +2126,20 @@ export default function MyProfilePage() {
   const [shorts, setShorts] =
     useState([]);
 
-  const [activeTab, setActiveTab] =
-    useState("videos");
+  const [
+    activeTab,
+    setActiveTab,
+  ] = useState("videos");
 
   const [
     showEditProfile,
     setShowEditProfile,
   ] = useState(false);
+
+  const [
+    followList,
+    setFollowList,
+  ] = useState(null);
 
   const [isLoading, setIsLoading] =
     useState(true);
@@ -2093,11 +2157,15 @@ export default function MyProfilePage() {
     setUploadingCoverPhoto,
   ] = useState(false);
 
-  const [loggingOut, setLoggingOut] =
-    useState(false);
+  const [
+    loggingOut,
+    setLoggingOut,
+  ] = useState(false);
 
-  const [refreshing, setRefreshing] =
-    useState(false);
+  const [
+    refreshing,
+    setRefreshing,
+  ] = useState(false);
 
   // ==========================================================
   // AUTH CHECK
@@ -2127,7 +2195,8 @@ export default function MyProfilePage() {
 
       setError("");
 
-      const token = getToken();
+      const token =
+        getToken();
 
       if (!token) {
         navigate("/auth", {
@@ -2148,8 +2217,8 @@ export default function MyProfilePage() {
           (error) => {
             console.warn(
               "Could not load videos:",
-              error?.response?.data ||
-                error
+              error?.response
+                ?.data || error
             );
 
             return [];
@@ -2160,8 +2229,8 @@ export default function MyProfilePage() {
           (error) => {
             console.warn(
               "Could not load shorts:",
-              error?.response?.data ||
-                error
+              error?.response
+                ?.data || error
             );
 
             return [];
@@ -2190,23 +2259,30 @@ export default function MyProfilePage() {
         );
       }
 
-      setProfile(normalized);
+      setProfile(
+        normalized
+      );
 
-      // Fixed: only set videos once.
       setVideos(
-        getArray(videosData, [
-          "videos",
-          "data",
-          "items",
-        ])
+        getArray(
+          videosData,
+          [
+            "videos",
+            "data",
+            "items",
+          ]
+        )
       );
 
       setShorts(
-        getArray(shortsData, [
-          "shorts",
-          "data",
-          "items",
-        ])
+        getArray(
+          shortsData,
+          [
+            "shorts",
+            "data",
+            "items",
+          ]
+        )
       );
     } catch (err) {
       console.error(
@@ -2253,56 +2329,62 @@ export default function MyProfilePage() {
   // SAVE PROFILE
   // ==========================================================
 
-  const handleSaveProfile = async (
-    data
-  ) => {
-    try {
-      await updateProfile({
-        display_name:
-          data.displayName.trim(),
+  const handleSaveProfile =
+    async (data) => {
+      try {
+        await updateProfile({
+          display_name:
+            data.displayName.trim(),
 
-        bio: data.bio.trim(),
+          bio:
+            data.bio.trim(),
 
-        location:
-          data.location.trim(),
+          location:
+            data.location.trim(),
 
-        website:
-          data.website.trim(),
-      });
-
-      setProfile((previous) =>
-        previous
-          ? {
-              ...previous,
-              displayName:
-                data.displayName.trim(),
-              bio: data.bio.trim(),
-              location:
-                data.location.trim(),
-              website:
-                data.website.trim(),
-            }
-          : previous
-      );
-    } catch (err) {
-      const status =
-        err?.response?.status;
-
-      if (status === 401) {
-        localStorage.removeItem(
-          "mintza_token"
-        );
-
-        navigate("/auth", {
-          replace: true,
+          website:
+            data.website.trim(),
         });
+
+        setProfile(
+          (previous) =>
+            previous
+              ? {
+                  ...previous,
+
+                  displayName:
+                    data.displayName.trim(),
+
+                  bio:
+                    data.bio.trim(),
+
+                  location:
+                    data.location.trim(),
+
+                  website:
+                    data.website.trim(),
+                }
+              : previous
+        );
+      } catch (err) {
+        const status =
+          err?.response?.status;
+
+        if (status === 401) {
+          localStorage.removeItem(
+            "mintza_token"
+          );
+
+          navigate("/auth", {
+            replace: true,
+          });
+
+          throw err;
+        }
 
         throw err;
       }
-
-      throw err;
-    }
-  };
+    };
 
   // ==========================================================
   // PROFILE PICTURE
@@ -2310,9 +2392,13 @@ export default function MyProfilePage() {
 
   const handleUploadProfilePic =
     async (file) => {
-      if (!file) return;
+      if (!file) {
+        return;
+      }
 
-      setUploadingProfilePic(true);
+      setUploadingProfilePic(
+        true
+      );
 
       try {
         const result =
@@ -2327,22 +2413,29 @@ export default function MyProfilePage() {
 
         const url =
           data.profile_url ||
+          data.profileUrl ||
           data.profile_pic ||
           data.profile_picture ||
+          data.avatar ||
+          data.profilePicture ||
           data.url;
 
         if (url) {
-          setProfile((previous) =>
-            previous
-              ? {
-                  ...previous,
-                  profilePicture: `${url}${
-                    url.includes("?")
-                      ? "&"
-                      : "?"
-                  }v=${Date.now()}`,
-                }
-              : previous
+          setProfile(
+            (previous) =>
+              previous
+                ? {
+                    ...previous,
+
+                    profilePicture: `${url}${
+                      url.includes(
+                        "?"
+                      )
+                        ? "&"
+                        : "?"
+                    }v=${Date.now()}`,
+                  }
+                : previous
           );
         }
       } catch (err) {
@@ -2373,9 +2466,13 @@ export default function MyProfilePage() {
 
   const handleUploadCoverPhoto =
     async (file) => {
-      if (!file) return;
+      if (!file) {
+        return;
+      }
 
-      setUploadingCoverPhoto(true);
+      setUploadingCoverPhoto(
+        true
+      );
 
       try {
         const result =
@@ -2390,22 +2487,27 @@ export default function MyProfilePage() {
 
         const url =
           data.cover_url ||
+          data.coverUrl ||
           data.cover_photo ||
           data.coverPhoto ||
           data.url;
 
         if (url) {
-          setProfile((previous) =>
-            previous
-              ? {
-                  ...previous,
-                  coverPhoto: `${url}${
-                    url.includes("?")
-                      ? "&"
-                      : "?"
-                  }v=${Date.now()}`,
-                }
-              : previous
+          setProfile(
+            (previous) =>
+              previous
+                ? {
+                    ...previous,
+
+                    coverPhoto: `${url}${
+                      url.includes(
+                        "?"
+                      )
+                        ? "&"
+                        : "?"
+                    }v=${Date.now()}`,
+                  }
+                : previous
           );
         }
       } catch (err) {
@@ -2434,30 +2536,73 @@ export default function MyProfilePage() {
   // LOGOUT
   // ==========================================================
 
-  const handleLogout = async () => {
-    if (loggingOut) {
-      return;
-    }
+  const handleLogout =
+    async () => {
+      if (loggingOut) {
+        return;
+      }
 
-    setLoggingOut(true);
+      setLoggingOut(true);
 
-    try {
-      await logoutUser();
-    } finally {
-      navigate("/auth", {
-        replace: true,
-      });
-    }
-  };
+      try {
+        await logoutUser();
+      } finally {
+        navigate("/auth", {
+          replace: true,
+        });
+      }
+    };
 
   // ==========================================================
   // PLAY MUSIC
   // ==========================================================
 
-  const handlePlayMusic = (track) => {
-    if (!track) return;
+  const handlePlayMusic = (
+    track
+  ) => {
+    if (!track) {
+      return;
+    }
 
     playTrack(track);
+  };
+
+  // ==========================================================
+  // FOLLOW LIST
+  // ==========================================================
+
+  const openFollowers =
+    () => {
+      setFollowList(
+        "followers"
+      );
+    };
+
+  const openFollowing =
+    () => {
+      setFollowList(
+        "following"
+      );
+    };
+
+  const handleNavigateUser = (
+    username,
+    userId
+  ) => {
+    if (username) {
+      navigate(
+        `/profile/${encodeURIComponent(
+          username
+        )}`
+      );
+      return;
+    }
+
+    if (userId) {
+      navigate(
+        `/profile/${userId}`
+      );
+    }
   };
 
   // ==========================================================
@@ -2465,14 +2610,19 @@ export default function MyProfilePage() {
   // ==========================================================
 
   if (isLoading) {
-    return <LoadingProfile />;
+    return (
+      <LoadingProfile />
+    );
   }
 
   // ==========================================================
   // ERROR
   // ==========================================================
 
-  if (error && !profile) {
+  if (
+    error &&
+    !profile
+  ) {
     return (
       <div className="min-h-screen bg-black text-white flex items-center justify-center p-5">
         <div className="w-full max-w-md text-center">
@@ -2484,7 +2634,8 @@ export default function MyProfilePage() {
           </div>
 
           <h2 className="text-xl font-bold mb-2">
-            Could not load profile
+            Could not load
+            profile
           </h2>
 
           <p className="text-gray-400 text-sm mb-6">
@@ -2536,9 +2687,14 @@ export default function MyProfilePage() {
 
   const totalMusicViews =
     tracks.reduce(
-      (total, track) =>
+      (
+        total,
+        track
+      ) =>
         total +
-        (Number(track.views) || 0),
+        (Number(
+          track.views
+        ) || 0),
       0
     );
 
@@ -2562,7 +2718,9 @@ export default function MyProfilePage() {
               🟣
             </span>
 
-            <span>MintZa</span>
+            <span>
+              MintZa
+            </span>
           </Link>
 
           <div className="flex items-center gap-2 sm:gap-4">
@@ -2571,7 +2729,9 @@ export default function MyProfilePage() {
                 type="text"
                 placeholder="Search..."
                 className="bg-[#18181b] text-white placeholder-white/40 rounded-full pl-4 pr-10 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none w-56 md:w-64 border border-white/10"
-                onKeyDown={(event) => {
+                onKeyDown={(
+                  event
+                ) => {
                   if (
                     event.key ===
                       "Enter" &&
@@ -2596,7 +2756,9 @@ export default function MyProfilePage() {
                   silent: true,
                 })
               }
-              disabled={refreshing}
+              disabled={
+                refreshing
+              }
               className="text-gray-400 hover:text-white p-2 rounded-full hover:bg-white/10 transition"
               title="Refresh profile"
             >
@@ -2618,15 +2780,21 @@ export default function MyProfilePage() {
 
             <button
               type="button"
-              onClick={handleLogout}
-              disabled={loggingOut}
+              onClick={
+                handleLogout
+              }
+              disabled={
+                loggingOut
+              }
               className="text-gray-400 hover:text-white p-2 rounded-full hover:bg-white/10 transition"
               title="Logout"
             >
               {loggingOut ? (
                 <div className="w-5 h-5 border-2 border-gray-400/30 border-t-gray-400 rounded-full animate-spin" />
               ) : (
-                <LogOut size={20} />
+                <LogOut
+                  size={20}
+                />
               )}
             </button>
           </div>
@@ -2634,7 +2802,7 @@ export default function MyProfilePage() {
       </header>
 
       {/* ======================================================
-          INSTAGRAM / TIKTOK STYLE PROFILE
+          PROFILE
       ====================================================== */}
 
       <main className="container mx-auto max-w-5xl px-4">
@@ -2645,7 +2813,9 @@ export default function MyProfilePage() {
             <button
               type="button"
               onClick={() =>
-                setShowEditProfile(true)
+                setShowEditProfile(
+                  true
+                )
               }
               className="relative flex-shrink-0 group"
             >
@@ -2671,7 +2841,9 @@ export default function MyProfilePage() {
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-4xl font-bold">
                         {profile.displayName
-                          ?.charAt(0)
+                          ?.charAt(
+                            0
+                          )
                           ?.toUpperCase() ||
                           "U"}
                       </div>
@@ -2681,19 +2853,22 @@ export default function MyProfilePage() {
               </div>
 
               <div className="absolute inset-0 rounded-full bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
-                <Camera size={26} />
+                <Camera
+                  size={26}
+                />
               </div>
             </button>
 
             {/* PROFILE DETAILS */}
 
             <div className="flex-1 min-w-0 w-full">
-              {/* USERNAME + BUTTONS */}
-
               <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                 <div className="flex items-center gap-2 min-w-0">
                   <h1 className="text-2xl font-semibold truncate">
-                    @{profile.username}
+                    @
+                    {
+                      profile.username
+                    }
                   </h1>
 
                   {profile.is_verified && (
@@ -2703,8 +2878,6 @@ export default function MyProfilePage() {
                     />
                   )}
                 </div>
-
-                {/* ONLY ONE EDIT PROFILE BUTTON */}
 
                 <div className="flex items-center gap-2">
                   <button
@@ -2719,8 +2892,6 @@ export default function MyProfilePage() {
                     Edit Profile
                   </button>
 
-                  {/* CREATE STORY */}
-
                   <Link
                     to="/story/create"
                     className="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-semibold text-sm transition flex items-center gap-2"
@@ -2734,18 +2905,22 @@ export default function MyProfilePage() {
                 </div>
               </div>
 
-              {/* NAME */}
-
               <h2 className="text-white font-semibold mt-4">
-                {profile.displayName}
+                {
+                  profile.displayName
+                }
               </h2>
 
-              {/* STATS */}
+              {/* ==================================================
+                  FOLLOWER / FOLLOWING STATS
+                  ================================================== */}
 
-              <div className="flex items-center gap-6 sm:gap-8 mt-4">
+              <div className="flex items-center gap-5 sm:gap-8 mt-4 flex-wrap">
                 <div>
                   <span className="font-bold text-white">
-                    {videos.length}
+                    {
+                      videos.length
+                    }
                   </span>
 
                   <span className="text-gray-400 ml-1">
@@ -2753,23 +2928,51 @@ export default function MyProfilePage() {
                   </span>
                 </div>
 
-                <div>
-                  <span className="font-bold text-white">
+                <button
+                  type="button"
+                  onClick={
+                    openFollowers
+                  }
+                  className="text-left group"
+                >
+                  <span className="font-bold text-white group-hover:text-blue-400 transition">
                     {formatNumber(
-                      profile.stats
+                      profile
+                        .stats
                         .subscribers
                     )}
                   </span>
 
-                  <span className="text-gray-400 ml-1">
+                  <span className="text-gray-400 ml-1 group-hover:text-white transition">
                     followers
                   </span>
-                </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={
+                    openFollowing
+                  }
+                  className="text-left group"
+                >
+                  <span className="font-bold text-white group-hover:text-blue-400 transition">
+                    {formatNumber(
+                      profile
+                        .stats
+                        .following
+                    )}
+                  </span>
+
+                  <span className="text-gray-400 ml-1 group-hover:text-white transition">
+                    following
+                  </span>
+                </button>
 
                 <div>
                   <span className="font-bold text-white">
                     {formatNumber(
-                      profile.stats
+                      profile
+                        .stats
                         .totalViews
                     )}
                   </span>
@@ -2785,16 +2988,22 @@ export default function MyProfilePage() {
               <div className="mt-4 max-w-xl">
                 {profile.bio && (
                   <p className="text-gray-200 text-sm leading-relaxed whitespace-pre-line">
-                    {profile.bio}
+                    {
+                      profile.bio
+                    }
                   </p>
                 )}
 
                 {profile.location && (
                   <div className="flex items-center gap-1.5 text-gray-400 text-sm mt-2">
-                    <MapPin size={14} />
+                    <MapPin
+                      size={14}
+                    />
 
                     <span>
-                      {profile.location}
+                      {
+                        profile.location
+                      }
                     </span>
                   </div>
                 )}
@@ -2813,7 +3022,9 @@ export default function MyProfilePage() {
                     />
 
                     <span className="truncate">
-                      {profile.website}
+                      {
+                        profile.website
+                      }
                     </span>
                   </a>
                 )}
@@ -2821,9 +3032,7 @@ export default function MyProfilePage() {
             </div>
           </div>
 
-          {/* ==================================================
-              STORY CREATE CARD
-          ================================================== */}
+          {/* STORY */}
 
           <div className="mt-8 flex items-center gap-5 overflow-x-auto pb-3 scrollbar-hide">
             <Link
@@ -2852,38 +3061,47 @@ export default function MyProfilePage() {
 
         <div className="mt-8 border-t border-white/10">
           <div className="flex items-center justify-center gap-10 sm:gap-16">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
+            {tabs.map(
+              (tab) => {
+                const Icon =
+                  tab.icon;
 
-              return (
-                <button
-                  type="button"
-                  key={tab.key}
-                  onClick={() =>
-                    setActiveTab(
+                return (
+                  <button
+                    type="button"
+                    key={
                       tab.key
-                    )
-                  }
-                  className={`relative flex items-center gap-2 py-4 text-xs sm:text-sm uppercase tracking-wide font-semibold transition ${
-                    activeTab ===
-                    tab.key
-                      ? "text-white"
-                      : "text-gray-500 hover:text-gray-300"
-                  }`}
-                >
-                  <Icon size={16} />
+                    }
+                    onClick={() =>
+                      setActiveTab(
+                        tab.key
+                      )
+                    }
+                    className={`relative flex items-center gap-2 py-4 text-xs sm:text-sm uppercase tracking-wide font-semibold transition ${
+                      activeTab ===
+                      tab.key
+                        ? "text-white"
+                        : "text-gray-500 hover:text-gray-300"
+                    }`}
+                  >
+                    <Icon
+                      size={16}
+                    />
 
-                  <span className="hidden sm:inline">
-                    {tab.label}
-                  </span>
+                    <span className="hidden sm:inline">
+                      {
+                        tab.label
+                      }
+                    </span>
 
-                  {activeTab ===
-                    tab.key && (
-                    <span className="absolute left-0 right-0 top-0 h-[2px] bg-white" />
-                  )}
-                </button>
-              );
-            })}
+                    {activeTab ===
+                      tab.key && (
+                      <span className="absolute left-0 right-0 top-0 h-[2px] bg-white" />
+                    )}
+                  </button>
+                );
+              }
+            )}
           </div>
         </div>
 
@@ -2892,18 +3110,22 @@ export default function MyProfilePage() {
         ====================================================== */}
 
         <main className="py-6 pb-24">
-          {/* ====================================================
-              VIDEOS
-          ==================================================== */}
+          {/* VIDEOS */}
 
-          {activeTab === "videos" && (
+          {activeTab ===
+            "videos" && (
             <>
-              {videos.length > 0 ? (
+              {videos.length >
+              0 ? (
                 <div className="grid grid-cols-3 gap-1 sm:gap-2 md:gap-3">
                   {videos.map(
-                    (item) => (
+                    (
+                      item
+                    ) => (
                       <div
-                        key={item.id}
+                        key={
+                          item.id
+                        }
                         className="group cursor-pointer"
                         onClick={() =>
                           navigate(
@@ -2926,7 +3148,9 @@ export default function MyProfilePage() {
                           ) : (
                             <div className="w-full h-full bg-gradient-to-br from-gray-800 to-gray-950 flex items-center justify-center">
                               <Play
-                                size={32}
+                                size={
+                                  32
+                                }
                                 className="text-gray-600"
                               />
                             </div>
@@ -2936,7 +3160,9 @@ export default function MyProfilePage() {
                             <div className="flex items-center gap-5 text-white font-bold">
                               <span className="flex items-center gap-1.5">
                                 <Heart
-                                  size={20}
+                                  size={
+                                    20
+                                  }
                                   fill="white"
                                 />
 
@@ -2948,7 +3174,9 @@ export default function MyProfilePage() {
 
                               <span className="flex items-center gap-1.5">
                                 <Eye
-                                  size={20}
+                                  size={
+                                    20
+                                  }
                                 />
 
                                 {formatNumber(
@@ -2961,7 +3189,8 @@ export default function MyProfilePage() {
 
                           {Number(
                             item.duration
-                          ) > 0 && (
+                          ) >
+                            0 && (
                             <div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs font-medium px-1.5 py-0.5 rounded">
                               {formatDuration(
                                 item.duration
@@ -2978,7 +3207,9 @@ export default function MyProfilePage() {
                   message="No videos uploaded yet"
                   icon={
                     <Grid
-                      size={48}
+                      size={
+                        48
+                      }
                       className="text-gray-700"
                     />
                   }
@@ -2987,13 +3218,13 @@ export default function MyProfilePage() {
             </>
           )}
 
-          {/* ====================================================
-              SHORTS
-          ==================================================== */}
+          {/* SHORTS */}
 
-          {activeTab === "shorts" && (
+          {activeTab ===
+            "shorts" && (
             <>
-              {shorts.length > 0 ? (
+              {shorts.length >
+              0 ? (
                 <ShortsGrid
                   shorts={shorts}
                   onPlay={(id) =>
@@ -3007,7 +3238,9 @@ export default function MyProfilePage() {
                   message="No shorts uploaded yet"
                   icon={
                     <Play
-                      size={48}
+                      size={
+                        48
+                      }
                       className="text-gray-700"
                     />
                   }
@@ -3016,20 +3249,21 @@ export default function MyProfilePage() {
             </>
           )}
 
-          {/* ====================================================
-              MUSIC
-          ==================================================== */}
+          {/* MUSIC */}
 
-          {activeTab === "music" && (
+          {activeTab ===
+            "music" && (
             <>
               <div className="flex flex-col md:flex-row items-center md:items-end gap-6 mb-10">
                 <div className="w-44 h-44 sm:w-48 sm:h-48 md:w-52 md:h-52 rounded-xl overflow-hidden bg-gray-900 shadow-2xl flex-shrink-0">
-                  {tracks.length > 0 ? (
+                  {tracks.length >
+                  0 ? (
                     <img
                       src={
                         tracks[0]
                           .thumbnail_url ||
-                        tracks[0].cover ||
+                        tracks[0]
+                          .cover ||
                         "/default-cover.jpg"
                       }
                       alt="My Music"
@@ -3038,7 +3272,9 @@ export default function MyProfilePage() {
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">
                       <Music
-                        size={50}
+                        size={
+                          50
+                        }
                         className="text-gray-700"
                       />
                     </div>
@@ -3055,7 +3291,9 @@ export default function MyProfilePage() {
                   </h2>
 
                   <p className="text-gray-400 text-sm mt-3">
-                    {tracks.length}{" "}
+                    {
+                      tracks.length
+                    }{" "}
                     {tracks.length ===
                     1
                       ? "track"
@@ -3069,7 +3307,8 @@ export default function MyProfilePage() {
                 </div>
               </div>
 
-              {tracks.length > 0 ? (
+              {tracks.length >
+              0 ? (
                 <>
                   <div className="flex items-center gap-4 mb-7">
                     <button
@@ -3083,7 +3322,9 @@ export default function MyProfilePage() {
                     >
                       <Play
                         className="ml-1"
-                        size={24}
+                        size={
+                          24
+                        }
                         fill="currentColor"
                       />
                     </button>
@@ -3091,9 +3332,14 @@ export default function MyProfilePage() {
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 mb-8">
                     {tracks
-                      .slice(0, 5)
+                      .slice(
+                        0,
+                        5
+                      )
                       .map(
-                        (track) => (
+                        (
+                          track
+                        ) => (
                           <MusicFeaturedCard
                             key={
                               track.id
@@ -3116,7 +3362,9 @@ export default function MyProfilePage() {
                   <div className="border-t border-white/10 my-7" />
 
                   <MusicList
-                    tracks={tracks}
+                    tracks={
+                      tracks
+                    }
                     onPlay={
                       handlePlayMusic
                     }
@@ -3130,7 +3378,9 @@ export default function MyProfilePage() {
                   message="No music uploaded yet"
                   icon={
                     <Music
-                      size={48}
+                      size={
+                        48
+                      }
                       className="text-gray-700"
                     />
                   }
@@ -3142,18 +3392,40 @@ export default function MyProfilePage() {
       </main>
 
       {/* ======================================================
+          FOLLOWERS / FOLLOWING MODAL
+      ====================================================== */}
+
+      <FollowListModal
+        isOpen={Boolean(
+          followList
+        )}
+        onClose={() =>
+          setFollowList(null)
+        }
+        profile={profile}
+        type={followList}
+        onNavigate={
+          handleNavigateUser
+        }
+      />
+
+      {/* ======================================================
           EDIT PROFILE MODAL
       ====================================================== */}
 
       <EditProfileModal
-        isOpen={showEditProfile}
+        isOpen={
+          showEditProfile
+        }
         onClose={() =>
           setShowEditProfile(
             false
           )
         }
         profile={profile}
-        onSave={handleSaveProfile}
+        onSave={
+          handleSaveProfile
+        }
         onUploadProfilePic={
           handleUploadProfilePic
         }
