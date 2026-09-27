@@ -335,8 +335,16 @@ export async function reportUser(userId, reason = "From chat menu") {
 // MESSAGE REQUESTS
 // ============================================================
 
+// ============================================================
+// MESSAGE REQUESTS
+// ============================================================
+
 export async function getMessageRequests() {
   return apiGet("/api/message-requests");
+}
+
+export async function acceptChatRequest(requestId) {
+  return apiPost(`/api/message-requests/${requestId}/accept`);
 }
 
 // ============================================================
