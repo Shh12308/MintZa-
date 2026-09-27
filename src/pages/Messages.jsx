@@ -85,7 +85,9 @@ export default function Messages() {
   // ==========================================================
 
   const normaliseChat = useCallback((chat) => {
-    if (!chat) return null;
+    if (!chat) {
+      return null;
+    }
 
     const otherUser =
       chat.otherUser ||
@@ -100,12 +102,15 @@ export default function Messages() {
 
     const username =
       chat.other_username ??
+      chat.otherUsername ??
       otherUser.username ??
       "";
 
     const profileUrl =
       chat.other_profile_url ??
+      chat.otherProfileUrl ??
       otherUser.profile_url ??
+      otherUser.profileUrl ??
       null;
 
     let lastMessage = null;
@@ -134,24 +139,55 @@ export default function Messages() {
 
           timestamp:
             chat.lastMessage.timestamp ??
+            chat.lastMessage.created_at ??
+            chat.lastMessage.createdAt ??
             chat.lastMessageAt ??
             chat.last_message_at ??
             null,
 
           senderId:
             chat.lastMessage.senderId ??
+            chat.lastMessage.sender_id ??
             chat.last_message_sender_id ??
             null,
         };
       }
     } else if (chat.last_message) {
-      lastMessage = {
-        text: chat.last_message,
-        timestamp:
-          chat.last_message_at ??
-          chat.lastMessageAt ??
-          null,
-      };
+      if (
+        typeof chat.last_message === "string"
+      ) {
+        lastMessage = {
+          text: chat.last_message,
+          timestamp:
+            chat.last_message_at ??
+            chat.lastMessageAt ??
+            null,
+        };
+      } else {
+        lastMessage = {
+          id:
+            chat.last_message.id ??
+            null,
+
+          text:
+            chat.last_message.text ??
+            chat.last_message.content ??
+            "",
+
+          timestamp:
+            chat.last_message.timestamp ??
+            chat.last_message.created_at ??
+            chat.last_message.createdAt ??
+            chat.last_message_at ??
+            chat.lastMessageAt ??
+            null,
+
+          senderId:
+            chat.last_message.sender_id ??
+            chat.last_message.senderId ??
+            null,
+        };
+      }
     }
 
     const unread = Number(
@@ -171,8 +207,11 @@ export default function Messages() {
       name:
         chat.name ||
         chat.other_display_name ||
+        chat.otherDisplayName ||
         chat.other_name ||
-        username,
+        chat.otherName ||
+        username ||
+        "Unknown user",
 
       username,
 
@@ -186,51 +225,60 @@ export default function Messages() {
 
       lastMessage,
 
-      unread,
+      unread: unread > 0,
 
       unreadCount: unread,
 
       isRequest: Boolean(
         chat.isRequest ??
-          chat.is_request
+          chat.is_request ??
+          false
       ),
 
       iFollow: Boolean(
         chat.iFollow ??
-          chat.i_follow
+          chat.i_follow ??
+          false
       ),
 
       followsMe: Boolean(
         chat.followsMe ??
-          chat.follows_me
+          chat.follows_me ??
+          false
       ),
 
       pinned: Boolean(
         chat.pinned ??
           chat.isPinned ??
-          chat.is_pinned
+          chat.is_pinned ??
+          false
       ),
 
       muted: Boolean(
         chat.muted ??
           chat.isMuted ??
-          chat.is_muted
+          chat.is_muted ??
+          false
       ),
 
       archived: Boolean(
         chat.archived ??
           chat.isArchived ??
-          chat.is_archived
+          chat.is_archived ??
+          false
       ),
 
       favourite: Boolean(
         chat.favourite ??
-          chat.is_favourite
+          chat.is_favourite ??
+          chat.isFavourite ??
+          false
       ),
 
       accountUnavailable: Boolean(
         chat.accountUnavailable ??
-          chat.account_unavailable
+          chat.account_unavailable ??
+          false
       ),
     };
   }, []);
@@ -239,8 +287,8 @@ export default function Messages() {
   // RESTRICTIONS
   // ==========================================================
 
-  const fetchRestrictions =
-    useCallback(async () => {
+  const fetchRestrictions = useCallback(
+    async () => {
       try {
         const data =
           await getChatRestrictions();
@@ -248,7 +296,8 @@ export default function Messages() {
         setRestrictions({
           isBanned: Boolean(
             data?.isBanned ??
-              data?.is_banned
+              data?.is_banned ??
+              false
           ),
 
           suspendUntil:
@@ -274,17 +323,47 @@ export default function Messages() {
           warningCount: 0,
         });
       }
-    }, []);
+    },
+    []
+  );
 
   // ==========================================================
   // FETCH CHATS
   // ==========================================================
 
-  const fetchChats =
-    useCallback(async () => {
+  const fetchChats = useCallback(
+    async () => {
       try {
-        const data =
+        const response =
           await getChats();
+
+        console.log(
+          "Messages: /api/chats response:",
+          response
+        );
+
+        /*
+         * Support all of these backend formats:
+         *
+         * []
+         *
+         * {
+         *   chats: [],
+         *   inbox: [],
+         *   requests: []
+         * }
+         *
+         * {
+         *   data: {
+         *     chats: []
+         *   }
+         * }
+         */
+
+        const data =
+          response?.data ??
+          response ??
+          {};
 
         let rawChats = [];
 
@@ -294,6 +373,11 @@ export default function Messages() {
           Array.isArray(data?.chats)
         ) {
           rawChats = data.chats;
+        } else if (
+          Array.isArray(data?.data?.chats)
+        ) {
+          rawChats =
+            data.data.chats;
         } else {
           rawChats = [
             ...(Array.isArray(
@@ -314,13 +398,28 @@ export default function Messages() {
           rawChats
             .filter(Boolean)
             .map(normaliseChat)
-            .filter(Boolean);
+            .filter(
+              (chat) =>
+                chat &&
+                chat.id !==
+                  undefined &&
+                chat.id !== null
+            );
+
+        console.log(
+          "Messages: normalised chats:",
+          normalised
+        );
 
         setChats(normalised);
 
+        /*
+         * Keep the currently open chat
+         * in sync with the newest data.
+         */
         setActiveChat((current) => {
           if (!current) {
-            return current;
+            return null;
           }
 
           const updated =
@@ -332,6 +431,8 @@ export default function Messages() {
 
           return updated || current;
         });
+
+        return normalised;
       } catch (error) {
         console.error(
           "Failed to load chats:",
@@ -339,8 +440,12 @@ export default function Messages() {
         );
 
         setChats([]);
+
+        return [];
       }
-    }, [normaliseChat]);
+    },
+    [normaliseChat]
+  );
 
   // ==========================================================
   // SUGGESTED USERS
@@ -349,27 +454,47 @@ export default function Messages() {
   const fetchSuggestedUsers =
     useCallback(async () => {
       try {
-        setLoadingSuggestions(true);
+        setLoadingSuggestions(
+          true
+        );
+
+        const response =
+          await getSuggestedUsers();
 
         const data =
-          await getSuggestedUsers();
+          response?.data ??
+          response ??
+          {};
 
         const users =
           Array.isArray(data)
             ? data
-            : data?.users || [];
+            : Array.isArray(
+                data?.users
+              )
+            ? data.users
+            : [];
 
         setSuggestedUsers(users);
       } catch (error) {
+        /*
+         * /api/users/suggested currently
+         * returns 404 in your logs.
+         *
+         * That should NOT break Messages.
+         */
         console.warn(
           "Suggested users unavailable:",
-          error?.status ||
+          error?.response?.status ||
+            error?.status ||
             error?.message
         );
 
         setSuggestedUsers([]);
       } finally {
-        setLoadingSuggestions(false);
+        setLoadingSuggestions(
+          false
+        );
       }
     }, []);
 
@@ -381,7 +506,9 @@ export default function Messages() {
     let mounted = true;
 
     const load = async () => {
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
 
       setLoading(true);
 
@@ -406,6 +533,39 @@ export default function Messages() {
   ]);
 
   // ==========================================================
+  // HANDLE REFRESH AFTER MESSAGE REQUEST
+  // ==========================================================
+
+  useEffect(() => {
+    if (
+      !location.state?.refreshChats
+    ) {
+      return;
+    }
+
+    const refresh = async () => {
+      await fetchChats();
+
+      /*
+       * Remove the refresh flag so
+       * navigating/re-rendering doesn't
+       * repeatedly fetch.
+       */
+      navigate(location.pathname, {
+        replace: true,
+        state: {},
+      });
+    };
+
+    refresh();
+  }, [
+    location.state?.refreshChats,
+    location.pathname,
+    navigate,
+    fetchChats,
+  ]);
+
+  // ==========================================================
   // OPEN CHAT FROM NAVIGATION STATE
   // ==========================================================
 
@@ -413,20 +573,40 @@ export default function Messages() {
     const chatToOpen =
       location.state?.openChat;
 
-    if (!chatToOpen) return;
+    if (!chatToOpen) {
+      return;
+    }
 
     const normalised =
       normaliseChat(chatToOpen);
 
+    if (!normalised?.id) {
+      console.warn(
+        "Cannot open chat: invalid chat object",
+        chatToOpen
+      );
+
+      navigate(location.pathname, {
+        replace: true,
+        state: {},
+      });
+
+      return;
+    }
+
     setActiveChat(normalised);
     setView("list");
 
+    /*
+     * Clear navigation state after
+     * consuming it.
+     */
     navigate(location.pathname, {
       replace: true,
       state: {},
     });
   }, [
-    location.state,
+    location.state?.openChat,
     location.pathname,
     navigate,
     normaliseChat,
@@ -575,6 +755,7 @@ export default function Messages() {
   const handleChatClick =
     async (chat) => {
       if (
+        !chat ||
         chat.accountUnavailable
       ) {
         return;
@@ -627,6 +808,7 @@ export default function Messages() {
   const handleLongPressStart =
     (event, chat) => {
       if (
+        !chat ||
         event.target.closest(
           "button"
         ) ||
@@ -636,6 +818,8 @@ export default function Messages() {
       ) {
         return;
       }
+
+      handleLongPressEnd();
 
       longPressTimer.current =
         setTimeout(() => {
@@ -711,10 +895,13 @@ export default function Messages() {
     const chat =
       chats.find(
         (item) =>
-          item.id === id
+          String(item.id) ===
+          String(id)
       );
 
-    if (!chat) return;
+    if (!chat) {
+      return;
+    }
 
     const newValue =
       !chat.pinned;
@@ -723,7 +910,8 @@ export default function Messages() {
       const pinnedCount =
         chats.filter(
           (item) =>
-            item.pinned
+            item.pinned &&
+            !item.archived
         ).length;
 
       if (pinnedCount >= 3) {
@@ -737,7 +925,8 @@ export default function Messages() {
 
     setChats((previous) =>
       previous.map((item) =>
-        item.id === id
+        String(item.id) ===
+        String(id)
           ? {
               ...item,
               pinned: newValue,
@@ -757,7 +946,8 @@ export default function Messages() {
       setChats((previous) =>
         previous.map(
           (item) =>
-            item.id === id
+            String(item.id) ===
+            String(id)
               ? {
                   ...item,
                   pinned:
@@ -781,17 +971,21 @@ export default function Messages() {
     const chat =
       chats.find(
         (item) =>
-          item.id === id
+          String(item.id) ===
+          String(id)
       );
 
-    if (!chat) return;
+    if (!chat) {
+      return;
+    }
 
     const newValue =
       !chat.muted;
 
     setChats((previous) =>
       previous.map((item) =>
-        item.id === id
+        String(item.id) ===
+        String(id)
           ? {
               ...item,
               muted: newValue,
@@ -811,7 +1005,8 @@ export default function Messages() {
       setChats((previous) =>
         previous.map(
           (item) =>
-            item.id === id
+            String(item.id) ===
+            String(id)
               ? {
                   ...item,
                   muted:
@@ -834,17 +1029,21 @@ export default function Messages() {
       const chat =
         chats.find(
           (item) =>
-            item.id === id
+            String(item.id) ===
+            String(id)
         );
 
-      if (!chat) return;
+      if (!chat) {
+        return;
+      }
 
       const newValue =
         !chat.archived;
 
       setChats((previous) =>
         previous.map((item) =>
-          item.id === id
+          String(item.id) ===
+          String(id)
             ? {
                 ...item,
                 archived:
@@ -865,7 +1064,8 @@ export default function Messages() {
         setChats((previous) =>
           previous.map(
             (item) =>
-              item.id === id
+              String(item.id) ===
+              String(id)
                 ? {
                     ...item,
                     archived:
@@ -888,17 +1088,21 @@ export default function Messages() {
       const chat =
         chats.find(
           (item) =>
-            item.id === id
+            String(item.id) ===
+            String(id)
         );
 
-      if (!chat) return;
+      if (!chat) {
+        return;
+      }
 
       const newValue =
         !chat.favourite;
 
       setChats((previous) =>
         previous.map((item) =>
-          item.id === id
+          String(item.id) ===
+          String(id)
             ? {
                 ...item,
                 favourite:
@@ -919,7 +1123,8 @@ export default function Messages() {
         setChats((previous) =>
           previous.map(
             (item) =>
-              item.id === id
+              String(item.id) ===
+              String(id)
                 ? {
                     ...item,
                     favourite:
@@ -942,7 +1147,8 @@ export default function Messages() {
   ) => {
     setChats((previous) =>
       previous.map((item) =>
-        item.id === id
+        String(item.id) ===
+        String(id)
           ? {
               ...item,
               unread: false,
@@ -973,13 +1179,15 @@ export default function Messages() {
   ) => {
     setChats((previous) =>
       previous.map((item) =>
-        item.id === id
+        String(item.id) ===
+        String(id)
           ? {
               ...item,
               unread: true,
               unreadCount:
-                item.unreadCount ||
-                1,
+                Number(
+                  item.unreadCount
+                ) || 1,
             }
           : item
       )
@@ -996,7 +1204,7 @@ export default function Messages() {
     chat
   ) => {
     if (
-      chat.otherUserId
+      chat?.otherUserId
     ) {
       navigate(
         `/viewprofile/${chat.otherUserId}`
@@ -1090,7 +1298,7 @@ export default function Messages() {
       try {
         if (type === "block") {
           if (
-            !chat.otherUserId
+            !chat?.otherUserId
           ) {
             throw new Error(
               "User ID is missing."
@@ -1105,8 +1313,8 @@ export default function Messages() {
             (previous) =>
               previous.filter(
                 (item) =>
-                  item.id !==
-                  chat.id
+                  String(item.id) !==
+                  String(chat.id)
               )
           );
 
@@ -1120,7 +1328,7 @@ export default function Messages() {
 
         if (type === "report") {
           if (
-            !chat.otherUserId
+            !chat?.otherUserId
           ) {
             throw new Error(
               "User ID is missing."
@@ -1146,8 +1354,8 @@ export default function Messages() {
             (previous) =>
               previous.filter(
                 (item) =>
-                  item.id !==
-                  chat.id
+                  String(item.id) !==
+                  String(chat.id)
               )
           );
 
@@ -1165,7 +1373,9 @@ export default function Messages() {
         );
 
         alert(
-          error?.message ||
+          error?.response?.data?.error ||
+            error?.response?.data?.message ||
+            error?.message ||
             `Failed to ${type} user/chat.`
         );
       }
@@ -1184,44 +1394,58 @@ export default function Messages() {
       }
 
       try {
-        const data =
+        const response =
           await createDirectChat(
             user.id
           );
+
+        const data =
+          response?.data ??
+          response ??
+          {};
 
         const chat =
           normaliseChat({
             ...data,
 
-            id: data?.id,
+            id:
+              data?.id ??
+              data?.chat?.id,
 
             type:
               data?.type ||
               "private",
 
             other_user_id:
+              data?.other_user_id ??
               user.id,
 
             other_username:
+              data?.other_username ??
               user.username,
 
             other_display_name:
-              user.display_name ||
-              user.name ||
+              data?.other_display_name ??
+              user.display_name ??
+              user.name ??
               user.username,
 
             other_name:
+              data?.other_name ??
               user.name,
 
             other_profile_url:
+              data?.other_profile_url ??
               user.profile_url,
 
             name:
-              user.display_name ||
-              user.name ||
+              data?.name ??
+              user.display_name ??
+              user.name ??
               user.username,
 
             avatar:
+              data?.avatar ??
               user.profile_url,
           });
 
@@ -1236,15 +1460,15 @@ export default function Messages() {
             const exists =
               previous.some(
                 (item) =>
-                  item.id ===
-                  chat.id
+                  String(item.id) ===
+                  String(chat.id)
               );
 
             if (exists) {
               return previous.map(
                 (item) =>
-                  item.id ===
-                  chat.id
+                  String(item.id) ===
+                  String(chat.id)
                     ? {
                         ...item,
                         ...chat,
@@ -1269,7 +1493,9 @@ export default function Messages() {
         );
 
         alert(
-          error?.message ||
+          error?.response?.data?.error ||
+            error?.response?.data?.message ||
+            error?.message ||
             "Failed to start conversation."
         );
       }
@@ -1428,7 +1654,8 @@ export default function Messages() {
     const timestamp =
       chat.lastMessage
         ?.timestamp ||
-      chat.lastMessageAt;
+      chat.lastMessageAt ||
+      chat.last_message_at;
 
     return (
       <div
@@ -1921,6 +2148,7 @@ export default function Messages() {
                     fetchSuggestedUsers();
                   }}
                   className="p-2 hover:bg-white/10 rounded-full transition-colors"
+                  aria-label="New message"
                 >
                   <Edit3
                     size={22}
@@ -1959,6 +2187,7 @@ export default function Messages() {
                       )
                     }
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white"
+                    aria-label="Clear search"
                   >
                     <X
                       size={16}
@@ -2145,6 +2374,7 @@ export default function Messages() {
                 setView("list")
               }
               className="p-1"
+              aria-label="Back"
             >
               <ChevronLeft
                 size={24}
@@ -2204,8 +2434,10 @@ export default function Messages() {
                       <img
                         src={
                           user.profile_url ||
+                          user.profileUrl ||
                           `https://ui-avatars.com/api/?name=${encodeURIComponent(
                             user.username ||
+                              user.name ||
                               "U"
                           )}&background=1e1e1e&color=999`
                         }
@@ -2214,6 +2446,16 @@ export default function Messages() {
                           user.username ||
                           ""
                         }
+                        onError={(
+                          event
+                        ) => {
+                          event.currentTarget.src =
+                            `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                              user.username ||
+                                user.name ||
+                                "U"
+                            )}&background=1e1e1e&color=999`;
+                        }}
                       />
 
                       <div className="flex-1 min-w-0">
@@ -2256,6 +2498,11 @@ export default function Messages() {
             onBack={() => {
               setActiveChat(null);
               setView("list");
+
+              /*
+               * Refresh when returning from
+               * the actual conversation.
+               */
               fetchChats();
             }}
           />
@@ -2319,7 +2566,6 @@ export default function Messages() {
               </div>
 
               <div className="py-1.5 max-h-[60vh] overflow-y-auto custom-scroll">
-
                 <div className="px-4 pt-2 pb-1 text-[10px] font-bold text-gray-600 uppercase tracking-widest">
                   Organize
                 </div>
@@ -2523,7 +2769,6 @@ export default function Messages() {
       {!activeChat &&
         view === "list" && (
           <div className="flex-shrink-0 h-16 bg-[#09090b]/90 backdrop-blur-lg border-t border-white/5 flex justify-around items-center px-2 z-30">
-
             <NavButton
               icon={HomeIcon}
               label="Home"
