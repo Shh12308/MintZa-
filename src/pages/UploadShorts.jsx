@@ -60,7 +60,7 @@ import { BACKEND } from "../utils/api";
    If your backend uses another route, change ONLY this line.
 ========================================================= */
 
-const UPLOAD_URL = `${BACKEND}/api/videos/upload`;
+const UPLOAD_URL = `${BACKEND}/api/uploads`;
 
 /* =========================================================
    TIKTOK DESIGN TOKENS
