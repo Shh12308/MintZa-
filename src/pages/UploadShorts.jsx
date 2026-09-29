@@ -1,17 +1,8 @@
-import React, {
-  useState,
-  useRef,
-  useEffect,
-  useCallback,
-} from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
-
-import ffmpeg, { fetchFile } from "../utils/ffmpeg";
-import { loadFFmpeg } from "../utils/ffmpeg";
-
+import ffmpeg, { fetchFile, loadFFmpeg } from "../utils/ffmpeg";
 import UploadProgress from "../components/UploadProgress";
-
 import {
   X,
   Upload,
@@ -42,25 +33,7 @@ import {
   RotateCcw,
   Eye,
 } from "lucide-react";
-
 import { BACKEND } from "../utils/api";
-
-/* =========================================================
-   BACKEND UPLOAD URL
-   =========================================================
-
-   IMPORTANT:
-   Your previous code used UPLOAD_URL but never declared it.
-
-   If your backend route is:
-       POST /api/videos/upload
-
-   this is correct.
-
-   If your backend uses another route, change ONLY this line.
-========================================================= */
-
-const UPLOAD_URL = `${BACKEND}/api/uploads`;
 
 /* =========================================================
    TIKTOK DESIGN TOKENS
@@ -80,43 +53,19 @@ const TK = {
   border: "rgba(255,255,255,0.08)",
 };
 
-/* =========================================================
-   FILTERS
-========================================================= */
-
 const FILTERS = [
-  {
-    name: "None",
-    css: "",
-    ff: {},
-  },
-  {
-    name: "B&W",
-    css: "grayscale(100%)",
-    ff: {
-      blackwhite: 1,
-    },
-  },
-  {
-    name: "Warm",
-    css: "sepia(25%) saturate(140%)",
-    ff: {
-      warm: 0.4,
-    },
-  },
+  { name: "None", css: "", ff: {} },
+  { name: "B&W", css: "grayscale(100%)", ff: { blackwhite: 1 } },
+  { name: "Warm", css: "sepia(25%) saturate(140%)", ff: { warm: 0.4 } },
   {
     name: "Cool",
     css: "hue-rotate(15deg) saturate(85%) brightness(1.05)",
-    ff: {
-      cold: 0.4,
-    },
+    ff: { cold: 0.4 },
   },
   {
     name: "Vintage",
     css: "sepia(45%) contrast(0.9)",
-    ff: {
-      vintage: 1,
-    },
+    ff: { vintage: 1 },
   },
   {
     name: "Dreamy",
@@ -126,10 +75,7 @@ const FILTERS = [
   {
     name: "Pop",
     css: "contrast(1.4) saturate(1.5)",
-    ff: {
-      contrast: 1.4,
-      saturation: 1.5,
-    },
+    ff: { contrast: 1.4, saturation: 1.5 },
   },
   {
     name: "Neon",
@@ -137,10 +83,6 @@ const FILTERS = [
     ff: {},
   },
 ];
-
-/* =========================================================
-   SOUNDS
-========================================================= */
 
 const SOUNDS = [
   {
@@ -187,10 +129,6 @@ const SOUNDS = [
   },
 ];
 
-/* =========================================================
-   STICKERS
-========================================================= */
-
 const STICKERS = [
   "🔥",
   "😂",
@@ -224,14 +162,24 @@ const STICKERS = [
   "🦋",
 ];
 
-/* =========================================================
-   SHEET HEIGHTS
-========================================================= */
-
 const SHEET_HEIGHTS = {
   mini: "12vh",
   half: "55vh",
   full: "88vh",
+};
+
+/* =========================================================
+   HELPERS
+========================================================= */
+
+const getUploadUrl = () => {
+  const base = String(BACKEND || "").replace(/\/+$/, "");
+
+  if (!base) {
+    return "/api/uploads";
+  }
+
+  return `${base}/api/uploads`;
 };
 
 /* =========================================================
@@ -242,12 +190,7 @@ export default function UploadShorts() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  /* =======================================================
-     REFS
-  ======================================================= */
-
   const videoRef = useRef(null);
-
   const mediaRecorderRef = useRef(null);
   const streamRef = useRef(null);
   const recTimerRef = useRef(null);
@@ -256,35 +199,30 @@ export default function UploadShorts() {
   const voStreamRef = useRef(null);
   const voTimerRef = useRef(null);
 
-  const sheetRef = useRef(null);
-  const fileInputRef = useRef(null);
-
-  /* =======================================================
+  /* -------------------------------------------------------
      CORE
-  ======================================================= */
+  ------------------------------------------------------- */
 
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
-
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [dur, setDur] = useState(0);
 
-  /* =======================================================
+  /* -------------------------------------------------------
      POST DATA
-  ======================================================= */
+  ------------------------------------------------------- */
 
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
   const [category, setCategory] = useState("general");
 
-  /* =======================================================
+  /* -------------------------------------------------------
      EDIT
-  ======================================================= */
+  ------------------------------------------------------- */
 
   const [trimS, setTrimS] = useState(0);
   const [trimE, setTrimE] = useState(0);
-
   const [activeFilter, setActiveFilter] = useState("None");
 
   const [filters, setFilters] = useState({
@@ -301,9 +239,9 @@ export default function UploadShorts() {
   const [volume, setVolume] = useState(1);
   const [extraFx, setExtraFx] = useState([]);
 
-  /* =======================================================
+  /* -------------------------------------------------------
      OVERLAYS
-  ======================================================= */
+  ------------------------------------------------------- */
 
   const [texts, setTexts] = useState([]);
   const [selTextId, setSelTextId] = useState(null);
@@ -322,18 +260,18 @@ export default function UploadShorts() {
   const [isRecVo, setIsRecVo] = useState(false);
   const [voDur, setVoDur] = useState(0);
 
-  /* =======================================================
+  /* -------------------------------------------------------
      CAMERA
-  ======================================================= */
+  ------------------------------------------------------- */
 
   const [camStream, setCamStream] = useState(null);
   const [recording, setRecording] = useState(false);
   const [recDur, setRecDur] = useState(0);
   const [facing, setFacing] = useState("user");
 
-  /* =======================================================
+  /* -------------------------------------------------------
      UI
-  ======================================================= */
+  ------------------------------------------------------- */
 
   const [sheet, setSheet] = useState(null);
   const [sheetH, setSheetH] = useState("mini");
@@ -347,32 +285,25 @@ export default function UploadShorts() {
   const [toasts, setToasts] = useState([]);
   const [showTools, setShowTools] = useState(true);
 
-  /* =======================================================
+  const safeDur = dur && isFinite(dur) && dur > 0 ? dur : 1;
+
+  /* =========================================================
      TOAST
-  ======================================================= */
+  ========================================================= */
 
   const toast = useCallback((msg, type = "info") => {
     const id = Date.now() + Math.random();
 
-    setToasts((prev) => [
-      ...prev,
-      {
-        id,
-        msg,
-        type,
-      },
-    ]);
+    setToasts((p) => [...p, { id, msg, type }]);
 
     setTimeout(() => {
-      setToasts((prev) =>
-        prev.filter((t) => t.id !== id)
-      );
+      setToasts((p) => p.filter((t) => t.id !== id));
     }, 3000);
   }, []);
 
-  /* =======================================================
+  /* =========================================================
      AUTH
-  ======================================================= */
+  ========================================================= */
 
   const getAuthHeaders = useCallback(() => {
     const token = localStorage.getItem("mintza_token");
@@ -380,7 +311,6 @@ export default function UploadShorts() {
     if (!token) {
       toast("Please log in to post", "error");
       navigate("/login");
-
       throw new Error("Authentication required");
     }
 
@@ -389,49 +319,32 @@ export default function UploadShorts() {
     };
   }, [navigate, toast]);
 
-  /* =======================================================
-     SAFE DURATION
-  ======================================================= */
-
-  const safeDur =
-    dur && Number.isFinite(dur) && dur > 0
-      ? dur
-      : 1;
-
-  /* =======================================================
+  /* =========================================================
      PRESELECTED SOUND
-  ======================================================= */
+  ========================================================= */
 
   useEffect(() => {
     const pre = location.state?.preselectedSound;
 
-    if (!pre) return;
+    if (pre) {
+      addMusic(pre);
 
-    addMusic(pre);
+      setSheet("music");
+      setSheetH("half");
+      setShowTools(false);
 
-    setSheet("music");
-    setSheetH("half");
-    setShowTools(false);
+      toast(`Pre-selected "${pre.name}"`, "info");
 
-    toast(
-      `Pre-selected "${pre.name}"`,
-      "info"
-    );
+      navigate(location.pathname, {
+        replace: true,
+        state: {},
+      });
+    }
+  }, [location.state]);
 
-    navigate(location.pathname, {
-      replace: true,
-      state: {},
-    });
-  }, [
-    location.state,
-    location.pathname,
-    navigate,
-    toast,
-  ]);
-
-  /* =======================================================
+  /* =========================================================
      CAMERA
-  ======================================================= */
+  ========================================================= */
 
   useEffect(() => {
     if (!file) {
@@ -445,171 +358,113 @@ export default function UploadShorts() {
 
   const startCam = async () => {
     try {
-      if (
-        !navigator.mediaDevices ||
-        !navigator.mediaDevices.getUserMedia
-      ) {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        toast("Camera is not supported by this browser", "error");
         return;
       }
 
-      stopCam();
+      const s = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: facing,
+          width: { ideal: 1080 },
+          height: { ideal: 1920 },
+        },
+        audio: true,
+      });
 
-      const stream =
-        await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: facing,
-            width: {
-              ideal: 1080,
-            },
-            height: {
-              ideal: 1920,
-            },
-          },
-          audio: true,
-        });
-
-      setCamStream(stream);
-      streamRef.current = stream;
+      setCamStream(s);
+      streamRef.current = s;
     } catch (err) {
-      console.warn(
-        "Camera unavailable:",
-        err
-      );
-
-      toast(
-        "Camera not available. You can still upload a video.",
-        "error"
-      );
+      console.error("Camera error:", err);
+      toast("Camera not available", "error");
     }
   };
 
   const stopCam = () => {
-    try {
-      streamRef.current
-        ?.getTracks?.()
-        .forEach((track) => track.stop());
-    } catch {}
+    streamRef.current?.getTracks?.().forEach((t) => t.stop());
 
     streamRef.current = null;
     setCamStream(null);
   };
 
   const switchCam = () => {
-    const next =
-      facing === "user"
-        ? "environment"
-        : "user";
+    const next = facing === "user" ? "environment" : "user";
 
-    setFacing(next);
     stopCam();
+    setFacing(next);
   };
 
-  /* =======================================================
-     CAMERA VIDEO
-  ======================================================= */
+  /* =========================================================
+     CAMERA STREAM -> VIDEO
+  ========================================================= */
 
   useEffect(() => {
-    const video = videoRef.current;
+    const v = videoRef.current;
 
-    if (!video) return;
+    if (!v) return;
 
     if (camStream && !previewUrl) {
-      video.srcObject = camStream;
-      video.muted = true;
+      v.srcObject = camStream;
+      v.muted = true;
 
-      video
-        .play()
-        .catch(() => {});
+      v.play().catch(() => {});
     } else if (previewUrl) {
-      video.srcObject = null;
+      v.srcObject = null;
     }
   }, [camStream, previewUrl]);
 
-  /* =======================================================
-     RECORD CAMERA
-  ======================================================= */
+  /* =========================================================
+     RECORD VIDEO
+  ========================================================= */
 
   const startRec = () => {
     if (!streamRef.current) {
-      toast(
-        "Camera is not available",
-        "error"
-      );
-
+      toast("Camera is not ready", "error");
       return;
     }
 
+    let mimeType = "video/webm;codecs=vp9";
+
+    if (!MediaRecorder.isTypeSupported(mimeType)) {
+      mimeType = "video/webm";
+    }
+
+    if (!MediaRecorder.isTypeSupported(mimeType)) {
+      toast("Video recording is not supported", "error");
+      return;
+    }
+
+    const chunks = [];
+
     try {
-      const chunks = [];
+      const mr = new MediaRecorder(streamRef.current, {
+        mimeType,
+      });
 
-      let mimeType = "";
-
-      if (
-        MediaRecorder.isTypeSupported(
-          "video/webm;codecs=vp9,opus"
-        )
-      ) {
-        mimeType =
-          "video/webm;codecs=vp9,opus";
-      } else if (
-        MediaRecorder.isTypeSupported(
-          "video/webm"
-        )
-      ) {
-        mimeType = "video/webm";
-      }
-
-      const recorder = mimeType
-        ? new MediaRecorder(
-            streamRef.current,
-            { mimeType }
-          )
-        : new MediaRecorder(
-            streamRef.current
-          );
-
-      recorder.ondataavailable = (event) => {
-        if (event.data?.size > 0) {
-          chunks.push(event.data);
+      mr.ondataavailable = (e) => {
+        if (e.data?.size > 0) {
+          chunks.push(e.data);
         }
       };
 
-      recorder.onerror = (event) => {
-        console.error(
-          "MediaRecorder error:",
-          event
-        );
-
-        toast(
-          "Camera recording failed",
-          "error"
-        );
+      mr.onerror = (e) => {
+        console.error("MediaRecorder error:", e);
+        toast("Recording failed", "error");
       };
 
-      recorder.onstop = () => {
-        const blob = new Blob(
-          chunks,
-          {
-            type:
-              mimeType ||
-              "video/webm",
-          }
-        );
+      mr.onstop = () => {
+        const blob = new Blob(chunks, {
+          type: mimeType,
+        });
 
         if (!blob.size) {
-          toast(
-            "Recording was empty",
-            "error"
-          );
-
+          toast("Recording produced no video", "error");
           return;
         }
 
         setFile(blob);
 
-        const url =
-          URL.createObjectURL(blob);
-
+        const url = URL.createObjectURL(blob);
         setPreviewUrl(url);
 
         stopCam();
@@ -617,230 +472,140 @@ export default function UploadShorts() {
         setRecDur(0);
 
         setTimeout(() => {
-          const video =
-            videoRef.current;
+          if (videoRef.current) {
+            videoRef.current.onloadedmetadata = () => {
+              const d = videoRef.current.duration;
 
-          if (!video) return;
-
-          const handleLoaded = () => {
-            const duration =
-              video.duration;
-
-            if (
-              Number.isFinite(duration) &&
-              duration > 0
-            ) {
-              setDur(duration);
-              setTrimS(0);
-              setTrimE(duration);
-            }
-          };
-
-          video.addEventListener(
-            "loadedmetadata",
-            handleLoaded,
-            { once: true }
-          );
-
-          video.load();
+              if (isFinite(d) && d > 0) {
+                setDur(d);
+                setTrimS(0);
+                setTrimE(d);
+              }
+            };
+          }
         }, 100);
       };
 
-      mediaRecorderRef.current =
-        recorder;
+      mediaRecorderRef.current = mr;
 
-      recorder.start(250);
+      mr.start(250);
 
       setRecording(true);
 
-      const startedAt = Date.now();
+      const st = Date.now();
 
-      recTimerRef.current =
-        setInterval(() => {
-          setRecDur(
-            (Date.now() - startedAt) /
-              1000
-          );
-        }, 100);
+      recTimerRef.current = setInterval(() => {
+        setRecDur((Date.now() - st) / 1000);
+      }, 100);
     } catch (err) {
-      console.error(
-        "Could not start recording:",
-        err
-      );
-
-      toast(
-        "Could not start camera recording",
-        "error"
-      );
+      console.error("Could not start recording:", err);
+      toast("Could not start recording", "error");
     }
   };
 
   const stopRec = () => {
-    try {
-      if (
-        mediaRecorderRef.current &&
-        mediaRecorderRef.current
-          .state !== "inactive"
-      ) {
-        mediaRecorderRef.current.stop();
-      }
-    } catch (err) {
-      console.warn(
-        "Recorder stop error:",
-        err
-      );
+    if (
+      mediaRecorderRef.current &&
+      mediaRecorderRef.current.state !== "inactive"
+    ) {
+      mediaRecorderRef.current.stop();
     }
 
     setRecording(false);
 
-    if (recTimerRef.current) {
-      clearInterval(
-        recTimerRef.current
-      );
-
-      recTimerRef.current = null;
-    }
+    clearInterval(recTimerRef.current);
   };
 
-  /* =======================================================
+  /* =========================================================
      VOICEOVER
-  ======================================================= */
+  ========================================================= */
 
   const startVo = async () => {
     try {
-      const stream =
-        await navigator.mediaDevices.getUserMedia(
-          {
-            audio: true,
-          }
-        );
+      const vs = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+      });
 
-      voStreamRef.current = stream;
+      voStreamRef.current = vs;
 
       const chunks = [];
 
-      const recorder =
-        new MediaRecorder(stream);
+      const vr = new MediaRecorder(vs);
 
-      recorder.ondataavailable = (
-        event
-      ) => {
-        if (event.data?.size > 0) {
-          chunks.push(event.data);
+      vr.ondataavailable = (e) => {
+        if (e.data?.size > 0) {
+          chunks.push(e.data);
         }
       };
 
-      recorder.onstop = () => {
+      vr.onstop = () => {
+        const blob = new Blob(chunks, {
+          type: "audio/webm",
+        });
+
         const duration = voDur;
 
-        const blob = new Blob(
-          chunks,
+        setVoiceovers((p) => [
+          ...p,
           {
-            type: "audio/webm",
-          }
-        );
-
-        const voice = {
-          id: `vo-${Date.now()}`,
-          name: `Voice ${
-            voiceovers.length + 1
-          }`,
-          url: URL.createObjectURL(
-            blob
-          ),
-          blob,
-          startTime: time,
-          endTime:
-            time + Math.max(duration, 0.1),
-          volume: 1,
-        };
-
-        setVoiceovers((prev) => [
-          ...prev,
-          voice,
+            id: `vo-${Date.now()}`,
+            name: `Voice ${p.length + 1}`,
+            url: URL.createObjectURL(blob),
+            blob,
+            startTime: time,
+            endTime: time + duration,
+            volume: 1,
+          },
         ]);
 
-        toast(
-          "Voiceover added",
-          "success"
-        );
+        toast("Voiceover added", "success");
       };
 
-      voRecorderRef.current =
-        recorder;
+      voRecorderRef.current = vr;
 
-      recorder.start(100);
+      vr.start();
 
       setIsRecVo(true);
       setVoDur(0);
 
-      const startedAt = Date.now();
+      const st = Date.now();
 
-      voTimerRef.current =
-        setInterval(() => {
-          setVoDur(
-            (Date.now() - startedAt) /
-              1000
-          );
-        }, 100);
+      voTimerRef.current = setInterval(() => {
+        setVoDur((Date.now() - st) / 1000);
+      }, 100);
     } catch (err) {
-      console.error(
-        "Voice recording error:",
-        err
-      );
-
-      toast(
-        "Mic access denied",
-        "error"
-      );
+      console.error("Microphone error:", err);
+      toast("Mic access denied", "error");
     }
   };
 
   const stopVo = () => {
-    try {
-      if (
-        voRecorderRef.current &&
-        voRecorderRef.current
-          .state !== "inactive"
-      ) {
-        voRecorderRef.current.stop();
-      }
-    } catch {}
+    if (
+      voRecorderRef.current &&
+      voRecorderRef.current.state !== "inactive"
+    ) {
+      voRecorderRef.current.stop();
+    }
 
-    try {
-      voStreamRef.current
-        ?.getTracks?.()
-        .forEach((track) =>
-          track.stop()
-        );
-    } catch {}
+    voStreamRef.current?.getTracks?.().forEach((t) => t.stop());
 
     voStreamRef.current = null;
 
     setIsRecVo(false);
 
-    if (voTimerRef.current) {
-      clearInterval(
-        voTimerRef.current
-      );
-
-      voTimerRef.current = null;
-    }
+    clearInterval(voTimerRef.current);
   };
 
-  /* =======================================================
+  /* =========================================================
      FILTERS
-  ======================================================= */
+  ========================================================= */
 
   const applyFilter = (name) => {
     setActiveFilter(name);
 
-    const filter =
-      FILTERS.find(
-        (item) => item.name === name
-      );
+    const f = FILTERS.find((p) => p.name === name);
 
-    const nextFilters = {
+    const nf = {
       blur: 0,
       vintage: 0,
       blackwhite: 0,
@@ -851,191 +616,114 @@ export default function UploadShorts() {
       brightness: 1,
     };
 
-    if (filter?.ff) {
-      Object.assign(
-        nextFilters,
-        filter.ff
-      );
+    if (f?.ff) {
+      Object.assign(nf, f.ff);
     }
 
-    setFilters(nextFilters);
+    setFilters(nf);
   };
 
   const filterCss = () =>
-    FILTERS.find(
-      (filter) =>
-        filter.name === activeFilter
-    )?.css || "";
+    FILTERS.find((f) => f.name === activeFilter)?.css || "";
 
-  /* =======================================================
-     FILE UPLOAD
-  ======================================================= */
+  /* =========================================================
+     VIDEO FILE UPLOAD
+  ========================================================= */
 
-  const handleFileUpload = (event) => {
-    const selected =
-      event.target.files?.[0];
+  const handleFileUpload = (e) => {
+    const f = e.target.files?.[0];
 
-    if (!selected) return;
+    if (!f) return;
 
-    if (
-      !selected.type ||
-      !selected.type.startsWith(
-        "video/"
-      )
-    ) {
-      toast(
-        "Please select a video file",
-        "error"
-      );
-
-      event.target.value = "";
+    if (!f.type.startsWith("video/")) {
+      toast("Not a video file", "error");
+      e.target.value = "";
       return;
     }
 
-    if (
-      selected.size >
-      500 * 1024 * 1024
-    ) {
-      toast(
-        "Maximum video size is 500MB",
-        "error"
-      );
-
-      event.target.value = "";
+    if (f.size > 500 * 1024 * 1024) {
+      toast("Maximum video size is 500MB", "error");
+      e.target.value = "";
       return;
     }
 
     stopCam();
 
     if (previewUrl) {
-      try {
-        URL.revokeObjectURL(
-          previewUrl
-        );
-      } catch {}
+      URL.revokeObjectURL(previewUrl);
     }
 
-    const url =
-      URL.createObjectURL(selected);
+    const url = URL.createObjectURL(f);
 
-    setFile(selected);
+    setFile(f);
     setPreviewUrl(url);
-
     setSuccess(false);
     setPostErr("");
 
-    setTime(0);
-    setDur(0);
-    setTrimS(0);
-    setTrimE(0);
+    toast("Video loaded", "success");
 
-    toast(
-      "Video loaded",
-      "success"
-    );
-
-    /*
-      Important:
-      Reset the input so selecting the same
-      video again triggers onChange.
-    */
-    event.target.value = "";
+    e.target.value = "";
   };
 
-  /* =======================================================
+  /* =========================================================
      VIDEO METADATA
-  ======================================================= */
+  ========================================================= */
 
   const onMeta = () => {
-    const video =
-      videoRef.current;
+    if (!videoRef.current) return;
 
-    if (!video) return;
+    const d = videoRef.current.duration;
 
-    const duration =
-      video.duration;
-
-    if (
-      Number.isFinite(duration) &&
-      duration > 0
-    ) {
-      setDur(duration);
-      setTrimS(0);
-      setTrimE(duration);
+    if (!isFinite(d) || d <= 0) {
+      return;
     }
+
+    setDur(d);
+    setTrimS(0);
+    setTrimE(d);
   };
 
   const onTimeUpdate = () => {
     if (videoRef.current) {
-      setTime(
-        videoRef.current.currentTime
-      );
+      setTime(videoRef.current.currentTime);
     }
   };
 
   const togglePlay = () => {
-    const video =
-      videoRef.current;
+    if (!videoRef.current || !previewUrl) return;
 
-    if (!video || !previewUrl) return;
-
-    if (video.paused) {
-      video
-        .play()
-        .catch(() => {});
-
-      setPlaying(true);
+    if (videoRef.current.paused) {
+      videoRef.current.play().catch(() => {});
     } else {
-      video.pause();
-      setPlaying(false);
+      videoRef.current.pause();
     }
   };
 
-  const seek = (value) => {
-    const video =
-      videoRef.current;
+  const seek = (t) => {
+    if (!videoRef.current) return;
 
-    if (!video) return;
-
-    video.currentTime = value;
-    setTime(value);
+    videoRef.current.currentTime = t;
+    setTime(t);
   };
 
-  /* =======================================================
+  /* =========================================================
      RETAKE
-  ======================================================= */
+  ========================================================= */
 
   const retake = () => {
     if (previewUrl) {
-      try {
-        URL.revokeObjectURL(
-          previewUrl
-        );
-      } catch {}
+      URL.revokeObjectURL(previewUrl);
     }
 
     setFile(null);
     setPreviewUrl(null);
 
-    setPlaying(false);
-    setTime(0);
     setDur(0);
-
+    setTime(0);
     setTrimS(0);
     setTrimE(0);
 
     setActiveFilter("None");
-
-    setFilters({
-      blur: 0,
-      vintage: 0,
-      blackwhite: 0,
-      warm: 0,
-      cold: 0,
-      contrast: 1,
-      saturation: 1,
-      brightness: 1,
-    });
 
     setTexts([]);
     setMusicTracks([]);
@@ -1047,34 +735,30 @@ export default function UploadShorts() {
     setSheet(null);
     setSheetH("mini");
 
-    setShowTools(true);
+    setSuccess(false);
+    setPostErr("");
 
-    setTimeout(() => {
-      startCam();
-    }, 100);
+    startCam();
   };
 
-  /* =======================================================
+  /* =========================================================
      TEXT
-  ======================================================= */
+  ========================================================= */
 
   const addText = () => {
     const id = `t-${Date.now()}`;
 
-    setTexts((prev) => [
-      ...prev,
+    setTexts((p) => [
+      ...p,
       {
         id,
         text: "Tap to edit",
         startTime: time,
-        endTime: Math.min(
-          time + 3,
-          safeDur
-        ),
+        endTime: Math.min(time + 3, safeDur),
         x: 50,
         y: 50,
         size: 22,
-        color: "#ffffff",
+        color: "#fff",
         bold: true,
       },
     ]);
@@ -1082,160 +766,125 @@ export default function UploadShorts() {
     setSelTextId(id);
     setEditTextVal("Tap to edit");
 
-    toast(
-      "Text added",
-      "success"
-    );
+    toast("Text added", "success");
   };
 
-  const updText = (id, updates) => {
-    setTexts((prev) =>
-      prev.map((text) =>
-        text.id === id
+  const updText = (id, u) => {
+    setTexts((p) =>
+      p.map((t) =>
+        t.id === id
           ? {
-              ...text,
-              ...updates,
+              ...t,
+              ...u,
             }
-          : text
+          : t
       )
     );
   };
 
   const delText = (id) => {
-    setTexts((prev) =>
-      prev.filter(
-        (text) => text.id !== id
-      )
-    );
+    setTexts((p) => p.filter((t) => t.id !== id));
 
     if (selTextId === id) {
       setSelTextId(null);
     }
   };
 
-  /* =======================================================
+  /* =========================================================
      MUSIC
-  ======================================================= */
+  ========================================================= */
 
-  const addMusic = (sound) => {
+  const addMusic = (s) => {
     if (musicTracks.length >= 3) {
-      toast(
-        "Maximum 3 tracks",
-        "error"
-      );
-
+      toast("Maximum 3 tracks", "error");
       return;
     }
 
     const id = `m-${Date.now()}`;
 
-    setMusicTracks((prev) => [
-      ...prev,
+    setMusicTracks((p) => [
+      ...p,
       {
         id,
-        name: sound.name,
-        artist: sound.artist,
-        color: sound.color,
+        name: s.name,
+        artist: s.artist,
+        color: s.color,
         startTime: 0,
-        endTime: Math.min(
-          sound.duration,
-          safeDur
-        ),
+        endTime: Math.min(s.duration, safeDur),
         volume: 0.8,
       },
     ]);
 
     setSelMusId(id);
 
-    toast(
-      `Added "${sound.name}"`,
-      "success"
-    );
+    toast(`Added "${s.name}"`, "success");
   };
 
   const rmMusic = (id) => {
-    setMusicTracks((prev) =>
-      prev.filter(
-        (track) => track.id !== id
-      )
-    );
+    setMusicTracks((p) => p.filter((m) => m.id !== id));
 
     if (selMusId === id) {
       setSelMusId(null);
     }
   };
 
-  /* =======================================================
+  /* =========================================================
      CAPTIONS
-  ======================================================= */
+  ========================================================= */
 
   const addCap = () => {
     const id = `c-${Date.now()}`;
 
-    setCaptions((prev) => [
-      ...prev,
+    setCaptions((p) => [
+      ...p,
       {
         id,
         text: "Caption",
         startTime: time,
-        endTime: Math.min(
-          time + 2,
-          safeDur
-        ),
+        endTime: Math.min(time + 2, safeDur),
       },
     ]);
 
     setSelCapId(id);
 
-    toast(
-      "Caption added",
-      "success"
-    );
+    toast("Caption added", "success");
   };
 
-  const updCap = (id, updates) => {
-    setCaptions((prev) =>
-      prev.map((caption) =>
-        caption.id === id
+  const updCap = (id, u) => {
+    setCaptions((p) =>
+      p.map((c) =>
+        c.id === id
           ? {
-              ...caption,
-              ...updates,
+              ...c,
+              ...u,
             }
-          : caption
+          : c
       )
     );
   };
 
   const delCap = (id) => {
-    setCaptions((prev) =>
-      prev.filter(
-        (caption) =>
-          caption.id !== id
-      )
-    );
+    setCaptions((p) => p.filter((c) => c.id !== id));
 
     if (selCapId === id) {
       setSelCapId(null);
     }
   };
 
-  /* =======================================================
+  /* =========================================================
      STICKERS
-  ======================================================= */
+  ========================================================= */
 
   const addStk = (emoji) => {
     const id = `s-${Date.now()}`;
 
-    setStickers((prev) => [
-      ...prev,
+    setStickers((p) => [
+      ...p,
       {
         id,
         emoji,
         startTime: time,
-        endTime: Math.min(
-          time + 3,
-          safeDur
-        ),
+        endTime: Math.min(time + 3, safeDur),
         x: 50,
         y: 50,
         scale: 1.5,
@@ -1244,40 +893,27 @@ export default function UploadShorts() {
 
     setSelStkId(id);
 
-    toast(
-      "Sticker placed",
-      "success"
-    );
+    toast("Sticker placed", "success");
   };
 
   const rmStk = (id) => {
-    setStickers((prev) =>
-      prev.filter(
-        (sticker) =>
-          sticker.id !== id
-      )
-    );
+    setStickers((p) => p.filter((s) => s.id !== id));
 
     if (selStkId === id) {
       setSelStkId(null);
     }
   };
 
-  /* =======================================================
+  /* =========================================================
      AI
-  ======================================================= */
+  ========================================================= */
 
   const aiCaption = async () => {
     setAiLoading(true);
 
-    toast(
-      "Analyzing audio...",
-      "info"
-    );
+    toast("Analyzing audio...", "info");
 
-    await new Promise((resolve) =>
-      setTimeout(resolve, 2500)
-    );
+    await new Promise((r) => setTimeout(r, 2500));
 
     const words = [
       "Welcome",
@@ -1292,410 +928,266 @@ export default function UploadShorts() {
       "Let me show you",
     ];
 
-    const nextCaptions = [];
+    const nc = [];
 
-    let currentTime = trimS;
-    let index = 0;
+    let t = trimS;
+    let i = 0;
 
-    while (
-      currentTime <
-      trimE - 1
-    ) {
-      const duration =
-        1.5 + Math.random();
+    while (t < trimE - 1) {
+      const d = 1.5 + Math.random();
 
-      nextCaptions.push({
-        id: `ai-${Date.now()}-${index}`,
-        text:
-          words[
-            index % words.length
-          ],
-        startTime: currentTime,
-        endTime: Math.min(
-          currentTime + duration,
-          trimE
-        ),
+      nc.push({
+        id: `ai-${Date.now()}-${i}`,
+        text: words[i % words.length],
+        startTime: t,
+        endTime: Math.min(t + d, trimE),
       });
 
-      currentTime +=
-        duration + 0.3;
-
-      index++;
+      t += d + 0.3;
+      i++;
     }
 
-    setCaptions((prev) => [
-      ...prev,
-      ...nextCaptions,
-    ]);
+    setCaptions((p) => [...p, ...nc]);
 
     setAiLoading(false);
 
     setSheet("text");
 
-    toast(
-      `Generated ${nextCaptions.length} captions`,
-      "success"
-    );
+    toast(`Generated ${nc.length} captions`, "success");
   };
 
   const aiEnhance = async () => {
     setAiLoading(true);
 
-    toast(
-      "Enhancing video...",
-      "info"
-    );
+    toast("Enhancing video...", "info");
 
-    await new Promise((resolve) =>
-      setTimeout(resolve, 1800)
-    );
+    await new Promise((r) => setTimeout(r, 1800));
 
     applyFilter("Pop");
 
-    setExtraFx((prev) =>
-      prev.includes("vignette")
-        ? prev
-        : [...prev, "vignette"]
-    );
+    if (!extraFx.includes("vignette")) {
+      setExtraFx((p) => [...p, "vignette"]);
+    }
 
     setAiLoading(false);
 
-    toast(
-      "Cinematic look applied",
-      "success"
-    );
+    toast("Cinematic look applied", "success");
   };
 
   const aiTrim = async () => {
     setAiLoading(true);
 
-    toast(
-      "Finding best moments...",
-      "info"
-    );
+    toast("Finding best moments...", "info");
 
-    await new Promise((resolve) =>
-      setTimeout(resolve, 2000)
-    );
+    await new Promise((r) => setTimeout(r, 2000));
 
-    setTrimS(
-      Math.max(
-        0,
-        trimS + safeDur * 0.1
-      )
-    );
+    setTrimS(Math.max(0, trimS + safeDur * 0.1));
 
-    setTrimE(
-      Math.min(
-        safeDur,
-        trimE - safeDur * 0.05
-      )
-    );
+    setTrimE(Math.min(safeDur, trimE - safeDur * 0.05));
 
     setAiLoading(false);
 
-    toast(
-      "Silence trimmed",
-      "success"
-    );
+    toast("Silence trimmed", "success");
   };
 
   const aiVoiceText = async () => {
     if (!voiceovers.length) {
-      toast(
-        "Record a voiceover first",
-        "error"
-      );
-
+      toast("Record a voiceover first", "error");
       return;
     }
 
     setAiLoading(true);
 
-    toast(
-      "Transcribing...",
-      "info"
-    );
+    toast("Transcribing...", "info");
 
-    await new Promise((resolve) =>
-      setTimeout(resolve, 2200)
-    );
+    await new Promise((r) => setTimeout(r, 2200));
 
-    const nextCaptions =
-      voiceovers.map(
-        (voice, index) => ({
-          id: `vt-${Date.now()}-${index}`,
-          text: `[Voice ${
-            index + 1
-          }] Transcribed text`,
-          startTime:
-            voice.startTime,
-          endTime:
-            voice.endTime,
-        })
-      );
+    const nc = voiceovers.map((v, i) => ({
+      id: `vt-${Date.now()}-${i}`,
+      text: `[Voice ${i + 1}] Transcribed text`,
+      startTime: v.startTime,
+      endTime: v.endTime,
+    }));
 
-    setCaptions((prev) => [
-      ...prev,
-      ...nextCaptions,
-    ]);
+    setCaptions((p) => [...p, ...nc]);
 
     setAiLoading(false);
 
     setSheet("text");
 
-    toast(
-      `Transcribed ${voiceovers.length} track(s)`,
-      "success"
-    );
+    toast(`Transcribed ${voiceovers.length} track(s)`, "success");
   };
 
-  /* =======================================================
-     FFmpeg FILE CLEANUP
-  ======================================================= */
+  /* =========================================================
+     FFmpeg CLEANUP
+  ========================================================= */
 
-  const deleteFFmpegFile = async (
-    filename
-  ) => {
-    try {
-      await ffmpeg.deleteFile(
-        filename
-      );
-    } catch {}
+  const cleanupFFmpegFiles = async () => {
+    const files = [
+      "input.mp4",
+      "output.mp4",
+      "font.ttf",
+    ];
+
+    for (const name of files) {
+      try {
+        await ffmpeg.deleteFile(name);
+      } catch {
+        // File may not exist.
+      }
+    }
   };
 
-  /* =======================================================
+  /* =========================================================
      POST / UPLOAD
-  ======================================================= */
+  ========================================================= */
 
   const handlePost = async () => {
-    if (uploading) return;
+    if (uploading) {
+      return;
+    }
 
     if (!file) {
-      toast(
-        "No video selected",
-        "error"
-      );
-
+      toast("No video selected", "error");
       return;
     }
 
     if (!title.trim()) {
-      setPostErr(
-        "Add a title to post"
-      );
-
+      setPostErr("Add a title to post");
       setSheet("post");
       setSheetH("half");
-      setShowTools(false);
-
       return;
     }
+
+    const uploadUrl = getUploadUrl();
 
     setPostErr("");
     setUploading(true);
 
-    let uploadSucceeded = false;
-
     try {
-      /* ---------------------------------------------------
+      /* -----------------------------------------------------
          AUTH
-      --------------------------------------------------- */
+      ----------------------------------------------------- */
 
-      const headers =
-        getAuthHeaders();
+      const headers = getAuthHeaders();
 
-      console.log(
-        "[Upload] Backend:",
-        BACKEND
-      );
+      console.log("========== SHORT UPLOAD ==========");
+      console.log("Upload URL:", uploadUrl);
+      console.log("Original file:", file.name || "recorded-video");
+      console.log("Original type:", file.type);
+      console.log("Original size:", file.size);
 
-      console.log(
-        "[Upload] Endpoint:",
-        UPLOAD_URL
-      );
+      toast("Loading processing engine...", "info");
 
-      toast(
-        "Loading video processor...",
-        "info"
-      );
-
-      /* ---------------------------------------------------
+      /* -----------------------------------------------------
          LOAD FFMPEG
-      --------------------------------------------------- */
+      ----------------------------------------------------- */
 
       await loadFFmpeg();
 
-      /* ---------------------------------------------------
+      /* -----------------------------------------------------
          CLEAN OLD FILES
-      --------------------------------------------------- */
+      ----------------------------------------------------- */
 
-      await deleteFFmpegFile(
-        "input.mp4"
-      );
+      await cleanupFFmpegFiles();
 
-      await deleteFFmpegFile(
-        "input.webm"
-      );
-
-      await deleteFFmpegFile(
-        "output.mp4"
-      );
-
-      await deleteFFmpegFile(
-        "font.ttf"
-      );
-
-      /* ---------------------------------------------------
+      /* -----------------------------------------------------
          LOAD FONT
-      --------------------------------------------------- */
+      ----------------------------------------------------- */
 
       let hasFont = false;
 
       try {
-        const fontResponse =
-          await fetch(
-            "https://raw.githubusercontent.com/google/fonts/main/ofl/roboto/Roboto%5Bwdth%2Cwght%5D.ttf"
-          );
+        const fontRes = await fetch(
+          "https://raw.githubusercontent.com/google/fonts/main/ofl/roboto/Roboto%5Bwdth%2Cwght%5D.ttf"
+        );
 
-        if (fontResponse.ok) {
-          const fontBuffer =
-            await fontResponse.arrayBuffer();
+        if (fontRes.ok) {
+          const fontBuffer = await fontRes.arrayBuffer();
 
           await ffmpeg.writeFile(
             "font.ttf",
-            new Uint8Array(
-              fontBuffer
-            )
+            new Uint8Array(fontBuffer)
           );
 
           hasFont = true;
         }
-      } catch (fontError) {
+      } catch (fontErr) {
         console.warn(
-          "[Upload] Font loading skipped:",
-          fontError
+          "Font loading skipped:",
+          fontErr
         );
       }
 
-      /* ---------------------------------------------------
-         READ INPUT VIDEO
-      --------------------------------------------------- */
+      /* -----------------------------------------------------
+         READ ORIGINAL VIDEO
+      ----------------------------------------------------- */
 
-      toast(
-        "Preparing video...",
-        "info"
-      );
+      toast("Reading video...", "info");
 
       let inputData;
 
       try {
-        inputData =
-          await fetchFile(file);
-      } catch (fetchError) {
+        inputData = await fetchFile(file);
+      } catch (fetchErr) {
         console.warn(
-          "[Upload] fetchFile failed:",
-          fetchError
+          "fetchFile failed, using arrayBuffer:",
+          fetchErr
         );
 
-        const arrayBuffer =
-          await file.arrayBuffer();
-
-        inputData =
-          new Uint8Array(
-            arrayBuffer
+        if (!file.arrayBuffer) {
+          throw new Error(
+            "Browser could not read the selected video."
           );
+        }
+
+        const arrayBuffer = await file.arrayBuffer();
+
+        inputData = new Uint8Array(arrayBuffer);
       }
 
-      if (
-        !inputData ||
-        !inputData.length
-      ) {
+      if (!inputData || inputData.length === 0) {
         throw new Error(
           "Could not read the selected video."
         );
       }
-
-      console.log(
-        "[Upload] Input bytes:",
-        inputData.length
-      );
-
-      /* ---------------------------------------------------
-         WRITE INPUT
-
-         Always write it as input.mp4.
-         FFmpeg detects the actual format from
-         the file contents when possible.
-      --------------------------------------------------- */
 
       await ffmpeg.writeFile(
         "input.mp4",
         inputData
       );
 
-      /* ---------------------------------------------------
+      /* -----------------------------------------------------
          BUILD FFMPEG COMMAND
-      --------------------------------------------------- */
+      ----------------------------------------------------- */
 
       const cmd = [
         "-i",
         "input.mp4",
       ];
 
-      /* ---------------------------------------------------
+      /* -----------------------------------------------------
          TRIM
+      ----------------------------------------------------- */
 
-         Put -ss after input for compatibility.
-      --------------------------------------------------- */
-
-      const trimStart =
-        Number.isFinite(trimS)
-          ? Math.max(0, trimS)
-          : 0;
-
-      const trimEnd =
-        Number.isFinite(trimE)
-          ? Math.max(
-              trimStart + 0.1,
-              trimE
-            )
-          : safeDur;
-
-      const trimDuration =
-        trimEnd - trimStart;
-
-      if (trimStart > 0) {
+      if (trimE - trimS > 0.1) {
         cmd.push(
           "-ss",
-          String(trimStart)
-        );
-      }
-
-      if (
-        trimDuration > 0 &&
-        trimDuration <
-          safeDur + 0.5
-      ) {
-        cmd.push(
+          String(Math.max(0, trimS)),
           "-t",
-          String(trimDuration)
+          String(Math.max(0.1, trimE - trimS))
         );
       }
-
-      /* ---------------------------------------------------
-         VIDEO FILTERS
-      --------------------------------------------------- */
 
       const vf = [];
 
-      /* Color */
+      /* -----------------------------------------------------
+         COLOR
+      ----------------------------------------------------- */
 
       const eqParts = [];
 
-      if (
-        filters.brightness !== 1
-      ) {
+      if (filters.brightness !== 1) {
         eqParts.push(
           `brightness=${(
             filters.brightness - 1
@@ -1703,23 +1195,15 @@ export default function UploadShorts() {
         );
       }
 
-      if (
-        filters.contrast !== 1
-      ) {
+      if (filters.contrast !== 1) {
         eqParts.push(
-          `contrast=${filters.contrast.toFixed(
-            2
-          )}`
+          `contrast=${filters.contrast.toFixed(2)}`
         );
       }
 
-      if (
-        filters.saturation !== 1
-      ) {
+      if (filters.saturation !== 1) {
         eqParts.push(
-          `saturation=${filters.saturation.toFixed(
-            2
-          )}`
+          `saturation=${filters.saturation.toFixed(2)}`
         );
       }
 
@@ -1742,9 +1226,7 @@ export default function UploadShorts() {
       }
 
       if (filters.blackwhite > 0) {
-        vf.push(
-          "hue=s=0"
-        );
+        vf.push("hue=s=0");
       }
 
       if (filters.warm > 0) {
@@ -1767,173 +1249,115 @@ export default function UploadShorts() {
         );
       }
 
-      /* ---------------------------------------------------
+      /* -----------------------------------------------------
          EXTRA EFFECTS
-      --------------------------------------------------- */
+      ----------------------------------------------------- */
 
-      if (
-        extraFx.includes(
-          "vignette"
-        )
-      ) {
+      if (extraFx.includes("vignette")) {
         vf.push(
           "vignette=angle=PI/4:mode=forward"
         );
       }
 
-      if (
-        extraFx.includes(
-          "letterbox"
-        )
-      ) {
+      if (extraFx.includes("letterbox")) {
         vf.push(
           "pad=ih*9/16:ih:(ow-iw)/2:(oh-ih)/2:black"
         );
       }
 
-      if (
-        extraFx.includes(
-          "mirror"
-        )
-      ) {
+      if (extraFx.includes("mirror")) {
         vf.push("hflip");
       }
 
-      /* ---------------------------------------------------
+      /* -----------------------------------------------------
          TEXT
-      --------------------------------------------------- */
+      ----------------------------------------------------- */
 
       if (hasFont) {
-        texts.forEach((text) => {
-          const start =
-            Math.max(
-              0,
-              text.startTime -
-                trimStart
-            );
+        texts.forEach((t) => {
+          const rs = Math.max(
+            0,
+            t.startTime - trimS
+          );
 
-          const end =
-            Math.max(
-              start + 0.1,
-              text.endTime -
-                trimStart
-            );
+          const re = Math.max(
+            rs + 0.1,
+            t.endTime - trimS
+          );
 
           const px = Math.round(
-            (text.x / 100) *
-              1080
+            (t.x / 100) * 1080
           );
 
           const py = Math.round(
-            (text.y / 100) *
-              1920
+            (t.y / 100) * 1920
           );
 
-          const fontSize =
-            Math.round(
-              text.size * 2.5
-            );
+          const fs = Math.round(
+            t.size * 2.5
+          );
 
-          const safeText =
-            String(
-              text.text || ""
-            )
-              .replace(
-                /\\/g,
-                "\\\\"
-              )
-              .replace(
-                /'/g,
-                "'\\''"
-              )
-              .replace(
-                /:/g,
-                "\\:"
-              );
+          const esc = String(t.text || "")
+            .replace(/\\/g, "\\\\")
+            .replace(/'/g, "'\\''")
+            .replace(/:/g, "\\:");
 
           vf.push(
             `drawtext=` +
               `fontfile=font.ttf:` +
-              `text='${safeText}':` +
+              `text='${esc}':` +
               `x=${px}:` +
               `y=${py}:` +
-              `fontsize=${fontSize}:` +
+              `fontsize=${fs}:` +
               `fontcolor=${String(
-                text.color ||
-                  "#ffffff"
-              ).replace(
-                "#",
-                "0x"
-              )}:` +
-              `enable='between(t,${start.toFixed(
+                t.color || "#fff"
+              ).replace("#", "0x")}:` +
+              `enable='between(t,${rs.toFixed(
                 2
-              )},${end.toFixed(2)})'`
+              )},${re.toFixed(2)})'`
           );
         });
 
-        /* -------------------------------------------------
+        /* ---------------------------------------------------
            CAPTIONS
-        ------------------------------------------------- */
+        --------------------------------------------------- */
 
-        captions.forEach(
-          (caption) => {
-            const start =
-              Math.max(
-                0,
-                caption.startTime -
-                  trimStart
-              );
+        captions.forEach((c) => {
+          const rs = Math.max(
+            0,
+            c.startTime - trimS
+          );
 
-            const end =
-              Math.max(
-                start + 0.1,
-                caption.endTime -
-                  trimStart
-              );
+          const re = Math.max(
+            rs + 0.1,
+            c.endTime - trimS
+          );
 
-            const safeText =
-              String(
-                caption.text ||
-                  ""
-              )
-                .replace(
-                  /\\/g,
-                  "\\\\"
-                )
-                .replace(
-                  /'/g,
-                  "'\\''"
-                )
-                .replace(
-                  /:/g,
-                  "\\:"
-                );
+          const esc = String(c.text || "")
+            .replace(/\\/g, "\\\\")
+            .replace(/'/g, "'\\''")
+            .replace(/:/g, "\\:");
 
-            vf.push(
-              `drawtext=` +
-                `fontfile=font.ttf:` +
-                `text='${safeText}':` +
-                `x=(w-tw)/2:` +
-                `y=h-180:` +
-                `fontsize=56:` +
-                `fontcolor=white:` +
-                `borderw=3:` +
-                `bordercolor=black:` +
-                `enable='between(t,${start.toFixed(
-                  2
-                )},${end.toFixed(
-                  2
-                )})'`
-            );
-          }
-        );
+          vf.push(
+            `drawtext=` +
+              `fontfile=font.ttf:` +
+              `text='${esc}':` +
+              `x=(w-tw)/2:` +
+              `y=h-180:` +
+              `fontsize=56:` +
+              `fontcolor=white:` +
+              `borderw=3:` +
+              `bordercolor=black:` +
+              `enable='between(t,${rs.toFixed(
+                2
+              )},${re.toFixed(2)})'`
+          );
+        });
       }
 
-      /* ---------------------------------------------------
-         SHORTS RESOLUTION
-
-         Force vertical 1080x1920.
-      --------------------------------------------------- */
+      /* -----------------------------------------------------
+         FORCE SHORTS RESOLUTION
+      ----------------------------------------------------- */
 
       vf.push(
         "scale=1080:1920:force_original_aspect_ratio=decrease"
@@ -1950,9 +1374,9 @@ export default function UploadShorts() {
         );
       }
 
-      /* ---------------------------------------------------
+      /* -----------------------------------------------------
          AUDIO
-      --------------------------------------------------- */
+      ----------------------------------------------------- */
 
       if (volume !== 1) {
         cmd.push(
@@ -1961,9 +1385,9 @@ export default function UploadShorts() {
         );
       }
 
-      /* ---------------------------------------------------
-         OUTPUT CODECS
-      --------------------------------------------------- */
+      /* -----------------------------------------------------
+         OUTPUT
+      ----------------------------------------------------- */
 
       cmd.push(
         "-c:v",
@@ -1978,14 +1402,11 @@ export default function UploadShorts() {
         "-b:v",
         "5000k",
 
-        "-maxrate",
-        "6000k",
-
-        "-bufsize",
-        "10000k",
-
         "-r",
         "30",
+
+        "-movflags",
+        "+faststart",
 
         "-c:a",
         "aac",
@@ -1993,74 +1414,60 @@ export default function UploadShorts() {
         "-b:a",
         "128k",
 
-        "-movflags",
-        "+faststart",
-
-        "-shortest",
-
         "output.mp4"
       );
 
       console.log(
-        "[Upload] FFmpeg command:",
-        cmd
+        "FFmpeg command:",
+        cmd.join(" ")
       );
 
-      /* ---------------------------------------------------
-         EXECUTE
-      --------------------------------------------------- */
+      toast("Processing video...", "info");
 
-      toast(
-        "Processing video...",
-        "info"
-      );
+      /* -----------------------------------------------------
+         RUN FFMPEG
+      ----------------------------------------------------- */
 
       await ffmpeg.exec(cmd);
 
-      /* ---------------------------------------------------
+      /* -----------------------------------------------------
          READ OUTPUT
-      --------------------------------------------------- */
+      ----------------------------------------------------- */
 
       const outputData =
-        await ffmpeg.readFile(
-          "output.mp4"
-        );
+        await ffmpeg.readFile("output.mp4");
 
       if (
         !outputData ||
-        outputData.length <
-          1000
+        outputData.length < 1000
       ) {
         throw new Error(
           "FFmpeg produced an invalid video."
         );
       }
 
-      console.log(
-        "[Upload] Output bytes:",
-        outputData.length
-      );
-
       /*
-        IMPORTANT FIX:
+       * Important:
+       * Uint8Array.buffer can sometimes contain a larger
+       * underlying ArrayBuffer. Use the exact byte range.
+       */
 
-        Do NOT use:
+      const outputBytes =
+        outputData instanceof Uint8Array
+          ? outputData
+          : new Uint8Array(outputData);
 
-        new Blob([outputData.buffer])
-
-        because Uint8Array.buffer can sometimes
-        contain more data than the actual view.
-
-        Use the Uint8Array directly.
-      */
-
-      const outputBlob =
-        new Blob(
-          [outputData],
-          {
-            type: "video/mp4",
-          }
-        );
+      const outputBlob = new Blob(
+        [
+          outputBytes.slice(
+            0,
+            outputBytes.length
+          ),
+        ],
+        {
+          type: "video/mp4",
+        }
+      );
 
       if (!outputBlob.size) {
         throw new Error(
@@ -2069,16 +1476,15 @@ export default function UploadShorts() {
       }
 
       console.log(
-        "[Upload] Processed video size:",
+        "Processed video size:",
         outputBlob.size
       );
 
-      /* ---------------------------------------------------
-         FORM DATA
-      --------------------------------------------------- */
+      /* -----------------------------------------------------
+         BUILD FORM DATA
+      ----------------------------------------------------- */
 
-      const formData =
-        new FormData();
+      const formData = new FormData();
 
       formData.append(
         "video",
@@ -2102,8 +1508,8 @@ export default function UploadShorts() {
       );
 
       /*
-        Backend fields
-      */
+       * These names match the fields you were already using.
+       */
 
       formData.append(
         "is_short",
@@ -2120,119 +1526,65 @@ export default function UploadShorts() {
         "none"
       );
 
-      /* ---------------------------------------------------
-         DEBUG FORM DATA
-      --------------------------------------------------- */
+      /* -----------------------------------------------------
+         UPLOAD
+      ----------------------------------------------------- */
+
+      toast("Uploading short...", "info");
 
       console.log(
-        "[Upload] Upload URL:",
-        UPLOAD_URL
+        "Uploading to:",
+        uploadUrl
       );
 
       console.log(
-        "[Upload] FormData:"
-      );
-
-      for (const [
-        key,
-        value,
-      ] of formData.entries()) {
-        if (value instanceof File) {
-          console.log(
-            key,
-            {
-              name: value.name,
-              type: value.type,
-              size: value.size,
-            }
-          );
-        } else {
-          console.log(
-            key,
-            value
-          );
-        }
-      }
-
-      /* ---------------------------------------------------
-         SEND TO BACKEND
-      --------------------------------------------------- */
-
-      toast(
-        "Uploading video...",
-        "info"
+        "FormData video size:",
+        outputBlob.size
       );
 
       /*
-        IMPORTANT:
+       * DO NOT manually set Content-Type here.
+       *
+       * The browser/Axios must generate:
+       *
+       * multipart/form-data; boundary=...
+       *
+       * Setting Content-Type manually can break uploads.
+       */
 
-        DO NOT set:
-          Content-Type: multipart/form-data
+      const response = await axios.post(
+        uploadUrl,
+        formData,
+        {
+          headers: {
+            ...headers,
+          },
 
-        Axios/browser must create the multipart
-        boundary automatically.
-      */
+          timeout:
+            10 * 60 * 1000,
 
-      const response =
-        await axios.post(
-          UPLOAD_URL,
-          formData,
-          {
-            headers: {
-              ...headers,
-            },
+          maxContentLength:
+            Infinity,
 
-            timeout:
-              10 * 60 * 1000,
+          maxBodyLength:
+            Infinity,
 
-            maxContentLength:
-              Infinity,
-
-            maxBodyLength:
-              Infinity,
-
-            onUploadProgress:
-              (progressEvent) => {
-                if (
-                  progressEvent.total
-                ) {
-                  const percent =
-                    Math.round(
-                      (progressEvent.loaded /
-                        progressEvent.total) *
-                        100
-                    );
-
-                  console.log(
-                    `[Upload] ${percent}%`
-                  );
-                }
-              },
-          }
-        );
+          validateStatus: (status) =>
+            status >= 200 &&
+            status < 300,
+        }
+      );
 
       console.log(
-        "[Upload] Success:",
+        "Upload successful:",
         response.data
       );
 
-      uploadSucceeded = true;
+      /* -----------------------------------------------------
+         CLEANUP
+      ----------------------------------------------------- */
 
-      /* ---------------------------------------------------
-         CLEAN FFMPEG
-      --------------------------------------------------- */
-
-      await deleteFFmpegFile(
-        "output.mp4"
-      );
-
-      await deleteFFmpegFile(
-        "input.mp4"
-      );
-
-      await deleteFFmpegFile(
-        "font.ttf"
-      );
+      await cleanupFFmpegFiles();
 
       setSuccess(true);
 
@@ -2240,7 +1592,7 @@ export default function UploadShorts() {
         "Posted successfully!",
         "success"
       );
-    } catch (error) {
+    } catch (err) {
       console.error(
         "================================"
       );
@@ -2255,59 +1607,69 @@ export default function UploadShorts() {
 
       console.error(
         "Upload URL:",
-        UPLOAD_URL
+        getUploadUrl()
       );
 
       console.error(
-        "Error:",
-        error
+        "Error message:",
+        err?.message
       );
 
       console.error(
-        "Message:",
-        error?.message
+        "Error code:",
+        err?.code
       );
 
       console.error(
         "Status:",
-        error?.response?.status
+        err?.response?.status
       );
 
       console.error(
         "Response:",
-        error?.response?.data
+        err?.response?.data
       );
 
       console.error(
-        "Headers:",
-        error?.response?.headers
+        "Response headers:",
+        err?.response?.headers
       );
 
+      console.error(
+        "Request:",
+        err?.request
+      );
+
+      /* -----------------------------------------------------
+         EXTRACT BACKEND ERROR
+      ----------------------------------------------------- */
+
       const status =
-        error?.response?.status;
+        err?.response?.status;
 
-      const responseData =
-        error?.response?.data;
+      const data =
+        err?.response?.data;
 
-      let backendError =
-        responseData?.error ||
-        responseData?.message;
+      let backendError = "";
 
-      if (
-        typeof responseData ===
-        "string"
-      ) {
+      if (typeof data === "string") {
+        backendError = data;
+      } else if (data) {
         backendError =
-          responseData;
+          data.error ||
+          data.message ||
+          data.detail ||
+          "";
       }
 
-      /* ---------------------------------------------------
-         AUTH ERROR
-      --------------------------------------------------- */
+      /* -----------------------------------------------------
+         AUTH FAILURE
+      ----------------------------------------------------- */
 
       if (
         status === 401 ||
-        status === 403
+        status === 403 ||
+        backendError === "User not found."
       ) {
         localStorage.removeItem(
           "mintza_token"
@@ -2325,24 +1687,35 @@ export default function UploadShorts() {
         return;
       }
 
-      /* ---------------------------------------------------
-         NETWORK ERROR
-      --------------------------------------------------- */
+      /* -----------------------------------------------------
+         PAYLOAD / VALIDATION ERROR
+      ----------------------------------------------------- */
 
-      if (!error.response) {
+      if (
+        status === 400 ||
+        status === 422
+      ) {
         toast(
-          "Cannot connect to the backend. Check your API URL and server.",
+          backendError ||
+            "The server rejected the video upload.",
           "error"
+        );
+
+        setPostErr(
+          backendError ||
+            "The server rejected the video upload."
         );
 
         return;
       }
 
-      /* ---------------------------------------------------
+      /* -----------------------------------------------------
          FILE TOO LARGE
-      --------------------------------------------------- */
+      ----------------------------------------------------- */
 
-      if (status === 413) {
+      if (
+        status === 413
+      ) {
         toast(
           "Video is too large for the server.",
           "error"
@@ -2351,91 +1724,87 @@ export default function UploadShorts() {
         return;
       }
 
-      /* ---------------------------------------------------
-         VALIDATION
-      --------------------------------------------------- */
-
-      if (status === 400) {
-        toast(
-          backendError ||
-            "The server rejected the video.",
-          "error"
-        );
-
-        return;
-      }
-
-      /* ---------------------------------------------------
+      /* -----------------------------------------------------
          SERVER ERROR
-      --------------------------------------------------- */
+      ----------------------------------------------------- */
 
       if (
         status >= 500
       ) {
         toast(
           backendError ||
-            "Server error while uploading the video.",
+            "The upload server encountered an error.",
           "error"
         );
 
         return;
       }
 
+      /* -----------------------------------------------------
+         NETWORK / CORS / SERVER OFFLINE
+      ----------------------------------------------------- */
+
+      if (
+        !err.response
+      ) {
+        if (
+          err.code ===
+          "ECONNABORTED"
+        ) {
+          toast(
+            "Upload timed out. Try a shorter or smaller video.",
+            "error"
+          );
+        } else {
+          toast(
+            "Cannot connect to the upload server. Check your backend/API URL.",
+            "error"
+          );
+        }
+
+        return;
+      }
+
+      /* -----------------------------------------------------
+         GENERIC
+      ----------------------------------------------------- */
+
       toast(
         backendError ||
-          error?.message ||
+          err?.message ||
           "Video upload failed.",
         "error"
       );
     } finally {
-      /*
-        Always clean FFmpeg files.
-      */
-
-      await deleteFFmpegFile(
-        "output.mp4"
-      );
-
-      await deleteFFmpegFile(
-        "input.mp4"
-      );
-
-      await deleteFFmpegFile(
-        "font.ttf"
-      );
+      try {
+        await cleanupFFmpegFiles();
+      } catch {
+        // Ignore cleanup errors.
+      }
 
       setUploading(false);
-
-      if (!uploadSucceeded) {
-        console.warn(
-          "[Upload] Upload did not complete."
-        );
-      }
     }
   };
 
-  /* =======================================================
+  /* =========================================================
      FORMAT TIME
-  ======================================================= */
+  ========================================================= */
 
-  const fmt = (seconds) => {
-    if (
-      !seconds ||
-      !Number.isFinite(seconds)
-    ) {
+  const fmt = (s) => {
+    if (!s || !isFinite(s)) {
       return "0:00";
     }
 
     return `${Math.floor(
-      seconds / 60
+      s / 60
     )}:${String(
-      Math.floor(seconds % 60)
+      Math.floor(s % 60)
     ).padStart(2, "0")}`;
   };
 
-  /* =======================================================
-     SHEET CONTROL
-  ======================================================= */
+  /* =========================================================
+     SHEETS
+  ========================================================= */
 
   const openSheet = (id) => {
     if (sheet === id) {
@@ -2457,9 +1826,9 @@ export default function UploadShorts() {
     }, 250);
   };
 
-  /* =======================================================
+  /* =========================================================
      SUCCESS PAGE
-  ======================================================= */
+  ========================================================= */
 
   if (success) {
     return (
@@ -2492,9 +1861,7 @@ export default function UploadShorts() {
 
         <div className="flex flex-col gap-3 w-full max-w-[280px]">
           <button
-            onClick={() =>
-              navigate("/")
-            }
+            onClick={() => navigate("/")}
             className="w-full py-3.5 rounded-xl font-bold text-black transition active:scale-[0.97]"
             style={{
               background: TK.pink,
@@ -2522,15 +1889,15 @@ export default function UploadShorts() {
     );
   }
 
-  /* =======================================================
+  /* =========================================================
      SHEET CONTENT
-  ======================================================= */
+  ========================================================= */
 
   const sheetContent = () => {
     switch (sheet) {
-      /* ===================================================
+      /* -----------------------------------------------------
          TRIM
-      =================================================== */
+      ----------------------------------------------------- */
 
       case "trim":
         return (
@@ -2647,18 +2014,13 @@ export default function UploadShorts() {
                 max={safeDur}
                 step="0.1"
                 value={trimS}
-                onChange={(event) => {
-                  const value =
-                    Number(
-                      event.target
-                        .value
-                    );
+                onChange={(e) => {
+                  const v =
+                    +e.target.value;
 
-                  if (
-                    value < trimE
-                  ) {
-                    setTrimS(value);
-                    seek(value);
+                  if (v < trimE) {
+                    setTrimS(v);
+                    seek(v);
                   }
                 }}
                 className="tk-range w-full"
@@ -2682,17 +2044,12 @@ export default function UploadShorts() {
                 max={safeDur}
                 step="0.1"
                 value={trimE}
-                onChange={(event) => {
-                  const value =
-                    Number(
-                      event.target
-                        .value
-                    );
+                onChange={(e) => {
+                  const v =
+                    +e.target.value;
 
-                  if (
-                    value > trimS
-                  ) {
-                    setTrimE(value);
+                  if (v > trimS) {
+                    setTrimE(v);
                   }
                 }}
                 className="tk-range w-full"
@@ -2714,12 +2071,9 @@ export default function UploadShorts() {
                 max="2"
                 step="0.1"
                 value={volume}
-                onChange={(event) =>
+                onChange={(e) =>
                   setVolume(
-                    Number(
-                      event.target
-                        .value
-                    )
+                    +e.target.value
                   )
                 }
                 className="tk-range flex-1"
@@ -2741,9 +2095,9 @@ export default function UploadShorts() {
           </div>
         );
 
-      /* ===================================================
+      /* -----------------------------------------------------
          TEXT
-      =================================================== */
+      ----------------------------------------------------- */
 
       case "text":
         return (
@@ -2762,29 +2116,22 @@ export default function UploadShorts() {
               Add Text
             </button>
 
-            {texts.map((text) => (
+            {texts.map((t) => (
               <div
-                key={text.id}
+                key={t.id}
                 onClick={() => {
-                  setSelTextId(
-                    text.id
-                  );
-
-                  setEditTextVal(
-                    text.text
-                  );
+                  setSelTextId(t.id);
+                  setEditTextVal(t.text);
                 }}
                 className="p-3 rounded-xl border transition cursor-pointer"
                 style={{
                   background:
-                    selTextId ===
-                    text.id
+                    selTextId === t.id
                       ? TK.surfaceLight
                       : "transparent",
 
                   borderColor:
-                    selTextId ===
-                    text.id
+                    selTextId === t.id
                       ? TK.pink
                       : TK.border,
                 }}
@@ -2798,18 +2145,16 @@ export default function UploadShorts() {
                     }}
                   >
                     {fmt(
-                      text.startTime
+                      t.startTime
                     )}{" "}
                     –{" "}
-                    {fmt(
-                      text.endTime
-                    )}
+                    {fmt(t.endTime)}
                   </span>
 
                   <button
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      delText(text.id);
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      delText(t.id);
                     }}
                     style={{
                       color:
@@ -2820,27 +2165,23 @@ export default function UploadShorts() {
                   </button>
                 </div>
 
-                {selTextId ===
-                text.id ? (
+                {selTextId === t.id ? (
                   <div className="space-y-2 mt-2">
                     <input
                       value={
                         editTextVal
                       }
-                      onChange={(
-                        event
-                      ) => {
+                      onChange={(e) => {
                         setEditTextVal(
-                          event.target
-                            .value
+                          e.target.value
                         );
 
                         updText(
-                          text.id,
+                          t.id,
                           {
-                            text:
-                              event.target
-                                .value,
+                            text: e
+                              .target
+                              .value,
                           }
                         );
                       }}
@@ -2868,20 +2209,15 @@ export default function UploadShorts() {
                           type="range"
                           min={12}
                           max={60}
-                          value={
-                            text.size
-                          }
-                          onChange={(
-                            event
-                          ) =>
+                          value={t.size}
+                          onChange={(e) =>
                             updText(
-                              text.id,
+                              t.id,
                               {
-                                size: Number(
-                                  event
+                                size:
+                                  +e
                                     .target
-                                    .value
-                                ),
+                                    .value,
                               }
                             )
                           }
@@ -2904,20 +2240,15 @@ export default function UploadShorts() {
                           type="range"
                           min={5}
                           max={95}
-                          value={
-                            text.y
-                          }
-                          onChange={(
-                            event
-                          ) =>
+                          value={t.y}
+                          onChange={(e) =>
                             updText(
-                              text.id,
+                              t.id,
                               {
-                                y: Number(
-                                  event
+                                y:
+                                  +e
                                     .target
-                                    .value
-                                ),
+                                    .value,
                               }
                             )
                           }
@@ -2929,17 +2260,13 @@ export default function UploadShorts() {
                     <div className="flex items-center gap-2">
                       <input
                         type="color"
-                        value={
-                          text.color
-                        }
-                        onChange={(
-                          event
-                        ) =>
+                        value={t.color}
+                        onChange={(e) =>
                           updText(
-                            text.id,
+                            t.id,
                             {
                               color:
-                                event
+                                e
                                   .target
                                   .value,
                             }
@@ -2951,21 +2278,21 @@ export default function UploadShorts() {
                       <button
                         onClick={() =>
                           updText(
-                            text.id,
+                            t.id,
                             {
                               bold:
-                                !text.bold,
+                                !t.bold,
                             }
                           )
                         }
                         className="px-2.5 py-1.5 rounded-lg text-xs font-bold transition"
                         style={{
                           background:
-                            text.bold
+                            t.bold
                               ? `${TK.pink}25`
                               : TK.surface,
                           color:
-                            text.bold
+                            t.bold
                               ? TK.pink
                               : TK.textTertiary,
                         }}
@@ -2976,7 +2303,7 @@ export default function UploadShorts() {
                   </div>
                 ) : (
                   <p className="text-sm truncate">
-                    {text.text}
+                    {t.text}
                   </p>
                 )}
               </div>
@@ -3012,8 +2339,7 @@ export default function UploadShorts() {
                 </button>
               </div>
 
-              {captions.length ===
-                0 && (
+              {captions.length === 0 && (
                 <p
                   className="text-[11px] text-center py-3"
                   style={{
@@ -3025,73 +2351,62 @@ export default function UploadShorts() {
                 </p>
               )}
 
-              {captions.map(
-                (caption) => (
-                  <div
-                    key={caption.id}
-                    onClick={() =>
-                      setSelCapId(
-                        caption.id
-                      )
-                    }
-                    className="flex items-center gap-2 py-2 px-2.5 rounded-lg mb-1 text-xs cursor-pointer transition"
-                    style={{
-                      background:
-                        selCapId ===
-                        caption.id
-                          ? `${TK.pink}12`
-                          : "transparent",
+              {captions.map((c) => (
+                <div
+                  key={c.id}
+                  onClick={() =>
+                    setSelCapId(c.id)
+                  }
+                  className="flex items-center gap-2 py-2 px-2.5 rounded-lg mb-1 text-xs cursor-pointer transition"
+                  style={{
+                    background:
+                      selCapId === c.id
+                        ? `${TK.pink}12`
+                        : "transparent",
 
+                    color:
+                      selCapId === c.id
+                        ? TK.pink
+                        : TK.textSecondary,
+                  }}
+                >
+                  <span className="flex-1 truncate">
+                    {c.text}
+                  </span>
+
+                  <span
+                    className="text-[9px] font-mono"
+                    style={{
                       color:
-                        selCapId ===
-                        caption.id
-                          ? TK.pink
-                          : TK.textSecondary,
+                        TK.textTertiary,
                     }}
                   >
-                    <span className="flex-1 truncate">
-                      {caption.text}
-                    </span>
+                    {fmt(
+                      c.startTime
+                    )}
+                  </span>
 
-                    <span
-                      className="text-[9px] font-mono"
-                      style={{
-                        color:
-                          TK.textTertiary,
-                      }}
-                    >
-                      {fmt(
-                        caption.startTime
-                      )}
-                    </span>
-
-                    <button
-                      onClick={(
-                        event
-                      ) => {
-                        event.stopPropagation();
-
-                        delCap(
-                          caption.id
-                        );
-                      }}
-                      style={{
-                        color:
-                          TK.textTertiary,
-                      }}
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </div>
-                )
-              )}
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      delCap(c.id);
+                    }}
+                    style={{
+                      color:
+                        TK.textTertiary,
+                    }}
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
             </div>
           </div>
         );
 
-      /* ===================================================
+      /* -----------------------------------------------------
          MUSIC
-      =================================================== */
+      ----------------------------------------------------- */
 
       case "music":
         return (
@@ -3161,15 +2476,15 @@ export default function UploadShorts() {
               Sounds
             </p>
 
-            {SOUNDS.map((sound) => (
+            {SOUNDS.map((s) => (
               <div
-                key={sound.id}
+                key={s.id}
                 className="relative"
               >
                 <button
                   onClick={() =>
                     navigate(
-                      `/sound/${sound.id}`
+                      `/sound/${s.id}`
                     )
                   }
                   className="flex items-center gap-3 p-3 rounded-xl w-full text-left transition active:scale-[0.98]"
@@ -3182,21 +2497,21 @@ export default function UploadShorts() {
                   <div
                     className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
                     style={{
-                      background: `${sound.color}18`,
+                      background: `${s.color}18`,
                     }}
                   >
                     <Music
                       className="w-4 h-4"
                       style={{
                         color:
-                          sound.color,
+                          s.color,
                       }}
                     />
                   </div>
 
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium truncate">
-                      {sound.name}
+                      {s.name}
                     </p>
 
                     <p
@@ -3206,24 +2521,22 @@ export default function UploadShorts() {
                           TK.textTertiary,
                       }}
                     >
-                      {sound.artist} ·{" "}
-                      {
-                        sound.duration
-                      }
-                      s
+                      {s.artist} ·{" "}
+                      {s.duration}s
                     </p>
                   </div>
                 </button>
 
                 <button
                   onClick={() =>
-                    addMusic(sound)
+                    addMusic(s)
                   }
                   className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center transition active:scale-90"
                   style={{
                     background:
                       `${TK.pink}20`,
                   }}
+                  title="Add to video"
                 >
                   <Plus
                     className="w-4 h-4"
@@ -3236,8 +2549,7 @@ export default function UploadShorts() {
               </div>
             ))}
 
-            {musicTracks.length >
-              0 && (
+            {musicTracks.length > 0 && (
               <div
                 className="pt-2"
                 style={{
@@ -3255,9 +2567,9 @@ export default function UploadShorts() {
                 </p>
 
                 {musicTracks.map(
-                  (track) => (
+                  (m) => (
                     <div
-                      key={track.id}
+                      key={m.id}
                       className="flex items-center gap-2 py-1.5 px-2 rounded-lg text-xs"
                       style={{
                         color:
@@ -3268,18 +2580,18 @@ export default function UploadShorts() {
                         className="w-2 h-2 rounded-full"
                         style={{
                           background:
-                            track.color,
+                            m.color,
                         }}
                       />
 
                       <span className="flex-1 truncate">
-                        {track.name}
+                        {m.name}
                       </span>
 
                       <button
                         onClick={() =>
                           rmMusic(
-                            track.id
+                            m.id
                           )
                         }
                         style={{
@@ -3297,9 +2609,9 @@ export default function UploadShorts() {
           </div>
         );
 
-      /* ===================================================
+      /* -----------------------------------------------------
          EFFECTS
-      =================================================== */
+      ----------------------------------------------------- */
 
       case "effects":
         return (
@@ -3315,69 +2627,64 @@ export default function UploadShorts() {
             </p>
 
             <div className="grid grid-cols-4 gap-3">
-              {FILTERS.map(
-                (filter) => (
-                  <button
-                    key={
-                      filter.name
-                    }
-                    onClick={() =>
-                      applyFilter(
-                        filter.name
-                      )
-                    }
-                    className="flex flex-col items-center gap-1.5"
+              {FILTERS.map((f) => (
+                <button
+                  key={f.name}
+                  onClick={() =>
+                    applyFilter(
+                      f.name
+                    )
+                  }
+                  className="flex flex-col items-center gap-1.5"
+                >
+                  <div
+                    className="w-full aspect-square rounded-2xl overflow-hidden transition-all"
+                    style={{
+                      background:
+                        "linear-gradient(135deg, #333, #111)",
+                      filter:
+                        f.css,
+                      border:
+                        activeFilter ===
+                        f.name
+                          ? `2px solid ${TK.pink}`
+                          : "2px solid transparent",
+
+                      boxShadow:
+                        activeFilter ===
+                        f.name
+                          ? `0 0 16px ${TK.pinkGlow}`
+                          : "none",
+
+                      transform:
+                        activeFilter ===
+                        f.name
+                          ? "scale(1.05)"
+                          : "scale(1)",
+                    }}
                   >
-                    <div
-                      className="w-full aspect-square rounded-2xl overflow-hidden transition-all"
-                      style={{
-                        background:
-                          "linear-gradient(135deg, #333, #111)",
-                        filter:
-                          filter.css,
-
-                        border:
-                          activeFilter ===
-                          filter.name
-                            ? `2px solid ${TK.pink}`
-                            : "2px solid transparent",
-
-                        boxShadow:
-                          activeFilter ===
-                          filter.name
-                            ? `0 0 16px ${TK.pinkGlow}`
-                            : "none",
-
-                        transform:
-                          activeFilter ===
-                          filter.name
-                            ? "scale(1.05)"
-                            : "scale(1)",
-                      }}
-                    >
+                    <div className="w-full h-full flex items-center justify-center">
                       {activeFilter ===
-                        filter.name && (
-                        <div className="w-full h-full flex items-center justify-center">
-                          <Check className="w-5 h-5 text-white" />
-                        </div>
+                        f.name && (
+                        <Check className="w-5 h-5 text-white drop-shadow" />
                       )}
                     </div>
+                  </div>
 
-                    <span
-                      className="text-[10px] font-medium"
-                      style={{
-                        color:
-                          activeFilter ===
-                          filter.name
-                            ? TK.textPrimary
-                            : TK.textTertiary,
-                      }}
-                    >
-                      {filter.name}
-                    </span>
-                  </button>
-                )
-              )}
+                  <span
+                    className="text-[10px] font-medium"
+                    style={{
+                      color:
+                        activeFilter ===
+                        f.name
+                          ? TK.textPrimary
+                          : TK.textTertiary,
+                    }}
+                  >
+                    {f.name}
+                  </span>
+                </button>
+              ))}
             </div>
 
             <p
@@ -3416,23 +2723,23 @@ export default function UploadShorts() {
                   id: "mirror",
                   name: "Mirror",
                 },
-              ].map((effect) => (
+              ].map((fx) => (
                 <button
-                  key={effect.id}
+                  key={fx.id}
                   onClick={() =>
                     setExtraFx(
-                      (prev) =>
-                        prev.includes(
-                          effect.id
+                      (p) =>
+                        p.includes(
+                          fx.id
                         )
-                          ? prev.filter(
-                              (item) =>
-                                item !==
-                                effect.id
+                          ? p.filter(
+                              (e) =>
+                                e !==
+                                fx.id
                             )
                           : [
-                              ...prev,
-                              effect.id,
+                              ...p,
+                              fx.id,
                             ]
                     )
                   }
@@ -3440,36 +2747,36 @@ export default function UploadShorts() {
                   style={{
                     background:
                       extraFx.includes(
-                        effect.id
+                        fx.id
                       )
                         ? `${TK.pink}15`
                         : TK.surface,
 
                     borderColor:
                       extraFx.includes(
-                        effect.id
+                        fx.id
                       )
                         ? TK.pink
                         : TK.border,
 
                     color:
                       extraFx.includes(
-                        effect.id
+                        fx.id
                       )
                         ? TK.pink
                         : TK.textSecondary,
                   }}
                 >
-                  {effect.name}
+                  {fx.name}
                 </button>
               ))}
             </div>
           </div>
         );
 
-      /* ===================================================
+      /* -----------------------------------------------------
          STICKERS
-      =================================================== */
+      ----------------------------------------------------- */
 
       case "stickers":
         return (
@@ -3485,28 +2792,25 @@ export default function UploadShorts() {
             </p>
 
             <div className="grid grid-cols-6 gap-2">
-              {STICKERS.map(
-                (emoji) => (
-                  <button
-                    key={emoji}
-                    onClick={() =>
-                      addStk(emoji)
-                    }
-                    className="aspect-square rounded-xl flex items-center justify-center text-2xl transition active:scale-90"
-                    style={{
-                      background:
-                        TK.surface,
-                      border: `1px solid ${TK.border}`,
-                    }}
-                  >
-                    {emoji}
-                  </button>
-                )
-              )}
+              {STICKERS.map((e) => (
+                <button
+                  key={e}
+                  onClick={() =>
+                    addStk(e)
+                  }
+                  className="aspect-square rounded-xl flex items-center justify-center text-2xl transition active:scale-90"
+                  style={{
+                    background:
+                      TK.surface,
+                    border: `1px solid ${TK.border}`,
+                  }}
+                >
+                  {e}
+                </button>
+              ))}
             </div>
 
-            {stickers.length >
-              0 && (
+            {stickers.length > 0 && (
               <div
                 className="pt-2"
                 style={{
@@ -3514,9 +2818,9 @@ export default function UploadShorts() {
                 }}
               >
                 {stickers.map(
-                  (sticker) => (
+                  (s) => (
                     <div
-                      key={sticker.id}
+                      key={s.id}
                       className="flex items-center gap-2 py-1.5 px-2 text-xs"
                       style={{
                         color:
@@ -3524,9 +2828,7 @@ export default function UploadShorts() {
                       }}
                     >
                       <span className="text-lg">
-                        {
-                          sticker.emoji
-                        }
+                        {s.emoji}
                       </span>
 
                       <span
@@ -3536,18 +2838,18 @@ export default function UploadShorts() {
                         }}
                       >
                         {fmt(
-                          sticker.startTime
+                          s.startTime
                         )}{" "}
                         –{" "}
                         {fmt(
-                          sticker.endTime
+                          s.endTime
                         )}
                       </span>
 
                       <button
                         onClick={() =>
                           rmStk(
-                            sticker.id
+                            s.id
                           )
                         }
                         style={{
@@ -3565,9 +2867,9 @@ export default function UploadShorts() {
           </div>
         );
 
-      /* ===================================================
+      /* -----------------------------------------------------
          AI
-      =================================================== */
+      ----------------------------------------------------- */
 
       case "ai":
         return (
@@ -3601,88 +2903,79 @@ export default function UploadShorts() {
                 fn: aiVoiceText,
                 color: "#22C55E",
               },
-            ].map((tool) => {
-              const Icon =
-                tool.icon;
-
-              return (
-                <button
-                  key={tool.label}
-                  onClick={
-                    tool.fn
-                  }
-                  disabled={
-                    aiLoading
-                  }
-                  className="w-full flex items-center gap-3 p-3.5 rounded-xl text-left transition active:scale-[0.98] disabled:opacity-50"
+            ].map((t) => (
+              <button
+                key={t.label}
+                onClick={t.fn}
+                disabled={aiLoading}
+                className="w-full flex items-center gap-3 p-3.5 rounded-xl text-left transition active:scale-[0.98] disabled:opacity-50"
+                style={{
+                  background:
+                    TK.surface,
+                  border: `1px solid ${TK.border}`,
+                }}
+              >
+                <div
+                  className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
                   style={{
                     background:
-                      TK.surface,
-                    border: `1px solid ${TK.border}`,
+                      `${t.color}15`,
                   }}
                 >
-                  <div
-                    className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+                  <t.icon
+                    className="w-[18px] h-[18px]"
                     style={{
-                      background: `${tool.color}15`,
+                      color:
+                        t.color,
+                    }}
+                  />
+                </div>
+
+                <div className="flex-1">
+                  <p className="text-sm font-medium">
+                    {t.label}
+                  </p>
+
+                  <p
+                    className="text-[10px]"
+                    style={{
+                      color:
+                        TK.textTertiary,
                     }}
                   >
-                    <Icon
-                      className="w-[18px] h-[18px]"
-                      style={{
-                        color:
-                          tool.color,
-                      }}
-                    />
-                  </div>
+                    {t.desc}
+                  </p>
+                </div>
 
-                  <div className="flex-1">
-                    <p className="text-sm font-medium">
-                      {tool.label}
-                    </p>
-
-                    <p
-                      className="text-[10px]"
-                      style={{
-                        color:
-                          TK.textTertiary,
-                      }}
-                    >
-                      {tool.desc}
-                    </p>
-                  </div>
-
-                  {aiLoading && (
-                    <div
-                      className="w-4 h-4 border-2 rounded-full animate-spin"
-                      style={{
-                        borderColor:
-                          TK.pink,
-                        borderTopColor:
-                          "transparent",
-                      }}
-                    />
-                  )}
-                </button>
-              );
-            })}
+                {aiLoading && (
+                  <div
+                    className="w-4 h-4 border-2 rounded-full animate-spin"
+                    style={{
+                      borderColor:
+                        TK.pink,
+                      borderTopColor:
+                        "transparent",
+                    }}
+                  />
+                )}
+              </button>
+            ))}
           </div>
         );
 
-      /* ===================================================
+      /* -----------------------------------------------------
          POST
-      =================================================== */
+      ----------------------------------------------------- */
 
       case "post":
         return (
           <div className="space-y-3">
             <input
               value={title}
-              onChange={(event) => {
+              onChange={(e) => {
                 setTitle(
-                  event.target.value
+                  e.target.value
                 );
-
                 setPostErr("");
               }}
               placeholder="Add a title..."
@@ -3713,9 +3006,9 @@ export default function UploadShorts() {
 
             <textarea
               value={desc}
-              onChange={(event) =>
+              onChange={(e) =>
                 setDesc(
-                  event.target.value
+                  e.target.value
                 )
               }
               placeholder="Describe your video... use #hashtags and @mentions"
@@ -3737,43 +3030,36 @@ export default function UploadShorts() {
                 "comedy",
                 "education",
                 "lifestyle",
-              ].map(
-                (item) => (
-                  <button
-                    key={item}
-                    onClick={() =>
-                      setCategory(
-                        item
-                      )
-                    }
-                    className="px-3.5 py-1.5 rounded-full text-xs border whitespace-nowrap transition active:scale-[0.95]"
-                    style={{
-                      background:
-                        category ===
-                        item
-                          ? `${TK.pink}18`
-                          : "transparent",
+              ].map((c) => (
+                <button
+                  key={c}
+                  onClick={() =>
+                    setCategory(c)
+                  }
+                  className="px-3.5 py-1.5 rounded-full text-xs border whitespace-nowrap transition active:scale-[0.95]"
+                  style={{
+                    background:
+                      category === c
+                        ? `${TK.pink}18`
+                        : "transparent",
 
-                      borderColor:
-                        category ===
-                        item
-                          ? TK.pink
-                          : TK.border,
+                    borderColor:
+                      category === c
+                        ? TK.pink
+                        : TK.border,
 
-                      color:
-                        category ===
-                        item
-                          ? TK.pink
-                          : TK.textSecondary,
-                    }}
-                  >
-                    {item
-                      .charAt(0)
-                      .toUpperCase() +
-                      item.slice(1)}
-                  </button>
-                )
-              )}
+                    color:
+                      category === c
+                        ? TK.pink
+                        : TK.textSecondary,
+                  }}
+                >
+                  {c
+                    .charAt(0)
+                    .toUpperCase() +
+                    c.slice(1)}
+                </button>
+              ))}
             </div>
 
             <div
@@ -3834,9 +3120,9 @@ export default function UploadShorts() {
                   `${texts.length} text · ${musicTracks.length} music · ${captions.length} caps`,
                 ],
               ].map(
-                ([key, value]) => (
+                ([k, v]) => (
                   <div
-                    key={key}
+                    key={k}
                     className="flex justify-between text-[10px]"
                   >
                     <span
@@ -3845,7 +3131,7 @@ export default function UploadShorts() {
                           TK.textTertiary,
                       }}
                     >
-                      {key}
+                      {k}
                     </span>
 
                     <span
@@ -3854,7 +3140,7 @@ export default function UploadShorts() {
                           TK.textSecondary,
                       }}
                     >
-                      {value}
+                      {v}
                     </span>
                   </div>
                 )
@@ -3863,7 +3149,9 @@ export default function UploadShorts() {
 
             <button
               onClick={handlePost}
-              disabled={uploading}
+              disabled={
+                uploading
+              }
               className="w-full py-3.5 rounded-xl text-white font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.97] disabled:opacity-50"
               style={{
                 background:
@@ -3893,9 +3181,9 @@ export default function UploadShorts() {
     }
   };
 
-  /* =======================================================
+  /* =========================================================
      MAIN RENDER
-  ======================================================= */
+  ========================================================= */
 
   return (
     <div
@@ -3916,7 +3204,6 @@ export default function UploadShorts() {
       )}
 
       <input
-        ref={fileInputRef}
         type="file"
         id="vid-up"
         className="hidden"
@@ -3926,99 +3213,103 @@ export default function UploadShorts() {
         }
       />
 
+      {/* =====================================================
+          GLOBAL STYLES
+      ===================================================== */}
+
       <style>{`
         .no-scrollbar::-webkit-scrollbar {
-          display:none;
+          display: none;
         }
 
         .no-scrollbar {
-          -ms-overflow-style:none;
-          scrollbar-width:none;
+          -ms-overflow-style: none;
+          scrollbar-width: none;
         }
 
         .tk-range {
-          -webkit-appearance:none;
-          appearance:none;
-          height:4px;
-          border-radius:99px;
-          background:${TK.surfaceLighter};
-          outline:none;
-          cursor:pointer;
+          -webkit-appearance: none;
+          appearance: none;
+          height: 4px;
+          border-radius: 99px;
+          background: ${TK.surfaceLighter};
+          outline: none;
+          cursor: pointer;
         }
 
         .tk-range::-webkit-slider-thumb {
-          -webkit-appearance:none;
-          width:18px;
-          height:18px;
-          border-radius:50%;
-          background:${TK.pink};
-          border:2px solid white;
-          box-shadow:0 0 8px ${TK.pinkGlow};
-          cursor:pointer;
+          -webkit-appearance: none;
+          width: 18px;
+          height: 18px;
+          border-radius: 50%;
+          background: ${TK.pink};
+          border: 2px solid white;
+          box-shadow: 0 0 8px ${TK.pinkGlow};
+          cursor: pointer;
         }
 
         .tk-range::-moz-range-thumb {
-          width:18px;
-          height:18px;
-          border-radius:50%;
-          background:${TK.pink};
-          border:2px solid white;
-          box-shadow:0 0 8px ${TK.pinkGlow};
-          cursor:pointer;
+          width: 18px;
+          height: 18px;
+          border-radius: 50%;
+          background: ${TK.pink};
+          border: 2px solid white;
+          box-shadow: 0 0 8px ${TK.pinkGlow};
+          cursor: pointer;
         }
 
         @keyframes recPulse {
-          0%,100% {
-            opacity:1;
+          0%, 100% {
+            opacity: 1;
           }
 
           50% {
-            opacity:.3;
+            opacity: .3;
           }
         }
 
         .rec-dot {
-          animation:recPulse 1s infinite;
+          animation: recPulse 1s infinite;
         }
 
         @keyframes fadeToast {
           0% {
-            opacity:0;
-            transform:translateY(-8px);
+            opacity: 0;
+            transform: translateY(-8px);
           }
 
           10% {
-            opacity:1;
-            transform:translateY(0);
+            opacity: 1;
+            transform: translateY(0);
           }
 
           85% {
-            opacity:1;
-            transform:translateY(0);
+            opacity: 1;
+            transform: translateY(0);
           }
 
           100% {
-            opacity:0;
-            transform:translateY(-8px);
+            opacity: 0;
+            transform: translateY(-8px);
           }
         }
 
         .toast-anim {
-          animation:fadeToast 3s ease forwards;
+          animation: fadeToast 3s ease forwards;
         }
 
         .tool-btn {
-          transition:all .15s ease;
+          transition: all .15s ease;
         }
 
         .tool-btn:active {
-          transform:scale(.85);
+          transform: scale(0.85);
         }
       `}</style>
 
-      {/* ===================================================
+      {/* =====================================================
           TOP BAR
-      =================================================== */}
+      ===================================================== */}
 
       <div
         className="absolute top-0 left-0 right-0 z-40 flex items-center justify-between px-4 pt-[max(env(safe-area-inset-top),12px)] pb-6"
@@ -4074,16 +3365,15 @@ export default function UploadShorts() {
         </div>
       </div>
 
-      {/* ===================================================
+      {/* =====================================================
           VIDEO
-      =================================================== */}
+      ===================================================== */}
 
       <video
         ref={videoRef}
-        src={previewUrl || undefined}
+        src={previewUrl}
         className="w-full h-full object-contain"
         playsInline
-        preload="metadata"
         onLoadedMetadata={
           onMeta
         }
@@ -4096,33 +3386,25 @@ export default function UploadShorts() {
         onPause={() =>
           setPlaying(false)
         }
-        onClick={
-          togglePlay
-        }
+        onClick={togglePlay}
         style={{
-          filter:
-            filterCss(),
+          filter: filterCss(),
         }}
       />
 
-      {/* ===================================================
-          PLAY BUTTON
-      =================================================== */}
-
-      {!playing &&
-        previewUrl && (
-          <div
-            className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none"
-          >
-            <div className="w-16 h-16 rounded-full bg-black/50 flex items-center justify-center backdrop-blur-sm">
-              <Play className="w-8 h-8 text-white ml-1" />
-            </div>
+      {!playing && previewUrl && (
+        <div
+          className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none"
+        >
+          <div className="w-16 h-16 rounded-full bg-black/50 flex items-center justify-center backdrop-blur-sm">
+            <Play className="w-8 h-8 text-white ml-1" />
           </div>
-        )}
+        </div>
+      )}
 
-      {/* ===================================================
+      {/* =====================================================
           RECORDING INDICATOR
-      =================================================== */}
+      ===================================================== */}
 
       {recording && (
         <div className="absolute top-20 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-red-600 px-3 py-1.5 rounded-full">
@@ -4134,17 +3416,15 @@ export default function UploadShorts() {
         </div>
       )}
 
-      {/* ===================================================
+      {/* =====================================================
           CAMERA CONTROLS
-      =================================================== */}
+      ===================================================== */}
 
       {!previewUrl && (
         <div className="absolute bottom-32 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-6">
           <div className="flex items-center gap-4">
             <button
-              onClick={
-                switchCam
-              }
+              onClick={switchCam}
               className="tool-btn w-12 h-12 rounded-full flex items-center justify-center"
               style={{
                 background:
@@ -4203,9 +3483,9 @@ export default function UploadShorts() {
         </div>
       )}
 
-      {/* ===================================================
+      {/* =====================================================
           BOTTOM TOOLBAR
-      =================================================== */}
+      ===================================================== */}
 
       <div
         className="absolute bottom-0 left-0 right-0 z-30"
@@ -4295,7 +3575,6 @@ export default function UploadShorts() {
         ================================================= */}
 
         <div
-          ref={sheetRef}
           className="mx-2 rounded-t-2xl overflow-hidden transition-all duration-300"
           style={{
             height:
@@ -4306,7 +3585,8 @@ export default function UploadShorts() {
             background:
               TK.surface,
 
-            borderTop: `1px solid ${TK.border}`,
+            borderTop:
+              `1px solid ${TK.border}`,
 
             transform: sheet
               ? "translateY(0)"
@@ -4316,67 +3596,60 @@ export default function UploadShorts() {
               ? 1
               : 0,
 
-            pointerEvents:
-              sheet
-                ? "auto"
-                : "none",
+            pointerEvents: sheet
+              ? "auto"
+              : "none",
           }}
         >
           <div className="h-full overflow-y-auto p-4 no-scrollbar">
-            {sheet
-              ? sheetContent()
-              : (
-                <div className="flex items-center justify-center h-full">
-                  <p
-                    className="text-sm"
-                    style={{
-                      color:
-                        TK.textTertiary,
-                    }}
-                  >
-                    Select a tool above
-                  </p>
-                </div>
-              )}
+            {sheet ? (
+              sheetContent()
+            ) : (
+              <div className="flex items-center justify-center h-full">
+                <p
+                  className="text-sm"
+                  style={{
+                    color:
+                      TK.textTertiary,
+                  }}
+                >
+                  Select a tool above
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      {/* ===================================================
+      {/* =====================================================
           TOASTS
-      =================================================== */}
+      ===================================================== */}
 
       <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none">
-        {toasts.map(
-          (toastItem) => (
-            <div
-              key={
-                toastItem.id
-              }
-              className="toast-anim px-4 py-2 rounded-xl text-sm font-medium shadow-lg"
-              style={{
-                background:
-                  toastItem.type ===
-                  "error"
-                    ? "#EF4444"
-                    : toastItem.type ===
-                      "success"
-                    ? "#22C55E"
-                    : TK.surfaceLighter,
-
-                color:
-                  toastItem.type ===
-                    "error" ||
-                  toastItem.type ===
+        {toasts.map((t) => (
+          <div
+            key={t.id}
+            className="toast-anim px-4 py-2 rounded-xl text-sm font-medium shadow-lg"
+            style={{
+              background:
+                t.type === "error"
+                  ? "#EF4444"
+                  : t.type ===
                     "success"
-                    ? "#fff"
-                    : TK.textPrimary,
-              }}
-            >
-              {toastItem.msg}
-            </div>
-          )
-        )}
+                  ? "#22C55E"
+                  : TK.surfaceLighter,
+
+              color:
+                t.type === "error" ||
+                t.type ===
+                  "success"
+                  ? "#fff"
+                  : TK.textPrimary,
+            }}
+          >
+            {t.msg}
+          </div>
+        ))}
       </div>
     </div>
   );
