@@ -1,7 +1,15 @@
-import React, { useState, useRef } from "react";
-import { BACKEND } from "../utils/api";
-import UploadProgress from "../components/UploadProgress";
-import { UploadCloud, X, Video } from "lucide-react";
+import React, {
+  useRef,
+  useState,
+} from "react";
+
+import UploadProgress from "./UploadProgress";
+
+import {
+  UploadCloud,
+  X,
+  Video,
+} from "lucide-react";
 
 export default function UploadShorts() {
   const [file, setFile] = useState(null);
@@ -17,21 +25,33 @@ export default function UploadShorts() {
    * -------------------------------------------------------
    */
   const handleFileChange = (event) => {
-    const selectedFile =
-      event.target.files?.[0];
+    const selectedFile = event.target.files?.[0];
 
-    if (!selectedFile) return;
+    if (!selectedFile) {
+      return;
+    }
 
+    validateAndSetFile(selectedFile);
+  };
+
+  /*
+   * -------------------------------------------------------
+   * VALIDATE FILE
+   * -------------------------------------------------------
+   */
+  const validateAndSetFile = (selectedFile) => {
     setError(null);
 
-    /*
-     * Only allow video files.
-     */
     if (
       !selectedFile.type ||
       !selectedFile.type.startsWith("video/")
     ) {
       setError("Please select a valid video file.");
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+
       return;
     }
 
@@ -46,22 +66,13 @@ export default function UploadShorts() {
   const handleDrop = (event) => {
     event.preventDefault();
 
-    const droppedFile =
-      event.dataTransfer.files?.[0];
+    const droppedFile = event.dataTransfer.files?.[0];
 
-    if (!droppedFile) return;
-
-    setError(null);
-
-    if (
-      !droppedFile.type ||
-      !droppedFile.type.startsWith("video/")
-    ) {
-      setError("Please select a valid video file.");
+    if (!droppedFile) {
       return;
     }
 
-    setFile(droppedFile);
+    validateAndSetFile(droppedFile);
   };
 
   const handleDragOver = (event) => {
@@ -73,10 +84,11 @@ export default function UploadShorts() {
    * START UPLOAD
    * -------------------------------------------------------
    *
-   * The actual upload is handled by UploadProgress.
+   * UploadProgress performs:
    *
-   * This component only validates the selected file and
-   * opens the progress modal.
+   * POST /api/uploads
+   *
+   * with the selected file and title.
    */
   const handlePost = () => {
     setError(null);
@@ -91,27 +103,29 @@ export default function UploadShorts() {
       return;
     }
 
-    console.log("Starting upload...");
-    console.log("Upload URL:", `${BACKEND}/api/uploads`);
+    console.log("=================================");
+    console.log("Starting Mintza short upload");
+    console.log("Upload URL:", "/api/uploads");
     console.log("File:", file);
     console.log("File size:", file.size);
-    console.log("Title:", title);
+    console.log("Title:", title.trim());
+    console.log("=================================");
 
     setShowProgress(true);
   };
 
   /*
    * -------------------------------------------------------
-   * COMPLETE
+   * UPLOAD COMPLETE
    * -------------------------------------------------------
    */
   const handleComplete = (data) => {
-    console.log("Upload completed:", data);
+    console.log("Mintza upload completed:", data);
 
     setShowProgress(false);
-
     setFile(null);
     setTitle("");
+    setError(null);
 
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -120,14 +134,13 @@ export default function UploadShorts() {
 
   /*
    * -------------------------------------------------------
-   * CLOSE
+   * CLOSE PROGRESS
    * -------------------------------------------------------
    */
   const handleClose = () => {
     /*
-     * Do not clear the file here. If the user accidentally
-     * closes the progress window while processing, keeping
-     * the file selected makes recovery easier.
+     * Keep the selected file and title so the user
+     * can retry the upload.
      */
     setShowProgress(false);
   };
@@ -190,12 +203,14 @@ export default function UploadShorts() {
               id="short-title"
               type="text"
               value={title}
-              onChange={(event) =>
-                setTitle(event.target.value)
-              }
+              onChange={(event) => {
+                setTitle(event.target.value);
+                setError(null);
+              }}
               placeholder="Give your short a title..."
               maxLength={150}
-              className="w-full px-4 py-3 rounded-xl bg-black/30 border border-white/10 text-white placeholder-gray-500 outline-none focus:border-indigo-500 transition"
+              disabled={showProgress}
+              className="w-full px-4 py-3 rounded-xl bg-black/30 border border-white/10 text-white placeholder-gray-500 outline-none focus:border-indigo-500 transition disabled:opacity-50"
             />
           </div>
 
@@ -204,9 +219,7 @@ export default function UploadShorts() {
             <div
               onDrop={handleDrop}
               onDragOver={handleDragOver}
-              onClick={() =>
-                fileInputRef.current?.click()
-              }
+              onClick={() => fileInputRef.current?.click()}
               className="border-2 border-dashed border-white/10 hover:border-indigo-500/50 rounded-2xl p-10 text-center cursor-pointer transition"
             >
               <div className="flex justify-center mb-4">
@@ -233,11 +246,13 @@ export default function UploadShorts() {
                 accept="video/*"
                 onChange={handleFileChange}
                 className="hidden"
+                disabled={showProgress}
               />
             </div>
           ) : (
             <div className="rounded-2xl bg-black/30 border border-white/10 p-4">
               <div className="flex items-center justify-between gap-4">
+
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-11 h-11 rounded-lg bg-indigo-500/10 flex items-center justify-center shrink-0">
                     <Video className="w-5 h-5 text-indigo-400" />
@@ -254,14 +269,16 @@ export default function UploadShorts() {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={removeFile}
-                  className="text-gray-500 hover:text-red-400 transition shrink-0"
-                  aria-label="Remove video"
-                >
-                  <X size={20} />
-                </button>
+                {!showProgress && (
+                  <button
+                    type="button"
+                    onClick={removeFile}
+                    className="text-gray-500 hover:text-red-400 transition shrink-0"
+                    aria-label="Remove video"
+                  >
+                    <X size={20} />
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -270,11 +287,18 @@ export default function UploadShorts() {
           <button
             type="button"
             onClick={handlePost}
-            disabled={!file || !title.trim()}
+            disabled={
+              !file ||
+              !title.trim() ||
+              showProgress
+            }
             className="w-full mt-6 py-3.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 disabled:bg-gray-700 disabled:text-gray-500 disabled:cursor-not-allowed text-white font-semibold transition flex items-center justify-center gap-2"
           >
             <UploadCloud size={18} />
-            Upload Short
+
+            {showProgress
+              ? "Uploading..."
+              : "Upload Short"}
           </button>
         </div>
       </div>
@@ -298,7 +322,9 @@ export default function UploadShorts() {
  * -------------------------------------------------------
  */
 function formatBytes(bytes) {
-  if (!bytes) return "0 Bytes";
+  if (!bytes) {
+    return "0 Bytes";
+  }
 
   const units = [
     "Bytes",
