@@ -1043,748 +1043,565 @@ export default function UploadShorts() {
   ========================================================= */
 
   const handlePost = async () => {
-    if (uploading) {
-      return;
-    }
+  if (!file) {
+    toast("No video selected", "error");
+    return;
+  }
 
-    if (!file) {
-      toast("No video selected", "error");
-      return;
-    }
+  if (!title.trim()) {
+    setPostErr("Add a title to post");
+    return;
+  }
 
-    if (!title.trim()) {
-      setPostErr("Add a title to post");
-      setSheet("post");
-      setSheetH("half");
-      return;
-    }
+  setPostErr("");
+  setUploading(true);
 
-    const uploadUrl = getUploadUrl();
+  try {
+    const headers = getAuthHeaders();
 
-    setPostErr("");
-    setUploading(true);
+    console.log("=================================");
+    console.log("STARTING VIDEO UPLOAD");
+    console.log("Upload URL:", UPLOAD_URL);
+    console.log("File:", file);
+    console.log("File size:", file.size);
+    console.log("Title:", title);
+    console.log("=================================");
+
+    toast("Loading processing engine...", "info");
+
+    await loadFFmpeg();
+
+    // -----------------------------------------
+    // Load font
+    // -----------------------------------------
+    let hasFont = false;
 
     try {
-      /* -----------------------------------------------------
-         AUTH
-      ----------------------------------------------------- */
-
-      const headers = getAuthHeaders();
-
-      console.log("========== SHORT UPLOAD ==========");
-      console.log("Upload URL:", uploadUrl);
-      console.log("Original file:", file.name || "recorded-video");
-      console.log("Original type:", file.type);
-      console.log("Original size:", file.size);
-
-      toast("Loading processing engine...", "info");
-
-      /* -----------------------------------------------------
-         LOAD FFMPEG
-      ----------------------------------------------------- */
-
-      await loadFFmpeg();
-
-      /* -----------------------------------------------------
-         CLEAN OLD FILES
-      ----------------------------------------------------- */
-
-      await cleanupFFmpegFiles();
-
-      /* -----------------------------------------------------
-         LOAD FONT
-      ----------------------------------------------------- */
-
-      let hasFont = false;
-
-      try {
-        const fontRes = await fetch(
-          "https://raw.githubusercontent.com/google/fonts/main/ofl/roboto/Roboto%5Bwdth%2Cwght%5D.ttf"
-        );
-
-        if (fontRes.ok) {
-          const fontBuffer = await fontRes.arrayBuffer();
-
-          await ffmpeg.writeFile(
-            "font.ttf",
-            new Uint8Array(fontBuffer)
-          );
-
-          hasFont = true;
-        }
-      } catch (fontErr) {
-        console.warn(
-          "Font loading skipped:",
-          fontErr
-        );
-      }
-
-      /* -----------------------------------------------------
-         READ ORIGINAL VIDEO
-      ----------------------------------------------------- */
-
-      toast("Reading video...", "info");
-
-      let inputData;
-
-      try {
-        inputData = await fetchFile(file);
-      } catch (fetchErr) {
-        console.warn(
-          "fetchFile failed, using arrayBuffer:",
-          fetchErr
-        );
-
-        if (!file.arrayBuffer) {
-          throw new Error(
-            "Browser could not read the selected video."
-          );
-        }
-
-        const arrayBuffer = await file.arrayBuffer();
-
-        inputData = new Uint8Array(arrayBuffer);
-      }
-
-      if (!inputData || inputData.length === 0) {
-        throw new Error(
-          "Could not read the selected video."
-        );
-      }
-
-      await ffmpeg.writeFile(
-        "input.mp4",
-        inputData
+      const fontRes = await fetch(
+        "https://raw.githubusercontent.com/google/fonts/main/ofl/roboto/Roboto%5Bwdth%2Cwght%5D.ttf"
       );
 
-      /* -----------------------------------------------------
-         BUILD FFMPEG COMMAND
-      ----------------------------------------------------- */
+      if (fontRes.ok) {
+        const fontBuffer = await fontRes.arrayBuffer();
 
-      const cmd = [
-        "-i",
-        "input.mp4",
-      ];
-
-      /* -----------------------------------------------------
-         TRIM
-      ----------------------------------------------------- */
-
-      if (trimE - trimS > 0.1) {
-        cmd.push(
-          "-ss",
-          String(Math.max(0, trimS)),
-          "-t",
-          String(Math.max(0.1, trimE - trimS))
+        await ffmpeg.writeFile(
+          "font.ttf",
+          new Uint8Array(fontBuffer)
         );
+
+        hasFont = true;
       }
+    } catch (fontErr) {
+      console.warn("Font loading skipped:", fontErr);
+    }
 
-      const vf = [];
+    toast("Processing video...", "info");
 
-      /* -----------------------------------------------------
-         COLOR
-      ----------------------------------------------------- */
+    // -----------------------------------------
+    // Clean FFmpeg filesystem
+    // -----------------------------------------
+    try {
+      await ffmpeg.deleteFile("input.mp4");
+    } catch {}
 
-      const eqParts = [];
+    try {
+      await ffmpeg.deleteFile("output.mp4");
+    } catch {}
 
-      if (filters.brightness !== 1) {
-        eqParts.push(
-          `brightness=${(
-            filters.brightness - 1
-          ).toFixed(2)}`
-        );
-      }
+    // -----------------------------------------
+    // Read video
+    // -----------------------------------------
+    let inputData;
 
-      if (filters.contrast !== 1) {
-        eqParts.push(
-          `contrast=${filters.contrast.toFixed(2)}`
-        );
-      }
+    try {
+      inputData = await fetchFile(file);
+    } catch (fetchErr) {
+      console.warn("fetchFile failed:", fetchErr);
 
-      if (filters.saturation !== 1) {
-        eqParts.push(
-          `saturation=${filters.saturation.toFixed(2)}`
-        );
-      }
+      const arrayBuffer = await file.arrayBuffer();
+      inputData = new Uint8Array(arrayBuffer);
+    }
 
-      if (eqParts.length) {
-        vf.push(
-          `eq=${eqParts.join(":")}`
-        );
-      }
+    if (!inputData || inputData.length === 0) {
+      throw new Error("Could not read the selected video.");
+    }
 
-      if (filters.blur > 0) {
-        vf.push(
-          `gblur=sigma=${filters.blur}`
-        );
-      }
+    await ffmpeg.writeFile("input.mp4", inputData);
 
-      if (filters.vintage > 0) {
-        vf.push(
-          "colorchannelmixer=.393:.769:.189:.349:.686:.168:.272:.534:.131"
-        );
-      }
+    // -----------------------------------------
+    // FFmpeg command
+    // -----------------------------------------
+    const cmd = ["-i", "input.mp4"];
 
-      if (filters.blackwhite > 0) {
-        vf.push("hue=s=0");
-      }
-
-      if (filters.warm > 0) {
-        vf.push(
-          `colorbalance=rs=${(
-            filters.warm * 0.3
-          ).toFixed(2)}:gs=0:bs=-${(
-            filters.warm * 0.1
-          ).toFixed(2)}`
-        );
-      }
-
-      if (filters.cold > 0) {
-        vf.push(
-          `colorbalance=rs=-${(
-            filters.cold * 0.1
-          ).toFixed(2)}:gs=0:bs=${(
-            filters.cold * 0.3
-          ).toFixed(2)}`
-        );
-      }
-
-      /* -----------------------------------------------------
-         EXTRA EFFECTS
-      ----------------------------------------------------- */
-
-      if (extraFx.includes("vignette")) {
-        vf.push(
-          "vignette=angle=PI/4:mode=forward"
-        );
-      }
-
-      if (extraFx.includes("letterbox")) {
-        vf.push(
-          "pad=ih*9/16:ih:(ow-iw)/2:(oh-ih)/2:black"
-        );
-      }
-
-      if (extraFx.includes("mirror")) {
-        vf.push("hflip");
-      }
-
-      /* -----------------------------------------------------
-         TEXT
-      ----------------------------------------------------- */
-
-      if (hasFont) {
-        texts.forEach((t) => {
-          const rs = Math.max(
-            0,
-            t.startTime - trimS
-          );
-
-          const re = Math.max(
-            rs + 0.1,
-            t.endTime - trimS
-          );
-
-          const px = Math.round(
-            (t.x / 100) * 1080
-          );
-
-          const py = Math.round(
-            (t.y / 100) * 1920
-          );
-
-          const fs = Math.round(
-            t.size * 2.5
-          );
-
-          const esc = String(t.text || "")
-            .replace(/\\/g, "\\\\")
-            .replace(/'/g, "'\\''")
-            .replace(/:/g, "\\:");
-
-          vf.push(
-            `drawtext=` +
-              `fontfile=font.ttf:` +
-              `text='${esc}':` +
-              `x=${px}:` +
-              `y=${py}:` +
-              `fontsize=${fs}:` +
-              `fontcolor=${String(
-                t.color || "#fff"
-              ).replace("#", "0x")}:` +
-              `enable='between(t,${rs.toFixed(
-                2
-              )},${re.toFixed(2)})'`
-          );
-        });
-
-        /* ---------------------------------------------------
-           CAPTIONS
-        --------------------------------------------------- */
-
-        captions.forEach((c) => {
-          const rs = Math.max(
-            0,
-            c.startTime - trimS
-          );
-
-          const re = Math.max(
-            rs + 0.1,
-            c.endTime - trimS
-          );
-
-          const esc = String(c.text || "")
-            .replace(/\\/g, "\\\\")
-            .replace(/'/g, "'\\''")
-            .replace(/:/g, "\\:");
-
-          vf.push(
-            `drawtext=` +
-              `fontfile=font.ttf:` +
-              `text='${esc}':` +
-              `x=(w-tw)/2:` +
-              `y=h-180:` +
-              `fontsize=56:` +
-              `fontcolor=white:` +
-              `borderw=3:` +
-              `bordercolor=black:` +
-              `enable='between(t,${rs.toFixed(
-                2
-              )},${re.toFixed(2)})'`
-          );
-        });
-      }
-
-      /* -----------------------------------------------------
-         FORCE SHORTS RESOLUTION
-      ----------------------------------------------------- */
-
-      vf.push(
-        "scale=1080:1920:force_original_aspect_ratio=decrease"
-      );
-
-      vf.push(
-        "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black"
-      );
-
-      if (vf.length) {
-        cmd.push(
-          "-vf",
-          vf.join(",")
-        );
-      }
-
-      /* -----------------------------------------------------
-         AUDIO
-      ----------------------------------------------------- */
-
-      if (volume !== 1) {
-        cmd.push(
-          "-af",
-          `volume=${volume}`
-        );
-      }
-
-      /* -----------------------------------------------------
-         OUTPUT
-      ----------------------------------------------------- */
-
+    // Trim
+    if (trimE - trimS > 0.1) {
       cmd.push(
-        "-c:v",
-        "libx264",
-
-        "-preset",
-        "veryfast",
-
-        "-pix_fmt",
-        "yuv420p",
-
-        "-b:v",
-        "5000k",
-
-        "-r",
-        "30",
-
-        "-movflags",
-        "+faststart",
-
-        "-c:a",
-        "aac",
-
-        "-b:a",
-        "128k",
-
-        "output.mp4"
+        "-ss",
+        String(trimS),
+        "-t",
+        String(trimE - trimS)
       );
+    }
 
-      console.log(
-        "FFmpeg command:",
-        cmd.join(" ")
+    const vf = [];
+
+    // -----------------------------------------
+    // Color adjustments
+    // -----------------------------------------
+    const eqParts = [];
+
+    if (filters.brightness !== 1) {
+      eqParts.push(
+        `brightness=${(filters.brightness - 1).toFixed(2)}`
       );
+    }
 
-      toast("Processing video...", "info");
+    if (filters.contrast !== 1) {
+      eqParts.push(
+        `contrast=${filters.contrast.toFixed(2)}`
+      );
+    }
 
-      /* -----------------------------------------------------
-         RUN FFMPEG
-      ----------------------------------------------------- */
+    if (filters.saturation !== 1) {
+      eqParts.push(
+        `saturation=${filters.saturation.toFixed(2)}`
+      );
+    }
 
-      await ffmpeg.exec(cmd);
+    if (eqParts.length) {
+      vf.push(`eq=${eqParts.join(":")}`);
+    }
 
-      /* -----------------------------------------------------
-         READ OUTPUT
-      ----------------------------------------------------- */
+    if (filters.blur > 0) {
+      vf.push(`gblur=sigma=${filters.blur}`);
+    }
 
-      const outputData =
-        await ffmpeg.readFile("output.mp4");
+    if (filters.vintage > 0) {
+      vf.push(
+        "colorchannelmixer=.393:.769:.189:.349:.686:.168:.272:.534:.131"
+      );
+    }
 
-      if (
-        !outputData ||
-        outputData.length < 1000
-      ) {
-        throw new Error(
-          "FFmpeg produced an invalid video."
+    if (filters.blackwhite > 0) {
+      vf.push("hue=s=0");
+    }
+
+    if (filters.warm > 0) {
+      vf.push(
+        `colorbalance=rs=${(filters.warm * 0.3).toFixed(2)}:gs=0:bs=-${(
+          filters.warm * 0.1
+        ).toFixed(2)}`
+      );
+    }
+
+    if (filters.cold > 0) {
+      vf.push(
+        `colorbalance=rs=-${(filters.cold * 0.1).toFixed(2)}:gs=0:bs=${(
+          filters.cold * 0.3
+        ).toFixed(2)}`
+      );
+    }
+
+    // -----------------------------------------
+    // Extra effects
+    // -----------------------------------------
+    if (extraFx.includes("vignette")) {
+      vf.push("vignette=angle=PI/4:mode=forward");
+    }
+
+    if (extraFx.includes("letterbox")) {
+      vf.push(
+        "pad=ih*9/16:ih:(ow-iw)/2:(oh-ih)/2:black"
+      );
+    }
+
+    if (extraFx.includes("mirror")) {
+      vf.push("hflip");
+    }
+
+    // -----------------------------------------
+    // Text
+    // -----------------------------------------
+    if (hasFont) {
+      texts.forEach((t) => {
+        const rs = Math.max(0, t.startTime - trimS);
+        const re = Math.max(
+          rs + 0.1,
+          t.endTime - trimS
         );
-      }
 
-      /*
-       * Important:
-       * Uint8Array.buffer can sometimes contain a larger
-       * underlying ArrayBuffer. Use the exact byte range.
-       */
+        const px = Math.round((t.x / 100) * 1080);
+        const py = Math.round((t.y / 100) * 1920);
 
-      const outputBytes =
-        outputData instanceof Uint8Array
-          ? outputData
-          : new Uint8Array(outputData);
+        const fs = Math.round(t.size * 2.5);
 
-      const outputBlob = new Blob(
-        [
-          outputBytes.slice(
-            0,
-            outputBytes.length
-          ),
+        const esc = String(t.text || "")
+          .replace(/\\/g, "\\\\")
+          .replace(/'/g, "'\\''")
+          .replace(/:/g, "\\:");
+
+        vf.push(
+          `drawtext=` +
+            `fontfile=font.ttf:` +
+            `text='${esc}':` +
+            `x=${px}:` +
+            `y=${py}:` +
+            `fontsize=${fs}:` +
+            `fontcolor=${t.color.replace("#", "0x")}:` +
+            `enable='between(t,${rs.toFixed(2)},${re.toFixed(2)})'`
+        );
+      });
+
+      // -----------------------------------------
+      // Captions
+      // -----------------------------------------
+      captions.forEach((c) => {
+        const rs = Math.max(
+          0,
+          c.startTime - trimS
+        );
+
+        const re = Math.max(
+          rs + 0.1,
+          c.endTime - trimS
+        );
+
+        const esc = String(c.text || "")
+          .replace(/\\/g, "\\\\")
+          .replace(/'/g, "'\\''")
+          .replace(/:/g, "\\:");
+
+        vf.push(
+          `drawtext=` +
+            `fontfile=font.ttf:` +
+            `text='${esc}':` +
+            `x=(w-tw)/2:` +
+            `y=h-180:` +
+            `fontsize=56:` +
+            `fontcolor=white:` +
+            `borderw=3:` +
+            `bordercolor=black:` +
+            `enable='between(t,${rs.toFixed(2)},${re.toFixed(2)})'`
+        );
+      });
+    }
+
+    // -----------------------------------------
+    // Final 9:16 resolution
+    // -----------------------------------------
+    vf.push("scale=1080:1920");
+
+    if (vf.length) {
+      cmd.push("-vf", vf.join(","));
+    }
+
+    // -----------------------------------------
+    // Volume
+    // -----------------------------------------
+    if (volume !== 1) {
+      cmd.push("-af", `volume=${volume}`);
+    }
+
+    // -----------------------------------------
+    // Output
+    // -----------------------------------------
+    cmd.push(
+      "-c:v",
+      "libx264",
+      "-preset",
+      "veryfast",
+      "-pix_fmt",
+      "yuv420p",
+      "-b:v",
+      "5000k",
+      "-r",
+      "30",
+      "-movflags",
+      "+faststart",
+      "-c:a",
+      "aac",
+      "-b:a",
+      "128k",
+      "output.mp4"
+    );
+
+    console.log(
+      "FFmpeg command:",
+      cmd.join(" ")
+    );
+
+    await ffmpeg.exec(cmd);
+
+    // -----------------------------------------
+    // Read processed file
+    // -----------------------------------------
+    const outputData =
+      await ffmpeg.readFile("output.mp4");
+
+    if (
+      !outputData ||
+      outputData.length < 1000
+    ) {
+      throw new Error(
+        "FFmpeg produced an invalid video."
+      );
+    }
+
+    const outputBlob = new Blob(
+      [outputData.buffer],
+      { type: "video/mp4" }
+    );
+
+    console.log(
+      "Processed video size:",
+      outputBlob.size
+    );
+
+    // -----------------------------------------
+    // FormData
+    // -----------------------------------------
+    const formData = new FormData();
+
+    formData.append(
+      "video",
+      outputBlob,
+      `short-${Date.now()}.mp4`
+    );
+
+    formData.append(
+      "title",
+      title.trim()
+    );
+
+    formData.append(
+      "description",
+      desc.trim()
+    );
+
+    formData.append(
+      "category",
+      category
+    );
+
+    formData.append(
+      "is_short",
+      "true"
+    );
+
+    formData.append(
+      "isPublic",
+      "true"
+    );
+
+    formData.append(
+      "ageRestriction",
+      "none"
+    );
+
+    // Optional metadata if your backend accepts it
+    formData.append(
+      "duration",
+      String(Math.max(0, trimE - trimS))
+    );
+
+    // -----------------------------------------
+    // IMPORTANT:
+    // Do NOT manually set multipart Content-Type.
+    // Browser/Axios creates the boundary.
+    // -----------------------------------------
+    console.log(
+      "Uploading POST request to:",
+      UPLOAD_URL
+    );
+
+    const response = await axios.post(
+      UPLOAD_URL,
+      formData,
+      {
+        headers: {
+          ...headers,
+        },
+
+        timeout: 10 * 60 * 1000,
+
+        maxContentLength: Infinity,
+        maxBodyLength: Infinity,
+
+        // Don't transform FormData
+        transformRequest: [
+          (data) => data
         ],
-        {
-          type: "video/mp4",
-        }
-      );
-
-      if (!outputBlob.size) {
-        throw new Error(
-          "Processed video is empty."
-        );
       }
+    );
 
-      console.log(
-        "Processed video size:",
-        outputBlob.size
+    console.log(
+      "UPLOAD SUCCESS:",
+      response.data
+    );
+
+    // -----------------------------------------
+    // Cleanup
+    // -----------------------------------------
+    try {
+      await ffmpeg.deleteFile("output.mp4");
+    } catch {}
+
+    try {
+      await ffmpeg.deleteFile("input.mp4");
+    } catch {}
+
+    try {
+      await ffmpeg.deleteFile("font.ttf");
+    } catch {}
+
+    setSuccess(true);
+
+    toast(
+      "Posted successfully!",
+      "success"
+    );
+
+  } catch (err) {
+    console.error(
+      "================================="
+    );
+
+    console.error(
+      "VIDEO UPLOAD FAILED"
+    );
+
+    console.error(
+      "Upload URL:",
+      UPLOAD_URL
+    );
+
+    console.error(
+      "Axios message:",
+      err?.message
+    );
+
+    console.error(
+      "Axios code:",
+      err?.code
+    );
+
+    console.error(
+      "Axios status:",
+      err?.response?.status
+    );
+
+    console.error(
+      "Axios response:",
+      err?.response?.data
+    );
+
+    console.error(
+      "Axios request:",
+      err?.request
+    );
+
+    console.error(
+      "================================="
+    );
+
+    const status =
+      err?.response?.status;
+
+    const backendError =
+      err?.response?.data?.error ||
+      err?.response?.data?.message ||
+      err?.response?.data?.detail;
+
+    // -----------------------------------------
+    // Authentication
+    // -----------------------------------------
+    if (
+      status === 401 ||
+      status === 403 ||
+      backendError === "User not found."
+    ) {
+      localStorage.removeItem(
+        "mintza_token"
       );
-
-      /* -----------------------------------------------------
-         BUILD FORM DATA
-      ----------------------------------------------------- */
-
-      const formData = new FormData();
-
-      formData.append(
-        "video",
-        outputBlob,
-        `short-${Date.now()}.mp4`
-      );
-
-      formData.append(
-        "title",
-        title.trim()
-      );
-
-      formData.append(
-        "description",
-        desc.trim()
-      );
-
-      formData.append(
-        "category",
-        category
-      );
-
-      /*
-       * These names match the fields you were already using.
-       */
-
-      formData.append(
-        "is_short",
-        "true"
-      );
-
-      formData.append(
-        "isPublic",
-        "true"
-      );
-
-      formData.append(
-        "ageRestriction",
-        "none"
-      );
-
-      /* -----------------------------------------------------
-         UPLOAD
-      ----------------------------------------------------- */
-
-      toast("Uploading short...", "info");
-
-      console.log(
-        "Uploading to:",
-        uploadUrl
-      );
-
-      console.log(
-        "FormData video size:",
-        outputBlob.size
-      );
-
-      /*
-       * DO NOT manually set Content-Type here.
-       *
-       * The browser/Axios must generate:
-       *
-       * multipart/form-data; boundary=...
-       *
-       * Setting Content-Type manually can break uploads.
-       */
-
-      const response = await axios.post(
-        uploadUrl,
-        formData,
-        {
-          headers: {
-            ...headers,
-          },
-
-          timeout:
-            10 * 60 * 1000,
-
-          maxContentLength:
-            Infinity,
-
-          maxBodyLength:
-            Infinity,
-
-          validateStatus: (status) =>
-            status >= 200 &&
-            status < 300,
-        }
-      );
-
-      console.log(
-        "Upload successful:",
-        response.data
-      );
-
-      /* -----------------------------------------------------
-         CLEANUP
-      ----------------------------------------------------- */
-
-      await cleanupFFmpegFiles();
-
-      setSuccess(true);
 
       toast(
-        "Posted successfully!",
-        "success"
-      );
-    } catch (err) {
-      console.error(
-        "================================"
-      );
-
-      console.error(
-        "VIDEO UPLOAD FAILED"
-      );
-
-      console.error(
-        "================================"
-      );
-
-      console.error(
-        "Upload URL:",
-        getUploadUrl()
-      );
-
-      console.error(
-        "Error message:",
-        err?.message
-      );
-
-      console.error(
-        "Error code:",
-        err?.code
-      );
-
-      console.error(
-        "Status:",
-        err?.response?.status
-      );
-
-      console.error(
-        "Response:",
-        err?.response?.data
-      );
-
-      console.error(
-        "Response headers:",
-        err?.response?.headers
-      );
-
-      console.error(
-        "Request:",
-        err?.request
-      );
-
-      /* -----------------------------------------------------
-         EXTRACT BACKEND ERROR
-      ----------------------------------------------------- */
-
-      const status =
-        err?.response?.status;
-
-      const data =
-        err?.response?.data;
-
-      let backendError = "";
-
-      if (typeof data === "string") {
-        backendError = data;
-      } else if (data) {
-        backendError =
-          data.error ||
-          data.message ||
-          data.detail ||
-          "";
-      }
-
-      /* -----------------------------------------------------
-         AUTH FAILURE
-      ----------------------------------------------------- */
-
-      if (
-        status === 401 ||
-        status === 403 ||
-        backendError === "User not found."
-      ) {
-        localStorage.removeItem(
-          "mintza_token"
-        );
-
-        toast(
-          "Your session expired. Please log in again.",
-          "error"
-        );
-
-        setTimeout(() => {
-          navigate("/login");
-        }, 1200);
-
-        return;
-      }
-
-      /* -----------------------------------------------------
-         PAYLOAD / VALIDATION ERROR
-      ----------------------------------------------------- */
-
-      if (
-        status === 400 ||
-        status === 422
-      ) {
-        toast(
-          backendError ||
-            "The server rejected the video upload.",
-          "error"
-        );
-
-        setPostErr(
-          backendError ||
-            "The server rejected the video upload."
-        );
-
-        return;
-      }
-
-      /* -----------------------------------------------------
-         FILE TOO LARGE
-      ----------------------------------------------------- */
-
-      if (
-        status === 413
-      ) {
-        toast(
-          "Video is too large for the server.",
-          "error"
-        );
-
-        return;
-      }
-
-      /* -----------------------------------------------------
-         SERVER ERROR
-      ----------------------------------------------------- */
-
-      if (
-        status >= 500
-      ) {
-        toast(
-          backendError ||
-            "The upload server encountered an error.",
-          "error"
-        );
-
-        return;
-      }
-
-      /* -----------------------------------------------------
-         NETWORK / CORS / SERVER OFFLINE
-      ----------------------------------------------------- */
-
-      if (
-        !err.response
-      ) {
-        if (
-          err.code ===
-          "ECONNABORTED"
-        ) {
-          toast(
-            "Upload timed out. Try a shorter or smaller video.",
-            "error"
-          );
-        } else {
-          toast(
-            "Cannot connect to the upload server. Check your backend/API URL.",
-            "error"
-          );
-        }
-
-        return;
-      }
-
-      /* -----------------------------------------------------
-         GENERIC
-      ----------------------------------------------------- */
-
-      toast(
-        backendError ||
-          err?.message ||
-          "Video upload failed.",
+        "Your session expired. Please log in again.",
         "error"
       );
-    } finally {
-      try {
-        await cleanupFFmpegFiles();
-      } catch {
-        // Ignore cleanup errors.
-      }
 
-      setUploading(false);
+      setTimeout(() => {
+        navigate("/login");
+      }, 1200);
+
+      return;
     }
-  };
+
+    // -----------------------------------------
+    // Axios network/CORS error
+    // -----------------------------------------
+    if (
+      err?.code === "ERR_NETWORK" ||
+      err?.message === "Network Error" ||
+      !err?.response
+    ) {
+      toast(
+        `Cannot reach upload server: ${UPLOAD_URL}`,
+        "error"
+      );
+
+      setPostErr(
+        "Upload server could not be reached. Check your backend URL and CORS configuration."
+      );
+
+      return;
+    }
+
+    // -----------------------------------------
+    // Request timeout
+    // -----------------------------------------
+    if (
+      err?.code === "ECONNABORTED" ||
+      err?.code === "ETIMEDOUT"
+    ) {
+      toast(
+        "Upload timed out. The video may be too large.",
+        "error"
+      );
+
+      return;
+    }
+
+    // -----------------------------------------
+    // Backend returned an error
+    // -----------------------------------------
+    if (status >= 400) {
+      toast(
+        backendError ||
+          `Upload failed (${status})`,
+        "error"
+      );
+
+      setPostErr(
+        backendError ||
+          `Server returned HTTP ${status}.`
+      );
+
+      return;
+    }
+
+    // -----------------------------------------
+    // FFmpeg / processing errors
+    // -----------------------------------------
+    toast(
+      err?.message ||
+        "Video processing failed.",
+      "error"
+    );
+
+  } finally {
+    setUploading(false);
+  }
+};
 
   /* =========================================================
      FORMAT TIME
