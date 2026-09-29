@@ -3,7 +3,7 @@ import React, {
   useState,
 } from "react";
 
-import UploadProgress from "./UploadProgress";
+import UploadProgress from "../components/UploadProgress";
 
 import {
   UploadCloud,
