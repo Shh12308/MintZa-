@@ -1,9 +1,14 @@
 import React, { useState, useEffect, useRef } from "react";
 import { BACKEND } from "../utils/api";
-import { useSocketEvent } from "../hooks/useSocket";
+import { useSocket } from "../hooks/useSocket";
 import { X, Shield, FileImage, UploadCloud } from "lucide-react";
 
-export default function UploadProgress({ file, onClose, onComplete }) {
+export default function UploadProgress({
+  file,
+  title,
+  onClose,
+  onComplete,
+}) {
   const socket = useSocket();
 
   const [steps, setSteps] = useState({
@@ -14,6 +19,7 @@ export default function UploadProgress({ file, onClose, onComplete }) {
       active: false,
       complete: false,
     },
+
     deep: {
       label: "DeepAI",
       color: "bg-amber-500",
@@ -21,6 +27,7 @@ export default function UploadProgress({ file, onClose, onComplete }) {
       active: false,
       complete: false,
     },
+
     sight: {
       label: "Sightengine",
       color: "bg-fuchsia-500",
@@ -28,6 +35,7 @@ export default function UploadProgress({ file, onClose, onComplete }) {
       active: false,
       complete: false,
     },
+
     s3: {
       label: "Cloud Upload",
       color: "bg-emerald-500",
@@ -37,14 +45,13 @@ export default function UploadProgress({ file, onClose, onComplete }) {
     },
   });
 
-  const [statusMessage, setStatusMessage] = useState("Initializing...");
+  const [statusMessage, setStatusMessage] =
+    useState("Initializing...");
+
   const [uploadId, setUploadId] = useState(null);
   const [error, setError] = useState(null);
 
-  // Keep the current upload ID available to the socket handler
   const uploadIdRef = useRef(null);
-
-  // Prevent onComplete from firing more than once
   const completedRef = useRef(false);
 
   /*
@@ -62,42 +69,97 @@ export default function UploadProgress({ file, onClose, onComplete }) {
         setError(null);
         setStatusMessage("Uploading file...");
 
+        console.log("=================================");
+        console.log("Upload URL:", `${BACKEND}/api/uploads`);
+        console.log("File:", file);
+        console.log("File size:", file.size);
+        console.log("Title:", title);
+        console.log("=================================");
+
         const formData = new FormData();
+
         formData.append("file", file);
 
-        const response = await fetch(`${BACKEND}/upload`, {
-          method: "POST",
-          body: formData,
-          credentials: "include",
-        });
+        if (title) {
+          formData.append("title", title);
+        }
 
-        if (!response.ok) {
-          let message = "Unable to start upload.";
-
-          try {
-            const errorData = await response.json();
-            message = errorData?.message || message;
-          } catch {
-            // Ignore JSON parsing errors
+        /*
+         * IMPORTANT:
+         *
+         * Backend endpoint is:
+         *
+         * /api/uploads
+         *
+         * Therefore we explicitly use:
+         *
+         * ${BACKEND}/api/uploads
+         */
+        const response = await fetch(
+          `${BACKEND}/api/uploads`,
+          {
+            method: "POST",
+            body: formData,
+            credentials: "include",
           }
+        );
+
+        /*
+         * Read the response safely.
+         */
+        const contentType =
+          response.headers.get("content-type") || "";
+
+        let data = null;
+
+        if (contentType.includes("application/json")) {
+          data = await response.json();
+        } else {
+          const text = await response.text();
+
+          if (text) {
+            try {
+              data = JSON.parse(text);
+            } catch {
+              data = {
+                message: text,
+              };
+            }
+          }
+        }
+
+        /*
+         * HTTP error
+         */
+        if (!response.ok) {
+          const message =
+            data?.message ||
+            data?.error ||
+            `Upload failed with status ${response.status}.`;
 
           throw new Error(message);
         }
 
-        const data = await response.json();
+        console.log(
+          "Upload endpoint response:",
+          data
+        );
 
         /*
-         * Expected backend response:
+         * Backend should return uploadId.
          *
-         * {
-         *   uploadId: "abc123"
-         * }
+         * Accept a few common naming variations so the
+         * frontend doesn't break if the backend uses one
+         * of these forms.
          */
-        const id = data?.uploadId;
+        const id =
+          data?.uploadId ||
+          data?.upload_id ||
+          data?.id;
 
         if (!id) {
           throw new Error(
-            "Backend did not return an uploadId."
+            "Upload started, but the backend did not return an uploadId."
           );
         }
 
@@ -105,17 +167,40 @@ export default function UploadProgress({ file, onClose, onComplete }) {
 
         uploadIdRef.current = id;
         setUploadId(id);
-        setStatusMessage("Content check started...");
+
+        setStatusMessage(
+          "Content check started..."
+        );
       } catch (err) {
         if (cancelled) return;
 
-        console.error("Upload failed:", err);
-
-        setError(
-          err?.message ||
-            "Unable to start upload. Please try again."
+        console.error(
+          "Upload failed:",
+          err
         );
 
+        /*
+         * Don't incorrectly call every failure an S3/CORS
+         * error. Give the actual fetch/backend error.
+         */
+        let message =
+          err?.message ||
+          "Unable to upload the file.";
+
+        /*
+         * Browser-level network failures usually produce
+         * "Failed to fetch". Give a more useful explanation.
+         */
+        if (
+          message === "Failed to fetch" ||
+          message === "NetworkError when attempting to fetch resource." ||
+          message === "Load failed"
+        ) {
+          message =
+            "Unable to reach the upload server. Check that the backend is running and that its CORS settings allow this website.";
+        }
+
+        setError(message);
         setStatusMessage("Upload failed.");
       }
     };
@@ -125,7 +210,7 @@ export default function UploadProgress({ file, onClose, onComplete }) {
     return () => {
       cancelled = true;
     };
-  }, [file]);
+  }, [file, title]);
 
   /*
    * -------------------------------------------------------
@@ -133,9 +218,20 @@ export default function UploadProgress({ file, onClose, onComplete }) {
    * -------------------------------------------------------
    */
   useEffect(() => {
-    if (!socket) return;
+    if (!socket) {
+      console.warn(
+        "UploadProgress: socket is not available."
+      );
+
+      return;
+    }
 
     const handleStatus = (data) => {
+      console.log(
+        "Upload status:",
+        data
+      );
+
       const {
         uploadId: eventUploadId,
         step,
@@ -149,31 +245,53 @@ export default function UploadProgress({ file, onClose, onComplete }) {
       if (
         uploadIdRef.current &&
         eventUploadId &&
-        eventUploadId !== uploadIdRef.current
+        String(eventUploadId) !==
+          String(uploadIdRef.current)
       ) {
         return;
       }
 
       const numericStep = Number(step);
+
       const numericProgress = Math.min(
         100,
-        Math.max(0, Number(progress) || 0)
+        Math.max(
+          0,
+          Number(progress) || 0
+        )
       );
 
-      setStatusMessage(status || "Processing...");
+      setStatusMessage(
+        status || "Processing..."
+      );
 
       setSteps((prev) => {
         const newSteps = {
-          hive: { ...prev.hive },
-          deep: { ...prev.deep },
-          sight: { ...prev.sight },
-          s3: { ...prev.s3 },
+          hive: {
+            ...prev.hive,
+          },
+
+          deep: {
+            ...prev.deep,
+          },
+
+          sight: {
+            ...prev.sight,
+          },
+
+          s3: {
+            ...prev.s3,
+          },
         };
 
-        // Reset active states
-        Object.keys(newSteps).forEach((key) => {
-          newSteps[key].active = false;
-        });
+        /*
+         * Reset active states.
+         */
+        Object.keys(newSteps).forEach(
+          (key) => {
+            newSteps[key].active = false;
+          }
+        );
 
         let currentKey = null;
 
@@ -184,35 +302,48 @@ export default function UploadProgress({ file, onClose, onComplete }) {
 
           case 2:
             currentKey = "deep";
+
             newSteps.hive.progress = 100;
             newSteps.hive.complete = true;
+
             break;
 
           case 3:
             currentKey = "sight";
+
             newSteps.hive.progress = 100;
             newSteps.hive.complete = true;
+
             newSteps.deep.progress = 100;
             newSteps.deep.complete = true;
+
             break;
 
           case 4:
             currentKey = "s3";
+
             newSteps.hive.progress = 100;
             newSteps.hive.complete = true;
+
             newSteps.deep.progress = 100;
             newSteps.deep.complete = true;
+
             newSteps.sight.progress = 100;
             newSteps.sight.complete = true;
+
             break;
 
           default:
             break;
         }
 
-        // Update current step
+        /*
+         * Update current step.
+         */
         if (currentKey) {
-          newSteps[currentKey].progress = numericProgress;
+          newSteps[currentKey].progress =
+            numericProgress;
+
           newSteps[currentKey].complete =
             numericProgress >= 100;
 
@@ -235,28 +366,32 @@ export default function UploadProgress({ file, onClose, onComplete }) {
       ) {
         completedRef.current = true;
 
-        setStatusMessage("Upload complete.");
+        setStatusMessage(
+          "Upload complete."
+        );
 
         setSteps((prev) => ({
-          ...prev,
           hive: {
             ...prev.hive,
             progress: 100,
             complete: true,
             active: false,
           },
+
           deep: {
             ...prev.deep,
             progress: 100,
             complete: true,
             active: false,
           },
+
           sight: {
             ...prev.sight,
             progress: 100,
             complete: true,
             active: false,
           },
+
           s3: {
             ...prev.s3,
             progress: 100,
@@ -273,13 +408,24 @@ export default function UploadProgress({ file, onClose, onComplete }) {
       }
     };
 
-    socket.on("upload-status", handleStatus);
+    socket.on(
+      "upload-status",
+      handleStatus
+    );
 
     return () => {
-      socket.off("upload-status", handleStatus);
+      socket.off(
+        "upload-status",
+        handleStatus
+      );
     };
   }, [socket, onComplete]);
 
+  /*
+   * -------------------------------------------------------
+   * RENDER
+   * -------------------------------------------------------
+   */
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-[#1e1e1e] border border-white/10 rounded-2xl shadow-2xl w-full max-w-md p-6 relative animate-in fade-in zoom-in duration-300">
@@ -289,12 +435,19 @@ export default function UploadProgress({ file, onClose, onComplete }) {
           <div>
             <h3 className="text-white font-bold text-lg flex items-center gap-2">
               <Shield className="w-5 h-5 text-blue-400" />
+
               Content Check
             </h3>
 
             <p className="text-gray-400 text-sm mt-1">
               {statusMessage}
             </p>
+
+            {uploadId && (
+              <p className="text-gray-600 text-[10px] mt-1 break-all">
+                Upload ID: {uploadId}
+              </p>
+            )}
           </div>
 
           <button
@@ -346,13 +499,18 @@ export default function UploadProgress({ file, onClose, onComplete }) {
  * PROGRESS BAR
  * -------------------------------------------------------
  */
-function ProgressBar({ item, icon }) {
+function ProgressBar({
+  item,
+  icon,
+}) {
   return (
     <div className="relative">
       <div className="flex justify-between text-xs text-gray-400 mb-1.5 font-medium">
         <div className="flex items-center gap-2">
           {item.complete ? (
-            <span className="text-green-400">✓</span>
+            <span className="text-green-400">
+              ✓
+            </span>
           ) : (
             icon
           )}
