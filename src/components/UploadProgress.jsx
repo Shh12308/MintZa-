@@ -93,11 +93,7 @@ export default function UploadProgress({
    */
   const getAuthToken = () => {
     const possibleKeys = [
-      "token",
-      "authToken",
-      "accessToken",
-      "access_token",
-      "jwt",
+      "mintza_token",
     ];
 
     for (const key of possibleKeys) {
