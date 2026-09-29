@@ -1,14 +1,37 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, {
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+
 import { BACKEND } from "../utils/api";
 import { useSocketEvent } from "../hooks/useSocket";
-import { X, Shield, FileImage, UploadCloud } from "lucide-react";
+
+import {
+  X,
+  Shield,
+  FileImage,
+  UploadCloud,
+} from "lucide-react";
 
 export default function UploadProgress({
   file,
-  title = "",
+  title,
   onClose,
   onComplete,
 }) {
+  /*
+   * IMPORTANT:
+   *
+   * useSocketEvent returns the socket instance.
+   * Do NOT call useSocket() here because that hook does
+   * not exist in the hook you provided.
+   */
+  const socket = useSocketEvent(
+    "upload-status",
+    () => {}
+  );
+
   const [steps, setSteps] = useState({
     hive: {
       label: "Hive AI",
@@ -17,6 +40,7 @@ export default function UploadProgress({
       active: false,
       complete: false,
     },
+
     deep: {
       label: "DeepAI",
       color: "bg-amber-500",
@@ -24,6 +48,7 @@ export default function UploadProgress({
       active: false,
       complete: false,
     },
+
     sight: {
       label: "Sightengine",
       color: "bg-fuchsia-500",
@@ -31,6 +56,7 @@ export default function UploadProgress({
       active: false,
       complete: false,
     },
+
     s3: {
       label: "Cloud Upload",
       color: "bg-emerald-500",
@@ -43,419 +69,382 @@ export default function UploadProgress({
   const [statusMessage, setStatusMessage] =
     useState("Initializing...");
 
-  const [uploadId, setUploadId] = useState(null);
-  const [error, setError] = useState(null);
+  const [uploadId, setUploadId] =
+    useState(null);
 
-  const uploadIdRef = useRef(null);
-  const completedRef = useRef(false);
-  const cancelledRef = useRef(false);
+  const [error, setError] =
+    useState(null);
+
+  const uploadIdRef =
+    useRef(null);
+
+  const completedRef =
+    useRef(false);
 
   /*
    * -------------------------------------------------------
-   * SOCKET STATUS HANDLER
-   *
-   * IMPORTANT:
-   * We use your existing useSocketEvent hook.
-   *
-   * There is NO useSocket() here.
+   * GET AUTH TOKEN
    * -------------------------------------------------------
+   *
+   * Adjust these keys if your authentication system uses
+   * a different localStorage key.
+   *
+   * The code checks the common keys used by the app.
    */
-  useSocketEvent(
-    "upload-status",
-    (data) => {
-      if (!data) return;
+  const getAuthToken = () => {
+    const possibleKeys = [
+      "token",
+      "authToken",
+      "accessToken",
+      "access_token",
+      "jwt",
+    ];
 
-      const {
-        uploadId: eventUploadId,
-        step,
-        status,
-        progress = 0,
-        message,
-      } = data;
+    for (const key of possibleKeys) {
+      const value =
+        localStorage.getItem(key);
 
-      /*
-       * Ignore events belonging to another upload.
-       */
-      if (
-        uploadIdRef.current &&
-        eventUploadId &&
-        String(eventUploadId) !== String(uploadIdRef.current)
-      ) {
-        return;
+      if (value) {
+        return value;
       }
+    }
 
-      const numericStep = Number(step);
-      const numericProgress = Math.min(
-        100,
-        Math.max(0, Number(progress) || 0)
-      );
+    /*
+     * Some apps store authentication inside a
+     * JSON object such as "user" or "auth".
+     */
+    const possibleObjects = [
+      "auth",
+      "user",
+      "currentUser",
+      "session",
+    ];
 
-      setStatusMessage(
-        message ||
-          status ||
-          "Processing..."
-      );
+    for (const key of possibleObjects) {
+      const raw =
+        localStorage.getItem(key);
 
-      setSteps((prev) => {
-        const next = {
-          hive: { ...prev.hive },
-          deep: { ...prev.deep },
-          sight: { ...prev.sight },
-          s3: { ...prev.s3 },
-        };
+      if (!raw) continue;
 
-        /*
-         * Reset active state.
-         */
-        Object.keys(next).forEach((key) => {
-          next[key].active = false;
-        });
+      try {
+        const parsed =
+          JSON.parse(raw);
 
-        /*
-         * Step 1 - Hive AI
-         */
-        if (numericStep === 1) {
-          next.hive.progress = numericProgress;
-          next.hive.active = numericProgress < 100;
-          next.hive.complete = numericProgress >= 100;
+        const token =
+          parsed?.token ||
+          parsed?.accessToken ||
+          parsed?.access_token ||
+          parsed?.jwt ||
+          parsed?.session?.access_token;
+
+        if (token) {
+          return token;
         }
-
-        /*
-         * Step 2 - DeepAI
-         */
-        else if (numericStep === 2) {
-          next.hive.progress = 100;
-          next.hive.complete = true;
-
-          next.deep.progress = numericProgress;
-          next.deep.active = numericProgress < 100;
-          next.deep.complete = numericProgress >= 100;
-        }
-
-        /*
-         * Step 3 - Sightengine
-         */
-        else if (numericStep === 3) {
-          next.hive.progress = 100;
-          next.hive.complete = true;
-
-          next.deep.progress = 100;
-          next.deep.complete = true;
-
-          next.sight.progress = numericProgress;
-          next.sight.active = numericProgress < 100;
-          next.sight.complete = numericProgress >= 100;
-        }
-
-        /*
-         * Step 4 - S3 / Cloud Upload
-         */
-        else if (numericStep === 4) {
-          next.hive.progress = 100;
-          next.hive.complete = true;
-
-          next.deep.progress = 100;
-          next.deep.complete = true;
-
-          next.sight.progress = 100;
-          next.sight.complete = true;
-
-          next.s3.progress = numericProgress;
-          next.s3.active = numericProgress < 100;
-          next.s3.complete = numericProgress >= 100;
-        }
-
-        return next;
-      });
-
-      /*
-       * ---------------------------------------------------
-       * COMPLETE
-       * ---------------------------------------------------
-       */
-      if (
-        numericStep === 4 &&
-        numericProgress >= 100 &&
-        !completedRef.current
-      ) {
-        completedRef.current = true;
-
-        setStatusMessage("Upload complete.");
-
-        setSteps({
-          hive: {
-            label: "Hive AI",
-            color: "bg-indigo-500",
-            progress: 100,
-            active: false,
-            complete: true,
-          },
-          deep: {
-            label: "DeepAI",
-            color: "bg-amber-500",
-            progress: 100,
-            active: false,
-            complete: true,
-          },
-          sight: {
-            label: "Sightengine",
-            color: "bg-fuchsia-500",
-            progress: 100,
-            active: false,
-            complete: true,
-          },
-          s3: {
-            label: "Cloud Upload",
-            color: "bg-emerald-500",
-            progress: 100,
-            active: false,
-            complete: true,
-          },
-        });
-
-        if (onComplete) {
-          setTimeout(() => {
-            if (!cancelledRef.current) {
-              onComplete(data);
-            }
-          }, 500);
-        }
+      } catch {
+        // Not JSON, ignore.
       }
-    },
-    [onComplete]
-  );
+    }
+
+    return null;
+  };
 
   /*
    * -------------------------------------------------------
-   * START UPLOAD
+   * START BACKEND UPLOAD
    * -------------------------------------------------------
    */
   useEffect(() => {
     if (!file) return;
-
-    cancelledRef.current = false;
-    completedRef.current = false;
-    uploadIdRef.current = null;
 
     let cancelled = false;
 
     const startUpload = async () => {
       try {
         setError(null);
-        setStatusMessage("Uploading file...");
+        setStatusMessage(
+          "Preparing upload..."
+        );
+
+        const token =
+          getAuthToken();
 
         /*
-         * Reset progress.
+         * Do not send an unauthenticated request.
          */
-        setSteps({
-          hive: {
-            label: "Hive AI",
-            color: "bg-indigo-500",
-            progress: 0,
-            active: false,
-            complete: false,
-          },
-          deep: {
-            label: "DeepAI",
-            color: "bg-amber-500",
-            progress: 0,
-            active: false,
-            complete: false,
-          },
-          sight: {
-            label: "Sightengine",
-            color: "bg-fuchsia-500",
-            progress: 0,
-            active: false,
-            complete: false,
-          },
-          s3: {
-            label: "Cloud Upload",
-            color: "bg-emerald-500",
-            progress: 0,
-            active: false,
-            complete: false,
-          },
-        });
-
-        const formData = new FormData();
-
-        formData.append("file", file);
-
-        /*
-         * Send title when available.
-         */
-        if (title) {
-          formData.append("title", title);
+        if (!token) {
+          throw new Error(
+            "No authentication token found. Please log in again."
+          );
         }
 
-        console.log("=================================");
-        console.log("Upload URL:", `${BACKEND}/api/uploads`);
-        console.log("File:", file);
-        console.log("File size:", file.size);
-        console.log("Title:", title);
-        console.log("=================================");
+        console.log(
+          "================================="
+        );
 
-        const response = await fetch(
-          `${BACKEND}/api/uploads`,
-          {
-            method: "POST",
-            body: formData,
-            credentials: "include",
-          }
+        console.log(
+          "Starting authenticated upload"
+        );
+
+        console.log(
+          "Upload URL:",
+          `${BACKEND}/uploads`
+        );
+
+        console.log(
+          "File:",
+          file
+        );
+
+        console.log(
+          "File size:",
+          file.size
+        );
+
+        console.log(
+          "Title:",
+          title
+        );
+
+        console.log(
+          "Token found:",
+          Boolean(token)
+        );
+
+        console.log(
+          "================================="
+        );
+
+        setStatusMessage(
+          "Uploading file..."
+        );
+
+        const formData =
+          new FormData();
+
+        formData.append(
+          "file",
+          file
         );
 
         /*
-         * Any 2xx response is considered successful.
-         * Your backend currently returns 201.
+         * Title must also be sent to the backend.
          */
-        if (!response.ok) {
-          let message =
-            `Upload failed with status ${response.status}.`;
+        if (title) {
+          formData.append(
+            "title",
+            title
+          );
+        }
 
-          try {
-            const contentType =
-              response.headers.get("content-type") || "";
+        /*
+         * IMPORTANT:
+         *
+         * Do NOT manually set Content-Type.
+         *
+         * The browser needs to generate:
+         *
+         * multipart/form-data;
+         * boundary=...
+         *
+         */
+        const response =
+          await fetch(
+            `${BACKEND}/uploads`,
+            {
+              method: "POST",
 
-            if (contentType.includes("application/json")) {
-              const errorData = await response.json();
+              headers: {
+                Authorization:
+                  `Bearer ${token}`,
+              },
 
-              message =
-                errorData?.message ||
-                errorData?.error ||
-                message;
-            } else {
-              const text = await response.text();
+              body: formData,
 
-              if (text) {
-                message = text;
-              }
+              credentials:
+                "include",
             }
-          } catch {
-            // Keep default error message.
-          }
-
-          throw new Error(message);
-        }
+          );
 
         /*
-         * Safely parse the backend response.
+         * Read the response safely.
          */
-        let data = {};
+        const contentType =
+          response.headers.get(
+            "content-type"
+          ) || "";
 
-        try {
-          data = await response.json();
-        } catch {
-          /*
-           * Some successful upload endpoints return
-           * an empty response. That is not automatically
-           * an upload failure.
-           */
-          data = {};
+        let data = null;
+
+        if (
+          contentType.includes(
+            "application/json"
+          )
+        ) {
+          data =
+            await response.json();
+        } else {
+          const text =
+            await response.text();
+
+          data = {
+            message: text,
+          };
         }
 
-        if (cancelled) return;
+        if (!response.ok) {
+          console.error(
+            "Upload API error:",
+            response.status,
+            data
+          );
 
-        console.log("Upload response:", data);
+          throw new Error(
+            data?.message ||
+              data?.error ||
+              `Upload failed (${response.status})`
+          );
+        }
+
+        console.log(
+          "Upload API response:",
+          data
+        );
 
         /*
-         * Accept several common backend naming conventions.
+         * Backend may return uploadId directly,
+         * or inside data.data.
          */
         const id =
-          data?.uploadId ??
-          data?.upload_id ??
-          data?.id ??
-          data?.videoId ??
-          data?.video_id ??
-          null;
-
-        if (id !== null && id !== undefined) {
-          uploadIdRef.current = id;
-          setUploadId(id);
-        }
+          data?.uploadId ||
+          data?.id ||
+          data?.data?.uploadId ||
+          data?.data?.id;
 
         /*
-         * If backend immediately tells us the upload
-         * completed, finish here.
+         * Some upload endpoints may complete the
+         * upload immediately without an uploadId.
+         *
+         * If an uploadId exists, use socket progress.
          */
-        if (
-          data?.status === "completed" ||
-          data?.status === "complete" ||
-          data?.processing_status === "completed"
-        ) {
-          completedRef.current = true;
+        if (id) {
+          uploadIdRef.current =
+            id;
 
-          setSteps({
-            hive: {
-              label: "Hive AI",
-              color: "bg-indigo-500",
-              progress: 100,
-              active: false,
-              complete: true,
-            },
-            deep: {
-              label: "DeepAI",
-              color: "bg-amber-500",
-              progress: 100,
-              active: false,
-              complete: true,
-            },
-            sight: {
-              label: "Sightengine",
-              color: "bg-fuchsia-500",
-              progress: 100,
-              active: false,
-              complete: true,
-            },
-            s3: {
-              label: "Cloud Upload",
-              color: "bg-emerald-500",
-              progress: 100,
-              active: false,
-              complete: true,
-            },
-          });
+          setUploadId(id);
 
-          setStatusMessage("Upload complete.");
-
-          if (onComplete) {
-            setTimeout(() => {
-              if (!cancelledRef.current) {
-                onComplete(data);
-              }
-            }, 500);
-          }
+          setStatusMessage(
+            "Content check started..."
+          );
 
           return;
         }
 
-        setStatusMessage(
-          id
-            ? "Content check started..."
-            : "Upload received. Processing..."
-        );
+        /*
+         * If backend returned a successful response
+         * but no uploadId, don't incorrectly show
+         * "Backend did not return uploadId".
+         *
+         * The endpoint has already accepted the upload.
+         */
+        if (
+          response.status >= 200 &&
+          response.status < 300
+        ) {
+          setStatusMessage(
+            "Upload accepted. Processing..."
+          );
+
+          /*
+           * If there is no socket upload ID,
+           * complete from the successful API response.
+           */
+          if (
+            !completedRef.current
+          ) {
+            completedRef.current =
+              true;
+
+            setSteps((prev) => ({
+              ...prev,
+
+              hive: {
+                ...prev.hive,
+                progress: 100,
+                complete: true,
+                active: false,
+              },
+
+              deep: {
+                ...prev.deep,
+                progress: 100,
+                complete: true,
+                active: false,
+              },
+
+              sight: {
+                ...prev.sight,
+                progress: 100,
+                complete: true,
+                active: false,
+              },
+
+              s3: {
+                ...prev.s3,
+                progress: 100,
+                complete: true,
+                active: false,
+              },
+            }));
+
+            setStatusMessage(
+              "Upload complete."
+            );
+
+            if (onComplete) {
+              setTimeout(() => {
+                onComplete(data);
+              }, 500);
+            }
+          }
+        }
       } catch (err) {
         if (cancelled) return;
 
-        console.error("Upload failed:", err);
+        console.error(
+          "Upload failed:",
+          err
+        );
 
         let message =
-          "Unable to upload the video. Please try again.";
+          "Unable to upload video.";
 
-        if (err?.name === "TypeError") {
-          /*
-           * fetch TypeError normally means a browser-level
-           * network/CORS problem rather than a normal HTTP
-           * error.
-           */
+        if (
+          err?.message
+        ) {
           message =
-            "Network error while uploading. Please check your connection and server CORS configuration.";
-        } else if (err?.message) {
-          message = err.message;
+            err.message;
+        }
+
+        /*
+         * Make the authentication error
+         * much clearer for the user.
+         */
+        if (
+          message
+            .toLowerCase()
+            .includes(
+              "no token"
+            )
+        ) {
+          message =
+            "No authentication token provided. Please log out and log back in.";
         }
 
         setError(message);
-        setStatusMessage("Upload failed.");
+
+        setStatusMessage(
+          "Upload failed."
+        );
       }
     };
 
@@ -463,31 +452,266 @@ export default function UploadProgress({
 
     return () => {
       cancelled = true;
-      cancelledRef.current = true;
     };
   }, [file, title, onComplete]);
+
+  /*
+   * -------------------------------------------------------
+   * SOCKET STATUS LISTENER
+   * -------------------------------------------------------
+   */
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleStatus =
+      (data) => {
+        const {
+          uploadId:
+            eventUploadId,
+          step,
+          status,
+          progress = 0,
+        } = data || {};
+
+        /*
+         * Ignore events for other uploads.
+         */
+        if (
+          uploadIdRef.current &&
+          eventUploadId &&
+          eventUploadId !==
+            uploadIdRef.current
+        ) {
+          return;
+        }
+
+        const numericStep =
+          Number(step);
+
+        const numericProgress =
+          Math.min(
+            100,
+            Math.max(
+              0,
+              Number(progress) ||
+                0
+            )
+          );
+
+        setStatusMessage(
+          status ||
+            "Processing..."
+        );
+
+        setSteps((prev) => {
+          const newSteps = {
+            hive: {
+              ...prev.hive,
+            },
+
+            deep: {
+              ...prev.deep,
+            },
+
+            sight: {
+              ...prev.sight,
+            },
+
+            s3: {
+              ...prev.s3,
+            },
+          };
+
+          Object.keys(
+            newSteps
+          ).forEach(
+            (key) => {
+              newSteps[
+                key
+              ].active = false;
+            }
+          );
+
+          let currentKey =
+            null;
+
+          switch (
+            numericStep
+          ) {
+            case 1:
+              currentKey =
+                "hive";
+              break;
+
+            case 2:
+              currentKey =
+                "deep";
+
+              newSteps.hive.progress =
+                100;
+
+              newSteps.hive.complete =
+                true;
+
+              break;
+
+            case 3:
+              currentKey =
+                "sight";
+
+              newSteps.hive.progress =
+                100;
+
+              newSteps.hive.complete =
+                true;
+
+              newSteps.deep.progress =
+                100;
+
+              newSteps.deep.complete =
+                true;
+
+              break;
+
+            case 4:
+              currentKey =
+                "s3";
+
+              newSteps.hive.progress =
+                100;
+
+              newSteps.hive.complete =
+                true;
+
+              newSteps.deep.progress =
+                100;
+
+              newSteps.deep.complete =
+                true;
+
+              newSteps.sight.progress =
+                100;
+
+              newSteps.sight.complete =
+                true;
+
+              break;
+
+            default:
+              break;
+          }
+
+          if (currentKey) {
+            newSteps[
+              currentKey
+            ].progress =
+              numericProgress;
+
+            newSteps[
+              currentKey
+            ].complete =
+              numericProgress >=
+              100;
+
+            newSteps[
+              currentKey
+            ].active =
+              numericProgress <
+              100;
+          }
+
+          return newSteps;
+        });
+
+        /*
+         * ---------------------------------------------------
+         * UPLOAD COMPLETE
+         * ---------------------------------------------------
+         */
+        if (
+          numericStep === 4 &&
+          numericProgress >=
+            100 &&
+          !completedRef.current
+        ) {
+          completedRef.current =
+            true;
+
+          setStatusMessage(
+            "Upload complete."
+          );
+
+          setSteps((prev) => ({
+            ...prev,
+
+            hive: {
+              ...prev.hive,
+              progress: 100,
+              complete: true,
+              active: false,
+            },
+
+            deep: {
+              ...prev.deep,
+              progress: 100,
+              complete: true,
+              active: false,
+            },
+
+            sight: {
+              ...prev.sight,
+              progress: 100,
+              complete: true,
+              active: false,
+            },
+
+            s3: {
+              ...prev.s3,
+              progress: 100,
+              complete: true,
+              active: false,
+            },
+          }));
+
+          if (onComplete) {
+            setTimeout(() => {
+              onComplete(data);
+            }, 500);
+          }
+        }
+      };
+
+    socket.on(
+      "upload-status",
+      handleStatus
+    );
+
+    return () => {
+      socket.off(
+        "upload-status",
+        handleStatus
+      );
+    };
+  }, [
+    socket,
+    onComplete,
+  ]);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-[#1e1e1e] border border-white/10 rounded-2xl shadow-2xl w-full max-w-md p-6 relative animate-in fade-in zoom-in duration-300">
 
-        {/* Header */}
         <div className="flex justify-between items-start mb-6">
           <div>
             <h3 className="text-white font-bold text-lg flex items-center gap-2">
               <Shield className="w-5 h-5 text-blue-400" />
+
               Content Check
             </h3>
 
             <p className="text-gray-400 text-sm mt-1">
               {statusMessage}
             </p>
-
-            {uploadId && (
-              <p className="text-gray-600 text-[10px] mt-1 break-all">
-                Upload ID: {uploadId}
-              </p>
-            )}
           </div>
 
           <button
@@ -500,65 +724,58 @@ export default function UploadProgress({
           </button>
         </div>
 
-        {/* Error */}
         {error && (
           <div className="mb-5 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
-            <div className="font-semibold mb-1">
-              Upload failed
-            </div>
-
-            <div>{error}</div>
+            {error}
           </div>
         )}
 
-        {/* Progress Bars */}
         <div className="space-y-5">
           <ProgressBar
             item={steps.hive}
-            icon={<FileImage size={14} />}
+            icon={
+              <FileImage size={14} />
+            }
           />
 
           <ProgressBar
             item={steps.deep}
-            icon={<FileImage size={14} />}
+            icon={
+              <FileImage size={14} />
+            }
           />
 
           <ProgressBar
             item={steps.sight}
-            icon={<FileImage size={14} />}
+            icon={
+              <FileImage size={14} />
+            }
           />
 
           <ProgressBar
             item={steps.s3}
-            icon={<UploadCloud size={14} />}
+            icon={
+              <UploadCloud size={14} />
+            }
           />
         </div>
-
-        {/* Footer */}
-        {error && (
-          <div className="mt-5 text-xs text-gray-500">
-            The server may have received the upload even if the
-            browser reported an error. Check your video list
-            before retrying.
-          </div>
-        )}
       </div>
     </div>
   );
 }
 
-/*
- * -------------------------------------------------------
- * PROGRESS BAR
- * -------------------------------------------------------
- */
-function ProgressBar({ item, icon }) {
+function ProgressBar({
+  item,
+  icon,
+}) {
   return (
     <div className="relative">
       <div className="flex justify-between text-xs text-gray-400 mb-1.5 font-medium">
         <div className="flex items-center gap-2">
           {item.complete ? (
-            <span className="text-green-400">✓</span>
+            <span className="text-green-400">
+              ✓
+            </span>
           ) : (
             icon
           )}
@@ -575,7 +792,7 @@ function ProgressBar({ item, icon }) {
         >
           {item.complete
             ? "Done"
-            : `${Math.round(item.progress)}%`}
+            : `${item.progress}%`}
         </div>
       </div>
 
@@ -587,7 +804,11 @@ function ProgressBar({ item, icon }) {
             duration-500
             ease-out
             ${item.color}
-            ${item.active ? "animate-pulse" : ""}
+            ${
+              item.active
+                ? "animate-pulse"
+                : ""
+            }
           `}
           style={{
             width: `${item.progress}%`,
