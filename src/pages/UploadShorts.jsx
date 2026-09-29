@@ -1,6 +1,6 @@
 import React, { useState, useRef } from "react";
 import { BACKEND } from "../utils/api";
-import UploadProgress from "./UploadProgress";
+import UploadProgress from "../components/UploadProgress";
 import { UploadCloud, X, Video } from "lucide-react";
 
 export default function UploadShorts() {
