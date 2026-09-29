@@ -35,6 +35,10 @@ import {
 } from "lucide-react";
 import { BACKEND } from "../utils/api";
 
+const UPLOAD_URL =
+
+  `${String(BACKEND).replace(/\/$/, "")}/api/uploads`;
+
 /* =========================================================
    TIKTOK DESIGN TOKENS
 ========================================================= */
