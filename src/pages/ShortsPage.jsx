@@ -186,40 +186,71 @@ export default function ShortsPage() {
       }
     );
 
-    console.log("[SHORTS] API response:", res.data);
+    console.log(
+      "[SHORTS] API response:",
+      res.data
+    );
 
-    let data = res.data?.videos ?? res.data;
+    // Backend returns:
+    // { data: [...] }
+    const data = Array.isArray(res.data?.data)
+      ? res.data.data
+      : [];
 
-    if (!Array.isArray(data)) {
-      data = [];
-    }
+    console.log(
+      "[SHORTS] Videos returned:",
+      data.length
+    );
 
     const shorts = data
-      .filter(v =>
+      .filter((v) =>
         v.is_short === true ||
         v.is_short === "true" ||
         v.isShort === true ||
         v.isShort === "true"
       )
-      .map(v => ({
+      .map((v) => ({
         ...v,
 
-        // IMPORTANT:
-        // Your backend currently returns file_url
-        // while video_url is null.
-        video_url: v.video_url || v.file_url,
+        // New uploads use file_url.
+        // Older videos may use video_url.
+        video_url:
+          v.video_url ||
+          v.file_url,
+
+        file_url:
+          v.file_url ||
+          v.video_url,
+
+        src:
+          v.video_url ||
+          v.file_url,
 
         is_short: true,
       }));
 
-    console.log("[SHORTS] Shorts found:", shorts);
-    console.log("[SHORTS] Count:", shorts.length);
+    console.log(
+      "[SHORTS] Shorts found:",
+      shorts
+    );
+
+    console.log(
+      "[SHORTS] Count:",
+      shorts.length
+    );
 
     setVideos(shorts);
 
   } catch (err) {
-    console.error("[SHORTS] Failed to load:", err);
-    console.error("[SHORTS] Error response:", err.response?.data);
+    console.error(
+      "[SHORTS] Failed to load:",
+      err
+    );
+
+    console.error(
+      "[SHORTS] Error response:",
+      err.response?.data
+    );
 
     setVideos([]);
 
