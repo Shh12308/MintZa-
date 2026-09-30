@@ -181,7 +181,7 @@ export default function ShortsPage() {
         headers: getAuthHeaders(),
         timeout: 10000,
         params: {
-          is_short: true,
+          filter: "Shorts",
         },
       }
     );
