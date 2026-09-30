@@ -3,7 +3,7 @@ import React, {
   useState,
 } from "react";
 
-import UploadProgress from "../components/UploadProgress";
+import UploadProgress from "./UploadProgress";
 
 import {
   UploadCloud,
@@ -14,18 +14,15 @@ import {
 export default function UploadShorts() {
   const [file, setFile] = useState(null);
   const [title, setTitle] = useState("");
-  const [showProgress, setShowProgress] = useState(false);
+  const [showProgress, setShowProgress] =
+    useState(false);
   const [error, setError] = useState(null);
 
   const fileInputRef = useRef(null);
 
-  /*
-   * -------------------------------------------------------
-   * SELECT FILE
-   * -------------------------------------------------------
-   */
   const handleFileChange = (event) => {
-    const selectedFile = event.target.files?.[0];
+    const selectedFile =
+      event.target.files?.[0];
 
     if (!selectedFile) {
       return;
@@ -34,19 +31,18 @@ export default function UploadShorts() {
     validateAndSetFile(selectedFile);
   };
 
-  /*
-   * -------------------------------------------------------
-   * VALIDATE FILE
-   * -------------------------------------------------------
-   */
-  const validateAndSetFile = (selectedFile) => {
+  const validateAndSetFile = (
+    selectedFile
+  ) => {
     setError(null);
 
     if (
       !selectedFile.type ||
       !selectedFile.type.startsWith("video/")
     ) {
-      setError("Please select a valid video file.");
+      setError(
+        "Please select a valid video file."
+      );
 
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
@@ -58,15 +54,11 @@ export default function UploadShorts() {
     setFile(selectedFile);
   };
 
-  /*
-   * -------------------------------------------------------
-   * DRAG & DROP
-   * -------------------------------------------------------
-   */
   const handleDrop = (event) => {
     event.preventDefault();
 
-    const droppedFile = event.dataTransfer.files?.[0];
+    const droppedFile =
+      event.dataTransfer.files?.[0];
 
     if (!droppedFile) {
       return;
@@ -79,77 +71,85 @@ export default function UploadShorts() {
     event.preventDefault();
   };
 
-  /*
-   * -------------------------------------------------------
-   * START UPLOAD
-   * -------------------------------------------------------
-   *
-   * UploadProgress performs:
-   *
-   * POST /api/uploads
-   *
-   * with the selected file and title.
-   */
   const handlePost = () => {
     setError(null);
 
     if (!file) {
-      setError("Please select a video first.");
+      setError(
+        "Please select a video first."
+      );
       return;
     }
 
     if (!title.trim()) {
-      setError("Please enter a title.");
+      setError(
+        "Please enter a title."
+      );
       return;
     }
 
-    console.log("=================================");
-    console.log("Starting Mintza short upload");
-    console.log("Upload URL:", "/api/uploads");
-    console.log("File:", file);
-    console.log("File size:", file.size);
-    console.log("Title:", title.trim());
-    console.log("=================================");
+    console.log(
+      "================================="
+    );
+
+    console.log(
+      "Starting Mintza short upload"
+    );
+
+    console.log(
+      "Upload URL:",
+      "https://quick-production-b60d.up.railway.app/api/uploads"
+    );
+
+    console.log(
+      "File:",
+      file
+    );
+
+    console.log(
+      "File size:",
+      file.size
+    );
+
+    console.log(
+      "Title:",
+      title.trim()
+    );
+
+    console.log(
+      "Auth token exists:",
+      !!localStorage.getItem(
+        "mintza_token"
+      )
+    );
+
+    console.log(
+      "================================="
+    );
 
     setShowProgress(true);
   };
 
-  /*
-   * -------------------------------------------------------
-   * UPLOAD COMPLETE
-   * -------------------------------------------------------
-   */
   const handleComplete = (data) => {
-    console.log("Mintza upload completed:", data);
+    console.log(
+      "Mintza upload completed:",
+      data
+    );
 
     setShowProgress(false);
+
     setFile(null);
     setTitle("");
-    setError(null);
 
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
   };
 
-  /*
-   * -------------------------------------------------------
-   * CLOSE PROGRESS
-   * -------------------------------------------------------
-   */
   const handleClose = () => {
-    /*
-     * Keep the selected file and title so the user
-     * can retry the upload.
-     */
     setShowProgress(false);
   };
 
-  /*
-   * -------------------------------------------------------
-   * REMOVE FILE
-   * -------------------------------------------------------
-   */
   const removeFile = () => {
     setFile(null);
     setError(null);
@@ -177,7 +177,8 @@ export default function UploadShorts() {
                 </h2>
 
                 <p className="text-gray-400 text-sm">
-                  Upload your video and we'll process it automatically.
+                  Upload your video and we'll
+                  process it automatically.
                 </p>
               </div>
             </div>
@@ -203,10 +204,11 @@ export default function UploadShorts() {
               id="short-title"
               type="text"
               value={title}
-              onChange={(event) => {
-                setTitle(event.target.value);
-                setError(null);
-              }}
+              onChange={(event) =>
+                setTitle(
+                  event.target.value
+                )
+              }
               placeholder="Give your short a title..."
               maxLength={150}
               disabled={showProgress}
@@ -219,7 +221,9 @@ export default function UploadShorts() {
             <div
               onDrop={handleDrop}
               onDragOver={handleDragOver}
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() =>
+                fileInputRef.current?.click()
+              }
               className="border-2 border-dashed border-white/10 hover:border-indigo-500/50 rounded-2xl p-10 text-center cursor-pointer transition"
             >
               <div className="flex justify-center mb-4">
@@ -237,7 +241,8 @@ export default function UploadShorts() {
               </p>
 
               <p className="text-gray-600 text-xs mt-3">
-                MP4, MOV, WebM and other video formats
+                MP4, MOV, WebM and other
+                video formats
               </p>
 
               <input
@@ -303,7 +308,6 @@ export default function UploadShorts() {
         </div>
       </div>
 
-      {/* Upload Progress */}
       {showProgress && file && (
         <UploadProgress
           file={file}
@@ -316,11 +320,6 @@ export default function UploadShorts() {
   );
 }
 
-/*
- * -------------------------------------------------------
- * FORMAT FILE SIZE
- * -------------------------------------------------------
- */
 function formatBytes(bytes) {
   if (!bytes) {
     return "0 Bytes";
@@ -341,5 +340,7 @@ function formatBytes(bytes) {
   return `${(
     bytes /
     Math.pow(1024, index)
-  ).toFixed(index === 0 ? 0 : 2)} ${units[index]}`;
+  ).toFixed(
+    index === 0 ? 0 : 2
+  )} ${units[index]}`;
 }
