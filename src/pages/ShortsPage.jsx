@@ -9,8 +9,8 @@ import {
   Reply, Repeat, Download, Users, QrCode, Link2, Mail, Phone,
   Plus, Eye
 } from "lucide-react";
+import { BACKEND} from "../utils/api";
 
-const API_BASE = process.env.REACT_APP_API_URL || "https://quick-production-b60d.up.railway.app";
 const GIPHY_API_KEY = process.env.REACT_APP_GIPHY_API_KEY || "dc6zaTOxFJmzC"; // public beta key fallback
 const GIPHY_BASE = "https://api.giphy.com/v1/gifs";
 
@@ -234,8 +234,8 @@ export default function ShortsPage() {
   const fetchSocialData = useCallback(async () => {
     try {
       const [friendsRes, commRes] = await Promise.all([
-        axios.get(`${API_BASE}/api/me/friends`, { headers: getAuthHeaders(), timeout: 5000 }).catch(() => null),
-        axios.get(`${API_BASE}/api/communities`, { headers: getAuthHeaders(), timeout: 5000 }).catch(() => null),
+        axios.get(`${BACKEND}/api/me/friends`, { headers: getAuthHeaders(), timeout: 5000 }).catch(() => null),
+        axios.get(`${BACKEND}/api/communities`, { headers: getAuthHeaders(), timeout: 5000 }).catch(() => null),
       ]);
       if (friendsRes?.data) {
         const data = friendsRes.data.friends || friendsRes.data;
@@ -277,8 +277,8 @@ export default function ShortsPage() {
     (async () => {
       try {
         const [savedRes, repostRes] = await Promise.all([
-          axios.get(`${API_BASE}/api/me/saved`, { headers: getAuthHeaders(), timeout: 5000 }).catch(() => null),
-          axios.get(`${API_BASE}/api/me/reposts`, { headers: getAuthHeaders(), timeout: 5000 }).catch(() => null),
+          axios.get(`${BACKEND}/api/me/saved`, { headers: getAuthHeaders(), timeout: 5000 }).catch(() => null),
+          axios.get(`${BACKEND}/api/me/reposts`, { headers: getAuthHeaders(), timeout: 5000 }).catch(() => null),
         ]);
         if (savedRes && savedRes.data) {
           const ids = Array.isArray(savedRes.data) ? savedRes.data.map(v => v.id || v.video_id) : ((savedRes.data.videos || []).map(v => v.id || v.video_id));
@@ -296,7 +296,7 @@ export default function ShortsPage() {
   useEffect(() => {
     if (currentVideo) {
       const timer = setTimeout(() => {
-        axios.post(`${API_BASE}/api/videos/${currentVideo.id}/view`, {}, { headers: getAuthHeaders() }).catch(() => {});
+        axios.post(`${BACKEND}/api/videos/${currentVideo.id}/view`, {}, { headers: getAuthHeaders() }).catch(() => {});
       }, 2000);
       return () => clearTimeout(timer);
     }
@@ -451,7 +451,7 @@ export default function ShortsPage() {
       setTimeout(() => setFloatingHearts([]), 1800);
       if (navigator.vibrate) navigator.vibrate(30);
     }
-    try { await axios.post(`${API_BASE}/api/videos/${video.id}/like`, {}, { headers: getAuthHeaders() }); } catch { /* ignore */ }
+    try { await axios.post(`${BACKEND}/api/videos/${video.id}/like`, {}, { headers: getAuthHeaders() }); } catch { /* ignore */ }
   };
 
   /* ── Save (#12 — Bookmark bounce) ── */
@@ -465,10 +465,10 @@ export default function ShortsPage() {
     }
     try {
       if (isSaved) {
-        await axios.delete(`${API_BASE}/api/videos/${video.id}/save`, { headers: getAuthHeaders() });
+        await axios.delete(`${BACKEND}/api/videos/${video.id}/save`, { headers: getAuthHeaders() });
         showToast("Removed from saved", "info");
       } else {
-        await axios.post(`${API_BASE}/api/videos/${video.id}/save`, {}, { headers: getAuthHeaders() });
+        await axios.post(`${BACKEND}/api/videos/${video.id}/save`, {}, { headers: getAuthHeaders() });
         showToast("Saved to collection", "success");
       }
     } catch {
@@ -485,10 +485,10 @@ export default function ShortsPage() {
     if (!isReposted && navigator.vibrate) navigator.vibrate(20);
     try {
       if (isReposted) {
-        await axios.delete(`${API_BASE}/api/videos/${video.id}/repost`, { headers: getAuthHeaders() });
+        await axios.delete(`${BACKEND}/api/videos/${video.id}/repost`, { headers: getAuthHeaders() });
         showToast("Repost removed", "info");
       } else {
-        await axios.post(`${API_BASE}/api/videos/${video.id}/repost`, {}, { headers: getAuthHeaders() });
+        await axios.post(`${BACKEND}/api/videos/${video.id}/repost`, {}, { headers: getAuthHeaders() });
         showToast("Reposted to your profile", "success");
       }
     } catch {
@@ -500,7 +500,7 @@ export default function ShortsPage() {
   /* ── Share helpers ── */
   const logShare = async (videoId) => {
     if (!videoId) return;
-    try { await axios.post(`${API_BASE}/api/videos/${videoId}/share`, {}, { headers: getAuthHeaders() }); } catch { /* ignore */ }
+    try { await axios.post(`${BACKEND}/api/videos/${videoId}/share`, {}, { headers: getAuthHeaders() }); } catch { /* ignore */ }
     setVideos(prev => prev.map(v => v.id === videoId ? { ...v, shares: (v.shares || 0) + 1 } : v));
   };
 
@@ -545,7 +545,7 @@ export default function ShortsPage() {
     if (!video) return;
     if (target.type === "friend") {
       try {
-        await axios.post(`${API_BASE}/api/messages/share-video`, { videoId: video.id, conversationId: target.id }, { headers: getAuthHeaders() });
+        await axios.post(`${BACKEND}/api/messages/share-video`, { videoId: video.id, conversationId: target.id }, { headers: getAuthHeaders() });
         showToast("Sent to @" + target.username, "success");
       } catch {
         showToast("Could not send. Try again.", "error");
@@ -560,7 +560,7 @@ export default function ShortsPage() {
   const handleDownload = async (video) => {
     if (video.allow_download === false) { showToast("Creator has disabled downloads", "warning"); return; }
     try {
-      const res = await axios.get(`${API_BASE}/api/videos/${video.id}/download`, { headers: getAuthHeaders(), timeout: 15000 });
+      const res = await axios.get(`${BACKEND}/api/videos/${video.id}/download`, { headers: getAuthHeaders(), timeout: 15000 });
       const downloadUrl = (res.data && res.data.url) || (res.data && res.data.download_url);
       if (downloadUrl) {
         const a = document.createElement("a"); a.href = downloadUrl; a.download = "mintza_" + video.id + ".mp4"; a.target = "_blank";
@@ -591,7 +591,7 @@ export default function ShortsPage() {
     if (!currentVideo || !reportReason.trim()) return;
     setReportSending(true);
     try {
-      await axios.post(`${API_BASE}/api/videos/${currentVideo.id}/report`, { reason: reportReason }, { headers: getAuthHeaders() });
+      await axios.post(`${BACKEND}/api/videos/${currentVideo.id}/report`, { reason: reportReason }, { headers: getAuthHeaders() });
       showToast("Report submitted. We will review it.", "success");
       setActiveModal(null); setReportReason("");
     } catch { showToast("Could not submit report", "error"); }
@@ -602,7 +602,7 @@ export default function ShortsPage() {
   const fetchComments = async () => {
     if (!currentVideo) return;
     try {
-      const res = await axios.get(`${API_BASE}/api/videos/${currentVideo.id}/comments`, { headers: getAuthHeaders(), timeout: 5000 });
+      const res = await axios.get(`${BACKEND}/api/videos/${currentVideo.id}/comments`, { headers: getAuthHeaders(), timeout: 5000 });
       setComments((res.data && res.data.comments) || []);
     } catch { setComments([]); }
   };
@@ -624,7 +624,7 @@ export default function ShortsPage() {
     setComments(prev => [c, ...prev]);
     const txt = commentText;
     setCommentText(""); setSelectedImage(null); setSelectedGif(null);
-    try { await axios.post(`${API_BASE}/api/videos/${currentVideo.id}/comments`, { text: txt }, { headers: getAuthHeaders() }); } catch { /* ignore */ }
+    try { await axios.post(`${BACKEND}/api/videos/${currentVideo.id}/comments`, { text: txt }, { headers: getAuthHeaders() }); } catch { /* ignore */ }
   };
 
   const postReply = async (parentId) => {
