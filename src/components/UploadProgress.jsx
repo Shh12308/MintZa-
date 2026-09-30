@@ -183,7 +183,7 @@ export default function UploadProgress({
 
         console.log(
           "Upload URL:",
-          `${BACKEND}/uploads`
+          `${BACKEND}/api/uploads`
         );
 
         console.log(
@@ -245,7 +245,7 @@ export default function UploadProgress({
          */
         const response =
           await fetch(
-            `${BACKEND}/uploads`,
+            `${BACKEND}/api/uploads`,
             {
               method: "POST",
 
