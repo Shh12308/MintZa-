@@ -174,24 +174,59 @@ export default function ShortsPage() {
   const fetchVideos = useCallback(async () => {
   try {
     setLoading(true);
-    // Fetch ONLY shorts, not regular videos
-    const res = await axios.get(`${API_BASE}/api/videos/recommended`, { 
-      headers: getAuthHeaders(), 
-      timeout: 8000,
-      params: { is_short: true }  // ← ADD THIS
-    });
-    let f = res.data?.videos || res.data;
-    
-    // Double-filter in case backend doesn't support the param
-    if (Array.isArray(f)) {
-      f = f.filter(v => v.isShort === true || v.is_short === true);
+
+    const res = await axios.get(
+      `${BACKEND}/api/videos/recommended`,
+      {
+        headers: getAuthHeaders(),
+        timeout: 10000,
+        params: {
+          is_short: true,
+        },
+      }
+    );
+
+    console.log("[SHORTS] API response:", res.data);
+
+    let data = res.data?.videos ?? res.data;
+
+    if (!Array.isArray(data)) {
+      data = [];
     }
-    
-    setVideos(f);
-  } catch {
+
+    const shorts = data
+      .filter(v =>
+        v.is_short === true ||
+        v.is_short === "true" ||
+        v.isShort === true ||
+        v.isShort === "true"
+      )
+      .map(v => ({
+        ...v,
+
+        // IMPORTANT:
+        // Your backend currently returns file_url
+        // while video_url is null.
+        video_url: v.video_url || v.file_url,
+
+        is_short: true,
+      }));
+
+    console.log("[SHORTS] Shorts found:", shorts);
+    console.log("[SHORTS] Count:", shorts.length);
+
+    setVideos(shorts);
+
+  } catch (err) {
+    console.error("[SHORTS] Failed to load:", err);
+    console.error("[SHORTS] Error response:", err.response?.data);
+
     setVideos([]);
+
   } finally {
-    if (isMountedRef.current) setLoading(false);
+    if (isMountedRef.current) {
+      setLoading(false);
+    }
   }
 }, []);
 
@@ -967,9 +1002,9 @@ export default function ShortsPage() {
               }}
             >
               {!videoErrors[video.id] ? (
-                <video
-                  ref={el => { videoRefs.current[index] = el; }}
-                  src={video.video_url}
+             <video
+  ref={el => { videoRefs.current[index] = el; }}
+  src={video.video_url || video.file_url}
                   className="w-full h-full object-cover"
                   style={{ background: "#000" }}
                   loop
