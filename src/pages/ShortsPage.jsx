@@ -9,7 +9,7 @@ import {
   Reply, Repeat, Download, Users, QrCode, Link2, Mail, Phone,
   Plus, Eye
 } from "lucide-react";
-import { BACKEND} from "../utils/api";
+import { BACKEND} from "../utils/api"
 
 const GIPHY_API_KEY = process.env.REACT_APP_GIPHY_API_KEY || "dc6zaTOxFJmzC"; // public beta key fallback
 const GIPHY_BASE = "https://api.giphy.com/v1/gifs";
@@ -176,7 +176,7 @@ export default function ShortsPage() {
     setLoading(true);
 
     const res = await axios.get(
-      `${BACKEND}/api/videos/recommended`,
+      `${BACKEND}/api/videos`,
       {
         headers: getAuthHeaders(),
         timeout: 10000,
