@@ -336,7 +336,7 @@ export async function reportUser(userId, reason = "From chat menu") {
 // ============================================================
 
 export async function getMessageRequests() {
-  const response = await api.get("/api/chats");
+  const response = await BACKEND.get("/api/chats");
 
   return response.data;
 }
