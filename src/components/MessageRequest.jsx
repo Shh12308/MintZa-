@@ -20,7 +20,7 @@ export default function MessageRequest() {
   const [error, setError] = useState("");
 
   // --------------------------------------------------
-  // LOAD REQUESTS
+  // LOAD MESSAGE REQUESTS
   // --------------------------------------------------
 
   const loadRequests = useCallback(async () => {
@@ -30,13 +30,25 @@ export default function MessageRequest() {
 
       const data = await getMessageRequests();
 
-      console.log("Message requests:", data);
+      console.log("Message requests response:", data);
 
-      setRequests(
-        Array.isArray(data)
-          ? data
-          : []
-      );
+      /*
+       * Backend returns:
+       *
+       * {
+       *   inbox: [...],
+       *   requests: [...]
+       * }
+       *
+       * Only show the requests here.
+       */
+      const messageRequests = Array.isArray(
+        data?.requests
+      )
+        ? data.requests
+        : [];
+
+      setRequests(messageRequests);
     } catch (err) {
       console.error(
         "Failed to load message requests:",
@@ -61,7 +73,7 @@ export default function MessageRequest() {
   }, [loadRequests]);
 
   // --------------------------------------------------
-  // ACCEPT
+  // ACCEPT REQUEST
   // --------------------------------------------------
 
   const acceptRequest = async (chat) => {
@@ -74,13 +86,23 @@ export default function MessageRequest() {
 
       await acceptChatRequest(chat.id);
 
+      /*
+       * Remove the request immediately from this page.
+       */
       setRequests((previous) =>
         previous.filter(
           (item) => item.id !== chat.id
         )
       );
 
-      // Return to Messages and refresh it.
+      /*
+       * Return to Messages.
+       *
+       * refreshChats tells the Messages screen
+       * to reload its chat list.
+       *
+       * openChat tells it which chat to open.
+       */
       navigate("/messages", {
         replace: true,
         state: {
@@ -104,7 +126,7 @@ export default function MessageRequest() {
   };
 
   // --------------------------------------------------
-  // DECLINE
+  // DELETE / DECLINE REQUEST
   // --------------------------------------------------
 
   const declineRequest = async (chat) => {
@@ -125,6 +147,10 @@ export default function MessageRequest() {
 
       await declineChatRequest(chat.id);
 
+      /*
+       * Remove it from the screen after
+       * successful deletion.
+       */
       setRequests((previous) =>
         previous.filter(
           (item) => item.id !== chat.id
@@ -146,7 +172,7 @@ export default function MessageRequest() {
   };
 
   // --------------------------------------------------
-  // OPEN
+  // OPEN REQUEST
   // --------------------------------------------------
 
   const openRequest = (chat) => {
@@ -180,6 +206,7 @@ export default function MessageRequest() {
       chat?.other_username ||
       chat?.otherUsername ||
       user?.username ||
+      user?.displayName ||
       "Unknown user"
     );
   };
@@ -192,6 +219,7 @@ export default function MessageRequest() {
       chat?.profile_url ||
       chat?.avatar ||
       user?.profile_url ||
+      user?.profileUrl ||
       user?.avatar ||
       ""
     );
@@ -231,6 +259,7 @@ export default function MessageRequest() {
               navigate("/messages")
             }
             className="text-2xl text-gray-400 hover:text-white"
+            aria-label="Back to Messages"
           >
             ←
           </button>
@@ -253,6 +282,7 @@ export default function MessageRequest() {
 
   return (
     <div className="min-h-[100dvh] bg-[#09090b] text-white">
+      {/* HEADER */}
       <div className="flex items-center gap-3 px-4 pt-12 pb-4 border-b border-white/5">
         <button
           type="button"
@@ -278,12 +308,14 @@ export default function MessageRequest() {
         </div>
       </div>
 
+      {/* ERROR */}
       {error && (
         <div className="mx-4 mt-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
           {error}
         </div>
       )}
 
+      {/* EMPTY STATE */}
       {requests.length === 0 ? (
         <div className="text-center px-6 pt-24">
           <div className="text-5xl mb-5">
@@ -300,6 +332,7 @@ export default function MessageRequest() {
           </p>
         </div>
       ) : (
+        /* REQUEST LIST */
         <div className="p-3 space-y-2">
           {requests.map((chat) => {
             const username =
@@ -316,6 +349,7 @@ export default function MessageRequest() {
                 key={chat.id}
                 className="bg-[#1e1e1e] rounded-2xl border border-white/5 p-3"
               >
+                {/* REQUEST PREVIEW */}
                 <button
                   type="button"
                   className="w-full flex items-center gap-3 text-left"
@@ -348,13 +382,14 @@ export default function MessageRequest() {
                   </div>
                 </button>
 
+                {/* ACTION BUTTONS */}
                 <div className="flex gap-2 mt-3">
                   <button
                     type="button"
                     onClick={() =>
                       acceptRequest(chat)
                     }
-                    className="flex-1 py-2.5 rounded-xl bg-blue-500 text-white font-semibold text-sm hover:bg-blue-600"
+                    className="flex-1 py-2.5 rounded-xl bg-blue-500 text-white font-semibold text-sm hover:bg-blue-600 active:bg-blue-700"
                   >
                     Accept
                   </button>
@@ -364,7 +399,7 @@ export default function MessageRequest() {
                     onClick={() =>
                       declineRequest(chat)
                     }
-                    className="flex-1 py-2.5 rounded-xl bg-white/5 text-gray-300 font-semibold text-sm hover:bg-white/10"
+                    className="flex-1 py-2.5 rounded-xl bg-white/5 text-gray-300 font-semibold text-sm hover:bg-white/10 active:bg-white/15"
                   >
                     Delete
                   </button>
