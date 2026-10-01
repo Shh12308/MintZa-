@@ -276,6 +276,12 @@ export async function uploadMedia(formData, onProgress) {
 // MESSAGES
 // ============================================================
 
+export async function getMessageRequests() {
+  const response = await api.get("/api/chats");
+
+  return response.data;
+}
+
 export async function sendMessage(body) {
   return apiPost("/api/messages/send", body);
 }
