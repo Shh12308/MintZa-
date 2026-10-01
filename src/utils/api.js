@@ -335,10 +335,12 @@ export async function reportUser(userId, reason = "From chat menu") {
 // MESSAGE REQUESTS
 // ============================================================
 
-export async function getMessageRequests() {
-  const response = await BACKEND.get("/api/chats");
+// ============================================================
+// MESSAGE REQUESTS
+// ============================================================
 
-  return response.data;
+export async function getMessageRequests() {
+  return apiGet("/api/chats");
 }
 
 export async function acceptChatRequest(requestId) {
