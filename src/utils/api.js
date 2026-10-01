@@ -276,12 +276,6 @@ export async function uploadMedia(formData, onProgress) {
 // MESSAGES
 // ============================================================
 
-export async function getMessageRequests() {
-  const response = await api.get("/api/chats");
-
-  return response.data;
-}
-
 export async function sendMessage(body) {
   return apiPost("/api/messages/send", body);
 }
@@ -342,7 +336,9 @@ export async function reportUser(userId, reason = "From chat menu") {
 // ============================================================
 
 export async function getMessageRequests() {
-  return apiGet("/api/message-requests");
+  const response = await api.get("/api/chats");
+
+  return response.data;
 }
 
 export async function acceptChatRequest(requestId) {
