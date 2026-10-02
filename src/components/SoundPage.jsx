@@ -573,7 +573,7 @@ export default function SoundPage() {
   });
 
   const useSound = () => {
-    navigate("/record", {
+    navigate("/uploads", {
       state: {
         sound: createSoundState(),
       },
