@@ -9,159 +9,149 @@ import {
   Eye,
   Clock,
   Play,
-  Download,
-  FileText,
 } from "lucide-react";
-
 import PollView from "./PollView";
-
-/* =========================================================
-   HELPERS
-========================================================= */
-
-const getMessageUrl = (msg) => {
-  if (!msg) return "";
-
-  return (
-    msg.content ||
-    msg.media_url ||
-    msg.mediaUrl ||
-    msg.fileUrl ||
-    msg.url ||
-    ""
-  );
-};
-
-const getMessageText = (msg) => {
-  if (!msg) return "";
-
-  if (
-    msg.content !== undefined &&
-    msg.content !== null
-  ) {
-    return String(msg.content);
-  }
-
-  return "";
-};
-
-const getTimestamp = (timestamp) => {
-  if (!timestamp) return "";
-
-  try {
-    const date =
-      timestamp instanceof Date
-        ? timestamp
-        : new Date(timestamp);
-
-    if (Number.isNaN(date.getTime())) {
-      return String(timestamp);
-    }
-
-    return date.toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return String(timestamp);
-  }
-};
-
-const getFileName = (msg) => {
-  return (
-    msg?.fileName ||
-    msg?.filename ||
-    msg?.name ||
-    "File"
-  );
-};
-
-/* =========================================================
-   MESSAGE BUBBLE
-========================================================= */
 
 const MessageBubble = React.memo(
   ({
-    msg,
+    msg = {},
     chatName,
     currentUser,
-    isGroup,
+    isGroup = false,
     onLongPress,
     onVote,
     onOpenSnap,
-    onReply,
-    onDownload,
   }) => {
     /*
-     * -------------------------------------------------------
-     * BASIC MESSAGE DATA
-     * -------------------------------------------------------
+     * =========================================================
+     * NORMALIZE MESSAGE
+     * =========================================================
+     *
+     * ChatModule may receive messages from:
+     *
+     * - REST API
+     * - Socket.IO
+     * - optimistic local messages
+     *
+     * Keep MessageBubble tolerant of all three.
      */
 
-    const content = useMemo(
-      () => getMessageText(msg),
-      [msg]
-    );
+    const message = msg || {};
 
-    const mediaUrl = useMemo(
-      () => getMessageUrl(msg),
-      [msg]
-    );
-
-    const isOwn = !!msg?.fromSelf;
+    const displayContent =
+      message.content ??
+      message.text ??
+      message.message ??
+      "";
 
     const isEmpty =
-      !content &&
-      !mediaUrl &&
-      msg?.type === "text";
+      displayContent === "" ||
+      displayContent === null ||
+      displayContent === undefined;
 
     /*
-     * -------------------------------------------------------
+     * =========================================================
+     * OWN MESSAGE
+     * =========================================================
+     */
+
+    const isOwn = useMemo(() => {
+      if (typeof message.fromSelf === "boolean") {
+        return message.fromSelf;
+      }
+
+      if (typeof message.isOwn === "boolean") {
+        return message.isOwn;
+      }
+
+      if (typeof message.own === "boolean") {
+        return message.own;
+      }
+
+      /*
+       * Try common sender/user ID fields.
+       */
+      const senderId =
+        message.senderId ??
+        message.sender_id ??
+        message.userId ??
+        message.user_id ??
+        message.fromUserId ??
+        message.from_user_id;
+
+      const currentUserId =
+        currentUser?.id ??
+        currentUser?.userId ??
+        currentUser?.user_id;
+
+      if (
+        senderId != null &&
+        currentUserId != null
+      ) {
+        return String(senderId) === String(currentUserId);
+      }
+
+      /*
+       * Preserve ChatModule's existing fallback.
+       */
+      return false;
+    }, [message, currentUser]);
+
+    /*
+     * =========================================================
+     * MESSAGE TYPE
+     * =========================================================
+     */
+
+    const messageType = String(
+      message.type ??
+        message.messageType ??
+        message.message_type ??
+        "text"
+    ).toLowerCase();
+
+    /*
+     * =========================================================
      * SNAP STATE
-     * -------------------------------------------------------
-     *
-     * Supports all existing field names used by ChatModule.
+     * =========================================================
      */
 
     const snapViewed =
-      msg?.snapViewed ??
-      msg?.viewed ??
-      msg?.isViewed ??
-      msg?.opened ??
-      (msg?.status === "opened" ||
-        msg?.status === "viewed");
+      message.snapViewed ??
+      message.snap_viewed ??
+      message.viewed ??
+      message.isViewed ??
+      message.is_viewed ??
+      message.status === "opened" ||
+      message.status === "viewed";
 
     const snapExpired =
-      msg?.snapExpired ??
-      msg?.expired ??
-      (msg?.status === "expired");
+      message.snapExpired ??
+      message.snap_expired ??
+      message.expired ??
+      message.status === "expired";
 
     /*
-     * -------------------------------------------------------
+     * =========================================================
      * SNAP OPEN
-     * -------------------------------------------------------
+     * =========================================================
      */
 
     const handleSnapOpen = useCallback(
       (event) => {
+        event?.preventDefault();
         event?.stopPropagation();
 
-        if (
-          snapExpired ||
-          snapViewed
-        ) {
+        if (snapExpired || snapViewed) {
           return;
         }
 
-        if (
-          typeof onOpenSnap ===
-          "function"
-        ) {
-          onOpenSnap(msg);
+        if (typeof onOpenSnap === "function") {
+          onOpenSnap(message);
         }
       },
       [
-        msg,
+        message,
         onOpenSnap,
         snapExpired,
         snapViewed,
@@ -169,192 +159,102 @@ const MessageBubble = React.memo(
     );
 
     /*
-     * -------------------------------------------------------
+     * =========================================================
      * LONG PRESS
-     * -------------------------------------------------------
+     * =========================================================
      */
 
-    const handleTouchStart =
-      useCallback(
-        (event) => {
-          if (
-            typeof onLongPress ===
-            "function"
-          ) {
-            onLongPress(
-              event,
-              msg?.id
-            );
-          }
-        },
-        [
-          onLongPress,
-          msg?.id,
-        ]
-      );
-
-    /*
-     * -------------------------------------------------------
-     * REPLY
-     * -------------------------------------------------------
-     */
-
-    const handleReply = useCallback(
+    const handleTouchStart = useCallback(
       (event) => {
-        event?.stopPropagation();
-
-        if (
-          typeof onReply ===
-          "function"
-        ) {
-          onReply(msg);
+        if (typeof onLongPress === "function") {
+          onLongPress(
+            event,
+            message.id ??
+              message.messageId ??
+              message.message_id
+          );
         }
       },
-      [msg, onReply]
+      [message, onLongPress]
     );
 
     /*
-     * -------------------------------------------------------
-     * DOWNLOAD
-     * -------------------------------------------------------
-     */
-
-    const handleDownload =
-      useCallback(
-        async (event) => {
-          event?.stopPropagation();
-
-          if (!mediaUrl) {
-            return;
-          }
-
-          if (
-            typeof onDownload ===
-            "function"
-          ) {
-            onDownload(msg);
-            return;
-          }
-
-          /*
-           * Fallback:
-           * open the media URL in a new tab.
-           */
-
-          try {
-            window.open(
-              mediaUrl,
-              "_blank",
-              "noopener,noreferrer"
-            );
-          } catch {}
-        },
-        [
-          mediaUrl,
-          msg,
-          onDownload,
-        ]
-      );
-
-    /*
-     * -------------------------------------------------------
-     * MESSAGE TYPE
-     * -------------------------------------------------------
-     */
-
-    const type =
-      String(
-        msg?.type || "text"
-      ).toLowerCase();
-
-    /*
-     * -------------------------------------------------------
+     * =========================================================
      * TIMESTAMP
-     * -------------------------------------------------------
+     * =========================================================
      */
 
-    const timestamp = useMemo(
-      () =>
-        getTimestamp(
-          msg?.timestamp ||
-            msg?.created_at ||
-            msg?.createdAt
-        ),
-      [
-        msg?.timestamp,
-        msg?.created_at,
-        msg?.createdAt,
-      ]
-    );
+    const formattedTimestamp = useMemo(() => {
+      const timestamp =
+        message.timestamp ??
+        message.createdAt ??
+        message.created_at ??
+        message.sentAt ??
+        message.sent_at;
+
+      if (!timestamp) {
+        return "";
+      }
+
+      /*
+       * If ChatModule already gives us a formatted time,
+       * don't convert it again.
+       */
+      if (
+        typeof timestamp === "string" &&
+        !timestamp.includes("T") &&
+        !timestamp.includes("-")
+      ) {
+        return timestamp;
+      }
+
+      const date = new Date(timestamp);
+
+      if (Number.isNaN(date.getTime())) {
+        return String(timestamp);
+      }
+
+      return date.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    }, [message]);
 
     /*
-     * -------------------------------------------------------
-     * MEDIA TYPES
-     * -------------------------------------------------------
+     * =========================================================
+     * REACTIONS
+     * =========================================================
      */
 
-    const isImage =
-      type === "image" ||
-      type === "gif";
-
-    const isVideo =
-      type === "video";
-
-    const isVoice =
-      type === "voice" ||
-      type === "audio";
-
-    const isFile =
-      type === "file" ||
-      type === "document";
-
-    const isSnap =
-      type === "snap";
+    const reactions = Array.isArray(
+      message.reactions
+    )
+      ? message.reactions
+      : [];
 
     /*
-     * -------------------------------------------------------
-     * VIDEO MIME DETECTION
-     * -------------------------------------------------------
+     * =========================================================
+     * FILE DATA
+     * =========================================================
      */
 
-    const isSnapVideo =
-      msg?.mediaType ===
-        "video" ||
-      msg?.mimeType?.startsWith(
-        "video/"
-      );
+    const mediaUrl =
+      message.content ??
+      message.url ??
+      message.mediaUrl ??
+      message.media_url ??
+      "";
+
+    const fileName =
+      message.fileName ??
+      message.file_name ??
+      "File";
 
     /*
-     * -------------------------------------------------------
-     * REPLY DATA
-     * -------------------------------------------------------
+     * =========================================================
+     * RENDER
+     * =========================================================
      */
-
-    const replyTo =
-      msg?.replyTo ||
-      msg?.reply_to ||
-      null;
-
-    /*
-     * -------------------------------------------------------
-     * READ / DELIVERY STATE
-     * -------------------------------------------------------
-     */
-
-    const isRead =
-      !!(
-        msg?.read ||
-        msg?.seen ||
-        msg?.isRead
-      );
-
-    const isSent =
-      !!(
-        msg?.sent ||
-        msg?.delivered ||
-        msg?.status ===
-          "sent"
-      );
 
     return (
       <div
@@ -363,16 +263,13 @@ const MessageBubble = React.memo(
             ? "justify-end"
             : "justify-start"
         }`}
-        onTouchStart={
-          handleTouchStart
-        }
+        onTouchStart={handleTouchStart}
       >
         <div
           className={`
             relative
             max-w-[85%]
             sm:max-w-[75%]
-            min-w-0
             px-4
             py-2
             shadow-sm
@@ -389,12 +286,10 @@ const MessageBubble = React.memo(
               PINNED
           ================================================= */}
 
-          {msg?.isPinned && (
+          {message.isPinned && (
             <div className="flex items-center gap-1 mb-1 text-xs opacity-70">
               <Pin size={12} />
-              <span>
-                Pinned
-              </span>
+              <span>Pinned</span>
             </div>
           )}
 
@@ -402,7 +297,7 @@ const MessageBubble = React.memo(
               REPLY PREVIEW
           ================================================= */}
 
-          {replyTo && (
+          {message.replyTo && (
             <div
               className={`
                 mb-2
@@ -419,16 +314,15 @@ const MessageBubble = React.memo(
               `}
             >
               <div className="font-medium opacity-80">
-                {replyTo.senderName ||
-                  replyTo.username ||
-                  replyTo.sender?.username ||
+                {message.replyTo.senderName ??
+                  message.replyTo.sender_name ??
+                  message.replyTo.username ??
                   "Message"}
               </div>
 
               <div className="truncate opacity-60">
-                {replyTo.content ||
-                  replyTo.media_url ||
-                  replyTo.mediaUrl ||
+                {message.replyTo.content ??
+                  message.replyTo.text ??
                   "Attachment"}
               </div>
             </div>
@@ -438,20 +332,17 @@ const MessageBubble = React.memo(
               TEXT
           ================================================= */}
 
-          {type === "text" && (
+          {messageType === "text" && (
             <div
-              className={`
-                whitespace-pre-wrap
-                break-words
-                ${
-                  isEmpty
-                    ? "italic opacity-60"
-                    : ""
-                }
-              `}
+              className={`whitespace-pre-wrap ${
+                isEmpty
+                  ? "italic opacity-60"
+                  : ""
+              }`}
             >
-              {content ||
-                "(empty message)"}
+              {isEmpty
+                ? "(empty message)"
+                : displayContent}
             </div>
           )}
 
@@ -459,49 +350,24 @@ const MessageBubble = React.memo(
               IMAGE / GIF
           ================================================= */}
 
-          {isImage &&
+          {(messageType === "image" ||
+            messageType === "gif") &&
             mediaUrl && (
-              <div className="relative overflow-hidden rounded-xl">
+              <div className="overflow-hidden rounded-xl">
                 <img
                   src={mediaUrl}
                   alt={
-                    type === "gif"
+                    messageType === "gif"
                       ? "GIF"
                       : "Image"
                   }
                   className="block max-w-full max-h-[420px] object-contain"
                   loading="lazy"
-                  draggable={false}
+                  onError={(event) => {
+                    event.currentTarget.style.display =
+                      "none";
+                  }}
                 />
-
-                <button
-                  type="button"
-                  onClick={
-                    handleDownload
-                  }
-                  className="
-                    absolute
-                    right-2
-                    bottom-2
-                    w-9
-                    h-9
-                    rounded-full
-                    bg-black/60
-                    backdrop-blur
-                    text-white
-                    flex
-                    items-center
-                    justify-center
-                    opacity-0
-                    group-hover:opacity-100
-                    transition
-                  "
-                  title="Open image"
-                >
-                  <Download
-                    size={16}
-                  />
-                </button>
               </div>
             )}
 
@@ -509,9 +375,9 @@ const MessageBubble = React.memo(
               VIDEO
           ================================================= */}
 
-          {isVideo &&
+          {messageType === "video" &&
             mediaUrl && (
-              <div className="relative overflow-hidden rounded-xl">
+              <div className="overflow-hidden rounded-xl">
                 <video
                   src={mediaUrl}
                   controls
@@ -523,12 +389,12 @@ const MessageBubble = React.memo(
             )}
 
           {/* =================================================
-              VOICE / AUDIO
+              VOICE
           ================================================= */}
 
-          {isVoice &&
+          {messageType === "voice" &&
             mediaUrl && (
-              <div className="flex items-center gap-2 min-w-[220px] max-w-full">
+              <div className="flex items-center gap-2 min-w-[220px]">
                 <audio
                   src={mediaUrl}
                   controls
@@ -542,17 +408,13 @@ const MessageBubble = React.memo(
               POLL
           ================================================= */}
 
-          {type === "poll" &&
-            msg?.poll && (
+          {messageType === "poll" &&
+            message.poll && (
               <PollView
-                poll={
-                  msg.poll
-                }
-                onVote={(
-                  optionId
-                ) =>
+                poll={message.poll}
+                onVote={(optionId) =>
                   onVote?.(
-                    msg,
+                    message,
                     optionId
                   )
                 }
@@ -563,12 +425,10 @@ const MessageBubble = React.memo(
               SNAP
           ================================================= */}
 
-          {isSnap && (
+          {messageType === "snap" && (
             <button
               type="button"
-              onClick={
-                handleSnapOpen
-              }
+              onClick={handleSnapOpen}
               disabled={
                 snapExpired ||
                 snapViewed
@@ -577,7 +437,6 @@ const MessageBubble = React.memo(
                 relative
                 w-[210px]
                 h-[240px]
-                max-w-full
                 overflow-hidden
                 rounded-2xl
                 flex
@@ -595,39 +454,31 @@ const MessageBubble = React.memo(
                 }
               `}
             >
-              {/* SNAP MEDIA */}
+              {/* SNAP PREVIEW */}
 
               {!snapExpired &&
                 !snapViewed &&
                 mediaUrl && (
                   <>
-                    {isSnapVideo ? (
+                    {message.mediaType ===
+                      "video" ||
+                    message.media_type ===
+                      "video" ||
+                    message.mimeType?.startsWith(
+                      "video/"
+                    ) ? (
                       <video
                         src={mediaUrl}
                         muted
                         playsInline
                         preload="metadata"
-                        className="
-                          absolute
-                          inset-0
-                          w-full
-                          h-full
-                          object-cover
-                          opacity-40
-                        "
+                        className="absolute inset-0 w-full h-full object-cover opacity-40"
                       />
                     ) : (
                       <img
                         src={mediaUrl}
                         alt=""
-                        className="
-                          absolute
-                          inset-0
-                          w-full
-                          h-full
-                          object-cover
-                          opacity-40
-                        "
+                        className="absolute inset-0 w-full h-full object-cover opacity-40"
                       />
                     )}
                   </>
@@ -637,15 +488,13 @@ const MessageBubble = React.memo(
 
               <div className="absolute inset-0 bg-black/45" />
 
-              {/* CONTENT */}
+              {/* SNAP CONTENT */}
 
               <div className="relative z-10 flex flex-col items-center justify-center px-4 text-white">
                 {snapExpired ? (
                   <>
                     <div className="w-14 h-14 rounded-full bg-white/15 flex items-center justify-center mb-3">
-                      <Clock
-                        size={28}
-                      />
+                      <Clock size={28} />
                     </div>
 
                     <div className="font-semibold text-lg">
@@ -659,9 +508,7 @@ const MessageBubble = React.memo(
                 ) : snapViewed ? (
                   <>
                     <div className="w-14 h-14 rounded-full bg-white/15 flex items-center justify-center mb-3">
-                      <Eye
-                        size={28}
-                      />
+                      <Eye size={28} />
                     </div>
 
                     <div className="font-semibold text-lg">
@@ -675,9 +522,7 @@ const MessageBubble = React.memo(
                 ) : (
                   <>
                     <div className="w-16 h-16 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center mb-4">
-                      <Camera
-                        size={32}
-                      />
+                      <Camera size={32} />
                     </div>
 
                     <div className="font-semibold text-lg">
@@ -685,10 +530,7 @@ const MessageBubble = React.memo(
                     </div>
 
                     <div className="flex items-center gap-1 mt-2 text-xs opacity-80">
-                      <Lock
-                        size={12}
-                      />
-
+                      <Lock size={12} />
                       <span>
                         Tap to open
                       </span>
@@ -703,7 +545,7 @@ const MessageBubble = React.memo(
               FILE
           ================================================= */}
 
-          {isFile &&
+          {messageType === "file" &&
             mediaUrl && (
               <a
                 href={mediaUrl}
@@ -722,24 +564,18 @@ const MessageBubble = React.memo(
                   }
                 `}
               >
-                <div className="w-10 h-10 rounded-lg bg-black/10 flex items-center justify-center shrink-0">
-                  <FileText
-                    size={18}
-                  />
+                <div className="w-10 h-10 rounded-lg bg-black/10 flex items-center justify-center">
+                  <Play size={18} />
                 </div>
 
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0">
                   <div className="font-medium truncate">
-                    {getFileName(
-                      msg
-                    )}
+                    {fileName}
                   </div>
 
-                  {msg?.fileSize && (
+                  {message.fileSize && (
                     <div className="text-xs opacity-60">
-                      {
-                        msg.fileSize
-                      }
+                      {message.fileSize}
                     </div>
                   )}
                 </div>
@@ -756,31 +592,18 @@ const MessageBubble = React.memo(
             "gif",
             "video",
             "voice",
-            "audio",
             "poll",
             "snap",
             "file",
-            "document",
-          ].includes(type) &&
+          ].includes(messageType) &&
             mediaUrl && (
-              <a
-                href={mediaUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-3 p-3 rounded-xl bg-black/10 hover:bg-black/15"
-              >
-                <Play
-                  size={18}
-                />
-
-                <span className="truncate">
-                  Open attachment
-                </span>
-              </a>
+              <div className="text-sm">
+                {displayContent}
+              </div>
             )}
 
           {/* =================================================
-              TIMESTAMP + STATUS
+              TIMESTAMP + DELIVERY STATUS
           ================================================= */}
 
           <div
@@ -798,22 +621,22 @@ const MessageBubble = React.memo(
               }
             `}
           >
-            {timestamp && (
+            {formattedTimestamp && (
               <span>
-                {timestamp}
+                {formattedTimestamp}
               </span>
             )}
 
             {isOwn && (
               <>
-                {isRead ? (
+                {message.read ||
+                message.seen ? (
                   <CheckCheck
                     size={13}
                   />
-                ) : isSent ? (
-                  <Check
-                    size={13}
-                  />
+                ) : message.sent ||
+                  message.delivered ? (
+                  <Check size={13} />
                 ) : null}
               </>
             )}
@@ -823,19 +646,23 @@ const MessageBubble = React.memo(
               REACTIONS
           ================================================= */}
 
-          {Array.isArray(
-            msg?.reactions
-          ) &&
-            msg.reactions
-              .length > 0 && (
-              <div className="absolute -bottom-3 right-2 flex items-center gap-1 z-10">
-                {msg.reactions.map(
-                  (
-                    reaction,
-                    index
-                  ) => (
+          {reactions.length > 0 && (
+            <div className="absolute -bottom-3 right-2 flex items-center gap-1">
+              {reactions.map(
+                (reaction, index) => {
+                  const emoji =
+                    typeof reaction ===
+                    "string"
+                      ? reaction
+                      : reaction?.emoji;
+
+                  if (!emoji) {
+                    return null;
+                  }
+
+                  return (
                     <div
-                      key={`${reaction?.emoji || reaction}-${index}`}
+                      key={`${emoji}-${index}`}
                       className="
                         px-1.5
                         py-0.5
@@ -847,49 +674,12 @@ const MessageBubble = React.memo(
                         text-xs
                       "
                     >
-                      {reaction?.emoji ||
-                        reaction}
+                      {emoji}
                     </div>
-                  )
-                )}
-              </div>
-            )}
-
-          {/* =================================================
-              REPLY ACTION
-          ================================================= */}
-
-          {typeof onReply ===
-            "function" && (
-            <button
-              type="button"
-              onClick={
-                handleReply
-              }
-              className="
-                absolute
-                -top-9
-                right-1
-                w-8
-                h-8
-                rounded-full
-                bg-[var(--bg-secondary)]
-                border
-                border-[var(--border-color)]
-                shadow
-                flex
-                items-center
-                justify-center
-                opacity-0
-                group-hover:opacity-100
-                transition
-              "
-              title="Reply"
-            >
-              <Reply
-                size={15}
-              />
-            </button>
+                  );
+                }
+              )}
+            </div>
           )}
         </div>
       </div>
