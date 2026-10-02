@@ -143,28 +143,47 @@ const RemoteVideo = ({
   const videoRef = useRef(null);
 
   useEffect(() => {
-    if (!videoRef.current || !user?.videoTrack) {
+    const track = user?.videoTrack;
+    const element = videoRef.current;
+
+    if (!track || !element) {
       return;
     }
 
-    try {
-      user.videoTrack.play(videoRef.current);
-    } catch (err) {
-      console.error(
-        "Remote video play error:",
-        err
-      );
-    }
+    let cancelled = false;
 
-    return () => {
+    const play = async () => {
+      if (cancelled) return;
+
       try {
-        user.videoTrack?.stop();
+        track.play(element);
       } catch (err) {
-        console.warn(
-          "Remote video stop warning:",
+        console.error(
+          "Remote video play error:",
           err
         );
       }
+    };
+
+    play();
+
+    /*
+     * IMPORTANT:
+     *
+     * Do NOT call track.stop() here.
+     *
+     * Agora owns the remote track lifecycle.
+     * React unmounting a tile should not stop
+     * the actual Agora remote track.
+     */
+    return () => {
+      cancelled = true;
+
+      try {
+        if (element) {
+          element.innerHTML = "";
+        }
+      } catch {}
     };
   }, [user?.videoTrack]);
 
@@ -199,11 +218,7 @@ const RemoteVideo = ({
         <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-neutral-800 to-black">
           <Avatar
             name={`User ${user?.uid}`}
-            size={
-              compact
-                ? "md"
-                : "xl"
-            }
+            size={compact ? "md" : "xl"}
             speaking={active}
           />
         </div>
@@ -547,863 +562,205 @@ const CallModal = ({
      CREATE CAMERA
   ========================================================= */
 
-  const createAndPublishCamera =
-    useCallback(async () => {
-      const client =
-        clientRef.current;
+ const createAndPublishCamera =
+  useCallback(async () => {
+    const client = clientRef.current;
 
-      if (!client) {
-        throw new Error(
-          "Agora client is not ready"
-        );
+    if (!client) {
+      throw new Error(
+        "Agora client is not ready"
+      );
+    }
+
+    // Camera already exists.
+    if (localTracksRef.current.video) {
+      const track =
+        localTracksRef.current.video;
+
+      await track.setEnabled(true);
+
+      setIsCameraOff(false);
+
+      requestAnimationFrame(() => {
+        playLocalVideo();
+      });
+
+      return track;
+    }
+
+    if (creatingVideoRef.current) {
+      return null;
+    }
+
+    creatingVideoRef.current = true;
+
+    try {
+      /*
+       * Create camera.
+       *
+       * This is where the browser/mobile permission
+       * request happens.
+       */
+      const videoTrack =
+        await AgoraRTC.createCameraVideoTrack({
+          encoderConfig: "720p_1",
+        });
+
+      localTracksRef.current.video =
+        videoTrack;
+
+      /*
+       * Publish camera.
+       */
+      await client.publish(videoTrack);
+
+      if (mountedRef.current) {
+        setIsCameraOff(false);
+
+        requestAnimationFrame(() => {
+          playLocalVideo();
+        });
       }
 
-      if (
-        localTracksRef.current.video
-      ) {
-        return localTracksRef.current
-          .video;
-      }
-
-      if (creatingVideoRef.current) {
-        return null;
-      }
-
-      creatingVideoRef.current = true;
-
-      try {
-        const videoTrack =
-          await AgoraRTC.createCameraVideoTrack();
-
-        localTracksRef.current.video =
-          videoTrack;
-
-        await client.publish(
-          videoTrack
-        );
-
-        if (
-          mountedRef.current
-        ) {
-          setIsCameraOff(false);
-
-          requestAnimationFrame(() => {
-            playLocalVideo();
-          });
-        }
-
-        return videoTrack;
-      } catch (err) {
-        try {
-          localTracksRef.current.video?.stop();
-          localTracksRef.current.video?.close();
-        } catch {}
-
-        localTracksRef.current.video =
-          null;
-
-        throw err;
-      } finally {
-        creatingVideoRef.current =
-          false;
-      }
-    }, [playLocalVideo]);
-
-  /* =========================================================
-     AGORA INITIALIZATION
-  ========================================================= */
-
-  useEffect(() => {
-    if (!channelName) {
-      setConnectionStatus(
-        "No channel specified"
+      return videoTrack;
+    } catch (err) {
+      console.error(
+        "Camera creation/publish failed:",
+        err
       );
 
+      /*
+       * Clean up a partially-created track.
+       */
+      try {
+        localTracksRef.current.video?.stop();
+        localTracksRef.current.video?.close();
+      } catch {}
+
+      localTracksRef.current.video =
+        null;
+
+      throw err;
+    } finally {
+      creatingVideoRef.current =
+        false;
+    }
+  }, [playLocalVideo]);
+
+
+const toggleCamera =
+  async () => {
+    const client =
+      clientRef.current;
+
+    if (!client) {
       return;
     }
 
-    let mounted = true;
-
-    mountedRef.current = true;
-
-    const initCall = async () => {
-      let client = null;
-
-      try {
-        setConnectionStatus(
-          "Connecting..."
-        );
-
-        let token = null;
-        let appId = null;
-        let uid = null;
-
-        /* -----------------------------------------------
-           GET TOKEN
-        ----------------------------------------------- */
-
-        if (initialToken) {
-          token =
-            initialToken;
-
-          appId =
-            process.env
-              .REACT_APP_AGORA_APP_ID;
-
-          uid =
-            initialUid !== undefined &&
-            initialUid !== null
-              ? initialUid
-              : localUidRef.current;
-        } else {
-          const tokenData =
-            await getAgoraToken(
-              channelName
-            );
-
-          token =
-            tokenData?.token;
-
-          appId =
-            tokenData?.appId;
-
-          uid =
-            tokenData?.uid;
-        }
-
-        if (
-          uid === undefined ||
-          uid === null
-        ) {
-          throw new Error(
-            "Agora UID missing"
-          );
-        }
-
-        if (!appId) {
-          throw new Error(
-            "Agora App ID missing"
-          );
-        }
-
-        if (!token) {
-          throw new Error(
-            "Agora token missing"
-          );
-        }
-
-        if (
-          typeof uid === "string" &&
-          !Number.isNaN(
-            Number(uid)
-          )
-        ) {
-          uid = parseInt(
-            uid,
-            10
-          );
-        }
-
-        localUidRef.current =
-          uid;
-
-        if (!mounted) {
-          return;
-        }
-
-        /* -----------------------------------------------
-           CLIENT
-        ----------------------------------------------- */
-
-        client =
-          AgoraRTC.createClient({
-            mode: "rtc",
-            codec: "vp8",
-          });
-
-        clientRef.current =
-          client;
-
-        try {
-          await client.enableAudioVolumeIndicator();
-        } catch (err) {
-          console.warn(
-            "Audio volume indicator unavailable:",
-            err
-          );
-        }
-
-        /* -----------------------------------------------
-           TOKEN RENEWAL
-        ----------------------------------------------- */
-
-        const renewToken =
-          async () => {
-            try {
-              const renewed =
-                await getAgoraToken(
-                  channelName
-                );
-
-              if (
-                renewed?.token
-              ) {
-                await client.renewToken(
-                  renewed.token
-                );
-              }
-            } catch (err) {
-              console.error(
-                "Agora token renewal failed:",
-                err
-              );
-            }
-          };
-
-        client.on(
-          "token-privilege-will-expire",
-          renewToken
-        );
-
-        client.on(
-          "token-privilege-did-expire",
-          renewToken
-        );
-
-        /* -----------------------------------------------
-           REMOTE USER PUBLISHED
-        ----------------------------------------------- */
-
-        client.on(
-          "user-published",
-          async (
-            user,
-            mediaType
-          ) => {
-            if (!mounted) {
-              return;
-            }
-
-            try {
-              await client.subscribe(
-                user,
-                mediaType
-              );
-
-              if (!mounted) {
-                return;
-              }
-
-              setRemoteUsers(
-                (prev) => {
-                  const existing =
-                    prev.find(
-                      (item) =>
-                        item.uid ===
-                        user.uid
-                    );
-
-                  if (existing) {
-                    return prev.map(
-                      (item) =>
-                        item.uid ===
-                        user.uid
-                          ? {
-                              ...item,
-                              ...user,
-                              hasVideoOff:
-                                mediaType ===
-                                "video"
-                                  ? false
-                                  : item.hasVideoOff,
-                            }
-                          : item
-                    );
-                  }
-
-                  return [
-                    ...prev,
-                    {
-                      ...user,
-                      hasVideoOff:
-                        mediaType !==
-                        "video",
-                    },
-                  ];
-                }
-              );
-
-              if (
-                mediaType ===
-                  "audio" &&
-                user.audioTrack
-              ) {
-                try {
-                  user.audioTrack.play();
-                } catch (err) {
-                  console.warn(
-                    "Remote audio playback warning:",
-                    err
-                  );
-                }
-              }
-
-              if (
-                mediaType ===
-                  "video" &&
-                !activeSpeakerUid
-              ) {
-                setActiveSpeakerUid(
-                  user.uid
-                );
-              }
-            } catch (err) {
-              console.error(
-                "Remote subscription failed:",
-                err
-              );
-            }
-          }
-        );
-
-        /* -----------------------------------------------
-           REMOTE USER UNPUBLISHED
-        ----------------------------------------------- */
-
-        client.on(
-          "user-unpublished",
-          (
-            user,
-            mediaType
-          ) => {
-            if (!mounted) {
-              return;
-            }
-
-            setRemoteUsers(
-              (prev) =>
-                prev.map(
-                  (item) =>
-                    item.uid ===
-                    user.uid
-                      ? {
-                          ...item,
-
-                          ...(mediaType ===
-                          "video"
-                            ? {
-                                hasVideoOff:
-                                  true,
-                                videoTrack:
-                                  null,
-                              }
-                            : {}),
-
-                          ...(mediaType ===
-                          "audio"
-                            ? {
-                                audioTrack:
-                                  null,
-                              }
-                            : {}),
-                        }
-                      : item
-                )
-            );
-          }
-        );
-
-        /* -----------------------------------------------
-           REMOTE USER LEFT
-        ----------------------------------------------- */
-
-        client.on(
-          "user-left",
-          (user) => {
-            if (!mounted) {
-              return;
-            }
-
-            setRemoteUsers(
-              (prev) =>
-                prev.filter(
-                  (item) =>
-                    item.uid !==
-                    user.uid
-                )
-            );
-
-            setVolumeLevels(
-              (prev) => {
-                const next = {
-                  ...prev,
-                };
-
-                delete next[
-                  user.uid
-                ];
-
-                return next;
-              }
-            );
-
-            setActiveSpeakerUid(
-              (current) =>
-                current ===
-                user.uid
-                  ? null
-                  : current
-            );
-          }
-        );
-
-        /* -----------------------------------------------
-           AUDIO LEVELS
-        ----------------------------------------------- */
-
-        client.on(
-          "volume-indicator",
-          (volumes) => {
-            if (!mounted) {
-              return;
-            }
-
-            const levels = {};
-
-            let loudestUid =
-              null;
-
-            let maxVolume = 0;
-
-            volumes.forEach(
-              (volume) => {
-                levels[
-                  volume.uid
-                ] =
-                  volume.level;
-
-                if (
-                  volume.level >
-                    maxVolume &&
-                  volume.level >
-                    5
-                ) {
-                  maxVolume =
-                    volume.level;
-
-                  loudestUid =
-                    volume.uid;
-                }
-              }
-            );
-
-            setVolumeLevels(
-              levels
-            );
-
-            if (
-              loudestUid &&
-              loudestUid !==
-                localUidRef.current
-            ) {
-              setActiveSpeakerUid(
-                loudestUid
-              );
-            }
-          }
-        );
-
-        /* -----------------------------------------------
-           JOIN
-        ----------------------------------------------- */
-
-        setConnectionStatus(
-          "Joining call..."
-        );
-
-        await client.join(
-          appId,
-          String(channelName),
-          token,
-          uid
-        );
-
-        if (!mounted) {
-          return;
-        }
-
-        /* -----------------------------------------------
-           MICROPHONE
-        ----------------------------------------------- */
-
-        try {
-          const audioTrack =
-            await AgoraRTC.createMicrophoneAudioTrack();
-
-          localTracksRef.current.audio =
-            audioTrack;
-        } catch (err) {
-          throw new Error(
-            "Microphone permission denied or unavailable."
-          );
-        }
-
-        /* -----------------------------------------------
-           CAMERA
-           
-           IMPORTANT:
-           
-           We only automatically create the camera
-           when the original call type is "video".
-           
-           Voice calls still have a camera button.
-           Pressing it later creates and publishes
-           the camera dynamically.
-        ----------------------------------------------- */
-
-        if (
-          type === "video"
-        ) {
-          try {
-            await createAndPublishCamera();
-          } catch (err) {
-            console.warn(
-              "Camera unavailable:",
-              err
-            );
-
-            if (mounted) {
-              setIsCameraOff(
-                true
-              );
-            }
-          }
-        }
-
-        /* -----------------------------------------------
-           PUBLISH AUDIO
-           
-           If camera was created above it is already
-           published, so only publish audio here when
-           necessary.
-        ----------------------------------------------- */
-
-        if (
-          localTracksRef.current
-            .audio
-        ) {
-          try {
-            await client.publish(
-              localTracksRef.current
-                .audio
-            );
-          } catch (err) {
-            /*
-             * If the client says the track is already
-             * published, don't fail the whole call.
-             */
-            if (
-              !String(
-                err?.message ||
-                  ""
-              )
-                .toLowerCase()
-                .includes(
-                  "published"
-                )
-            ) {
-              throw err;
-            }
-          }
-        }
-
-        if (!mounted) {
-          return;
-        }
-
-        /* -----------------------------------------------
-           LOCAL VIDEO
-        ----------------------------------------------- */
-
-        if (
-          localTracksRef.current
-            .video
-        ) {
-          requestAnimationFrame(
-            () => {
-              playLocalVideo();
-            }
-          );
-        }
-
-        setConnectionStatus(
-          "Connected"
-        );
-      } catch (err) {
-        console.error(
-          "Agora initialization failed:",
-          err
-        );
-
-        if (!mounted) {
-          return;
-        }
-
-        setConnectionStatus(
-          err?.message ||
-            "Failed to connect"
-        );
-      }
-    };
-
-    initCall();
-
-    /* -----------------------------------------------
-       CLEANUP
-    ----------------------------------------------- */
-
-    return () => {
-      mounted = false;
-
-      mountedRef.current =
-        false;
-
-      const cleanup =
-        async () => {
-          try {
-            const client =
-              clientRef.current;
-
-            const tracks =
-              localTracksRef.current;
-
-            if (client) {
-              try {
-                client.removeAllListeners();
-              } catch {}
-            }
-
-            /* SCREEN */
-
-            if (
-              tracks.screen
-            ) {
-              try {
-                if (client) {
-                  await client.unpublish(
-                    tracks.screen
-                  );
-                }
-              } catch {}
-
-              try {
-                tracks.screen.stop();
-                tracks.screen.close();
-              } catch {}
-
-              tracks.screen =
-                null;
-            }
-
-            /* VIDEO */
-
-            if (
-              tracks.video
-            ) {
-              try {
-                tracks.video.stop();
-                tracks.video.close();
-              } catch {}
-
-              tracks.video =
-                null;
-            }
-
-            /* AUDIO */
-
-            if (
-              tracks.audio
-            ) {
-              try {
-                tracks.audio.stop();
-                tracks.audio.close();
-              } catch {}
-
-              tracks.audio =
-                null;
-            }
-
-            /* LEAVE */
-
-            if (client) {
-              try {
-                await client.leave();
-              } catch {}
-            }
-
-            clientRef.current =
-              null;
-          } catch (err) {
-            console.error(
-              "Agora cleanup error:",
-              err
-            );
-          }
-        };
-
-      cleanup();
-    };
-  }, [
-    channelName,
-    type,
-    initialToken,
-    initialUid,
-    createAndPublishCamera,
-    playLocalVideo,
-  ]);
-
-  /* =========================================================
-     MUTE
-  ========================================================= */
-
-  const toggleMute =
-    async () => {
-      const next =
-        !isMuted;
-
-      try {
+    try {
+      /*
+       * CAMERA CURRENTLY ON
+       * -------------------
+       * Disable the existing track.
+       */
+      if (!isCameraOff) {
         const track =
-          localTracksRef.current
-            .audio;
+          localTracksRef.current.video;
 
         if (!track) {
+          setIsCameraOff(true);
           return;
         }
 
-        await track.setEnabled(
-          !next
-        );
+        await track.setEnabled(false);
 
-        setIsMuted(next);
-      } catch (err) {
-        console.error(
-          "Microphone toggle failed:",
-          err
-        );
-      }
-    };
+        setIsCameraOff(true);
 
-  /* =========================================================
-     CAMERA
-     
-     Works for BOTH voice and video calls.
-  ========================================================= */
-
-  const toggleCamera =
-    async () => {
-      const client =
-        clientRef.current;
-
-      if (!client) {
         return;
       }
 
       /*
-       * TURN CAMERA OFF
+       * CAMERA CURRENTLY OFF
+       * --------------------
+       *
+       * Reuse existing track if possible.
        */
+      const existingTrack =
+        localTracksRef.current.video;
+
+      if (existingTrack) {
+        await existingTrack.setEnabled(true);
+
+        setIsCameraOff(false);
+
+        requestAnimationFrame(() => {
+          playLocalVideo();
+        });
+
+        return;
+      }
+
+      /*
+       * No camera track exists.
+       *
+       * This is normally the case when a voice call
+       * wants to turn the camera on for the first time.
+       */
+      await createAndPublishCamera();
+
+    } catch (err) {
+      console.error(
+        "Camera toggle failed:",
+        err
+      );
+
+      setIsCameraOff(true);
+
+      let message =
+        "Camera unavailable";
+
+      const errorText =
+        String(
+          err?.message || err
+        ).toLowerCase();
 
       if (
-        !isCameraOff
+        errorText.includes(
+          "permission"
+        ) ||
+        errorText.includes(
+          "notallowed"
+        )
       ) {
-        const track =
-          localTracksRef.current
-            .video;
-
-        if (!track) {
-          setIsCameraOff(
-            true
-          );
-
-          return;
-        }
-
-        try {
-          await track.setEnabled(
-            false
-          );
-
-          setIsCameraOff(
-            true
-          );
-        } catch (err) {
-          console.error(
-            "Camera disable failed:",
-            err
-          );
-        }
-
-        return;
+        message =
+          "Camera permission denied";
       }
 
-      /*
-       * TURN CAMERA ON
-       */
+      if (
+        errorText.includes(
+          "notfound"
+        ) ||
+        errorText.includes(
+          "device"
+        )
+      ) {
+        message =
+          "No camera found";
+      }
 
-      try {
-        /*
-         * If the track already exists, simply enable it.
-         */
+      setConnectionStatus(
+        message
+      );
 
-        if (
-          localTracksRef.current
-            .video
-        ) {
-          await localTracksRef.current.video.setEnabled(
-            true
-          );
-
-          setIsCameraOff(
-            false
-          );
-
-          requestAnimationFrame(
-            () => {
-              playLocalVideo();
-            }
-          );
-
-          return;
-        }
-
-        /*
-         * Voice call:
-         *
-         * Camera doesn't exist yet, so create it,
-         * publish it to the existing Agora channel.
-         */
-
-        await createAndPublishCamera();
-      } catch (err) {
-        console.error(
-          "Camera enable failed:",
-          err
-        );
-
-        setIsCameraOff(
-          true
-        );
-
-        setConnectionStatus(
-          "Camera unavailable"
-        );
-
-        setTimeout(() => {
+      setTimeout(() => {
+        if (mountedRef.current) {
           setConnectionStatus(
             "Connected"
           );
-        }, 2500);
-      }
-    };
+        }
+      }, 2500);
+    }
+  };
 
   /* =========================================================
      SCREEN SHARE
