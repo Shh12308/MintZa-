@@ -5,6 +5,7 @@ import React, {
   useCallback,
   useMemo,
 } from "react";
+import SnapModal from "../components/SnapModal";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { io } from "socket.io-client";
 import {
@@ -2175,6 +2176,8 @@ const [selectedSnap, setSelectedSnap] = useState(null);
       warningCount: 0,
       isBanned: false,
     });
+
+  const [snapModalOpen, setSnapModalOpen] = useState(false);
 
   const [isMinor, setIsMinor] =
     useState(false);
@@ -6364,6 +6367,13 @@ const [selectedSnap, setSelectedSnap] = useState(null);
                 />
 
                 <button
+  type="button"
+  onClick={() => setSnapModalOpen(true)}
+>
+  📸
+</button>
+
+                <button
                   onClick={() => {
                     setShowEmoji(
                       (v) => !v
@@ -6767,6 +6777,20 @@ const [selectedSnap, setSelectedSnap] = useState(null);
     )}
   </div>
 )}
+
+      <SnapModal
+  isOpen={snapModalOpen}
+  onClose={() => setSnapModalOpen(false)}
+  chatId={selectedChat?.id}
+  streak={selectedChat?.streak || 0}
+  onSent={(snap) => {
+    console.log("Snap sent:", snap);
+
+    // Reload your messages here if needed.
+    // Example:
+    // loadMessages(selectedChat.id);
+  }}
+/>
 
       {/* CALL */}
       {activeCall && (
