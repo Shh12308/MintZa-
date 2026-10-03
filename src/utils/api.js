@@ -9,22 +9,41 @@ export const BACKEND =
 // AUTH
 // ============================================================
 
+function getAuthToken() {
+  /*
+   * Your app should store the JWT here after login.
+   *
+   * Primary key:
+   *   mintza_token
+   *
+   * The fallbacks make this work if your login code
+   * currently uses one of these other names.
+   */
+  const token =
+    localStorage.getItem("mintza_token") ||
+    localStorage.getItem("token") ||
+    localStorage.getItem("accessToken") ||
+    localStorage.getItem("access_token");
+
+  return token;
+}
+
 function authHeaders() {
-  const token = localStorage.getItem("mintza_token");
+  const token = getAuthToken();
 
   console.log(
-    "🔐 mintza_token exists:",
-    !!token
+    "🔐 Auth token:",
+    token
+      ? `FOUND (${token.length} chars)`
+      : "❌ NOT FOUND"
   );
 
   if (!token) {
     console.warn(
-      "⚠️ No mintza_token found in localStorage"
+      "⚠️ No authentication token found in localStorage."
     );
 
-    throw new Error(
-      "No authentication token found. Please log in again."
-    );
+    return {};
   }
 
   return {
@@ -78,14 +97,17 @@ async function parseResponse(res) {
 export async function apiGet(path) {
   const url = `${BACKEND}${path}`;
 
+  const headers = authHeaders();
+
   console.log("➡️ GET:", url);
+  console.log(
+    "➡️ Authorization attached:",
+    !!headers.Authorization
+  );
 
   const res = await fetch(url, {
     method: "GET",
-    headers: {
-      Accept: "application/json",
-      ...authHeaders(),
-    },
+    headers,
   });
 
   console.log(
@@ -107,19 +129,21 @@ export async function apiPost(
 ) {
   const url = `${BACKEND}${path}`;
 
+  const headers = {
+    "Content-Type": "application/json",
+    ...authHeaders(),
+  };
+
+  console.log("➡️ POST:", url);
+  console.log("➡️ Body:", body);
   console.log(
-    "➡️ POST:",
-    url,
-    body
+    "➡️ Authorization attached:",
+    !!headers.Authorization
   );
 
   const res = await fetch(url, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-      ...authHeaders(),
-    },
+    headers,
     body: JSON.stringify(body),
   });
 
@@ -142,19 +166,16 @@ export async function apiPut(
 ) {
   const url = `${BACKEND}${path}`;
 
-  console.log(
-    "➡️ PUT:",
-    url,
-    body
-  );
+  const headers = {
+    "Content-Type": "application/json",
+    ...authHeaders(),
+  };
+
+  console.log("➡️ PUT:", url);
 
   const res = await fetch(url, {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-      ...authHeaders(),
-    },
+    headers,
     body: JSON.stringify(body),
   });
 
@@ -177,19 +198,16 @@ export async function apiPatch(
 ) {
   const url = `${BACKEND}${path}`;
 
-  console.log(
-    "➡️ PATCH:",
-    url,
-    body
-  );
+  const headers = {
+    "Content-Type": "application/json",
+    ...authHeaders(),
+  };
+
+  console.log("➡️ PATCH:", url);
 
   const res = await fetch(url, {
     method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-      ...authHeaders(),
-    },
+    headers,
     body: JSON.stringify(body),
   });
 
@@ -209,17 +227,13 @@ export async function apiPatch(
 export async function apiDelete(path) {
   const url = `${BACKEND}${path}`;
 
-  console.log(
-    "➡️ DELETE:",
-    url
-  );
+  const headers = authHeaders();
+
+  console.log("➡️ DELETE:", url);
 
   const res = await fetch(url, {
     method: "DELETE",
-    headers: {
-      Accept: "application/json",
-      ...authHeaders(),
-    },
+    headers,
   });
 
   console.log(
@@ -251,29 +265,14 @@ export async function getMusicFavorites() {
 // AGORA
 // ============================================================
 
-export async function getAgoraToken(
-  channelName
-) {
+export async function getAgoraToken(channelName) {
   console.log("");
-  console.log(
-    "========================================"
-  );
-  console.log(
-    "📡 AGORA TOKEN REQUEST"
-  );
-  console.log(
-    "========================================"
-  );
+  console.log("========================================");
+  console.log("📡 AGORA TOKEN REQUEST");
+  console.log("========================================");
 
-  console.log(
-    "Backend:",
-    BACKEND
-  );
-
-  console.log(
-    "Channel:",
-    channelName
-  );
+  console.log("Backend:", BACKEND);
+  console.log("Channel:", channelName);
 
   if (!channelName) {
     throw new Error(
@@ -285,16 +284,12 @@ export async function getAgoraToken(
     `${BACKEND}/api/agora/token`;
 
   const headers = {
-    "Content-Type":
-      "application/json",
-    Accept:
-      "application/json",
+    "Content-Type": "application/json",
     ...authHeaders(),
   };
 
   const body = {
-    channelName:
-      String(channelName),
+    channelName: String(channelName),
   };
 
   let res;
@@ -321,8 +316,7 @@ export async function getAgoraToken(
     res.status
   );
 
-  const text =
-    await res.text();
+  const text = await res.text();
 
   console.log(
     "⬅️ Backend response:",
@@ -350,12 +344,9 @@ export async function getAgoraToken(
     {
       appId: data.appId,
       uid: data.uid,
-      channelName:
-        data.channelName,
-      expiresIn:
-        data.expiresIn,
-      hasToken:
-        !!data.token,
+      channelName: data.channelName,
+      expiresIn: data.expiresIn,
+      hasToken: !!data.token,
     }
   );
 
@@ -406,9 +397,7 @@ export async function uploadMedia(
 // MESSAGES
 // ============================================================
 
-export async function sendMessage(
-  body
-) {
+export async function sendMessage(body) {
   return apiPost(
     "/api/messages/send",
     body
@@ -429,9 +418,7 @@ export async function getChatRestrictions() {
   );
 }
 
-export async function markChatRead(
-  chatId
-) {
+export async function markChatRead(chatId) {
   return apiPost(
     `/api/chats/${chatId}/read`
   );
@@ -447,9 +434,7 @@ export async function updateChat(
   );
 }
 
-export async function deleteChat(
-  chatId
-) {
+export async function deleteChat(chatId) {
   return apiDelete(
     `/api/chats/${chatId}`
   );
@@ -504,81 +489,64 @@ export async function reportUser(
 // MESSAGE REQUESTS
 // ============================================================
 
+/*
+ * IMPORTANT:
+ *
+ * Backend route:
+ *
+ * GET /api/chats/requests
+ *
+ * NOT:
+ *
+ * GET /api/message-requests
+ *
+ * The backend explicitly defines /api/chats/requests
+ * and protects it with authenticateToken.
+ */
+
 export async function getMessageRequests() {
-  console.log("");
-  console.log(
-    "========================================"
-  );
-  console.log(
-    "📨 MESSAGE REQUESTS"
-  );
-  console.log(
-    "========================================"
-  );
-
-  const token =
-    localStorage.getItem(
-      "mintza_token"
-    );
-
-  console.log(
-    "Token exists:",
-    !!token
-  );
-
-  if (token) {
-    console.log(
-      "Token preview:",
-      `${token.substring(0, 20)}...`
-    );
-  }
-
-  /*
-   * The current backend uses /api/chats.
-   *
-   * MessageRequest.jsx filters the returned
-   * chats for requestStatus === "pending".
-   */
   return apiGet(
-    "/api/chats"
+    "/api/chats/requests"
   );
 }
+
+/*
+ * Backend route:
+ *
+ * POST /api/chats/requests/:chatId/accept
+ */
 
 export async function acceptChatRequest(
-  requestId
+  chatId
 ) {
-  if (!requestId) {
+  if (!chatId) {
     throw new Error(
-      "Message request ID is missing"
+      "Chat ID is required"
     );
   }
 
-  console.log(
-    "✅ Accepting message request:",
-    requestId
-  );
-
   return apiPost(
-    `/api/message-requests/${requestId}/accept`
+    `/api/chats/requests/${chatId}/accept`
   );
 }
 
+/*
+ * Backend route:
+ *
+ * POST /api/chats/requests/:chatId/decline
+ */
+
 export async function declineChatRequest(
-  requestId
+  chatId
 ) {
-  if (!requestId) {
+  if (!chatId) {
     throw new Error(
-      "Message request ID is missing"
+      "Chat ID is required"
     );
   }
 
-  console.log(
-    "🗑️ Declining message request:",
-    requestId
-  );
-
   return apiPost(
-    `/api/message-requests/${requestId}/decline`
+    `/api/chats/requests/${chatId}/decline`
   );
 }
 
@@ -650,16 +618,14 @@ export async function uploadProfilePic(
     file
   );
 
-  const res =
-    await fetch(
-      `${BACKEND}/api/users/me/avatar`,
-      {
-        method: "POST",
-        headers:
-          authHeaders(),
-        body: formData,
-      }
-    );
+  const res = await fetch(
+    `${BACKEND}/api/users/me/avatar`,
+    {
+      method: "POST",
+      headers: authHeaders(),
+      body: formData,
+    }
+  );
 
   return parseResponse(res);
 }
@@ -675,16 +641,14 @@ export async function uploadCoverPhoto(
     file
   );
 
-  const res =
-    await fetch(
-      `${BACKEND}/api/users/me/cover`,
-      {
-        method: "POST",
-        headers:
-          authHeaders(),
-        body: formData,
-      }
-    );
+  const res = await fetch(
+    `${BACKEND}/api/users/me/cover`,
+    {
+      method: "POST",
+      headers: authHeaders(),
+      body: formData,
+    }
+  );
 
   return parseResponse(res);
 }
@@ -767,8 +731,7 @@ export async function fetchGiphyGifs(
   limit = 20
 ) {
   const apiKey =
-    process.env
-      .REACT_APP_GIPHY_KEY ||
+    process.env.REACT_APP_GIPHY_KEY ||
     "kMDqX78LQwjvOg4dzdFS1V3Sij8oSzkJ";
 
   if (!apiKey) {
@@ -787,8 +750,7 @@ export async function fetchGiphyGifs(
       )}&limit=${limit}&rating=pg-13&lang=en`
     : `https://api.giphy.com/v1/gifs/trending?api_key=${apiKey}&limit=${limit}&rating=pg-13`;
 
-  const res =
-    await fetch(url);
+  const res = await fetch(url);
 
   if (!res.ok) {
     throw new Error(
@@ -809,26 +771,21 @@ async function fetchWithProgress(
   onProgress
 ) {
   if (!onProgress) {
-    const res =
-      await fetch(
-        url,
-        opts
-      );
+    const res = await fetch(
+      url,
+      opts
+    );
 
     return parseResponse(res);
   }
 
   return new Promise(
-    (
-      resolve,
-      reject
-    ) => {
+    (resolve, reject) => {
       const xhr =
         new XMLHttpRequest();
 
       xhr.open(
-        opts.method ||
-          "GET",
+        opts.method || "GET",
         url
       );
 
@@ -876,11 +833,10 @@ async function fetchWithProgress(
         let data = {};
 
         try {
-          data =
-            JSON.parse(
-              xhr.responseText ||
-                "{}"
-            );
+          data = JSON.parse(
+            xhr.responseText ||
+              "{}"
+          );
         } catch {
           data = {
             message:
@@ -907,8 +863,7 @@ async function fetchWithProgress(
           xhr.status;
 
         error.response = {
-          status:
-            xhr.status,
+          status: xhr.status,
           data,
         };
 
@@ -923,9 +878,7 @@ async function fetchWithProgress(
         );
       };
 
-      xhr.send(
-        opts.body
-      );
+      xhr.send(opts.body);
     }
   );
 }
