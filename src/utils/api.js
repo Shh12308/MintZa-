@@ -12,11 +12,19 @@ export const BACKEND =
 function authHeaders() {
   const token = localStorage.getItem("mintza_token");
 
-  console.log("🔐 Auth token exists:", !!token);
+  console.log(
+    "🔐 mintza_token exists:",
+    !!token
+  );
 
   if (!token) {
-    console.warn("⚠️ No mintza_token found in localStorage");
-    return {};
+    console.warn(
+      "⚠️ No mintza_token found in localStorage"
+    );
+
+    throw new Error(
+      "No authentication token found. Please log in again."
+    );
   }
 
   return {
@@ -51,6 +59,7 @@ async function parseResponse(res) {
     const error = new Error(message);
 
     error.status = res.status;
+
     error.response = {
       status: res.status,
       data,
@@ -62,6 +71,10 @@ async function parseResponse(res) {
   return data;
 }
 
+// ============================================================
+// GET
+// ============================================================
+
 export async function apiGet(path) {
   const url = `${BACKEND}${path}`;
 
@@ -70,85 +83,150 @@ export async function apiGet(path) {
   const res = await fetch(url, {
     method: "GET",
     headers: {
+      Accept: "application/json",
       ...authHeaders(),
     },
   });
 
-  console.log("⬅️ GET:", res.status, url);
+  console.log(
+    "⬅️ GET:",
+    res.status,
+    url
+  );
 
   return parseResponse(res);
 }
 
-export async function apiPost(path, body = {}) {
+// ============================================================
+// POST
+// ============================================================
+
+export async function apiPost(
+  path,
+  body = {}
+) {
   const url = `${BACKEND}${path}`;
 
-  console.log("➡️ POST:", url, body);
+  console.log(
+    "➡️ POST:",
+    url,
+    body
+  );
 
   const res = await fetch(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      Accept: "application/json",
       ...authHeaders(),
     },
     body: JSON.stringify(body),
   });
 
-  console.log("⬅️ POST:", res.status, url);
+  console.log(
+    "⬅️ POST:",
+    res.status,
+    url
+  );
 
   return parseResponse(res);
 }
 
-export async function apiPut(path, body = {}) {
+// ============================================================
+// PUT
+// ============================================================
+
+export async function apiPut(
+  path,
+  body = {}
+) {
   const url = `${BACKEND}${path}`;
 
-  console.log("➡️ PUT:", url, body);
+  console.log(
+    "➡️ PUT:",
+    url,
+    body
+  );
 
   const res = await fetch(url, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
+      Accept: "application/json",
       ...authHeaders(),
     },
     body: JSON.stringify(body),
   });
 
-  console.log("⬅️ PUT:", res.status, url);
+  console.log(
+    "⬅️ PUT:",
+    res.status,
+    url
+  );
 
   return parseResponse(res);
 }
 
-export async function apiPatch(path, body = {}) {
+// ============================================================
+// PATCH
+// ============================================================
+
+export async function apiPatch(
+  path,
+  body = {}
+) {
   const url = `${BACKEND}${path}`;
 
-  console.log("➡️ PATCH:", url, body);
+  console.log(
+    "➡️ PATCH:",
+    url,
+    body
+  );
 
   const res = await fetch(url, {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
+      Accept: "application/json",
       ...authHeaders(),
     },
     body: JSON.stringify(body),
   });
 
-  console.log("⬅️ PATCH:", res.status, url);
+  console.log(
+    "⬅️ PATCH:",
+    res.status,
+    url
+  );
 
   return parseResponse(res);
 }
 
+// ============================================================
+// DELETE
+// ============================================================
+
 export async function apiDelete(path) {
   const url = `${BACKEND}${path}`;
 
-  console.log("➡️ DELETE:", url);
+  console.log(
+    "➡️ DELETE:",
+    url
+  );
 
   const res = await fetch(url, {
     method: "DELETE",
     headers: {
+      Accept: "application/json",
       ...authHeaders(),
     },
   });
 
-  console.log("⬅️ DELETE:", res.status, url);
+  console.log(
+    "⬅️ DELETE:",
+    res.status,
+    url
+  );
 
   return parseResponse(res);
 }
@@ -173,28 +251,50 @@ export async function getMusicFavorites() {
 // AGORA
 // ============================================================
 
-export async function getAgoraToken(channelName) {
+export async function getAgoraToken(
+  channelName
+) {
   console.log("");
-  console.log("========================================");
-  console.log("📡 AGORA TOKEN REQUEST");
-  console.log("========================================");
+  console.log(
+    "========================================"
+  );
+  console.log(
+    "📡 AGORA TOKEN REQUEST"
+  );
+  console.log(
+    "========================================"
+  );
 
-  console.log("Backend:", BACKEND);
-  console.log("Channel:", channelName);
+  console.log(
+    "Backend:",
+    BACKEND
+  );
+
+  console.log(
+    "Channel:",
+    channelName
+  );
 
   if (!channelName) {
-    throw new Error("Agora channel name is missing");
+    throw new Error(
+      "Agora channel name is missing"
+    );
   }
 
-  const url = `${BACKEND}/api/agora/token`;
+  const url =
+    `${BACKEND}/api/agora/token`;
 
   const headers = {
-    "Content-Type": "application/json",
+    "Content-Type":
+      "application/json",
+    Accept:
+      "application/json",
     ...authHeaders(),
   };
 
   const body = {
-    channelName: String(channelName),
+    channelName:
+      String(channelName),
   };
 
   let res;
@@ -206,18 +306,28 @@ export async function getAgoraToken(channelName) {
       body: JSON.stringify(body),
     });
   } catch (networkError) {
-    console.error("❌ FETCH FAILED", networkError);
+    console.error(
+      "❌ FETCH FAILED",
+      networkError
+    );
 
     throw new Error(
       `Cannot reach backend: ${networkError.message}`
     );
   }
 
-  console.log("⬅️ Backend HTTP status:", res.status);
+  console.log(
+    "⬅️ Backend HTTP status:",
+    res.status
+  );
 
-  const text = await res.text();
+  const text =
+    await res.text();
 
-  console.log("⬅️ Backend response:", text);
+  console.log(
+    "⬅️ Backend response:",
+    text
+  );
 
   if (!res.ok) {
     throw new Error(
@@ -230,27 +340,44 @@ export async function getAgoraToken(channelName) {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error("Backend returned invalid JSON");
+    throw new Error(
+      "Backend returned invalid JSON"
+    );
   }
 
-  console.log("✅ Agora credentials received:", {
-    appId: data.appId,
-    uid: data.uid,
-    channelName: data.channelName,
-    expiresIn: data.expiresIn,
-    hasToken: !!data.token,
-  });
+  console.log(
+    "✅ Agora credentials received:",
+    {
+      appId: data.appId,
+      uid: data.uid,
+      channelName:
+        data.channelName,
+      expiresIn:
+        data.expiresIn,
+      hasToken:
+        !!data.token,
+    }
+  );
 
   if (!data.appId) {
-    throw new Error("Backend did not return Agora appId");
+    throw new Error(
+      "Backend did not return Agora appId"
+    );
   }
 
   if (!data.token) {
-    throw new Error("Backend did not return Agora token");
+    throw new Error(
+      "Backend did not return Agora token"
+    );
   }
 
-  if (data.uid === undefined || data.uid === null) {
-    throw new Error("Backend did not return Agora uid");
+  if (
+    data.uid === undefined ||
+    data.uid === null
+  ) {
+    throw new Error(
+      "Backend did not return Agora uid"
+    );
   }
 
   return data;
@@ -260,7 +387,10 @@ export async function getAgoraToken(channelName) {
 // MEDIA
 // ============================================================
 
-export async function uploadMedia(formData, onProgress) {
+export async function uploadMedia(
+  formData,
+  onProgress
+) {
   return fetchWithProgress(
     `${BACKEND}/api/media/upload`,
     {
@@ -276,8 +406,13 @@ export async function uploadMedia(formData, onProgress) {
 // MESSAGES
 // ============================================================
 
-export async function sendMessage(body) {
-  return apiPost("/api/messages/send", body);
+export async function sendMessage(
+  body
+) {
+  return apiPost(
+    "/api/messages/send",
+    body
+  );
 }
 
 // ============================================================
@@ -289,25 +424,46 @@ export async function getChats() {
 }
 
 export async function getChatRestrictions() {
-  return apiGet("/api/me/restrictions");
+  return apiGet(
+    "/api/me/restrictions"
+  );
 }
 
-export async function markChatRead(chatId) {
-  return apiPost(`/api/chats/${chatId}/read`);
+export async function markChatRead(
+  chatId
+) {
+  return apiPost(
+    `/api/chats/${chatId}/read`
+  );
 }
 
-export async function updateChat(chatId, data) {
-  return apiPatch(`/api/chats/${chatId}`, data);
+export async function updateChat(
+  chatId,
+  data
+) {
+  return apiPatch(
+    `/api/chats/${chatId}`,
+    data
+  );
 }
 
-export async function deleteChat(chatId) {
-  return apiDelete(`/api/chats/${chatId}`);
+export async function deleteChat(
+  chatId
+) {
+  return apiDelete(
+    `/api/chats/${chatId}`
+  );
 }
 
-export async function createDirectChat(userId) {
-  return apiPost("/api/chats/direct", {
-    userId,
-  });
+export async function createDirectChat(
+  userId
+) {
+  return apiPost(
+    "/api/chats/direct",
+    {
+      userId,
+    }
+  );
 }
 
 // ============================================================
@@ -315,20 +471,33 @@ export async function createDirectChat(userId) {
 // ============================================================
 
 export async function getSuggestedUsers() {
-  return apiGet("/api/users/suggested");
+  return apiGet(
+    "/api/users/suggested"
+  );
 }
 
-export async function blockUser(userId) {
-  return apiPost("/api/users/block", {
-    userId,
-  });
+export async function blockUser(
+  userId
+) {
+  return apiPost(
+    "/api/users/block",
+    {
+      userId,
+    }
+  );
 }
 
-export async function reportUser(userId, reason = "From chat menu") {
-  return apiPost("/api/users/report", {
-    userId,
-    reason,
-  });
+export async function reportUser(
+  userId,
+  reason = "From chat menu"
+) {
+  return apiPost(
+    "/api/users/report",
+    {
+      userId,
+      reason,
+    }
+  );
 }
 
 // ============================================================
@@ -336,80 +505,102 @@ export async function reportUser(userId, reason = "From chat menu") {
 // ============================================================
 
 export async function getMessageRequests() {
-  const token = localStorage.getItem("mintza_token");
+  console.log("");
+  console.log(
+    "========================================"
+  );
+  console.log(
+    "📨 MESSAGE REQUESTS"
+  );
+  console.log(
+    "========================================"
+  );
 
-  console.log("🔐 MESSAGE REQUEST TOKEN:", {
-    exists: !!token,
-    length: token?.length || 0,
-  });
+  const token =
+    localStorage.getItem(
+      "mintza_token"
+    );
 
-  if (!token) {
-    throw new Error(
-      "No authentication token found. Please log in again."
+  console.log(
+    "Token exists:",
+    !!token
+  );
+
+  if (token) {
+    console.log(
+      "Token preview:",
+      `${token.substring(0, 20)}...`
     );
   }
 
-  return apiGet("/api/chats");
+  /*
+   * The current backend uses /api/chats.
+   *
+   * MessageRequest.jsx filters the returned
+   * chats for requestStatus === "pending".
+   */
+  return apiGet(
+    "/api/chats"
+  );
 }
 
-export async function acceptChatRequest(requestId) {
-  const token = localStorage.getItem("mintza_token");
-
-  console.log("🔐 ACCEPT REQUEST TOKEN:", {
-    exists: !!token,
-    length: token?.length || 0,
-    requestId,
-  });
-
-  if (!token) {
+export async function acceptChatRequest(
+  requestId
+) {
+  if (!requestId) {
     throw new Error(
-      "No authentication token found. Please log in again."
+      "Message request ID is missing"
     );
   }
 
-  if (!requestId) {
-    throw new Error("Chat request ID is missing.");
-  }
+  console.log(
+    "✅ Accepting message request:",
+    requestId
+  );
 
   return apiPost(
     `/api/message-requests/${requestId}/accept`
   );
 }
 
-export async function declineChatRequest(requestId) {
-  const token = localStorage.getItem("mintza_token");
-
-  console.log("🔐 DECLINE REQUEST TOKEN:", {
-    exists: !!token,
-    length: token?.length || 0,
-    requestId,
-  });
-
-  if (!token) {
+export async function declineChatRequest(
+  requestId
+) {
+  if (!requestId) {
     throw new Error(
-      "No authentication token found. Please log in again."
+      "Message request ID is missing"
     );
   }
 
-  if (!requestId) {
-    throw new Error("Chat request ID is missing.");
-  }
+  console.log(
+    "🗑️ Declining message request:",
+    requestId
+  );
 
   return apiPost(
     `/api/message-requests/${requestId}/decline`
   );
 }
+
 // ============================================================
 // PRODUCTS
 // ============================================================
 
-export async function getProducts(params = {}) {
+export async function getProducts(
+  params = {}
+) {
   const queryString =
-    new URLSearchParams(params).toString();
+    new URLSearchParams(
+      params
+    ).toString();
 
   const path =
     `/api/products` +
-    (queryString ? `?${queryString}` : "");
+    (
+      queryString
+        ? `?${queryString}`
+        : ""
+    );
 
   return apiGet(path);
 }
@@ -434,73 +625,115 @@ export async function createProduct(
 // ============================================================
 
 export async function getProfile() {
-  return apiGet("/api/users/me");
-}
-
-export async function updateProfile(data) {
-  return apiPut("/api/users/me", data);
-}
-
-export async function uploadProfilePic(file) {
-  const formData = new FormData();
-
-  formData.append("avatar", file);
-
-  const res = await fetch(
-    `${BACKEND}/api/users/me/avatar`,
-    {
-      method: "POST",
-      headers: authHeaders(),
-      body: formData,
-    }
+  return apiGet(
+    "/api/users/me"
   );
+}
+
+export async function updateProfile(
+  data
+) {
+  return apiPut(
+    "/api/users/me",
+    data
+  );
+}
+
+export async function uploadProfilePic(
+  file
+) {
+  const formData =
+    new FormData();
+
+  formData.append(
+    "avatar",
+    file
+  );
+
+  const res =
+    await fetch(
+      `${BACKEND}/api/users/me/avatar`,
+      {
+        method: "POST",
+        headers:
+          authHeaders(),
+        body: formData,
+      }
+    );
 
   return parseResponse(res);
 }
 
-export async function uploadCoverPhoto(file) {
-  const formData = new FormData();
+export async function uploadCoverPhoto(
+  file
+) {
+  const formData =
+    new FormData();
 
-  formData.append("cover", file);
-
-  const res = await fetch(
-    `${BACKEND}/api/users/me/cover`,
-    {
-      method: "POST",
-      headers: authHeaders(),
-      body: formData,
-    }
+  formData.append(
+    "cover",
+    file
   );
+
+  const res =
+    await fetch(
+      `${BACKEND}/api/users/me/cover`,
+      {
+        method: "POST",
+        headers:
+          authHeaders(),
+        body: formData,
+      }
+    );
 
   return parseResponse(res);
 }
 
 export async function getMyVideos() {
-  return apiGet("/api/users/me/videos");
+  return apiGet(
+    "/api/users/me/videos"
+  );
 }
 
 export async function getMyShorts() {
-  return apiGet("/api/users/me/shorts");
+  return apiGet(
+    "/api/users/me/shorts"
+  );
 }
 
 // ============================================================
 // ORDERS
 // ============================================================
 
-export async function checkout(cartItems) {
-  return apiPost("/api/orders/checkout", {
-    items: cartItems,
-  });
-}
-
-export async function getSellerOrders(status = "all") {
-  return apiGet(
-    `/api/seller/orders?status=${encodeURIComponent(status)}`
+export async function checkout(
+  cartItems
+) {
+  return apiPost(
+    "/api/orders/checkout",
+    {
+      items: cartItems,
+    }
   );
 }
 
-export async function updateOrderStatus(id, data) {
-  return apiPut(`/api/seller/orders/${id}`, data);
+export async function getSellerOrders(
+  status = "all"
+) {
+  return apiGet(
+    `/api/seller/orders?status=${encodeURIComponent(
+      status
+    )}`
+  );
+}
+
+export async function updateOrderStatus(
+  id,
+  data
+) {
+  return apiPut(
+    `/api/seller/orders/${id}`,
+    data
+  );
 }
 
 // ============================================================
@@ -508,15 +741,21 @@ export async function updateOrderStatus(id, data) {
 // ============================================================
 
 export async function getExploreVideos() {
-  return apiGet("/api/videos/explore?limit=20");
+  return apiGet(
+    "/api/videos/explore?limit=20"
+  );
 }
 
 export async function getExploreShorts() {
-  return apiGet("/api/shorts/explore?limit=20");
+  return apiGet(
+    "/api/shorts/explore?limit=20"
+  );
 }
 
 export async function getExploreUsers() {
-  return apiGet("/api/users/explore?limit=20");
+  return apiGet(
+    "/api/users/explore?limit=20"
+  );
 }
 
 // ============================================================
@@ -528,7 +767,8 @@ export async function fetchGiphyGifs(
   limit = 20
 ) {
   const apiKey =
-    process.env.REACT_APP_GIPHY_KEY ||
+    process.env
+      .REACT_APP_GIPHY_KEY ||
     "kMDqX78LQwjvOg4dzdFS1V3Sij8oSzkJ";
 
   if (!apiKey) {
@@ -547,7 +787,8 @@ export async function fetchGiphyGifs(
       )}&limit=${limit}&rating=pg-13&lang=en`
     : `https://api.giphy.com/v1/gifs/trending?api_key=${apiKey}&limit=${limit}&rating=pg-13`;
 
-  const res = await fetch(url);
+  const res =
+    await fetch(url);
 
   if (!res.ok) {
     throw new Error(
@@ -568,90 +809,123 @@ async function fetchWithProgress(
   onProgress
 ) {
   if (!onProgress) {
-    const res = await fetch(url, opts);
+    const res =
+      await fetch(
+        url,
+        opts
+      );
+
     return parseResponse(res);
   }
 
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
+  return new Promise(
+    (
+      resolve,
+      reject
+    ) => {
+      const xhr =
+        new XMLHttpRequest();
 
-    xhr.open(
-      opts.method || "GET",
-      url
-    );
-
-    const headers = opts.headers || {};
-
-    Object.entries(headers).forEach(
-      ([key, value]) => {
-        if (
-          !(
-            opts.body instanceof FormData
-          ) ||
-          key.toLowerCase() !== "content-type"
-        ) {
-          xhr.setRequestHeader(
-            key,
-            value
-          );
-        }
-      }
-    );
-
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable) {
-        onProgress(
-          Math.round(
-            (event.loaded / event.total) * 100
-          ),
-          event.loaded,
-          event.total
-        );
-      }
-    };
-
-    xhr.onload = () => {
-      let data = {};
-
-      try {
-        data = JSON.parse(
-          xhr.responseText || "{}"
-        );
-      } catch {
-        data = {
-          message: xhr.responseText,
-        };
-      }
-
-      if (
-        xhr.status >= 200 &&
-        xhr.status < 300
-      ) {
-        resolve(data);
-        return;
-      }
-
-      const error = new Error(
-        data?.error ||
-          data?.message ||
-          `Request failed: ${xhr.status}`
+      xhr.open(
+        opts.method ||
+          "GET",
+        url
       );
 
-      error.status = xhr.status;
-      error.response = {
-        status: xhr.status,
-        data,
+      const headers =
+        opts.headers || {};
+
+      Object.entries(
+        headers
+      ).forEach(
+        ([key, value]) => {
+          if (
+            !(
+              opts.body instanceof
+              FormData
+            ) ||
+            key.toLowerCase() !==
+              "content-type"
+          ) {
+            xhr.setRequestHeader(
+              key,
+              value
+            );
+          }
+        }
+      );
+
+      xhr.upload.onprogress =
+        (event) => {
+          if (
+            event.lengthComputable
+          ) {
+            onProgress(
+              Math.round(
+                (event.loaded /
+                  event.total) *
+                  100
+              ),
+              event.loaded,
+              event.total
+            );
+          }
+        };
+
+      xhr.onload = () => {
+        let data = {};
+
+        try {
+          data =
+            JSON.parse(
+              xhr.responseText ||
+                "{}"
+            );
+        } catch {
+          data = {
+            message:
+              xhr.responseText,
+          };
+        }
+
+        if (
+          xhr.status >= 200 &&
+          xhr.status < 300
+        ) {
+          resolve(data);
+          return;
+        }
+
+        const error =
+          new Error(
+            data?.error ||
+              data?.message ||
+              `Request failed: ${xhr.status}`
+          );
+
+        error.status =
+          xhr.status;
+
+        error.response = {
+          status:
+            xhr.status,
+          data,
+        };
+
+        reject(error);
       };
 
-      reject(error);
-    };
+      xhr.onerror = () => {
+        reject(
+          new Error(
+            "Upload failed"
+          )
+        );
+      };
 
-    xhr.onerror = () => {
-      reject(
-        new Error("Upload failed")
+      xhr.send(
+        opts.body
       );
-    };
-
-    xhr.send(opts.body);
-  });
+    }
+  );
 }
