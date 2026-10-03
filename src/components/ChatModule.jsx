@@ -6781,14 +6781,13 @@ const [selectedSnap, setSelectedSnap] = useState(null);
       <SnapModal
   isOpen={snapModalOpen}
   onClose={() => setSnapModalOpen(false)}
-  chatId={selectedChat?.id}
-  streak={selectedChat?.streak || 0}
+  chatId={realChatId}
+  streak={0}
   onSent={(snap) => {
     console.log("Snap sent:", snap);
 
-    // Reload your messages here if needed.
-    // Example:
-    // loadMessages(selectedChat.id);
+    // Reload messages after sending if needed.
+    setReloadKey((key) => key + 1);
   }}
 />
 
