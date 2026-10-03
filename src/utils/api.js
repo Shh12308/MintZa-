@@ -335,26 +335,70 @@ export async function reportUser(userId, reason = "From chat menu") {
 // MESSAGE REQUESTS
 // ============================================================
 
-// ============================================================
-// MESSAGE REQUESTS
-// ============================================================
-
 export async function getMessageRequests() {
+  const token = localStorage.getItem("mintza_token");
+
+  console.log("🔐 MESSAGE REQUEST TOKEN:", {
+    exists: !!token,
+    length: token?.length || 0,
+  });
+
+  if (!token) {
+    throw new Error(
+      "No authentication token found. Please log in again."
+    );
+  }
+
   return apiGet("/api/chats");
 }
 
 export async function acceptChatRequest(requestId) {
+  const token = localStorage.getItem("mintza_token");
+
+  console.log("🔐 ACCEPT REQUEST TOKEN:", {
+    exists: !!token,
+    length: token?.length || 0,
+    requestId,
+  });
+
+  if (!token) {
+    throw new Error(
+      "No authentication token found. Please log in again."
+    );
+  }
+
+  if (!requestId) {
+    throw new Error("Chat request ID is missing.");
+  }
+
   return apiPost(
     `/api/message-requests/${requestId}/accept`
   );
 }
 
 export async function declineChatRequest(requestId) {
+  const token = localStorage.getItem("mintza_token");
+
+  console.log("🔐 DECLINE REQUEST TOKEN:", {
+    exists: !!token,
+    length: token?.length || 0,
+    requestId,
+  });
+
+  if (!token) {
+    throw new Error(
+      "No authentication token found. Please log in again."
+    );
+  }
+
+  if (!requestId) {
+    throw new Error("Chat request ID is missing.");
+  }
+
   return apiPost(
     `/api/message-requests/${requestId}/decline`
   );
 }
-
 // ============================================================
 // PRODUCTS
 // ============================================================
