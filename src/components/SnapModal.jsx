@@ -8,6 +8,8 @@ import React, {
 const BACKEND =
   "https://quick-production-b60d.up.railway.app";
 
+const MAX_VIDEO_SECONDS = 60;
+
 export default function SnapModal({
   isOpen,
   onClose,
@@ -20,86 +22,317 @@ export default function SnapModal({
   const streamRef = useRef(null);
   const fileInputRef = useRef(null);
 
+  const mediaRecorderRef = useRef(null);
+  const recordedChunksRef = useRef([]);
+  const recordingTimerRef = useRef(null);
+  const recordingStartedAtRef = useRef(null);
+
+  const previewUrlRef = useRef("");
+
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraError, setCameraError] = useState("");
+
   const [facingMode, setFacingMode] = useState("user");
+
+  const [flashEnabled, setFlashEnabled] =
+    useState(false);
+
+  const [zoom, setZoom] = useState(1);
+  const [maxZoom, setMaxZoom] = useState(1);
 
   const [mediaFile, setMediaFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
+
   const [caption, setCaption] = useState("");
 
   const [isVideo, setIsVideo] = useState(false);
-  const [recording, setRecording] = useState(false);
-  const [mediaRecorder, setMediaRecorder] =
-    useState(null);
 
-  const [sending, setSending] = useState(false);
-  const [sendError, setSendError] = useState("");
+  const [recording, setRecording] =
+    useState(false);
 
-  // --------------------------------------------------
+  const [recordingSeconds, setRecordingSeconds] =
+    useState(0);
+
+  const [sending, setSending] =
+    useState(false);
+
+  const [sendError, setSendError] =
+    useState("");
+
+  const [isHoldingCapture, setIsHoldingCapture] =
+    useState(false);
+
+  // ============================================================
+  // CLEAN PREVIEW URL
+  // ============================================================
+
+  const revokePreview = useCallback(() => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(
+        previewUrlRef.current
+      );
+
+      previewUrlRef.current = "";
+    }
+  }, []);
+
+  // ============================================================
+  // STOP RECORDING TIMER
+  // ============================================================
+
+  const stopRecordingTimer = useCallback(() => {
+    if (recordingTimerRef.current) {
+      clearInterval(
+        recordingTimerRef.current
+      );
+
+      recordingTimerRef.current = null;
+    }
+  }, []);
+
+  // ============================================================
   // STOP CAMERA
-  // --------------------------------------------------
+  // ============================================================
 
   const stopCamera = useCallback(() => {
+    stopRecordingTimer();
+
+    if (mediaRecorderRef.current) {
+      const recorder =
+        mediaRecorderRef.current;
+
+      try {
+        if (
+          recorder.state === "recording"
+        ) {
+          recorder.stop();
+        }
+      } catch {}
+
+      mediaRecorderRef.current = null;
+    }
+
     if (streamRef.current) {
       streamRef.current
         .getTracks()
-        .forEach((track) => track.stop());
+        .forEach((track) => {
+          try {
+            track.stop();
+          } catch {}
+        });
 
       streamRef.current = null;
     }
 
-    setCameraReady(false);
-  }, []);
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
 
-  // --------------------------------------------------
+    setCameraReady(false);
+    setRecording(false);
+    setIsHoldingCapture(false);
+    setRecordingSeconds(0);
+  }, [stopRecordingTimer]);
+
+  // ============================================================
+  // GET BEST VIDEO MIME TYPE
+  // ============================================================
+
+  const getSupportedVideoMimeType =
+    useCallback(() => {
+      if (
+        typeof MediaRecorder ===
+        "undefined"
+      ) {
+        return "";
+      }
+
+      const types = [
+        // iOS Safari / modern Safari
+        "video/mp4;codecs=h264,aac",
+        "video/mp4",
+
+        // Chromium / Android
+        "video/webm;codecs=vp9,opus",
+        "video/webm;codecs=vp8,opus",
+        "video/webm",
+      ];
+
+      for (const type of types) {
+        try {
+          if (
+            MediaRecorder.isTypeSupported(
+              type
+            )
+          ) {
+            return type;
+          }
+        } catch {}
+      }
+
+      return "";
+    }, []);
+
+  // ============================================================
   // START CAMERA
-  // --------------------------------------------------
+  // ============================================================
 
   const startCamera = useCallback(async () => {
-    if (!isOpen) {
+    if (!isOpen || mediaFile) {
+      return;
+    }
+
+    if (
+      !navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia
+    ) {
+      setCameraError(
+        "Camera access is not supported by this browser."
+      );
+
       return;
     }
 
     setCameraError("");
+    setCameraReady(false);
 
     try {
       stopCamera();
 
-      const stream =
-        await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode,
+      const constraints = {
+        audio: false,
+
+        video: {
+          facingMode: {
+            ideal: facingMode,
           },
-          audio: true,
-        });
+
+          width: {
+            ideal: 2160,
+            min: 720,
+          },
+
+          height: {
+            ideal: 3840,
+            min: 1280,
+          },
+
+          frameRate: {
+            ideal: 30,
+            max: 60,
+          },
+        },
+      };
+
+      const stream =
+        await navigator.mediaDevices.getUserMedia(
+          constraints
+        );
 
       streamRef.current = stream;
 
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
+      const track =
+        stream.getVideoTracks()[0];
 
-        await videoRef.current.play().catch(() => {});
+      // --------------------------------------------------
+      // CAMERA CAPABILITIES
+      // --------------------------------------------------
+
+      if (track) {
+        try {
+          const capabilities =
+            track.getCapabilities?.();
+
+          if (
+            capabilities?.zoom
+          ) {
+            const minimum =
+              capabilities.zoom.min ??
+              1;
+
+            const maximum =
+              capabilities.zoom.max ??
+              1;
+
+            setZoom(minimum);
+            setMaxZoom(
+              Math.min(maximum, 5)
+            );
+          } else {
+            setZoom(1);
+            setMaxZoom(1);
+          }
+        } catch {
+          setZoom(1);
+          setMaxZoom(1);
+        }
+      }
+
+      // --------------------------------------------------
+      // ATTACH VIDEO
+      // --------------------------------------------------
+
+      if (videoRef.current) {
+        videoRef.current.srcObject =
+          stream;
+
+        videoRef.current.muted = true;
+        videoRef.current.playsInline = true;
+
+        try {
+          await videoRef.current.play();
+        } catch {}
       }
 
       setCameraReady(true);
     } catch (error) {
       console.error(
-        "Failed to start Snap camera:",
+        "Snap camera error:",
         error
       );
 
-      setCameraError(
-        "Camera access was denied or is unavailable."
-      );
+      let message =
+        "Unable to access the camera.";
 
+      if (
+        error?.name ===
+        "NotAllowedError"
+      ) {
+        message =
+          "Camera permission was denied. Allow camera access in your browser settings.";
+      } else if (
+        error?.name ===
+        "NotFoundError"
+      ) {
+        message =
+          "No camera was found on this device.";
+      } else if (
+        error?.name ===
+        "NotReadableError"
+      ) {
+        message =
+          "The camera is already being used by another app.";
+      } else if (
+        error?.name ===
+        "OverconstrainedError"
+      ) {
+        message =
+          "The requested camera settings are not available.";
+      }
+
+      setCameraError(message);
       setCameraReady(false);
     }
-  }, [isOpen, facingMode, stopCamera]);
+  }, [
+    isOpen,
+    mediaFile,
+    facingMode,
+    stopCamera,
+  ]);
 
-  // --------------------------------------------------
-  // OPEN / CLOSE CAMERA
-  // --------------------------------------------------
+  // ============================================================
+  // OPEN CAMERA
+  // ============================================================
 
   useEffect(() => {
     if (!isOpen) {
@@ -122,77 +355,122 @@ export default function SnapModal({
     stopCamera,
   ]);
 
-  // --------------------------------------------------
-  // CLEAN PREVIEW URL
-  // --------------------------------------------------
+  // ============================================================
+  // APPLY ZOOM
+  // ============================================================
 
-  useEffect(() => {
-    return () => {
-      if (previewUrl) {
-        URL.revokeObjectURL(previewUrl);
+  const applyZoom = useCallback(
+    async (value) => {
+      const track =
+        streamRef.current?.getVideoTracks?.()[0];
+
+      if (!track) {
+        return;
       }
-    };
-  }, [previewUrl]);
 
-  // --------------------------------------------------
-  // RESET
-  // --------------------------------------------------
+      const nextZoom = Math.max(
+        1,
+        Math.min(
+          maxZoom || 1,
+          value
+        )
+      );
 
-  const resetSnap = () => {
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
-    }
-
-    setMediaFile(null);
-    setPreviewUrl("");
-    setCaption("");
-    setIsVideo(false);
-    setRecording(false);
-    setMediaRecorder(null);
-    setSendError("");
-  };
-
-  // --------------------------------------------------
-  // CLOSE
-  // --------------------------------------------------
-
-  const handleClose = () => {
-    if (recording && mediaRecorder) {
       try {
-        mediaRecorder.stop();
-      } catch {}
+        await track.applyConstraints({
+          advanced: [
+            {
+              zoom: nextZoom,
+            },
+          ],
+        });
+
+        setZoom(nextZoom);
+      } catch {
+        setZoom(nextZoom);
+      }
+    },
+    [maxZoom]
+  );
+
+  // ============================================================
+  // FLASH
+  // ============================================================
+
+  const toggleFlash = async () => {
+    const track =
+      streamRef.current?.getVideoTracks?.()[0];
+
+    if (!track) {
+      return;
     }
 
-    stopCamera();
-    resetSnap();
-    onClose?.();
+    const capabilities =
+      track.getCapabilities?.();
+
+    if (!capabilities?.torch) {
+      setCameraError(
+        "Flash is not supported by this camera."
+      );
+
+      setTimeout(() => {
+        setCameraError("");
+      }, 2500);
+
+      return;
+    }
+
+    const next =
+      !flashEnabled;
+
+    try {
+      await track.applyConstraints({
+        advanced: [
+          {
+            torch: next,
+          },
+        ],
+      });
+
+      setFlashEnabled(next);
+    } catch (error) {
+      console.error(
+        "Flash error:",
+        error
+      );
+    }
   };
 
-  // --------------------------------------------------
+  // ============================================================
   // SWITCH CAMERA
-  // --------------------------------------------------
+  // ============================================================
 
   const switchCamera = async () => {
     if (recording) {
       return;
     }
 
-    setFacingMode((current) =>
-      current === "user"
-        ? "environment"
-        : "user"
+    setFlashEnabled(false);
+    setZoom(1);
+
+    setFacingMode(
+      (current) =>
+        current === "user"
+          ? "environment"
+          : "user"
     );
   };
 
-  // --------------------------------------------------
-  // TAKE PHOTO
-  // --------------------------------------------------
+  // ============================================================
+  // TAKE HIGH QUALITY PHOTO
+  // ============================================================
 
-  const takePhoto = () => {
+  const takePhoto = useCallback(() => {
     if (
+      !cameraReady ||
       !videoRef.current ||
       !canvasRef.current ||
-      !cameraReady
+      recording
     ) {
       return;
     }
@@ -200,22 +478,37 @@ export default function SnapModal({
     const video = videoRef.current;
     const canvas = canvasRef.current;
 
-    const width = video.videoWidth;
-    const height = video.videoHeight;
+    const width =
+      video.videoWidth;
+
+    const height =
+      video.videoHeight;
 
     if (!width || !height) {
+      setCameraError(
+        "Camera is not ready yet."
+      );
+
       return;
     }
 
     canvas.width = width;
     canvas.height = height;
 
-    const context = canvas.getContext("2d");
+    const context =
+      canvas.getContext("2d", {
+        alpha: false,
+      });
 
     if (!context) {
       return;
     }
 
+    context.save();
+
+    /*
+     * Mirror only the front camera.
+     */
     if (facingMode === "user") {
       context.translate(width, 0);
       context.scale(-1, 1);
@@ -229,9 +522,15 @@ export default function SnapModal({
       height
     );
 
+    context.restore();
+
     canvas.toBlob(
       (blob) => {
         if (!blob) {
+          setCameraError(
+            "Could not capture the photo."
+          );
+
           return;
         }
 
@@ -240,93 +539,103 @@ export default function SnapModal({
           `snap-${Date.now()}.jpg`,
           {
             type: "image/jpeg",
+            lastModified: Date.now(),
           }
         );
 
-        const url = URL.createObjectURL(file);
+        revokePreview();
+
+        const url =
+          URL.createObjectURL(file);
+
+        previewUrlRef.current = url;
 
         stopCamera();
 
         setMediaFile(file);
         setPreviewUrl(url);
         setIsVideo(false);
+        setSendError("");
       },
       "image/jpeg",
-      0.92
+      0.96
     );
-  };
+  }, [
+    cameraReady,
+    recording,
+    facingMode,
+    revokePreview,
+    stopCamera,
+  ]);
 
-  // --------------------------------------------------
+  // ============================================================
   // START VIDEO RECORDING
-  // --------------------------------------------------
+  // ============================================================
 
-  const startRecording = () => {
+  const startRecording = useCallback(() => {
     if (
       !streamRef.current ||
-      recording
+      recording ||
+      !cameraReady
     ) {
       return;
     }
 
-    const stream = streamRef.current;
+    if (
+      typeof MediaRecorder ===
+      "undefined"
+    ) {
+      setCameraError(
+        "Video recording is not supported on this device."
+      );
+
+      return;
+    }
+
+    const mimeType =
+      getSupportedVideoMimeType();
 
     let recorder;
 
     try {
-      recorder = new MediaRecorder(stream, {
-        mimeType: "video/webm",
-      });
-    } catch {
-      try {
-        recorder = new MediaRecorder(stream);
-      } catch (error) {
-        console.error(
-          "MediaRecorder unavailable:",
-          error
-        );
-
-        setCameraError(
-          "Video recording is not supported on this device."
-        );
-
-        return;
-      }
-    }
-
-    const chunks = [];
-
-    recorder.ondataavailable = (event) => {
-      if (event.data?.size > 0) {
-        chunks.push(event.data);
-      }
-    };
-
-    recorder.onstop = () => {
-      const blob = new Blob(chunks, {
-        type:
-          recorder.mimeType ||
-          "video/webm",
-      });
-
-      const file = new File(
-        [blob],
-        `snap-${Date.now()}.webm`,
-        {
-          type:
-            recorder.mimeType ||
-            "video/webm",
-        }
+      recorder = mimeType
+        ? new MediaRecorder(
+            streamRef.current,
+            {
+              mimeType,
+              videoBitsPerSecond:
+                8_000_000,
+            }
+          )
+        : new MediaRecorder(
+            streamRef.current
+          );
+    } catch (error) {
+      console.error(
+        "MediaRecorder creation failed:",
+        error
       );
 
-      const url = URL.createObjectURL(file);
+      setCameraError(
+        "Video recording is not supported on this device."
+      );
 
-      stopCamera();
+      return;
+    }
 
-      setMediaFile(file);
-      setPreviewUrl(url);
-      setIsVideo(true);
-      setRecording(false);
-      setMediaRecorder(null);
+    recordedChunksRef.current = [];
+
+    recorder.ondataavailable = (
+      event
+    ) => {
+      if (
+        event.data &&
+        event.data.size > 0
+      ) {
+        recordedChunksRef.current.push(
+          event.data
+        );
+      }
     };
 
     recorder.onerror = (event) => {
@@ -335,43 +644,201 @@ export default function SnapModal({
         event
       );
 
+      stopRecordingTimer();
+
+      mediaRecorderRef.current = null;
       setRecording(false);
-      setMediaRecorder(null);
+      setIsHoldingCapture(false);
 
       setCameraError(
-        "Unable to record video."
+        "Something went wrong while recording."
       );
     };
 
-    recorder.start();
+    recorder.onstop = () => {
+      stopRecordingTimer();
 
-    setMediaRecorder(recorder);
-    setRecording(true);
+      const chunks =
+        recordedChunksRef.current;
 
-    // Snapchat-style short recording limit.
-    setTimeout(() => {
-      if (recorder.state === "recording") {
-        recorder.stop();
+      if (!chunks.length) {
+        mediaRecorderRef.current =
+          null;
+
+        setRecording(false);
+        setIsHoldingCapture(false);
+
+        return;
       }
-    }, 10000);
-  };
 
-  // --------------------------------------------------
-  // STOP VIDEO RECORDING
-  // --------------------------------------------------
+      const finalMimeType =
+        recorder.mimeType ||
+        mimeType ||
+        "video/mp4";
 
-  const stopRecording = () => {
-    if (
-      mediaRecorder &&
-      mediaRecorder.state === "recording"
-    ) {
-      mediaRecorder.stop();
+      const blob = new Blob(
+        chunks,
+        {
+          type: finalMimeType,
+        }
+      );
+
+      const extension =
+        finalMimeType.includes(
+          "mp4"
+        )
+          ? "mp4"
+          : "webm";
+
+      const file = new File(
+        [blob],
+        `snap-${Date.now()}.${extension}`,
+        {
+          type: finalMimeType,
+          lastModified: Date.now(),
+        }
+      );
+
+      revokePreview();
+
+      const url =
+        URL.createObjectURL(file);
+
+      previewUrlRef.current = url;
+
+      setMediaFile(file);
+      setPreviewUrl(url);
+      setIsVideo(true);
+
+      setRecording(false);
+      setIsHoldingCapture(false);
+      setRecordingSeconds(0);
+
+      mediaRecorderRef.current =
+        null;
+
+      stopCamera();
+    };
+
+    try {
+      recorder.start(250);
+    } catch (error) {
+      console.error(
+        "Failed to start recording:",
+        error
+      );
+
+      setCameraError(
+        "Unable to start video recording."
+      );
+
+      return;
     }
-  };
 
-  // --------------------------------------------------
-  // FILE PICKER
-  // --------------------------------------------------
+    mediaRecorderRef.current =
+      recorder;
+
+    recordingStartedAtRef.current =
+      Date.now();
+
+    setRecording(true);
+    setIsHoldingCapture(true);
+    setRecordingSeconds(0);
+
+    recordingTimerRef.current =
+      setInterval(() => {
+        const elapsed =
+          Math.floor(
+            (Date.now() -
+              recordingStartedAtRef.current) /
+              1000
+          );
+
+        setRecordingSeconds(
+          elapsed
+        );
+
+        if (
+          elapsed >=
+          MAX_VIDEO_SECONDS
+        ) {
+          try {
+            if (
+              recorder.state ===
+              "recording"
+            ) {
+              recorder.stop();
+            }
+          } catch {}
+        }
+      }, 250);
+  }, [
+    cameraReady,
+    recording,
+    getSupportedVideoMimeType,
+    stopRecordingTimer,
+    revokePreview,
+    stopCamera,
+  ]);
+
+  // ============================================================
+  // STOP RECORDING
+  // ============================================================
+
+  const stopRecording =
+    useCallback(() => {
+      const recorder =
+        mediaRecorderRef.current;
+
+      if (!recorder) {
+        return;
+      }
+
+      try {
+        if (
+          recorder.state ===
+          "recording"
+        ) {
+          recorder.stop();
+        }
+      } catch {}
+
+      stopRecordingTimer();
+    }, [stopRecordingTimer]);
+
+  // ============================================================
+  // HOLD TO RECORD
+  // ============================================================
+
+  const handleCapturePointerDown =
+    (event) => {
+      event.preventDefault();
+
+      if (
+        !cameraReady ||
+        mediaFile ||
+        sending
+      ) {
+        return;
+      }
+
+      setIsHoldingCapture(true);
+
+      startRecording();
+    };
+
+  const handleCapturePointerUp =
+    (event) => {
+      event.preventDefault();
+
+      if (recording) {
+        stopRecording();
+      }
+    };
+
+  // ============================================================
+  // GALLERY
+  // ============================================================
 
   const handleFileSelected = (
     event
@@ -384,38 +851,108 @@ export default function SnapModal({
     }
 
     if (
-      !file.type.startsWith("image/") &&
-      !file.type.startsWith("video/")
+      !file.type.startsWith(
+        "image/"
+      ) &&
+      !file.type.startsWith(
+        "video/"
+      )
     ) {
       setSendError(
         "Please select an image or video."
       );
 
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > 100 * 1024 * 1024) {
+      setSendError(
+        "That file is too large. Please choose a smaller photo or video."
+      );
+
+      event.target.value = "";
       return;
     }
 
     stopCamera();
-
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
-    }
+    revokePreview();
 
     const url =
       URL.createObjectURL(file);
 
+    previewUrlRef.current = url;
+
     setMediaFile(file);
     setPreviewUrl(url);
+
     setIsVideo(
-      file.type.startsWith("video/")
+      file.type.startsWith(
+        "video/"
+      )
     );
+
+    setCaption("");
     setSendError("");
 
     event.target.value = "";
   };
 
-  // --------------------------------------------------
+  // ============================================================
+  // RESET SNAP
+  // ============================================================
+
+  const resetSnap = async () => {
+    stopCamera();
+    revokePreview();
+
+    setMediaFile(null);
+    setPreviewUrl("");
+
+    setCaption("");
+    setIsVideo(false);
+
+    setSending(false);
+    setSendError("");
+
+    setRecording(false);
+    setRecordingSeconds(0);
+
+    setFlashEnabled(false);
+    setZoom(1);
+
+    /*
+     * Give React one tick before restarting
+     * the camera.
+     */
+    setTimeout(() => {
+      if (isOpen) {
+        startCamera();
+      }
+    }, 50);
+  };
+
+  // ============================================================
+  // CLOSE
+  // ============================================================
+
+  const handleClose = () => {
+    stopRecording();
+    stopCamera();
+    revokePreview();
+
+    setMediaFile(null);
+    setPreviewUrl("");
+    setCaption("");
+    setSendError("");
+    setIsVideo(false);
+
+    onClose?.();
+  };
+
+  // ============================================================
   // SEND SNAP
-  // --------------------------------------------------
+  // ============================================================
 
   const sendSnap = async () => {
     if (!chatId) {
@@ -428,7 +965,7 @@ export default function SnapModal({
 
     if (!mediaFile) {
       setSendError(
-        "Take a photo, record a video, or select media first."
+        "Take a photo or video first."
       );
 
       return;
@@ -451,11 +988,13 @@ export default function SnapModal({
       setSending(true);
       setSendError("");
 
-      const formData = new FormData();
+      const formData =
+        new FormData();
 
       formData.append(
         "media",
-        mediaFile
+        mediaFile,
+        mediaFile.name
       );
 
       formData.append(
@@ -465,7 +1004,9 @@ export default function SnapModal({
 
       formData.append(
         "type",
-        isVideo ? "video" : "image"
+        isVideo
+          ? "video"
+          : "image"
       );
 
       if (caption.trim()) {
@@ -475,16 +1016,21 @@ export default function SnapModal({
         );
       }
 
-      const response = await fetch(
-        `${BACKEND}/api/chats/${chatId}/snaps`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          body: formData,
-        }
-      );
+      const response =
+        await fetch(
+          `${BACKEND}/api/chats/${encodeURIComponent(
+            chatId
+          )}/snaps`,
+          {
+            method: "POST",
+
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+
+            body: formData,
+          }
+        );
 
       const text =
         await response.text();
@@ -532,31 +1078,64 @@ export default function SnapModal({
     }
   };
 
-  // --------------------------------------------------
+  // ============================================================
+  // CLEANUP ON UNMOUNT
+  // ============================================================
+
+  useEffect(() => {
+    return () => {
+      stopCamera();
+      revokePreview();
+    };
+  }, [
+    stopCamera,
+    revokePreview,
+  ]);
+
+  // ============================================================
   // DON'T RENDER
-  // --------------------------------------------------
+  // ============================================================
 
   if (!isOpen) {
     return null;
   }
 
-  // --------------------------------------------------
+  // ============================================================
+  // FORMAT TIMER
+  // ============================================================
+
+  const formattedSeconds =
+    String(recordingSeconds).padStart(
+      2,
+      "0"
+    );
+
+  // ============================================================
   // RENDER
-  // --------------------------------------------------
+  // ============================================================
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-black text-white">
-      {/* CAMERA / PREVIEW */}
-      <div className="absolute inset-0">
+    <div
+      className="fixed inset-0 z-[9999] bg-black text-white overflow-hidden select-none"
+      style={{
+        touchAction: "none",
+      }}
+    >
+      {/* =====================================================
+          CAMERA / PREVIEW
+      ====================================================== */}
+
+      <div className="absolute inset-0 bg-black">
         {previewUrl ? (
           isVideo ? (
             <video
               src={previewUrl}
               className="w-full h-full object-cover"
-              controls
               autoPlay
+              muted
               loop
               playsInline
+              controls={false}
             />
           ) : (
             <img
@@ -586,60 +1165,195 @@ export default function SnapModal({
           </>
         )}
 
-        {/* DARK GRADIENT */}
-        <div className="absolute inset-0 pointer-events-none bg-gradient-to-b from-black/60 via-transparent to-black/70" />
+        {/* TOP GRADIENT */}
+        <div className="absolute inset-x-0 top-0 h-48 pointer-events-none bg-gradient-to-b from-black/70 to-transparent" />
+
+        {/* BOTTOM GRADIENT */}
+        <div className="absolute inset-x-0 bottom-0 h-72 pointer-events-none bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
       </div>
 
-      {/* TOP BAR */}
-      <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-5 pt-[calc(env(safe-area-inset-top)+18px)]">
+      {/* =====================================================
+          TOP CONTROLS
+      ====================================================== */}
+
+      <div
+        className="absolute top-0 left-0 right-0 z-30 flex items-center justify-between px-4"
+        style={{
+          paddingTop:
+            "calc(env(safe-area-inset-top) + 14px)",
+        }}
+      >
+        {/* CLOSE */}
+
         <button
           type="button"
           onClick={handleClose}
-          className="w-11 h-11 rounded-full bg-black/40 backdrop-blur flex items-center justify-center text-2xl"
+          className="w-11 h-11 rounded-full bg-black/35 backdrop-blur-xl border border-white/10 flex items-center justify-center text-3xl font-light active:scale-90 transition-transform"
           aria-label="Close"
         >
           ×
         </button>
 
+        {/* STREAK */}
+
         {streak > 0 && (
-          <div className="px-4 py-2 rounded-full bg-black/50 backdrop-blur text-sm font-bold">
-            🔥 {streak}
+          <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-4 py-2 rounded-full bg-black/40 backdrop-blur-xl border border-white/10">
+            <span className="text-lg">
+              🔥
+            </span>
+
+            <span className="font-bold text-sm">
+              {streak}
+            </span>
           </div>
         )}
 
-        {!previewUrl ? (
-          <button
-            type="button"
-            onClick={switchCamera}
-            disabled={recording}
-            className="w-11 h-11 rounded-full bg-black/40 backdrop-blur flex items-center justify-center text-xl disabled:opacity-40"
-            aria-label="Switch camera"
-          >
-            🔄
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={resetSnap}
-            className="px-4 py-2 rounded-full bg-black/50 backdrop-blur text-sm font-semibold"
-          >
-            Retake
-          </button>
-        )}
+        {/* RIGHT CONTROLS */}
+
+        <div className="flex items-center gap-2">
+          {!previewUrl && (
+            <>
+              {/* FLASH */}
+
+              <button
+                type="button"
+                onClick={toggleFlash}
+                className={`w-11 h-11 rounded-full backdrop-blur-xl border border-white/10 flex items-center justify-center text-lg active:scale-90 transition-all ${
+                  flashEnabled
+                    ? "bg-white text-black"
+                    : "bg-black/35 text-white"
+                }`}
+                aria-label="Toggle flash"
+              >
+                {flashEnabled
+                  ? "⚡"
+                  : "⚡"}
+              </button>
+
+              {/* SWITCH CAMERA */}
+
+              <button
+                type="button"
+                onClick={
+                  switchCamera
+                }
+                disabled={recording}
+                className="w-11 h-11 rounded-full bg-black/35 backdrop-blur-xl border border-white/10 flex items-center justify-center text-xl disabled:opacity-30 active:scale-90 transition-transform"
+                aria-label="Switch camera"
+              >
+                ↻
+              </button>
+            </>
+          )}
+
+          {previewUrl && (
+            <button
+              type="button"
+              onClick={resetSnap}
+              disabled={sending}
+              className="px-4 py-2.5 rounded-full bg-black/45 backdrop-blur-xl border border-white/10 text-sm font-semibold disabled:opacity-40"
+            >
+              Retake
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* CAMERA ERROR */}
-      {cameraError && !previewUrl && (
-        <div className="absolute left-5 right-5 top-28 z-20 rounded-2xl bg-red-500/20 border border-red-400/30 p-4 text-sm text-red-200">
-          {cameraError}
+      {/* =====================================================
+          RECORDING INDICATOR
+      ====================================================== */}
+
+      {recording && (
+        <div className="absolute top-24 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-4 py-2 rounded-full bg-black/55 backdrop-blur-xl border border-white/10">
+          <div className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse" />
+
+          <span className="font-semibold text-sm tabular-nums">
+            0:{formattedSeconds}
+          </span>
+
+          <span className="text-xs text-white/60">
+            / {MAX_VIDEO_SECONDS}s
+          </span>
         </div>
       )}
 
-      {/* PREVIEW CONTROLS */}
+      {/* =====================================================
+          CAMERA ERROR
+      ====================================================== */}
+
+      {cameraError &&
+        !previewUrl && (
+          <div className="absolute left-5 right-5 top-28 z-30">
+            <div className="rounded-2xl bg-black/70 backdrop-blur-xl border border-red-400/30 p-4 text-sm text-red-200">
+              {cameraError}
+            </div>
+          </div>
+        )}
+
+      {/* =====================================================
+          ZOOM
+      ====================================================== */}
+
+      {!previewUrl &&
+        cameraReady &&
+        maxZoom > 1 && (
+          <div className="absolute left-1/2 -translate-x-1/2 bottom-48 z-30">
+            <div className="flex items-center gap-1 rounded-full bg-black/45 backdrop-blur-xl border border-white/10 p-1">
+              {[1, 2, 3].map(
+                (level) => {
+                  if (
+                    level >
+                    maxZoom
+                  ) {
+                    return null;
+                  }
+
+                  return (
+                    <button
+                      key={level}
+                      type="button"
+                      onClick={() =>
+                        applyZoom(
+                          Math.min(
+                            level,
+                            maxZoom
+                          )
+                        )
+                      }
+                      className={`min-w-9 h-9 px-2 rounded-full text-xs font-bold transition-all ${
+                        Math.abs(
+                          zoom -
+                            level
+                        ) <
+                        0.15
+                          ? "bg-white text-black"
+                          : "text-white"
+                      }`}
+                    >
+                      {level}×
+                    </button>
+                  );
+                }
+              )}
+            </div>
+          </div>
+        )}
+
+      {/* =====================================================
+          PREVIEW UI
+      ====================================================== */}
+
       {previewUrl ? (
-        <div className="absolute bottom-0 left-0 right-0 z-20 p-5 pb-[calc(env(safe-area-inset-bottom)+20px)]">
+        <div
+          className="absolute bottom-0 left-0 right-0 z-30 px-4"
+          style={{
+            paddingBottom:
+              "calc(env(safe-area-inset-bottom) + 18px)",
+          }}
+        >
           {/* CAPTION */}
-          <div className="mb-4">
+
+          <div className="mb-3">
             <input
               type="text"
               value={caption}
@@ -649,107 +1363,158 @@ export default function SnapModal({
                 )
               }
               maxLength={200}
-              placeholder="Add a caption..."
-              className="w-full rounded-2xl bg-black/60 backdrop-blur border border-white/10 px-4 py-3 text-white placeholder-gray-400 outline-none focus:border-white/30"
+              placeholder="Send a caption..."
+              className="w-full rounded-2xl bg-black/55 backdrop-blur-xl border border-white/10 px-4 py-3.5 text-white placeholder-white/50 outline-none focus:border-white/30"
             />
           </div>
 
+          {/* ERROR */}
+
           {sendError && (
-            <div className="mb-3 rounded-xl bg-red-500/20 border border-red-500/20 px-4 py-3 text-sm text-red-300">
+            <div className="mb-3 rounded-2xl bg-red-500/15 backdrop-blur-xl border border-red-500/20 px-4 py-3 text-sm text-red-200">
               {sendError}
             </div>
           )}
+
+          {/* SEND */}
 
           <button
             type="button"
             onClick={sendSnap}
             disabled={sending}
-            className="w-full rounded-2xl bg-white text-black py-4 font-bold text-base disabled:opacity-50"
+            className="w-full rounded-2xl bg-white text-black py-4 font-extrabold text-base shadow-xl active:scale-[0.98] transition-transform disabled:opacity-50"
           >
             {sending
-              ? "Sending..."
-              : "Send Snap ➤"}
+              ? "Sending…"
+              : streak > 0
+              ? `Send Snap 🔥`
+              : "Send Snap"}
           </button>
         </div>
       ) : (
-        /* CAMERA CONTROLS */
-        <div className="absolute bottom-0 left-0 right-0 z-20 pb-[calc(env(safe-area-inset-bottom)+24px)]">
-          <div className="flex items-center justify-center gap-8">
-            {/* GALLERY */}
+        /* ===================================================
+           CAMERA CONTROLS
+        ==================================================== */
+
+        <div
+          className="absolute bottom-0 left-0 right-0 z-30"
+          style={{
+            paddingBottom:
+              "calc(env(safe-area-inset-bottom) + 18px)",
+          }}
+        >
+          {/* GALLERY */}
+
+          <div className="absolute left-5 bottom-5">
             <button
               type="button"
               onClick={() =>
                 fileInputRef.current?.click()
               }
-              className="w-12 h-12 rounded-full bg-black/50 backdrop-blur flex items-center justify-center text-xl"
-              aria-label="Choose from gallery"
+              className="w-12 h-12 rounded-full bg-black/45 backdrop-blur-xl border border-white/10 flex items-center justify-center overflow-hidden active:scale-90 transition-transform"
+              aria-label="Open gallery"
             >
-              🖼️
-            </button>
-
-            {/* CAMERA / RECORD */}
-            <button
-              type="button"
-              onClick={
-                recording
-                  ? stopRecording
-                  : takePhoto
-              }
-              disabled={!cameraReady}
-              className={`w-20 h-20 rounded-full border-4 border-white flex items-center justify-center ${
-                recording
-                  ? "bg-red-500"
-                  : "bg-white/20"
-              } disabled:opacity-40`}
-              aria-label={
-                recording
-                  ? "Stop recording"
-                  : "Take photo"
-              }
-            >
-              {recording ? (
-                <div className="w-7 h-7 rounded-md bg-white" />
-              ) : (
-                <div className="w-16 h-16 rounded-full bg-white" />
-              )}
-            </button>
-
-            {/* VIDEO */}
-            <button
-              type="button"
-              onClick={
-                recording
-                  ? stopRecording
-                  : startRecording
-              }
-              disabled={!cameraReady}
-              className="w-12 h-12 rounded-full bg-black/50 backdrop-blur flex items-center justify-center text-xl disabled:opacity-40"
-              aria-label={
-                recording
-                  ? "Stop recording"
-                  : "Record video"
-              }
-            >
-              {recording ? "⏹️" : "🎥"}
+              <span className="text-xl">
+                🖼️
+              </span>
             </button>
           </div>
 
-          <div className="text-center mt-4 text-xs text-white/60">
-            Tap the large button for a photo
-            {" • "}
-            Use 🎥 for a video
+          {/* MAIN CAMERA BUTTON */}
+
+          <div className="flex flex-col items-center">
+            <button
+              type="button"
+              disabled={
+                !cameraReady ||
+                sending
+              }
+              onPointerDown={
+                handleCapturePointerDown
+              }
+              onPointerUp={
+                handleCapturePointerUp
+              }
+              onPointerCancel={
+                handleCapturePointerUp
+              }
+              onPointerLeave={(event) => {
+                /*
+                 * Don't stop merely because
+                 * the finger moves slightly.
+                 */
+                if (
+                  event.buttons === 0 &&
+                  recording
+                ) {
+                  stopRecording();
+                }
+              }}
+              className={`relative w-[82px] h-[82px] rounded-full border-[5px] border-white/95 flex items-center justify-center transition-transform disabled:opacity-40 ${
+                recording
+                  ? "scale-105"
+                  : "active:scale-95"
+              }`}
+              style={{
+                WebkitTouchCallout:
+                  "none",
+              }}
+              aria-label="Hold to record or tap for photo"
+            >
+              <div
+                className={`rounded-full transition-all duration-150 ${
+                  recording
+                    ? "w-8 h-8 rounded-xl bg-red-500"
+                    : isHoldingCapture
+                    ? "w-14 h-14 bg-white"
+                    : "w-[68px] h-[68px] bg-white"
+                }`}
+              />
+
+              {recording && (
+                <svg
+                  className="absolute inset-[-5px] w-[92px] h-[92px] -rotate-90"
+                  viewBox="0 0 100 100"
+                >
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="46"
+                    fill="none"
+                    stroke="white"
+                    strokeWidth="4"
+                    strokeDasharray="289"
+                    strokeDashoffset={
+                      289 -
+                      (recordingSeconds /
+                        MAX_VIDEO_SECONDS) *
+                        289
+                    }
+                    strokeLinecap="round"
+                  />
+                </svg>
+              )}
+            </button>
+
+            <div className="mt-3 text-[11px] font-medium text-white/60">
+              Tap photo · Hold video
+            </div>
           </div>
         </div>
       )}
 
-      {/* HIDDEN FILE INPUT */}
+      {/* =====================================================
+          HIDDEN FILE INPUT
+      ====================================================== */}
+
       <input
         ref={fileInputRef}
         type="file"
         accept="image/*,video/*"
-        capture="environment"
         className="hidden"
-        onChange={handleFileSelected}
+        onChange={
+          handleFileSelected
+        }
       />
     </div>
   );
