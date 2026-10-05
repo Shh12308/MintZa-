@@ -6266,35 +6266,22 @@ const [selectedSnap, setSelectedSnap] = useState(null);
 
                 {showAttach && (
                   <AttachmentMenu
-                    onSelect={(type) => {
-                      if (
-                        type ===
-                        "photo"
-                      ) {
-                        setShowGallery(
-                          true
-                        );
-                      } else if (
-                        type ===
-                        "camera"
-                      ) {
-                        setShowCam(true);
-                      } else if (
-                        type === "gif"
-                      ) {
-                        setShowGif(true);
-                      } else if (
-                        type === "poll"
-                      ) {
-                        setShowPoll(true);
-                      }
-                    }}
-                    onClose={() =>
-                      setShowAttach(
-                        false
-                      )
-                    }
-                  />
+  onSelect={(type) => {
+    if (type === "photo") {
+      setShowGallery(true);
+    } else if (type === "camera") {
+      setShowAttach(false);
+      setSnapModalOpen(true);
+    } else if (type === "gif") {
+      setShowGif(true);
+    } else if (type === "poll") {
+      setShowPoll(true);
+    }
+  }}
+  onClose={() =>
+    setShowAttach(false)
+  }
+/>
                 )}
               </div>
 
@@ -6935,105 +6922,7 @@ const [selectedSnap, setSelectedSnap] = useState(null);
         />
       )}
 
-      {/* CAMERA */}
-      {showCam &&
-        !editingPhoto && (
-          <div
-            className="fixed inset-0 z-[200] flex flex-col"
-            style={{
-              background: "#000",
-            }}
-          >
-            <div className="flex items-center justify-between p-3 shrink-0">
-              <button
-                onClick={() =>
-                  setShowCam(false)
-                }
-                className="p-2 rounded-lg hover:bg-white/10 transition"
-              >
-                <X
-                  size={22}
-                  className="text-white"
-                />
-              </button>
-
-              <span className="text-white text-sm font-bold">
-                Camera
-              </span>
-
-              <div className="w-8" />
-            </div>
-
-            <div className="flex-1 relative min-h-0">
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted
-                className="w-full h-full object-cover"
-              />
-
-              {recVid && (
-                <div
-                  className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-2 px-3 py-1.5 rounded-full text-white text-xs font-bold"
-                  style={{
-                    background: T.red,
-                  }}
-                >
-                  <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
-
-                  {Math.floor(
-                    recDur / 60000
-                  )}
-                  :
-                  {String(
-                    Math.floor(
-                      (recDur %
-                        60000) /
-                        1000
-                    )
-                  ).padStart(2, "0")}
-                </div>
-              )}
-            </div>
-
-            <div className="flex items-center justify-center gap-8 p-6 pb-10 shrink-0">
-              <button
-                onClick={
-                  takeSnapshot
-                }
-                className="p-3.5 rounded-full text-white transition active:scale-95"
-                style={{
-                  background:
-                    "rgba(255,255,255,0.15)",
-                }}
-              >
-                <ScreenshotIcon
-                  size={24}
-                />
-              </button>
-
-              <button
-                onClick={
-                  toggleVideoRecording
-                }
-                className="p-4 rounded-full text-white transition active:scale-95"
-                style={{
-                  background: T.red,
-                }}
-              >
-                {recVid ? (
-                  <StopCircle
-                    size={26}
-                  />
-                ) : (
-                  <div className="w-6 h-6 bg-white rounded-full" />
-                )}
-              </button>
-            </div>
-          </div>
-        )}
-
+ 
       {/* PHOTO EDITOR */}
       {editingPhoto && (
         <PhotoEditor
