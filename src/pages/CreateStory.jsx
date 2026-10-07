@@ -1,17 +1,26 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, {
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+
 import { useNavigate } from "react-router-dom";
+
 import {
   ArrowLeft,
   Camera,
   Image as ImageIcon,
   Type,
   X,
-  Check,
   RotateCcw,
   Sparkles,
   Smile,
-  Video,
+  Check,
   Upload,
+  Users,
+  Globe,
+  Lock,
+  AlertCircle,
 } from "lucide-react";
 
 const STORY_BACKGROUNDS = [
@@ -49,6 +58,7 @@ export default function CreateStory() {
   const streamRef = useRef(null);
 
   const [mode, setMode] = useState("media");
+
   const [media, setMedia] = useState(null);
   const [mediaType, setMediaType] = useState(null);
 
@@ -59,51 +69,201 @@ export default function CreateStory() {
     STORY_BACKGROUNDS[0]
   );
 
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-  const [selectedEmoji, setSelectedEmoji] = useState("");
+  const [showEmojiPicker, setShowEmojiPicker] =
+    useState(false);
 
-  const [cameraOpen, setCameraOpen] = useState(false);
-  const [cameraError, setCameraError] = useState("");
+  const [selectedEmoji, setSelectedEmoji] =
+    useState("");
 
-  const [isPublishing, setIsPublishing] = useState(false);
+  const [cameraOpen, setCameraOpen] =
+    useState(false);
 
-  /* =========================================================
-     CLEAN CAMERA
-  ========================================================= */
+  const [cameraError, setCameraError] =
+    useState("");
+
+  const [isPublishing, setIsPublishing] =
+    useState(false);
+
+  const [publishError, setPublishError] =
+    useState("");
+
+  const [publishMessage, setPublishMessage] =
+    useState("");
+
+  // ============================================================
+  // STORY COLLECTIONS
+  // ============================================================
+
+  const [storyCollections, setStoryCollections] =
+    useState([]);
+
+  const [selectedCollections, setSelectedCollections] =
+    useState([]);
+
+  const [loadingCollections, setLoadingCollections] =
+    useState(true);
+
+  const [collectionsError, setCollectionsError] =
+    useState("");
+
+  // ============================================================
+  // CLEAN CAMERA + MEDIA URL
+  // ============================================================
 
   useEffect(() => {
     return () => {
       if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => {
-          track.stop();
-        });
+        streamRef.current
+          .getTracks()
+          .forEach((track) => track.stop());
+      }
+
+      if (media?.url) {
+        URL.revokeObjectURL(media.url);
       }
     };
+  }, [media?.url]);
+
+  // ============================================================
+  // LOAD STORY COLLECTIONS
+  // ============================================================
+
+  useEffect(() => {
+    loadStoryCollections();
   }, []);
 
-  /* =========================================================
-     FILE HANDLING
-  ========================================================= */
+  const loadStoryCollections = async () => {
+    setLoadingCollections(true);
+    setCollectionsError("");
+
+    try {
+      const response = await fetch(
+        "/api/story-collections",
+        {
+          method: "GET",
+          credentials: "include",
+          headers: {
+            Accept: "application/json",
+          },
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data?.error ||
+            "Failed to load your Stories."
+        );
+      }
+
+      const collections =
+        Array.isArray(data)
+          ? data
+          : Array.isArray(data.collections)
+          ? data.collections
+          : [];
+
+      setStoryCollections(collections);
+
+      // --------------------------------------------------------
+      // DEFAULT SELECTION
+      //
+      // If there is a public collection, select it.
+      // Otherwise select the first available collection.
+      // --------------------------------------------------------
+
+      if (collections.length > 0) {
+        const publicCollection =
+          collections.find(
+            (collection) =>
+              collection.visibility === "public"
+          );
+
+        if (publicCollection) {
+          setSelectedCollections([
+            publicCollection.id,
+          ]);
+        } else {
+          setSelectedCollections([
+            collections[0].id,
+          ]);
+        }
+      }
+    } catch (error) {
+      console.error(
+        "[CreateStory] Failed to load collections:",
+        error
+      );
+
+      setCollectionsError(
+        error.message ||
+          "Failed to load your Stories."
+      );
+    } finally {
+      setLoadingCollections(false);
+    }
+  };
+
+  // ============================================================
+  // COLLECTION SELECTION
+  // ============================================================
+
+  const toggleCollection = (collectionId) => {
+    setSelectedCollections((current) => {
+      if (current.includes(collectionId)) {
+        return current.filter(
+          (id) => id !== collectionId
+        );
+      }
+
+      return [
+        ...current,
+        collectionId,
+      ];
+    });
+  };
+
+  // ============================================================
+  // FILE HANDLING
+  // ============================================================
 
   const handleFile = (file) => {
     if (!file) return;
 
-    const isVideo = file.type.startsWith("video/");
-    const isImage = file.type.startsWith("image/");
+    const isVideo =
+      file.type.startsWith("video/");
+
+    const isImage =
+      file.type.startsWith("image/");
 
     if (!isVideo && !isImage) {
+      setPublishError(
+        "Please choose an image or video."
+      );
       return;
     }
 
-    const url = URL.createObjectURL(file);
+    // Revoke previous preview URL
+    if (media?.url) {
+      URL.revokeObjectURL(media.url);
+    }
+
+    const url =
+      URL.createObjectURL(file);
 
     setMedia({
       file,
       url,
     });
 
-    setMediaType(isVideo ? "video" : "image");
+    setMediaType(
+      isVideo ? "video" : "image"
+    );
+
     setMode("media");
+    setPublishError("");
+    setPublishMessage("");
   };
 
   const handleGallery = () => {
@@ -114,20 +274,32 @@ export default function CreateStory() {
     cameraInputRef.current?.click();
   };
 
-  /* =========================================================
-     CAMERA
-  ========================================================= */
+  // ============================================================
+  // CAMERA
+  // ============================================================
 
   const openCamera = async () => {
     setCameraError("");
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: "user",
-        },
-        audio: true,
-      });
+      if (
+        !navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia
+      ) {
+        throw new Error(
+          "Camera is not supported."
+        );
+      }
+
+      const stream =
+        await navigator.mediaDevices.getUserMedia(
+          {
+            video: {
+              facingMode: "user",
+            },
+            audio: true,
+          }
+        );
 
       streamRef.current = stream;
 
@@ -135,7 +307,8 @@ export default function CreateStory() {
 
       setTimeout(() => {
         if (videoRef.current) {
-          videoRef.current.srcObject = stream;
+          videoRef.current.srcObject =
+            stream;
         }
       }, 50);
     } catch (error) {
@@ -149,11 +322,15 @@ export default function CreateStory() {
 
   const closeCamera = () => {
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => {
-        track.stop();
-      });
+      streamRef.current
+        .getTracks()
+        .forEach((track) => track.stop());
 
       streamRef.current = null;
+    }
+
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
     }
 
     setCameraOpen(false);
@@ -164,12 +341,17 @@ export default function CreateStory() {
 
     if (!video) return;
 
-    const canvas = document.createElement("canvas");
+    const canvas =
+      document.createElement("canvas");
 
-    canvas.width = video.videoWidth || 1080;
-    canvas.height = video.videoHeight || 1920;
+    canvas.width =
+      video.videoWidth || 1080;
 
-    const ctx = canvas.getContext("2d");
+    canvas.height =
+      video.videoHeight || 1920;
+
+    const ctx =
+      canvas.getContext("2d");
 
     if (!ctx) return;
 
@@ -181,90 +363,254 @@ export default function CreateStory() {
       canvas.height
     );
 
-    canvas.toBlob((blob) => {
-      if (!blob) return;
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
 
-      const file = new File(
-        [blob],
-        `mintza-story-${Date.now()}.jpg`,
-        {
-          type: "image/jpeg",
-        }
-      );
+        const file = new File(
+          [blob],
+          `mintza-story-${Date.now()}.jpg`,
+          {
+            type: "image/jpeg",
+          }
+        );
 
-      handleFile(file);
-      closeCamera();
-    }, "image/jpeg", 0.92);
+        handleFile(file);
+        closeCamera();
+      },
+      "image/jpeg",
+      0.92
+    );
   };
 
-  /* =========================================================
-     TEXT STORY
-  ========================================================= */
+  // ============================================================
+  // TEXT STORY
+  // ============================================================
 
   const createTextStory = () => {
+    if (media?.url) {
+      URL.revokeObjectURL(media.url);
+    }
+
     setMode("text");
     setMedia(null);
     setMediaType(null);
+    setPublishError("");
+    setPublishMessage("");
   };
 
-  /* =========================================================
-     RESET
-  ========================================================= */
+  // ============================================================
+  // RESET
+  // ============================================================
 
   const resetStory = () => {
+    if (media?.url) {
+      URL.revokeObjectURL(media.url);
+    }
+
     setMedia(null);
     setMediaType(null);
     setText("");
     setCaption("");
     setSelectedEmoji("");
     setMode("media");
+
+    setPublishError("");
+    setPublishMessage("");
   };
 
-  /* =========================================================
-     PUBLISH
-  ========================================================= */
+  // ============================================================
+  // PUBLISH STORY
+  // ============================================================
 
   const publishStory = async () => {
+    setPublishError("");
+    setPublishMessage("");
+
     if (!media && !text.trim()) {
+      setPublishError(
+        "Add a photo, video, or text before sharing."
+      );
+      return;
+    }
+
+    if (
+      !loadingCollections &&
+      selectedCollections.length === 0
+    ) {
+      setPublishError(
+        "Choose at least one Story to share to."
+      );
       return;
     }
 
     setIsPublishing(true);
 
-    /*
-      TODO:
-      Send the story to your Node/PostgreSQL API here.
+    try {
+      const formData =
+        new FormData();
 
-      Example:
-
-      const formData = new FormData();
+      // --------------------------------------------------------
+      // MEDIA
+      // --------------------------------------------------------
 
       if (media?.file) {
-        formData.append("media", media.file);
+        formData.append(
+          "media",
+          media.file
+        );
       }
 
-      formData.append("text", text);
-      formData.append("caption", caption);
-      formData.append("background", background);
+      // --------------------------------------------------------
+      // TEXT / CAPTION
+      // --------------------------------------------------------
 
-      await fetch("/api/stories", {
-        method: "POST",
-        body: formData,
-      });
-    */
+      formData.append(
+        "text",
+        text.trim()
+      );
 
-    await new Promise((resolve) =>
-      setTimeout(resolve, 700)
-    );
+      formData.append(
+        "caption",
+        caption.trim()
+      );
 
-    setIsPublishing(false);
+      formData.append(
+        "background",
+        background
+      );
 
-    navigate("/stories");
+      formData.append(
+        "mediaType",
+        mediaType || "text"
+      );
+
+      // --------------------------------------------------------
+      // EMOJI
+      // --------------------------------------------------------
+
+      formData.append(
+        "emoji",
+        selectedEmoji
+      );
+
+      // --------------------------------------------------------
+      // STORY COLLECTIONS
+      //
+      // Backend receives:
+      //
+      // collectionIds = [1, 2, 5]
+      //
+      // One Story media item can therefore belong to
+      // multiple named Stories.
+      // --------------------------------------------------------
+
+      formData.append(
+        "collectionIds",
+        JSON.stringify(
+          selectedCollections
+        )
+      );
+
+      // --------------------------------------------------------
+      // DURATION
+      // --------------------------------------------------------
+
+      formData.append(
+        "duration",
+        "15"
+      );
+
+      // --------------------------------------------------------
+      // REQUEST
+      // --------------------------------------------------------
+
+      const response = await fetch(
+        "/api/stories",
+        {
+          method: "POST",
+          credentials: "include",
+          body: formData,
+        }
+      );
+
+      const data =
+        await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data?.error ||
+            "Failed to publish Story."
+        );
+      }
+
+      // ========================================================
+      // MODERATION RESPONSE
+      // ========================================================
+
+      const moderationStatus =
+        data?.story?.moderation_status ||
+        data?.moderation_status;
+
+      if (
+        moderationStatus ===
+          "review" ||
+        moderationStatus ===
+          "pending"
+      ) {
+        setPublishMessage(
+          "Your Story was uploaded and is awaiting moderation."
+        );
+
+        setTimeout(() => {
+          navigate("/stories");
+        }, 1200);
+
+        return;
+      }
+
+      if (
+        moderationStatus ===
+        "rejected"
+      ) {
+        setPublishError(
+          data?.message ||
+            "Your Story could not be published because it violates our content rules."
+        );
+
+        return;
+      }
+
+      // ========================================================
+      // SUCCESS
+      // ========================================================
+
+      setPublishMessage(
+        data?.message ||
+          "Your Story was shared."
+      );
+
+      setTimeout(() => {
+        navigate("/stories");
+      }, 500);
+    } catch (error) {
+      console.error(
+        "[CreateStory] Publish error:",
+        error
+      );
+
+      setPublishError(
+        error.message ||
+          "Something went wrong while publishing your Story."
+      );
+    } finally {
+      setIsPublishing(false);
+    }
   };
 
-  /* =========================================================
-     CAMERA VIEW
-  ========================================================= */
+  // ============================================================
+  // CAMERA VIEW
+  // ============================================================
 
   if (cameraOpen) {
     return (
@@ -285,6 +631,13 @@ export default function CreateStory() {
           <button
             type="button"
             className="w-11 h-11 rounded-full bg-black/40 backdrop-blur-md text-white flex items-center justify-center"
+            onClick={() => {
+              closeCamera();
+              setTimeout(
+                openCamera,
+                100
+              );
+            }}
           >
             <RotateCcw size={20} />
           </button>
@@ -312,13 +665,15 @@ export default function CreateStory() {
     );
   }
 
-  /* =========================================================
-     MAIN
-  ========================================================= */
+  // ============================================================
+  // MAIN
+  // ============================================================
 
   return (
     <div className="min-h-screen bg-[#08090d] text-white">
-      {/* Header */}
+      {/* ======================================================
+          HEADER
+      ====================================================== */}
 
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#08090d]/85 backdrop-blur-xl">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
@@ -331,7 +686,10 @@ export default function CreateStory() {
           </button>
 
           <div className="text-center">
-            <h1 className="font-bold">Create Story</h1>
+            <h1 className="font-bold">
+              Create Story
+            </h1>
+
             <p className="text-[11px] text-white/40">
               Share something with your friends
             </p>
@@ -342,17 +700,23 @@ export default function CreateStory() {
             onClick={publishStory}
             disabled={
               isPublishing ||
-              (!media && !text.trim())
+              loadingCollections ||
+              (!media && !text.trim()) ||
+              selectedCollections.length === 0
             }
             className="px-4 py-2 rounded-full bg-white text-black text-sm font-bold disabled:opacity-30 disabled:cursor-not-allowed hover:scale-105 transition"
           >
-            {isPublishing ? "Posting..." : "Share"}
+            {isPublishing
+              ? "Posting..."
+              : "Share"}
           </button>
         </div>
       </header>
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6">
-        {/* Mode buttons */}
+        {/* ====================================================
+            CREATE OPTIONS
+        ==================================================== */}
 
         <div className="grid grid-cols-3 gap-3 mb-6">
           <CreateOption
@@ -377,13 +741,45 @@ export default function CreateStory() {
           />
         </div>
 
+        {/* ====================================================
+            ERRORS
+        ==================================================== */}
+
         {cameraError && (
           <div className="mb-5 rounded-2xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm text-red-200">
             {cameraError}
           </div>
         )}
 
-        {/* Hidden file inputs */}
+        {publishError && (
+          <div className="mb-5 rounded-2xl border border-red-400/20 bg-red-400/10 px-4 py-3 flex gap-3 text-sm text-red-200">
+            <AlertCircle
+              size={18}
+              className="shrink-0 mt-0.5"
+            />
+
+            <span>
+              {publishError}
+            </span>
+          </div>
+        )}
+
+        {publishMessage && (
+          <div className="mb-5 rounded-2xl border border-emerald-400/20 bg-emerald-400/10 px-4 py-3 flex gap-3 text-sm text-emerald-200">
+            <Check
+              size={18}
+              className="shrink-0 mt-0.5"
+            />
+
+            <span>
+              {publishMessage}
+            </span>
+          </div>
+        )}
+
+        {/* ====================================================
+            HIDDEN INPUTS
+        ==================================================== */}
 
         <input
           ref={fileInputRef}
@@ -391,7 +787,9 @@ export default function CreateStory() {
           accept="image/*,video/*"
           hidden
           onChange={(event) =>
-            handleFile(event.target.files?.[0])
+            handleFile(
+              event.target.files?.[0]
+            )
           }
         />
 
@@ -402,16 +800,20 @@ export default function CreateStory() {
           capture="user"
           hidden
           onChange={(event) =>
-            handleFile(event.target.files?.[0])
+            handleFile(
+              event.target.files?.[0]
+            )
           }
         />
 
-        {/* =====================================================
+        {/* ====================================================
             CREATOR
-        ===================================================== */}
+        ==================================================== */}
 
         <div className="grid lg:grid-cols-[1fr_340px] gap-6">
-          {/* Preview */}
+          {/* ==================================================
+              PREVIEW
+          ================================================== */}
 
           <section>
             <div className="rounded-[28px] border border-white/10 bg-white/[0.03] p-3 sm:p-5">
@@ -424,26 +826,30 @@ export default function CreateStory() {
               >
                 {/* MEDIA */}
 
-                {media && mediaType === "image" && (
-                  <img
-                    src={media.url}
-                    alt="Story preview"
-                    className="absolute inset-0 w-full h-full object-cover"
-                  />
-                )}
+                {media &&
+                  mediaType ===
+                    "image" && (
+                    <img
+                      src={media.url}
+                      alt="Story preview"
+                      className="absolute inset-0 w-full h-full object-cover"
+                    />
+                  )}
 
-                {media && mediaType === "video" && (
-                  <video
-                    src={media.url}
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    className="absolute inset-0 w-full h-full object-cover"
-                  />
-                )}
+                {media &&
+                  mediaType ===
+                    "video" && (
+                    <video
+                      src={media.url}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      className="absolute inset-0 w-full h-full object-cover"
+                    />
+                  )}
 
-                {/* TEXT BACKGROUND */}
+                {/* TEXT STORY */}
 
                 {!media && (
                   <div
@@ -455,7 +861,9 @@ export default function CreateStory() {
                     <textarea
                       value={text}
                       onChange={(event) =>
-                        setText(event.target.value)
+                        setText(
+                          event.target.value
+                        )
                       }
                       placeholder="Say something..."
                       maxLength={180}
@@ -465,7 +873,7 @@ export default function CreateStory() {
                   </div>
                 )}
 
-                {/* Emoji */}
+                {/* EMOJI */}
 
                 {selectedEmoji && (
                   <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-7xl animate-bounce">
@@ -473,7 +881,7 @@ export default function CreateStory() {
                   </div>
                 )}
 
-                {/* Top overlay */}
+                {/* TOP OVERLAY */}
 
                 <div className="absolute top-0 left-0 right-0 p-4 bg-gradient-to-b from-black/60 to-transparent">
                   <div className="flex items-center gap-3">
@@ -493,7 +901,7 @@ export default function CreateStory() {
                   </div>
                 </div>
 
-                {/* Caption */}
+                {/* CAPTION */}
 
                 {caption && (
                   <div className="absolute bottom-5 left-4 right-4">
@@ -506,14 +914,169 @@ export default function CreateStory() {
             </div>
           </section>
 
-          {/* Controls */}
+          {/* ==================================================
+              CONTROLS
+          ================================================== */}
 
           <aside className="space-y-4">
-            {/* Caption */}
+            {/* ==================================================
+                SHARE TO
+            ================================================== */}
+
+            <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="font-semibold">
+                    Share to
+                  </h2>
+
+                  <p className="text-xs text-white/40 mt-1">
+                    Choose one or more Stories
+                  </p>
+                </div>
+
+                <Users
+                  size={18}
+                  className="text-white/50"
+                />
+              </div>
+
+              {loadingCollections ? (
+                <div className="rounded-2xl bg-white/5 px-4 py-4 text-sm text-white/40">
+                  Loading your Stories...
+                </div>
+              ) : collectionsError ? (
+                <div className="rounded-2xl border border-red-400/20 bg-red-400/10 px-4 py-4">
+                  <p className="text-sm text-red-200">
+                    {collectionsError}
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={
+                      loadStoryCollections
+                    }
+                    className="mt-3 text-xs font-semibold text-white underline"
+                  >
+                    Try again
+                  </button>
+                </div>
+              ) : storyCollections.length ===
+                0 ? (
+                <div className="rounded-2xl bg-white/5 px-4 py-4">
+                  <p className="text-sm text-white/60">
+                    You don't have any Stories yet.
+                  </p>
+
+                  <p className="text-xs text-white/30 mt-1">
+                    Create a Story collection first.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {storyCollections.map(
+                    (collection) => {
+                      const selected =
+                        selectedCollections.includes(
+                          collection.id
+                        );
+
+                      const isPublic =
+                        collection.visibility ===
+                        "public";
+
+                      return (
+                        <button
+                          key={
+                            collection.id
+                          }
+                          type="button"
+                          onClick={() =>
+                            toggleCollection(
+                              collection.id
+                            )
+                          }
+                          className={`w-full flex items-center gap-3 rounded-2xl border p-3 text-left transition ${
+                            selected
+                              ? "border-white/30 bg-white/10"
+                              : "border-white/10 bg-white/[0.02] hover:bg-white/[0.06]"
+                          }`}
+                        >
+                          <div
+                            className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                              selected
+                                ? "bg-white text-black"
+                                : "bg-white/5 text-white/60"
+                            }`}
+                          >
+                            {isPublic ? (
+                              <Globe
+                                size={18}
+                              />
+                            ) : (
+                              <Lock
+                                size={18}
+                              />
+                            )}
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold text-sm truncate">
+                              {
+                                collection.name
+                              }
+                            </p>
+
+                            <p className="text-xs text-white/35">
+                              {isPublic
+                                ? "Public"
+                                : "Private"}
+                            </p>
+                          </div>
+
+                          <div
+                            className={`w-6 h-6 rounded-full border flex items-center justify-center ${
+                              selected
+                                ? "border-white bg-white text-black"
+                                : "border-white/20"
+                            }`}
+                          >
+                            {selected && (
+                              <Check
+                                size={14}
+                              />
+                            )}
+                          </div>
+                        </button>
+                      );
+                    }
+                  )}
+                </div>
+              )}
+
+              {selectedCollections.length >
+                0 && (
+                <p className="text-[11px] text-white/30 mt-3">
+                  Shared to{" "}
+                  {
+                    selectedCollections.length
+                  }{" "}
+                  {selectedCollections.length ===
+                  1
+                    ? "Story"
+                    : "Stories"}
+                </p>
+              )}
+            </div>
+
+            {/* ==================================================
+                CAPTION
+            ================================================== */}
 
             <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
               <div className="flex items-center gap-2 mb-3">
                 <Type size={18} />
+
                 <h2 className="font-semibold">
                   Caption
                 </h2>
@@ -522,7 +1085,9 @@ export default function CreateStory() {
               <textarea
                 value={caption}
                 onChange={(event) =>
-                  setCaption(event.target.value)
+                  setCaption(
+                    event.target.value
+                  )
                 }
                 placeholder="Add a caption..."
                 maxLength={180}
@@ -535,7 +1100,9 @@ export default function CreateStory() {
               </p>
             </div>
 
-            {/* Backgrounds */}
+            {/* ==================================================
+                BACKGROUNDS
+            ================================================== */}
 
             {!media && (
               <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
@@ -557,17 +1124,22 @@ export default function CreateStory() {
                         key={index}
                         type="button"
                         onClick={() =>
-                          setBackground(item)
+                          setBackground(
+                            item
+                          )
                         }
                         className={`aspect-square rounded-xl transition-transform hover:scale-105 ${
-                          background === item
+                          background ===
+                          item
                             ? "ring-2 ring-white ring-offset-2 ring-offset-[#08090d]"
                             : ""
                         }`}
                         style={{
                           background: item,
                         }}
-                        aria-label={`Background ${index + 1}`}
+                        aria-label={`Background ${
+                          index + 1
+                        }`}
                       />
                     )
                   )}
@@ -575,7 +1147,9 @@ export default function CreateStory() {
               </div>
             )}
 
-            {/* Emoji */}
+            {/* ==================================================
+                EMOJI
+            ================================================== */}
 
             <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
               <button
@@ -610,24 +1184,33 @@ export default function CreateStory() {
 
               {showEmojiPicker && (
                 <div className="grid grid-cols-6 gap-2 mt-4 pt-4 border-t border-white/10">
-                  {EMOJIS.map((emoji) => (
-                    <button
-                      key={emoji}
-                      type="button"
-                      onClick={() => {
-                        setSelectedEmoji(emoji);
-                        setShowEmojiPicker(false);
-                      }}
-                      className="text-2xl p-2 rounded-xl hover:bg-white/10 transition hover:scale-110"
-                    >
-                      {emoji}
-                    </button>
-                  ))}
+                  {EMOJIS.map(
+                    (emoji) => (
+                      <button
+                        key={emoji}
+                        type="button"
+                        onClick={() => {
+                          setSelectedEmoji(
+                            emoji
+                          );
+
+                          setShowEmojiPicker(
+                            false
+                          );
+                        }}
+                        className="text-2xl p-2 rounded-xl hover:bg-white/10 transition hover:scale-110"
+                      >
+                        {emoji}
+                      </button>
+                    )
+                  )}
                 </div>
               )}
             </div>
 
-            {/* Reset */}
+            {/* ==================================================
+                RESET
+            ================================================== */}
 
             <button
               type="button"
@@ -636,6 +1219,10 @@ export default function CreateStory() {
             >
               Start over
             </button>
+
+            {/* ==================================================
+                INFO
+            ================================================== */}
 
             <div className="rounded-2xl bg-cyan-400/5 border border-cyan-400/10 p-4">
               <div className="flex gap-3">
@@ -646,8 +1233,9 @@ export default function CreateStory() {
 
                 <p className="text-xs leading-relaxed text-white/50">
                   Stories disappear after 24 hours.
-                  You can choose what you share and
-                  who can see it in your privacy settings.
+                  Your Story is checked by our
+                  moderation system before it is
+                  shown to other people.
                 </p>
               </div>
             </div>
