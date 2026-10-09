@@ -5747,7 +5747,7 @@ const [selectedSnap, setSelectedSnap] = useState(null);
       style={{
         display: "flex",
         flexDirection: "column",
-        height: "100vh",
+        height: "100dvh",
         width: "100%",
         overflow: "hidden",
         background: T.bgDarkest,
