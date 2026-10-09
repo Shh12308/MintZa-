@@ -7,11 +7,7 @@ import React, {
 } from "react";
 
 import AgoraRTC from "agora-rtc-sdk-ng";
-
-import {
-  getAgoraToken,
-  BACKEND,
-} from "../utils/api";
+import { getAgoraToken, BACKEND } from "../utils/api";
 
 import {
   Mic,
@@ -25,12 +21,12 @@ import {
   Users,
   X,
   MoreHorizontal,
-  Volume2,
   UserPlus,
   Maximize,
   Minimize,
   Send,
   Smile,
+  SwitchCamera,
 } from "lucide-react";
 
 /* =========================================================
@@ -40,38 +36,26 @@ import {
 const formatTime = (sec) => {
   const m = String(Math.floor(sec / 60)).padStart(2, "0");
   const s = String(sec % 60).padStart(2, "0");
-
   return `${m}:${s}`;
 };
 
 const getInitials = (value) => {
   if (!value) return "?";
 
-  const text = String(value);
-
-  if (text.length <= 2) {
-    return text.toUpperCase();
-  }
-
-  return text
-    .split(" ")
+  return String(value)
+    .trim()
+    .split(/\s+/)
     .map((part) => part[0])
     .join("")
     .slice(0, 2)
     .toUpperCase();
 };
 
-const getAuthHeaders = () => {
-  const token =
-    localStorage.getItem("token") ||
-    localStorage.getItem("mintza_token");
+const getErrorMessage = (err) =>
+  String(err?.message || err || "Something went wrong");
 
-  return token
-    ? {
-        Authorization: `Bearer ${token}`,
-      }
-    : {};
-};
+const isPermissionError = (err) =>
+  /permission|notallowed|denied/i.test(getErrorMessage(err));
 
 /* =========================================================
    AVATAR
@@ -84,33 +68,24 @@ const Avatar = ({
   speaking = false,
 }) => {
   const sizes = {
-    sm: "w-9 h-9 text-xs",
-    md: "w-12 h-12 text-sm",
-    lg: "w-20 h-20 text-2xl",
-    xl: "w-28 h-28 text-4xl",
+    sm: "h-9 w-9 text-xs",
+    md: "h-12 w-12 text-sm",
+    lg: "h-20 w-20 text-2xl",
+    xl: "h-28 w-28 text-4xl",
   };
 
   return (
     <div
       className={`
         ${sizes[size] || sizes.md}
-        rounded-full
-        overflow-hidden
-        flex
-        items-center
-        justify-center
-        shrink-0
-        bg-gradient-to-br
-        from-indigo-500
-        via-purple-500
-        to-pink-500
-        text-white
-        font-bold
-        border-2
+        flex shrink-0 items-center justify-center
+        overflow-hidden rounded-full
+        border-2 font-bold text-white
+        bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500
         ${
           speaking
-            ? "border-green-400 shadow-lg shadow-green-400/40"
-            : "border-white/10"
+            ? "border-green-400 shadow-lg shadow-green-400/30"
+            : "border-white/15"
         }
       `}
     >
@@ -118,7 +93,7 @@ const Avatar = ({
         <img
           src={avatar}
           alt={name || "User"}
-          className="w-full h-full object-cover"
+          className="h-full w-full object-cover"
         />
       ) : (
         getInitials(name)
@@ -134,7 +109,7 @@ const Avatar = ({
 const RemoteVideo = ({
   user,
   active = false,
-  compact = false,
+  name,
 }) => {
   const videoRef = useRef(null);
 
@@ -142,157 +117,65 @@ const RemoteVideo = ({
     const track = user?.videoTrack;
     const element = videoRef.current;
 
-    if (!track || !element) {
+    if (!track || !element || user?.hasVideoOff) {
       return;
     }
 
-    let cancelled = false;
-
-    const play = async () => {
-      if (cancelled) return;
-
-      try {
-        track.play(element);
-      } catch (err) {
-        console.error(
-          "Remote video play error:",
-          err
-        );
-      }
-    };
-
-    play();
+    try {
+      track.play(element);
+    } catch (err) {
+      console.warn("Remote video playback failed:", err);
+    }
 
     return () => {
-      cancelled = true;
-
       try {
-        if (element) {
-          element.innerHTML = "";
-        }
+        track.stop();
       } catch {}
-    };
-  }, [user?.videoTrack]);
 
-  const hasVideo =
-    !!user?.videoTrack &&
-    !user?.hasVideoOff;
+      if (element) {
+        element.innerHTML = "";
+      }
+    };
+  }, [user?.videoTrack, user?.hasVideoOff]);
+
+  const displayName = name || `User ${user?.uid ?? ""}`;
 
   return (
-    <div
-      className={`
-        relative
-        overflow-hidden
-        bg-neutral-900
-        ${
-          compact
-            ? "rounded-2xl"
-            : "w-full h-full"
-        }
-        ${
-          active
-            ? "ring-2 ring-green-400"
-            : ""
-        }
-      `}
-    >
-      {hasVideo ? (
+    <div className="absolute inset-0 overflow-hidden bg-[#101016]">
+      {user?.videoTrack && !user?.hasVideoOff ? (
         <div
           ref={videoRef}
-          className="absolute inset-0 w-full h-full"
+          className="absolute inset-0 h-full w-full [&_video]:h-full [&_video]:w-full [&_video]:object-cover"
         />
       ) : (
-        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-neutral-800 to-black">
-          <Avatar
-            name={`User ${user?.uid}`}
-            size={compact ? "md" : "xl"}
-            speaking={active}
-          />
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-gradient-to-br from-[#211b32] via-[#111119] to-black">
+          <div className={active ? "mintza-speaking rounded-full" : ""}>
+            <Avatar name={displayName} size="xl" speaking={active} />
+          </div>
+
+          <div className="text-center">
+            <p className="text-lg font-semibold text-white">
+              {displayName}
+            </p>
+            <p className="mt-1 text-sm text-white/45">
+              {user ? "Camera is off" : "Waiting for someone to join"}
+            </p>
+          </div>
         </div>
       )}
 
-      <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-2">
-        <div className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-xl text-white text-xs font-medium truncate">
-          User {user?.uid}
-        </div>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-black/75 to-transparent" />
+
+      <div className="absolute bottom-6 left-5 flex items-center gap-2">
+        <span className="max-w-48 truncate rounded-full border border-white/10 bg-black/40 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-xl">
+          {displayName}
+        </span>
 
         {active && (
-          <div className="w-2.5 h-2.5 rounded-full bg-green-400 shadow-lg shadow-green-400/50" />
+          <span className="h-2.5 w-2.5 rounded-full bg-green-400 shadow-lg shadow-green-400/50" />
         )}
       </div>
     </div>
-  );
-};
-
-/* =========================================================
-   MAIN STAGE
-========================================================= */
-
-const MainStage = ({
-  user,
-  isLocal = false,
-  localVideoRef,
-  cameraOff,
-  name,
-}) => {
-  if (isLocal) {
-    return (
-      <div className="relative w-full h-full bg-neutral-950 overflow-hidden">
-        {!cameraOff ? (
-          <div
-            ref={localVideoRef}
-            className="absolute inset-0 w-full h-full"
-          />
-        ) : (
-          <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-neutral-900 to-black">
-            <Avatar
-              name={name || "You"}
-              size="xl"
-            />
-          </div>
-        )}
-
-        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black/80 to-transparent pointer-events-none" />
-
-        <div className="absolute bottom-5 left-5 flex items-center gap-2">
-          <div className="px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-xl text-white text-sm font-medium">
-            You
-          </div>
-
-          {cameraOff && (
-            <div className="px-3 py-1.5 rounded-full bg-red-500/80 text-white text-xs">
-              Camera off
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="w-full h-full bg-gradient-to-br from-neutral-950 via-neutral-900 to-black flex flex-col items-center justify-center text-white">
-        <Avatar
-          name={name || "Waiting"}
-          size="xl"
-        />
-
-        <p className="mt-5 text-lg font-semibold">
-          Waiting for someone to join
-        </p>
-
-        <p className="mt-1 text-sm text-white/40">
-          Your call will appear here
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <RemoteVideo
-      user={user}
-      active
-    />
   );
 };
 
@@ -305,60 +188,61 @@ const ParticipantTile = ({
   active,
   onClick,
 }) => {
+  const videoRef = useRef(null);
+
+  useEffect(() => {
+    const track = user?.videoTrack;
+    const element = videoRef.current;
+
+    if (!track || !element || user?.hasVideoOff) {
+      return;
+    }
+
+    try {
+      track.play(element);
+    } catch (err) {
+      console.warn("Participant video playback failed:", err);
+    }
+
+    return () => {
+      if (element) element.innerHTML = "";
+    };
+  }, [user?.videoTrack, user?.hasVideoOff]);
+
   return (
     <button
       type="button"
       onClick={onClick}
       className={`
-        relative
-        w-24
-        h-32
-        sm:w-28
-        sm:h-36
-        shrink-0
-        rounded-2xl
-        overflow-hidden
-        bg-neutral-900
-        transition
+        relative h-32 w-24 shrink-0 overflow-hidden rounded-2xl
+        bg-[#17171d] transition sm:h-36 sm:w-28
         ${
           active
-            ? "ring-2 ring-green-400 scale-[1.02]"
-            : "ring-1 ring-white/10"
+            ? "ring-2 ring-green-400"
+            : "border border-white/10"
         }
       `}
     >
-      {user?.videoTrack &&
-      !user?.hasVideoOff ? (
-        <RemoteVideo
-          user={user}
-          active={active}
-          compact
+      {user?.videoTrack && !user?.hasVideoOff ? (
+        <div
+          ref={videoRef}
+          className="absolute inset-0 [&_video]:h-full [&_video]:w-full [&_video]:object-cover"
         />
       ) : (
         <div className="absolute inset-0 flex items-center justify-center">
-          <Avatar
-            name={`User ${user?.uid}`}
-            size="md"
-            speaking={active}
-          />
+          <Avatar name={`User ${user?.uid}`} size="md" speaking={active} />
         </div>
       )}
 
-      <div className="absolute bottom-0 left-0 right-0 p-2 bg-gradient-to-t from-black/80 to-transparent">
-        <div className="text-white text-[11px] font-medium truncate">
-          User {user?.uid}
-        </div>
+      <div className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/90 to-transparent px-2 pb-2 pt-6 text-left text-[11px] text-white">
+        User {user?.uid}
       </div>
-
-      {active && (
-        <div className="absolute top-2 right-2 w-2.5 h-2.5 bg-green-400 rounded-full shadow-lg shadow-green-400/60" />
-      )}
     </button>
   );
 };
 
 /* =========================================================
-   CALL MODAL
+   MAIN CALL MODAL
 ========================================================= */
 
 const CallModal = ({
@@ -370,8 +254,14 @@ const CallModal = ({
   initialToken,
   initialUid,
 }) => {
-  const localUidRef = useRef(null);
   const clientRef = useRef(null);
+  const callContainerRef = useRef(null);
+  const localVideoRef = useRef(null);
+  const mountedRef = useRef(false);
+  const closingRef = useRef(false);
+  const activeSpeakerRef = useRef(null);
+  const cameraWasEnabledRef = useRef(type === "video");
+  const initPromiseRef = useRef(null);
 
   const localTracksRef = useRef({
     audio: null,
@@ -379,90 +269,33 @@ const CallModal = ({
     screen: null,
   });
 
-  const localVideoRef = useRef(null);
+  const [isMuted, setIsMuted] = useState(false);
+  const [isCameraOff, setIsCameraOff] = useState(type !== "video");
+  const [isSharing, setIsSharing] = useState(false);
+  const [connectionStatus, setConnectionStatus] = useState("Connecting...");
+  const [remoteUsers, setRemoteUsers] = useState([]);
+  const [seconds, setSeconds] = useState(0);
+  const [activeSpeakerUid, setActiveSpeakerUid] = useState(null);
+  const [reactions, setReactions] = useState([]);
+  const [showParticipants, setShowParticipants] = useState(false);
+  const [showChat, setShowChat] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [message, setMessage] = useState("");
+  const [messageStatus, setMessageStatus] = useState("");
+  const [messages, setMessages] = useState([]);
+  const [speakerEnabled, setSpeakerEnabled] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
 
-  const creatingVideoRef = useRef(false);
-  const creatingScreenRef = useRef(false);
+  const remoteUsersRef = useRef([]);
 
-  const mountedRef = useRef(false);
-  const closingRef = useRef(false);
+  useEffect(() => {
+    remoteUsersRef.current = remoteUsers;
+  }, [remoteUsers]);
 
-  /* =======================================================
-     STATE
-  ======================================================= */
-
-  const [isMuted, setIsMuted] =
-    useState(false);
-
-  const [isCameraOff, setIsCameraOff] =
-    useState(type !== "video");
-
-  const [isSharing, setIsSharing] =
-    useState(false);
-
-  const [connectionStatus, setConnectionStatus] =
-    useState("Connecting...");
-
-  const [remoteUsers, setRemoteUsers] =
-    useState([]);
-
-  const [seconds, setSeconds] =
-    useState(0);
-
-  const [activeSpeakerUid, setActiveSpeakerUid] =
-    useState(null);
-
-  const [reactions, setReactions] =
-    useState([]);
-
-  const [showParticipants, setShowParticipants] =
-    useState(false);
-
-  const [showChat, setShowChat] =
-    useState(false);
-
-  const [showMore, setShowMore] =
-    useState(false);
-
-  const [isFullscreen, setIsFullscreen] =
-    useState(false);
-
-  const [message, setMessage] =
-    useState("");
-
-  const [messageStatus, setMessageStatus] =
-    useState("");
-
-  /* =========================================================
-     LOCAL VIDEO PLAY
-  ========================================================= */
-
-  const playLocalVideo =
-    useCallback(() => {
-      const track =
-        localTracksRef.current.video;
-
-      const element =
-        localVideoRef.current;
-
-      if (!track || !element) {
-        return;
-      }
-
-      try {
-        element.innerHTML = "";
-        track.play(element);
-      } catch (err) {
-        console.warn(
-          "Local video playback warning:",
-          err
-        );
-      }
-    }, []);
-
-  /* =========================================================
-     MOUNTED FLAG
-  ========================================================= */
+  useEffect(() => {
+    activeSpeakerRef.current = activeSpeakerUid;
+  }, [activeSpeakerUid]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -472,1265 +305,737 @@ const CallModal = ({
     };
   }, []);
 
-  /* =========================================================
+  /* =======================================================
      TIMER
-  ========================================================= */
+  ======================================================= */
 
   useEffect(() => {
-    if (
-      connectionStatus !==
-      "Connected"
-    ) {
-      return;
-    }
+    if (connectionStatus !== "Connected") return;
 
-    const interval =
-      setInterval(() => {
-        setSeconds(
-          (value) => value + 1
-        );
-      }, 1000);
+    const interval = setInterval(() => {
+      setSeconds((value) => value + 1);
+    }, 1000);
 
-    return () =>
-      clearInterval(interval);
+    return () => clearInterval(interval);
   }, [connectionStatus]);
 
-  /* =========================================================
+  /* =======================================================
      FULLSCREEN
-  ========================================================= */
+  ======================================================= */
 
-  const toggleFullscreen =
-    useCallback(async () => {
-      try {
-        if (!document.fullscreenElement) {
-          await document.documentElement.requestFullscreen();
-          setIsFullscreen(true);
-        } else {
-          await document.exitFullscreen();
-          setIsFullscreen(false);
-        }
-      } catch (err) {
-        console.warn(
-          "Fullscreen unavailable:",
-          err
-        );
+  const toggleFullscreen = useCallback(async () => {
+    const container = callContainerRef.current;
+    if (!container) return;
+
+    try {
+      if (!document.fullscreenElement) {
+        await container.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
       }
-    }, []);
+    } catch (err) {
+      console.warn("Fullscreen unavailable:", err);
+    }
+  }, []);
 
   useEffect(() => {
     const handler = () => {
-      setIsFullscreen(
-        !!document.fullscreenElement
-      );
+      setIsFullscreen(Boolean(document.fullscreenElement));
     };
 
-    document.addEventListener(
-      "fullscreenchange",
-      handler
-    );
+    document.addEventListener("fullscreenchange", handler);
 
     return () => {
-      document.removeEventListener(
-        "fullscreenchange",
-        handler
-      );
+      document.removeEventListener("fullscreenchange", handler);
     };
   }, []);
 
-  /* =========================================================
-     REMOVE REMOTE USER
-  ========================================================= */
+  /* =======================================================
+     REMOTE USER STATE
+  ======================================================= */
 
-  const removeRemoteUser =
-    useCallback((uid) => {
-      setRemoteUsers(
-        (prev) =>
-          prev.filter(
-            (user) =>
-              user.uid !== uid
-          )
-      );
-    }, []);
+  const upsertRemoteUser = useCallback((user, patch = {}) => {
+    setRemoteUsers((prev) => {
+      const existing = prev.find((item) => item.uid === user.uid);
 
-  /* =========================================================
-     UPDATE REMOTE USER
-  ========================================================= */
-
-  const updateRemoteUser =
-    useCallback((uid, patch) => {
-      setRemoteUsers((prev) =>
-        prev.map((user) =>
-          user.uid === uid
-            ? {
-                ...user,
-                ...patch,
-              }
-            : user
-        )
-      );
-    }, []);
-
-  /* =========================================================
-     CREATE + PUBLISH CAMERA
-  ========================================================= */
-
-  const createAndPublishCamera =
-    useCallback(async () => {
-      const client =
-        clientRef.current;
-
-      if (!client) {
-        throw new Error(
-          "Agora client is not ready"
+      if (existing) {
+        return prev.map((item) =>
+          item.uid === user.uid
+            ? { ...item, ...user, ...patch }
+            : item
         );
       }
 
-      if (
-        client.connectionState !==
-        "CONNECTED"
-      ) {
-        throw new Error(
-          "Agora is not connected yet"
-        );
+      return [
+        ...prev,
+        {
+          ...user,
+          videoTrack: null,
+          audioTrack: null,
+          hasVideoOff: true,
+          hasAudioOff: false,
+          ...patch,
+        },
+      ];
+    });
+  }, []);
+
+  const removeRemoteUser = useCallback((uid) => {
+    setRemoteUsers((prev) => prev.filter((user) => user.uid !== uid));
+
+    if (activeSpeakerRef.current === uid) {
+      setActiveSpeakerUid(null);
+    }
+  }, []);
+
+  const updateRemoteUser = useCallback((uid, patch) => {
+    setRemoteUsers((prev) =>
+      prev.map((user) =>
+        user.uid === uid ? { ...user, ...patch } : user
+      )
+    );
+  }, []);
+
+  /* =======================================================
+     LOCAL VIDEO
+  ======================================================= */
+
+  const playLocalVideo = useCallback(() => {
+    const track = localTracksRef.current.video;
+    const element = localVideoRef.current;
+
+    if (!track || !element || isCameraOff || isSharing) return;
+
+    try {
+      element.innerHTML = "";
+      track.play(element);
+    } catch (err) {
+      console.warn("Local video playback warning:", err);
+    }
+  }, [isCameraOff, isSharing]);
+
+  /* =======================================================
+     CREATE CAMERA
+  ======================================================= */
+
+  const createAndPublishCamera = useCallback(async () => {
+    const client = clientRef.current;
+
+    if (!client || client.connectionState !== "CONNECTED") {
+      throw new Error("Call is not connected yet");
+    }
+
+    if (localTracksRef.current.screen) {
+      throw new Error("Stop screen sharing before enabling the camera");
+    }
+
+    if (localTracksRef.current.video) {
+      const existingTrack = localTracksRef.current.video;
+      await existingTrack.setEnabled(true);
+
+      const published = client.localTracks?.includes(existingTrack);
+
+      if (!published) {
+        await client.publish(existingTrack);
       }
 
-      /*
-       * Reuse existing track.
-       */
-      if (
-        localTracksRef.current.video
-      ) {
-        const track =
-          localTracksRef.current.video;
-
-        await track.setEnabled(true);
-
-        /*
-         * Make sure the track is published.
-         */
-        const published =
-          client.localTracks?.some(
-            (item) =>
-              item === track
-          );
-
-        if (!published) {
-          try {
-            await client.publish(
-              track
-            );
-          } catch (err) {
-            /*
-             * It may already be published.
-             */
-            if (
-              !String(
-                err?.message || err
-              )
-                .toLowerCase()
-                .includes(
-                  "already"
-                )
-            ) {
-              throw err;
-            }
-          }
-        }
-
-        if (mountedRef.current) {
-          setIsCameraOff(false);
-
-          requestAnimationFrame(() => {
-            playLocalVideo();
-          });
-        }
-
-        return track;
+      if (mountedRef.current) {
+        setIsCameraOff(false);
+        cameraWasEnabledRef.current = true;
       }
 
-      if (creatingVideoRef.current) {
+      requestAnimationFrame(() => {
+        try {
+          const element = localVideoRef.current;
+          if (element) existingTrack.play(element);
+        } catch {}
+      });
+
+      return existingTrack;
+    }
+
+    let track;
+
+    try {
+      track = await AgoraRTC.createCameraVideoTrack({
+        encoderConfig: "720p_1",
+      });
+
+      if (!mountedRef.current || closingRef.current) {
+        track.close();
         return null;
       }
 
-      creatingVideoRef.current = true;
+      localTracksRef.current.video = track;
+      await client.publish(track);
 
-      try {
-        /*
-         * IMPORTANT:
-         *
-         * This is the ONLY place where the camera
-         * track is initially created.
-         */
-        const videoTrack =
-          await AgoraRTC.createCameraVideoTrack(
-            {
-              encoderConfig: "720p_1",
-            }
-          );
+      setIsCameraOff(false);
+      cameraWasEnabledRef.current = true;
 
-        localTracksRef.current.video =
-          videoTrack;
-
-        /*
-         * Publish only after successfully
-         * creating the camera track.
-         */
-        await client.publish(
-          videoTrack
-        );
-
-        if (mountedRef.current) {
-          setIsCameraOff(false);
-
-          requestAnimationFrame(() => {
-            playLocalVideo();
-          });
-        }
-
-        return videoTrack;
-      } catch (err) {
-        console.error(
-          "Camera creation/publish failed:",
-          err
-        );
-
+      requestAnimationFrame(() => {
         try {
-          localTracksRef.current.video?.stop();
-          localTracksRef.current.video?.close();
+          if (localVideoRef.current) track.play(localVideoRef.current);
         } catch {}
+      });
 
-        localTracksRef.current.video =
-          null;
-
-        throw err;
-      } finally {
-        creatingVideoRef.current =
-          false;
-      }
-    }, [playLocalVideo]);
-
-  /* =========================================================
-     MUTE
-  ========================================================= */
-
-  const toggleMute =
-    useCallback(async () => {
-      const track =
-        localTracksRef.current.audio;
-
-      if (!track) {
-        return;
-      }
-
-      try {
-        const nextMuted =
-          !isMuted;
-
-        await track.setEnabled(
-          !nextMuted
-        );
-
-        if (mountedRef.current) {
-          setIsMuted(
-            nextMuted
-          );
-        }
-      } catch (err) {
-        console.error(
-          "Mute toggle failed:",
-          err
-        );
-      }
-    }, [isMuted]);
-
-  /* =========================================================
-     CAMERA
-  ========================================================= */
-
-  const toggleCamera =
-    useCallback(async () => {
-      const client =
-        clientRef.current;
-
-      if (!client) {
-        return;
-      }
-
-      try {
-        /*
-         * CAMERA ON -> OFF
-         */
-        if (!isCameraOff) {
-          const track =
-            localTracksRef.current.video;
-
-          if (!track) {
-            setIsCameraOff(true);
-            return;
-          }
-
-          await track.setEnabled(
-            false
-          );
-
-          setIsCameraOff(true);
-
-          return;
-        }
-
-        /*
-         * CAMERA OFF -> ON
-         */
-        const existingTrack =
-          localTracksRef.current.video;
-
-        if (existingTrack) {
-          await existingTrack.setEnabled(
-            true
-          );
-
-          /*
-           * If screen sharing is active,
-           * don't publish camera over screen.
-           */
-          if (!isSharing) {
-            const alreadyPublished =
-              client.localTracks?.some(
-                (item) =>
-                  item ===
-                  existingTrack
-              );
-
-            if (!alreadyPublished) {
-              await client.publish(
-                existingTrack
-              );
-            }
-
-            setIsCameraOff(false);
-
-            requestAnimationFrame(() => {
-              playLocalVideo();
-            });
-          }
-
-          return;
-        }
-
-        /*
-         * No track exists.
-         *
-         * This triggers the browser's camera
-         * permission prompt.
-         */
-        await createAndPublishCamera();
-      } catch (err) {
-        console.error(
-          "Camera toggle failed:",
-          err
-        );
-
-        setIsCameraOff(true);
-
-        let status =
-          "Camera unavailable";
-
-        const errorText =
-          String(
-            err?.message || err
-          ).toLowerCase();
-
-        if (
-          errorText.includes(
-            "permission"
-          ) ||
-          errorText.includes(
-            "notallowed"
-          ) ||
-          errorText.includes(
-            "denied"
-          )
-        ) {
-          status =
-            "Camera permission denied";
-        }
-
-        if (
-          errorText.includes(
-            "notfound"
-          ) ||
-          errorText.includes(
-            "device"
-          )
-        ) {
-          status =
-            "No camera found";
-        }
-
-        if (
-          errorText.includes(
-            "notreadable"
-          ) ||
-          errorText.includes(
-            "in use"
-          )
-        ) {
-          status =
-            "Camera is already in use";
-        }
-
-        setConnectionStatus(
-          status
-        );
-
-        setTimeout(() => {
-          if (mountedRef.current) {
-            setConnectionStatus(
-              "Connected"
-            );
-          }
-        }, 2500);
-      }
-    }, [
-      isCameraOff,
-      isSharing,
-      createAndPublishCamera,
-      playLocalVideo,
-    ]);
-
-  /* =========================================================
-     SCREEN SHARE
-  ========================================================= */
-
-  const stopScreenShare =
-    useCallback(async () => {
-      const client =
-        clientRef.current;
-
-      const screenTrack =
-        localTracksRef.current.screen;
-
-      if (
-        !client ||
-        !screenTrack
-      ) {
-        setIsSharing(false);
-        return;
-      }
-
-      try {
-        await client.unpublish(
-          screenTrack
-        );
-      } catch {}
-
-      try {
-        screenTrack.stop();
-        screenTrack.close();
-      } catch {}
-
-      localTracksRef.current.screen =
-        null;
-
-      /*
-       * Restore camera if it was enabled.
-       */
-      if (
-        localTracksRef.current.video &&
-        !isCameraOff
-      ) {
+      return track;
+    } catch (err) {
+      if (track) {
         try {
-          await client.publish(
-            localTracksRef.current.video
-          );
-
-          requestAnimationFrame(() => {
-            playLocalVideo();
-          });
-        } catch (err) {
-          console.warn(
-            "Camera restore failed:",
-            err
-          );
-        }
+          track.stop();
+          track.close();
+        } catch {}
       }
 
-      setIsSharing(false);
-    }, [
-      isCameraOff,
-      playLocalVideo,
-    ]);
+      if (localTracksRef.current.video === track) {
+        localTracksRef.current.video = null;
+      }
 
-  const toggleScreenShare =
-    useCallback(async () => {
+      throw err;
+    }
+  }, []);
+
+  /* =======================================================
+     MICROPHONE
+  ======================================================= */
+
+  const toggleMute = useCallback(async () => {
+    const track = localTracksRef.current.audio;
+    if (!track) return;
+
+    const nextMuted = !isMuted;
+
+    try {
+      await track.setEnabled(!nextMuted);
+      if (mountedRef.current) setIsMuted(nextMuted);
+    } catch (err) {
+      console.error("Microphone toggle failed:", err);
+    }
+  }, [isMuted]);
+
+  /* =======================================================
+     CAMERA
+  ======================================================= */
+
+  const toggleCamera = useCallback(async () => {
+    const client = clientRef.current;
+
+    if (!client || client.connectionState !== "CONNECTED") return;
+
+    try {
       if (isSharing) {
-        await stopScreenShare();
+        setErrorMessage("Stop screen sharing before turning on your camera");
         return;
       }
 
-      const client =
-        clientRef.current;
+      if (!isCameraOff) {
+        const track = localTracksRef.current.video;
 
-      if (!client) {
-        return;
-      }
-
-      if (
-        client.connectionState !==
-        "CONNECTED"
-      ) {
-        return;
-      }
-
-      if (
-        creatingScreenRef.current
-      ) {
-        return;
-      }
-
-      creatingScreenRef.current =
-        true;
-
-      try {
-        const screenTrack =
-          await AgoraRTC.createScreenVideoTrack(
-            {
-              encoderConfig:
-                "1080p_1",
-            }
-          );
-
-        localTracksRef.current.screen =
-          screenTrack;
-
-        /*
-         * Camera and screen share both use
-         * the video publication.
-         *
-         * Remove camera first.
-         */
-        if (
-          localTracksRef.current.video
-        ) {
-          try {
-            await client.unpublish(
-              localTracksRef.current.video
-            );
-          } catch {}
+        if (track) {
+          await track.setEnabled(false);
         }
 
-        await client.publish(
-          screenTrack
-        );
-
-        if (
-          localVideoRef.current
-        ) {
-          try {
-            localVideoRef.current.innerHTML =
-              "";
-
-            screenTrack.play(
-              localVideoRef.current
-            );
-          } catch {}
-        }
-
-        setIsSharing(true);
-
-        screenTrack.on(
-          "track-ended",
-          () => {
-            if (mountedRef.current) {
-              stopScreenShare();
-            }
-          }
-        );
-      } catch (err) {
-        console.error(
-          "Screen share failed:",
-          err
-        );
-
-        localTracksRef.current.screen =
-          null;
-
-        setIsSharing(false);
-      } finally {
-        creatingScreenRef.current =
-          false;
+        cameraWasEnabledRef.current = false;
+        setIsCameraOff(true);
+        return;
       }
-    }, [
-      isSharing,
-      stopScreenShare,
-    ]);
 
-  /* =========================================================
-     REACTIONS
-  ========================================================= */
+      await createAndPublishCamera();
+      setErrorMessage("");
+    } catch (err) {
+      console.error("Camera toggle failed:", err);
 
-  const addReaction =
-    useCallback((emoji) => {
-      const id =
-        Date.now() +
-        Math.random();
+      setIsCameraOff(true);
 
-      setReactions(
-        (prev) => [
-          ...prev,
-          {
-            id,
-            emoji,
-            left:
-              30 +
-              Math.random() *
-                40,
-          },
-        ]
+      setErrorMessage(
+        isPermissionError(err)
+          ? "Please allow camera access in your browser"
+          : getErrorMessage(err)
       );
 
       setTimeout(() => {
-        setReactions(
-          (prev) =>
-            prev.filter(
-              (item) =>
-                item.id !== id
-            )
-        );
-      }, 3000);
-    }, []);
+        if (mountedRef.current) setErrorMessage("");
+      }, 3500);
+    }
+  }, [isCameraOff, isSharing, createAndPublishCamera]);
 
-  /* =========================================================
-     CHAT
-  ========================================================= */
+  /* =======================================================
+     SCREEN SHARE
+  ======================================================= */
 
-  const sendMessage =
-    useCallback(async () => {
-      const text =
-        message.trim();
+  const stopScreenShare = useCallback(async () => {
+    const client = clientRef.current;
+    const screenTrack = localTracksRef.current.screen;
 
-      if (!text) {
-        return;
+    if (!screenTrack) {
+      setIsSharing(false);
+      return;
+    }
+
+    localTracksRef.current.screen = null;
+
+    try {
+      if (client?.localTracks?.includes(screenTrack)) {
+        await client.unpublish(screenTrack);
       }
+    } catch {}
 
-      if (!channelName) {
-        setMessageStatus(
-          "Chat unavailable"
-        );
+    try {
+      screenTrack.stop();
+      screenTrack.close();
+    } catch {}
 
-        return;
+    setIsSharing(false);
+
+    if (
+      cameraWasEnabledRef.current &&
+      localTracksRef.current.video &&
+      client?.connectionState === "CONNECTED"
+    ) {
+      try {
+        const cameraTrack = localTracksRef.current.video;
+        await cameraTrack.setEnabled(true);
+
+        if (!client.localTracks?.includes(cameraTrack)) {
+          await client.publish(cameraTrack);
+        }
+
+        setIsCameraOff(false);
+
+        requestAnimationFrame(() => {
+          try {
+            if (localVideoRef.current) {
+              cameraTrack.play(localVideoRef.current);
+            }
+          } catch {}
+        });
+      } catch (err) {
+        console.warn("Camera restore failed:", err);
+        setIsCameraOff(true);
       }
+    } else {
+      setIsCameraOff(!cameraWasEnabledRef.current);
+    }
+  }, []);
 
-      setMessageStatus(
-        "Sending..."
+  const toggleScreenShare = useCallback(async () => {
+    if (isSharing) {
+      await stopScreenShare();
+      return;
+    }
+
+    const client = clientRef.current;
+
+    if (!client || client.connectionState !== "CONNECTED") return;
+
+    try {
+      cameraWasEnabledRef.current = !isCameraOff;
+
+      const result = await AgoraRTC.createScreenVideoTrack(
+        { encoderConfig: "1080p_1" },
+        "disable"
       );
 
-      try {
-        const token =
-          localStorage.getItem(
-            "token"
-          ) ||
-          localStorage.getItem(
-            "mintza_token"
-          );
+      const screenTrack = Array.isArray(result) ? result[0] : result;
 
-        if (!token) {
-          throw new Error(
-            "You are not logged in"
-          );
-        }
-
-        const response =
-          await fetch(
-            `${BACKEND}/api/chats/${encodeURIComponent(
-              channelName
-            )}/messages`,
-            {
-              method: "POST",
-
-              headers: {
-                "Content-Type":
-                  "application/json",
-
-                Authorization:
-                  `Bearer ${token}`,
-              },
-
-              body: JSON.stringify({
-                content: text,
-                type: "text",
-              }),
-            }
-          );
-
-        const raw =
-          await response.text();
-
-        let data = {};
-
-        try {
-          data = raw
-            ? JSON.parse(raw)
-            : {};
-        } catch {
-          data = {
-            message: raw,
-          };
-        }
-
-        if (!response.ok) {
-          throw new Error(
-            data?.error ||
-              data?.message ||
-              `Message failed (${response.status})`
-          );
-        }
-
-        setMessage("");
-
-        setMessageStatus(
-          "Sent"
-        );
-
-        setTimeout(() => {
-          if (mountedRef.current) {
-            setMessageStatus(
-              ""
-            );
-          }
-        }, 1500);
-      } catch (err) {
-        console.error(
-          "Call chat message failed:",
-          err
-        );
-
-        setMessageStatus(
-          err?.message ||
-            "Message failed"
-        );
-
-        setTimeout(() => {
-          if (mountedRef.current) {
-            setMessageStatus(
-              ""
-            );
-          }
-        }, 3000);
+      if (!screenTrack) {
+        throw new Error("Unable to create screen share track");
       }
-    }, [
-      message,
-      channelName,
+
+      localTracksRef.current.screen = screenTrack;
+
+      const cameraTrack = localTracksRef.current.video;
+
+      if (cameraTrack && client.localTracks?.includes(cameraTrack)) {
+        await client.unpublish(cameraTrack);
+      }
+
+      await client.publish(screenTrack);
+
+      setIsSharing(true);
+
+      if (localVideoRef.current) {
+        try {
+          localVideoRef.current.innerHTML = "";
+          screenTrack.play(localVideoRef.current);
+        } catch {}
+      }
+
+      screenTrack.on("track-ended", () => {
+        if (mountedRef.current) stopScreenShare();
+      });
+    } catch (err) {
+      console.error("Screen sharing failed:", err);
+
+      setErrorMessage(
+        isPermissionError(err)
+          ? "Please allow screen sharing in your browser"
+          : getErrorMessage(err)
+      );
+
+      setTimeout(() => {
+        if (mountedRef.current) setErrorMessage("");
+      }, 3500);
+
+      await stopScreenShare();
+    }
+  }, [isSharing, isCameraOff, stopScreenShare]);
+
+  /* =======================================================
+     REACTIONS
+  ======================================================= */
+
+  const addReaction = useCallback((emoji) => {
+    const id = `${Date.now()}-${Math.random()}`;
+
+    setReactions((prev) => [
+      ...prev,
+      {
+        id,
+        emoji,
+        left: 20 + Math.random() * 60,
+      },
     ]);
 
-  /* =========================================================
+    setTimeout(() => {
+      if (mountedRef.current) {
+        setReactions((prev) => prev.filter((item) => item.id !== id));
+      }
+    }, 2800);
+  }, []);
+
+  /* =======================================================
+     CHAT MESSAGE SENDING
+     channelName must be the MintZa chat ID for this endpoint.
+  ======================================================= */
+
+  const sendMessage = useCallback(async () => {
+    const content = message.trim();
+
+    if (!content || !channelName) return;
+
+    const token =
+      localStorage.getItem("token") ||
+      localStorage.getItem("mintza_token");
+
+    if (!token) {
+      setMessageStatus("Please log in to send messages");
+      return;
+    }
+
+    setMessageStatus("Sending...");
+
+    try {
+      const response = await fetch(
+        `${BACKEND}/api/chats/${encodeURIComponent(channelName)}/messages`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            content,
+            type: "text",
+          }),
+        }
+      );
+
+      const raw = await response.text();
+
+      let data = {};
+
+      try {
+        data = raw ? JSON.parse(raw) : {};
+      } catch {
+        data = { message: raw };
+      }
+
+      if (!response.ok) {
+        throw new Error(
+          data?.error ||
+          data?.message ||
+          `Message failed (${response.status})`
+        );
+      }
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: data?.message?._id || `${Date.now()}`,
+          content,
+          createdAt: new Date().toISOString(),
+          local: true,
+        },
+      ]);
+
+      setMessage("");
+      setMessageStatus("Sent");
+
+      setTimeout(() => {
+        if (mountedRef.current) setMessageStatus("");
+      }, 1200);
+    } catch (err) {
+      console.error("Call chat message failed:", err);
+      setMessageStatus(getErrorMessage(err));
+    }
+  }, [message, channelName]);
+
+  /* =======================================================
+     CLEANUP
+  ======================================================= */
+
+  const cleanupAgora = useCallback(async () => {
+    if (closingRef.current) return;
+
+    closingRef.current = true;
+
+    const client = clientRef.current;
+    const tracks = localTracksRef.current;
+
+    for (const key of ["audio", "video", "screen"]) {
+      const track = tracks[key];
+
+      if (!track) continue;
+
+      try {
+        if (client?.localTracks?.includes(track)) {
+          await client.unpublish(track);
+        }
+      } catch {}
+
+      try {
+        track.stop();
+      } catch {}
+
+      try {
+        track.close();
+      } catch {}
+
+      tracks[key] = null;
+    }
+
+    if (client) {
+      try {
+        client.removeAllListeners();
+      } catch {}
+
+      try {
+        await client.leave();
+      } catch {}
+    }
+
+    clientRef.current = null;
+  }, []);
+
+  const handleClose = useCallback(async () => {
+    await cleanupAgora();
+
+    if (document.fullscreenElement) {
+      try {
+        await document.exitFullscreen();
+      } catch {}
+    }
+
+    onClose?.();
+  }, [cleanupAgora, onClose]);
+
+  /* =======================================================
      AGORA INITIALIZATION
-     
-     THIS IS THE IMPORTANT PART.
-     
-     The original component did not contain the full
-     client creation/join lifecycle.
-  ========================================================= */
+  ======================================================= */
 
   useEffect(() => {
     let cancelled = false;
+    let client = null;
 
     const startAgora = async () => {
       try {
         if (!channelName) {
-          throw new Error(
-            "Missing Agora channel name"
-          );
+          throw new Error("Missing Agora channel name");
         }
 
-        setConnectionStatus(
-          "Connecting..."
-        );
+        setConnectionStatus("Connecting...");
+        setErrorMessage("");
 
-        /*
-         * Get Agora token.
-         *
-         * Supports either:
-         *
-         * {
-         *   token,
-         *   uid,
-         *   appId
-         * }
-         *
-         * or:
-         *
-         * {
-         *   data: {
-         *     token,
-         *     uid,
-         *     appId
-         *   }
-         * }
-         */
-        let token =
-          initialToken;
+        let token = initialToken;
+        let uid = initialUid;
+        let appId = import.meta.env?.VITE_AGORA_APP_ID;
 
-        let uid =
-          initialUid;
+        if (!token || uid == null || !appId) {
+          const result = await getAgoraToken(channelName);
+          const data = result?.data || result;
 
-        let appId =
-          import.meta.env
-            ?.VITE_AGORA_APP_ID;
-
-        if (
-          !token ||
-          !uid ||
-          !appId
-        ) {
-          const result =
-            await getAgoraToken(
-              channelName
-            );
-
-          const data =
-            result?.data ||
-            result;
-
-          token =
-            token ||
-            data?.token;
-
-          uid =
-            uid ??
-            data?.uid;
-
-          appId =
-            appId ||
-            data?.appId ||
-            data?.app_id;
+          token = token || data?.token;
+          uid = uid ?? data?.uid;
+          appId = appId || data?.appId || data?.app_id;
         }
 
-        /*
-         * If your backend returns a different
-         * Agora field name, this is the place
-         * to map it.
-         */
+        if (cancelled) return;
+
         if (!appId) {
-          throw new Error(
-            "Agora App ID is missing. Set VITE_AGORA_APP_ID or return appId from getAgoraToken()."
-          );
+          throw new Error("Agora App ID is missing");
         }
 
         if (!token) {
-          throw new Error(
-            "Agora token is missing"
-          );
+          throw new Error("Agora token is missing");
         }
 
-        if (
-          uid === undefined ||
-          uid === null
-        ) {
-          throw new Error(
-            "Agora UID is missing"
-          );
+        if (uid == null) {
+          throw new Error("Agora UID is missing");
         }
 
-        if (cancelled) {
-          return;
-        }
+        client = AgoraRTC.createClient({
+          mode: "rtc",
+          codec: "vp8",
+        });
 
-        /*
-         * Create client ONCE.
-         */
-        const client =
-          AgoraRTC.createClient({
-            mode: "rtc",
-            codec: "vp8",
-          });
+        clientRef.current = client;
 
-        clientRef.current =
-          client;
+        client.on("user-joined", (user) => {
+          if (cancelled) return;
+          upsertRemoteUser(user);
+        });
 
-        localUidRef.current =
-          uid;
+        client.on("user-published", async (user, mediaType) => {
+          try {
+            await client.subscribe(user, mediaType);
 
-        /* =====================================================
-           REMOTE USER EVENTS
-        ===================================================== */
+            if (cancelled) return;
 
-        client.on(
-          "user-published",
-          async (
-            user,
-            mediaType
-          ) => {
-            try {
-              await client.subscribe(
-                user,
-                mediaType
-              );
-
-              if (mediaType === "audio") {
-                try {
-                  user.audioTrack?.play();
-                } catch (err) {
-                  console.warn(
-                    "Remote audio play warning:",
-                    err
-                  );
-                }
+            if (mediaType === "audio") {
+              try {
+                user.audioTrack?.play();
+              } catch (err) {
+                console.warn("Remote audio playback:", err);
               }
 
-              if (
-                mediaType === "video"
-              ) {
-                updateRemoteUser(
-                  user.uid,
-                  {
-                    videoTrack:
-                      user.videoTrack,
-                    hasVideoOff:
-                      false,
-                  }
-                );
-              }
-
-              setRemoteUsers(
-                (prev) => {
-                  const exists =
-                    prev.some(
-                      (item) =>
-                        item.uid ===
-                        user.uid
-                    );
-
-                  if (exists) {
-                    return prev.map(
-                      (item) =>
-                        item.uid ===
-                        user.uid
-                          ? {
-                              ...item,
-                              ...user,
-                              videoTrack:
-                                user.videoTrack ||
-                                item.videoTrack,
-                              audioTrack:
-                                user.audioTrack ||
-                                item.audioTrack,
-                              hasVideoOff:
-                                mediaType ===
-                                "video"
-                                  ? false
-                                  : item.hasVideoOff,
-                            }
-                          : item
-                    );
-                  }
-
-                  return [
-                    ...prev,
-                    {
-                      ...user,
-                      videoTrack:
-                        mediaType ===
-                        "video"
-                          ? user.videoTrack
-                          : null,
-                      audioTrack:
-                        mediaType ===
-                        "audio"
-                          ? user.audioTrack
-                          : null,
-                      hasVideoOff:
-                        mediaType !==
-                        "video",
-                    },
-                  ];
-                }
-              );
-            } catch (err) {
-              console.error(
-                "Remote subscribe failed:",
-                err
-              );
-            }
-          }
-        );
-
-        client.on(
-          "user-unpublished",
-          (
-            user,
-            mediaType
-          ) => {
-            if (
-              mediaType ===
-              "video"
-            ) {
-              updateRemoteUser(
-                user.uid,
-                {
-                  videoTrack:
-                    null,
-                  hasVideoOff:
-                    true,
-                }
-              );
+              upsertRemoteUser(user, {
+                audioTrack: user.audioTrack,
+                hasAudioOff: false,
+              });
             }
 
-            if (
-              mediaType ===
-              "audio"
-            ) {
-              updateRemoteUser(
-                user.uid,
-                {
-                  audioTrack:
-                    null,
-                  hasAudioOff:
-                    true,
-                }
-              );
+            if (mediaType === "video") {
+              upsertRemoteUser(user, {
+                videoTrack: user.videoTrack,
+                hasVideoOff: false,
+              });
+            }
+          } catch (err) {
+            console.error("Remote subscribe failed:", err);
+          }
+        });
+
+        client.on("user-unpublished", (user, mediaType) => {
+          if (mediaType === "video") {
+            updateRemoteUser(user.uid, {
+              videoTrack: null,
+              hasVideoOff: true,
+            });
+          }
+
+          if (mediaType === "audio") {
+            updateRemoteUser(user.uid, {
+              audioTrack: null,
+              hasAudioOff: true,
+            });
+          }
+        });
+
+        client.on("user-left", (user) => {
+          removeRemoteUser(user.uid);
+        });
+
+        client.on("connection-state-change", (currentState) => {
+          if (cancelled || !mountedRef.current) return;
+
+          const labels = {
+            CONNECTED: "Connected",
+            CONNECTING: "Connecting...",
+            RECONNECTING: "Reconnecting...",
+            DISCONNECTED: "Disconnected",
+          };
+
+          setConnectionStatus(labels[currentState] || currentState);
+        });
+
+        client.on("volume-indicator", (volumes) => {
+          if (!volumes?.length) return;
+
+          let loudest = null;
+
+          for (const volume of volumes) {
+            if (!loudest || volume.level > loudest.level) {
+              loudest = volume;
             }
           }
-        );
 
-        client.on(
-          "user-left",
-          (user) => {
-            removeRemoteUser(
-              user.uid
-            );
-
-            if (
-              activeSpeakerUid ===
-              user.uid
-            ) {
-              setActiveSpeakerUid(
-                null
-              );
-            }
+          if (loudest && loudest.level > 5) {
+            setActiveSpeakerUid(loudest.uid);
           }
-        );
+        });
 
-        client.on(
-          "user-joined",
-          (user) => {
-            setRemoteUsers(
-              (prev) => {
-                if (
-                  prev.some(
-                    (item) =>
-                      item.uid ===
-                      user.uid
-                  )
-                ) {
-                  return prev;
-                }
-
-                return [
-                  ...prev,
-                  {
-                    ...user,
-                    videoTrack:
-                      null,
-                    audioTrack:
-                      null,
-                    hasVideoOff:
-                      true,
-                  },
-                ];
-              }
-            );
-          }
-        );
-
-        /*
-         * Active speaker.
-         */
         client.enableAudioVolumeIndicator();
 
-        client.on(
-          "volume-indicator",
-          (volumes) => {
-            if (
-              !volumes ||
-              !volumes.length
-            ) {
-              return;
-            }
+        await client.join(appId, channelName, token, uid);
 
-            let loudest =
-              volumes[0];
-
-            for (
-              const volume of volumes
-            ) {
-              if (
-                volume.level >
-                loudest.level
-              ) {
-                loudest =
-                  volume;
-              }
-            }
-
-            if (
-              loudest &&
-              loudest.level > 5
-            ) {
-              setActiveSpeakerUid(
-                loudest.uid
-              );
-            }
-          }
-        );
-
-        client.on(
-          "connection-state-change",
-          (curState) => {
-            if (
-              cancelled ||
-              !mountedRef.current
-            ) {
-              return;
-            }
-
-            if (
-              curState ===
-              "CONNECTED"
-            ) {
-              setConnectionStatus(
-                "Connected"
-              );
-            } else if (
-              curState ===
-              "CONNECTING"
-            ) {
-              setConnectionStatus(
-                "Connecting..."
-              );
-            } else if (
-              curState ===
-              "RECONNECTING"
-            ) {
-              setConnectionStatus(
-                "Reconnecting..."
-              );
-            } else if (
-              curState ===
-              "DISCONNECTED"
-            ) {
-              setConnectionStatus(
-                "Disconnected"
-              );
-            }
-          }
-        );
-
-        /*
-         * JOIN CHANNEL.
-         */
-        await client.join(
-          appId,
-          channelName,
-          token,
-          uid
-        );
-
-        if (
-          cancelled ||
-          !mountedRef.current
-        ) {
+        if (cancelled) {
+          await client.leave();
           return;
         }
 
-        /*
-         * Microphone is created immediately.
-         *
-         * Camera is NOT automatically created for
-         * voice calls.
-         *
-         * For video calls, create camera immediately.
-         */
         try {
-          const audioTrack =
-            await AgoraRTC.createMicrophoneAudioTrack();
+          const audioTrack = await AgoraRTC.createMicrophoneAudioTrack();
 
-          if (
-            cancelled ||
-            !mountedRef.current
-          ) {
-            audioTrack.stop();
+          if (cancelled) {
             audioTrack.close();
+            await client.leave();
             return;
           }
 
-          localTracksRef.current.audio =
-            audioTrack;
-
-          await client.publish(
-            audioTrack
-          );
-        } catch (audioError) {
-          console.error(
-            "Microphone initialization failed:",
-            audioError
+          localTracksRef.current.audio = audioTrack;
+          await client.publish(audioTrack);
+        } catch (err) {
+          console.error("Microphone initialization failed:", err);
+          setErrorMessage(
+            isPermissionError(err)
+              ? "Microphone permission denied"
+              : "Microphone unavailable"
           );
         }
 
-        /*
-         * VIDEO CALL:
-         *
-         * Automatically turn camera on.
-         *
-         * VOICE CALL:
-         *
-         * Camera remains off until the user
-         * presses the camera button.
-         */
-        if (
-          type === "video"
-        ) {
+        if (type === "video") {
           try {
             await createAndPublishCamera();
-          } catch (cameraError) {
-            console.error(
-              "Initial camera failed:",
-              cameraError
+          } catch (err) {
+            console.error("Initial camera failed:", err);
+            setIsCameraOff(true);
+            setErrorMessage(
+              isPermissionError(err)
+                ? "Allow camera access to start video"
+                : "Camera unavailable"
             );
-
-            if (
-              mountedRef.current
-            ) {
-              setIsCameraOff(
-                true
-              );
-            }
           }
         } else {
           setIsCameraOff(true);
         }
 
-        if (
-          mountedRef.current
-        ) {
-          setConnectionStatus(
-            "Connected"
-          );
+        if (!cancelled && mountedRef.current) {
+          setConnectionStatus("Connected");
         }
       } catch (err) {
-        if (cancelled) {
-          return;
+        console.error("Agora initialization failed:", err);
+
+        if (!cancelled && mountedRef.current) {
+          setConnectionStatus("Connection failed");
+          setErrorMessage(getErrorMessage(err));
         }
 
-        console.error(
-          "Agora initialization failed:",
-          err
-        );
-
-        setConnectionStatus(
-          err?.message ||
-            "Connection failed"
-        );
+        if (client) {
+          try {
+            await client.leave();
+          } catch {}
+        }
       }
     };
 
@@ -1738,6 +1043,14 @@ const CallModal = ({
 
     return () => {
       cancelled = true;
+
+      /*
+       * Best-effort leave for initialization cancellation.
+       * The main cleanup also runs when the modal unmounts.
+       */
+      if (client && clientRef.current !== client) {
+        client.leave().catch(() => {});
+      }
     };
   }, [
     channelName,
@@ -1745,275 +1058,150 @@ const CallModal = ({
     initialUid,
     type,
     createAndPublishCamera,
+    upsertRemoteUser,
     updateRemoteUser,
     removeRemoteUser,
   ]);
 
-  /* =========================================================
-     CLEANUP
-     
-     Leave Agora properly when modal closes/unmounts.
-  ========================================================= */
-
-  const cleanupAgora =
-    useCallback(async () => {
-      if (closingRef.current) {
-        return;
-      }
-
-      closingRef.current = true;
-
-      const client =
-        clientRef.current;
-
-      /*
-       * Stop/close local tracks.
-       */
-      const tracks =
-        localTracksRef.current;
-
-      for (
-        const key of [
-          "audio",
-          "video",
-          "screen",
-        ]
-      ) {
-        const track =
-          tracks[key];
-
-        if (!track) {
-          continue;
-        }
-
-        try {
-          if (
-            client
-              ?.localTracks
-              ?.includes(track)
-          ) {
-            await client.unpublish(
-              track
-            );
-          }
-        } catch {}
-
-        try {
-          track.stop();
-        } catch {}
-
-        try {
-          track.close();
-        } catch {}
-
-        tracks[key] =
-          null;
-      }
-
-      /*
-       * Leave channel.
-       */
-      if (client) {
-        try {
-          client.removeAllListeners();
-        } catch {}
-
-        try {
-          await client.leave();
-        } catch {}
-      }
-
-      clientRef.current =
-        null;
-
-      localUidRef.current =
-        null;
-    }, []);
-
-  /* =========================================================
-     END CALL
-  ========================================================= */
-
-  const handleClose =
-    useCallback(async () => {
-      await cleanupAgora();
-
-      if (document.fullscreenElement) {
-        try {
-          await document.exitFullscreen();
-        } catch {}
-      }
-
-      onClose?.();
-    }, [
-      cleanupAgora,
-      onClose,
-    ]);
-
-  /*
-   * Cleanup if component is destroyed without
-   * handleClose being called.
-   */
   useEffect(() => {
     return () => {
       cleanupAgora();
     };
   }, [cleanupAgora]);
 
-  /* =========================================================
-     ACTIVE REMOTE USER
-  ========================================================= */
+  /* =======================================================
+     DISPLAY DATA
+  ======================================================= */
 
-  const activeRemoteUser =
-    useMemo(() => {
-      if (
-        !activeSpeakerUid
-      ) {
-        return null;
-      }
+  const activeRemoteUser = useMemo(() => {
+    if (activeSpeakerUid == null) return null;
 
-      return remoteUsers.find(
-        (user) =>
-          user.uid ===
-          activeSpeakerUid
-      );
-    }, [
-      remoteUsers,
-      activeSpeakerUid,
-    ]);
-
-  const participantCount =
-    remoteUsers.length + 1;
+    return remoteUsers.find(
+      (user) => user.uid === activeSpeakerUid
+    ) || null;
+  }, [remoteUsers, activeSpeakerUid]);
 
   const displayRemoteUser =
-    activeRemoteUser ||
-    remoteUsers[0] ||
-    null;
+    activeRemoteUser || remoteUsers[0] || null;
 
-  /* =========================================================
+  const participantCount = remoteUsers.length + 1;
+
+  /* =======================================================
      RENDER
-  ========================================================= */
+  ======================================================= */
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-black text-white overflow-hidden">
+    <div
+      ref={callContainerRef}
+      className="fixed inset-0 z-[9999] overflow-hidden bg-[#08080c] text-white"
+    >
       <style>{`
         @keyframes mintzaReaction {
-          0% {
-            opacity: 0;
-            transform: translateY(20px) scale(.5);
-          }
-
-          15% {
-            opacity: 1;
-            transform: translateY(0) scale(1.15);
-          }
-
-          100% {
-            opacity: 0;
-            transform: translateY(-260px) scale(1);
-          }
+          0% { opacity: 0; transform: translateY(20px) scale(.6); }
+          15% { opacity: 1; transform: translateY(0) scale(1.1); }
+          100% { opacity: 0; transform: translateY(-260px) scale(1); }
         }
 
         .mintza-reaction {
-          animation:
-            mintzaReaction
-            3s
-            cubic-bezier(.2,.8,.2,1)
-            forwards;
+          animation: mintzaReaction 2.8s cubic-bezier(.2,.8,.2,1) forwards;
         }
 
         @keyframes mintzaPulse {
-          0%,100% {
-            opacity: .45;
-            transform: scale(.95);
-          }
-
-          50% {
-            opacity: 1;
-            transform: scale(1);
-          }
+          0%, 100% { transform: scale(.96); }
+          50% { transform: scale(1.03); }
         }
 
         .mintza-speaking {
-          animation:
-            mintzaPulse
-            1.5s
-            infinite;
+          animation: mintzaPulse 1.4s ease-in-out infinite;
         }
 
-        .scrollbar-hide::-webkit-scrollbar {
-          display: none;
+        .mintza-scrollbar::-webkit-scrollbar { display: none; }
+        .mintza-scrollbar { scrollbar-width: none; }
+
+        .mintza-glass {
+          background: rgba(15, 15, 22, .52);
+          backdrop-filter: blur(24px);
+          -webkit-backdrop-filter: blur(24px);
         }
 
-        .scrollbar-hide {
-          -ms-overflow-style: none;
-          scrollbar-width: none;
+        @media (max-height: 600px) {
+          .mintza-reactions-row { display: none; }
         }
       `}</style>
 
       {/* =====================================================
-          VIDEO AREA
+          MAIN VIDEO
       ===================================================== */}
 
       <div className="absolute inset-0">
-        {isGroup &&
-        remoteUsers.length > 1 ? (
-          <div className="w-full h-full bg-neutral-950 grid grid-cols-2 gap-1 p-1">
-            {remoteUsers.map(
-              (user) => (
-                <RemoteVideo
-                  key={user.uid}
-                  user={user}
-                  active={
-                    activeSpeakerUid ===
-                    user.uid
-                  }
-                />
-              )
-            )}
+        {displayRemoteUser ? (
+          <RemoteVideo
+            user={displayRemoteUser}
+            active={Boolean(activeRemoteUser)}
+            name={callingUser}
+          />
+        ) : (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-[#241b37] via-[#111119] to-black">
+            <div className="mb-6">
+              <Avatar name={callingUser || "MintZa"} size="xl" />
+            </div>
 
-            <div className="relative overflow-hidden bg-neutral-900">
-              {!isCameraOff &&
-              localTracksRef.current
-                .video ? (
-                <div
-                  ref={
-                    localVideoRef
-                  }
-                  className="absolute inset-0 w-full h-full"
-                />
-              ) : (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <Avatar
-                    name="You"
-                    size="lg"
-                  />
-                </div>
-              )}
+            <h2 className="text-xl font-semibold">
+              {callingUser || "MintZa call"}
+            </h2>
 
-              <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded-full bg-black/60 text-xs">
-                You
-              </div>
+            <p className="mt-2 text-sm text-white/50">
+              {connectionStatus === "Connected"
+                ? "Waiting for them to join..."
+                : connectionStatus}
+            </p>
+
+            <div className="mt-5 flex items-center gap-2">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-pink-400" />
+              <span className="text-xs text-white/50">
+                MintZa Connect
+              </span>
             </div>
           </div>
-        ) : (
-          <MainStage
-            user={
-              displayRemoteUser
-            }
-            isLocal={
-              !remoteUsers.length
-            }
-            localVideoRef={
-              localVideoRef
-            }
-            cameraOff={
-              isCameraOff
-            }
-            name={
-              callingUser
-            }
+        )}
+      </div>
+
+      {/* =====================================================
+          FLOATING SELF VIEW
+      ===================================================== */}
+
+      <div className="
+        absolute right-4 top-24 z-30
+        h-36 w-28 overflow-hidden rounded-[22px]
+        border border-white/20 bg-[#191920]
+        shadow-2xl shadow-black/50
+        sm:right-7 sm:top-24 sm:h-52 sm:w-36
+      ">
+        {!isCameraOff && !isSharing && localTracksRef.current.video ? (
+          <div
+            ref={localVideoRef}
+            className="absolute inset-0 h-full w-full [&_video]:h-full [&_video]:w-full [&_video]:object-cover"
           />
+        ) : isSharing ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-blue-950 to-black">
+            <MonitorUp size={25} />
+            <span className="px-2 text-center text-xs">Sharing screen</span>
+          </div>
+        ) : (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#292238] to-[#09090d]">
+            <Avatar name="You" size="lg" />
+            <span className="text-xs text-white/70">Camera off</span>
+          </div>
+        )}
+
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-2 pt-7">
+          <span className="text-xs font-medium">You</span>
+        </div>
+
+        {isSharing && (
+          <div className="absolute left-2 top-2 rounded-full bg-blue-500 px-2 py-1 text-[10px] font-semibold">
+            Sharing
+          </div>
         )}
       </div>
 
@@ -2021,152 +1209,93 @@ const CallModal = ({
           TOP GRADIENT
       ===================================================== */}
 
-      <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-black/80 via-black/30 to-transparent pointer-events-none" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-44 bg-gradient-to-b from-black/75 via-black/25 to-transparent" />
 
       {/* =====================================================
           HEADER
       ===================================================== */}
 
-      <header className="absolute top-0 left-0 right-0 z-50 p-4 sm:p-5 flex items-start justify-between">
-        <div className="flex items-center gap-3">
-          <Avatar
-            name={callingUser}
-            size="sm"
-          />
+      <header className="absolute left-0 right-0 top-0 z-40 flex items-start justify-between gap-3 p-4 sm:p-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar name={callingUser} size="sm" />
 
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h2 className="font-semibold text-sm sm:text-base">
-                {callingUser ||
-                  "MintZa Call"}
+              <h2 className="max-w-44 truncate text-sm font-semibold sm:text-base">
+                {callingUser || "MintZa Call"}
               </h2>
 
               {isGroup && (
-                <span className="px-2 py-0.5 rounded-full bg-red-500 text-[10px] font-bold">
-                  LIVE
+                <span className="rounded-full bg-pink-500 px-2 py-0.5 text-[10px] font-bold">
+                  GROUP
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-2 mt-0.5 text-xs text-white/60">
+            <div className="mt-1 flex items-center gap-2 text-xs text-white/65">
               <span
-                className={`
-                  w-2 h-2 rounded-full
-                  ${
-                    connectionStatus ===
-                    "Connected"
-                      ? "bg-green-400"
-                      : "bg-yellow-400"
-                  }
-                `}
+                className={`h-2 w-2 rounded-full ${
+                  connectionStatus === "Connected"
+                    ? "bg-green-400"
+                    : connectionStatus === "Reconnecting..."
+                    ? "bg-yellow-400"
+                    : "bg-pink-400"
+                }`}
               />
 
               <span>
-                {connectionStatus ===
-                "Connected"
-                  ? formatTime(
-                      seconds
-                    )
+                {connectionStatus === "Connected"
+                  ? formatTime(seconds)
                   : connectionStatus}
               </span>
 
               {isGroup && (
                 <>
-                  <span>
-                    •
-                  </span>
-
-                  <Users
-                    size={12}
-                  />
-
-                  <span>
-                    {
-                      participantCount
-                    }
-                  </span>
+                  <span>·</span>
+                  <Users size={13} />
+                  <span>{participantCount}</span>
                 </>
               )}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
-            onClick={() =>
-              setShowChat(
-                (v) => !v
-              )
-            }
-            className={`
-              w-10
-              h-10
-              rounded-full
-              flex
-              items-center
-              justify-center
-              backdrop-blur-xl
-              border
-              border-white/10
-              transition
-              ${
-                showChat
-                  ? "bg-white text-black"
-                  : "bg-black/40 text-white"
-              }
-            `}
-            title="Open chat"
+            onClick={() => setShowChat((v) => !v)}
+            aria-label="Toggle chat"
+            className={`flex h-10 w-10 items-center justify-center rounded-full border border-white/10 backdrop-blur-xl transition ${
+              showChat
+                ? "bg-white text-black"
+                : "bg-black/35 text-white hover:bg-white/15"
+            }`}
           >
-            <MessageCircle
-              size={19}
-            />
+            <MessageCircle size={19} />
           </button>
 
           {isGroup && (
             <button
               type="button"
-              onClick={() =>
-                setShowParticipants(
-                  (v) => !v
-                )
-              }
-              className={`
-                w-10
-                h-10
-                rounded-full
-                flex
-                items-center
-                justify-center
-                backdrop-blur-xl
-                border
-                border-white/10
-                ${
-                  showParticipants
-                    ? "bg-white text-black"
-                    : "bg-black/40 text-white"
-                }
-              `}
-              title="Participants"
+              onClick={() => setShowParticipants((v) => !v)}
+              aria-label="Toggle participants"
+              className={`flex h-10 w-10 items-center justify-center rounded-full border border-white/10 backdrop-blur-xl transition ${
+                showParticipants
+                  ? "bg-white text-black"
+                  : "bg-black/35 text-white hover:bg-white/15"
+              }`}
             >
-              <Users
-                size={19}
-              />
+              <Users size={19} />
             </button>
           )}
 
           <button
             type="button"
-            onClick={() =>
-              setShowMore(
-                (v) => !v
-              )
-            }
-            className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-xl border border-white/10 flex items-center justify-center"
+            onClick={() => setShowMore((v) => !v)}
+            aria-label="More call options"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/35 text-white backdrop-blur-xl transition hover:bg-white/15"
           >
-            <MoreHorizontal
-              size={20}
-            />
+            <MoreHorizontal size={20} />
           </button>
         </div>
       </header>
@@ -2176,489 +1305,324 @@ const CallModal = ({
       ===================================================== */}
 
       {showMore && (
-        <div className="absolute right-4 top-20 z-[100] w-52 rounded-2xl bg-neutral-900/95 backdrop-blur-2xl border border-white/10 shadow-2xl overflow-hidden">
+        <>
           <button
             type="button"
-            onClick={
-              toggleFullscreen
-            }
-            className="w-full px-4 py-3 flex items-center gap-3 text-sm hover:bg-white/10"
-          >
-            {isFullscreen ? (
-              <Minimize
-                size={18}
-              />
-            ) : (
-              <Maximize
-                size={18}
-              />
-            )}
+            aria-label="Close menu"
+            className="absolute inset-0 z-40 cursor-default"
+            onClick={() => setShowMore(false)}
+          />
 
-            {isFullscreen
-              ? "Exit fullscreen"
-              : "Fullscreen"}
-          </button>
+          <div className="mintza-glass absolute right-4 top-20 z-50 w-56 overflow-hidden rounded-2xl border border-white/10 shadow-2xl sm:right-6">
+            <button
+              type="button"
+              onClick={() => {
+                toggleFullscreen();
+                setShowMore(false);
+              }}
+              className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition hover:bg-white/10"
+            >
+              {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
+              {isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+            </button>
 
-          <button
-            type="button"
-            className="w-full px-4 py-3 flex items-center gap-3 text-sm hover:bg-white/10"
-          >
-            <UserPlus
-              size={18}
-            />
+            <button
+              type="button"
+              onClick={() => {
+                setShowParticipants(true);
+                setShowMore(false);
+              }}
+              className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition hover:bg-white/10"
+            >
+              <UserPlus size={18} />
+              {isGroup ? "View participants" : "Call details"}
+            </button>
 
-            Invite people
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                const tracks = localTracksRef.current;
+                const audioTrack = tracks.audio;
 
-          <button
-            type="button"
-            className="w-full px-4 py-3 flex items-center gap-3 text-sm hover:bg-white/10"
-          >
-            <Volume2
-              size={18}
-            />
+                if (audioTrack) {
+                  try {
+                    audioTrack.setEnabled(speakerEnabled);
+                  } catch {}
+                }
 
-            Speaker
-          </button>
-        </div>
+                setSpeakerEnabled((v) => !v);
+                setShowMore(false);
+              }}
+              className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition hover:bg-white/10"
+            >
+              <Smile size={18} />
+              Audio controls
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                toggleScreenShare();
+                setShowMore(false);
+              }}
+              className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition hover:bg-white/10 sm:hidden"
+            >
+              <MonitorUp size={18} />
+              {isSharing ? "Stop sharing" : "Share screen"}
+            </button>
+          </div>
+        </>
       )}
 
       {/* =====================================================
-          GROUP PARTICIPANTS
+          PARTICIPANT STRIP
       ===================================================== */}
 
-      {isGroup &&
-        showParticipants && (
-          <div className="absolute top-20 left-0 right-0 z-40 px-4">
-            <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-              {remoteUsers.map(
-                (user) => (
-                  <ParticipantTile
-                    key={
-                      user.uid
-                    }
-                    user={user}
-                    active={
-                      activeSpeakerUid ===
-                      user.uid
-                    }
-                    onClick={() =>
-                      setActiveSpeakerUid(
-                        user.uid
-                      )
-                    }
-                  />
-                )
-              )}
-
-              <div className="w-24 h-32 sm:w-28 sm:h-36 shrink-0 rounded-2xl bg-black/50 border border-white/10 flex flex-col items-center justify-center gap-2">
-                <Avatar
-                  name="You"
-                  size="md"
-                />
-
-                <span className="text-[11px]">
-                  You
-                </span>
-              </div>
-            </div>
+      {isGroup && showParticipants && (
+        <div className="absolute left-0 right-0 top-20 z-40 px-4 sm:px-6">
+          <div className="mintza-scrollbar flex gap-2 overflow-x-auto pb-2">
+            {remoteUsers.map((user) => (
+              <ParticipantTile
+                key={user.uid}
+                user={user}
+                active={activeSpeakerUid === user.uid}
+                onClick={() => setActiveSpeakerUid(user.uid)}
+              />
+            ))}
           </div>
-        )}
+        </div>
+      )}
 
       {/* =====================================================
           REACTIONS
       ===================================================== */}
 
-      <div className="absolute inset-0 pointer-events-none z-[80] overflow-hidden">
-        {reactions.map(
-          (reaction) => (
-            <div
-              key={
-                reaction.id
-              }
-              className="mintza-reaction absolute bottom-32 text-5xl sm:text-6xl"
-              style={{
-                left: `${reaction.left}%`,
-              }}
-            >
-              {
-                reaction.emoji
-              }
-            </div>
-          )
-        )}
+      <div className="pointer-events-none absolute inset-0 z-[60] overflow-hidden">
+        {reactions.map((reaction) => (
+          <div
+            key={reaction.id}
+            className="mintza-reaction absolute bottom-32 text-5xl sm:text-6xl"
+            style={{ left: `${reaction.left}%` }}
+          >
+            {reaction.emoji}
+          </div>
+        ))}
       </div>
 
       {/* =====================================================
-          CHAT PANEL
+          IN-CALL CHAT PANEL
       ===================================================== */}
 
       {showChat && (
-        <div className="absolute right-0 top-0 bottom-0 z-[90] w-full sm:w-80 bg-black/85 backdrop-blur-2xl border-l border-white/10 flex flex-col">
-          <div className="p-4 border-b border-white/10 flex items-center justify-between">
+        <div className="
+          absolute inset-x-0 bottom-0 top-0 z-[80]
+          flex flex-col border-l border-white/10
+          bg-[#101016]/95 backdrop-blur-2xl
+          sm:left-auto sm:w-[360px]
+        ">
+          <div className="flex items-center justify-between border-b border-white/10 p-4">
             <div>
-              <h3 className="font-semibold">
-                Chat
-              </h3>
-
-              <p className="text-xs text-white/40">
-                Messages go to your normal chat
+              <h3 className="font-semibold">Call chat</h3>
+              <p className="mt-1 text-xs text-white/45">
+                Messages sent to MintZa chat
               </p>
             </div>
 
             <button
               type="button"
-              onClick={() =>
-                setShowChat(
-                  false
-                )
-              }
-              className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center"
+              onClick={() => setShowChat(false)}
+              aria-label="Close chat"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 transition hover:bg-white/20"
             >
-              <X
-                size={18}
-              />
+              <X size={18} />
             </button>
           </div>
 
-          <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
-            <MessageCircle
-              size={42}
-              className="text-white/20 mb-4"
-            />
+          <div className="mintza-scrollbar flex flex-1 flex-col gap-3 overflow-y-auto p-4">
+            {messages.length === 0 ? (
+              <div className="flex flex-1 flex-col items-center justify-center text-center">
+                <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-white/5">
+                  <MessageCircle size={28} className="text-white/35" />
+                </div>
 
-            <p className="text-sm font-medium text-white/70">
-              Chat with{" "}
-              {callingUser ||
-                "the other person"}
-            </p>
+                <p className="text-sm font-medium text-white/75">
+                  Keep chatting while you call
+                </p>
 
-            <p className="text-xs text-white/40 mt-2">
-              Messages sent here appear in your normal MintZa chat.
-            </p>
+                <p className="mt-2 max-w-56 text-xs leading-5 text-white/40">
+                  Send a message or share a reaction without leaving your call.
+                </p>
+              </div>
+            ) : (
+              messages.map((item) => (
+                <div
+                  key={item.id}
+                  className="max-w-[90%] self-end rounded-2xl rounded-br-md bg-violet-600 px-3 py-2.5 text-sm text-white"
+                >
+                  <p className="break-words">{item.content}</p>
+                  <p className="mt-1 text-right text-[10px] text-white/60">
+                    {new Date(item.createdAt).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </p>
+                </div>
+              ))
+            )}
           </div>
 
-          <div className="p-3 border-t border-white/10">
+          <div className="border-t border-white/10 p-3">
             {messageStatus && (
-              <div className="text-center text-[11px] text-white/40 mb-2">
+              <p className="mb-2 text-center text-xs text-white/55">
                 {messageStatus}
-              </div>
+              </p>
             )}
 
-            <div className="flex items-center gap-2 bg-white/10 rounded-full px-3 py-2">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                sendMessage();
+              }}
+              className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-2"
+            >
               <input
                 value={message}
-                onChange={(e) =>
-                  setMessage(
-                    e.target.value
-                  )
-                }
-                onKeyDown={(e) => {
-                  if (
-                    e.key ===
-                    "Enter"
-                  ) {
-                    e.preventDefault();
-                    sendMessage();
-                  }
-                }}
+                onChange={(e) => setMessage(e.target.value)}
                 placeholder="Message..."
-                className="flex-1 min-w-0 bg-transparent outline-none text-sm text-white placeholder:text-white/30"
+                className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/35"
               />
 
               <button
                 type="button"
-                onClick={() =>
-                  addReaction(
-                    "❤️"
-                  )
-                }
-                className="text-white/60 hover:text-white"
-                title="React"
+                onClick={() => addReaction("❤️")}
+                aria-label="Send a heart reaction"
+                className="text-white/65 transition hover:text-pink-400"
               >
-                <Smile
-                  size={19}
-                />
+                <Smile size={19} />
               </button>
 
               <button
-                type="button"
-                onClick={
-                  sendMessage
-                }
-                disabled={
-                  !message.trim()
-                }
-                className="w-8 h-8 shrink-0 rounded-full bg-white text-black flex items-center justify-center disabled:opacity-30"
-                title="Send"
+                type="submit"
+                disabled={!message.trim()}
+                aria-label="Send message"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-500 text-white transition hover:bg-violet-400 disabled:opacity-30"
               >
-                <Send
-                  size={15}
-                />
+                <Send size={15} />
               </button>
-            </div>
+            </form>
           </div>
         </div>
       )}
 
       {/* =====================================================
-          BOTTOM GRADIENT
+          BOTTOM OVERLAY
       ===================================================== */}
 
-      <div className="absolute bottom-0 left-0 right-0 h-52 bg-gradient-to-t from-black via-black/60 to-transparent pointer-events-none z-20" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-64 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
 
       {/* =====================================================
-          CONTROLS
+          BOTTOM CONTROLS
       ===================================================== */}
 
-      <div className="absolute bottom-0 left-0 right-0 z-50 pb-5 sm:pb-7 px-4">
-        <div className="max-w-2xl mx-auto">
+      <div className="absolute bottom-0 left-0 right-0 z-50 px-3 pb-[max(20px,env(safe-area-inset-bottom))] sm:px-6 sm:pb-7">
+        <div className="mx-auto max-w-xl">
+          {/* QUICK REACTIONS */}
 
-          {/* REACTIONS */}
-
-          <div className="flex justify-center gap-2 mb-4">
-            {[
-              "❤️",
-              "😂",
-              "🔥",
-              "👏",
-              "😍",
-            ].map(
-              (emoji) => (
-                <button
-                  key={
-                    emoji
-                  }
-                  type="button"
-                  onClick={() =>
-                    addReaction(
-                      emoji
-                    )
-                  }
-                  className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 flex items-center justify-center text-xl hover:scale-110 transition active:scale-95"
-                >
-                  {
-                    emoji
-                  }
-                </button>
-              )
-            )}
+          <div className="mintza-reactions-row mb-4 flex justify-center gap-2">
+            {["❤️", "😂", "🔥", "👏", "😍"].map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                onClick={() => addReaction(emoji)}
+                aria-label={`React ${emoji}`}
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/40 text-xl backdrop-blur-xl transition hover:scale-110 hover:bg-white/15 active:scale-95"
+              >
+                {emoji}
+              </button>
+            ))}
           </div>
 
-          {/* MAIN CONTROLS */}
+          {/* CONTROL BAR */}
 
-          <div className="flex items-center justify-center gap-3 sm:gap-4">
-
-            {/* MUTE */}
-
+          <div className="mx-auto flex w-fit max-w-full items-center justify-center gap-2 rounded-full border border-white/10 bg-[#17171d]/75 px-3 py-3 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:gap-4 sm:px-5">
             <button
               type="button"
-              onClick={
-                toggleMute
-              }
-              className={`
-                w-12
-                h-12
-                sm:w-14
-                sm:h-14
-                rounded-full
-                flex
-                items-center
-                justify-center
-                transition
-                border
-                ${
-                  isMuted
-                    ? "bg-white text-black border-white"
-                    : "bg-white/15 text-white border-white/10 backdrop-blur-xl"
-                }
-              `}
-              title={
+              onClick={toggleMute}
+              disabled={connectionStatus !== "Connected"}
+              aria-label={isMuted ? "Unmute microphone" : "Mute microphone"}
+              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition active:scale-90 disabled:opacity-40 sm:h-14 sm:w-14 ${
                 isMuted
-                  ? "Unmute"
-                  : "Mute"
-              }
+                  ? "bg-white text-black"
+                  : "bg-white/10 text-white hover:bg-white/20"
+              }`}
             >
-              {isMuted ? (
-                <MicOff
-                  size={21}
-                />
-              ) : (
-                <Mic
-                  size={21}
-                />
-              )}
+              {isMuted ? <MicOff size={21} /> : <Mic size={21} />}
             </button>
-
-            {/* CAMERA */}
 
             <button
               type="button"
-              onClick={
-                toggleCamera
-              }
-              disabled={
-                connectionStatus !==
-                "Connected"
-              }
-              className={`
-                w-12
-                h-12
-                sm:w-14
-                sm:h-14
-                rounded-full
-                flex
-                items-center
-                justify-center
-                transition
-                border
-                disabled:opacity-40
-                ${
-                  isCameraOff
-                    ? "bg-white text-black border-white"
-                    : "bg-white/15 text-white border-white/10 backdrop-blur-xl"
-                }
-              `}
-              title={
+              onClick={toggleCamera}
+              disabled={connectionStatus !== "Connected"}
+              aria-label={isCameraOff ? "Turn camera on" : "Turn camera off"}
+              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition active:scale-90 disabled:opacity-40 sm:h-14 sm:w-14 ${
                 isCameraOff
-                  ? "Turn camera on"
-                  : "Turn camera off"
-              }
+                  ? "bg-white text-black"
+                  : "bg-white/10 text-white hover:bg-white/20"
+              }`}
             >
-              {isCameraOff ? (
-                <VideoOff
-                  size={21}
-                />
-              ) : (
-                <Video
-                  size={21}
-                />
-              )}
+              {isCameraOff ? <VideoOff size={21} /> : <Video size={21} />}
             </button>
-
-            {/* SCREEN SHARE */}
 
             <button
               type="button"
-              onClick={
-                toggleScreenShare
-              }
-              disabled={
-                connectionStatus !==
-                "Connected"
-              }
-              className={`
-                hidden sm:flex
-                w-12
-                h-12
-                sm:w-14
-                sm:h-14
-                rounded-full
-                items-center
-                justify-center
-                transition
-                border
-                disabled:opacity-40
-                ${
-                  isSharing
-                    ? "bg-blue-500 border-blue-400"
-                    : "bg-white/15 border-white/10 backdrop-blur-xl"
-                }
-              `}
-              title={
+              onClick={toggleScreenShare}
+              disabled={connectionStatus !== "Connected"}
+              aria-label={isSharing ? "Stop screen sharing" : "Share screen"}
+              className={`hidden h-12 w-12 shrink-0 items-center justify-center rounded-full transition active:scale-90 disabled:opacity-40 sm:flex sm:h-14 sm:w-14 ${
                 isSharing
-                  ? "Stop sharing"
-                  : "Share screen"
-              }
+                  ? "bg-blue-500 text-white"
+                  : "bg-white/10 text-white hover:bg-white/20"
+              }`}
             >
-              <MonitorUp
-                size={21}
-              />
+              <MonitorUp size={21} />
             </button>
-
-            {/* END CALL */}
 
             <button
               type="button"
-              onClick={
-                handleClose
-              }
-              className="
-                w-16
-                h-14
-                sm:w-20
-                sm:h-16
-                rounded-full
-                bg-red-500
-                hover:bg-red-600
-                active:scale-95
-                flex
-                items-center
-                justify-center
-                shadow-xl
-                shadow-red-500/30
-                transition
-              "
-              title="End call"
+              onClick={handleClose}
+              aria-label="End call"
+              className="flex h-14 w-[66px] shrink-0 items-center justify-center rounded-full bg-[#ff3b50] text-white shadow-lg shadow-red-500/25 transition hover:bg-[#ed293e] active:scale-90 sm:h-16 sm:w-[76px]"
             >
-              <PhoneOff
-                size={24}
-              />
+              <PhoneOff size={24} />
             </button>
-
-            {/* REACTION */}
 
             <button
               type="button"
-              onClick={() =>
-                addReaction(
-                  "❤️"
-                )
-              }
-              className="
-                w-12
-                h-12
-                sm:w-14
-                sm:h-14
-                rounded-full
-                bg-gradient-to-br
-                from-pink-500
-                to-red-500
-                flex
-                items-center
-                justify-center
-                shadow-lg
-                shadow-pink-500/30
-                transition
-                hover:scale-105
-                active:scale-95
-              "
-              title="Send reaction"
+              onClick={() => addReaction("❤️")}
+              aria-label="Send heart reaction"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-pink-500 to-rose-600 text-white shadow-lg shadow-pink-500/20 transition hover:scale-105 active:scale-90 sm:h-14 sm:w-14"
             >
-              <Heart
-                size={22}
-                fill="white"
-              />
+              <Heart size={21} fill="currentColor" />
             </button>
           </div>
 
           {/* STATUS */}
 
-          <div className="text-center mt-3">
-            <span className="text-[11px] text-white/40">
-              {connectionStatus ===
-              "Connected"
-                ? isSharing
-                  ? "You are sharing your screen"
-                  : isCameraOff
-                  ? isMuted
-                    ? "Microphone muted"
-                    : "Connected securely"
+          <div className="mt-3 min-h-5 text-center">
+            <p className="text-[11px] text-white/60">
+              {errorMessage ||
+                (connectionStatus !== "Connected"
+                  ? connectionStatus
+                  : isSharing
+                  ? "You're sharing your screen"
+                  : isMuted && isCameraOff
+                  ? "Microphone muted · Camera off"
                   : isMuted
-                  ? "Camera on • Microphone muted"
-                  : "Camera on • Connected securely"
-                : connectionStatus}
-            </span>
+                  ? "Microphone muted"
+                  : isCameraOff
+                  ? "Connected securely · Camera off"
+                  : "Connected securely")}
+            </p>
           </div>
         </div>
       </div>
