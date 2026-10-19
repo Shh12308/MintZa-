@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import {
   Heart, MessageCircle, Share2, Music, X, Send, Smile, UserPlus,
@@ -112,6 +112,7 @@ function Toast({ message, type, onClose }) {
 
 export default function ShortsPage() {
   const navigate = useNavigate();
+  const { id } = useParams();
   const [videos, setVideos] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -175,91 +176,62 @@ export default function ShortsPage() {
   try {
     setLoading(true);
 
-    const res = await axios.get(
-      `${BACKEND}/api/videos`,
-      {
-        headers: getAuthHeaders(),
-        timeout: 10000,
-        params: {
-          filter: "Shorts",
-        },
-      }
-    );
+    const res = await axios.get(`${BACKEND}/api/videos`, {
+      headers: getAuthHeaders(),
+      timeout: 10000,
+      params: { filter: "Shorts" },
+    });
 
-    console.log(
-      "[SHORTS] API response:",
-      res.data
-    );
-
-    // Backend returns:
-    // { data: [...] }
     const data = Array.isArray(res.data?.data)
       ? res.data.data
-      : [];
-
-    console.log(
-      "[SHORTS] Videos returned:",
-      data.length
-    );
+      : Array.isArray(res.data?.videos)
+        ? res.data.videos
+        : [];
 
     const shorts = data
       .filter((v) =>
         v.is_short === true ||
+        v.is_short === 1 ||
         v.is_short === "true" ||
         v.isShort === true ||
+        v.isShort === 1 ||
         v.isShort === "true"
       )
       .map((v) => ({
         ...v,
-
-        // New uploads use file_url.
-        // Older videos may use video_url.
-        video_url:
-          v.video_url ||
-          v.file_url,
-
-        file_url:
-          v.file_url ||
-          v.video_url,
-
-        src:
-          v.video_url ||
-          v.file_url,
-
+        video_url: v.video_url || v.file_url || v.src || "",
+        file_url: v.file_url || v.video_url || v.src || "",
+        src: v.video_url || v.file_url || v.src || "",
         is_short: true,
-      }));
+      }))
+      .filter((v) => v.video_url);
 
-    console.log(
-      "[SHORTS] Shorts found:",
-      shorts
-    );
-
-    console.log(
-      "[SHORTS] Count:",
-      shorts.length
-    );
+    if (!isMountedRef.current) return;
 
     setVideos(shorts);
 
+    const requestedIndex = id
+      ? shorts.findIndex((v) => String(v.id) === String(id))
+      : 0;
+
+    setCurrentIndex(requestedIndex >= 0 ? requestedIndex : 0);
+    setProgress(0);
+    setVideoErrors({});
+    setNeedsTap(true);
   } catch (err) {
-    console.error(
-      "[SHORTS] Failed to load:",
-      err
-    );
+    console.error("[SHORTS] Failed to load videos:", err);
+    console.error("[SHORTS] Server response:", err.response?.data);
 
-    console.error(
-      "[SHORTS] Error response:",
-      err.response?.data
-    );
-
-    setVideos([]);
-
+    if (isMountedRef.current) {
+      setVideos([]);
+      setCurrentIndex(0);
+    }
   } finally {
     if (isMountedRef.current) {
       setLoading(false);
     }
   }
-}, []);
+}, [id]);
 
   /* ── Fetch friends & communities ── */
   const fetchSocialData = useCallback(async () => {
@@ -638,7 +610,12 @@ export default function ShortsPage() {
     } catch { setComments([]); }
   };
 
-  useEffect(() => { if (activeModal === "comments") fetchComments(); }, [activeModal]);
+  useEffect(() => {
+  if (activeModal === "comments" && currentVideo) {
+    setComments([]);
+    fetchComments();
+  }
+}, [activeModal, currentVideo?.id]);
 
   const sortedComments = useCallback(() => {
     const sorted = [...comments];
@@ -1034,17 +1011,33 @@ export default function ShortsPage() {
             >
               {!videoErrors[video.id] ? (
              <video
-  ref={el => { videoRefs.current[index] = el; }}
-  src={video.video_url || video.file_url}
-                  className="w-full h-full object-cover"
-                  style={{ background: "#000" }}
-                  loop
-                  playsInline
-                  preload="auto"
-                  muted={needsTap || isMuted}
-                  onClick={(e) => handleVideoTap(e, video)}
-                  onError={() => setVideoErrors(prev => ({ ...prev, [video.id]: true }))}
-                />
+  ref={(el) => {
+    videoRefs.current[index] = el;
+  }}
+  src={video.video_url || video.file_url || video.src}
+  className="w-full h-full object-cover"
+  style={{ background: "#000" }}
+  loop
+  playsInline
+  preload={isActive ? "auto" : "metadata"}
+  muted={needsTap || isMuted}
+  onClick={(e) => handleVideoTap(e, video)}
+  onLoadedMetadata={(e) => {
+    if (index === currentIndex) {
+      e.currentTarget.muted = needsTap || isMuted;
+
+      if (!needsTap) {
+        e.currentTarget.play().catch(() => {});
+      }
+    }
+  }}
+  onError={() => {
+    setVideoErrors((prev) => ({
+      ...prev,
+      [video.id]: true,
+    }));
+  }}
+/>
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center" style={{ background: "linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)" }} onClick={(e) => handleVideoTap(e, video)}>
                   <Video size={48} style={{ color: "var(--text-muted)", marginBottom: 12 }} />
