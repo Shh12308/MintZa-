@@ -252,6 +252,19 @@ export default function ShortsPage() {
   }, []);
 
   useEffect(() => {
+  const video = videoRefs.current[currentIndex];
+
+  if (!video) return;
+
+  video.muted = true;
+  video.currentTime = 0;
+
+  video.play().catch((err) => {
+    console.log("Autoplay blocked by browser:", err);
+  });
+}, [currentIndex, videos]);
+
+  useEffect(() => {
     isMountedRef.current = true;
     fetchVideos();
     fetchSocialData();
@@ -1016,26 +1029,16 @@ export default function ShortsPage() {
   }}
   src={video.video_url || video.file_url || video.src}
   className="w-full h-full object-cover"
-  style={{ background: "#000" }}
   loop
   playsInline
-  preload={isActive ? "auto" : "metadata"}
-  muted={needsTap || isMuted}
-  onClick={(e) => handleVideoTap(e, video)}
-  onLoadedMetadata={(e) => {
+  autoPlay
+  muted
+  preload="auto"
+  onLoadedData={(e) => {
     if (index === currentIndex) {
-      e.currentTarget.muted = needsTap || isMuted;
-
-      if (!needsTap) {
-        e.currentTarget.play().catch(() => {});
-      }
+      e.currentTarget.muted = true;
+      e.currentTarget.play().catch(() => {});
     }
-  }}
-  onError={() => {
-    setVideoErrors((prev) => ({
-      ...prev,
-      [video.id]: true,
-    }));
   }}
 />
               ) : (
