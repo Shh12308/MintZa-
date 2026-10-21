@@ -1207,6 +1207,21 @@ streakCount: Number(
   };
 
   // ==========================================================
+  // SEND SNAP
+  // ==========================================================
+
+  const openSnap = (
+    chat
+  ) => {
+    if (!chat?.id) {
+      return;
+    }
+
+    setSnapChat(chat);
+    closeContextMenu();
+  };
+
+  // ==========================================================
   // VIEW PROFILE
   // ==========================================================
 
@@ -1777,6 +1792,16 @@ streakCount: Number(
             </div>
 
             <div className="flex items-center gap-1.5 ml-2 flex-shrink-0">
+              {!isUnavailable &&
+                chat.streakCount > 0 && (
+                  <span
+                    className="inline-flex flex-shrink-0 items-center gap-0.5 text-xs font-bold text-orange-400"
+                    title={`${chat.streakCount} day Snap Streak`}
+                  >
+                    🔥 {chat.streakCount}
+                  </span>
+                )}
+
               {chat.muted &&
                 !isUnavailable && (
                   <BellOff
@@ -2023,15 +2048,6 @@ streakCount: Number(
         </div>
       );
     };
-
-{!isUnavailable && chat.streakCount > 0 && (
-  <span
-    className="inline-flex flex-shrink-0 items-center gap-1 text-xs font-bold text-orange-400"
-    title={`${chat.streakCount} day Snap Streak`}
-  >
-    🔥 {chat.streakCount}
-  </span>
-)}
 
   // ==========================================================
   // SUSPENDED
@@ -2714,6 +2730,20 @@ streakCount: Number(
                 <div className="px-4 pt-2 pb-1 text-[10px] font-bold text-gray-600 uppercase tracking-widest">
                   Actions
                 </div>
+
+                <MenuItem
+                  icon={Camera}
+                  label="Send Snap"
+                  onClick={() =>
+                    openSnap(
+                      contextMenu.chat
+                    )
+                  }
+                  disabled={
+                    !contextMenu.chat
+                      .otherUserId
+                  }
+                />
 
                 <MenuItem
                   icon={User}
