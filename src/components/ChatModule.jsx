@@ -532,10 +532,10 @@ const T = {
   bgCardHover: "#363840",
   bgInput: "#383A40",
 
-  accentFrom: "#4F46E5",
-  accentTo: "#7C3AED",
-  accentMid: "#6D5CE7",
-  accentGlow: "rgba(109,92,231,0.15)",
+  accentFrom: "#00D6A0",
+  accentTo: "#00B98B",
+  accentMid: "#00C99A",
+  accentGlow: "rgba(0,214,160,0.16)",
 
   textPrimary: "#F2F3F5",
   textSecondary: "#B5BAC1",
@@ -543,7 +543,7 @@ const T = {
   textDim: "#4E5058",
 
   border: "rgba(255,255,255,0.06)",
-  borderFocus: "rgba(109,92,231,0.5)",
+  borderFocus: "rgba(0,214,160,0.55)",
 
   green: "#23A559",
   red: "#F23F43",
@@ -2179,6 +2179,7 @@ const [selectedSnap, setSelectedSnap] = useState(null);
 
   const [snapModalOpen, setSnapModalOpen] = useState(false);
 
+
   const [isMinor, setIsMinor] =
     useState(false);
 
@@ -2287,6 +2288,8 @@ const [selectedSnap, setSelectedSnap] = useState(null);
             "Chat"
         )}`,
       type: propChatType || "private",
+      snapStreak: otherUser?.snapStreak ?? otherUser?.snap_streak ?? 0,
+      snapStreakExpiresAt: otherUser?.snapStreakExpiresAt ?? null,
       participants: [],
     }),
     [
@@ -2296,6 +2299,18 @@ const [selectedSnap, setSelectedSnap] = useState(null);
       propChatType,
       otherUser,
     ]
+  );
+
+  // Streak values are read from server-provided chat/user data when available.
+  // Never calculate the authoritative streak from the local device clock.
+  const snapStreak = Number(
+    chat?.snapStreak ?? chat?.streak ?? chat?.snap_streak ?? otherUser?.snapStreak ?? otherUser?.snap_streak ?? 0
+  ) || 0;
+  const streakExpiresAt =
+    chat?.snapStreakExpiresAt ?? chat?.streakExpiresAt ?? chat?.streak_expires_at ?? otherUser?.snapStreakExpiresAt ?? null;
+  const streakExpiryMs = streakExpiresAt ? new Date(streakExpiresAt).getTime() : 0;
+  const streakAtRisk = Boolean(
+    snapStreak > 0 && streakExpiryMs > Date.now() && streakExpiryMs - Date.now() < 4 * 60 * 60 * 1000
   );
 
   /* -------------------------------------------------------
@@ -5818,6 +5833,21 @@ const [selectedSnap, setSelectedSnap] = useState(null);
               {chat.name}
             </h2>
 
+            {snapStreak > 0 && (
+              <div
+                className="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold"
+                title={streakAtRisk ? "Your Snap streak may expire soon" : "Current Snap streak"}
+                style={{
+                  background: streakAtRisk ? "rgba(249,115,22,0.16)" : "rgba(0,214,160,0.12)",
+                  color: streakAtRisk ? "#FDBA74" : "#00D6A0",
+                  border: `1px solid ${streakAtRisk ? "rgba(249,115,22,0.28)" : "rgba(0,214,160,0.22)"}`,
+                }}
+              >
+                🔥 {snapStreak} day{snapStreak === 1 ? "" : "s"}
+                {streakAtRisk && <span className="ml-1">· At risk</span>}
+              </div>
+            )}
+
             <p
               className="text-[11px] truncate"
               style={{
@@ -6356,8 +6386,12 @@ const [selectedSnap, setSelectedSnap] = useState(null);
                 <button
   type="button"
   onClick={() => setSnapModalOpen(true)}
+  aria-label="Send a Snap"
+  title="Send a Snap"
+  className="absolute right-10 bottom-1.5 inline-flex h-7 w-7 items-center justify-center rounded-lg transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D6A0]"
+  style={{ color: T.accentMid }}
 >
-  📸
+  <ScreenshotIcon size={17} />
 </button>
 
                 <button
@@ -6769,7 +6803,7 @@ const [selectedSnap, setSelectedSnap] = useState(null);
   isOpen={snapModalOpen}
   onClose={() => setSnapModalOpen(false)}
   chatId={realChatId}
-  streak={0}
+  streak={snapStreak}
   onSent={(snap) => {
     console.log("Snap sent:", snap);
 
