@@ -1395,6 +1395,153 @@ input::placeholder { color: var(--text-muted); }
   .mobile-nav { display: block; }
   .user-avatar { margin-left: 4px; }
 
+       
+/* Full-screen Snapchat-style experience */
+.snap-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  background: #080808;
+  color: #fff;
+  overflow: hidden;
+}
+
+.snap-topbar {
+  height: 56px;
+  flex: 0 0 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  z-index: 5;
+}
+
+.snap-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.snap-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.snap-editor-layout {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: stretch;
+  pointer-events: none;
+}
+
+.snap-edit-toolbar {
+  margin-left: auto;
+  padding: 16px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  overflow-y: auto;
+  pointer-events: auto;
+  z-index: 4;
+}
+
+.snap-tool {
+  width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(25 25 25 / 65%);
+  color: white;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+}
+
+.snap-tool.active {
+  background: #f4d83d;
+  color: #171717;
+}
+
+.snap-bottom-bar {
+  flex: 0 0 auto;
+  min-height: 100px;
+  padding: 12px 20px max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  z-index: 5;
+}
+
+.snap-capture-button {
+  width: 70px;
+  height: 70px;
+  flex: 0 0 70px;
+  border: 5px solid white;
+  border-radius: 50%;
+  background: #f4d83d;
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 25%);
+  cursor: pointer;
+}
+
+.snap-tool-panel {
+  position: absolute;
+  right: 64px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(220px, calc(100% - 100px));
+  max-height: 65%;
+  overflow-y: auto;
+  padding: 14px;
+  border-radius: 18px;
+  background: rgb(20 20 20 / 88%);
+  backdrop-filter: blur(16px);
+  pointer-events: auto;
+  z-index: 6;
+}
+
+@media (min-width: 768px) {
+  .snap-modal {
+    inset: 3vh auto;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(100%, 480px);
+    height: 94vh;
+    border-radius: 24px;
+    border: 1px solid #333;
+  }
+}
+
+@media (max-width: 420px) {
+  .snap-edit-toolbar {
+    padding: 12px 7px;
+    gap: 14px;
+  }
+
+  .snap-tool {
+    width: 40px;
+    min-height: 40px;
+  }
+
+  .snap-bottom-bar {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
   /* Chat responsive */
   .chat-header { padding: 0 12px; }
   .chat-messages { padding: 12px; padding-bottom: 100px; }
