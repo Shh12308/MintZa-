@@ -33,7 +33,10 @@ import {
   X,
   Home as HomeIcon,
   Grid3x3 as GridIcon,
+  Camera,
 } from "lucide-react";
+
+import SnapModal from "../components/SnapModal";
 
 import ChatModule from "../components/ChatModule";
 import UserSearch from "../components/UserSearch";
@@ -69,7 +72,7 @@ export default function Messages() {
 
   const [view, setView] = useState("list");
   const [activeChat, setActiveChat] = useState(null);
-
+const [snapChat, setSnapChat] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [timeLeftString, setTimeLeftString] = useState("");
 
@@ -234,6 +237,14 @@ export default function Messages() {
           chat.is_request ??
           false
       ),
+
+streakCount: Number(
+  chat.streakCount ??
+    chat.streak_count ??
+    chat.snapStreak ??
+    chat.snap_streak ??
+    0
+),
 
       iFollow: Boolean(
         chat.iFollow ??
@@ -2014,6 +2025,15 @@ export default function Messages() {
       );
     };
 
+{!isUnavailable && chat.streakCount > 0 && (
+  <span
+    className="inline-flex flex-shrink-0 items-center gap-1 text-xs font-bold text-orange-400"
+    title={`${chat.streakCount} day Snap Streak`}
+  >
+    🔥 {chat.streakCount}
+  </span>
+)}
+
   // ==========================================================
   // SUSPENDED
   // ==========================================================
@@ -2826,6 +2846,19 @@ export default function Messages() {
             />
           </div>
         )}
+
+<SnapModal
+  isOpen={Boolean(snapChat)}
+  onClose={() => setSnapChat(null)}
+  chatId={snapChat?.id}
+  streak={snapChat?.streakCount ?? 0}
+  onSent={async (data) => {
+    console.log("Snap sent:", data);
+
+    // Refresh chat data after a successful send.
+    await fetchChats();
+  }}
+/>
 
       {/* ======================================================
           ANIMATIONS
