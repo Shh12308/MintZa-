@@ -1116,7 +1116,7 @@ export default function SnapModal({
 
   return (
     <div
-      className="fixed inset-0 z-[9999] bg-black text-white overflow-hidden select-none"
+      className="fixed inset-0 z-[9999] bg-[#05080b] text-white overflow-hidden select-none"
       style={{
         touchAction: "none",
       }}
@@ -1125,7 +1125,7 @@ export default function SnapModal({
           CAMERA / PREVIEW
       ====================================================== */}
 
-      <div className="absolute inset-0 bg-black">
+      <div className="absolute inset-0 bg-[#05080b]">
         {previewUrl ? (
           isVideo ? (
             <video
@@ -1188,7 +1188,7 @@ export default function SnapModal({
         <button
           type="button"
           onClick={handleClose}
-          className="w-11 h-11 rounded-full bg-black/35 backdrop-blur-xl border border-white/10 flex items-center justify-center text-3xl font-light active:scale-90 transition-transform"
+          className="w-11 h-11 rounded-full bg-black/45 backdrop-blur-xl border border-white/15 flex items-center justify-center text-3xl font-light active:scale-90 transition-transform hover:bg-black/65"
           aria-label="Close"
         >
           ×
@@ -1197,7 +1197,7 @@ export default function SnapModal({
         {/* STREAK */}
 
         {streak > 0 && (
-          <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-4 py-2 rounded-full bg-black/40 backdrop-blur-xl border border-white/10">
+          <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#101b1b]/85 backdrop-blur-xl border border-orange-300/25 shadow-lg shadow-black/20">
             <span className="text-lg">
               🔥
             </span>
@@ -1363,9 +1363,18 @@ export default function SnapModal({
                 )
               }
               maxLength={200}
-              placeholder="Send a caption..."
-              className="w-full rounded-2xl bg-black/55 backdrop-blur-xl border border-white/10 px-4 py-3.5 text-white placeholder-white/50 outline-none focus:border-white/30"
+              placeholder="Add a caption…"
+              aria-label="Snap caption"
+              className="w-full rounded-2xl bg-black/55 backdrop-blur-xl border border-white/15 px-4 py-3.5 text-white placeholder-white/55 outline-none focus:border-[#00D6A0] focus:ring-2 focus:ring-[#00D6A0]/20"
             />
+            <div className="mt-1.5 flex justify-end px-1 text-[11px] text-white/55">
+              {caption.length}/200
+            </div>
+          </div>
+
+          <div className="mb-3 flex items-center gap-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs text-white/70">
+            <span aria-hidden="true">🔒</span>
+            <span>Send privately to this chat. Viewing and expiry rules depend on MintZa chat settings.</span>
           </div>
 
           {/* ERROR */}
@@ -1382,7 +1391,7 @@ export default function SnapModal({
             type="button"
             onClick={sendSnap}
             disabled={sending}
-            className="w-full rounded-2xl bg-white text-black py-4 font-extrabold text-base shadow-xl active:scale-[0.98] transition-transform disabled:opacity-50"
+            className="w-full rounded-2xl bg-[#00D6A0] text-[#04110e] py-4 font-extrabold text-base shadow-xl shadow-emerald-950/30 active:scale-[0.98] transition-transform disabled:opacity-50 hover:bg-[#20e6b4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black"
           >
             {sending
               ? "Sending…"
@@ -1411,7 +1420,7 @@ export default function SnapModal({
               onClick={() =>
                 fileInputRef.current?.click()
               }
-              className="w-12 h-12 rounded-full bg-black/45 backdrop-blur-xl border border-white/10 flex items-center justify-center overflow-hidden active:scale-90 transition-transform"
+              className="w-12 h-12 rounded-full bg-black/50 backdrop-blur-xl border border-white/15 flex items-center justify-center overflow-hidden active:scale-90 transition-transform hover:border-[#00D6A0]/60"
               aria-label="Open gallery"
             >
               <span className="text-xl">
@@ -1496,7 +1505,7 @@ export default function SnapModal({
               )}
             </button>
 
-            <div className="mt-3 text-[11px] font-medium text-white/60">
+            <div className="mt-3 text-[11px] font-semibold tracking-wide text-white/75">
               Tap photo · Hold video
             </div>
           </div>
