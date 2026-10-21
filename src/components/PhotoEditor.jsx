@@ -233,6 +233,7 @@ export default function PhotoEditor({ src, onDone, onCancel }) {
       imageRef.current = cropped;
       setAngle(0); setScale(1); strokesRef.current = []; setStickers([]); setCaption("");
       setCaptionPosition({ x: 0.5, y: 0.25 }); setCropSelection(null); setTool("text");
+      renderCanvas();
     };
     cropped.src = out.toDataURL("image/png");
   };
