@@ -1227,9 +1227,7 @@ export default function SnapModal({
                 }`}
                 aria-label="Toggle flash"
               >
-                {flashEnabled
-                  ? "⚡"
-                  : "⚡"}
+                ⚡
               </button>
 
               {/* SWITCH CAMERA */}
@@ -1248,7 +1246,25 @@ export default function SnapModal({
             </>
           )}
 
+          {/* EDIT (preview mode, photos only) */}
 
+          {previewUrl &&
+            !isVideo &&
+            !editingPhoto && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingPhoto(
+                    true
+                  );
+                  setSendError("");
+                }}
+                className="w-11 h-11 rounded-full bg-black/45 backdrop-blur-xl border border-white/15 flex items-center justify-center text-lg active:scale-90 transition-transform hover:bg-black/65"
+                aria-label="Edit photo"
+              >
+                ✎
+              </button>
+            )}
         </div>
       </div>
 
@@ -1378,20 +1394,31 @@ export default function SnapModal({
             </div>
           )}
 
-          {/* SEND */}
+          {/* RETAKE + SEND */}
 
-          <button
-            type="button"
-            onClick={sendSnap}
-            disabled={sending}
-            className="w-full rounded-2xl bg-[#00D6A0] text-[#04110e] py-4 font-extrabold text-base shadow-xl shadow-emerald-950/30 active:scale-[0.98] transition-transform disabled:opacity-50 hover:bg-[#20e6b4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black"
-          >
-            {sending
-              ? "Sending…"
-              : streak > 0
-              ? `Send Snap 🔥`
-              : "Send Snap"}
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={resetSnap}
+              disabled={sending}
+              className="shrink-0 rounded-2xl bg-white/10 border border-white/15 text-white px-5 py-4 font-bold text-sm active:scale-[0.98] transition-transform disabled:opacity-50 hover:bg-white/15"
+            >
+              Retake
+            </button>
+
+            <button
+              type="button"
+              onClick={sendSnap}
+              disabled={sending}
+              className="flex-1 rounded-2xl bg-[#00D6A0] text-[#04110e] py-4 font-extrabold text-base shadow-xl shadow-emerald-950/30 active:scale-[0.98] transition-transform disabled:opacity-50 hover:bg-[#20e6b4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+            >
+              {sending
+                ? "Sending…"
+                : streak > 0
+                ? `Send Snap 🔥`
+                : "Send Snap"}
+            </button>
+          </div>
         </div>
       ) : (
         /* ===================================================
@@ -1521,7 +1548,6 @@ export default function SnapModal({
             previewUrlRef.current = nextUrl;
             setMediaFile(editedFile);
             setPreviewUrl(nextUrl);
-            setCaption("");
             setEditingPhoto(false);
             setSendError("");
           }}
