@@ -1248,28 +1248,7 @@ export default function SnapModal({
             </>
           )}
 
-          {previewUrl && (
-            <>
-              {!isVideo && (
-                <button
-                  type="button"
-                  onClick={() => setEditingPhoto(true)}
-                  disabled={sending}
-                  className="px-4 py-2.5 rounded-full bg-[#00D6A0] text-[#04110e] text-sm font-extrabold shadow-lg shadow-emerald-950/30 disabled:opacity-40"
-                >
-                  ✨ Edit
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={resetSnap}
-                disabled={sending}
-                className="px-4 py-2.5 rounded-full bg-black/45 backdrop-blur-xl border border-white/10 text-sm font-semibold disabled:opacity-40"
-              >
-                Retake
-              </button>
-            </>
-          )}
+
         </div>
       </div>
 
