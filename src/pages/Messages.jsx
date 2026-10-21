@@ -1852,6 +1852,22 @@ streakCount: Number(
           </p>
         </div>
 
+        {!isUnavailable &&
+          chat.otherUserId && (
+            <button
+              onClick={(event) => {
+                event.stopPropagation();
+                openSnap(chat);
+              }}
+              aria-label="Send Snap"
+              className="flex-shrink-0 w-9 h-9 rounded-full bg-white/5 hover:bg-white/10 active:scale-95 flex items-center justify-center text-gray-300 hover:text-white transition-all"
+            >
+              <Camera
+                size={18}
+              />
+            </button>
+          )}
+
         {chat.unread &&
           !isUnavailable && (
             <div className="w-2.5 h-2.5 bg-blue-500 rounded-full flex-shrink-0" />
@@ -2730,20 +2746,6 @@ streakCount: Number(
                 <div className="px-4 pt-2 pb-1 text-[10px] font-bold text-gray-600 uppercase tracking-widest">
                   Actions
                 </div>
-
-                <MenuItem
-                  icon={Camera}
-                  label="Send Snap"
-                  onClick={() =>
-                    openSnap(
-                      contextMenu.chat
-                    )
-                  }
-                  disabled={
-                    !contextMenu.chat
-                      .otherUserId
-                  }
-                />
 
                 <MenuItem
                   icon={User}
