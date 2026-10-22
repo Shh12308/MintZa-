@@ -47,6 +47,10 @@ export default function SnapModal({
   const [caption, setCaption] = useState("");
   const [editingPhoto, setEditingPhoto] = useState(false);
 
+  const [snapTimer, setSnapTimer] = useState(5);
+  const [viewMode, setViewMode] = useState("once");
+  const [selectedSound, setSelectedSound] = useState(null);
+
   const [isVideo, setIsVideo] = useState(false);
 
   const [recording, setRecording] =
@@ -949,6 +953,11 @@ export default function SnapModal({
     setSendError("");
     setIsVideo(false);
 
+    setSnapTimer(5);
+    setViewMode("once");
+    setSelectedSound(null);
+    setEditingPhoto(false);
+
     onClose?.();
   };
 
@@ -1015,6 +1024,35 @@ export default function SnapModal({
         formData.append(
           "caption",
           caption.trim()
+        );
+      }
+
+      formData.append(
+        "timer",
+        snapTimer == null
+          ? "0"
+          : String(snapTimer)
+      );
+
+      formData.append(
+        "viewMode",
+        viewMode
+      );
+
+      if (selectedSound) {
+        formData.append(
+          "soundId",
+          selectedSound.id
+        );
+
+        formData.append(
+          "soundName",
+          selectedSound.name
+        );
+
+        formData.append(
+          "soundArtist",
+          selectedSound.artist
         );
       }
 
@@ -1360,6 +1398,70 @@ export default function SnapModal({
               "calc(env(safe-area-inset-bottom) + 18px)",
           }}
         >
+          {/* SNAP SETTINGS BADGES */}
+
+          <div className="mb-3 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (!isVideo) {
+                  setEditingPhoto(true);
+                  setSendError("");
+                }
+              }}
+              disabled={isVideo}
+              className={`flex items-center gap-1.5 rounded-full border border-white/15 bg-black/45 px-3 py-1.5 text-xs font-bold backdrop-blur-xl transition ${
+                isVideo ? "opacity-60" : "hover:bg-black/65 active:scale-95"
+              }`}
+              aria-label="Edit snap settings"
+            >
+              <span>⏱</span>
+              <span>{snapTimer == null ? "∞" : `${snapTimer}s`}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (!isVideo) {
+                  setEditingPhoto(true);
+                  setSendError("");
+                }
+              }}
+              disabled={isVideo}
+              className={`flex items-center gap-1.5 rounded-full border border-white/15 bg-black/45 px-3 py-1.5 text-xs font-bold backdrop-blur-xl transition ${
+                isVideo ? "opacity-60" : "hover:bg-black/65 active:scale-95"
+              }`}
+              aria-label="Edit view mode"
+            >
+              <span>{viewMode === "once" ? "1️⃣" : viewMode === "replay" ? "🔁" : "♾️"}</span>
+              <span className="capitalize">{viewMode}</span>
+            </button>
+
+            {selectedSound && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isVideo) {
+                    setEditingPhoto(true);
+                    setSendError("");
+                  }
+                }}
+                disabled={isVideo}
+                className={`flex items-center gap-1.5 rounded-full border border-[#00D6A0]/30 bg-[#00D6A0]/10 px-3 py-1.5 text-xs font-bold backdrop-blur-xl transition ${
+                  isVideo ? "opacity-60" : "hover:bg-[#00D6A0]/20 active:scale-95"
+                }`}
+                aria-label="Edit sound"
+              >
+                <span>🎵</span>
+                <span className="max-w-[100px] truncate">{selectedSound.name}</span>
+              </button>
+            )}
+
+            {!isVideo && (
+              <span className="ml-auto text-[10px] text-white/40">Tap to edit</span>
+            )}
+          </div>
+
           {/* CAPTION */}
 
           <div className="mb-3">
@@ -1414,9 +1516,7 @@ export default function SnapModal({
             >
               {sending
                 ? "Sending…"
-                : streak > 0
-                ? `Send Snap 🔥`
-                : "Send Snap"}
+                : `Send${snapTimer == null ? "" : ` · ${snapTimer}s`}${streak > 0 ? " 🔥" : ""}`}
             </button>
           </div>
         </div>
@@ -1535,8 +1635,11 @@ export default function SnapModal({
       {editingPhoto && previewUrl && !isVideo && (
         <PhotoEditor
           src={previewUrl}
+          initialTimer={snapTimer}
+          initialViewMode={viewMode}
+          initialSound={selectedSound}
           onCancel={() => setEditingPhoto(false)}
-          onDone={(blob) => {
+          onDone={(blob, meta) => {
             if (!blob) return;
             const editedFile = new File(
               [blob],
@@ -1548,6 +1651,9 @@ export default function SnapModal({
             previewUrlRef.current = nextUrl;
             setMediaFile(editedFile);
             setPreviewUrl(nextUrl);
+            if (meta?.timer !== undefined) setSnapTimer(meta.timer);
+            if (meta?.viewMode) setViewMode(meta.viewMode);
+            setSelectedSound(meta?.sound ?? null);
             setEditingPhoto(false);
             setSendError("");
           }}
