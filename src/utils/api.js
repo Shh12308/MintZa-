@@ -451,6 +451,178 @@ export async function createDirectChat(
   );
 }
 
+
+/* ============================================================
+   SNAPS — CAMERA PHOTO AND VIDEO MESSAGES
+   Uses the existing BACKEND, authHeaders and parseResponse.
+   ============================================================ */
+
+/**
+ * Send a photo or video Snap to a chat.
+ *
+ * chatId: ID of the chat, not the recipient's user ID.
+ * media: Blob, File, or data URL.
+ * metadata: { caption, timer, expiresIn }
+ */
+export async function sendSnap(
+  chatId,
+  media,
+  metadata = {}
+) {
+  if (!chatId) {
+    throw new Error("Chat ID is required.");
+  }
+
+  if (!media) {
+    throw new Error("No photo or video was captured.");
+  }
+
+  let file;
+
+  if (media instanceof Blob) {
+    file = media;
+  } else if (
+    typeof media === "string" &&
+    media.startsWith("data:")
+  ) {
+    const response = await fetch(media);
+
+    if (!response.ok) {
+      throw new Error("Could not prepare the captured media.");
+    }
+
+    file = await response.blob();
+  } else {
+    throw new Error("Unsupported Snap media format.");
+  }
+
+  const extension = file.type.includes("mp4")
+    ? "mp4"
+    : file.type.includes("webm")
+      ? "webm"
+      : file.type.includes("png")
+        ? "png"
+        : file.type.includes("jpeg")
+          ? "jpg"
+          : file.type.includes("gif")
+            ? "gif"
+            : "jpg";
+
+  const formData = new FormData();
+
+  formData.append(
+    "media",
+    file,
+    `snap-${Date.now()}.${extension}`
+  );
+
+  formData.append(
+    "caption",
+    metadata.caption || ""
+  );
+
+  formData.append(
+    "duration",
+    String(metadata.timer ?? 10)
+  );
+
+  formData.append(
+    "expiresIn",
+    String(metadata.expiresIn ?? 86400)
+  );
+
+  const response = await fetch(
+    `${BACKEND}/api/chats/${encodeURIComponent(chatId)}/snaps`,
+    {
+      method: "POST",
+      headers: authHeaders(),
+      body: formData,
+    }
+  );
+
+  return parseResponse(response);
+}
+
+/**
+ * Send the same Snap to multiple chats.
+ *
+ * recipientIds must contain CHAT IDs.
+ */
+export async function sendSnapToChats(
+  media,
+  metadata = {}
+) {
+  const chatIds = [
+    ...new Set(
+      (
+        metadata.recipientIds?.length
+          ? metadata.recipientIds
+          : [metadata.chatId]
+      )
+        .filter(Boolean)
+        .map(String)
+    ),
+  ];
+
+  if (!chatIds.length) {
+    throw new Error("Select at least one chat.");
+  }
+
+  const results = await Promise.all(
+    chatIds.map((chatId) =>
+      sendSnap(chatId, media, metadata)
+    )
+  );
+
+  return results;
+}
+
+/**
+ * Get Snaps for a chat.
+ */
+export async function getChatSnaps(chatId) {
+  if (!chatId) {
+    throw new Error("Chat ID is required.");
+  }
+
+  return apiGet(
+    `/api/chats/${encodeURIComponent(chatId)}/snaps`
+  );
+}
+
+/**
+ * Mark a Snap as opened.
+ */
+export async function openChatSnap(
+  chatId,
+  messageId
+) {
+  if (!chatId || !messageId) {
+    throw new Error("Chat ID and Snap ID are required.");
+  }
+
+  return apiPost(
+    `/api/chats/${encodeURIComponent(chatId)}/snaps/${encodeURIComponent(messageId)}/open`
+  );
+}
+
+/**
+ * Delete a Snap.
+ */
+export async function deleteChatSnap(
+  chatId,
+  messageId
+) {
+  if (!chatId || !messageId) {
+    throw new Error("Chat ID and Snap ID are required.");
+  }
+
+  return apiDelete(
+    `/api/chats/${encodeURIComponent(chatId)}/snaps/${encodeURIComponent(messageId)}`
+  );
+}
+
+
 // ============================================================
 // USERS
 // ============================================================
