@@ -2885,8 +2885,6 @@ streakCount: Number(
   streak={snapChat?.streakCount ?? 0}
   onSent={async (data) => {
     console.log("Snap sent:", data);
-
-    // Refresh chat data after a successful send.
     await fetchChats();
   }}
 />
