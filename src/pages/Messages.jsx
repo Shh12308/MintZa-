@@ -2880,16 +2880,15 @@ streakCount: Number(
         )}
 
 <SnapModal
-  isOpen={Boolean(snapChat)}
-  onClose={() => setSnapChat(null)}
-  chatId={snapChat?.id}
-  streak={snapChat?.streakCount ?? 0}
-  onSent={async (data) => {
-    console.log("Snap sent:", data);
-
-    await fetchChats();
-    setSnapChat(null);
-  }}
+  isOpen={snapModalOpen}
+  onClose={() => setSnapModalOpen(false)}
+  chatId={realChatId}
+  streak={snapStreak}
+  onCapture={handleSendSnap}
+  onOpenGallery={() => fileRef.current?.click()}
+  onOpenGif={() => setShowGif(true)}
+  onVoiceCall={() => setActiveCall({ type: "audio", chatId, chatName, chatAvatar })}
+  onVideoCall={() => setActiveCall({ type: "video", chatId, chatName, chatAvatar })}
 />
 
       {/* ======================================================
