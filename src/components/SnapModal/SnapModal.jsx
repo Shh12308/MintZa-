@@ -2,46 +2,27 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import "./SnapModal.scss";
 
-export interface SnapRecipient {
-  id: string;
-  name: string;
-}
-
-interface SnapModalProps {
-  open: boolean;
-  onClose: () => void;
-  chats: SnapRecipient[];
-  apiBaseUrl: string;
-  token: string;
-  currentChatId?: string;
-  onSent?: () => void;
-}
-
-type CaptureMode = "photo" | "video";
-
-const SnapModal: React.FC<SnapModalProps> = ({
+const SnapModal = ({
   open,
   onClose,
-  chats,
-  apiBaseUrl,
-  token,
+  chats = [],
+  apiBaseUrl = "",
+  token = "",
   currentChatId,
   onSent,
 }) => {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const recorderRef = useRef(null);
+  const chunksRef = useRef([]);
+  const canvasRef = useRef(null);
 
-  const [facingMode, setFacingMode] = useState<"user" | "environment">(
-    "user"
-  );
-  const [mode, setMode] = useState<CaptureMode>("photo");
-  const [media, setMedia] = useState<File | null>(null);
+  const [facingMode, setFacingMode] = useState("user");
+  const [mode, setMode] = useState("photo");
+  const [media, setMedia] = useState(null);
   const [mediaUrl, setMediaUrl] = useState("");
   const [caption, setCaption] = useState("");
-  const [selectedChats, setSelectedChats] = useState<string[]>([]);
+  const [selectedChats, setSelectedChats] = useState([]);
   const [recording, setRecording] = useState(false);
   const [cameraError, setCameraError] = useState("");
   const [sending, setSending] = useState(false);
@@ -49,8 +30,10 @@ const SnapModal: React.FC<SnapModalProps> = ({
   const [duration, setDuration] = useState(5);
 
   const stopCamera = useCallback(() => {
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    streamRef.current = null;
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
 
     if (videoRef.current) {
       videoRef.current.srcObject = null;
@@ -66,12 +49,12 @@ const SnapModal: React.FC<SnapModalProps> = ({
     setRecording(false);
   }, []);
 
-  // Start the camera when the modal is open and no media is being previewed.
+  // Start the camera when the modal opens.
   useEffect(() => {
     if (!open || mediaUrl) return;
 
     let cancelled = false;
-    let activeStream: MediaStream | null = null;
+    let activeStream = null;
 
     const startCamera = async () => {
       try {
@@ -79,7 +62,7 @@ const SnapModal: React.FC<SnapModalProps> = ({
 
         if (!navigator.mediaDevices?.getUserMedia) {
           throw new Error(
-            "Camera access is unavailable. Use HTTPS or localhost."
+            "Camera access requires HTTPS or localhost."
           );
         }
 
@@ -107,19 +90,20 @@ const SnapModal: React.FC<SnapModalProps> = ({
       } catch (err) {
         if (!cancelled) {
           setCameraError(
-            err instanceof Error
-              ? err.message
-              : "Unable to access the camera."
+            err.message || "Unable to access the camera."
           );
         }
       }
     };
 
-    void startCamera();
+    startCamera();
 
     return () => {
       cancelled = true;
-      activeStream?.getTracks().forEach((track) => track.stop());
+
+      if (activeStream) {
+        activeStream.getTracks().forEach((track) => track.stop());
+      }
 
       if (streamRef.current === activeStream) {
         streamRef.current = null;
@@ -131,10 +115,12 @@ const SnapModal: React.FC<SnapModalProps> = ({
     };
   }, [open, facingMode, mode, mediaUrl]);
 
-  // Revoke preview URLs when they are replaced or the modal closes.
+  // Clean up temporary preview URLs.
   useEffect(() => {
     return () => {
-      if (mediaUrl) URL.revokeObjectURL(mediaUrl);
+      if (mediaUrl) {
+        URL.revokeObjectURL(mediaUrl);
+      }
     };
   }, [mediaUrl]);
 
@@ -146,7 +132,7 @@ const SnapModal: React.FC<SnapModalProps> = ({
     }
   }, [open, resetCapture, stopCamera]);
 
-  const capturePhoto = async () => {
+  const capturePhoto = () => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
 
@@ -161,11 +147,10 @@ const SnapModal: React.FC<SnapModalProps> = ({
     const context = canvas.getContext("2d");
 
     if (!context) {
-      setError("Unable to capture this photo.");
+      setError("Unable to capture the photo.");
       return;
     }
 
-    // Save the photo in the same orientation as the camera preview.
     if (facingMode === "user") {
       context.translate(canvas.width, 0);
       context.scale(-1, 1);
@@ -236,7 +221,7 @@ const SnapModal: React.FC<SnapModalProps> = ({
           type: recorder.mimeType || "video/webm",
         });
 
-        if (blob.size === 0) {
+        if (!blob.size) {
           setError("No video was recorded. Please try again.");
           setRecording(false);
           return;
@@ -274,7 +259,7 @@ const SnapModal: React.FC<SnapModalProps> = ({
     resetCapture();
   };
 
-  const toggleChat = (chatId: string) => {
+  const toggleChat = (chatId) => {
     setSelectedChats((previous) =>
       previous.includes(chatId)
         ? previous.filter((id) => id !== chatId)
@@ -292,13 +277,13 @@ const SnapModal: React.FC<SnapModalProps> = ({
       ? [currentChatId]
       : selectedChats;
 
-    if (recipientIds.length === 0) {
+    if (!recipientIds.length) {
       setError("Choose at least one chat to send your Snap to.");
       return;
     }
 
     if (!token) {
-      setError("You need to sign in before sending Snaps.");
+      setError("Please sign in before sending Snaps.");
       return;
     }
 
@@ -306,9 +291,9 @@ const SnapModal: React.FC<SnapModalProps> = ({
     setError("");
 
     try {
-      // Send to each selected conversation using the existing snaps endpoint.
       for (const chatId of recipientIds) {
         const formData = new FormData();
+
         formData.append("media", media);
         formData.append("caption", caption.trim());
         formData.append("type", "snap");
@@ -329,22 +314,17 @@ const SnapModal: React.FC<SnapModalProps> = ({
 
         if (!response.ok) {
           const details = await response.text();
-          throw new Error(
-            details || `Failed to send Snap to chat ${chatId}.`
-          );
+          throw new Error(details || "Failed to send Snap.");
         }
       }
 
-      onSent?.();
+      if (onSent) onSent();
+
       resetCapture();
       setSelectedChats([]);
       onClose();
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to send your Snap. Please try again."
-      );
+      setError(err.message || "Unable to send your Snap.");
     } finally {
       setSending(false);
     }
@@ -379,7 +359,7 @@ const SnapModal: React.FC<SnapModalProps> = ({
 
           <span className="snap-modal__title">Create a Snap</span>
 
-          {!mediaUrl && (
+          {!mediaUrl ? (
             <button
               type="button"
               className="snap-icon-button"
@@ -393,9 +373,9 @@ const SnapModal: React.FC<SnapModalProps> = ({
             >
               ↻
             </button>
+          ) : (
+            <span className="snap-modal__header-spacer" />
           )}
-
-          {mediaUrl && <span className="snap-modal__header-spacer" />}
         </header>
 
         <div className="snap-modal__preview">
@@ -458,6 +438,7 @@ const SnapModal: React.FC<SnapModalProps> = ({
                 >
                   Photo
                 </button>
+
                 <button
                   type="button"
                   className={mode === "video" ? "is-active" : ""}
@@ -472,7 +453,7 @@ const SnapModal: React.FC<SnapModalProps> = ({
                 <button
                   type="button"
                   className="snap-shutter"
-                  onClick={() => void capturePhoto()}
+                  onClick={capturePhoto}
                   aria-label="Take photo"
                   disabled={!!cameraError}
                 >
@@ -522,10 +503,7 @@ const SnapModal: React.FC<SnapModalProps> = ({
                     </p>
                   ) : (
                     chats.map((chat) => (
-                      <label
-                        className="snap-recipient"
-                        key={chat.id}
-                      >
+                      <label className="snap-recipient" key={chat.id}>
                         <input
                           type="checkbox"
                           checked={selectedChats.includes(chat.id)}
@@ -563,7 +541,7 @@ const SnapModal: React.FC<SnapModalProps> = ({
                 <button
                   type="button"
                   className="snap-button snap-button--primary"
-                  onClick={() => void sendSnaps()}
+                  onClick={sendSnaps}
                   disabled={sending}
                 >
                   {sending ? "Sending..." : "Send Snap"}
