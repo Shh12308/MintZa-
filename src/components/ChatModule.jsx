@@ -5,7 +5,7 @@ import React, {
   useCallback,
   useMemo,
 } from "react";
-import SnapModal from "./SnapModal";
+import SnapModal from "./CameraModal";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { io } from "socket.io-client";
 import {
@@ -6804,12 +6804,11 @@ const [selectedSnap, setSelectedSnap] = useState(null);
   onClose={() => setSnapModalOpen(false)}
   chatId={realChatId}
   streak={snapStreak}
-  onSent={(snap) => {
-    console.log("Snap sent:", snap);
-
-    // Reload messages after sending if needed.
-    setReloadKey((key) => key + 1);
-  }}
+  onCapture={handleSendSnap}
+  onOpenGallery={() => fileRef.current?.click()}
+  onOpenGif={() => setShowGif(true)}
+  onVoiceCall={() => setActiveCall({ type: "audio", chatId, chatName, chatAvatar })}
+  onVideoCall={() => setActiveCall({ type: "video", chatId, chatName, chatAvatar })}
 />
 
       {/* CALL */}
