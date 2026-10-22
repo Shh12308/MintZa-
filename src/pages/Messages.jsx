@@ -42,6 +42,7 @@ import UserSearch from "../components/UserSearch";
 
 import {
   getChats,
+  sendSnapToChats,
   getChatRestrictions,
   getSuggestedUsers,
   markChatRead,
@@ -2885,7 +2886,9 @@ streakCount: Number(
   streak={snapChat?.streakCount ?? 0}
   onSent={async (data) => {
     console.log("Snap sent:", data);
+
     await fetchChats();
+    setSnapChat(null);
   }}
 />
 
