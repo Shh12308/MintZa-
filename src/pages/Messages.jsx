@@ -35,7 +35,7 @@ import {
   Camera,
 } from "lucide-react";
 
-import SnapModal from "../components/SnapModal";
+import SnapModal from "../components/SnapModal/SnapModal";
 
 import ChatModule from "../components/ChatModule";
 import UserSearch from "../components/UserSearch";
