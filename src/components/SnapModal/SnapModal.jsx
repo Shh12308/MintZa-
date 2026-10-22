@@ -1,6 +1,5 @@
-
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import "./SnapModal.scss";
+import "./SnapModal.css";
 
 const SnapModal = ({
   open,
