@@ -2878,18 +2878,18 @@ streakCount: Number(
           </div>
         )}
 
+
 <SnapModal
-  isOpen={Boolean(snapChat)}
+  open={Boolean(snapChat)}
   onClose={() => setSnapChat(null)}
-  chatId={snapChat?.id}
-  streak={snapChat?.streakCount ?? 0}
+  currentChatId={snapChat?.id}
+  chats={chats}
   onSent={async (data) => {
     console.log("Snap sent:", data);
-
-    // Refresh chat data after a successful send.
     await fetchChats();
   }}
 />
+
 
       {/* ======================================================
           ANIMATIONS
