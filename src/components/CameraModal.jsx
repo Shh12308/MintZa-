@@ -1,8 +1,13 @@
-
 import React, { useEffect, useRef, useState } from "react";
 import "./CameraModal.css";
 
-export default function CameraModal({ onClose, onCapture }) {
+export default function SnapModal({
+  isOpen = true,
+  onClose,
+  onCapture,
+  chatId,
+  streak = 0,
+}) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
 
@@ -11,28 +16,32 @@ export default function CameraModal({ onClose, onCapture }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (!isOpen || photo) return;
+
     let cancelled = false;
 
     async function startCamera() {
       try {
         setError("");
 
-        // Release the previous camera before switching.
-        streamRef.current?.getTracks().forEach(track => track.stop());
+        streamRef.current?.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
 
-        const stream =
-          await navigator.mediaDevices.getUserMedia({
-            audio: false,
-            video: {
-              facingMode: { ideal: facingMode },
-              width: { ideal: 1280 },
-              height: { ideal: 1920 },
-            },
-          });
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new Error("Camera access is not supported by this browser.");
+        }
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: { ideal: facingMode },
+            width: { ideal: 1280 },
+            height: { ideal: 1920 },
+          },
+        });
 
         if (cancelled) {
-          stream.getTracks().forEach(track => track.stop());
+          stream.getTracks().forEach((track) => track.stop());
           return;
         }
 
@@ -47,58 +56,108 @@ export default function CameraModal({ onClose, onCapture }) {
           setError(
             err.name === "NotAllowedError"
               ? "Please allow camera access in your browser."
-              : "Unable to access the camera on this device."
+              : err.name === "NotFoundError"
+                ? "No camera was found on this device."
+                : "Unable to access the camera. Check your browser permissions."
           );
         }
       }
     }
 
-    if (!photo) startCamera();
+    startCamera();
 
     return () => {
       cancelled = true;
-      streamRef.current?.getTracks().forEach(track => track.stop());
+      streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
+
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
+      }
     };
-  }, [facingMode, photo]);
+  }, [isOpen, facingMode, photo]);
+
+  function stopCamera() {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  }
 
   function capturePhoto() {
     const video = videoRef.current;
-    if (!video || !video.videoWidth) return;
+
+    if (!video || !video.videoWidth || !video.videoHeight) {
+      setError("Camera is not ready yet. Please try again.");
+      return;
+    }
 
     const canvas = document.createElement("canvas");
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
-    canvas.getContext("2d").drawImage(
-      video, 0, 0, canvas.width, canvas.height
-    );
+    const context = canvas.getContext("2d");
 
-    setPhoto(canvas.toDataURL("image/jpeg", 0.92));
+    if (!context) {
+      setError("Unable to capture the photo. Please try again.");
+      return;
+    }
 
-    streamRef.current?.getTracks().forEach(track => track.stop());
-    streamRef.current = null;
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const capturedPhoto = canvas.toDataURL("image/jpeg", 0.92);
+
+    setPhoto(capturedPhoto);
+    stopCamera();
+  }
+
+  function retakePhoto() {
+    setPhoto(null);
+    setError("");
   }
 
   function closeCamera() {
-    streamRef.current?.getTracks().forEach(track => track.stop());
-    streamRef.current = null;
-    onClose();
+    stopCamera();
+    setPhoto(null);
+    setError("");
+    onClose?.();
   }
+
+  async function usePhoto() {
+    if (!photo || !onCapture) return;
+
+    try {
+      await onCapture(photo, { chatId });
+    } catch (err) {
+      setError("Unable to use this photo. Please try again.");
+    }
+  }
+
+  if (!isOpen) return null;
 
   return (
     <div className="camera-modal">
       <header className="camera-header">
-        <button onClick={closeCamera} aria-label="Close camera">
+        <button
+          type="button"
+          onClick={closeCamera}
+          aria-label="Close camera"
+        >
           ✕
         </button>
+
         <span>Camera</span>
-        <span />
+
+        <span className="camera-streak">
+          {streak > 0 ? `🔥 ${streak}` : ""}
+        </span>
       </header>
 
       <main className="camera-preview">
         {photo ? (
-          <img src={photo} alt="Captured photo" />
+          <img src={photo} alt="Captured photo preview" />
         ) : (
           <video
             ref={videoRef}
@@ -109,33 +168,55 @@ export default function CameraModal({ onClose, onCapture }) {
           />
         )}
 
-        {error && <p className="camera-error">{error}</p>}
+        {error && (
+          <div className="camera-error" role="alert">
+            <p>{error}</p>
+
+            <button
+              type="button"
+              onClick={() => {
+                setError("");
+                setPhoto(null);
+              }}
+            >
+              Try again
+            </button>
+          </div>
+        )}
       </main>
 
       <footer className="camera-controls">
         {photo ? (
           <>
-            <button onClick={() => setPhoto(null)}>
+            <button type="button" onClick={retakePhoto}>
               Retake
             </button>
-            <button onClick={() => onCapture(photo)}>
+
+            <button
+              type="button"
+              onClick={usePhoto}
+              disabled={!onCapture}
+            >
               Use photo →
             </button>
           </>
         ) : (
           <>
             <button
+              type="button"
               onClick={() => {
-                setFacingMode(mode =>
+                setFacingMode((mode) =>
                   mode === "user" ? "environment" : "user"
                 );
               }}
               aria-label="Flip camera"
+              disabled={!!error}
             >
               ↻
             </button>
 
             <button
+              type="button"
               className="shutter"
               onClick={capturePhoto}
               disabled={!!error}
