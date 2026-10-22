@@ -1483,11 +1483,6 @@ export default function SnapModal({
             </div>
           </div>
 
-          <div className="mb-3 flex items-center gap-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs text-white/70">
-            <span aria-hidden="true">🔒</span>
-            <span>Send privately to this chat. Viewing and expiry rules depend on MintZa chat settings.</span>
-          </div>
-
           {/* ERROR */}
 
           {sendError && (
