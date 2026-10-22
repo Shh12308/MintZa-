@@ -5,7 +5,7 @@ import React, {
   useCallback,
   useMemo,
 } from "react";
-import SnapModal from "./SnapModal/SnapModal";
+import SnapModal from "./SnapModal";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { io } from "socket.io-client";
 import {
