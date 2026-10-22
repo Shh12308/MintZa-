@@ -1,12 +1,22 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  TypeIcon, PencilIcon, SmileIcon, MusicIcon, ClockIcon, EyeIcon,
+  ScissorsIcon, SearchIcon, RotateCwIcon, UndoIcon, XIcon, CheckIcon,
+  PlayIcon, PauseIcon, InfinityIcon, LockIcon, RepeatIcon, NumberOneIcon,
+} from "./SnapIcons.jsx";
 
 const COLORS = ["#FFFFFF", "#00D6A0", "#FF4D8D", "#FFD166", "#8B7CFF", "#111827"];
 const STICKERS = ["🔥", "❤️", "😂", "😍", "✨", "💯", "😎", "🥹", "💚", "🎉", "👀", "⭐", "🙏", "💀", "🤡", "👏"];
 const TIMER_OPTIONS = [1, 2, 3, 5, 7, 10];
+const VIEW_MODE_ICONS = {
+  once: NumberOneIcon,
+  replay: RepeatIcon,
+  loop: InfinityIcon,
+};
 const VIEW_MODES = [
-  { id: "once", icon: "1️⃣", label: "View Once", desc: "Disappears after viewing" },
-  { id: "replay", icon: "🔁", label: "Replay", desc: "Can be replayed once" },
-  { id: "loop", icon: "♾️", label: "Loop", desc: "Stays in the chat" },
+  { id: "once", label: "View Once", desc: "Disappears after viewing" },
+  { id: "replay", label: "Replay", desc: "Can be replayed once" },
+  { id: "loop", label: "Loop", desc: "Stays in the chat" },
 ];
 const SOUNDS = [
   { id: "summer-vibes", name: "Summer Vibes", artist: "DJ Wave", category: "Trending", duration: "0:15" },
@@ -29,16 +39,16 @@ const W = 900;
 const H = 1200;
 
 const TOOLS = [
-  { id: "text", icon: "T", label: "Text", kind: "panel" },
-  { id: "draw", icon: "✎", label: "Draw", kind: "panel" },
-  { id: "sticker", icon: "😊", label: "Sticker", kind: "panel" },
-  { id: "music", icon: "🎵", label: "Sound", kind: "panel" },
-  { id: "timer", icon: "⏱", label: "Timer", kind: "panel" },
-  { id: "view", icon: "👁", label: "View", kind: "panel" },
-  { id: "crop", icon: "✂", label: "Crop", kind: "panel" },
-  { id: "adjust", icon: "🔍", label: "Adjust", kind: "panel" },
-  { id: "rotate", icon: "↻", label: "Rotate", kind: "action" },
-  { id: "undo", icon: "↶", label: "Undo", kind: "action" },
+  { id: "text", Icon: TypeIcon, label: "Text", kind: "panel" },
+  { id: "draw", Icon: PencilIcon, label: "Draw", kind: "panel" },
+  { id: "sticker", Icon: SmileIcon, label: "Sticker", kind: "panel" },
+  { id: "music", Icon: MusicIcon, label: "Sound", kind: "panel" },
+  { id: "timer", Icon: ClockIcon, label: "Timer", kind: "panel" },
+  { id: "view", Icon: EyeIcon, label: "View", kind: "panel" },
+  { id: "crop", Icon: ScissorsIcon, label: "Crop", kind: "panel" },
+  { id: "adjust", Icon: SearchIcon, label: "Adjust", kind: "panel" },
+  { id: "rotate", Icon: RotateCwIcon, label: "Rotate", kind: "action" },
+  { id: "undo", Icon: UndoIcon, label: "Undo", kind: "action" },
 ];
 
 export default function PhotoEditor({
@@ -522,17 +532,30 @@ export default function PhotoEditor({
 
   return (
     <div className="fixed inset-0 z-[10010] flex flex-col bg-black text-white" role="dialog" aria-modal="true" aria-label="Edit Snap">
-      {/* HEADER */}
-      <header className="flex items-center justify-between gap-3 px-4 py-3" style={{ paddingTop: "calc(env(safe-area-inset-top) + 12px)" }}>
-        <button type="button" onClick={onCancel} className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold">Cancel</button>
-        <div className="text-center">
-          <div className="text-sm font-extrabold tracking-wide">MINTZA <span className="text-[#00D6A0]">STUDIO</span></div>
-        </div>
-        <button type="button" onClick={exportImage} disabled={busy} className="rounded-full bg-[#00D6A0] px-5 py-2 text-sm font-extrabold text-[#04110e] disabled:opacity-50">{busy ? "Saving…" : "Done ✓"}</button>
-      </header>
-
-      {/* FULL-SCREEN CANVAS + FLOATING TOOLS */}
+      {/* FULL-SCREEN CANVAS + FLOATING CONTROLS */}
       <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+        {/* CLOSE (top-left, floating) */}
+        <button
+          type="button"
+          onClick={onCancel}
+          className="absolute left-4 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-2xl font-light backdrop-blur-md transition active:scale-90 hover:bg-black/60"
+          style={{ top: "calc(env(safe-area-inset-top) + 16px)" }}
+          aria-label="Close"
+        >
+          ×
+        </button>
+
+        {/* DONE (top-right, floating) */}
+        <button
+          type="button"
+          onClick={exportImage}
+          disabled={busy}
+          className="absolute right-4 z-30 rounded-full bg-white px-5 py-2 text-sm font-bold text-black backdrop-blur-md transition active:scale-95 disabled:opacity-50 hover:bg-white/90"
+          style={{ top: "calc(env(safe-area-inset-top) + 16px)" }}
+        >
+          {busy ? "…" : "Done"}
+        </button>
+
         <div className="relative flex h-full max-h-full items-center justify-center">
           <canvas
             ref={canvasRef}
