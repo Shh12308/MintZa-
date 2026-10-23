@@ -1,5 +1,6 @@
 // components/ClipCreator.jsx
 import { useState, useRef, useCallback, useEffect } from "react";
+import { BACKEND } from "../utils/api";
 import { Scissors, Play, Pause, RotateCcw, Check, X, Clock } from "lucide-react";
 
 export default function ClipCreator({ 
