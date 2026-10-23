@@ -169,12 +169,10 @@ export default function CameraModal({
     }
 
     return () => {
-      // Only stop on actual unmount / close, NOT on every dep change.
       if (!isOpen || media) {
         stopCamera();
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, media, facingMode]);
 
   useEffect(() => {
