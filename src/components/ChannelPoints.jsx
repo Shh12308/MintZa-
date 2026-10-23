@@ -1,7 +1,7 @@
 // components/ChannelPoints.jsx
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { Coins, Gift, Zap, Star, MessageSquare, Palette, Music, Crown } from "lucide-react";
-
+import { BACKEND } from "../utils/api";
 const REWARD_TEMPLATES = [
   { id: "highlight-msg", name: "Highlight My Message", cost: 100, icon: MessageSquare, color: "from-blue-500 to-cyan-500", type: "instant" },
   { id: "change-nick-color", name: "Change Chat Color", cost: 500, icon: Palette, color: "from-pink-500 to-rose-500", type: "instant" },
