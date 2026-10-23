@@ -2887,8 +2887,22 @@ streakCount: Number(
   onCapture={handleSendSnap}
   onOpenGallery={() => fileRef.current?.click()}
   onOpenGif={() => setShowGif(true)}
-  onVoiceCall={() => setActiveCall({ type: "audio", chatId, chatName, chatAvatar })}
-  onVideoCall={() => setActiveCall({ type: "video", chatId, chatName, chatAvatar })}
+  onVoiceCall={() =>
+    setActiveCall({
+      type: "audio",
+      chatId: chat.id,
+      chatName: chat.name,
+      chatAvatar: chat.avatar,
+    })
+  }
+  onVideoCall={() =>
+    setActiveCall({
+      type: "video",
+      chatId: chat.id,
+      chatName: chat.name,
+      chatAvatar: chat.avatar,
+    })
+  }
 />
 
       {/* ======================================================
