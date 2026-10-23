@@ -2879,31 +2879,29 @@ streakCount: Number(
           </div>
         )}
 
-<SnapModal
-  isOpen={snapModalOpen}
-  onClose={() => setSnapModalOpen(false)}
-  chatId={realChatId}
-  streak={snapStreak}
-  onCapture={handleSendSnap}
-  onOpenGallery={() => fileRef.current?.click()}
-  onOpenGif={() => setShowGif(true)}
-  onVoiceCall={() =>
-    setActiveCall({
-      type: "audio",
-      chatId: chat.id,
-      chatName: chat.name,
-      chatAvatar: chat.avatar,
-    })
-  }
-  onVideoCall={() =>
-    setActiveCall({
-      type: "video",
-      chatId: chat.id,
-      chatName: chat.name,
-      chatAvatar: chat.avatar,
-    })
-  }
-/>
+      {/* SNAP MODAL */}
+      <SnapModal
+        isOpen={Boolean(snapChat)}
+        onClose={() => setSnapChat(null)}
+        chatId={snapChat?.id ?? null}
+        streak={snapChat?.streakCount ?? 0}
+        onCapture={async (snap) => {
+          if (!snapChat?.id) return;
+
+          try {
+            await sendSnapToChats(snap, [snapChat.id]);
+            setSnapChat(null);
+            await fetchChats();
+          } catch (error) {
+            console.error("Failed to send Snap:", error);
+            alert(
+              error?.response?.data?.message ||
+                error?.message ||
+                "Failed to send Snap. Please try again."
+            );
+          }
+        }}
+      />
 
       {/* ======================================================
           ANIMATIONS
