@@ -1901,6 +1901,7 @@ const ChatRow = ({ index, style, data }) => {
     onLongPress: () => {},
     onVote: (msgId, optIdx) =>
       data.handleVote(msgId, optIdx),
+    onOpenSnap: (snap) => data.setSelectedSnap?.(snap),
   };
 
   const rowEvents = {
@@ -1919,12 +1920,7 @@ const ChatRow = ({ index, style, data }) => {
         {...rowEvents}
         className="flex justify-end px-4 py-[2px]"
       >
-       <MessageBubble
-  {...bubbleProps}
-  onOpenSnap={(snap) => {
-    setSelectedSnap(snap);
-  }}
-/>
+       <MessageBubble {...bubbleProps} />
       </div>
     );
   }
@@ -5007,6 +5003,36 @@ const [selectedSnap, setSelectedSnap] = useState(null);
     ]
   );
 
+  // Send the media returned by CameraModal as a snap message.
+  const handleSendSnap = useCallback(
+    (snap) => {
+      if (!snap) return;
+
+      const content =
+        typeof snap === "string"
+          ? snap
+          : snap.content ?? snap.url ?? snap.dataUrl ?? snap.src;
+
+      if (!content) {
+        flashError("Could not send this Snap: no media was provided.");
+        return;
+      }
+
+      const mediaType =
+        typeof snap === "object"
+          ? snap.mediaType ?? snap.type ?? "image"
+          : "image";
+
+      sendMessage("snap", content, {
+        isSnap: true,
+        mediaType,
+      });
+
+      setSnapModalOpen(false);
+    },
+    [sendMessage, flashError]
+  );
+
   /* =======================================================
      AUTO SCROLL
   ======================================================= */
@@ -5417,6 +5443,8 @@ const [selectedSnap, setSelectedSnap] = useState(null);
 
       handleVote,
 
+      setSelectedSnap,
+
       openCtx,
     }),
     [
@@ -5431,6 +5459,7 @@ const [selectedSnap, setSelectedSnap] = useState(null);
       searchMatches,
       setRowH,
       handleVote,
+      setSelectedSnap,
       openCtx,
     ]
   );
@@ -6807,8 +6836,22 @@ const [selectedSnap, setSelectedSnap] = useState(null);
   onCapture={handleSendSnap}
   onOpenGallery={() => fileRef.current?.click()}
   onOpenGif={() => setShowGif(true)}
-  onVoiceCall={() => setActiveCall({ type: "audio", chatId, chatName, chatAvatar })}
-  onVideoCall={() => setActiveCall({ type: "video", chatId, chatName, chatAvatar })}
+  onVoiceCall={() =>
+    setActiveCall({
+      type: "audio",
+      chatId: chat.id,
+      chatName: chat.name,
+      chatAvatar: chat.avatar,
+    })
+  }
+  onVideoCall={() =>
+    setActiveCall({
+      type: "video",
+      chatId: chat.id,
+      chatName: chat.name,
+      chatAvatar: chat.avatar,
+    })
+  }
 />
 
       {/* CALL */}
