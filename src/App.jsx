@@ -12,7 +12,6 @@ import { GameProvider } from "./context/GameContext";
 import { UnifiedVideoProvider } from "./context/UnifiedVideoContext";
 
 import GlobalMusicPlayer from "./components/GlobalMusicPlayer";
-import WellnessCharacter from "./components/WellnessCharacter";
 
 import { StoryProvider } from "./components/stories/StoryContext";
 
@@ -41,7 +40,7 @@ function App() {
 
                   <GlobalMusicPlayer />
 
-                  <WellnessCharacter />
+                  
                 </StoryProvider>
               </BrowserRouter>
             </ErrorBoundary>
