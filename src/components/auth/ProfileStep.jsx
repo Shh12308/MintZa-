@@ -25,7 +25,10 @@ const ProfileStep = React.memo(function ProfileStep({
   const handleFileChange = useCallback(
     (e) => {
       const file = e.target.files?.[0];
-      if (file) onProfilePicChange(file);
+
+      if (file) {
+        onProfilePicChange(file);
+      }
     },
     [onProfilePicChange]
   );
@@ -33,20 +36,46 @@ const ProfileStep = React.memo(function ProfileStep({
   const handleSubmit = useCallback(
     async (e) => {
       e.preventDefault();
+
+      if (isLoading) return;
+
       setStatus("Creating account...");
       setIsLoading(true);
 
       try {
         let profilePicBase64 = null;
+
         if (profilePic) {
           profilePicBase64 = await fileToBase64(profilePic);
         }
 
-        const dob = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-        let res, data;
+        const dob = `${year}-${String(month).padStart(2, "0")}-${String(
+          day
+        ).padStart(2, "0")}`;
+
+        let res;
+        let data;
+
+        // Parse JSON safely so HTML/plain-text error responses
+        // don't trigger an unexpected JSON parsing error.
+        const parseResponse = async (response) => {
+          const responseText = await response.text();
+
+          try {
+            return JSON.parse(responseText);
+          } catch {
+            return {
+              error:
+                responseText ||
+                `Request failed with status ${response.status}`,
+            };
+          }
+        };
 
         if (isOAuth) {
-          res = await fetch(`${BACKEND}/api/user/profile`, {
+          // OAuth users update their existing account profile.
+          // The backend route uses /api/users/profile (plural).
+          res = await fetch(`${API_BASE}/api/users/profile`, {
             method: "PUT",
             headers: {
               "Content-Type": "application/json",
@@ -59,12 +88,19 @@ const ProfileStep = React.memo(function ProfileStep({
               is_kids: false,
             }),
           });
-          data = await res.json();
-          if (!res.ok) throw new Error(data.error || "Profile update failed");
+
+          data = await parseResponse(res);
+
+          if (!res.ok) {
+            throw new Error(data.error || "Profile update failed");
+          }
         } else {
-          res = await fetch(`${BACKEND}/api/auth/register`, {
+          // Register a new account.
+          res = await fetch(`${API_BASE}/api/auth/register`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+            },
             body: JSON.stringify({
               username,
               email,
@@ -74,30 +110,63 @@ const ProfileStep = React.memo(function ProfileStep({
               is_kids: false,
             }),
           });
-          data = await res.json();
-          if (!res.ok) throw new Error(data.error || "Signup failed");
+
+          data = await parseResponse(res);
+
+          if (!res.ok) {
+            throw new Error(data.error || "Signup failed");
+          }
+
+          // Save the authentication details returned by the backend.
           if (data.token) {
             localStorage.setItem("mintza_token", data.token);
-            localStorage.setItem("mintza_user", JSON.stringify(data.user));
+
+            if (data.user) {
+              localStorage.setItem(
+                "mintza_user",
+                JSON.stringify(data.user)
+              );
+            }
           }
         }
 
         setStatus("✅ Account created!");
-        // Fix #13: React Router navigation
-        setTimeout(() => navigate("/callback"), 1000);
+
+        setTimeout(() => {
+          navigate("/callback");
+        }, 1000);
       } catch (err) {
-        if (err instanceof DOMException) return;
-        setStatus("❌ " + err.message);
+        if (err instanceof DOMException && err.name === "AbortError") {
+          setStatus("❌ Request was cancelled.");
+        } else {
+          setStatus(
+            "❌ " + (err.message || "Something went wrong. Please try again.")
+          );
+        }
+
         setIsLoading(false);
       }
     },
-    [preview, profilePic, username, email, password, day, month, year, isOAuth, oauthToken, navigate]
+    [
+      isLoading,
+      profilePic,
+      username,
+      email,
+      password,
+      day,
+      month,
+      year,
+      isOAuth,
+      oauthToken,
+      navigate,
+    ]
   );
 
   return (
     <div className="animate-slide-up">
       {onGoBack && (
         <button
+          type="button"
           onClick={onGoBack}
           className="text-xs text-gray-500 mb-6 hover:text-white transition-colors flex items-center gap-1"
         >
@@ -106,16 +175,21 @@ const ProfileStep = React.memo(function ProfileStep({
       )}
 
       <h3 className="text-xl font-bold mb-1 text-center">Profile Photo</h3>
+
       <p className="text-gray-400 text-center text-xs mb-6">
         Optional but recommended.
       </p>
 
       {status && (
         <div
+          role="status"
+          aria-live="polite"
           className={`text-center text-xs mb-4 p-2 rounded ${
             status.startsWith("✅")
               ? "text-green-400 bg-green-500/10"
-              : "text-red-400 bg-red-500/10"
+              : status.startsWith("❌")
+                ? "text-red-400 bg-red-500/10"
+                : "text-gray-300 bg-white/5"
           }`}
         >
           {status}
@@ -127,12 +201,20 @@ const ProfileStep = React.memo(function ProfileStep({
           <div
             className="relative w-24 h-24 rounded-full bg-[#262626] flex items-center justify-center overflow-hidden border-2 border-white/10 group cursor-pointer mb-3"
             onClick={() => fileInputRef.current?.click()}
+            role="button"
+            tabIndex={0}
+            aria-label="Choose profile photo"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }
+            }}
           >
-            {/* Fix #1: uses stable preview URL, no leak */}
             {preview ? (
               <img
                 src={preview}
-                alt="Preview"
+                alt="Profile preview"
                 className="w-full h-full object-cover"
               />
             ) : (
@@ -141,6 +223,7 @@ const ProfileStep = React.memo(function ProfileStep({
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
+                aria-hidden="true"
               >
                 <path
                   strokeLinecap="round"
@@ -150,20 +233,24 @@ const ProfileStep = React.memo(function ProfileStep({
                 />
               </svg>
             )}
+
             <input
               ref={fileInputRef}
               type="file"
               className="hidden"
               accept="image/*"
               onChange={handleFileChange}
+              aria-label="Upload profile photo"
             />
           </div>
-          <span
+
+          <button
+            type="button"
             className="text-xs font-semibold text-white hover:text-[#facc15] transition cursor-pointer"
             onClick={() => fileInputRef.current?.click()}
           >
             {profilePic ? "Change Photo" : "Upload"}
-          </span>
+          </button>
         </div>
 
         <button
@@ -172,7 +259,10 @@ const ProfileStep = React.memo(function ProfileStep({
           className={`${BTN_PRIMARY} flex items-center justify-center gap-2`}
         >
           {isLoading ? (
-            <span className="animate-spin h-4 w-4 border-2 border-black border-t-transparent rounded-full" />
+            <>
+              <span className="animate-spin h-4 w-4 border-2 border-black border-t-transparent rounded-full" />
+              <span>Creating account...</span>
+            </>
           ) : isOAuth ? (
             "Complete Setup"
           ) : (
