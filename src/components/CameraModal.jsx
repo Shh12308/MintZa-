@@ -1,7 +1,44 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import "./CameraModal.css";
 
 const DEFAULT_RECIPIENTS = [];
+const MAX_RECORDING_SECONDS = 60;
+const HOLD_DELAY = 220;
+
+const LENSES = [
+  { id: "normal", name: "Normal", filter: "none" },
+  {
+    id: "warm",
+    name: "Warm",
+    filter: "sepia(0.2) saturate(1.25)",
+  },
+  {
+    id: "cool",
+    name: "Cool",
+    filter: "saturate(0.8) hue-rotate(12deg)",
+  },
+  {
+    id: "mono",
+    name: "B&W",
+    filter: "grayscale(1)",
+  },
+  {
+    id: "vivid",
+    name: "Vivid",
+    filter: "saturate(1.65) contrast(1.08)",
+  },
+  {
+    id: "dream",
+    name: "Dream",
+    filter: "brightness(1.08) saturate(1.2)",
+  },
+];
 
 export default function CameraModal({
   isOpen = true,
@@ -10,7 +47,6 @@ export default function CameraModal({
   chatId,
   recipients = DEFAULT_RECIPIENTS,
   streak = 0,
-  // NEW: optional callbacks for Snapchat/Instagram-style quick actions
   onOpenGallery,
   onOpenGif,
   onVoiceCall,
@@ -24,48 +60,61 @@ export default function CameraModal({
   const holdRef = useRef(false);
   const recordingRef = useRef(false);
   const holdTimerRef = useRef(null);
-  const recordingStartedRef = useRef(false);
   const mountedRef = useRef(false);
   const flippingRef = useRef(false);
+  const cameraRequestRef = useRef(0);
+  const recordingStartRef = useRef(0);
+  const recordingStartedRef = useRef(false);
+  const mediaUrlRef = useRef(null);
+  const torchEnabledRef = useRef(false);
 
   const [facingMode, setFacingMode] = useState("environment");
   const [media, setMedia] = useState(null);
   const [error, setError] = useState("");
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [recordingProgress, setRecordingProgress] = useState(0);
   const [activeTool, setActiveTool] = useState("");
   const [caption, setCaption] = useState("");
   const [timer, setTimer] = useState(0);
   const [music, setMusic] = useState("");
   const [showSendSheet, setShowSendSheet] = useState(false);
   const [selectedIds, setSelectedIds] = useState(
-    chatId ? [String(chatId)] : []
+    chatId != null ? [String(chatId)] : []
   );
   const [sending, setSending] = useState(false);
   const [isReplaying, setIsReplaying] = useState(false);
-  const [flash, setFlash] = useState(false);
+  const [activeLens, setActiveLens] = useState("normal");
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchEnabled, setTorchEnabled] = useState(false);
+  const [countdown, setCountdown] = useState(null);
 
-  // -----------------------------------------------------------
-  // STOP CAMERA — fully tears down the stream so a flip
-  // does not leave a stale track that produces black bars.
-  // -----------------------------------------------------------
+  const selectedFilter =
+    LENSES.find((lens) => lens.id === activeLens)?.filter ?? "none";
+
   const stopCamera = useCallback(() => {
+    // Invalidate pending getUserMedia requests.
+    cameraRequestRef.current += 1;
+
     const stream = streamRef.current;
+
     if (stream) {
       stream.getTracks().forEach((track) => {
         try {
           track.stop();
-        } catch {}
+        } catch {
+          // Track may already be stopped.
+        }
       });
     }
+
     streamRef.current = null;
+    torchEnabledRef.current = false;
+    setTorchEnabled(false);
+    setTorchSupported(false);
 
     if (videoRef.current) {
       videoRef.current.srcObject = null;
-      videoRef.current.removeAttribute("src");
-      try {
-        videoRef.current.load();
-      } catch {}
     }
   }, []);
 
@@ -73,132 +122,191 @@ export default function CameraModal({
     holdRef.current = false;
     clearTimeout(holdTimerRef.current);
 
-    if (recorderRef.current && recorderRef.current.state !== "inactive") {
+    const recorder = recorderRef.current;
+
+    if (recorder && recorder.state !== "inactive") {
       try {
-        recorderRef.current.stop();
-      } catch {}
+        recorder.stop();
+      } catch {
+        // Recorder may have stopped already.
+      }
     }
   }, []);
 
-  // -----------------------------------------------------------
-  // START CAMERA — requests a stream that matches the
-  // viewport aspect ratio so we never letterbox.
-  // -----------------------------------------------------------
   const startCamera = useCallback(async () => {
+    const requestId = ++cameraRequestRef.current;
+
     try {
       setError("");
-      stopCamera();
 
       if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error("Camera access requires HTTPS or localhost.");
+        throw new Error(
+          "Camera access requires HTTPS or localhost."
+        );
       }
 
-      // Match the screen aspect ratio so the live preview fills
-      // the viewport with object-fit: cover (no black bars).
-      const vw = window.innerWidth || 360;
-      const vh = window.innerHeight || 640;
-      const isPortrait = vh >= vw;
+      stopCamera();
+
+      // stopCamera invalidates older requests. This request now
+      // becomes the current camera request.
+      const currentRequest = ++cameraRequestRef.current;
 
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: true,
         video: {
           facingMode: { ideal: facingMode },
-          width: { ideal: isPortrait ? vh : vw },
-          height: { ideal: isPortrait ? vw : vh },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
         },
       });
 
-      if (!mountedRef.current) {
+      if (
+        !mountedRef.current ||
+        !isOpen ||
+        media ||
+        currentRequest !== cameraRequestRef.current
+      ) {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
 
       streamRef.current = stream;
 
+      const track = stream.getVideoTracks()[0];
+      const capabilities = track?.getCapabilities?.();
+
+      setTorchSupported(Boolean(capabilities?.torch));
+
       const video = videoRef.current;
+
       if (video) {
         video.srcObject = stream;
         video.muted = true;
         video.playsInline = true;
+
         try {
           await video.play();
         } catch {
-          // Autoplay can throw on first user gesture — ignore,
-          // the play button / shutter will resume it.
+          // The browser may require another user interaction.
         }
       }
     } catch (err) {
+      if (requestId !== cameraRequestRef.current) return;
+
       setError(
         err.name === "NotAllowedError"
           ? "Allow camera and microphone access to continue."
-          : err.message || "Unable to access the camera or microphone."
+          : err.name === "NotFoundError"
+            ? "No compatible camera was found."
+            : err.message ||
+              "Unable to access the camera or microphone."
       );
     }
-  }, [facingMode, stopCamera]);
+  }, [facingMode, isOpen, media, stopCamera]);
 
-  // -----------------------------------------------------------
-  // MOUNT / UNMOUNT
-  // -----------------------------------------------------------
+  const releaseMediaUrl = useCallback(() => {
+    if (mediaUrlRef.current) {
+      URL.revokeObjectURL(mediaUrlRef.current);
+      mediaUrlRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     mountedRef.current = true;
+
     return () => {
       mountedRef.current = false;
+      cameraRequestRef.current += 1;
+
       clearTimeout(holdTimerRef.current);
 
-      if (recorderRef.current && recorderRef.current.state !== "inactive") {
-        recorderRef.current.ondataavailable = null;
-        recorderRef.current.onstop = null;
+      const recorder = recorderRef.current;
+
+      if (recorder && recorder.state !== "inactive") {
+        recorder.ondataavailable = null;
+        recorder.onstop = null;
+
         try {
-          recorderRef.current.stop();
-        } catch {}
+          recorder.stop();
+        } catch {
+          // Already stopped.
+        }
       }
 
       stopCamera();
+      releaseMediaUrl();
     };
-  }, [stopCamera]);
+  }, [stopCamera, releaseMediaUrl]);
 
-  // -----------------------------------------------------------
-  // (Re)start camera when opening or after discarding media.
-  // The facingMode dep lets flips re-trigger this safely.
-  // -----------------------------------------------------------
   useEffect(() => {
-    if (isOpen && !media) {
-      startCamera();
-    } else if (!isOpen || media) {
+    if (!isOpen || media) {
       stopCamera();
+      return undefined;
     }
+
+    startCamera();
 
     return () => {
-      if (!isOpen || media) {
-        stopCamera();
-      }
+      stopCamera();
     };
-  }, [isOpen, media, facingMode]);
+  }, [isOpen, media, facingMode, startCamera, stopCamera]);
 
   useEffect(() => {
-    if (!recording) return;
-    const interval = setInterval(() => {
-      setElapsed((value) => value + 1);
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [recording]);
+    if (chatId == null) return;
 
-  useEffect(() => {
-    if (chatId != null) {
-      setSelectedIds((current) =>
-        current.includes(String(chatId))
-          ? current
-          : [String(chatId), ...current]
-      );
-    }
+    setSelectedIds((current) =>
+      current.includes(String(chatId))
+        ? current
+        : [String(chatId), ...current]
+    );
   }, [chatId]);
 
-  // -----------------------------------------------------------
-  // PHOTO CAPTURE
-  // -----------------------------------------------------------
-  function takePhoto() {
+  useEffect(() => {
+    if (!recording) return undefined;
+
+    const interval = setInterval(() => {
+      const seconds = Math.floor(
+        (Date.now() - recordingStartRef.current) / 1000
+      );
+
+      setElapsed(seconds);
+      setRecordingProgress(
+        Math.min(
+          100,
+          (seconds / MAX_RECORDING_SECONDS) * 100
+        )
+      );
+
+      if (seconds >= MAX_RECORDING_SECONDS) {
+        stopRecording();
+      }
+    }, 100);
+
+    return () => clearInterval(interval);
+  }, [recording, stopRecording]);
+
+  useEffect(() => {
+    if (countdown == null) return undefined;
+
+    if (countdown <= 0) {
+      setCountdown(null);
+      capturePhotoNow();
+      return undefined;
+    }
+
+    const timeout = setTimeout(() => {
+      setCountdown((value) =>
+        value == null ? null : value - 1
+      );
+    }, 1000);
+
+    return () => clearTimeout(timeout);
+  }, [countdown]);
+
+  function capturePhotoNow() {
     const video = videoRef.current;
-    if (!video?.videoWidth) {
+
+    if (!video?.videoWidth || !video.videoHeight) {
       setError("Wait for the camera preview to load.");
       return;
     }
@@ -208,17 +316,22 @@ export default function CameraModal({
     canvas.height = video.videoHeight;
 
     const context = canvas.getContext("2d");
+
     if (!context) {
       setError("Could not capture this photo.");
       return;
     }
+
+    context.save();
 
     if (facingMode === "user") {
       context.translate(canvas.width, 0);
       context.scale(-1, 1);
     }
 
+    context.filter = selectedFilter;
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    context.restore();
 
     const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
 
@@ -226,18 +339,34 @@ export default function CameraModal({
       type: "photo",
       data: dataUrl,
       url: dataUrl,
+      mimeType: "image/jpeg",
     });
 
     setIsReplaying(false);
+    setActiveTool("");
+    setRecordingProgress(0);
     stopCamera();
   }
 
-  // -----------------------------------------------------------
-  // VIDEO RECORDING
-  // -----------------------------------------------------------
+  function takePhoto() {
+    if (timer > 0) {
+      setCountdown(timer);
+      return;
+    }
+
+    capturePhotoNow();
+  }
+
   function beginVideoRecording() {
     const stream = streamRef.current;
-    if (!stream || typeof MediaRecorder === "undefined") {
+
+    if (
+      !stream ||
+      !stream.getVideoTracks().some(
+        (track) => track.readyState === "live"
+      ) ||
+      typeof MediaRecorder === "undefined"
+    ) {
       setError("Video recording is not supported on this device.");
       return;
     }
@@ -259,7 +388,9 @@ export default function CameraModal({
       recordingStartedRef.current = true;
 
       recorder.ondataavailable = (event) => {
-        if (event.data?.size) chunksRef.current.push(event.data);
+        if (event.data?.size) {
+          chunksRef.current.push(event.data);
+        }
       };
 
       recorder.onstop = () => {
@@ -267,87 +398,137 @@ export default function CameraModal({
           type: recorder.mimeType || "video/webm",
         });
 
-        if (blob.size) {
+        if (blob.size && mountedRef.current) {
+          releaseMediaUrl();
+
           const url = URL.createObjectURL(blob);
+          mediaUrlRef.current = url;
+
           setMedia({
             type: "video",
             data: blob,
             url,
             mimeType: blob.type,
           });
+
           setIsReplaying(true);
+          setActiveTool("");
         }
 
         setRecording(false);
         setElapsed(0);
+        setRecordingProgress(0);
         recordingRef.current = false;
         recordingStartedRef.current = false;
+
         stopCamera();
       };
 
-      recorder.start();
+      recorder.start(250);
+
+      recordingStartRef.current = Date.now();
       recordingRef.current = true;
       setRecording(true);
       setElapsed(0);
+      setRecordingProgress(0);
     } catch {
       setError("Could not start video recording.");
     }
   }
 
-  // -----------------------------------------------------------
-  // SHUTTER — tap = photo, hold = video
-  // -----------------------------------------------------------
   function handleShutterDown(event) {
     event.preventDefault();
-    if (media || sending || error) return;
+
+    if (media || sending || error || countdown != null) return;
 
     holdRef.current = true;
     recordingStartedRef.current = false;
 
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture may not be supported.
+    }
+
     holdTimerRef.current = setTimeout(() => {
-      if (holdRef.current) beginVideoRecording();
-    }, 220);
+      if (holdRef.current) {
+        beginVideoRecording();
+      }
+    }, HOLD_DELAY);
   }
 
   function handleShutterUp(event) {
-    event?.preventDefault();
+    event?.preventDefault?.();
+
     if (!holdRef.current && !recordingRef.current) return;
+
+    const wasRecording = recordingRef.current;
 
     holdRef.current = false;
     clearTimeout(holdTimerRef.current);
 
-    if (recordingRef.current) {
+    if (wasRecording) {
       stopRecording();
     } else if (!recordingStartedRef.current) {
       takePhoto();
     }
   }
 
-  // -----------------------------------------------------------
-  // FLIP CAMERA — waits for the previous stream to fully stop
-  // before requesting the new one. This prevents the black
-  // bars / stacked preview artefact the user reported.
-  // -----------------------------------------------------------
   async function flipCamera() {
-    if (recording || media || flippingRef.current) return;
+    if (recordingRef.current || media || flippingRef.current) {
+      return;
+    }
 
     flippingRef.current = true;
-
-    // Fully release the current stream first.
     stopCamera();
 
-    // Brief yield so the browser actually releases the device.
-    await new Promise((r) => setTimeout(r, 120));
+    setFacingMode((current) =>
+      current === "user" ? "environment" : "user"
+    );
 
-    setFacingMode((current) => (current === "user" ? "environment" : "user"));
+    // The camera effect requests the new stream.
+    setTimeout(() => {
+      flippingRef.current = false;
+    }, 350);
+  }
 
-    flippingRef.current = false;
+  async function toggleTorch() {
+    const track = streamRef.current
+      ?.getVideoTracks()
+      .find((item) => item.readyState === "live");
+
+    if (!track) {
+      setError("The camera is not ready.");
+      return;
+    }
+
+    const capabilities = track.getCapabilities?.();
+
+    if (!capabilities?.torch) {
+      setError("Flash is not supported by this camera.");
+      setTorchSupported(false);
+      return;
+    }
+
+    try {
+      const next = !torchEnabledRef.current;
+
+      await track.applyConstraints({
+        advanced: [{ torch: next }],
+      });
+
+      torchEnabledRef.current = next;
+      setTorchEnabled(next);
+      setTorchSupported(true);
+      setError("");
+    } catch {
+      setError("Could not change the camera flash.");
+    }
   }
 
   function discardMedia() {
-    if (media?.type === "video" && media.url) {
-      URL.revokeObjectURL(media.url);
-    }
+    releaseMediaUrl();
+
     setMedia(null);
     setCaption("");
     setMusic("");
@@ -355,25 +536,33 @@ export default function CameraModal({
     setShowSendSheet(false);
     setError("");
     setIsReplaying(false);
+    setCountdown(null);
+    setRecordingProgress(0);
   }
 
-  // -----------------------------------------------------------
-  // TAP TO SEND — Snapchat/Instagram style:
-  // clicking a recipient immediately sends (no separate Send button).
-  // -----------------------------------------------------------
+  function closeCamera() {
+    stopRecording();
+    holdRef.current = false;
+    clearTimeout(holdTimerRef.current);
+
+    discardMedia();
+    stopCamera();
+    onClose?.();
+  }
+
   async function handleRecipientClick(person) {
     if (sending) return;
 
     const id = String(person.id);
 
-    // Optimistic update so the row visually highlights while sending.
     setSelectedIds([id]);
-
     await sendMedia([id]);
   }
 
   async function sendMedia(ids = selectedIds) {
-    if (!media || !onCapture || ids.length === 0) return;
+    if (!media || !onCapture || !ids.length || sending) {
+      return;
+    }
 
     setSending(true);
     setError("");
@@ -389,10 +578,7 @@ export default function CameraModal({
         timer,
       });
 
-      if (media.type === "video" && media.url) {
-        URL.revokeObjectURL(media.url);
-      }
-
+      releaseMediaUrl();
       setMedia(null);
       setShowSendSheet(false);
       onClose?.();
@@ -403,42 +589,48 @@ export default function CameraModal({
     }
   }
 
-  // -----------------------------------------------------------
-  // VIDEO REPLAY — simple "tap to replay" instead of native
-  // controls + loop. Plays once, then shows the play overlay.
-  // -----------------------------------------------------------
-  function handleCapturedVideoEnded() {
-    setIsReplaying(false);
+  function handleReplayClick() {
+    const video = capturedVideoRef.current;
+    if (!video) return;
+
+    video.currentTime = 0;
+
+    video.play()
+      .then(() => setIsReplaying(true))
+      .catch(() => setIsReplaying(false));
   }
 
-  function handleReplayClick() {
-    const v = capturedVideoRef.current;
-    if (!v) return;
-    v.currentTime = 0;
-    v.play().catch(() => {});
-    setIsReplaying(true);
+  function handleCapturedVideoEnded() {
+    setIsReplaying(false);
   }
 
   if (!isOpen) return null;
 
   const recipientNames = recipients
-    .filter((person) => selectedIds.includes(String(person.id)))
+    .filter((person) =>
+      selectedIds.includes(String(person.id))
+    )
     .map((person) => person.name);
 
   return (
-    <div className="camera-modal" role="dialog" aria-modal="true">
-      {/* LIVE PREVIEW */}
+    <div
+      className="camera-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Camera"
+    >
+      {/* Live camera */}
       <video
         ref={videoRef}
-        className={`camera-live ${facingMode === "user" ? "mirrored" : ""} ${
-          media ? "camera-hidden" : ""
-        }`}
+        className={`camera-live ${
+          facingMode === "user" ? "mirrored" : ""
+        } ${media ? "camera-hidden" : ""}`}
         autoPlay
         muted
         playsInline
       />
 
-      {/* CAPTURED MEDIA PREVIEW (tap to replay for video) */}
+      {/* Captured preview */}
       {media && (
         media.type === "photo" ? (
           <img
@@ -447,24 +639,29 @@ export default function CameraModal({
             alt="Captured snap"
           />
         ) : (
-          <div className="camera-captured-wrap" onClick={handleReplayClick}>
+          <div
+            className="camera-captured-wrap"
+            onClick={handleReplayClick}
+          >
             <video
               ref={capturedVideoRef}
               className="camera-captured"
               src={media.url}
+              style={{ filter: selectedFilter }}
               autoPlay
               playsInline
               onEnded={handleCapturedVideoEnded}
-              onClick={(e) => e.stopPropagation()}
+              onClick={(event) => event.stopPropagation()}
             />
+
             {!isReplaying && (
               <button
                 type="button"
                 className="camera-replay-btn"
-                aria-label="Replay"
+                aria-label="Replay video"
                 onClick={handleReplayClick}
               >
-                <span className="camera-replay-icon">▶</span>
+                ▶
               </button>
             )}
           </div>
@@ -473,17 +670,12 @@ export default function CameraModal({
 
       <div className="camera-shade" />
 
-      {/* TOP BAR */}
+      {/* Header */}
       <header className="camera-topbar">
         <button
           type="button"
           className="camera-icon-button"
-          onClick={() => {
-            stopRecording();
-            discardMedia();
-            stopCamera();
-            onClose?.();
-          }}
+          onClick={closeCamera}
           aria-label="Close camera"
         >
           ✕
@@ -491,30 +683,43 @@ export default function CameraModal({
 
         <div className="camera-title">
           {streak > 0 ? `🔥 ${streak}` : "Camera"}
-          {recording && <span className="recording-label">● {elapsed}s</span>}
+
+          {recording && (
+            <span className="recording-label">
+              <span className="recording-dot" />
+              {elapsed}s
+            </span>
+          )}
         </div>
 
         <button
           type="button"
           className="camera-icon-button"
           onClick={flipCamera}
-          disabled={!!media || recording}
+          disabled={!!media || recording || countdown != null}
           aria-label="Flip camera"
         >
           ↻
         </button>
       </header>
 
-      {/* QUICK ACTIONS — Snapchat/Instagram style (top right rail) */}
+      {/* Quick actions */}
       {!media && (
         <div className="camera-quick-actions">
           <button
             type="button"
-            className="camera-quick-btn"
-            onClick={() => setFlash((v) => !v)}
-            aria-label="Toggle flash"
+            className={`camera-quick-btn ${
+              torchEnabled ? "is-active" : ""
+            }`}
+            onClick={toggleTorch}
+            aria-label="Toggle camera torch"
+            title={
+              torchSupported
+                ? "Toggle flash"
+                : "Flash support depends on your camera"
+            }
           >
-            <span>{flash ? "⚡" : "⚡︎"}</span>
+            <span>{torchEnabled ? "⚡" : "ϟ"}</span>
             <small>Flash</small>
           </button>
 
@@ -534,13 +739,13 @@ export default function CameraModal({
             onClick={() => onOpenGallery?.()}
             aria-label="Open gallery"
           >
-            <span>◫</span>
+            <span>▧</span>
             <small>Gallery</small>
           </button>
         </div>
       )}
 
-      {/* CALL BUTTONS — Snapchat/Instagram style */}
+      {/* Calls */}
       {!media && (onVoiceCall || onVideoCall) && (
         <div className="camera-call-rail">
           {onVoiceCall && (
@@ -553,6 +758,7 @@ export default function CameraModal({
               📞
             </button>
           )}
+
           {onVideoCall && (
             <button
               type="button"
@@ -566,46 +772,105 @@ export default function CameraModal({
         </div>
       )}
 
+      {/* Errors */}
       {error && (
         <div className="camera-error" role="alert">
-          {error}
-          <button type="button" onClick={() => setError("")}>
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setError("")}
+            aria-label="Dismiss error"
+          >
             ✕
           </button>
         </div>
       )}
 
+      {/* Countdown */}
+      {countdown != null && (
+        <div
+          className="camera-countdown"
+          aria-live="assertive"
+          aria-label={`${countdown} seconds remaining`}
+        >
+          {countdown === 0 ? "📸" : countdown}
+        </div>
+      )}
+
+      {/* Lens carousel */}
+      {!media && (
+        <div
+          className="camera-lens-carousel"
+          aria-label="Camera filters"
+        >
+          {LENSES.map((lens) => (
+            <button
+              type="button"
+              key={lens.id}
+              className={`camera-lens ${
+                activeLens === lens.id ? "is-active" : ""
+              }`}
+              onClick={() => setActiveLens(lens.id)}
+              aria-pressed={activeLens === lens.id}
+              aria-label={`${lens.name} filter`}
+            >
+              <span
+                className="camera-lens-preview"
+                style={{ filter: lens.filter }}
+              >
+                {lens.id === "normal" ? "◉" : "✦"}
+              </span>
+              <small>{lens.name}</small>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Editing tools */}
       {media && (
         <div className="camera-edit-tools">
           <button
             type="button"
-            onClick={() => setActiveTool(activeTool === "text" ? "" : "text")}
+            onClick={() =>
+              setActiveTool(activeTool === "text" ? "" : "text")
+            }
           >
-            <span> T </span>Text
+            <span>T</span> Text
           </button>
+
           <button
             type="button"
-            onClick={() => setActiveTool(activeTool === "music" ? "" : "music")}
+            onClick={() =>
+              setActiveTool(activeTool === "music" ? "" : "music")
+            }
           >
-            <span>♫</span>Music
+            <span>♫</span> Music
           </button>
+
           <button
             type="button"
-            onClick={() => setActiveTool(activeTool === "timer" ? "" : "timer")}
+            onClick={() =>
+              setActiveTool(activeTool === "timer" ? "" : "timer")
+            }
           >
-            <span>◷</span>Timer
+            <span>◷</span> Timer
           </button>
+
           <button
             type="button"
-            onClick={() => setActiveTool(activeTool === "more" ? "" : "more")}
+            onClick={() =>
+              setActiveTool(activeTool === "more" ? "" : "more")
+            }
           >
-            <span>⋯</span>More
+            <span>⋯</span> More
           </button>
         </div>
       )}
 
       {media && caption && (
-        <div className="camera-caption-preview">{caption}</div>
+        <div className="camera-caption-preview">
+          {caption}
+        </div>
       )}
 
       {media && activeTool && (
@@ -614,6 +879,7 @@ export default function CameraModal({
             type="button"
             className="camera-panel-close"
             onClick={() => setActiveTool("")}
+            aria-label="Close editing tools"
           >
             ✕
           </button>
@@ -623,7 +889,9 @@ export default function CameraModal({
               <h3>Add text</h3>
               <input
                 value={caption}
-                onChange={(event) => setCaption(event.target.value)}
+                onChange={(event) =>
+                  setCaption(event.target.value)
+                }
                 placeholder="Type something..."
                 maxLength={150}
               />
@@ -634,15 +902,15 @@ export default function CameraModal({
             <>
               <h3>Choose music</h3>
               <p className="camera-hint">
-                Select a track from your connected music library.
+                Connect a music provider to add licensed tracks.
               </p>
               <select
                 value={music}
-                onChange={(event) => setMusic(event.target.value)}
+                onChange={(event) =>
+                  setMusic(event.target.value)
+                }
               >
                 <option value="">No music</option>
-                <option value="track-1">Track 1 — connect music provider</option>
-                <option value="track-2">Track 2 — connect music provider</option>
               </select>
             </>
           )}
@@ -652,7 +920,9 @@ export default function CameraModal({
               <h3>Photo timer</h3>
               <select
                 value={timer}
-                onChange={(event) => setTimer(Number(event.target.value))}
+                onChange={(event) =>
+                  setTimer(Number(event.target.value))
+                }
               >
                 <option value={0}>No timer</option>
                 <option value={3}>3 seconds</option>
@@ -660,7 +930,7 @@ export default function CameraModal({
                 <option value={10}>10 seconds</option>
               </select>
               <p className="camera-hint">
-                The selected timer is included in the send metadata.
+                The timer starts when you tap the shutter.
               </p>
             </>
           )}
@@ -671,7 +941,9 @@ export default function CameraModal({
               <button
                 type="button"
                 className="camera-option"
-                onClick={() => setCaption((value) => value + " ✨")}
+                onClick={() =>
+                  setCaption((value) => `${value} ✨`.trim())
+                }
               >
                 Add sparkle to caption
               </button>
@@ -687,14 +959,14 @@ export default function CameraModal({
         </div>
       )}
 
-      {/* BOTTOM CONTROLS — Snapchat/Instagram style */}
+      {/* Capture controls */}
       {!media && (
         <div className="camera-bottom">
           <button
             type="button"
             className="camera-gallery-button"
             onClick={() => onOpenGallery?.()}
-            aria-label="Open gallery"
+            aria-label="Open Memories"
           >
             ▧
             <small>Memories</small>
@@ -702,7 +974,9 @@ export default function CameraModal({
 
           <button
             type="button"
-            className={`camera-shutter ${recording ? "is-recording" : ""}`}
+            className={`camera-shutter ${
+              recording ? "is-recording" : ""
+            }`}
             onPointerDown={handleShutterDown}
             onPointerUp={handleShutterUp}
             onPointerLeave={() => {
@@ -711,9 +985,36 @@ export default function CameraModal({
             onPointerCancel={() => {
               if (holdRef.current) handleShutterUp();
             }}
+            onLostPointerCapture={() => {
+              if (holdRef.current) handleShutterUp();
+            }}
             aria-label="Tap to take a photo or hold to record video"
+            disabled={sending || countdown != null}
           >
-            <span />
+            <svg
+              className="camera-shutter-ring"
+              viewBox="0 0 100 100"
+              aria-hidden="true"
+            >
+              <circle
+                className="camera-shutter-track"
+                cx="50"
+                cy="50"
+                r="45"
+              />
+              <circle
+                className="camera-shutter-progress"
+                cx="50"
+                cy="50"
+                r="45"
+                pathLength="100"
+                style={{
+                  "--progress": `${recordingProgress}%`,
+                }}
+              />
+            </svg>
+
+            <span className="camera-shutter-core" />
           </button>
 
           <button
@@ -721,22 +1022,28 @@ export default function CameraModal({
             className="camera-flip-bottom"
             onClick={flipCamera}
             aria-label="Flip camera"
+            disabled={recording}
           >
             ↻
             <small>Flip</small>
           </button>
 
-          <p className="camera-shutter-hint">Tap for photo · Hold for video</p>
+          <p className="camera-shutter-hint">
+            {recording
+              ? "Release to stop"
+              : "Tap for photo · Hold for video"}
+          </p>
         </div>
       )}
 
-      {/* SEND BAR */}
+      {/* Send bar */}
       {media && (
         <div className="camera-sendbar">
           <button
             type="button"
             className="camera-retake"
             onClick={discardMedia}
+            disabled={sending}
           >
             Retake
           </button>
@@ -745,6 +1052,7 @@ export default function CameraModal({
             type="button"
             className="camera-send-to"
             onClick={() => setShowSendSheet(true)}
+            disabled={sending}
           >
             <span>
               {recipientNames.length
@@ -756,14 +1064,29 @@ export default function CameraModal({
         </div>
       )}
 
-      {/* SEND SHEET — tap a recipient to send instantly */}
+      {/* Recipient sheet */}
       {showSendSheet && (
-        <div className="camera-sheet-backdrop">
-          <section className="camera-send-sheet">
+        <div
+          className="camera-sheet-backdrop"
+          onClick={() => {
+            if (!sending) setShowSendSheet(false);
+          }}
+        >
+          <section
+            className="camera-send-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Send to friends"
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="camera-sheet-handle" />
 
             <header>
-              <button type="button" onClick={() => setShowSendSheet(false)}>
+              <button
+                type="button"
+                onClick={() => setShowSendSheet(false)}
+                disabled={sending}
+              >
                 Cancel
               </button>
               <h3>Send To</h3>
@@ -771,27 +1094,32 @@ export default function CameraModal({
             </header>
 
             <p className="camera-hint camera-tap-hint">
-              Tap a friend to send instantly — Snapchat style.
+              Tap a friend to send your snap.
             </p>
 
             {recipients.length === 0 ? (
               <p className="camera-hint">
-                No recipient list was provided. Pass your users through the
-                recipients prop to enable tap-to-send.
+                No recipients provided. Pass your users through the
+                recipients prop to enable sending.
               </p>
             ) : (
               <div className="camera-recipient-list">
                 {recipients.map((person) => {
-                  const isSelected = selectedIds.includes(String(person.id));
+                  const isSelected = selectedIds.includes(
+                    String(person.id)
+                  );
+
                   return (
                     <button
                       type="button"
                       key={person.id}
                       className={`camera-recipient ${
                         isSelected ? "is-selected" : ""
-                      } ${sending ? "is-disabled" : ""}`}
+                      }`}
                       disabled={sending}
-                      onClick={() => handleRecipientClick(person)}
+                      onClick={() =>
+                        handleRecipientClick(person)
+                      }
                     >
                       <span className="camera-avatar">
                         {person.avatar ? (
@@ -806,7 +1134,9 @@ export default function CameraModal({
                       </span>
 
                       <span
-                        className={`camera-check ${isSelected ? "checked" : ""}`}
+                        className={`camera-check ${
+                          isSelected ? "checked" : ""
+                        }`}
                       >
                         {isSelected ? (sending ? "…" : "✓") : ""}
                       </span>
