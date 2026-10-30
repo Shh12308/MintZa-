@@ -75,7 +75,7 @@ const ProfileStep = React.memo(function ProfileStep({
         if (isOAuth) {
           // OAuth users update their existing account profile.
           // The backend route uses /api/users/profile (plural).
-          res = await fetch(`${API_BASE}/api/users/profile`, {
+          res = await fetch(`${BACKEND}/api/users/profile`, {
             method: "PUT",
             headers: {
               "Content-Type": "application/json",
@@ -96,7 +96,7 @@ const ProfileStep = React.memo(function ProfileStep({
           }
         } else {
           // Register a new account.
-          res = await fetch(`${API_BASE}/api/auth/register`, {
+          res = await fetch(`${BACKEND}/api/auth/register`, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
