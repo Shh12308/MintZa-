@@ -1,8 +1,5 @@
 import React, { useState, useCallback, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
-import { BACKEND } from "../../utils/api";
 import {
-  API_BASE,
   BASE_INPUT_CLASS,
   BTN_PRIMARY,
   calcPasswordStrength,
@@ -13,14 +10,11 @@ import { ChevronIcon } from "../icons";
 const CredentialsStep = React.memo(function CredentialsStep({
   signupForm,
   setSignupForm,
-  isOAuth,
-  oauthToken,
   onGoBack,
   onAdultProceed,
+  onGoToKidsAuth,
 }) {
-  const navigate = useNavigate();
   const [status, setStatus] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
 
   // ── Fix #14: derived values, no effects ──
   const passwordStrength = useMemo(
@@ -57,75 +51,22 @@ const CredentialsStep = React.memo(function CredentialsStep({
       if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
 
       if (isNaN(age) || age < 1) return setStatus("Invalid date.");
-      if (!isOAuth) {
-        if (!emailValid) return setStatus("Invalid email.");
-        if (passwordStrength < 3) return setStatus("Password is too weak.");
-      }
-
-      const dob = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-
-      // ── Kids flow ──
+      // Children must use the separate guardian-approved Kids registration.
+      // Do not create or convert a regular adult account here.
       if (age <= 12) {
-        setIsLoading(true);
-        setStatus("Creating safe Kids Account...");
-        try {
-          const generatedUsername = `user_${Math.floor(Math.random() * 1_000_000)}`;
-          let res, data;
-
-          if (isOAuth) {
-            res = await fetch(`${BACKEND}/api/user/profile`, {
-              method: "PUT",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${oauthToken}`,
-              },
-              body: JSON.stringify({
-                username: generatedUsername,
-                dob,
-                profile_url: null,
-                is_kids: true,
-              }),
-            });
-            data = await res.json();
-            if (!res.ok) throw new Error(data.error || "Profile update failed");
-          } else {
-            res = await fetch(`${BACKEND}/api/auth/register`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                username: generatedUsername,
-                email: signupForm.email,
-                password: signupForm.password,
-                dob,
-                profile_url: null,
-                is_kids: true,
-              }),
-            });
-            data = await res.json();
-            if (!res.ok) throw new Error(data.error || "Signup failed");
-            if (data.token) {
-              localStorage.setItem("mintza_token", data.token);
-              localStorage.setItem("mintza_user", JSON.stringify(data.user));
-            }
-          }
-
-          setStatus("✅ Account created!");
-          // Fix #13: React Router navigation
-          setTimeout(() => navigate("/kids"), 1000);
-        } catch (err) {
-          if (err instanceof DOMException) return;
-          setStatus("❌ " + err.message);
-          setIsLoading(false);
-        }
+        onGoToKidsAuth();
         return;
       }
 
-      // ── Adult flow — delegate to parent ──
+      // ── Adult flow — existing validation and behavior ──
+      if (!emailValid) return setStatus("Invalid email.");
+      if (passwordStrength < 3) return setStatus("Password is too weak.");
+
       onAdultProceed();
     },
     [
-      signupForm, isOAuth, oauthToken, emailValid,
-      passwordStrength, navigate, onAdultProceed,
+      signupForm, emailValid, passwordStrength,
+      onAdultProceed, onGoToKidsAuth,
     ]
   );
 
@@ -140,18 +81,7 @@ const CredentialsStep = React.memo(function CredentialsStep({
         </button>
       )}
 
-      {isOAuth ? (
-        <>
-          <h2 className="text-xl font-bold mb-2">Complete Profile</h2>
-          <div className="mb-6 flex items-center gap-2 text-sm text-gray-400">
-            <span className="w-2 h-2 rounded-full bg-green-500" />
-            Signed in as{" "}
-            <span className="text-white font-medium">{signupForm.email}</span>
-          </div>
-        </>
-      ) : (
-        <h2 className="text-xl font-bold mb-6">Create Account</h2>
-      )}
+      <h2 className="text-xl font-bold mb-6">Create Account</h2>
 
       {status && (
         <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-xs text-red-400">
@@ -160,8 +90,7 @@ const CredentialsStep = React.memo(function CredentialsStep({
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        {!isOAuth && (
-          <>
+        <>
             <input
               name="email"
               type="email"
@@ -199,8 +128,7 @@ const CredentialsStep = React.memo(function CredentialsStep({
               )}
             </div>
             <div className="h-2" />
-          </>
-        )}
+        </>
 
         {/* DOB selects */}
         <div>
@@ -244,10 +172,9 @@ const CredentialsStep = React.memo(function CredentialsStep({
 
         <button
           type="submit"
-          disabled={isLoading}
-          className={`${BTN_PRIMARY} disabled:opacity-50 disabled:cursor-not-allowed`}
+          className={BTN_PRIMARY}
         >
-          {isLoading ? "Processing..." : isOAuth ? "Continue" : "Next"}
+          Next
         </button>
       </form>
     </div>

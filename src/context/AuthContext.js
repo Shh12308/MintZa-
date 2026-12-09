@@ -1,62 +1,106 @@
 import { createContext, useContext, useState, useEffect } from "react";
-import { BACKEND } from "../utils/api"; // Adjust if your api.js exports differently
+import { BACKEND } from "../utils/api";
 
 const AuthContext = createContext(undefined);
+
+const getTokenEntry = () => {
+  const keys = [
+    "mintza_token",
+    "token",
+    "accessToken",
+    "access_token",
+    "authToken",
+  ];
+
+  for (const key of keys) {
+    const token = localStorage.getItem(key);
+    if (token) return { key, token };
+  }
+
+  return null;
+};
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem("authToken");
+    let cancelled = false;
 
     const fetchUser = async () => {
-      if (!token) {
-        setLoading(false);
+      const tokenEntry = getTokenEntry();
+
+      if (!tokenEntry) {
+        if (!cancelled) setLoading(false);
         return;
       }
 
+      const { key: tokenKey, token } = tokenEntry;
+
       try {
-        const data = await BACKEND.get("/api/auth/me");
-        setUser(data.user);
+        const res = await fetch(`${BACKEND}/api/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        if (!res.ok) {
+          throw new Error(`Session validation failed (${res.status})`);
+        }
+
+        const data = await res.json();
+
+        if (!cancelled) {
+          setUser(data.user || null);
+        }
       } catch (err) {
-        console.error("Failed to fetch authenticated user:", err);
-        localStorage.removeItem("authToken");
-        setUser(null);
+        console.error("Failed to restore authenticated session:", err);
+
+        if (!cancelled) {
+          setUser(null);
+          localStorage.removeItem(tokenKey);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchUser();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const login = async (email, password) => {
-    const BACKEND_URL =
-      import.meta.env.VITE_BACKEND_URL || "https://quick-production-b60d.up.railway.app";
-
-    const res = await fetch(`${BACKEND_URL}/api/auth/login`, {
+    const res = await fetch(`${BACKEND}/api/auth/login`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
     });
 
-    if (!res.ok) {
-      throw new Error(await res.text());
-    }
-
     const data = await res.json();
 
-    localStorage.setItem("authToken", data.token);
+    if (!res.ok) {
+      throw new Error(data.error || data.message || "Login failed");
+    }
+
+    if (!data.token || !data.user) {
+      throw new Error("Login response did not include a user and token");
+    }
+
+    localStorage.setItem("mintza_token", data.token);
+    localStorage.setItem("activeAccount", JSON.stringify(data.user));
     setUser(data.user);
 
     return data;
   };
 
   const logout = () => {
+    localStorage.removeItem("mintza_token");
+    localStorage.removeItem("token");
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("access_token");
     localStorage.removeItem("authToken");
+    localStorage.removeItem("activeAccount");
     setUser(null);
   };
 
@@ -68,6 +112,7 @@ export const AuthProvider = ({ children }) => {
         login,
         logout,
         loading,
+        isAuthenticated: Boolean(user),
       }}
     >
       {children}

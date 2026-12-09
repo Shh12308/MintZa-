@@ -1,70 +1,66 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { BACKEND } from "../utils/api";
+import { useAuth } from "../context/AuthContext";
 
 export default function Callback() {
   const navigate = useNavigate();
+  const { setUser } = useAuth();
 
   useEffect(() => {
+    let cancelled = false;
+
     const run = async () => {
       try {
-        const token = localStorage.getItem("token");
+        const token =
+          localStorage.getItem("mintza_token") ||
+          localStorage.getItem("token");
 
-        let res = await fetch(`${BACKEND}/api/user/access`, {
-          method: "GET",
-          credentials: "include",
-          headers: token
-            ? { Authorization: `Bearer ${token}` }
-            : undefined,
-        });
-
-        // ✅ IF USER DOESN’T EXIST → CREATE THEM
-        if (res.status === 401) {
-          console.log("User not found, creating account...");
-
-          const createRes = await fetch(`${BACKEND}/api/auth/create`, {
-            method: "POST",
-            credentials: "include",
-            headers: {
-              "Content-Type": "application/json",
-              ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            },
-          });
-
-          if (!createRes.ok) {
-            throw new Error("Account creation failed");
-          }
-
-          // retry access after creating account
-          res = await fetch(`${BACKEND}/api/user/access`, {
-            method: "GET",
-            credentials: "include",
-            headers: token
-              ? { Authorization: `Bearer ${token}` }
-              : undefined,
-          });
+        if (!token) {
+          throw new Error("Registration token was not found.");
         }
+
+        const res = await fetch(`${BACKEND}/api/auth/me`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
 
         const data = await res.json();
 
-        // ✅ STORE USER (optional but recommended)
-        localStorage.setItem("activeAccount", JSON.stringify(data));
-
-        // ✅ ROUTE
-        if (data.is_kid) {
-          navigate("/kids", { replace: true });
-        } else {
-          navigate("/", { replace: true });
+        if (!res.ok || !data.user) {
+          throw new Error(
+            data.error || "Could not verify the new account."
+          );
         }
 
+        if (cancelled) return;
+
+        localStorage.setItem("mintza_token", token);
+        localStorage.setItem("mintza_user", JSON.stringify(data.user));
+        localStorage.setItem("activeAccount", JSON.stringify(data.user));
+
+        setUser(data.user);
+
+        navigate(
+          data.user.is_kid || data.user.is_kids ? "/kids" : "/",
+          { replace: true }
+        );
       } catch (err) {
-        console.error("Callback error:", err);
-        navigate("/login", { replace: true });
+        console.error("Registration callback error:", err);
+
+        if (!cancelled) {
+          navigate("/auth", { replace: true });
+        }
       }
     };
 
     run();
-  }, [navigate]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate, setUser]);
 
   return (
     <div style={container}>

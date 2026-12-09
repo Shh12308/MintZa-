@@ -1,8 +1,9 @@
 // src/context/WatchHistoryContext.js
 import { createContext, useContext, useEffect, useState } from "react";
 import axios from "axios";
+import { BACKEND } from "../utils/api";
 
-const API = import.meta.env.VITE_API_URL;
+const API = BACKEND;
 
 // Tabs for filtering
 const tabs = ["all", "video", "short", "music", "likes"];
@@ -14,7 +15,7 @@ export const WatchHistoryProvider = ({ children }) => {
   const [history, setHistory] = useState([]);
   const [activeTab, setActiveTab] = useState("all");
   const [loading, setLoading] = useState(true);
-  const token = localStorage.getItem("token");
+  const token = localStorage.getItem("mintza_token") || localStorage.getItem("token");
 
   const fetchHistory = async (type = activeTab) => {
     setLoading(true);

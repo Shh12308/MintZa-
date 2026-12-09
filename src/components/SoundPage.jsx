@@ -12,6 +12,7 @@ import {
 } from "react-router-dom";
 
 import axios from "axios";
+import { BACKEND } from "../utils/api";
 
 import {
   ArrowLeft,
@@ -30,9 +31,7 @@ import {
   VolumeX,
 } from "lucide-react";
 
-const API_BASE =
-  process.env.REACT_APP_API_URL ||
-  "https://quick-production-b60d.up.railway.app";
+const API_BASE = BACKEND;
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem("mintza_token");

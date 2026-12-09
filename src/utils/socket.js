@@ -1,6 +1,7 @@
 import { io } from "socket.io-client";
+import { BACKEND } from "./api";
 
-export const socket = io(process.env.REACT_APP_BACKEND_URL, {
+export const socket = io(BACKEND, {
   withCredentials: true,
 });
 

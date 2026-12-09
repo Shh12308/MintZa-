@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { BACKEND } from '../utils/api';
 import { loadStripe } from '@stripe/stripe-js';
 import { useNavigate } from 'react-router-dom';
 import { 
@@ -25,7 +26,6 @@ const Premium = () => {
   const [processingPlan, setProcessingPlan] = useState(null);
   const navigate = useNavigate();
 
-  const BACKEND_URL = 'https://quick-production-b60d.up.railway.app';
   const authToken = localStorage.getItem("mintza_token");
 
   useEffect(() => {
@@ -37,7 +37,7 @@ const Premium = () => {
       try {
         const token = localStorage.getItem('mintza_token');
         if (token) {
-          const response = await fetch(`${BACKEND_URL}/api/auth/me`, {
+          const response = await fetch(`${BACKEND}/api/auth/me`, {
             headers: {
               'Authorization': `Bearer ${token}`,
               'Content-Type': 'application/json'
@@ -77,7 +77,7 @@ const toggleFaq = (index) => {
     setLoading(true);
 
     try {
-      const token = localStorage.getItem('authToken');
+      const token = localStorage.getItem('mintza_token');
 
       const tierMap = {
         monthly: 1,
@@ -85,7 +85,7 @@ const toggleFaq = (index) => {
         elite: 3
       };
 
-      const response = await fetch(`${BACKEND_URL}/api/subscriptions/checkout`, {
+      const response = await fetch(`${BACKEND}/api/subscriptions/checkout`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,

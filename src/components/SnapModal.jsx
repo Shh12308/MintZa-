@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import PhotoEditor from "./PhotoEditor.jsx";
+import { BACKEND } from "../utils/api";
 
-const BACKEND = "https://quick-production-b60d.up.railway.app";
+
 const MAX_VIDEO_SECONDS = 60;
 const MAX_MEDIA_BYTES = 100 * 1024 * 1024;
 const HOLD_DELAY_MS = 200;

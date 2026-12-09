@@ -2,8 +2,9 @@
 import { useEffect, useState } from "react";
 import { io } from "socket.io-client";
 import { startCall, endCall, getAgoraToken } from "../utils/callApi";
+import { BACKEND } from "../utils/api";
 
-const SOCKET_URL = process.env.REACT_APP_BACKEND_URL || "http://localhost:8080";
+const SOCKET_URL = BACKEND;
 
 export const useCallManager = () => {
   const [socket, setSocket] = useState(null);

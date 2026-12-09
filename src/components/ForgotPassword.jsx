@@ -1,8 +1,8 @@
 import React, { useState, useRef } from 'react';
+import { BACKEND } from '../utils/api';
 
 // --- CONFIGURATION ---
 // Change this to your actual backend URL
-const API_URL = 'https://quick-production-b60d.up.railway.app'; 
 
 // --- STYLES (CSS-in-JS) ---
 const styles = {
@@ -176,7 +176,7 @@ const ForgotPassword = () => {
     setLoading(true);
 
     try {
-      const res = await fetch(`${API_URL}/api/forgot-password`, {
+      const res = await fetch(`${BACKEND}/api/forgot-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email })
@@ -248,7 +248,7 @@ const ForgotPassword = () => {
     setLoading(true);
 
     try {
-      const res = await fetch(`${API_URL}/api/verify-code`, {
+      const res = await fetch(`${BACKEND}/api/verify-code`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, code: fullCode })
@@ -282,7 +282,7 @@ const ForgotPassword = () => {
     setLoading(true);
 
     try {
-      const res = await fetch(`${API_URL}/api/reset-password`, {
+      const res = await fetch(`${BACKEND}/api/reset-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 

@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import Chart from "chart.js/auto";
 import { io } from "socket.io-client";
+import { BACKEND } from "../utils/api";
 
 export default function CreatorDashboard({ userEmail }) {
   const [dashboardData, setDashboardData] = useState(null);
@@ -15,7 +16,7 @@ export default function CreatorDashboard({ userEmail }) {
   const countryChartInstance = useRef(null);
   const retentionChartInstance = useRef(null);
 
-  const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
+  const BACKEND_URL = BACKEND;
 
   // ✅ Initialize Socket
   const socket = useRef(io(BACKEND_URL)).current;

@@ -9,7 +9,6 @@ const UsernameStep = React.memo(function UsernameStep({
   emailStatus,
   isCheckingAvailability,
   suggestions,
-  isOAuth,
   onContinue,
   onGoBack,
 }) {
@@ -29,7 +28,7 @@ const UsernameStep = React.memo(function UsernameStep({
 
   const isReady =
     usernameStatus === "available" &&
-    (isOAuth || emailStatus === "available") &&
+    emailStatus === "available" &&
     !isCheckingAvailability &&
     username.trim().length >= 3;
 
@@ -122,7 +121,7 @@ const UsernameStep = React.memo(function UsernameStep({
       )}
 
 
-      {!isOAuth && emailStatus === "taken" && (
+      {emailStatus === "taken" && (
         <div className="mb-3 p-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs">
           Email is already registered.
         </div>

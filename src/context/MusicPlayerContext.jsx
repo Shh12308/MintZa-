@@ -45,32 +45,7 @@ export const MusicPlayerProvider = ({ children }) => {
   // GET BACKEND URL
   // ==========================================
 
-  const getBackendUrl = useCallback(() => {
-    if (BACKEND) {
-      return BACKEND;
-    }
-
-    const envUrl =
-      import.meta.env?.VITE_BACKEND_URL ||
-      import.meta.env?.VITE_API_URL ||
-      import.meta.env?.REACT_APP_BACKEND_URL ||
-      import.meta.env?.REACT_APP_API_URL;
-
-    if (envUrl) {
-      return envUrl;
-    }
-
-    if (
-      typeof window !== "undefined" &&
-      window.__ENV__?.BACKEND_URL
-    ) {
-      return window.__ENV__.BACKEND_URL;
-    }
-
-    console.error("❌ NO BACKEND URL FOUND");
-
-    return null;
-  }, []);
+  const getBackendUrl = useCallback(() => BACKEND, []);
 
   // ==========================================
   // GET AUTH TOKEN

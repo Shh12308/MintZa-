@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useCallback } from "react";
 import axios from "axios";
+import { BACKEND } from "../utils/api";
 
-const API = "https://quick-production-b60d.up.railway.app/api";
+const API = `${BACKEND}/api`;
 
 const getToken = () => {
   return localStorage.getItem("mintza_token");

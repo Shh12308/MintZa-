@@ -2,8 +2,9 @@
 // BACKEND
 // ============================================================
 
-export const BACKEND =
-  "https://quick-production-b60d.up.railway.app";
+import { BACKEND } from "../config";
+export { BACKEND };
+export const BACKEND_URL = BACKEND;
 
 // ============================================================
 // AUTH

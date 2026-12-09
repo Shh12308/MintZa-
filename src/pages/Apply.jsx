@@ -1,7 +1,7 @@
 import React, { useState } from "react";
+import { BACKEND } from "../utils/api";
 
 export default function ApplyPage() {
-  const BACKEND_URL = "https://quick-production-b60d.up.railway.app"; // <-- Replace with your backend endpoint
 
   const [formData, setFormData] = useState({
     position: "",
@@ -77,7 +77,7 @@ export default function ApplyPage() {
       if (showQuestion) data.append("questionAnswer", formData.questionAnswer);
       if (formData.resume) data.append("resume", formData.resume);
 
-      const res = await fetch(`${BACKEND_URL}/applications`, {
+      const res = await fetch(`${BACKEND}/applications`, {
         method: "POST",
         body: data,
       });

@@ -1,7 +1,7 @@
 // AdminMessageDashboard.js
 import { useEffect, useState } from "react";
 import io from "socket.io-client";
-import { BACKEND_URL } from "../config";
+import { BACKEND_URL } from "../utils/api";
 
 const socket = io(BACKEND_URL);
 

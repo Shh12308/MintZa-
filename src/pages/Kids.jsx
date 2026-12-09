@@ -16,7 +16,7 @@ function Icon({ name, size = 22, stroke = "currentColor", fill = "none" }) {
     strokeWidth: 2,
     strokeLinecap: "round",
     strokeLinejoin: "round",
-    ariaHidden: true,
+    "aria-hidden": true,
   };
 
   switch (name) {
@@ -156,7 +156,7 @@ function VideoCard({ video }) {
 
   return (
     <Link
-      to={`/kids-watch/${video.id}`}
+      to={`/kids/watch/${video.id}`}
       style={{
         textDecoration: "none",
         color: "inherit",
@@ -195,9 +195,6 @@ function VideoCard({ video }) {
           </h3>
 
           <div style={styles.cardMeta}>
-            {video.author_name && (
-              <span>{video.author_name}</span>
-            )}
 
             {video.views !== undefined && (
               <span>{formatViews(video.views)} views</span>
@@ -219,6 +216,7 @@ export default function KidsBrowse() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [error, setError] = useState("");
+  const [authRequired, setAuthRequired] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -226,20 +224,47 @@ export default function KidsBrowse() {
     async function loadVideos() {
       setLoading(true);
       setError("");
+      setAuthRequired(false);
 
       try {
+        const kidsToken = localStorage.getItem("kids_token");
+        if (!kidsToken) {
+          if (!cancelled) {
+            setAuthRequired(true);
+            setError("Please sign in with your Kids account to view videos.");
+            setVideos([]);
+          }
+          return;
+        }
+
         const response = await fetch(`${BACKEND}/api/kids/videos`, {
           credentials: "include",
+          headers: { Authorization: `Bearer ${kidsToken}` },
         });
 
-        if (!response.ok) {
-          throw new Error("Unable to load videos");
+        if (response.status === 401 || response.status === 403) {
+          if (response.status === 401) {
+            localStorage.removeItem("kids_token");
+          }
+
+          if (!cancelled) {
+            setAuthRequired(true);
+            setError(
+              response.status === 401
+                ? "Your Kids session has expired. Please sign in again."
+                : "This Kids account cannot access videos right now. Please sign in or ask a parent or guardian for help."
+            );
+            setVideos([]);
+          }
+          return;
         }
+
+        if (!response.ok) throw new Error("Unable to load videos");
 
         const data = await response.json();
 
         if (!cancelled) {
-          setVideos(Array.isArray(data) ? data : []);
+          setVideos(Array.isArray(data.videos) ? data.videos : []);
         }
       } catch (err) {
         console.error("Kids videos failed:", err);
@@ -269,8 +294,7 @@ export default function KidsBrowse() {
       const matchesSearch =
         !query ||
         video?.title?.toLowerCase().includes(query) ||
-        video?.description?.toLowerCase().includes(query) ||
-        video?.author_name?.toLowerCase().includes(query);
+        video?.description?.toLowerCase().includes(query);
 
       const videoCategory = getCategory(video);
 
@@ -387,7 +411,7 @@ export default function KidsBrowse() {
                   const first = filteredVideos[0];
 
                   if (first?.id) {
-                    window.location.href = `/kids-watch/${first.id}`;
+                    window.location.href = `/kids/watch/${first.id}`;
                   }
                 }}
                 style={styles.watchButton}
@@ -509,20 +533,26 @@ export default function KidsBrowse() {
             </div>
 
             <h3 style={styles.emptyTitle}>
-              Videos aren't available
+              {authRequired ? "Kids sign-in required" : "Videos aren't available"}
             </h3>
 
             <p style={styles.emptyText}>
-              Please try again in a moment.
+              {error}
             </p>
 
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              style={styles.retryButton}
-            >
-              Try again
-            </button>
+            {authRequired ? (
+              <Link to="/auth" style={styles.retryButton}>
+                Kids sign in
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                style={styles.retryButton}
+              >
+                Try again
+              </button>
+            )}
           </div>
         )}
 

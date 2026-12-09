@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import AgoraRTC from "agora-rtc-sdk-ng";
 import { useAuth } from "../context/AuthContext";
 import GiftAnimation from "./GiftAnimation";
+import { BACKEND } from "../utils/api";
 
 export default function LiveStreamCreator({ channelId }) {
   const { user } = useAuth();
@@ -45,7 +46,7 @@ export default function LiveStreamCreator({ channelId }) {
       const uid = Math.floor(Math.random() * 100000);
 
       // Fetch token from backend
-      const tokenRes = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/agora/token`, {
+      const tokenRes = await fetch(`${BACKEND}/api/agora/token`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ channelName: channelId, uid }),

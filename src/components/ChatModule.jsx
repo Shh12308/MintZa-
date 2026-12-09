@@ -27,6 +27,7 @@ import {
   Share,
   Pin,
   Edit2,
+  Eye,
   Reply,
   ChevronLeft,
   CheckCircle2,
@@ -517,6 +518,122 @@ async function nativeFileToBlob(fp, mime) {
 
   return new Blob([a], {
     type: mime,
+  });
+}
+
+/* =========================================================
+   OFFLINE CHAT MEDIA STORAGE
+   ========================================================= */
+
+const CHAT_OFFLINE_MEDIA_DB = "mintza-chat-offline-media";
+const CHAT_OFFLINE_MEDIA_STORE = "media";
+let chatOfflineMediaDbPromise = null;
+
+function openChatOfflineMediaDB() {
+  if (chatOfflineMediaDbPromise) {
+    return chatOfflineMediaDbPromise;
+  }
+
+  chatOfflineMediaDbPromise = new Promise((resolve, reject) => {
+    if (!window.indexedDB) {
+      reject(new Error("IndexedDB is unavailable"));
+      return;
+    }
+
+    const request = window.indexedDB.open(
+      CHAT_OFFLINE_MEDIA_DB,
+      1
+    );
+
+    request.onupgradeneeded = () => {
+      const db = request.result;
+
+      if (!db.objectStoreNames.contains(CHAT_OFFLINE_MEDIA_STORE)) {
+        db.createObjectStore(CHAT_OFFLINE_MEDIA_STORE, {
+          keyPath: "key",
+        });
+      }
+    };
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(
+      request.error || new Error("Unable to open offline media storage")
+    );
+    request.onblocked = () => reject(
+      new Error("Offline media storage upgrade is blocked")
+    );
+  }).catch((error) => {
+    chatOfflineMediaDbPromise = null;
+    throw error;
+  });
+
+  return chatOfflineMediaDbPromise;
+}
+
+async function putChatOfflineMedia(key, blob) {
+  if (!(blob instanceof Blob)) {
+    throw new Error("Offline media must be a Blob");
+  }
+
+  const db = await openChatOfflineMediaDB();
+  const transaction = db.transaction(
+    CHAT_OFFLINE_MEDIA_STORE,
+    "readwrite"
+  );
+
+  transaction.objectStore(CHAT_OFFLINE_MEDIA_STORE).put({
+    key,
+    blob,
+  });
+
+  await new Promise((resolve, reject) => {
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(
+      transaction.error || new Error("Unable to save offline media")
+    );
+    transaction.onabort = () => reject(
+      transaction.error || new Error("Offline media save was aborted")
+    );
+  });
+}
+
+async function getChatOfflineMedia(key) {
+  const db = await openChatOfflineMediaDB();
+  const transaction = db.transaction(
+    CHAT_OFFLINE_MEDIA_STORE,
+    "readonly"
+  );
+  const request = transaction
+    .objectStore(CHAT_OFFLINE_MEDIA_STORE)
+    .get(key);
+
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(
+      request.result?.blob || null
+    );
+    request.onerror = () => reject(
+      request.error || new Error("Unable to read offline media")
+    );
+  });
+}
+
+async function deleteChatOfflineMedia(key) {
+  const db = await openChatOfflineMediaDB();
+  const transaction = db.transaction(
+    CHAT_OFFLINE_MEDIA_STORE,
+    "readwrite"
+  );
+
+  transaction.objectStore(CHAT_OFFLINE_MEDIA_STORE).delete(key);
+
+  await new Promise((resolve, reject) => {
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(
+      transaction.error || new Error("Unable to delete offline media")
+    );
+    transaction.onabort = () => reject(
+      transaction.error || new Error("Offline media deletion was aborted")
+    );
   });
 }
 
@@ -1324,10 +1441,10 @@ const ChatSettingsModal = ({
             className="text-[11px] mt-1"
             style={{ color: T.textMuted }}
           >
-            {otherUser?.username
-              ? `@${otherUser.username}`
-              : chat.type === "group"
-                ? `${chat.participants.length} members`
+            {chat.type === "group"
+              ? `${chat.participants.length + 1} members`
+              : otherUser?.username
+                ? `@${otherUser.username}`
                 : "Private chat"}
           </p>
         </div>
@@ -1642,6 +1759,8 @@ const MessageActionPopup = ({
   onPin,
   onReply,
 }) => {
+  const [showReadBy, setShowReadBy] = useState(false);
+
   if (!message) return null;
 
   const own = message.fromSelf;
@@ -1654,6 +1773,18 @@ const MessageActionPopup = ({
             label: "Edit",
             color: T.accentMid,
             action: onEdit,
+          },
+        ]
+      : []),
+
+    ...(own && isGroup
+      ? [
+          {
+            icon: Eye,
+            label: "Read by",
+            color: T.accentMid,
+            action: () => setShowReadBy(true),
+            keepOpen: true,
           },
         ]
       : []),
@@ -1725,11 +1856,12 @@ const MessageActionPopup = ({
         )}
       </div>
 
-      {actions.map((a, i) => (
+      {!showReadBy && actions.map((a, i) => (
         <button
           key={i}
-          onClick={() => {
-            onClose();
+          onClick={(event) => {
+            event.stopPropagation();
+            if (!a.keepOpen) onClose();
             a.action();
           }}
           className="flex items-center gap-2.5 w-full px-3 py-2 text-left text-[13px] font-medium transition hover:bg-white/5"
@@ -1743,6 +1875,58 @@ const MessageActionPopup = ({
           {a.label}
         </button>
       ))}
+
+      {showReadBy && (
+        <div className="px-3 py-2 min-w-[220px] max-w-[280px]">
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <span className="text-sm font-semibold" style={{ color: T.textPrimary }}>
+              Read by
+            </span>
+            <button
+              onClick={(event) => {
+                event.stopPropagation();
+                setShowReadBy(false);
+              }}
+              className="text-xs px-2 py-1 rounded hover:bg-white/10"
+              style={{ color: T.textSecondary }}
+            >
+              Back
+            </button>
+          </div>
+
+          {Array.isArray(message.read_by) && message.read_by.length > 0 ? (
+            <div className="max-h-56 overflow-y-auto space-y-2">
+              {message.read_by.map((reader, index) => {
+                const readDate = reader.readAt
+                  ? new Date(reader.readAt)
+                  : null;
+                const readTime = readDate && !Number.isNaN(readDate.getTime())
+                  ? readDate.toLocaleString()
+                  : "Time unavailable";
+
+                return (
+                  <div
+                    key={`${reader.userId ?? reader.username ?? "reader"}-${index}`}
+                    className="flex flex-col gap-0.5 py-1 border-b last:border-b-0"
+                    style={{ borderColor: T.border }}
+                  >
+                    <span className="text-[13px] font-medium" style={{ color: T.textPrimary }}>
+                      {reader.username || "Unknown user"}
+                    </span>
+                    <span className="text-[11px]" style={{ color: T.textSecondary }}>
+                      {readTime}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-xs py-2" style={{ color: T.textSecondary }}>
+              No one has read this message yet.
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 };
@@ -2191,6 +2375,9 @@ const [selectedSnap, setSelectedSnap] = useState(null);
   const [otherUser, setOtherUser] =
     useState(null);
 
+  const [otherUsers, setOtherUsers] =
+    useState([]);
+
   const [error, setError] =
     useState("");
 
@@ -2286,7 +2473,7 @@ const [selectedSnap, setSelectedSnap] = useState(null);
       type: propChatType || "private",
       snapStreak: otherUser?.snapStreak ?? otherUser?.snap_streak ?? 0,
       snapStreakExpiresAt: otherUser?.snapStreakExpiresAt ?? null,
-      participants: [],
+      participants: otherUsers,
     }),
     [
       realChatId,
@@ -2294,6 +2481,7 @@ const [selectedSnap, setSelectedSnap] = useState(null);
       propChatAvatar,
       propChatType,
       otherUser,
+      otherUsers,
     ]
   );
 
@@ -2516,9 +2704,14 @@ const [selectedSnap, setSelectedSnap] = useState(null);
         setMeId(d.meId);
       }
 
-      if (d.otherUser) {
-        setOtherUser(d.otherUser);
-      }
+      const fetchedOtherUsers = Array.isArray(d.otherUsers)
+        ? d.otherUsers
+        : d.otherUser
+          ? [d.otherUser]
+          : [];
+
+      setOtherUsers(fetchedOtherUsers);
+      setOtherUser(d.otherUser || fetchedOtherUsers[0] || null);
 
       if (
         String(cid) !==
@@ -3290,12 +3483,12 @@ const [selectedSnap, setSelectedSnap] = useState(null);
      OFFLINE QUEUE
   ======================================================= */
 
-  const getQueue = useCallback(() => {
-    if (!chat.id) return [];
+  const getQueue = useCallback((chatId = chat.id) => {
+    if (!chatId) return [];
 
     try {
       const raw = localStorage.getItem(
-        `queue_${chat.id}`
+        `queue_${chatId}`
       );
 
       const parsed = raw
@@ -3311,17 +3504,17 @@ const [selectedSnap, setSelectedSnap] = useState(null);
   }, [chat.id]);
 
   const saveQueue = useCallback(
-    (queue) => {
-      if (!chat.id) return;
+    (queue, chatId = chat.id) => {
+      if (!chatId) return;
 
       try {
         if (!queue.length) {
           localStorage.removeItem(
-            `queue_${chat.id}`
+            `queue_${chatId}`
           );
         } else {
           localStorage.setItem(
-            `queue_${chat.id}`,
+            `queue_${chatId}`,
             JSON.stringify(queue)
           );
         }
@@ -3338,7 +3531,13 @@ const [selectedSnap, setSelectedSnap] = useState(null);
 
   const sendToServer = useCallback(
     async (msg, retry = false) => {
-      if (!msg) return;
+      if (!msg) return false;
+
+      // Keep every send tied to the chat where it originated.
+      const targetChatId =
+        msg.chatId || realChatIdRef.current;
+
+      if (!targetChatId) return false;
 
       if (blockedRef.current) {
         setMessages((p) =>
@@ -3361,6 +3560,12 @@ const [selectedSnap, setSelectedSnap] = useState(null);
         return;
       }
 
+      const blobLike =
+        msg.content instanceof Blob ||
+        (typeof msg.content === "string" &&
+          (msg.content.startsWith("blob:") ||
+            msg.content.startsWith("file://")));
+
       /*
        * IMPORTANT:
        *
@@ -3374,8 +3579,8 @@ const [selectedSnap, setSelectedSnap] = useState(null);
        * Text and already-uploaded remote media are safe
        * to queue in localStorage.
        */
-      if (!isConnected && !retry) {
-        const queue = getQueue();
+      if (!navigator.onLine && !retry) {
+        const queue = getQueue(targetChatId);
 
         const exists = queue.some(
           (m) =>
@@ -3383,22 +3588,103 @@ const [selectedSnap, setSelectedSnap] = useState(null);
             String(msg.id)
         );
 
+        let offlineMediaKey = msg.offlineMediaKey || null;
+
+        if (blobLike) {
+          try {
+            let offlineBlob;
+
+            if (
+              typeof msg.content === "string" &&
+              msg.content.startsWith("file://")
+            ) {
+              offlineBlob = await nativeFileToBlob(
+                msg.content,
+                msg.type === "voice"
+                  ? "audio/aac"
+                  : msg.type === "video"
+                    ? "video/mp4"
+                    : "image/jpeg"
+              );
+            } else if (msg.content instanceof Blob) {
+              offlineBlob = msg.content;
+            } else {
+              const response = await fetch(msg.content);
+
+              if (!response.ok) {
+                throw new Error("Unable to read local media");
+              }
+
+              offlineBlob = await response.blob();
+            }
+
+            offlineMediaKey =
+              `chat:${targetChatId}:message:${msg.id}`;
+
+            await putChatOfflineMedia(
+              offlineMediaKey,
+              offlineBlob
+            );
+          } catch (error) {
+            console.error(
+              "Unable to preserve offline chat media:",
+              error
+            );
+
+            setMessages((p) =>
+              p.map((m) =>
+                String(m.id) === String(msg.id)
+                  ? {
+                      ...m,
+                      failed: true,
+                      isQueued: false,
+                      status: "failed",
+                    }
+                  : m
+              )
+            );
+
+            flashError(
+              "Unable to save this attachment for offline sending"
+            );
+
+            return false;
+          }
+        }
+
         if (!exists) {
           /*
-           * Only JSON-safe messages can be stored
-           * in localStorage.
+           * Keep binary media in IndexedDB.
+           * localStorage stores only its reference.
            */
           const serializable = {
             ...msg,
-            content:
-              typeof msg.content ===
-              "string"
+            chatId: targetChatId,
+            offlineMediaKey,
+            content: blobLike
+              ? ""
+              : typeof msg.content === "string"
                 ? msg.content
                 : "",
           };
 
           queue.push(serializable);
-          saveQueue(queue);
+          saveQueue(queue, targetChatId);
+        }
+
+        if (
+          !getQueue(targetChatId).some(
+            (m) => String(m.id) === String(msg.id)
+          )
+        ) {
+          if (offlineMediaKey) {
+            try {
+              await deleteChatOfflineMedia(offlineMediaKey);
+            } catch {}
+          }
+
+          flashError("Unable to save the offline message queue");
+          return false;
         }
 
         setMessages((p) =>
@@ -3423,12 +3709,6 @@ const [selectedSnap, setSelectedSnap] = useState(null);
         typeof msg.content === "string"
           ? msg.content
           : "";
-
-      const blobLike =
-        msg.content instanceof Blob ||
-        (typeof msg.content === "string" &&
-          (msg.content.startsWith("blob:") ||
-            msg.content.startsWith("file://")));
 
       /*
        * Upload local media.
@@ -3560,6 +3840,9 @@ const [selectedSnap, setSelectedSnap] = useState(null);
           type: msg.type,
 
           media_url: mediaUrl,
+
+          // Stable ID prevents duplicate messages when a request is retried.
+          client_message_id: String(msg.id),
         };
 
         if (msg.replyTo) {
@@ -3578,21 +3861,22 @@ const [selectedSnap, setSelectedSnap] = useState(null);
           payload.poll = msg.poll;
         }
 
-        const cid =
-          realChatIdRef.current;
-
-        if (!cid) {
+        // Never post into a different chat after an upload or chat switch.
+        if (
+          String(realChatIdRef.current ?? "") !==
+          String(targetChatId)
+        ) {
           throw new Error(
-            "Missing chat ID"
+            "Chat changed while sending"
           );
         }
 
         const res = await api.post(
-          `/api/chats/${cid}/messages`,
+          `/api/chats/${targetChatId}/messages`,
           payload
         );
 
-        const real = res?.message;
+        const real = res?.message ?? res;
 
         if (
           real?.id !== undefined &&
@@ -3677,7 +3961,7 @@ const [selectedSnap, setSelectedSnap] = useState(null);
            * Remove the successful message from
            * the offline queue if it somehow existed there.
            */
-          const queue = getQueue();
+          const queue = getQueue(targetChatId);
 
           if (queue.length) {
             saveQueue(
@@ -3685,42 +3969,81 @@ const [selectedSnap, setSelectedSnap] = useState(null);
                 (m) =>
                   String(m.id) !==
                   tempIdStr
-              )
+              ),
+              targetChatId
             );
           }
+
+          if (msg.offlineMediaKey) {
+            try {
+              await deleteChatOfflineMedia(
+                msg.offlineMediaKey
+              );
+            } catch (cleanupError) {
+              console.warn(
+                "Could not clean up sent offline media:",
+                cleanupError
+              );
+            }
+          }
         } else {
+          throw new Error(
+            "Server did not confirm a saved message"
+          );
+        }
+
+        // The server confirmed the message was saved.
+        return true;
+      } catch (error) {
+        if (error?.message === "Chat changed while sending") {
+          const queue = getQueue(targetChatId);
+          const exists = queue.some(
+            (m) => String(m.id) === String(msg.id)
+          );
+
+          if (!exists) {
+            queue.push({
+              ...msg,
+              chatId: targetChatId,
+              content: blobLike
+                ? (mediaUrl || "")
+                : typeof msg.content === "string"
+                  ? msg.content
+                  : mediaUrl || "",
+              media_url: mediaUrl || msg.media_url || null,
+            });
+            saveQueue(queue, targetChatId);
+          }
+
           setMessages((p) =>
             p.map((m) =>
-              String(m.id) ===
-              String(msg.id)
+              String(m.id) === String(msg.id)
                 ? {
                     ...m,
-                    status: "sent",
-                    isQueued: false,
+                    isQueued: true,
                     failed: false,
-                    ...(blobLike
-                      ? {
-                          content:
-                            mediaUrl ||
-                            String(content),
-                        }
-                      : {}),
+                    status: "queued",
                   }
                 : m
             )
           );
+
+          return false;
         }
-      } catch {
-        /*
-         * If the connection disappeared while the
-         * request was running, put the message into
-         * the queue instead of permanently failing it.
-         */
-        if (
+
+        const status = Number(
+          error?.response?.status ??
+          error?.status ??
+          0
+        );
+
+        const retryable =
           !navigator.onLine ||
-          !socketRef.current?.connected
-        ) {
-          const queue = getQueue();
+          status === 0 ||
+          status >= 500;
+
+        if (retryable) {
+          const queue = getQueue(targetChatId);
 
           const exists = queue.some(
             (m) =>
@@ -3731,16 +4054,17 @@ const [selectedSnap, setSelectedSnap] = useState(null);
           if (!exists) {
             const serializable = {
               ...msg,
-              content:
-                typeof msg.content ===
-                "string"
+              chatId: targetChatId,
+              content: blobLike
+                ? (mediaUrl || "")
+                : typeof msg.content === "string"
                   ? msg.content
                   : mediaUrl || "",
               media_url: mediaUrl,
             };
 
             queue.push(serializable);
-            saveQueue(queue);
+            saveQueue(queue, targetChatId);
           }
 
           setMessages((p) =>
@@ -3757,7 +4081,7 @@ const [selectedSnap, setSelectedSnap] = useState(null);
             )
           );
 
-          return;
+          return false;
         }
 
         setMessages((p) =>
@@ -3774,15 +4098,13 @@ const [selectedSnap, setSelectedSnap] = useState(null);
           )
         );
 
-        flashError(
-          "Message failed to send"
-        );
+        flashError("Message failed to send");
+        return false;
       }
     },
     [
       flashError,
       getQueue,
-      isConnected,
       saveQueue,
     ]
   );
@@ -3798,7 +4120,8 @@ const [selectedSnap, setSelectedSnap] = useState(null);
       if (
         processingQueueRef.current ||
         !realChatIdRef.current ||
-        !socketRef.current?.connected
+        String(realChatIdRef.current) !== String(chat.id) ||
+        !navigator.onLine
       ) {
         return;
       }
@@ -3806,35 +4129,57 @@ const [selectedSnap, setSelectedSnap] = useState(null);
       processingQueueRef.current = true;
 
       try {
-        const queue = getQueue();
+        const queue = getQueue(chat.id);
 
         if (!queue.length) {
           return;
         }
 
-        /*
-         * Remove the stored queue first so another
-         * reconnect cannot process the same records.
-         */
-        saveQueue([]);
-
+        // Keep queued records until each send is confirmed.
         for (const msg of queue) {
+          let succeeded = false;
+
           try {
-            await sendRef.current?.(
-              msg,
-              true
-            );
+            const retryMessage = {
+              ...msg,
+              chatId: chat.id,
+            };
+
+            if (msg.offlineMediaKey) {
+              const storedBlob = await getChatOfflineMedia(
+                msg.offlineMediaKey
+              );
+
+              if (!(storedBlob instanceof Blob)) {
+                flashError(
+                  "A queued attachment is missing from offline storage"
+                );
+                succeeded = false;
+              } else {
+                retryMessage.content = storedBlob;
+                succeeded = !!(
+                  await sendToServer(retryMessage, true)
+                );
+              }
+            } else {
+              succeeded = !!(
+                await sendToServer(retryMessage, true)
+              );
+            }
           } catch {
-            /*
-             * sendToServer handles normal failures.
-             */
+            succeeded = false;
+          }
+
+          // Preserve this and all later messages if one fails.
+          if (!succeeded) {
+            break;
           }
         }
       } finally {
         processingQueueRef.current = false;
       }
     },
-    [getQueue, saveQueue]
+    [getQueue, sendToServer, chat.id]
   );
 
   /* =======================================================
@@ -4269,6 +4614,64 @@ const [selectedSnap, setSelectedSnap] = useState(null);
       );
     };
 
+    const onMessageReadByUpdated = ({
+      chatId: cid,
+      messageIds,
+      reader,
+    }) => {
+      if (
+        String(cid) !==
+        String(realChatIdRef.current)
+      ) {
+        return;
+      }
+
+      if (
+        reader?.userId == null ||
+        typeof reader.username !== "string" ||
+        !reader.username ||
+        !reader.readAt ||
+        !Array.isArray(messageIds)
+      ) {
+        return;
+      }
+
+      const ids = new Set(
+        messageIds.map(String)
+      );
+
+      setMessages((p) =>
+        p.map((m) => {
+          if (!ids.has(String(m.id))) {
+            return m;
+          }
+
+          const currentReadBy = Array.isArray(m.read_by)
+            ? m.read_by
+            : [];
+
+          const readerId = String(reader.userId);
+
+          const nextReadBy = [
+            ...currentReadBy.filter(
+              (entry) =>
+                String(entry.userId) !== readerId
+            ),
+            reader,
+          ].sort(
+            (a, b) =>
+              new Date(a.readAt).getTime() -
+              new Date(b.readAt).getTime()
+          );
+
+          return {
+            ...m,
+            read_by: nextReadBy,
+          };
+        })
+      );
+    };
+
     const onMessageDelivered = ({
       messageId,
       chatId,
@@ -4343,6 +4746,11 @@ const [selectedSnap, setSelectedSnap] = useState(null);
     );
 
     s.on(
+      "message-read-by-updated",
+      onMessageReadByUpdated
+    );
+
+    s.on(
       "message-delivered",
       onMessageDelivered
     );
@@ -4395,6 +4803,11 @@ const [selectedSnap, setSelectedSnap] = useState(null);
       s.off(
         "messages-read",
         onMessagesRead
+      );
+
+      s.off(
+        "message-read-by-updated",
+        onMessageReadByUpdated
       );
 
       s.off(
@@ -5898,8 +6311,7 @@ const [selectedSnap, setSelectedSnap] = useState(null);
                       ? `${
                           chat
                             .participants
-                            .length ||
-                          0
+                            .length + 1
                         } members`
                       : "Online"}
             </p>

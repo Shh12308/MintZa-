@@ -1,8 +1,9 @@
 import React, { createContext, useState, useEffect } from "react";
+import { BACKEND } from "../utils/api";
 
 export const InternetStatusContext = createContext();
 
-const PING_URL = "https://quick-production-b60d.up.railway.app/api/health";
+const PING_URL = `${BACKEND}/api/health`;
 
 export const InternetStatusProvider = ({ children }) => {
   const [online, setOnline] = useState(navigator.onLine);

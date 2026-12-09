@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback } from "react";
+import { BACKEND } from "../utils/api";
 
 
-import { useDebounce, hashString, isEmailValid } from "../utils";
+import { useDebounce } from "../utils";
 import BackgroundGlow from "../components/BackgroundGlow";
 import LoginStep from "../components/auth/LoginStep";
 import SignupOptionsStep from "../components/auth/SignupOptionsStep";
@@ -9,16 +10,13 @@ import CredentialsStep from "../components/auth/CredentialsStep";
 import CheckingStep from "../components/auth/CheckingStep";
 import UsernameStep from "../components/auth/UsernameStep";
 import ProfileStep from "../components/auth/ProfileStep";
+import KidsAuthStep from "../components/auth/KidsAuthStep";
 
-const API_BASE = "https://quick-production-b60d.up.railway.app";
 
 const AuthPage = () => {
   // ── Step routing ──
   const [step, setStep] = useState("login");
-
-  // ── OAuth (set once, stable) ──
-  const [isOAuth, setIsOAuth] = useState(false);
-  const [oauthToken, setOauthToken] = useState(null);
+  const [kidsInitialMode, setKidsInitialMode] = useState("login");
 
   // ── Fix #12: separate login / signup form state ──
   const [loginForm, setLoginForm] = useState({ identifier: "", password: "" });
@@ -56,32 +54,6 @@ const AuthPage = () => {
     return () => URL.revokeObjectURL(url);
   }, [signupForm.profilePic]);
 
-  // ── OAuth token check (mount only) ──
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const token = params.get("mintza_token");
-    const source = params.get("source");
-
-    if (token && source === "oauth") {
-      setIsOAuth(true);
-      setOauthToken(token);
-      window.history.replaceState({}, document.title, window.location.pathname);
-
-      fetch(`${API_BASE}/api/user/access`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-        .then((r) => r.json())
-        .then((data) => {
-          if (data.email) {
-            setSignupForm((p) => ({ ...p, email: data.email }));
-          }
-        })
-        .catch((err) => console.error("Failed to fetch user details", err));
-
-      setStep("credentials");
-    }
-  }, []);
-
   // ── Fix #6 & #7: debounced username check ──
   useEffect(() => {
   if (step !== "username") return;
@@ -104,7 +76,7 @@ const AuthPage = () => {
       });
 
       const res = await fetch(
-        `${API_BASE}/api/check-username?${params.toString()}`,
+        `${BACKEND}/api/check-username?${params.toString()}`,
         {
           signal: controller.signal,
         }
@@ -175,8 +147,16 @@ const AuthPage = () => {
 
   // ── Memoized step navigation callbacks ──
   const goLogin = useCallback(() => setStep("login"), []);
+  const goKidsLogin = useCallback(() => {
+    setKidsInitialMode("login");
+    setStep("kids-auth");
+  }, []);
+  const goKidsSignup = useCallback(() => {
+    setKidsInitialMode("register");
+    setStep("kids-auth");
+  }, []);
+  const goBackFromKids = useCallback(() => setStep("login"), []);
   const goOptions = useCallback(() => setStep("options"), []);
-  const goCredentials = useCallback(() => setStep("credentials"), []);
   const goCredentialsFromSignup = useCallback(() => setStep("credentials"), []);
   const goBackToOptions = useCallback(() => setStep("options"), []);
   const goBackToCredentials = useCallback(() => setStep("credentials"), []);
@@ -194,6 +174,7 @@ const AuthPage = () => {
             loginForm={loginForm}
             setLoginForm={setLoginForm}
             onGoToSignup={goOptions}
+            onGoToKidsAuth={goKidsLogin}
           />
         )}
 
@@ -201,6 +182,7 @@ const AuthPage = () => {
           <SignupOptionsStep
             onGoToCredentials={goCredentialsFromSignup}
             onGoToLogin={goLogin}
+            onGoToKidsAuth={goKidsSignup}
           />
         )}
 
@@ -208,10 +190,16 @@ const AuthPage = () => {
           <CredentialsStep
             signupForm={signupForm}
             setSignupForm={setSignupForm}
-            isOAuth={isOAuth}
-            oauthToken={oauthToken}
-            onGoBack={isOAuth ? null : goBackToOptions}
+            onGoBack={goBackToOptions}
             onAdultProceed={handleAdultProceed}
+            onGoToKidsAuth={goKidsSignup}
+          />
+        )}
+
+        {step === "kids-auth" && (
+          <KidsAuthStep
+            initialMode={kidsInitialMode}
+            onBack={goBackFromKids}
           />
         )}
 
@@ -223,7 +211,6 @@ const AuthPage = () => {
             onUsernameChange={handleUsernameChange}
             usernameStatus={usernameStatus}
             emailStatus={emailStatus}
-            isOAuth={isOAuth}
             isCheckingAvailability={isCheckingAvailability}
             suggestions={suggestions}
             onContinue={handleUsernameContinue}
@@ -242,8 +229,6 @@ const AuthPage = () => {
             day={signupForm.day}
             month={signupForm.month}
             year={signupForm.year}
-            isOAuth={isOAuth}
-            oauthToken={oauthToken}
             onGoBack={goBackToUsername}
           />
         )}

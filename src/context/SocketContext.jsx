@@ -6,6 +6,7 @@ import React, {
   useState,
 } from "react";
 import { io } from "socket.io-client";
+import { BACKEND } from "../utils/api";
 
 const SocketContext = createContext(null);
 
@@ -15,8 +16,6 @@ export function SocketProvider({ children }) {
   const socketRef = useRef(null);
   const [connected, setConnected] = useState(false);
 
-  const BACKEND =
-    process.env.REACT_APP_BACKEND_URL || "https://api.mintza.xyz";
 
   useEffect(() => {
     const token = localStorage.getItem("mintza_token");

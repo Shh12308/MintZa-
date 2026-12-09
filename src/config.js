@@ -1,2 +1,3 @@
 export const BACKEND =
-  process.env.REACT_APP_BACKEND_URL || "https://api.mintza.xyz";
+  "https://quick-production-b60d.up.railway.app";
+export const BACKEND_URL = BACKEND;

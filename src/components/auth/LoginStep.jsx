@@ -1,16 +1,16 @@
 import React, { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { BACKEND } from "../../utils/api";
-import { BASE_INPUT_CLASS, BTN_PRIMARY, BTN_SECONDARY } from "../../utils";
-import { GoogleIcon, GitHubIcon, DiscordIcon } from "../icons";
+import { useAuth } from "../../context/AuthContext";
+import { BASE_INPUT_CLASS, BTN_PRIMARY } from "../../utils";
 
 const LoginStep = React.memo(function LoginStep({
   loginForm,
   setLoginForm,
   onGoToSignup,
+  onGoToKidsAuth,
 }) {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("email");
+  const { login } = useAuth();
   const [status, setStatus] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
@@ -36,17 +36,9 @@ const LoginStep = React.memo(function LoginStep({
       setStatus("🔐 Verifying...");
 
       try {
-        const res = await fetch(`${BACKEND}/api/auth/login`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: identifier, password }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Login failed");
+        const data = await login(identifier, password);
 
-        localStorage.setItem("mintza_token", data.token);
         localStorage.setItem("mintza_user", JSON.stringify(data.user));
-        localStorage.setItem("activeAccount", JSON.stringify(data.user));
 
         setStatus("✅ Welcome back!");
         setTimeout(() => navigate(data.user?.is_kid ? "/kids" : "/"), 500);
@@ -55,37 +47,13 @@ const LoginStep = React.memo(function LoginStep({
         setIsLoading(false);
       }
     },
-    [loginForm, navigate]
+    [loginForm, login, navigate]
   );
-
-  const oauthLogin = useCallback((provider) => {
-    // External redirect — must use window.location
-    window.location.href = `${BACKEND}/api/auth/${provider}`;
-  }, []);
 
   return (
     <div className="animate-slide-up">
       <h1 className="text-2xl font-bold mb-2 text-center">Welcome Back</h1>
       <p className="text-gray-400 text-sm text-center mb-6">Log in to MintZa</p>
-
-      {/* Tabs */}
-      <div className="flex mb-6 border-b border-white/10">
-        {["email", "social"].map((tab) => (
-          <button
-            key={tab}
-            onClick={() => { setActiveTab(tab); setStatus(""); }}
-            className={`flex-1 pb-2 text-sm font-medium transition-colors border-b-2 capitalize ${
-              activeTab === tab
-                ? "text-[#facc15] border-[#facc15]"
-                : "text-gray-500 border-transparent hover:text-gray-300"
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
-      </div>
-
-      {activeTab === "email" && (
         <form onSubmit={handleLogin} className="space-y-4 mb-6">
           <input
             name="identifier"
@@ -112,25 +80,6 @@ const LoginStep = React.memo(function LoginStep({
             {isLoading ? "Logging in..." : "Log In"}
           </button>
         </form>
-      )}
-
-      {activeTab === "social" && (
-        <div className="space-y-3 mb-6">
-          {[
-            { key: "google", Icon: GoogleIcon, label: "Continue with Google" },
-            { key: "github", Icon: GitHubIcon, label: "Continue with GitHub" },
-            { key: "discord", Icon: DiscordIcon, label: "Continue with Discord" },
-          ].map(({ key, Icon, label }) => (
-            <button
-              key={key}
-              onClick={() => oauthLogin(key)}
-              className={`${BTN_SECONDARY} flex items-center justify-center gap-3`}
-            >
-              <Icon /> {label}
-            </button>
-          ))}
-        </div>
-      )}
 
       {status && (
         <p
@@ -149,6 +98,17 @@ const LoginStep = React.memo(function LoginStep({
           className="text-[#facc15] hover:underline font-semibold"
         >
           Sign up
+        </button>
+      </p>
+
+      <p className="text-center text-gray-500 text-xs mt-4">
+        Under 13 or using a Kids account?{" "}
+        <button
+          type="button"
+          onClick={onGoToKidsAuth}
+          className="text-[#facc15] hover:underline font-semibold"
+        >
+          Kids login
         </button>
       </p>
     </div>

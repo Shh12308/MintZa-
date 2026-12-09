@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { BACKEND } from "../utils/api";
 
 function SubscriptionModal({ stream, show, onClose }) {
   const tiers = [
@@ -10,7 +11,7 @@ function SubscriptionModal({ stream, show, onClose }) {
   if (!show) return null;
 
   const handleSubscribe = async (tier) => {
-    const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/subscribe`, {
+    const res = await fetch(`${BACKEND}/api/subscribe`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

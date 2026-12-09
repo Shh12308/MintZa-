@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { BACKEND } from '../utils/api';
 
 const PremiumContext = createContext();
 
@@ -7,7 +8,7 @@ export const usePremium = () => useContext(PremiumContext);
 export const PremiumProvider = ({ children }) => {
   const [userTier, setUserTier] = useState('free'); // free, monthly, yearly, elite
   const [theme, setTheme] = useState(null);
-  const BACKEND_URL = 'https://quick-production-b60d.up.railway.app';
+  const BACKEND_URL = BACKEND;
 
   useEffect(() => {
     const fetchUserData = async () => {

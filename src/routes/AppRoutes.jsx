@@ -69,10 +69,6 @@ const FaithDevotional = lazy(
   () => import("../pages/FaithDevotional")
 );
 
-const AuthCallBack = lazy(
-  () => import("../pages/AuthCallBack")
-);
-
 const Verification = lazy(
   () => import("../pages/Verification")
 );
@@ -103,6 +99,10 @@ const Orders = lazy(
 
 const KidsBrowse = lazy(
   () => import("../pages/Kids")
+);
+
+const KidsWatch = lazy(
+  () => import("../components/KidsWatch")
 );
 
 const Watch = lazy(
@@ -436,11 +436,6 @@ function AppRoutes() {
         />
 
         <Route
-          path="/auth/callback"
-          element={<AuthCallBack />}
-        />
-
-        <Route
           path="/callback"
           element={<CallBack />}
         />
@@ -528,6 +523,11 @@ function AppRoutes() {
         <Route
           path="/kids"
           element={<KidsBrowse />}
+        />
+
+        <Route
+          path="/kids/watch/:id"
+          element={<KidsWatch />}
         />
 
         <Route

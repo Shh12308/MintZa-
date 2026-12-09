@@ -1,6 +1,6 @@
 import React, { useState } from "react";
+import { BACKEND } from "../utils/api";
 
-const API_BASE = "https://quick-production-b60d.up.railway.app";
 
 export default function LoginPage() {
   const [status, setStatus] = useState("");
@@ -28,7 +28,7 @@ export default function LoginPage() {
     setStatus("🔐 Verifying...");
 
     try {
-      const res = await fetch(`${API_BASE}/api/auth/login`, {
+      const res = await fetch(`${BACKEND}/api/auth/login`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -59,7 +59,7 @@ export default function LoginPage() {
   };
 
   const oauth = (provider) => {
-    window.location.href = `${API_BASE}/api/auth/${provider}`;
+    window.location.href = `${BACKEND}/api/auth/${provider}`;
   };
 
   return (

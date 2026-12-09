@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
+import { BACKEND } from "../utils/api";
 
 export default function AuditLogs() {
   const [logs, setLogs] = useState([]);
 
   useEffect(() => {
-    fetch(process.env.REACT_APP_BACKEND_URL + "/admin/audit-logs")
+    fetch(`${BACKEND}/admin/audit-logs`)
       .then((r) => r.json())
       .then((data) => setLogs(data.logs));
   }, []);

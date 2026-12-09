@@ -7,6 +7,7 @@ import React, {
 
 import { useLocation, useNavigate } from "react-router-dom";
 import UploadProgress from "../components/UploadProgress";
+import { BACKEND } from "../utils/api";
 
 import {
   ArrowLeft,
@@ -28,9 +29,7 @@ import {
   X,
 } from "lucide-react";
 
-const API_BASE =
-  process.env.REACT_APP_API_URL ||
-  "https://quick-production-b60d.up.railway.app";
+const API_BASE = BACKEND;
 
 const MAX_DURATION = 60;
 

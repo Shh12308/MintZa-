@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { BACKEND } from "../../utils/api";
-import { API_BASE, BTN_PRIMARY, fileToBase64 } from "../../utils";
+import { BTN_PRIMARY, fileToBase64 } from "../../utils";
 
 const ProfileStep = React.memo(function ProfileStep({
   preview,
@@ -13,8 +13,6 @@ const ProfileStep = React.memo(function ProfileStep({
   day,
   month,
   year,
-  isOAuth,
-  oauthToken,
   onGoBack,
 }) {
   const navigate = useNavigate();
@@ -72,29 +70,6 @@ const ProfileStep = React.memo(function ProfileStep({
           }
         };
 
-        if (isOAuth) {
-          // OAuth users update their existing account profile.
-          // The backend route uses /api/users/profile (plural).
-          res = await fetch(`${BACKEND}/api/users/profile`, {
-            method: "PUT",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${oauthToken}`,
-            },
-            body: JSON.stringify({
-              username,
-              dob,
-              profile_url: profilePicBase64,
-              is_kids: false,
-            }),
-          });
-
-          data = await parseResponse(res);
-
-          if (!res.ok) {
-            throw new Error(data.error || "Profile update failed");
-          }
-        } else {
           // Register a new account.
           res = await fetch(`${BACKEND}/api/auth/register`, {
             method: "POST",
@@ -128,7 +103,6 @@ const ProfileStep = React.memo(function ProfileStep({
               );
             }
           }
-        }
 
         setStatus("✅ Account created!");
 
@@ -156,8 +130,6 @@ const ProfileStep = React.memo(function ProfileStep({
       day,
       month,
       year,
-      isOAuth,
-      oauthToken,
       navigate,
     ]
   );
@@ -263,8 +235,6 @@ const ProfileStep = React.memo(function ProfileStep({
               <span className="animate-spin h-4 w-4 border-2 border-black border-t-transparent rounded-full" />
               <span>Creating account...</span>
             </>
-          ) : isOAuth ? (
-            "Complete Setup"
           ) : (
             "Complete Sign Up"
           )}

@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 
 // ── API ──────────────────────────────────────────
-export const API_BASE = "https://api.mintza.xyz";
+import { BACKEND } from "./config";
+export const API_BASE = BACKEND;
 
 // ── Class-name constants (created once, not per render) ──
 export const BASE_INPUT_CLASS =
