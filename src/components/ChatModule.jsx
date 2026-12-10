@@ -2423,6 +2423,9 @@ const [selectedSnap, setSelectedSnap] = useState(null);
   const [muted, setMuted] =
     useState(false);
 
+  const [viewportHeight, setViewportHeight] =
+    useState(null);
+
   /* -------------------------------------------------------
      Small helpers
   ------------------------------------------------------- */
@@ -2433,6 +2436,25 @@ const [selectedSnap, setSelectedSnap] = useState(null);
     window.setTimeout(() => {
       setFlash("");
     }, 3000);
+  }, []);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+
+    const updateViewportHeight = () => {
+      setViewportHeight(
+        Math.round(viewport?.height || window.innerHeight)
+      );
+    };
+
+    updateViewportHeight();
+    window.addEventListener("resize", updateViewportHeight);
+    viewport?.addEventListener("resize", updateViewportHeight);
+
+    return () => {
+      window.removeEventListener("resize", updateViewportHeight);
+      viewport?.removeEventListener("resize", updateViewportHeight);
+    };
   }, []);
 
   useEffect(() => {
@@ -6204,7 +6226,7 @@ const [selectedSnap, setSelectedSnap] = useState(null);
       style={{
         display: "flex",
         flexDirection: "column",
-        height: "100dvh",
+        height: viewportHeight ? `${viewportHeight}px` : "100dvh",
         width: "100%",
         overflow: "hidden",
         background: T.bgDarkest,
@@ -6216,7 +6238,8 @@ const [selectedSnap, setSelectedSnap] = useState(null);
       <div
         className="shrink-0 flex items-center justify-between px-3 gap-2"
         style={{
-          height: 56,
+          height: "calc(56px + env(safe-area-inset-top))",
+          minHeight: "calc(56px + env(safe-area-inset-top))",
           background: T.bgDark,
           borderBottom: `1px solid ${T.border}`,
           paddingTop:
@@ -6783,7 +6806,7 @@ const [selectedSnap, setSelectedSnap] = useState(null);
                   }}
                   placeholder={`Message @${chat.name}`}
                   rows={1}
-                  className="w-full text-[14px] rounded-xl px-4 py-2.5 pr-11 resize-none outline-none transition"
+                  className="w-full text-[14px] rounded-xl px-4 py-2.5 pr-[76px] resize-none outline-none transition"
                   style={{
                     background:
                       T.bgInput,
