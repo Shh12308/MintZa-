@@ -650,7 +650,7 @@ export default function ConnectionsList() {
 
           </div>
 
-        ) : (
+      
 
          {/* ==================================================
     USER LIST / BULK SELECTION
