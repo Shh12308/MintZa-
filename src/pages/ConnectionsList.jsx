@@ -652,40 +652,55 @@ export default function ConnectionsList() {
 
         ) : (
 
-          /* ==================================================
-             USER LIST
-          ================================================== */
+         {/* ==================================================
+    USER LIST / BULK SELECTION
+================================================== */}
 
-          <div className="px-2 py-2">
+<div className="px-2 py-2">
 
-            {filteredUsers.map(
-              (user, index) => (
+  {selectionMode ? (
 
-                <UserRow
-                  key={
-                    user.id ??
-                    user.public_id ??
-                    user.username
-                  }
-                  user={user}
-                  index={index}
-                  connectionType={
-                    connectionType
-                  }
-                  onViewProfile={() =>
-                    openProfile(user)
-                  }
-                  onFollowChange={
-                    handleFollowChange
-                  }
-                />
+    <BulkFollowManager
+      users={filteredUsers}
+      mode={connectionType}
+      onComplete={({ successfulIds }) => {
+        if (successfulIds.length > 0) {
+          setUsers(previousUsers =>
+            previousUsers.filter(
+              user =>
+                !successfulIds.includes(Number(user.id))
+            )
+          );
 
-              )
-            )}
+          setTotal(previousTotal =>
+            Math.max(0, previousTotal - successfulIds.length)
+          );
 
-          </div>
+          setSelectionMode(false);
+        }
+      }}
+    />
 
-        )}
+  ) : (
+
+    filteredUsers.map((user, index) => (
+      <UserRow
+        key={
+          user.id ??
+          user.public_id ??
+          user.username
+        }
+        user={user}
+        index={index}
+        connectionType={connectionType}
+        onViewProfile={() => openProfile(user)}
+        onFollowChange={handleFollowChange}
+      />
+    ))
+
+  )}
+
+</div>
 
         {/* ====================================================
             LOAD MORE
@@ -1022,48 +1037,20 @@ function UserRow({
   />
 ) : (
 
-      {/* ======================================================
-          ACTIONS
-      ====================================================== */}
+  {/* BULK SELECTION BUTTON */}
 
-      <div
-        className="flex items-center gap-2 flex-shrink-0"
-        onClick={(event) =>
-          event.stopPropagation()
-        }
-      >
+<button
+  onClick={() => setSelectionMode(current => !current)}
+  className={`px-3 py-2 rounded-full text-xs font-semibold transition-colors ${
+    selectionMode
+      ? 'bg-blue-500 text-white'
+      : 'bg-white/5 text-gray-300 hover:bg-white/10'
+  }`}
+>
+  {selectionMode ? 'Cancel' : 'Select'}
+</button>
 
-        {/* FOLLOW */}
-
-        <div className="relative">
-
-          <FollowButton
-            userId={user.id}
-            size="sm"
-            variant="compact"
-            disabled={followChanging}
-            onFollowChange={
-              handleFollowChange
-            }
-          />
-
-        </div>
-
-        {/* MESSAGE */}
-
-        <MessageButton
-          userId={user.id}
-          username={username}
-          variant="icon"
-          size="sm"
-        />
-
-      </div>
-
-    </div>
-  );
-}
-
+      
 
 /* =============================================================
    TIME AGO
