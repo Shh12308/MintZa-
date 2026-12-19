@@ -19,20 +19,8 @@ export default function ConnectionsList() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  /*
-   * Supports:
-   *
-   * /followers/:userId
-   * /following/:userId
-   *
-   * The userId can be the database user ID.
-   */
-
   const isFollowingPage = location.pathname.includes('/following');
-
-  const connectionType = isFollowingPage
-    ? 'following'
-    : 'followers';
+  const connectionType = isFollowingPage ? 'following' : 'followers';
 
   const [users, setUsers] = useState([]);
   const [selectionMode, setSelectionMode] = useState(false);
@@ -47,128 +35,78 @@ export default function ConnectionsList() {
   const [showSearch, setShowSearch] = useState(false);
 
   /*
-   * ============================================================
    * AUTH
-   * ============================================================
    */
 
   const getAuthHeaders = useCallback(() => {
     const token = localStorage.getItem('mintza_token');
 
     return token
-      ? {
-          Authorization: `Bearer ${token}`,
-        }
+      ? { Authorization: `Bearer ${token}` }
       : {};
   }, []);
 
   /*
-   * ============================================================
    * NORMALIZE USER
-   *
-   * Your database uses snake_case:
-   *
-   * profile_url
-   * display_name
-   * is_verified
-   * is_musician
-   * followers_count
-   * following_count
-   *
-   * This keeps the frontend compatible if the backend later
-   * returns camelCase instead.
-   * ============================================================
    */
 
   const normalizeUser = useCallback((user) => {
-    if (!user) {
-      return null;
-    }
+    if (!user) return null;
 
     return {
       ...user,
 
-      /*
-       * Display name
-       */
       display_name:
         user.display_name ??
         user.displayName ??
         user.username ??
         'User',
 
-      /*
-       * Profile picture
-       */
       profile_url:
         user.profile_url ??
         user.profilePicture ??
         user.avatar ??
         null,
 
-      /*
-       * Cover picture
-       */
       cover_url:
         user.cover_url ??
         user.coverPhoto ??
         null,
 
-      /*
-       * Verification
-       */
       is_verified:
         user.is_verified ??
         user.isVerified ??
         user.verified ??
         false,
 
-      /*
-       * Musician
-       */
       is_musician:
         user.is_musician ??
         user.isMusician ??
         false,
 
-      /*
-       * Creator
-       */
       is_creator:
         user.is_creator ??
         user.isCreator ??
         user.isContentCreator ??
         false,
 
-      /*
-       * Followers
-       */
       followers_count: Number(
         user.followers_count ??
         user.followersCount ??
         0
       ),
 
-      /*
-       * Following
-       */
       following_count: Number(
         user.following_count ??
         user.followingCount ??
         0
       ),
 
-      /*
-       * Follow relationship
-       */
       is_following:
         user.is_following ??
         user.isFollowing ??
         false,
 
-      /*
-       * Public profile ID
-       */
       public_id:
         user.public_id ??
         user.publicId ??
@@ -177,9 +115,7 @@ export default function ConnectionsList() {
   }, []);
 
   /*
-   * ============================================================
    * FETCH FOLLOWERS / FOLLOWING
-   * ============================================================
    */
 
   const fetchUsers = useCallback(
@@ -205,27 +141,13 @@ export default function ConnectionsList() {
           `${BACKEND}/api/users/${encodeURIComponent(userId)}/${endpoint}` +
           `?limit=25&offset=${offset}`;
 
-        console.log(
-          `Fetching ${connectionType}:`,
-          url
-        );
+        console.log(`Fetching ${connectionType}:`, url);
 
         const res = await axios.get(url, {
           headers: getAuthHeaders(),
         });
 
         const responseData = res.data || {};
-
-        /*
-         * Backend response:
-         *
-         * {
-         *   followers: [],
-         *   following: [],
-         *   total: 10,
-         *   hasMore: true
-         * }
-         */
 
         const rawUsers =
           connectionType === 'following'
@@ -240,38 +162,22 @@ export default function ConnectionsList() {
           setUsers(normalizedUsers);
         } else {
           setUsers((previousUsers) => {
-            /*
-             * Prevent duplicate users if the backend happens
-             * to return overlapping pages.
-             */
-
             const existingIds = new Set(
-              previousUsers.map((user) => user.id)
+              previousUsers.map((user) => String(user.id))
             );
 
             const newUsers = normalizedUsers.filter(
-              (user) => !existingIds.has(user.id)
+              (user) => !existingIds.has(String(user.id))
             );
 
-            return [
-              ...previousUsers,
-              ...newUsers,
-            ];
+            return [...previousUsers, ...newUsers];
           });
         }
 
-        setTotal(
-          Number(responseData.total ?? 0)
-        );
-
-        setHasMore(
-          Boolean(responseData.hasMore)
-        );
+        setTotal(Number(responseData.total ?? 0));
+        setHasMore(Boolean(responseData.hasMore));
       } catch (error) {
-        console.error(
-          `Fetch ${connectionType} error:`,
-          error
-        );
+        console.error(`Fetch ${connectionType} error:`, error);
 
         if (offset === 0) {
           setUsers([]);
@@ -292,9 +198,7 @@ export default function ConnectionsList() {
   );
 
   /*
-   * ============================================================
    * INITIAL LOAD
-   * ============================================================
    */
 
   useEffect(() => {
@@ -302,44 +206,30 @@ export default function ConnectionsList() {
     setTotal(0);
     setHasMore(false);
     setSearchQuery('');
+    setSelectionMode(false);
 
     fetchUsers(0);
   }, [fetchUsers]);
 
   /*
-   * ============================================================
    * FOLLOW / UNFOLLOW
-   * ============================================================
-   *
-   * Immediately updates the row without needing to reload
-   * the entire page.
    */
 
-  const handleFollowChange = (
-    targetUserId,
-    isFollowing
-  ) => {
+  const handleFollowChange = (targetUserId, isFollowing) => {
     setUsers((previousUsers) =>
       previousUsers.map((user) => {
-        if (
-          String(user.id) !==
-          String(targetUserId)
-        ) {
+        if (String(user.id) !== String(targetUserId)) {
           return user;
         }
 
-        const currentFollowers =
-          Number(user.followers_count || 0);
+        const currentFollowers = Number(user.followers_count || 0);
 
         return {
           ...user,
-
           is_following: isFollowing,
-
           followers_count: Math.max(
             0,
-            currentFollowers +
-              (isFollowing ? 1 : -1)
+            currentFollowers + (isFollowing ? 1 : -1)
           ),
         };
       })
@@ -347,59 +237,30 @@ export default function ConnectionsList() {
   };
 
   /*
-   * ============================================================
    * OPEN PROFILE
-   * ============================================================
-   *
-   * IMPORTANT:
-   *
-   * ViewProfilePage uses:
-   *
-   * const { username } = useParams();
-   *
-   * and:
-   *
-   * /api/users/:username
-   *
-   * Therefore we MUST navigate using username,
-   * NOT user.id.
    */
 
   const openProfile = (user) => {
     if (!user?.username) {
-      console.error(
-        'Cannot open profile: username missing',
-        user
-      );
-
+      console.error('Cannot open profile: username missing', user);
       return;
     }
 
     navigate(
-      `/viewprofile/${encodeURIComponent(
-        user.username
-      )}`
+      `/viewprofile/${encodeURIComponent(user.username)}`
     );
   };
 
   /*
-   * ============================================================
    * SEARCH
-   * ============================================================
-   *
-   * Searches the currently loaded users.
    */
 
   const filteredUsers = searchQuery.trim()
     ? users.filter((user) => {
-        const query =
-          searchQuery.toLowerCase();
+        const query = searchQuery.toLowerCase();
 
-        const username =
-          user.username?.toLowerCase() || '';
-
-        const displayName =
-          user.display_name?.toLowerCase() || '';
+        const username = user.username?.toLowerCase() || '';
+        const displayName = user.display_name?.toLowerCase() || '';
 
         return (
           username.includes(query) ||
@@ -409,9 +270,7 @@ export default function ConnectionsList() {
     : users;
 
   /*
-   * ============================================================
    * PAGE TEXT
-   * ============================================================
    */
 
   const title =
@@ -421,27 +280,43 @@ export default function ConnectionsList() {
 
   const subtitle =
     connectionType === 'following'
-      ? `${total} ${
-          total === 1 ? 'user' : 'users'
-        }`
-      : `${total} ${
-          total === 1
-            ? 'follower'
-            : 'followers'
-        }`;
+      ? `${total} ${total === 1 ? 'user' : 'users'}`
+      : `${total} ${total === 1 ? 'follower' : 'followers'}`;
 
   /*
-   * ============================================================
+   * BULK OPERATION COMPLETE
+   *
+   * BulkFollowManager reports the IDs it successfully processed.
+   */
+
+  const handleBulkComplete = ({ successfulIds = [] } = {}) => {
+    const successfulIdSet = new Set(
+      successfulIds.map((id) => String(id))
+    );
+
+    if (successfulIdSet.size === 0) return;
+
+    setUsers((previousUsers) =>
+      previousUsers.filter(
+        (user) => !successfulIdSet.has(String(user.id))
+      )
+    );
+
+    setTotal((previousTotal) =>
+      Math.max(0, previousTotal - successfulIdSet.size)
+    );
+
+    setSelectionMode(false);
+  };
+
+  /*
    * RENDER
-   * ============================================================
    */
 
   return (
     <div className="min-h-[100dvh] bg-[#09090b] text-white flex flex-col font-sans">
 
-      {/* ======================================================
-          HEADER
-      ====================================================== */}
+      {/* HEADER */}
 
       <div className="sticky top-0 z-20 bg-[#09090b]/95 backdrop-blur-lg border-b border-white/5">
 
@@ -471,13 +346,27 @@ export default function ConnectionsList() {
 
           </div>
 
+          {/* SELECT / CANCEL */}
+
+          {!loading && filteredUsers.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSelectionMode((previous) => !previous)}
+              className={`px-3 py-2 rounded-full text-xs font-semibold transition-colors ${
+                selectionMode
+                  ? 'bg-blue-500 text-white'
+                  : 'bg-white/5 text-gray-300 hover:bg-white/10'
+              }`}
+            >
+              {selectionMode ? 'Cancel' : 'Select'}
+            </button>
+          )}
+
           {/* SEARCH BUTTON */}
 
           <button
             onClick={() => {
-              setShowSearch(
-                (previous) => !previous
-              );
+              setShowSearch((previous) => !previous);
 
               if (showSearch) {
                 setSearchQuery('');
@@ -488,11 +377,7 @@ export default function ConnectionsList() {
                 ? 'bg-white/10 text-white'
                 : 'hover:bg-white/5 text-gray-400'
             }`}
-            aria-label={
-              showSearch
-                ? 'Close search'
-                : 'Search users'
-            }
+            aria-label={showSearch ? 'Close search' : 'Search users'}
           >
             {showSearch ? (
               <X size={20} />
@@ -503,9 +388,7 @@ export default function ConnectionsList() {
 
         </div>
 
-        {/* ====================================================
-            SEARCH
-        ==================================================== */}
+        {/* SEARCH */}
 
         {showSearch && (
           <div className="px-4 pb-3 animate-fade-in">
@@ -522,9 +405,7 @@ export default function ConnectionsList() {
                 placeholder={`Search ${connectionType}...`}
                 value={searchQuery}
                 onChange={(event) =>
-                  setSearchQuery(
-                    event.target.value
-                  )
+                  setSearchQuery(event.target.value)
                 }
                 autoFocus
                 className="w-full bg-[#1e1e1e] text-gray-200 pl-9 pr-9 py-2.5 rounded-xl border border-transparent focus:border-blue-500/50 focus:outline-none transition-colors placeholder-gray-600 text-sm"
@@ -532,9 +413,7 @@ export default function ConnectionsList() {
 
               {searchQuery && (
                 <button
-                  onClick={() =>
-                    setSearchQuery('')
-                  }
+                  onClick={() => setSearchQuery('')}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300"
                   aria-label="Clear search"
                 >
@@ -549,44 +428,29 @@ export default function ConnectionsList() {
 
       </div>
 
-      {/* ======================================================
-          CONTENT
-      ====================================================== */}
+      {/* CONTENT */}
 
       <div className="flex-1 overflow-y-auto custom-scroll">
 
-        {/* ====================================================
-            LOADING
-        ==================================================== */}
+        {/* LOADING */}
 
         {loading ? (
 
           <div className="px-4 py-4 space-y-1">
 
-            {Array.from({
-              length: 8,
-            }).map((_, index) => (
+            {Array.from({ length: 8 }).map((_, index) => (
 
               <div
                 key={index}
                 className="flex items-center gap-3 p-3 animate-pulse"
               >
 
-                {/* Avatar */}
-
                 <div className="w-12 h-12 rounded-full bg-white/5 flex-shrink-0" />
 
-                {/* User info */}
-
                 <div className="flex-1 space-y-2">
-
                   <div className="h-4 bg-white/5 rounded w-1/3" />
-
                   <div className="h-3 bg-white/5 rounded w-1/4" />
-
                 </div>
-
-                {/* Buttons */}
 
                 <div className="w-24 h-9 bg-white/5 rounded-full" />
 
@@ -598,9 +462,7 @@ export default function ConnectionsList() {
 
         ) : filteredUsers.length === 0 ? (
 
-          /* ==================================================
-             EMPTY STATE
-          ================================================== */
+          /* EMPTY STATE */
 
           <div className="flex flex-col items-center justify-center py-24 px-6 text-center">
 
@@ -633,120 +495,93 @@ export default function ConnectionsList() {
 
             </p>
 
-            {!searchQuery &&
-              connectionType ===
-                'following' && (
+            {!searchQuery && connectionType === 'following' && (
 
-                <button
-                  onClick={() =>
-                    navigate('/explore')
-                  }
-                  className="mt-6 px-5 py-2.5 bg-blue-500 text-white text-sm font-semibold rounded-full hover:bg-blue-600 transition-colors"
-                >
-                  Discover People
-                </button>
+              <button
+                onClick={() => navigate('/explore')}
+                className="mt-6 px-5 py-2.5 bg-blue-500 text-white text-sm font-semibold rounded-full hover:bg-blue-600 transition-colors"
+              >
+                Discover People
+              </button>
 
-              )}
+            )}
 
           </div>
 
-      
+        ) : (
 
-         {/* ==================================================
-    USER LIST / BULK SELECTION
-================================================== */}
+          /* USER LIST / BULK SELECTION */
 
-<div className="px-2 py-2">
+          <div className="px-2 py-2">
 
-  {selectionMode ? (
+            {selectionMode ? (
 
-    <BulkFollowManager
-      users={filteredUsers}
-      mode={connectionType}
-      onComplete={({ successfulIds }) => {
-        if (successfulIds.length > 0) {
-          setUsers(previousUsers =>
-            previousUsers.filter(
-              user =>
-                !successfulIds.includes(Number(user.id))
-            )
-          );
+              <BulkFollowManager
+                users={filteredUsers}
+                mode={connectionType}
+                onComplete={handleBulkComplete}
+              />
 
-          setTotal(previousTotal =>
-            Math.max(0, previousTotal - successfulIds.length)
-          );
+            ) : (
 
-          setSelectionMode(false);
-        }
-      }}
-    />
+              filteredUsers.map((user, index) => (
 
-  ) : (
-
-    filteredUsers.map((user, index) => (
-      <UserRow
-        key={
-          user.id ??
-          user.public_id ??
-          user.username
-        }
-        user={user}
-        index={index}
-        connectionType={connectionType}
-        onViewProfile={() => openProfile(user)}
-        onFollowChange={handleFollowChange}
-      />
-    ))
-
-  )}
-
-</div>
-
-        {/* ====================================================
-            LOAD MORE
-        ==================================================== */}
-
-        {hasMore &&
-          !searchQuery &&
-          !loading && (
-
-            <div className="px-4 py-4">
-
-              {loadingMore ? (
-
-                <div className="flex justify-center py-2">
-
-                  <Loader2
-                    className="animate-spin text-gray-500"
-                    size={24}
-                  />
-
-                </div>
-
-              ) : (
-
-                <button
-                  onClick={() =>
-                    fetchUsers(
-                      users.length
-                    )
+                <UserRow
+                  key={
+                    user.id ??
+                    user.public_id ??
+                    user.username
                   }
-                  className="w-full py-3 text-blue-500 text-sm font-medium hover:text-blue-400 hover:bg-white/5 rounded-xl transition-colors"
-                >
-                  Load more
-                </button>
+                  user={user}
+                  index={index}
+                  connectionType={connectionType}
+                  onViewProfile={() => openProfile(user)}
+                  onFollowChange={handleFollowChange}
+                />
 
-              )}
+              ))
 
-            </div>
+            )}
 
-          )}
+          </div>
+
+        )}
+
+        {/* LOAD MORE */}
+
+        {hasMore && !searchQuery && !loading && (
+
+          <div className="px-4 py-4">
+
+            {loadingMore ? (
+
+              <div className="flex justify-center py-2">
+
+                <Loader2
+                  className="animate-spin text-gray-500"
+                  size={24}
+                />
+
+              </div>
+
+            ) : (
+
+              <button
+                onClick={() => fetchUsers(users.length)}
+                className="w-full py-3 text-blue-500 text-sm font-medium hover:text-blue-400 hover:bg-white/5 rounded-xl transition-colors"
+              >
+                Load more
+              </button>
+
+            )}
+
+          </div>
+
+        )}
 
       </div>
 
-      {/* ======================================================
-          ANIMATION
-      ====================================================== */}
+      {/* ANIMATION */}
 
       <style>{`
         @keyframes fadeIn {
@@ -788,10 +623,9 @@ export default function ConnectionsList() {
   );
 }
 
-
-/* =============================================================
-   USER ROW
-   ============================================================= */
+/*
+ * USER ROW
+ */
 
 function UserRow({
   user,
@@ -800,40 +634,24 @@ function UserRow({
   onViewProfile,
   onFollowChange,
 }) {
-  const [followChanging, setFollowChanging] =
-    useState(false);
+  const [followChanging, setFollowChanging] = useState(false);
 
   /*
-   * ============================================================
    * FOLLOW CHANGE
-   * ============================================================
    */
 
-  const handleFollowChange = async (
-    isFollowing
-  ) => {
+  const handleFollowChange = async (isFollowing) => {
     setFollowChanging(true);
 
     try {
-      onFollowChange(
-        user.id,
-        isFollowing
-      );
+      onFollowChange(user.id, isFollowing);
     } finally {
       setFollowChanging(false);
     }
   };
 
   /*
-   * ============================================================
    * AVATAR
-   * ============================================================
-   *
-   * Primary DB field:
-   *
-   * profile_url
-   *
-   * Fallbacks are included for compatibility.
    */
 
   const avatar =
@@ -844,38 +662,22 @@ function UserRow({
       user.username || 'User'
     )}&background=1e1e1e&color=999&size=96`;
 
-  /*
-   * Display name
-   */
-
   const displayName =
     user.display_name ||
     user.displayName ||
     user.username ||
     'User';
 
-  /*
-   * Username
-   */
+  const username = user.username || '';
 
-  const username =
-    user.username || '';
-
-  /*
-   * Followers
-   */
-
-  const followersCount =
-    Number(
-      user.followers_count ??
-      user.followersCount ??
-      0
-    );
+  const followersCount = Number(
+    user.followers_count ??
+    user.followersCount ??
+    0
+  );
 
   /*
-   * ============================================================
    * RENDER
-   * ============================================================
    */
 
   return (
@@ -887,9 +689,7 @@ function UserRow({
       }}
     >
 
-      {/* ======================================================
-          AVATAR
-      ====================================================== */}
+      {/* AVATAR */}
 
       <div className="relative flex-shrink-0">
 
@@ -929,13 +729,9 @@ function UserRow({
 
       </div>
 
-      {/* ======================================================
-          USER INFO
-      ====================================================== */}
+      {/* USER INFO */}
 
       <div className="flex-1 min-w-0 py-0.5">
-
-        {/* NAME */}
 
         <div className="flex items-center gap-2 mb-0.5">
 
@@ -943,23 +739,17 @@ function UserRow({
             {displayName}
           </span>
 
-          {/* VERIFIED */}
-
           {user.is_verified && (
             <span className="text-blue-400 text-xs flex-shrink-0">
               ✓
             </span>
           )}
 
-          {/* MUSICIAN */}
-
           {user.is_musician && (
             <span className="text-[10px] bg-purple-500/15 text-purple-400 px-1.5 py-0.5 rounded-full font-medium flex-shrink-0">
               🎵
             </span>
           )}
-
-          {/* CREATOR */}
 
           {user.is_creator && (
             <span className="text-[10px] bg-blue-500/15 text-blue-400 px-1.5 py-0.5 rounded-full font-medium flex-shrink-0">
@@ -968,8 +758,6 @@ function UserRow({
           )}
 
         </div>
-
-        {/* USERNAME */}
 
         <div className="flex items-center gap-2">
 
@@ -983,12 +771,8 @@ function UserRow({
 
           <span className="text-xs text-gray-500 whitespace-nowrap">
             {followersCount}{' '}
-            {followersCount === 1
-              ? 'follower'
-              : 'followers'}
+            {followersCount === 1 ? 'follower' : 'followers'}
           </span>
-
-          {/* FOLLOWED TIME */}
 
           {user.followed_at && (
             <>
@@ -997,9 +781,7 @@ function UserRow({
               </span>
 
               <span className="text-xs text-gray-600 whitespace-nowrap">
-                {formatTimeAgo(
-                  user.followed_at
-                )}
+                {formatTimeAgo(user.followed_at)}
               </span>
             </>
           )}
@@ -1008,100 +790,62 @@ function UserRow({
 
       </div>
 
-      <button
-  type="button"
-  onClick={() => setSelectionMode(current => !current)}
->
-  {selectionMode ? 'Cancel selection' : 'Select people'}
-</button>
+      {/* FOLLOW AND MESSAGE BUTTONS */}
 
-{selectionMode ? (
-  <BulkFollowManager
-    users={filteredUsers}
-    mode={connectionType}
-    onComplete={({ successfulIds }) => {
-      if (successfulIds.length) {
-        setUsers(current =>
-          current.filter(user =>
-            !successfulIds.includes(Number(user.id))
-          )
-        );
+      <div
+        className="flex items-center gap-2 flex-shrink-0"
+        onClick={(event) => event.stopPropagation()}
+      >
 
-        setTotal(current => Math.max(0, current - successfulIds.length));
-      }
+        <FollowButton
+          userId={user.id}
+          size="sm"
+          variant="compact"
+          disabled={followChanging}
+          onFollowChange={handleFollowChange}
+        />
 
-      if (successfulIds.length) {
-        setSelectionMode(false);
-      }
-    }}
-  />
-) : (
+        <MessageButton
+          userId={user.id}
+          username={username}
+          variant="icon"
+          size="sm"
+        />
 
-  {/* BULK SELECTION BUTTON */}
+      </div>
 
-<button
-  onClick={() => setSelectionMode(current => !current)}
-  className={`px-3 py-2 rounded-full text-xs font-semibold transition-colors ${
-    selectionMode
-      ? 'bg-blue-500 text-white'
-      : 'bg-white/5 text-gray-300 hover:bg-white/10'
-  }`}
->
-  {selectionMode ? 'Cancel' : 'Select'}
-</button>
+    </div>
+  );
+}
 
-      
-
-/* =============================================================
-   TIME AGO
-   ============================================================= */
+/*
+ * TIME AGO
+ */
 
 function formatTimeAgo(dateStr) {
-  if (!dateStr) {
-    return '';
-  }
+  if (!dateStr) return '';
 
-  const timestamp =
-    new Date(dateStr).getTime();
+  const timestamp = new Date(dateStr).getTime();
 
-  if (Number.isNaN(timestamp)) {
-    return '';
-  }
+  if (Number.isNaN(timestamp)) return '';
 
-  const diff =
-    Date.now() - timestamp;
+  const diff = Date.now() - timestamp;
 
-  const mins = Math.floor(
-    diff / 60000
-  );
+  const mins = Math.floor(diff / 60000);
 
-  if (mins < 1) {
-    return 'Just now';
-  }
+  if (mins < 1) return 'Just now';
 
-  if (mins < 60) {
-    return `${mins}m`;
-  }
+  if (mins < 60) return `${mins}m`;
 
-  const hours = Math.floor(
-    mins / 60
-  );
+  const hours = Math.floor(mins / 60);
 
-  if (hours < 24) {
-    return `${hours}h`;
-  }
+  if (hours < 24) return `${hours}h`;
 
-  const days = Math.floor(
-    hours / 24
-  );
+  const days = Math.floor(hours / 24);
 
-  if (days < 30) {
-    return `${days}d`;
-  }
+  if (days < 30) return `${days}d`;
 
-  const months = Math.floor(
-    days / 30
-  );
+  const months = Math.floor(days / 30);
 
   return `${months}mo`;
 }
