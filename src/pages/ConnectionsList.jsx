@@ -7,10 +7,13 @@ import {
   X,
   Users,
 } from 'lucide-react';
-import BulkFollowManager from '../components/BulkFollowManager';
+
 import axios from 'axios';
 
 import { BACKEND } from '../utils/api';
+import { useAuth } from '../context/AuthContext';
+
+import BulkFollowManager from '../components/BulkFollowManager';
 import FollowButton from '../components/FollowButton';
 import MessageButton from '../components/MessageButton';
 
@@ -19,8 +22,24 @@ export default function ConnectionsList() {
   const navigate = useNavigate();
   const location = useLocation();
 
+  // Authenticated account
+  const {
+    user: currentUser,
+    loading: authLoading,
+  } = useAuth();
+
+  // Determine connection page
   const isFollowingPage = location.pathname.includes('/following');
-  const connectionType = isFollowingPage ? 'following' : 'followers';
+
+  const connectionType = isFollowingPage
+    ? 'following'
+    : 'followers';
+
+  // Only allow bulk management on the logged-in user's account
+  const isOwnAccount =
+    currentUser?.id != null &&
+    userId != null &&
+    String(currentUser.id) === String(userId);
 
   const [users, setUsers] = useState([]);
   const [selectionMode, setSelectionMode] = useState(false);
@@ -35,14 +54,16 @@ export default function ConnectionsList() {
   const [showSearch, setShowSearch] = useState(false);
 
   /*
-   * AUTH
+   * AUTH HEADERS
    */
 
   const getAuthHeaders = useCallback(() => {
     const token = localStorage.getItem('mintza_token');
 
     return token
-      ? { Authorization: `Bearer ${token}` }
+      ? {
+          Authorization: `Bearer ${token}`,
+        }
       : {};
   }, []);
 
@@ -122,6 +143,7 @@ export default function ConnectionsList() {
     async (offset = 0) => {
       if (!userId) {
         console.error('ConnectionsList: missing userId');
+        setLoading(false);
         return;
       }
 
@@ -170,20 +192,28 @@ export default function ConnectionsList() {
               (user) => !existingIds.has(String(user.id))
             );
 
-            return [...previousUsers, ...newUsers];
+            return [
+              ...previousUsers,
+              ...newUsers,
+            ];
           });
         }
 
         setTotal(Number(responseData.total ?? 0));
         setHasMore(Boolean(responseData.hasMore));
+
       } catch (error) {
-        console.error(`Fetch ${connectionType} error:`, error);
+        console.error(
+          `Fetch ${connectionType} error:`,
+          error
+        );
 
         if (offset === 0) {
           setUsers([]);
           setTotal(0);
           setHasMore(false);
         }
+
       } finally {
         setLoading(false);
         setLoadingMore(false);
@@ -212,21 +242,40 @@ export default function ConnectionsList() {
   }, [fetchUsers]);
 
   /*
+   * RESET SELECTION IF VIEWING SOMEONE ELSE'S ACCOUNT
+   */
+
+  useEffect(() => {
+    if (!authLoading && !isOwnAccount) {
+      setSelectionMode(false);
+    }
+  }, [authLoading, isOwnAccount]);
+
+  /*
    * FOLLOW / UNFOLLOW
    */
 
-  const handleFollowChange = (targetUserId, isFollowing) => {
+  const handleFollowChange = (
+    targetUserId,
+    isFollowing
+  ) => {
     setUsers((previousUsers) =>
       previousUsers.map((user) => {
-        if (String(user.id) !== String(targetUserId)) {
+        if (
+          String(user.id) !== String(targetUserId)
+        ) {
           return user;
         }
 
-        const currentFollowers = Number(user.followers_count || 0);
+        const currentFollowers = Number(
+          user.followers_count || 0
+        );
 
         return {
           ...user,
+
           is_following: isFollowing,
+
           followers_count: Math.max(
             0,
             currentFollowers + (isFollowing ? 1 : -1)
@@ -242,7 +291,11 @@ export default function ConnectionsList() {
 
   const openProfile = (user) => {
     if (!user?.username) {
-      console.error('Cannot open profile: username missing', user);
+      console.error(
+        'Cannot open profile: username missing',
+        user
+      );
+
       return;
     }
 
@@ -259,8 +312,11 @@ export default function ConnectionsList() {
     ? users.filter((user) => {
         const query = searchQuery.toLowerCase();
 
-        const username = user.username?.toLowerCase() || '';
-        const displayName = user.display_name?.toLowerCase() || '';
+        const username =
+          user.username?.toLowerCase() || '';
+
+        const displayName =
+          user.display_name?.toLowerCase() || '';
 
         return (
           username.includes(query) ||
@@ -284,12 +340,14 @@ export default function ConnectionsList() {
       : `${total} ${total === 1 ? 'follower' : 'followers'}`;
 
   /*
-   * BULK OPERATION COMPLETE
-   *
-   * BulkFollowManager reports the IDs it successfully processed.
+   * BULK COMPLETE
    */
 
-  const handleBulkComplete = ({ successfulIds = [] } = {}) => {
+  const handleBulkComplete = ({
+    successfulIds = [],
+  } = {}) => {
+    if (!isOwnAccount) return;
+
     const successfulIdSet = new Set(
       successfulIds.map((id) => String(id))
     );
@@ -298,12 +356,16 @@ export default function ConnectionsList() {
 
     setUsers((previousUsers) =>
       previousUsers.filter(
-        (user) => !successfulIdSet.has(String(user.id))
+        (user) =>
+          !successfulIdSet.has(String(user.id))
       )
     );
 
     setTotal((previousTotal) =>
-      Math.max(0, previousTotal - successfulIdSet.size)
+      Math.max(
+        0,
+        previousTotal - successfulIdSet.size
+      )
     );
 
     setSelectionMode(false);
@@ -346,23 +408,30 @@ export default function ConnectionsList() {
 
           </div>
 
-          {/* SELECT / CANCEL */}
+          {/* SELECT - OWN ACCOUNT ONLY */}
 
-          {!loading && filteredUsers.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setSelectionMode((previous) => !previous)}
-              className={`px-3 py-2 rounded-full text-xs font-semibold transition-colors ${
-                selectionMode
-                  ? 'bg-blue-500 text-white'
-                  : 'bg-white/5 text-gray-300 hover:bg-white/10'
-              }`}
-            >
-              {selectionMode ? 'Cancel' : 'Select'}
-            </button>
-          )}
+          {!authLoading &&
+            isOwnAccount &&
+            !loading &&
+            filteredUsers.length > 0 && (
 
-          {/* SEARCH BUTTON */}
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectionMode((previous) => !previous)
+                }
+                className={`px-3 py-2 rounded-full text-xs font-semibold transition-colors ${
+                  selectionMode
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-white/5 text-gray-300 hover:bg-white/10'
+                }`}
+              >
+                {selectionMode ? 'Cancel' : 'Select'}
+              </button>
+
+            )}
+
+          {/* SEARCH */}
 
           <button
             onClick={() => {
@@ -377,7 +446,11 @@ export default function ConnectionsList() {
                 ? 'bg-white/10 text-white'
                 : 'hover:bg-white/5 text-gray-400'
             }`}
-            aria-label={showSearch ? 'Close search' : 'Search users'}
+            aria-label={
+              showSearch
+                ? 'Close search'
+                : 'Search users'
+            }
           >
             {showSearch ? (
               <X size={20} />
@@ -388,7 +461,7 @@ export default function ConnectionsList() {
 
         </div>
 
-        {/* SEARCH */}
+        {/* SEARCH INPUT */}
 
         {showSearch && (
           <div className="px-4 pb-3 animate-fade-in">
@@ -448,8 +521,11 @@ export default function ConnectionsList() {
                 <div className="w-12 h-12 rounded-full bg-white/5 flex-shrink-0" />
 
                 <div className="flex-1 space-y-2">
+
                   <div className="h-4 bg-white/5 rounded w-1/3" />
+
                   <div className="h-3 bg-white/5 rounded w-1/4" />
+
                 </div>
 
                 <div className="w-24 h-9 bg-white/5 rounded-full" />
@@ -495,16 +571,17 @@ export default function ConnectionsList() {
 
             </p>
 
-            {!searchQuery && connectionType === 'following' && (
+            {!searchQuery &&
+              connectionType === 'following' && (
 
-              <button
-                onClick={() => navigate('/explore')}
-                className="mt-6 px-5 py-2.5 bg-blue-500 text-white text-sm font-semibold rounded-full hover:bg-blue-600 transition-colors"
-              >
-                Discover People
-              </button>
+                <button
+                  onClick={() => navigate('/explore')}
+                  className="mt-6 px-5 py-2.5 bg-blue-500 text-white text-sm font-semibold rounded-full hover:bg-blue-600 transition-colors"
+                >
+                  Discover People
+                </button>
 
-            )}
+              )}
 
           </div>
 
@@ -514,7 +591,7 @@ export default function ConnectionsList() {
 
           <div className="px-2 py-2">
 
-            {selectionMode ? (
+            {isOwnAccount && selectionMode ? (
 
               <BulkFollowManager
                 users={filteredUsers}
@@ -581,7 +658,7 @@ export default function ConnectionsList() {
 
       </div>
 
-      {/* ANIMATION */}
+      {/* ANIMATIONS */}
 
       <style>{`
         @keyframes fadeIn {
@@ -790,7 +867,7 @@ function UserRow({
 
       </div>
 
-      {/* FOLLOW AND MESSAGE BUTTONS */}
+      {/* FOLLOW / MESSAGE */}
 
       <div
         className="flex items-center gap-2 flex-shrink-0"
