@@ -7,6 +7,7 @@ import {
   X,
   Users,
 } from 'lucide-react';
+import BulkFollowManager from '../components/BulkFollowManager';
 import axios from 'axios';
 
 import { BACKEND } from '../utils/api';
@@ -34,6 +35,7 @@ export default function ConnectionsList() {
     : 'followers';
 
   const [users, setUsers] = useState([]);
+  const [selectionMode, setSelectionMode] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -990,6 +992,37 @@ function UserRow({
         </div>
 
       </div>
+
+      <button
+  type="button"
+  onClick={() => setSelectionMode(current => !current)}
+>
+  {selectionMode ? 'Cancel selection' : 'Select people'}
+</button>
+
+{selectionMode ? (
+  <BulkFollowManager
+    users={filteredUsers}
+    mode={connectionType}
+    onComplete={({ successfulIds }) => {
+      if (successfulIds.length) {
+        setUsers(current =>
+          current.filter(user =>
+            !successfulIds.includes(Number(user.id))
+          )
+        );
+
+        setTotal(current => Math.max(0, current - successfulIds.length));
+      }
+
+      if (successfulIds.length) {
+        setSelectionMode(false);
+      }
+    }}
+  />
+) : (
+  // Keep your existing user list / UserRow rendering here.
+)}
 
       {/* ======================================================
           ACTIONS
