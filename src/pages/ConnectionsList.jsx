@@ -1021,8 +1021,6 @@ function UserRow({
     }}
   />
 ) : (
-  // Keep your existing user list / UserRow rendering here.
-)}
 
       {/* ======================================================
           ACTIONS
