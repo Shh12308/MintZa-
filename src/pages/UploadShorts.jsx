@@ -1,3 +1,4 @@
+
 import React, {
   useCallback,
   useEffect,
@@ -6,52 +7,41 @@ import React, {
 } from "react";
 
 import { useLocation, useNavigate } from "react-router-dom";
-import UploadProgress from "../components/UploadProgress";
-import { BACKEND } from "../utils/api";
 
 import {
   ArrowLeft,
   Camera,
   Check,
-  ChevronDown,
+  ChevronLeft,
+  Clapperboard,
   FlipHorizontal,
   Image as ImageIcon,
-  Mic,
-  MicOff,
   Music,
   Pause,
   Play,
-  RotateCcw,
+  Scissors,
+  Settings2,
   UploadCloud,
-  Video,
   Volume2,
   VolumeX,
   X,
 } from "lucide-react";
 
-const API_BASE = BACKEND;
+import { FFmpeg } from "@ffmpeg/ffmpeg";
+import { fetchFile, toBlobURL } from "@ffmpeg/util";
+
+import UploadProgress from "../components/UploadProgress";
 
 const MAX_DURATION = 60;
+
+const ffmpeg = new FFmpeg();
 
 export default function UploadShorts() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  /*
-   * SoundPage sends:
-   *
-   * navigate("/record", {
-   *   state: {
-   *     soundId: sound.id,
-   *     soundName: sound.name,
-   *     soundArtist: sound.artist,
-   *     soundCover: sound.cover,
-   *   }
-   * })
-   *
-   * We support all of those values.
-   */
-  const incomingSound = location.state?.sound;
+  const incomingSound =
+    location.state?.sound;
 
   const soundId =
     location.state?.soundId ||
@@ -73,177 +63,111 @@ export default function UploadShorts() {
     incomingSound?.cover ||
     null;
 
-  const hasSound = Boolean(soundId || soundName);
-
-  /* ------------------------------------------------------------------ */
-  /* Refs                                                               */
-  /* ------------------------------------------------------------------ */
-
   const videoRef = useRef(null);
-  const previewVideoRef = useRef(null);
-
-  const streamRef = useRef(null);
-  const mediaRecorderRef = useRef(null);
-  const recordedChunksRef = useRef([]);
-
+  const previewRef = useRef(null);
   const fileInputRef = useRef(null);
-
+  const cameraStream = useRef(null);
+  const recorderRef = useRef(null);
+  const chunksRef = useRef([]);
   const timerRef = useRef(null);
-  const recordingStartRef = useRef(0);
+  const startTimeRef = useRef(0);
+  const pausedTimeRef = useRef(0);
+  const pauseStartedRef = useRef(0);
+  const mountedRef = useRef(true);
 
-  const isMountedRef = useRef(true);
+  const [step, setStep] = useState("create");
 
-  /* ------------------------------------------------------------------ */
-  /* State                                                              */
-  /* ------------------------------------------------------------------ */
-
-  const [mode, setMode] = useState("camera");
-  // camera | upload | preview
-
-  const [cameraReady, setCameraReady] = useState(false);
-  const [cameraError, setCameraError] = useState("");
-
-  const [isRecording, setIsRecording] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
-
-  const [duration, setDuration] = useState(0);
-
-  const [recordedFile, setRecordedFile] = useState(null);
-  const [previewUrl, setPreviewUrl] = useState("");
-
-  const [title, setTitle] = useState("");
-
-  const [micEnabled, setMicEnabled] = useState(true);
   const [cameraFacing, setCameraFacing] =
     useState("user");
 
-  const [showSoundPanel, setShowSoundPanel] =
+  const [cameraReady, setCameraReady] =
     useState(false);
 
-  const [showProgress, setShowProgress] =
+  const [cameraError, setCameraError] =
+    useState("");
+
+  const [recording, setRecording] =
     useState(false);
 
-  const [error, setError] = useState("");
-
-  const [isPreviewPlaying, setIsPreviewPlaying] =
+  const [paused, setPaused] =
     useState(false);
 
-  /* ------------------------------------------------------------------ */
-  /* Cleanup                                                            */
-  /* ------------------------------------------------------------------ */
+  const [duration, setDuration] =
+    useState(0);
 
-  useEffect(() => {
-    isMountedRef.current = true;
+  const [recordLimit, setRecordLimit] =
+    useState(60);
 
-    return () => {
-      isMountedRef.current = false;
+  const [file, setFile] =
+    useState(null);
 
-      stopCamera();
+  const [previewUrl, setPreviewUrl] =
+    useState("");
 
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-      }
+  const [caption, setCaption] =
+    useState("");
 
-      if (previewUrl) {
-        URL.revokeObjectURL(previewUrl);
-      }
-    };
-  }, []);
+  const [trimStart, setTrimStart] =
+    useState(0);
 
-  /* ------------------------------------------------------------------ */
-  /* Camera                                                             */
-  /* ------------------------------------------------------------------ */
+  const [trimEnd, setTrimEnd] =
+    useState(60);
 
-  const startCamera = useCallback(
-    async (facing = cameraFacing) => {
-      setCameraError("");
-      setCameraReady(false);
+  const [videoDuration, setVideoDuration] =
+    useState(0);
 
-      try {
-        if (!navigator.mediaDevices?.getUserMedia) {
-          throw new Error(
-            "Camera access is not supported in this browser."
-          );
-        }
+  const [coverTime, setCoverTime] =
+    useState(0);
 
-        stopCamera();
+  const [coverFile, setCoverFile] =
+    useState(null);
 
-        const stream =
-          await navigator.mediaDevices.getUserMedia({
-            video: {
-              facingMode:
-                facing === "user"
-                  ? "user"
-                  : {
-                      exact: "environment",
-                    },
-              width: {
-                ideal: 1080,
-              },
-              height: {
-                ideal: 1920,
-              },
-              frameRate: {
-                ideal: 30,
-                max: 30,
-              },
-            },
-            audio: true,
-          });
+  const [visibility, setVisibility] =
+    useState("public");
 
-        streamRef.current = stream;
+  const [allowComments, setAllowComments] =
+    useState(true);
 
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          videoRef.current.muted = true;
-          await videoRef.current.play().catch(() => {});
-        }
+  const [allowSharing, setAllowSharing] =
+    useState(true);
 
-        if (isMountedRef.current) {
-          setCameraReady(true);
-        }
-      } catch (err) {
-        console.error(
-          "Camera error:",
-          err
-        );
+  const [originalVolume, setOriginalVolume] =
+    useState(100);
 
-        if (isMountedRef.current) {
-          setCameraReady(false);
+  const [soundVolume, setSoundVolume] =
+    useState(100);
 
-          if (
-            err?.name ===
-            "NotAllowedError"
-          ) {
-            setCameraError(
-              "Camera or microphone permission was denied. Please allow access in your browser settings."
-            );
-          } else if (
-            err?.name ===
-            "NotFoundError"
-          ) {
-            setCameraError(
-              "No camera or microphone was found."
-            );
-          } else {
-            setCameraError(
-              "Unable to start the camera. Please check your browser permissions."
-            );
-          }
-        }
-      }
-    },
-    [cameraFacing]
-  );
+  const [showSettings, setShowSettings] =
+    useState(false);
+
+  const [isPlaying, setIsPlaying] =
+    useState(false);
+
+  const [processing, setProcessing] =
+    useState(false);
+
+  const [ffmpegReady, setFfmpegReady] =
+    useState(false);
+
+  const [uploading, setUploading] =
+    useState(false);
+
+  const [error, setError] =
+    useState("");
+
+  const [showSound, setShowSound] =
+    useState(false);
+
+  /* -------------------------------------------------- */
+  /* CLEANUP                                            */
+  /* -------------------------------------------------- */
 
   const stopCamera = useCallback(() => {
-    if (streamRef.current) {
-      streamRef.current
-        .getTracks()
-        .forEach((track) => track.stop());
+    cameraStream.current
+      ?.getTracks()
+      .forEach(track => track.stop());
 
-      streamRef.current = null;
-    }
+    cameraStream.current = null;
 
     if (videoRef.current) {
       videoRef.current.srcObject = null;
@@ -253,1210 +177,897 @@ export default function UploadShorts() {
   }, []);
 
   useEffect(() => {
-    if (mode === "camera") {
-      startCamera(cameraFacing);
-    }
-  }, [mode, cameraFacing]);
+    mountedRef.current = true;
 
-  /* ------------------------------------------------------------------ */
-  /* Microphone                                                         */
-  /* ------------------------------------------------------------------ */
+    return () => {
+      mountedRef.current = false;
 
-  const toggleMic = () => {
-    const next = !micEnabled;
+      stopCamera();
 
-    setMicEnabled(next);
+      clearInterval(timerRef.current);
 
-    if (streamRef.current) {
-      const tracks =
-        streamRef.current.getAudioTracks();
-
-      tracks.forEach((track) => {
-        track.enabled = next;
-      });
-    }
-  };
-
-  /* ------------------------------------------------------------------ */
-  /* Flip camera                                                        */
-  /* ------------------------------------------------------------------ */
-
-  const flipCamera = () => {
-    if (isRecording) return;
-
-    setCameraFacing((current) =>
-      current === "user"
-        ? "environment"
-        : "user"
-    );
-  };
-
-  /* ------------------------------------------------------------------ */
-  /* Recorder                                                           */
-  /* ------------------------------------------------------------------ */
-
-  const getSupportedMimeType = () => {
-    const types = [
-      "video/webm;codecs=vp9,opus",
-      "video/webm;codecs=vp8,opus",
-      "video/webm",
-      "video/mp4",
-    ];
-
-    for (const type of types) {
-      if (
-        window.MediaRecorder &&
-        MediaRecorder.isTypeSupported(type)
-      ) {
-        return type;
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
       }
-    }
+    };
+  }, [stopCamera]);
 
-    return "";
-  };
+  /* -------------------------------------------------- */
+  /* CAMERA                                             */
+  /* -------------------------------------------------- */
+
+  const startCamera = useCallback(async () => {
+    setCameraError("");
+    setCameraReady(false);
+
+    stopCamera();
+
+    try {
+      const stream =
+        await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode:
+              cameraFacing === "user"
+                ? "user"
+                : "environment",
+            width: { ideal: 1080 },
+            height: { ideal: 1920 },
+            frameRate: { ideal: 30 },
+          },
+          audio: true,
+        });
+
+      if (!mountedRef.current) {
+        stream.getTracks().forEach(t => t.stop());
+        return;
+      }
+
+      cameraStream.current = stream;
+
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+
+      setCameraReady(true);
+
+    } catch (err) {
+      console.error(err);
+
+      setCameraError(
+        "Unable to access your camera. Check your browser permissions."
+      );
+    }
+  }, [cameraFacing, stopCamera]);
+
+  useEffect(() => {
+    if (step === "create") {
+      startCamera();
+    } else {
+      stopCamera();
+    }
+  }, [step, startCamera, stopCamera]);
+
+  /* -------------------------------------------------- */
+  /* RECORDING                                          */
+  /* -------------------------------------------------- */
 
   const startRecording = () => {
-    setError("");
-
-    if (!streamRef.current) {
-      setError(
-        "Camera is not ready yet."
-      );
-      return;
-    }
+    if (!cameraStream.current) return;
 
     if (!window.MediaRecorder) {
-      setError(
-        "Video recording is not supported by this browser."
-      );
+      setError("Recording is not supported by this browser.");
       return;
     }
 
     try {
-      recordedChunksRef.current = [];
+      chunksRef.current = [];
+      pausedTimeRef.current = 0;
 
-      const mimeType =
-        getSupportedMimeType();
+      const types = [
+        "video/webm;codecs=vp9,opus",
+        "video/webm;codecs=vp8,opus",
+        "video/webm",
+        "video/mp4",
+      ];
 
-      const recorder = mimeType
-        ? new MediaRecorder(
-            streamRef.current,
-            {
-              mimeType,
-            }
-          )
-        : new MediaRecorder(
-            streamRef.current
-          );
+      const mimeType = types.find(type =>
+        MediaRecorder.isTypeSupported(type)
+      );
 
-      recorder.ondataavailable = (event) => {
-        if (
-          event.data &&
-          event.data.size > 0
-        ) {
-          recordedChunksRef.current.push(
-            event.data
-          );
+      const recorder = new MediaRecorder(
+        cameraStream.current,
+        mimeType ? { mimeType } : undefined
+      );
+
+      recorder.ondataavailable = event => {
+        if (event.data?.size) {
+          chunksRef.current.push(event.data);
         }
       };
 
-      recorder.onerror = (event) => {
-        console.error(
-          "MediaRecorder error:",
-          event
-        );
-
-        setError(
-          "Something went wrong while recording."
-        );
+      recorder.onerror = () => {
+        setError("Recording failed.");
       };
 
       recorder.onstop = () => {
-        finishRecording(
-          recorder.mimeType ||
-            mimeType ||
-            "video/webm"
+        const blob = new Blob(chunksRef.current, {
+          type: recorder.mimeType || "video/webm",
+        });
+
+        const extension =
+          blob.type.includes("mp4") ? "mp4" : "webm";
+
+        const recorded = new File(
+          [blob],
+          `mintza-short-${Date.now()}.${extension}`,
+          { type: blob.type }
         );
+
+        loadVideo(recorded);
       };
 
-      mediaRecorderRef.current = recorder;
+      recorderRef.current = recorder;
 
-      recordingStartRef.current =
-        Date.now();
+      startTimeRef.current = Date.now();
 
       setDuration(0);
-      setIsRecording(true);
-      setIsPaused(false);
+      setRecording(true);
+      setPaused(false);
+      setError("");
 
       recorder.start(250);
 
-      timerRef.current =
-        setInterval(() => {
-          if (!recordingStartRef.current)
-            return;
+      timerRef.current = setInterval(() => {
+        const elapsed =
+          (Date.now() - startTimeRef.current -
+            pausedTimeRef.current) / 1000;
 
-          const seconds = Math.floor(
-            (Date.now() -
-              recordingStartRef.current) /
-              1000
-          );
+        const seconds = Math.floor(elapsed);
 
-          setDuration(seconds);
+        setDuration(seconds);
 
-          if (
-            seconds >= MAX_DURATION
-          ) {
-            stopRecording();
-          }
-        }, 250);
+        if (seconds >= recordLimit) {
+          stopRecording();
+        }
+      }, 200);
+
     } catch (err) {
-      console.error(
-        "Unable to start recording:",
-        err
-      );
-
-      setError(
-        "Unable to start recording."
-      );
+      console.error(err);
+      setError("Could not start recording.");
     }
   };
 
   const pauseRecording = () => {
-    const recorder =
-      mediaRecorderRef.current;
+    if (recorderRef.current?.state !== "recording") return;
 
-    if (
-      !recorder ||
-      recorder.state !== "recording"
-    ) {
-      return;
-    }
+    recorderRef.current.pause();
 
-    try {
-      recorder.pause();
-      setIsPaused(true);
+    pauseStartedRef.current = Date.now();
 
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-      }
-    } catch (err) {
-      console.error(err);
-    }
+    setPaused(true);
   };
 
   const resumeRecording = () => {
-    const recorder =
-      mediaRecorderRef.current;
+    if (recorderRef.current?.state !== "paused") return;
 
-    if (
-      !recorder ||
-      recorder.state !== "paused"
-    ) {
-      return;
-    }
+    pausedTimeRef.current +=
+      Date.now() - pauseStartedRef.current;
 
-    try {
-      recorder.resume();
-      setIsPaused(false);
+    recorderRef.current.resume();
 
-      const currentDuration =
-        duration;
-
-      recordingStartRef.current =
-        Date.now() -
-        currentDuration * 1000;
-
-      timerRef.current =
-        setInterval(() => {
-          const seconds = Math.floor(
-            (Date.now() -
-              recordingStartRef.current) /
-              1000
-          );
-
-          setDuration(seconds);
-
-          if (
-            seconds >= MAX_DURATION
-          ) {
-            stopRecording();
-          }
-        }, 250);
-    } catch (err) {
-      console.error(err);
-    }
+    setPaused(false);
   };
 
   const stopRecording = () => {
-    const recorder =
-      mediaRecorderRef.current;
+    clearInterval(timerRef.current);
 
-    if (!recorder) return;
+    const recorder = recorderRef.current;
 
-    if (
-      recorder.state !== "inactive"
-    ) {
-      try {
-        recorder.stop();
-      } catch (err) {
-        console.error(err);
-      }
+    if (recorder && recorder.state !== "inactive") {
+      recorder.stop();
     }
 
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-
-    setIsRecording(false);
-    setIsPaused(false);
+    setRecording(false);
+    setPaused(false);
   };
 
-  const finishRecording = (
-    mimeType
-  ) => {
-    const chunks =
-      recordedChunksRef.current;
+  /* -------------------------------------------------- */
+  /* VIDEO LOADING                                      */
+  /* -------------------------------------------------- */
 
-    if (!chunks.length) {
-      setError(
-        "No video was recorded."
-      );
+  const loadVideo = selectedFile => {
+    if (!selectedFile?.type.startsWith("video/")) {
+      setError("Please select a valid video.");
       return;
     }
 
-    const extension =
-      mimeType.includes("mp4")
-        ? "mp4"
-        : "webm";
-
-    const blob = new Blob(chunks, {
-      type: mimeType,
-    });
-
-    const file = new File(
-      [blob],
-      `mintza-short-${Date.now()}.${extension}`,
-      {
-        type: mimeType,
-      }
-    );
-
-    createPreview(file);
-  };
-
-  /* ------------------------------------------------------------------ */
-  /* File upload                                                        */
-  /* ------------------------------------------------------------------ */
-
-  const handleFileChange = (
-    event
-  ) => {
-    const selectedFile =
-      event.target.files?.[0];
-
-    if (!selectedFile) return;
-
-    validateAndSetFile(
-      selectedFile
-    );
-  };
-
-  const validateAndSetFile = (
-    selectedFile
-  ) => {
-    setError("");
-
-    if (
-      !selectedFile.type ||
-      !selectedFile.type.startsWith(
-        "video/"
-      )
-    ) {
-      setError(
-        "Please select a valid video file."
-      );
-
-      if (fileInputRef.current) {
-        fileInputRef.current.value =
-          "";
-      }
-
+    if (selectedFile.size > 500 * 1024 * 1024) {
+      setError("Video must be smaller than 500 MB.");
       return;
     }
 
-    setRecordedFile(
-      selectedFile
-    );
-
-    createPreview(selectedFile);
-  };
-
-  const createPreview = (
-    file
-  ) => {
     if (previewUrl) {
-      URL.revokeObjectURL(
-        previewUrl
-      );
+      URL.revokeObjectURL(previewUrl);
     }
 
-    const url =
-      URL.createObjectURL(file);
+    const url = URL.createObjectURL(selectedFile);
 
-    setRecordedFile(file);
+    setFile(selectedFile);
     setPreviewUrl(url);
-    setMode("preview");
-
-    stopCamera();
-  };
-
-  /* ------------------------------------------------------------------ */
-  /* Reset recording                                                    */
-  /* ------------------------------------------------------------------ */
-
-  const resetRecording = () => {
-    if (mediaRecorderRef.current) {
-      try {
-        if (
-          mediaRecorderRef.current
-            .state !== "inactive"
-        ) {
-          mediaRecorderRef.current.stop();
-        }
-      } catch {}
-    }
-
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-
-    recordedChunksRef.current = [];
-
-    if (previewUrl) {
-      URL.revokeObjectURL(
-        previewUrl
-      );
-    }
-
-    setPreviewUrl("");
-    setRecordedFile(null);
-    setDuration(0);
-    setIsRecording(false);
-    setIsPaused(false);
+    setCoverFile(null);
+    setVideoDuration(0);
+    setTrimStart(0);
+    setTrimEnd(60);
+    setCoverTime(0);
     setError("");
-    setMode("camera");
+    setStep("edit");
+  };
 
-    if (fileInputRef.current) {
-      fileInputRef.current.value =
-        "";
+  const handleVideoMetadata = event => {
+    const seconds = event.currentTarget.duration;
+
+    if (!Number.isFinite(seconds)) return;
+
+    setVideoDuration(seconds);
+    setTrimEnd(Math.min(seconds, MAX_DURATION));
+  };
+
+  /* -------------------------------------------------- */
+  /* FFMPEG INITIALIZATION                              */
+  /* -------------------------------------------------- */
+
+  const loadFFmpeg = async () => {
+    if (ffmpeg.loaded) {
+      setFfmpegReady(true);
+      return;
+    }
+
+    try {
+      const baseURL =
+        "https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd";
+
+      await ffmpeg.load({
+        coreURL: await toBlobURL(
+          `${baseURL}/ffmpeg-core.js`,
+          "text/javascript"
+        ),
+        wasmURL: await toBlobURL(
+          `${baseURL}/ffmpeg-core.wasm`,
+          "application/wasm"
+        ),
+      });
+
+      setFfmpegReady(true);
+
+    } catch (err) {
+      console.error(err);
+      setError("Unable to load the video editor.");
+      throw err;
     }
   };
 
-  /* ------------------------------------------------------------------ */
-  /* Preview                                                            */
-  /* ------------------------------------------------------------------ */
+  /* -------------------------------------------------- */
+  /* REAL VIDEO TRIMMING                                 */
+  /* -------------------------------------------------- */
 
-  const togglePreview = async () => {
-    const video =
-      previewVideoRef.current;
+  const trimVideo = async () => {
+    if (!file) return;
+
+    const length = trimEnd - trimStart;
+
+    if (length <= 0 || length > MAX_DURATION) {
+      setError("Select a video section between 0 and 60 seconds.");
+      return;
+    }
+
+    setProcessing(true);
+    setError("");
+
+    try {
+      await loadFFmpeg();
+
+      const extension =
+        file.type.includes("mp4") ? "mp4" : "webm";
+
+      const inputName = `input.${extension}`;
+      const outputName = "mintza-output.mp4";
+
+      await ffmpeg.writeFile(
+        inputName,
+        await fetchFile(file)
+      );
+
+      await ffmpeg.exec([
+        "-ss", String(trimStart),
+        "-i", inputName,
+        "-t", String(length),
+        "-map", "0:v:0",
+        "-map", "0:a?",
+        "-c:v", "libx264",
+        "-preset", "ultrafast",
+        "-crf", "23",
+        "-c:a", "aac",
+        "-movflags", "+faststart",
+        "-y",
+        outputName,
+      ]);
+
+      const output = await ffmpeg.readFile(outputName);
+
+      const result = new File(
+        [output],
+        `mintza-short-${Date.now()}.mp4`,
+        { type: "video/mp4" }
+      );
+
+      await ffmpeg.deleteFile(inputName);
+      await ffmpeg.deleteFile(outputName);
+
+      const newUrl = URL.createObjectURL(result);
+
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
+
+      setFile(result);
+      setPreviewUrl(newUrl);
+      setVideoDuration(length);
+      setTrimStart(0);
+      setTrimEnd(length);
+      setCoverTime(0);
+      setCoverFile(null);
+      setStep("cover");
+
+    } catch (err) {
+      console.error(err);
+      setError("Video trimming failed. Please try again.");
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  /* -------------------------------------------------- */
+  /* COVER IMAGE                                        */
+  /* -------------------------------------------------- */
+
+  const captureCover = () => {
+    const video = previewRef.current;
 
     if (!video) return;
 
-    try {
-      if (video.paused) {
-        await video.play();
-        setIsPreviewPlaying(true);
-      } else {
-        video.pause();
-        setIsPreviewPlaying(false);
-      }
-    } catch (err) {
-      console.error(err);
+    const canvas = document.createElement("canvas");
+
+    canvas.width = 720;
+    canvas.height = 1280;
+
+    const ctx = canvas.getContext("2d");
+
+    const videoRatio =
+      video.videoWidth / video.videoHeight;
+
+    const targetRatio = 720 / 1280;
+
+    let width = video.videoWidth;
+    let height = video.videoHeight;
+
+    if (videoRatio > targetRatio) {
+      width = height * targetRatio;
+    } else {
+      height = width / targetRatio;
+    }
+
+    ctx.drawImage(
+      video,
+      (video.videoWidth - width) / 2,
+      (video.videoHeight - height) / 2,
+      width,
+      height,
+      0,
+      0,
+      720,
+      1280
+    );
+
+    canvas.toBlob(blob => {
+      if (!blob) return;
+
+      setCoverFile(
+        new File(
+          [blob],
+          "mintza-cover.jpg",
+          { type: "image/jpeg" }
+        )
+      );
+    }, "image/jpeg", 0.9);
+  };
+
+  const selectCoverTime = value => {
+    const next = Number(value);
+
+    setCoverTime(next);
+
+    if (previewRef.current) {
+      previewRef.current.currentTime = next;
     }
   };
 
-  /* ------------------------------------------------------------------ */
-  /* Post                                                               */
-  /* ------------------------------------------------------------------ */
+  /* -------------------------------------------------- */
+  /* PREVIEW                                            */
+  /* -------------------------------------------------- */
 
-  const handlePost = () => {
+  const togglePlayback = async () => {
+    const video = previewRef.current;
+
+    if (!video) return;
+
+    if (video.paused) {
+      await video.play();
+    } else {
+      video.pause();
+    }
+  };
+
+  /* -------------------------------------------------- */
+  /* PUBLISH                                            */
+  /* -------------------------------------------------- */
+
+  const publish = () => {
+    if (!file || !caption.trim()) {
+      setError("Please add a caption before posting.");
+      return;
+    }
+
     setError("");
-
-    if (!recordedFile) {
-      setError(
-        "Please record or select a video first."
-      );
-      return;
-    }
-
-    if (!title.trim()) {
-      setError(
-        "Please enter a title."
-      );
-      return;
-    }
-
-    console.log(
-      "================================="
-    );
-
-    console.log(
-      "Starting Mintza short upload"
-    );
-
-    console.log(
-      "Upload URL:",
-      `${API_BASE}/api/uploads`
-    );
-
-    console.log(
-      "File:",
-      recordedFile
-    );
-
-    console.log(
-      "File size:",
-      recordedFile.size
-    );
-
-    console.log(
-      "Title:",
-      title.trim()
-    );
-
-    console.log(
-      "Sound ID:",
-      soundId
-    );
-
-    console.log(
-      "Sound name:",
-      soundName
-    );
-
-    console.log(
-      "Sound artist:",
-      soundArtist
-    );
-
-    console.log(
-      "Auth token exists:",
-      !!localStorage.getItem(
-        "mintza_token"
-      )
-    );
-
-    console.log(
-      "================================="
-    );
-
-    setShowProgress(true);
+    setUploading(true);
   };
 
-  const handleComplete = (
-    data
-  ) => {
-    console.log(
-      "Mintza upload completed:",
-      data
-    );
-
-    setShowProgress(false);
+  const completeUpload = data => {
+    setUploading(false);
 
     if (previewUrl) {
-      URL.revokeObjectURL(
-        previewUrl
-      );
+      URL.revokeObjectURL(previewUrl);
     }
 
-    setPreviewUrl("");
-    setRecordedFile(null);
-    setTitle("");
-    setDuration(0);
-
-    if (fileInputRef.current) {
-      fileInputRef.current.value =
-        "";
-    }
-
-    /*
-     * Return to the sound page after
-     * successful upload if we came from
-     * a sound.
-     */
-    if (soundId) {
-      navigate(
-        `/sound/${soundId}`
-      );
-    }
-  };
-
-  const handleCloseProgress = () => {
-    setShowProgress(false);
-  };
-
-  /* ------------------------------------------------------------------ */
-  /* Formatting                                                         */
-  /* ------------------------------------------------------------------ */
-
-  const formatTime = (seconds) => {
-    const mins = Math.floor(
-      seconds / 60
+    navigate(
+      soundId ? `/sound/${soundId}` : "/"
     );
+  };
 
-    const secs = Math.floor(
+  /* -------------------------------------------------- */
+  /* HELPERS                                            */
+  /* -------------------------------------------------- */
+
+  const formatTime = value => {
+    const seconds = Math.max(0, Math.floor(value || 0));
+
+    return `${Math.floor(seconds / 60)}:${String(
       seconds % 60
-    );
-
-    return `${mins}:${secs
-      .toString()
-      .padStart(2, "0")}`;
+    ).padStart(2, "0")}`;
   };
 
-  /* ------------------------------------------------------------------ */
-  /* Render                                                             */
-  /* ------------------------------------------------------------------ */
+  const changeStep = next => {
+    setError("");
+    setStep(next);
+  };
+
+  /* -------------------------------------------------- */
+  /* RENDER                                             */
+  /* -------------------------------------------------- */
 
   return (
-    <div className="mintza-record-page">
-      <style>{RECORD_STYLES}</style>
+    <div className="mintza-creator">
 
-      {/* -------------------------------------------------------------- */}
-      {/* TOP BAR                                                        */}
-      {/* -------------------------------------------------------------- */}
-
-      <div className="record-topbar">
-        <button
-          className="record-icon-btn"
-          onClick={() => {
-            if (isRecording) {
-              stopRecording();
-            }
-
-            navigate(-1);
-          }}
-        >
-          <ArrowLeft size={21} />
+      <header className="creator-header">
+        <button onClick={() => {
+          if (recording) stopRecording();
+          navigate(-1);
+        }}>
+          <ArrowLeft />
         </button>
 
-        <div className="record-top-title">
-          <span>
-            {mode === "camera"
-              ? "Create Short"
-              : mode === "preview"
-              ? "Preview"
-              : "Upload Video"}
-          </span>
-        </div>
+        <strong>
+          {step === "create" ? "Create Short" :
+           step === "edit" ? "Edit video" :
+           step === "cover" ? "Choose cover" :
+           "Publish Short"}
+        </strong>
 
-        {mode === "preview" ? (
-          <button
-            className="record-next-btn"
-            onClick={handlePost}
-            disabled={
-              !recordedFile ||
-              !title.trim() ||
-              showProgress
-            }
-          >
-            Next
+        {step !== "create" && (
+          <button onClick={() => changeStep("create")}>
+            <X />
           </button>
-        ) : (
-          <div className="record-top-spacer" />
         )}
-      </div>
+      </header>
 
-      {/* -------------------------------------------------------------- */}
-      {/* CAMERA MODE                                                    */}
-      {/* -------------------------------------------------------------- */}
+      {step === "create" && (
+        <main className="creator-camera">
 
-      {mode === "camera" && (
-        <div className="record-camera-screen">
           <video
             ref={videoRef}
-            className={`record-camera-video ${
-              cameraFacing === "user"
-                ? "mirror"
-                : ""
-            }`}
             autoPlay
-            playsInline
             muted
+            playsInline
+            className={
+              cameraFacing === "user" ? "mirror" : ""
+            }
           />
 
-          {/* Camera loading */}
-          {!cameraReady &&
-            !cameraError && (
-              <div className="record-camera-message">
-                <div className="record-loading-ring" />
-                <p>
-                  Starting camera...
-                </p>
-              </div>
-            )}
-
-          {/* Camera error */}
-          {cameraError && (
-            <div className="record-camera-message">
-              <Camera
-                size={42}
-              />
-
-              <p>{cameraError}</p>
-
-              <button
-                className="record-retry-btn"
-                onClick={() =>
-                  startCamera(
-                    cameraFacing
-                  )
-                }
-              >
-                Try Again
-              </button>
-            </div>
-          )}
-
-          {/* Dark gradients */}
-          <div className="record-top-gradient" />
-          <div className="record-bottom-gradient" />
-
-          {/* ---------------------------------------------------------- */}
-          {/* Sound                                                       */}
-          {/* ---------------------------------------------------------- */}
-
-          {hasSound ? (
-            <button
-              className="record-sound-pill"
-              onClick={() =>
-                setShowSoundPanel(
-                  true
-                )
-              }
-            >
-              {soundCover ? (
-                <img
-                  src={soundCover}
-                  alt=""
-                />
-              ) : (
-                <Music size={15} />
-              )}
-
-              <span>
-                {soundName ||
-                  "Original Sound"}
-              </span>
-
-              <ChevronDown
-                size={14}
-              />
-            </button>
-          ) : (
-            <button
-              className="record-sound-pill"
-              onClick={() =>
-                setShowSoundPanel(
-                  true
-                )
-              }
-            >
-              <Music size={15} />
-
-              <span>
-                Add sound
-              </span>
-
-              <ChevronDown
-                size={14}
-              />
-            </button>
-          )}
-
-          {/* ---------------------------------------------------------- */}
-          {/* Recording timer                                             */}
-          {/* ---------------------------------------------------------- */}
-
-          {isRecording && (
-            <div className="recording-indicator">
-              <span className="recording-dot" />
-
-              <span>
-                {formatTime(
-                  duration
-                )}
-              </span>
-
-              {isPaused && (
-                <span className="paused-text">
-                  PAUSED
-                </span>
+          {!cameraReady && (
+            <div className="camera-message">
+              {cameraError || "Starting camera..."}
+              {cameraError && (
+                <button onClick={startCamera}>
+                  Try again
+                </button>
               )}
             </div>
           )}
 
-          {/* ---------------------------------------------------------- */}
-          {/* Camera controls                                             */}
-          {/* ---------------------------------------------------------- */}
-
-          <div className="record-side-controls">
-            <button
-              className="record-side-btn"
-              onClick={toggleMic}
-              disabled={
-                isRecording
-              }
-            >
-              <div className="record-side-circle">
-                {micEnabled ? (
-                  <Mic size={21} />
-                ) : (
-                  <MicOff
-                    size={21}
-                  />
-                )}
-              </div>
-
-              <span>
-                {micEnabled
-                  ? "Mic"
-                  : "Muted"}
-              </span>
-            </button>
+          <div className="camera-top-controls">
+            <div className="duration-options">
+              {[15, 30, 60].map(seconds => (
+                <button
+                  key={seconds}
+                  className={
+                    recordLimit === seconds ? "active" : ""
+                  }
+                  disabled={recording}
+                  onClick={() => setRecordLimit(seconds)}
+                >
+                  {seconds}s
+                </button>
+              ))}
+            </div>
 
             <button
-              className="record-side-btn"
-              onClick={flipCamera}
-              disabled={
-                isRecording
-              }
-            >
-              <div className="record-side-circle">
-                <FlipHorizontal
-                  size={21}
-                />
-              </div>
-
-              <span>
-                Flip
-              </span>
-            </button>
-
-            <button
-              className="record-side-btn"
               onClick={() =>
-                fileInputRef.current?.click()
-              }
-              disabled={
-                isRecording
+                setShowSound(true)
               }
             >
-              <div className="record-side-circle">
-                <ImageIcon
-                  size={21}
-                />
-              </div>
-
-              <span>
-                Upload
-              </span>
+              <Music size={18} />
+              {soundName || "Add sound"}
             </button>
           </div>
 
-          {/* Hidden upload input */}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="video/*"
-            onChange={
-              handleFileChange
-            }
-            hidden
-          />
+          {recording && (
+            <div className="recording-timer">
+              <span />
+              {formatTime(duration)} / {formatTime(recordLimit)}
+              {paused ? " · PAUSED" : ""}
+            </div>
+          )}
 
-          {/* ---------------------------------------------------------- */}
-          {/* Bottom controls                                             */}
-          {/* ---------------------------------------------------------- */}
+          <div className="camera-tools">
+            <button
+              disabled={recording}
+              onClick={() => setCameraFacing(
+                current =>
+                  current === "user" ? "environment" : "user"
+              )}
+            >
+              <FlipHorizontal />
+              Flip
+            </button>
 
-          <div className="record-bottom-controls">
-            <div className="record-bottom-spacer" />
+            <button
+              disabled={recording}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <ImageIcon />
+              Upload
+            </button>
 
-            {!isRecording ? (
+            <input
+              ref={fileInputRef}
+              hidden
+              type="file"
+              accept="video/*"
+              onChange={event => {
+                const selected = event.target.files?.[0];
+                if (selected) loadVideo(selected);
+                event.target.value = "";
+              }}
+            />
+          </div>
+
+          <div className="camera-bottom">
+            {!recording ? (
               <button
-                className="record-button"
-                onClick={
-                  startRecording
-                }
-                disabled={
-                  !cameraReady
-                }
-                aria-label="Start recording"
+                className="record-circle"
+                disabled={!cameraReady}
+                onClick={startRecording}
               >
                 <span />
               </button>
             ) : (
-              <div className="record-active-controls">
-                <button
-                  className="record-pause-btn"
-                  onClick={
-                    isPaused
-                      ? resumeRecording
-                      : pauseRecording
-                  }
-                >
-                  {isPaused ? (
-                    <Play
-                      size={22}
-                      fill="currentColor"
-                    />
-                  ) : (
-                    <Pause
-                      size={22}
-                      fill="currentColor"
-                    />
-                  )}
+              <div className="record-controls">
+                <button onClick={
+                  paused ? resumeRecording : pauseRecording
+                }>
+                  {paused ? <Play /> : <Pause />}
                 </button>
 
                 <button
-                  className="record-stop-btn"
-                  onClick={
-                    stopRecording
-                  }
+                  className="stop-record"
+                  onClick={stopRecording}
                 >
                   <span />
                 </button>
-
-                <button
-                  className="record-cancel-recording"
-                  onClick={
-                    resetRecording
-                  }
-                >
-                  <RotateCcw
-                    size={19}
-                  />
-                </button>
               </div>
             )}
+          </div>
+        </main>
+      )}
 
-            <button
-              className="record-bottom-option"
-              onClick={() =>
-                fileInputRef.current?.click()
-              }
-              disabled={
-                isRecording
-              }
-            >
-              <ImageIcon size={25} />
+      {step === "edit" && file && (
+        <main className="creator-editor">
 
-              <span>
-                Upload
-              </span>
+          <div className="editor-preview">
+            <video
+              ref={previewRef}
+              src={previewUrl}
+              playsInline
+              controls
+              onLoadedMetadata={handleVideoMetadata}
+            />
+          </div>
+
+          <div className="editor-section">
+            <h3>
+              <Scissors size={18} />
+              Trim video
+            </h3>
+
+            <p>
+              Select the section you want to publish.
+              Maximum 60 seconds.
+            </p>
+
+            <div className="trim-times">
+              <span>Start: {formatTime(trimStart)}</span>
+              <span>End: {formatTime(trimEnd)}</span>
+            </div>
+
+            <label>Start</label>
+            <input
+              type="range"
+              min="0"
+              max={Math.max(0, videoDuration)}
+              step="0.1"
+              value={trimStart}
+              onChange={event => {
+                const next = Number(event.target.value);
+                setTrimStart(Math.min(next, trimEnd - 0.1));
+              }}
+            />
+
+            <label>End</label>
+            <input
+              type="range"
+              min="0"
+              max={videoDuration || 60}
+              step="0.1"
+              value={Math.min(trimEnd, videoDuration || 60)}
+              onChange={event => {
+                const next = Number(event.target.value);
+                setTrimEnd(Math.max(next, trimStart + 0.1));
+              }}
+            />
+
+            <p>
+              Selected duration: {formatTime(trimEnd - trimStart)}
+            </p>
+          </div>
+
+          <div className="editor-section">
+            <h3>
+              <Volume2 size={18} />
+              Audio
+            </h3>
+
+            <label>Original video volume: {originalVolume}%</label>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value={originalVolume}
+              onChange={event =>
+                setOriginalVolume(Number(event.target.value))
+              }
+            />
+
+            <label>Music volume: {soundVolume}%</label>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value={soundVolume}
+              onChange={event =>
+                setSoundVolume(Number(event.target.value))
+              }
+            />
+
+            <div className="sound-info">
+              <Music />
+              <div>
+                <strong>{soundName || "Original Sound"}</strong>
+                <small>{soundArtist || "No music selected"}</small>
+              </div>
+            </div>
+          </div>
+
+          <button
+            className="primary-button"
+            disabled={processing}
+            onClick={trimVideo}
+          >
+            {processing
+              ? "Processing video..."
+              : "Apply trim and continue"}
+          </button>
+        </main>
+      )}
+
+      {step === "cover" && file && (
+        <main className="creator-cover">
+
+          <div className="cover-preview">
+            <video
+              ref={previewRef}
+              src={previewUrl}
+              playsInline
+              onLoadedMetadata={event => {
+                setVideoDuration(event.currentTarget.duration);
+                event.currentTarget.currentTime = coverTime;
+              }}
+            />
+
+            {coverFile && (
+              <img
+                src={URL.createObjectURL(coverFile)}
+                alt="Selected cover"
+              />
+            )}
+          </div>
+
+          <h3>Choose your cover</h3>
+
+          <p>
+            Select the frame viewers will see in the Shorts feed.
+          </p>
+
+          <input
+            type="range"
+            min="0"
+            max={Math.max(0, videoDuration - 0.1)}
+            step="0.1"
+            value={coverTime}
+            onChange={event => selectCoverTime(event.target.value)}
+          />
+
+          <span>{formatTime(coverTime)}</span>
+
+          <button
+            className="secondary-button"
+            onClick={captureCover}
+          >
+            <ImageIcon size={18} />
+            Use this frame as cover
+          </button>
+
+          <button
+            className="primary-button"
+            onClick={() => changeStep("publish")}
+          >
+            Continue
+          </button>
+        </main>
+      )}
+
+      {step === "publish" && file && (
+        <main className="creator-publish">
+
+          <div className="publish-video">
+            <video
+              src={previewUrl}
+              controls
+              playsInline
+            />
+
+            <button onClick={() => changeStep("cover")}>
+              Change cover
             </button>
           </div>
 
-          {/* ---------------------------------------------------------- */}
-          {/* Error                                                       */}
-          {/* ---------------------------------------------------------- */}
+          <label>Caption</label>
 
-          {error && (
-            <div className="record-error">
-              {error}
-            </div>
-          )}
-        </div>
+          <textarea
+            value={caption}
+            onChange={event =>
+              setCaption(event.target.value.slice(0, 2200))
+            }
+            placeholder="Write a caption... Add #hashtags"
+            maxLength={2200}
+          />
+
+          <div className="character-count">
+            {caption.length}/2200
+          </div>
+
+          <div className="publish-section">
+            <h3>Who can watch this video?</h3>
+
+            {[
+              ["public", "Everyone"],
+              ["followers", "Followers"],
+              ["private", "Only me"],
+            ].map(([value, label]) => (
+              <button
+                key={value}
+                className="visibility-option"
+                onClick={() => setVisibility(value)}
+              >
+                <span>{label}</span>
+                {visibility === value && <Check />}
+              </button>
+            ))}
+          </div>
+
+          <div className="publish-section">
+            <h3>Allow interaction</h3>
+
+            <label className="toggle-row">
+              Allow comments
+              <input
+                type="checkbox"
+                checked={allowComments}
+                onChange={event =>
+                  setAllowComments(event.target.checked)
+                }
+              />
+            </label>
+
+            <label className="toggle-row">
+              Allow sharing
+              <input
+                type="checkbox"
+                checked={allowSharing}
+                onChange={event =>
+                  setAllowSharing(event.target.checked)
+                }
+              />
+            </label>
+          </div>
+
+          {error && <p className="creator-error">{error}</p>}
+
+          <button
+            className="primary-button"
+            disabled={uploading || !caption.trim()}
+            onClick={publish}
+          >
+            <UploadCloud size={19} />
+            Post Short
+          </button>
+        </main>
       )}
 
-      {/* -------------------------------------------------------------- */}
-      {/* PREVIEW MODE                                                   */}
-      {/* -------------------------------------------------------------- */}
+      {showSound && (
+        <div className="sound-modal">
+          <div>
+            <button onClick={() => setShowSound(false)}>
+              <X />
+            </button>
 
-      {mode === "preview" &&
-        recordedFile && (
-          <div className="record-preview-screen">
-            <div className="record-preview-video-wrap">
-              <video
-                ref={
-                  previewVideoRef
-                }
-                src={previewUrl}
-                className="record-preview-video"
-                playsInline
-                loop
-                onPlay={() =>
-                  setIsPreviewPlaying(
-                    true
-                  )
-                }
-                onPause={() =>
-                  setIsPreviewPlaying(
-                    false
-                  )
-                }
-                onClick={
-                  togglePreview
-                }
-              />
+            <h3>Selected sound</h3>
 
-              <div className="preview-gradient" />
-
-              <button
-                className="preview-play-button"
-                onClick={
-                  togglePreview
-                }
-              >
-                {isPreviewPlaying ? (
-                  <Pause
-                    size={25}
-                    fill="#fff"
-                  />
-                ) : (
-                  <Play
-                    size={27}
-                    fill="#fff"
-                    style={{
-                      marginLeft: 3,
-                    }}
-                  />
-                )}
-              </button>
-
-              <div className="preview-sound-overlay">
-                <Music size={15} />
-
-                <span>
-                  {soundName ||
-                    "Original Sound"}
-                </span>
-              </div>
-
-              <button
-                className="preview-reset"
-                onClick={
-                  resetRecording
-                }
-              >
-                <RotateCcw
-                  size={17}
-                />
-
-                Retake
-              </button>
-            </div>
-
-            <div className="record-details">
-              <div className="record-detail-header">
-                <div>
-                  <h2>
-                    Almost there
-                  </h2>
-
-                  <p>
-                    Add a title before
-                    posting your Short.
-                  </p>
-                </div>
-
-                <div className="record-duration">
-                  <Video
-                    size={15}
-                  />
-
-                  {formatTime(
-                    duration
-                  )}
-                </div>
-              </div>
-
-              <label className="record-title-label">
-                Title
-              </label>
-
-              <textarea
-                value={title}
-                onChange={(event) =>
-                  setTitle(
-                    event.target.value
-                  )
-                }
-                placeholder="What's this Short about?"
-                maxLength={150}
-                rows={3}
-                className="record-title-input"
-                autoFocus
-              />
-
-              <div className="record-title-count">
-                {title.length}/150
-              </div>
-
-              {/* Sound attached */}
-              {hasSound && (
-                <div className="attached-sound">
-                  {soundCover ? (
-                    <img
-                      src={soundCover}
-                      alt=""
-                    />
-                  ) : (
-                    <div className="attached-sound-icon">
-                      <Music
-                        size={17}
-                      />
-                    </div>
-                  )}
-
-                  <div>
-                    <p>
-                      {soundName}
-                    </p>
-
-                    <span>
-                      {soundArtist ||
-                        "Original Sound"}
-                    </span>
-                  </div>
-
-                  <Check
-                    size={18}
-                    className="attached-check"
-                  />
-                </div>
-              )}
-
-              {error && (
-                <div className="record-form-error">
-                  {error}
-                </div>
-              )}
-
-              <button
-                className="publish-button"
-                onClick={
-                  handlePost
-                }
-                disabled={
-                  !recordedFile ||
-                  !title.trim() ||
-                  showProgress
-                }
-              >
-                <UploadCloud
-                  size={19}
-                />
-
-                {showProgress
-                  ? "Uploading..."
-                  : "Post Short"}
-              </button>
-            </div>
-          </div>
-        )}
-
-      {/* -------------------------------------------------------------- */}
-      {/* SOUND PANEL                                                    */}
-      {/* -------------------------------------------------------------- */}
-
-      {showSoundPanel && (
-        <div
-          className="sound-panel-backdrop"
-          onClick={() =>
-            setShowSoundPanel(
-              false
-            )
-          }
-        >
-          <div
-            className="sound-panel"
-            onClick={(event) =>
-              event.stopPropagation()
-            }
-          >
-            <div className="sound-panel-handle" />
-
-            <div className="sound-panel-header">
-              <div>
-                <h3>
-                  Sound
-                </h3>
-
-                <p>
-                  Choose a sound for
-                  your Short
-                </p>
-              </div>
-
-              <button
-                className="sound-close"
-                onClick={() =>
-                  setShowSoundPanel(
-                    false
-                  )
-                }
-              >
-                <X size={19} />
-              </button>
-            </div>
-
-            {hasSound ? (
-              <div className="current-sound-card">
-                {soundCover ? (
-                  <img
-                    src={soundCover}
-                    alt=""
-                  />
-                ) : (
-                  <div className="current-sound-icon">
-                    <Music />
-                  </div>
-                )}
-
-                <div>
-                  <p>
-                    {soundName}
-                  </p>
-
-                  <span>
-                    {soundArtist ||
-                      "Original Sound"}
-                  </span>
-                </div>
-
-                <Check
-                  size={20}
-                  className="sound-selected"
-                />
-              </div>
-            ) : (
-              <div className="no-sound-card">
-                <Music size={24} />
-
-                <div>
-                  <p>
-                    No sound selected
-                  </p>
-
-                  <span>
-                    You can select a
-                    sound from the
-                    sounds page before
-                    recording.
-                  </span>
-                </div>
-              </div>
-            )}
+            <p>{soundName || "Original Sound"}</p>
+            <small>{soundArtist || "No sound attached"}</small>
 
             <button
-              className="sound-panel-done"
-              onClick={() =>
-                setShowSoundPanel(
-                  false
-                )
-              }
+              className="primary-button"
+              onClick={() => setShowSound(false)}
             >
               Done
             </button>
@@ -1464,1215 +1075,18 @@ export default function UploadShorts() {
         </div>
       )}
 
-      {/* -------------------------------------------------------------- */}
-      {/* UPLOAD PROGRESS                                                */}
-      {/* -------------------------------------------------------------- */}
+      {uploading && file && (
+        <UploadProgress
+          file={file}
+          title={caption.trim()}
+          soundId={soundId}
+          soundName={soundName}
+          soundArtist={soundArtist}
+          onClose={() => setUploading(false)}
+          onComplete={completeUpload}
+        />
+      )}
 
-      {showProgress &&
-        recordedFile && (
-          <UploadProgress
-            file={recordedFile}
-            title={title.trim()}
-            soundId={soundId}
-            soundName={soundName}
-            soundArtist={soundArtist}
-            onClose={
-              handleCloseProgress
-            }
-            onComplete={
-              handleComplete
-            }
-          />
-        )}
     </div>
   );
 }
-
-/* ==================================================================== */
-/* STYLES                                                               */
-/* ==================================================================== */
-
-const RECORD_STYLES = `
-  * {
-    box-sizing: border-box;
-  }
-
-  @keyframes recordSpin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  @keyframes recordPulse {
-    0%, 100% {
-      transform: scale(1);
-      opacity: 1;
-    }
-
-    50% {
-      transform: scale(.88);
-      opacity: .75;
-    }
-  }
-
-  @keyframes recordDot {
-    0%, 100% {
-      opacity: 1;
-    }
-
-    50% {
-      opacity: .35;
-    }
-  }
-
-  @keyframes soundPanelIn {
-    from {
-      opacity: 0;
-      transform: translateY(30px);
-    }
-
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  .mintza-record-page {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    background: #000;
-    color: #fff;
-    font-family: inherit;
-  }
-
-  /* ================================================================ */
-  /* TOP BAR                                                          */
-  /* ================================================================ */
-
-  .record-topbar {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    z-index: 30;
-
-    height: 62px;
-
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-
-    padding: 8px 14px;
-
-    background: linear-gradient(
-      to bottom,
-      rgba(0,0,0,.55),
-      transparent
-    );
-  }
-
-  .record-icon-btn {
-    width: 40px;
-    height: 40px;
-
-    border: 0;
-    border-radius: 50%;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    color: #fff;
-    background: rgba(0,0,0,.35);
-
-    cursor: pointer;
-    backdrop-filter: blur(12px);
-  }
-
-  .record-icon-btn:active {
-    transform: scale(.9);
-  }
-
-  .record-top-title {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-
-    font-size: 15px;
-    font-weight: 700;
-
-    white-space: nowrap;
-  }
-
-  .record-top-spacer {
-    width: 40px;
-  }
-
-  .record-next-btn {
-    border: 0;
-    border-radius: 9px;
-
-    padding: 8px 15px;
-
-    color: #fff;
-    background: var(--accent-color, #ff2d55);
-
-    font-size: 13px;
-    font-weight: 700;
-
-    cursor: pointer;
-  }
-
-  .record-next-btn:disabled {
-    opacity: .45;
-    cursor: not-allowed;
-  }
-
-  /* ================================================================ */
-  /* CAMERA                                                           */
-  /* ================================================================ */
-
-  .record-camera-screen {
-    position: absolute;
-    inset: 0;
-
-    overflow: hidden;
-
-    background: #050505;
-  }
-
-  .record-camera-video {
-    position: absolute;
-    inset: 0;
-
-    width: 100%;
-    height: 100%;
-
-    object-fit: cover;
-
-    background: #000;
-  }
-
-  .record-camera-video.mirror {
-    transform: scaleX(-1);
-  }
-
-  .record-top-gradient {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-
-    height: 170px;
-
-    pointer-events: none;
-
-    background: linear-gradient(
-      to bottom,
-      rgba(0,0,0,.7),
-      transparent
-    );
-  }
-
-  .record-bottom-gradient {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-
-    height: 280px;
-
-    pointer-events: none;
-
-    background: linear-gradient(
-      to top,
-      rgba(0,0,0,.85),
-      transparent
-    );
-  }
-
-  .record-camera-message {
-    position: absolute;
-    z-index: 10;
-
-    left: 50%;
-    top: 50%;
-
-    transform: translate(-50%, -50%);
-
-    width: min(330px, calc(100% - 40px));
-
-    padding: 26px;
-
-    border-radius: 20px;
-
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 14px;
-
-    text-align: center;
-
-    background: rgba(0,0,0,.65);
-    backdrop-filter: blur(18px);
-
-    color: #fff;
-  }
-
-  .record-camera-message p {
-    margin: 0;
-
-    color: rgba(255,255,255,.7);
-
-    font-size: 13px;
-    line-height: 1.5;
-  }
-
-  .record-loading-ring {
-    width: 34px;
-    height: 34px;
-
-    border-radius: 50%;
-
-    border: 3px solid rgba(255,255,255,.2);
-    border-top-color: #fff;
-
-    animation: recordSpin .8s linear infinite;
-  }
-
-  .record-retry-btn {
-    border: 0;
-    border-radius: 10px;
-
-    padding: 10px 18px;
-
-    background: var(--accent-color, #ff2d55);
-    color: #fff;
-
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  /* ================================================================ */
-  /* SOUND                                                            */
-  /* ================================================================ */
-
-  .record-sound-pill {
-    position: absolute;
-
-    top: 74px;
-    left: 50%;
-
-    transform: translateX(-50%);
-
-    z-index: 15;
-
-    max-width: calc(100% - 100px);
-
-    display: flex;
-    align-items: center;
-    gap: 8px;
-
-    padding: 7px 12px 7px 7px;
-
-    border: 1px solid rgba(255,255,255,.14);
-    border-radius: 999px;
-
-    color: #fff;
-    background: rgba(0,0,0,.48);
-
-    backdrop-filter: blur(16px);
-
-    cursor: pointer;
-  }
-
-  .record-sound-pill img {
-    width: 26px;
-    height: 26px;
-
-    border-radius: 50%;
-
-    object-fit: cover;
-  }
-
-  .record-sound-pill span {
-    max-width: 190px;
-
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-
-    font-size: 12px;
-    font-weight: 700;
-  }
-
-  /* ================================================================ */
-  /* RECORDING INDICATOR                                              */
-  /* ================================================================ */
-
-  .recording-indicator {
-    position: absolute;
-
-    top: 74px;
-    right: 16px;
-
-    z-index: 15;
-
-    display: flex;
-    align-items: center;
-    gap: 7px;
-
-    padding: 7px 10px;
-
-    border-radius: 10px;
-
-    background: rgba(0,0,0,.55);
-    backdrop-filter: blur(12px);
-
-    font-size: 12px;
-    font-weight: 700;
-  }
-
-  .recording-dot {
-    width: 8px;
-    height: 8px;
-
-    border-radius: 50%;
-
-    background: #ff2d55;
-
-    animation: recordDot 1s infinite;
-  }
-
-  .paused-text {
-    color: #ffd166;
-    font-size: 9px;
-  }
-
-  /* ================================================================ */
-  /* SIDE CONTROLS                                                    */
-  /* ================================================================ */
-
-  .record-side-controls {
-    position: absolute;
-
-    z-index: 20;
-
-    right: 14px;
-    bottom: 150px;
-
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-
-    align-items: center;
-  }
-
-  .record-side-btn {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 5px;
-
-    border: 0;
-    background: transparent;
-
-    color: #fff;
-
-    cursor: pointer;
-  }
-
-  .record-side-btn:disabled {
-    opacity: .35;
-    cursor: not-allowed;
-  }
-
-  .record-side-circle {
-    width: 42px;
-    height: 42px;
-
-    border-radius: 50%;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    background: rgba(0,0,0,.48);
-    backdrop-filter: blur(12px);
-
-    border: 1px solid rgba(255,255,255,.1);
-  }
-
-  .record-side-btn span {
-    font-size: 10px;
-    font-weight: 600;
-  }
-
-  /* ================================================================ */
-  /* BOTTOM CONTROLS                                                  */
-  /* ================================================================ */
-
-  .record-bottom-controls {
-    position: absolute;
-
-    z-index: 25;
-
-    left: 0;
-    right: 0;
-    bottom: 25px;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    padding: 0 24px;
-  }
-
-  .record-bottom-spacer {
-    position: absolute;
-    left: 24px;
-    width: 70px;
-  }
-
-  .record-bottom-option {
-    position: absolute;
-    right: 24px;
-
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 5px;
-
-    border: 0;
-    background: transparent;
-
-    color: #fff;
-
-    cursor: pointer;
-  }
-
-  .record-bottom-option span {
-    font-size: 10px;
-  }
-
-  .record-bottom-option:disabled {
-    opacity: .35;
-  }
-
-  .record-button {
-    width: 76px;
-    height: 76px;
-
-    border-radius: 50%;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    border: 5px solid #fff;
-
-    background: transparent;
-
-    cursor: pointer;
-
-    box-shadow:
-      0 0 0 5px rgba(255,255,255,.12);
-  }
-
-  .record-button span {
-    width: 58px;
-    height: 58px;
-
-    border-radius: 50%;
-
-    background: #ff2d55;
-
-    transition: transform .15s;
-  }
-
-  .record-button:hover span {
-    transform: scale(.92);
-  }
-
-  .record-button:active span {
-    transform: scale(.82);
-  }
-
-  .record-button:disabled {
-    opacity: .4;
-    cursor: not-allowed;
-  }
-
-  .record-active-controls {
-    display: flex;
-    align-items: center;
-    gap: 18px;
-  }
-
-  .record-pause-btn,
-  .record-cancel-recording {
-    width: 46px;
-    height: 46px;
-
-    border-radius: 50%;
-
-    border: 1px solid rgba(255,255,255,.2);
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    background: rgba(0,0,0,.55);
-    color: #fff;
-
-    cursor: pointer;
-  }
-
-  .record-stop-btn {
-    width: 76px;
-    height: 76px;
-
-    border-radius: 50%;
-
-    border: 5px solid #fff;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    background: transparent;
-
-    cursor: pointer;
-  }
-
-  .record-stop-btn span {
-    width: 38px;
-    height: 38px;
-
-    border-radius: 9px;
-
-    background: #ff2d55;
-  }
-
-  .record-error {
-    position: absolute;
-
-    z-index: 40;
-
-    left: 50%;
-    bottom: 115px;
-
-    transform: translateX(-50%);
-
-    width: min(90%, 430px);
-
-    padding: 11px 14px;
-
-    border-radius: 10px;
-
-    text-align: center;
-
-    background: rgba(150,0,20,.8);
-    border: 1px solid rgba(255,100,120,.3);
-
-    color: #fff;
-
-    font-size: 12px;
-  }
-
-  /* ================================================================ */
-  /* PREVIEW                                                          */
-  /* ================================================================ */
-
-  .record-preview-screen {
-    position: absolute;
-    inset: 0;
-
-    overflow-y: auto;
-
-    background: #090909;
-
-    padding-top: 62px;
-  }
-
-  .record-preview-video-wrap {
-    position: relative;
-
-    width: min(100%, 520px);
-
-    height: min(68vh, 760px);
-
-    margin: 0 auto;
-
-    background: #000;
-
-    overflow: hidden;
-  }
-
-  .record-preview-video {
-    width: 100%;
-    height: 100%;
-
-    object-fit: contain;
-
-    background: #000;
-
-    display: block;
-  }
-
-  .preview-gradient {
-    position: absolute;
-
-    left: 0;
-    right: 0;
-    bottom: 0;
-
-    height: 180px;
-
-    pointer-events: none;
-
-    background: linear-gradient(
-      to top,
-      rgba(0,0,0,.75),
-      transparent
-    );
-  }
-
-  .preview-play-button {
-    position: absolute;
-
-    left: 50%;
-    top: 50%;
-
-    transform: translate(-50%, -50%);
-
-    width: 62px;
-    height: 62px;
-
-    border: 0;
-    border-radius: 50%;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    color: #fff;
-    background: rgba(0,0,0,.5);
-
-    backdrop-filter: blur(10px);
-
-    cursor: pointer;
-  }
-
-  .preview-sound-overlay {
-    position: absolute;
-
-    left: 16px;
-    bottom: 18px;
-
-    display: flex;
-    align-items: center;
-    gap: 7px;
-
-    color: #fff;
-
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  .preview-reset {
-    position: absolute;
-
-    right: 14px;
-    bottom: 14px;
-
-    display: flex;
-    align-items: center;
-    gap: 6px;
-
-    padding: 8px 12px;
-
-    border: 1px solid rgba(255,255,255,.18);
-    border-radius: 10px;
-
-    background: rgba(0,0,0,.55);
-    color: #fff;
-
-    cursor: pointer;
-
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  /* ================================================================ */
-  /* DETAILS                                                          */
-  /* ================================================================ */
-
-  .record-details {
-    position: relative;
-
-    width: min(100%, 520px);
-
-    margin: 0 auto;
-
-    padding: 22px 18px 40px;
-  }
-
-  .record-detail-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-
-    gap: 20px;
-
-    margin-bottom: 20px;
-  }
-
-  .record-detail-header h2 {
-    margin: 0 0 5px;
-
-    color: #fff;
-
-    font-size: 20px;
-    font-weight: 800;
-  }
-
-  .record-detail-header p {
-    margin: 0;
-
-    color: #777;
-
-    font-size: 12px;
-  }
-
-  .record-duration {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-
-    padding: 7px 9px;
-
-    border-radius: 8px;
-
-    background: rgba(255,255,255,.06);
-
-    color: #aaa;
-
-    font-size: 11px;
-    font-weight: 600;
-  }
-
-  .record-title-label {
-    display: block;
-
-    margin-bottom: 7px;
-
-    color: #aaa;
-
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  .record-title-input {
-    width: 100%;
-
-    resize: vertical;
-
-    min-height: 90px;
-
-    padding: 13px 14px;
-
-    border: 1px solid rgba(255,255,255,.1);
-    border-radius: 13px;
-
-    outline: none;
-
-    background: rgba(255,255,255,.04);
-
-    color: #fff;
-
-    font-family: inherit;
-    font-size: 14px;
-
-    transition:
-      border .2s,
-      background .2s;
-  }
-
-  .record-title-input::placeholder {
-    color: #555;
-  }
-
-  .record-title-input:focus {
-    border-color: #ff2d55;
-    background: rgba(255,255,255,.06);
-  }
-
-  .record-title-count {
-    text-align: right;
-
-    margin-top: 5px;
-
-    color: #555;
-
-    font-size: 10px;
-  }
-
-  /* ================================================================ */
-  /* ATTACHED SOUND                                                   */
-  /* ================================================================ */
-
-  .attached-sound {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-
-    margin-top: 15px;
-
-    padding: 10px;
-
-    border-radius: 13px;
-
-    background: rgba(255,255,255,.04);
-    border: 1px solid rgba(255,255,255,.08);
-  }
-
-  .attached-sound img,
-  .attached-sound-icon {
-    width: 42px;
-    height: 42px;
-
-    border-radius: 8px;
-
-    object-fit: cover;
-  }
-
-  .attached-sound-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    background: #222;
-    color: #aaa;
-  }
-
-  .attached-sound > div:not(.attached-sound-icon) {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .attached-sound p {
-    margin: 0 0 2px;
-
-    color: #fff;
-
-    font-size: 12px;
-    font-weight: 700;
-
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .attached-sound span {
-    color: #777;
-    font-size: 11px;
-  }
-
-  .attached-check {
-    color: #35d07f;
-  }
-
-  .record-form-error {
-    margin-top: 12px;
-
-    padding: 10px 12px;
-
-    border-radius: 9px;
-
-    background: rgba(255,45,85,.1);
-    border: 1px solid rgba(255,45,85,.2);
-
-    color: #ff6f8d;
-
-    font-size: 12px;
-  }
-
-  .publish-button {
-    width: 100%;
-
-    margin-top: 18px;
-
-    padding: 14px;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-
-    border: 0;
-    border-radius: 13px;
-
-    background: linear-gradient(
-      135deg,
-      #ff2d55,
-      #ff6435
-    );
-
-    color: #fff;
-
-    font-size: 14px;
-    font-weight: 800;
-
-    cursor: pointer;
-
-    box-shadow:
-      0 7px 25px rgba(255,45,85,.25);
-  }
-
-  .publish-button:disabled {
-    opacity: .4;
-    cursor: not-allowed;
-    box-shadow: none;
-  }
-
-  /* ================================================================ */
-  /* SOUND PANEL                                                       */
-  /* ================================================================ */
-
-  .sound-panel-backdrop {
-    position: fixed;
-    inset: 0;
-
-    z-index: 100;
-
-    display: flex;
-    align-items: flex-end;
-
-    background: rgba(0,0,0,.6);
-
-    backdrop-filter: blur(6px);
-  }
-
-  .sound-panel {
-    width: 100%;
-
-    max-height: 75vh;
-
-    overflow-y: auto;
-
-    padding: 10px 18px 30px;
-
-    border-radius: 24px 24px 0 0;
-
-    background: #171717;
-
-    animation: soundPanelIn .25s ease;
-  }
-
-  .sound-panel-handle {
-    width: 40px;
-    height: 4px;
-
-    margin: 2px auto 18px;
-
-    border-radius: 999px;
-
-    background: #444;
-  }
-
-  .sound-panel-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-
-    margin-bottom: 18px;
-  }
-
-  .sound-panel-header h3 {
-    margin: 0 0 3px;
-
-    color: #fff;
-
-    font-size: 18px;
-    font-weight: 800;
-  }
-
-  .sound-panel-header p {
-    margin: 0;
-
-    color: #777;
-
-    font-size: 11px;
-  }
-
-  .sound-close {
-    width: 36px;
-    height: 36px;
-
-    border: 0;
-    border-radius: 50%;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    background: #252525;
-    color: #fff;
-
-    cursor: pointer;
-  }
-
-  .current-sound-card {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-
-    padding: 12px;
-
-    border-radius: 14px;
-
-    background: rgba(255,45,85,.08);
-    border: 1px solid rgba(255,45,85,.2);
-  }
-
-  .current-sound-card img,
-  .current-sound-icon {
-    width: 48px;
-    height: 48px;
-
-    border-radius: 10px;
-
-    object-fit: cover;
-  }
-
-  .current-sound-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    background: #282828;
-    color: #aaa;
-  }
-
-  .current-sound-card > div:not(.current-sound-icon) {
-    flex: 1;
-  }
-
-  .current-sound-card p {
-    margin: 0 0 3px;
-
-    color: #fff;
-
-    font-size: 13px;
-    font-weight: 700;
-  }
-
-  .current-sound-card span {
-    color: #777;
-    font-size: 11px;
-  }
-
-  .sound-selected {
-    color: #35d07f;
-  }
-
-  .no-sound-card {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-
-    padding: 16px;
-
-    border-radius: 14px;
-
-    background: #202020;
-
-    color: #777;
-  }
-
-  .no-sound-card p {
-    margin: 0 0 3px;
-
-    color: #fff;
-
-    font-size: 13px;
-    font-weight: 700;
-  }
-
-  .no-sound-card span {
-    color: #666;
-
-    font-size: 11px;
-    line-height: 1.4;
-  }
-
-  .sound-panel-done {
-    width: 100%;
-
-    margin-top: 18px;
-
-    padding: 13px;
-
-    border: 0;
-    border-radius: 12px;
-
-    background: #ff2d55;
-
-    color: #fff;
-
-    font-size: 13px;
-    font-weight: 800;
-
-    cursor: pointer;
-  }
-
-  /* ================================================================ */
-  /* MOBILE                                                           */
-  /* ================================================================ */
-
-  @media (max-width: 600px) {
-    .record-camera-video {
-      object-fit: cover;
-    }
-
-    .record-side-controls {
-      bottom: 145px;
-    }
-
-    .record-preview-video-wrap {
-      height: 65vh;
-    }
-  }
-
-  @media (min-width: 700px) {
-    .record-preview-screen {
-      display: flex;
-      align-items: flex-start;
-      justify-content: center;
-
-      gap: 30px;
-
-      padding: 90px 30px 40px;
-    }
-
-    .record-preview-video-wrap {
-      margin: 0;
-      width: 390px;
-      height: 690px;
-
-      border-radius: 18px;
-    }
-
-    .record-details {
-      margin: 0;
-
-      width: 400px;
-
-      padding-top: 40px;
-    }
-  }
-`;
