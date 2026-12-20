@@ -6,7 +6,7 @@ import "./styles/global.css";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { InternetStatusProvider } from "./context/InternetStatusContext";
 import LoadingSpinner from "./components/LoadingSpinner";
-import BackgroundGlow from "./components/BackgroundGlow";
+
 import { MusicPlayerProvider } from "./context/MusicPlayerContext";
 import { GameProvider } from "./context/GameContext";
 import { UnifiedVideoProvider } from "./context/UnifiedVideoContext";
@@ -28,7 +28,7 @@ function App() {
             <ErrorBoundary>
               <BrowserRouter>
                 <StoryProvider>
-                  <BackgroundGlow />
+                  
 
                   <Suspense
                     fallback={
