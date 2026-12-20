@@ -6,6 +6,7 @@ import React, {
   useState,
 } from "react";
 import "./CameraModal.css";
+import GifPicker from "./GifPicker.jsx";
 
 const DEFAULT_RECIPIENTS = [];
 const MAX_RECORDING_SECONDS = 60;
@@ -13,31 +14,11 @@ const HOLD_DELAY = 220;
 
 const LENSES = [
   { id: "normal", name: "Normal", filter: "none" },
-  {
-    id: "warm",
-    name: "Warm",
-    filter: "sepia(0.2) saturate(1.25)",
-  },
-  {
-    id: "cool",
-    name: "Cool",
-    filter: "saturate(0.8) hue-rotate(12deg)",
-  },
-  {
-    id: "mono",
-    name: "B&W",
-    filter: "grayscale(1)",
-  },
-  {
-    id: "vivid",
-    name: "Vivid",
-    filter: "saturate(1.65) contrast(1.08)",
-  },
-  {
-    id: "dream",
-    name: "Dream",
-    filter: "brightness(1.08) saturate(1.2)",
-  },
+  { id: "warm", name: "Warm", filter: "sepia(0.2) saturate(1.25)" },
+  { id: "cool", name: "Cool", filter: "saturate(0.8) hue-rotate(12deg)" },
+  { id: "mono", name: "B&W", filter: "grayscale(1)" },
+  { id: "vivid", name: "Vivid", filter: "saturate(1.65) contrast(1.08)" },
+  { id: "dream", name: "Dream", filter: "brightness(1.08) saturate(1.2)" },
 ];
 
 export default function CameraModal({
@@ -79,6 +60,7 @@ export default function CameraModal({
   const [timer, setTimer] = useState(0);
   const [music, setMusic] = useState("");
   const [showSendSheet, setShowSendSheet] = useState(false);
+  const [showGifPicker, setShowGifPicker] = useState(false);
   const [selectedIds, setSelectedIds] = useState(
     chatId != null ? [String(chatId)] : []
   );
@@ -92,8 +74,14 @@ export default function CameraModal({
   const selectedFilter =
     LENSES.find((lens) => lens.id === activeLens)?.filter ?? "none";
 
+  const releaseMediaUrl = useCallback(() => {
+    if (mediaUrlRef.current) {
+      URL.revokeObjectURL(mediaUrlRef.current);
+      mediaUrlRef.current = null;
+    }
+  }, []);
+
   const stopCamera = useCallback(() => {
-    // Invalidate pending getUserMedia requests.
     cameraRequestRef.current += 1;
 
     const stream = streamRef.current;
@@ -134,22 +122,14 @@ export default function CameraModal({
   }, []);
 
   const startCamera = useCallback(async () => {
-    const requestId = ++cameraRequestRef.current;
+    const currentRequest = ++cameraRequestRef.current;
 
     try {
       setError("");
 
       if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error(
-          "Camera access requires HTTPS or localhost."
-        );
+        throw new Error("Camera access requires HTTPS or localhost.");
       }
-
-      stopCamera();
-
-      // stopCamera invalidates older requests. This request now
-      // becomes the current camera request.
-      const currentRequest = ++cameraRequestRef.current;
 
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: true,
@@ -187,29 +167,21 @@ export default function CameraModal({
         try {
           await video.play();
         } catch {
-          // The browser may require another user interaction.
+          // Browser may require another user interaction.
         }
       }
     } catch (err) {
-      if (requestId !== cameraRequestRef.current) return;
+      if (currentRequest !== cameraRequestRef.current) return;
 
       setError(
         err.name === "NotAllowedError"
           ? "Allow camera and microphone access to continue."
           : err.name === "NotFoundError"
             ? "No compatible camera was found."
-            : err.message ||
-              "Unable to access the camera or microphone."
+            : err.message || "Unable to access the camera or microphone."
       );
     }
-  }, [facingMode, isOpen, media, stopCamera]);
-
-  const releaseMediaUrl = useCallback(() => {
-    if (mediaUrlRef.current) {
-      URL.revokeObjectURL(mediaUrlRef.current);
-      mediaUrlRef.current = null;
-    }
-  }, []);
+  }, [facingMode, isOpen, media]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -217,7 +189,6 @@ export default function CameraModal({
     return () => {
       mountedRef.current = false;
       cameraRequestRef.current += 1;
-
       clearTimeout(holdTimerRef.current);
 
       const recorder = recorderRef.current;
@@ -239,7 +210,7 @@ export default function CameraModal({
   }, [stopCamera, releaseMediaUrl]);
 
   useEffect(() => {
-    if (!isOpen || media) {
+    if (!isOpen || media || showGifPicker) {
       stopCamera();
       return undefined;
     }
@@ -249,7 +220,7 @@ export default function CameraModal({
     return () => {
       stopCamera();
     };
-  }, [isOpen, media, facingMode, startCamera, stopCamera]);
+  }, [isOpen, media, showGifPicker, facingMode, startCamera, stopCamera]);
 
   useEffect(() => {
     if (chatId == null) return;
@@ -271,10 +242,7 @@ export default function CameraModal({
 
       setElapsed(seconds);
       setRecordingProgress(
-        Math.min(
-          100,
-          (seconds / MAX_RECORDING_SECONDS) * 100
-        )
+        Math.min(100, (seconds / MAX_RECORDING_SECONDS) * 100)
       );
 
       if (seconds >= MAX_RECORDING_SECONDS) {
@@ -284,24 +252,6 @@ export default function CameraModal({
 
     return () => clearInterval(interval);
   }, [recording, stopRecording]);
-
-  useEffect(() => {
-    if (countdown == null) return undefined;
-
-    if (countdown <= 0) {
-      setCountdown(null);
-      capturePhotoNow();
-      return undefined;
-    }
-
-    const timeout = setTimeout(() => {
-      setCountdown((value) =>
-        value == null ? null : value - 1
-      );
-    }, 1000);
-
-    return () => clearTimeout(timeout);
-  }, [countdown]);
 
   function capturePhotoNow() {
     const video = videoRef.current;
@@ -335,6 +285,8 @@ export default function CameraModal({
 
     const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
 
+    releaseMediaUrl();
+
     setMedia({
       type: "photo",
       data: dataUrl,
@@ -356,6 +308,24 @@ export default function CameraModal({
 
     capturePhotoNow();
   }
+
+  useEffect(() => {
+    if (countdown == null) return undefined;
+
+    if (countdown <= 0) {
+      setCountdown(null);
+      capturePhotoNow();
+      return undefined;
+    }
+
+    const timeout = setTimeout(() => {
+      setCountdown((value) =>
+        value == null ? null : value - 1
+      );
+    }, 1000);
+
+    return () => clearTimeout(timeout);
+  }, [countdown]);
 
   function beginVideoRecording() {
     const stream = streamRef.current;
@@ -474,19 +444,15 @@ export default function CameraModal({
     }
   }
 
-  async function flipCamera() {
-    if (recordingRef.current || media || flippingRef.current) {
-      return;
-    }
+  function flipCamera() {
+    if (recordingRef.current || media || flippingRef.current) return;
 
     flippingRef.current = true;
-    stopCamera();
 
     setFacingMode((current) =>
       current === "user" ? "environment" : "user"
     );
 
-    // The camera effect requests the new stream.
     setTimeout(() => {
       flippingRef.current = false;
     }, 350);
@@ -526,6 +492,45 @@ export default function CameraModal({
     }
   }
 
+  function openGifPicker() {
+    if (onOpenGif) {
+      onOpenGif();
+      return;
+    }
+
+    setError("");
+    setShowGifPicker(true);
+  }
+
+  function handleGifSelect(gif) {
+    const url =
+      gif?.images?.original?.url ||
+      gif?.images?.original?.webp ||
+      gif?.images?.fixed_width?.url ||
+      gif?.images?.fixed_width?.webp ||
+      gif?.images?.fixed_height?.url ||
+      gif?.images?.fixed_height?.webp;
+
+    if (!url) {
+      setError("Unable to load this GIF. Please choose another one.");
+      return;
+    }
+
+    releaseMediaUrl();
+
+    setMedia({
+      type: "gif",
+      data: url,
+      url,
+      mimeType: "image/gif",
+    });
+
+    setShowGifPicker(false);
+    setActiveTool("");
+    setIsReplaying(false);
+    setError("");
+  }
+
   function discardMedia() {
     releaseMediaUrl();
 
@@ -545,6 +550,7 @@ export default function CameraModal({
     holdRef.current = false;
     clearTimeout(holdTimerRef.current);
 
+    setShowGifPicker(false);
     discardMedia();
     stopCamera();
     onClose?.();
@@ -560,9 +566,7 @@ export default function CameraModal({
   }
 
   async function sendMedia(ids = selectedIds) {
-    if (!media || !onCapture || !ids.length || sending) {
-      return;
-    }
+    if (!media || !onCapture || !ids.length || sending) return;
 
     setSending(true);
     setError("");
@@ -624,48 +628,49 @@ export default function CameraModal({
         ref={videoRef}
         className={`camera-live ${
           facingMode === "user" ? "mirrored" : ""
-        } ${media ? "camera-hidden" : ""}`}
+        } ${media || showGifPicker ? "camera-hidden" : ""}`}
         autoPlay
         muted
         playsInline
       />
 
-      {/* Captured preview */}
-      {media && (
-        media.type === "photo" ? (
-          <img
+      {/* Captured photo or GIF */}
+      {media && (media.type === "photo" || media.type === "gif") && (
+        <img
+          className="camera-captured"
+          src={media.url}
+          alt={media.type === "gif" ? "Selected GIF" : "Captured snap"}
+        />
+      )}
+
+      {/* Captured video */}
+      {media?.type === "video" && (
+        <div
+          className="camera-captured-wrap"
+          onClick={handleReplayClick}
+        >
+          <video
+            ref={capturedVideoRef}
             className="camera-captured"
             src={media.url}
-            alt="Captured snap"
+            style={{ filter: selectedFilter }}
+            autoPlay
+            playsInline
+            onEnded={handleCapturedVideoEnded}
+            onClick={(event) => event.stopPropagation()}
           />
-        ) : (
-          <div
-            className="camera-captured-wrap"
-            onClick={handleReplayClick}
-          >
-            <video
-              ref={capturedVideoRef}
-              className="camera-captured"
-              src={media.url}
-              style={{ filter: selectedFilter }}
-              autoPlay
-              playsInline
-              onEnded={handleCapturedVideoEnded}
-              onClick={(event) => event.stopPropagation()}
-            />
 
-            {!isReplaying && (
-              <button
-                type="button"
-                className="camera-replay-btn"
-                aria-label="Replay video"
-                onClick={handleReplayClick}
-              >
-                ▶
-              </button>
-            )}
-          </div>
-        )
+          {!isReplaying && (
+            <button
+              type="button"
+              className="camera-replay-btn"
+              aria-label="Replay video"
+              onClick={handleReplayClick}
+            >
+              ▶
+            </button>
+          )}
+        </div>
       )}
 
       <div className="camera-shade" />
@@ -704,7 +709,7 @@ export default function CameraModal({
       </header>
 
       {/* Quick actions */}
-      {!media && (
+      {!media && !showGifPicker && (
         <div className="camera-quick-actions">
           <button
             type="button"
@@ -726,7 +731,7 @@ export default function CameraModal({
           <button
             type="button"
             className="camera-quick-btn"
-            onClick={() => onOpenGif?.()}
+            onClick={openGifPicker}
             aria-label="Search GIFs"
           >
             <span>GIF</span>
@@ -746,7 +751,7 @@ export default function CameraModal({
       )}
 
       {/* Calls */}
-      {!media && (onVoiceCall || onVideoCall) && (
+      {!media && !showGifPicker && (onVoiceCall || onVideoCall) && (
         <div className="camera-call-rail">
           {onVoiceCall && (
             <button
@@ -798,7 +803,7 @@ export default function CameraModal({
       )}
 
       {/* Lens carousel */}
-      {!media && (
+      {!media && !showGifPicker && (
         <div
           className="camera-lens-carousel"
           aria-label="Camera filters"
@@ -873,6 +878,7 @@ export default function CameraModal({
         </div>
       )}
 
+      {/* Editing panels */}
       {media && activeTool && (
         <div className="camera-tool-panel">
           <button
@@ -889,9 +895,7 @@ export default function CameraModal({
               <h3>Add text</h3>
               <input
                 value={caption}
-                onChange={(event) =>
-                  setCaption(event.target.value)
-                }
+                onChange={(event) => setCaption(event.target.value)}
                 placeholder="Type something..."
                 maxLength={150}
               />
@@ -906,9 +910,7 @@ export default function CameraModal({
               </p>
               <select
                 value={music}
-                onChange={(event) =>
-                  setMusic(event.target.value)
-                }
+                onChange={(event) => setMusic(event.target.value)}
               >
                 <option value="">No music</option>
               </select>
@@ -960,7 +962,7 @@ export default function CameraModal({
       )}
 
       {/* Capture controls */}
-      {!media && (
+      {!media && !showGifPicker && (
         <div className="camera-bottom">
           <button
             type="button"
@@ -1064,6 +1066,14 @@ export default function CameraModal({
         </div>
       )}
 
+      {/* GIF picker */}
+      {showGifPicker && (
+        <GifPicker
+          onClose={() => setShowGifPicker(false)}
+          onSelect={handleGifSelect}
+        />
+      )}
+
       {/* Recipient sheet */}
       {showSendSheet && (
         <div
@@ -1117,9 +1127,7 @@ export default function CameraModal({
                         isSelected ? "is-selected" : ""
                       }`}
                       disabled={sending}
-                      onClick={() =>
-                        handleRecipientClick(person)
-                      }
+                      onClick={() => handleRecipientClick(person)}
                     >
                       <span className="camera-avatar">
                         {person.avatar ? (
