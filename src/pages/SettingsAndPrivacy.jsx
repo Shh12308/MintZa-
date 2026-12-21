@@ -11,6 +11,7 @@ import {
   Plus, MessageSquare, Flag, AtSign, Globe2, ShieldCheck, Info,
   LayoutDashboard, WifiOff, Sparkles
 } from 'lucide-react';
+import { applyTheme } from "../utils/theme";
 
 import { BACKEND } from '../utils/api';
 
