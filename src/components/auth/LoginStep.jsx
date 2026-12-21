@@ -38,7 +38,15 @@ const LoginStep = React.memo(function LoginStep({
       try {
         const data = await login(identifier, password);
 
-        localStorage.setItem("mintza_user", JSON.stringify(data.user));
+// Save authentication token for API requests
+if (data.token) {
+  localStorage.setItem("mintza_token", data.token);
+} else {
+  throw new Error("Login succeeded, but no authentication token was returned.");
+}
+
+// Save user information
+localStorage.setItem("mintza_user", JSON.stringify(data.user));
 
         setStatus("✅ Welcome back!");
         setTimeout(() => navigate(data.user?.is_kid ? "/kids" : "/"), 500);
