@@ -1,4 +1,3 @@
-
 import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -15,7 +14,7 @@ import {
   Video,
   X,
 } from "lucide-react";
-import UploadProgress from "./UploadProgress";
+import UploadProgress from "../components/UploadProgress";
 import "./UploadShorts.css";
 
 export default function UploadShorts({
