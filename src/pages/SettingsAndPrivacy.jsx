@@ -1,1370 +1,819 @@
-import React, { useState, useEffect } from 'react';
+
+import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
 import {
-  User, Shield, Sun, Moon, Monitor, Palette, Check, X, ChevronRight,
-  Lock, Bell, Download, Ban, History, Eye, Trash, EyeOff,
-  AlertTriangle, LifeBuoy, BookOpen, MessageCircle, FileText, Globe,
-  ShieldAlert, Database, Cookie, Send, Copyright, Package, Users, Zap, LogOut, Smartphone,
-  Video, Mail, QrCode, Search as SearchIcon, Hash, Filter, Megaphone,
-  Code, Briefcase, Newspaper, Package as Pkg,
-  CheckCircle, Settings as SettingsIcon, ArrowLeft, ExternalLink, UserPlus, RefreshCw,
-  Plus, MessageSquare, Flag, AtSign, Globe2, ShieldCheck, Info,
-  LayoutDashboard, WifiOff, Sparkles
+  User, Shield, SlidersHorizontal, Bell, HelpCircle,
+  Info, Music, Video, Eye, Lock, Trash2, Download,
+  LogOut, ChevronRight, Moon, Sun, Palette, Volume2,
+  Repeat, Headphones, MessageCircle, Heart, Users,
+  Mail, Smartphone, Clock, ShieldCheck, Sparkles,
+  Camera, KeyRound, AlertTriangle, Check, ExternalLink,
+  Upload, Play, Globe, Accessibility, FileText, X,
+  RefreshCw
 } from 'lucide-react';
-import { applyTheme } from "../utils/theme";
 
-import { BACKEND } from '../utils/api';
+const API = import.meta.env.VITE_API_URL || '';
 
-const api = (() => {
-  const getToken = () => localStorage.getItem('mintza_token');
-  const getBase = () => {
-    if (!BACKEND) return null;
-    try { return BACKEND.replace(/\/+$/, ''); } catch { return null; }
-  };
-  const headers = () => ({
-    headers: getToken() ? { Authorization: `Bearer ${getToken()}` } : {}
-  });
+const api = axios.create({
+  baseURL: API,
+  headers: { 'Content-Type': 'application/json' }
+});
 
-  return {
-    get: async (path) => {
-      const base = getBase();
-      if (!base) return null;
-      try { return await axios.get(`${base}${path}`, headers()); }
-      catch { return null; }
-    },
-    post: async (path, data) => {
-      const base = getBase();
-      if (!base) return { error: true };
-      try { return await axios.post(`${base}${path}`, data, headers()); }
-      catch (e) { return { error: true, msg: e.response?.data?.message }; }
-    },
-    patch: async (path, data) => {
-      const base = getBase();
-      if (!base) return { error: true };
-      try { return await axios.patch(`${base}${path}`, data, headers()); }
-      catch (e) { return { error: true, msg: e.response?.data?.message }; }
-    },
-    delete: async (path) => {
-      const base = getBase();
-      if (!base) return { error: true };
-      try { return await axios.delete(`${base}${path}`, headers()); }
-      catch { return { error: true }; }
-    },
-    getBlob: async (path) => {
-      const base = getBase();
-      if (!base) return null;
-      try { return await axios.get(`${base}${path}`, { ...headers(), responseType: 'blob' }); }
-      catch { return null; }
-    },
-    isReady: () => !!getBase(),
-  };
-})();
+api.interceptors.request.use(config => {
+  const token = localStorage.getItem('mintza_token');
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
 
-const SettingsAndPrivacy = () => {
-  const [activeTab, setActiveTab] = useState(null);
-  const [activeSubTab, setActiveSubTab] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [currentTheme, setCurrentTheme] = useState('dark');
-  const [showThemeModal, setShowThemeModal] = useState(false);
-  const [toast, setToast] = useState(null);
-  const [apiReady, setApiReady] = useState(true);
-  const [pageTransition, setPageTransition] = useState('idle');
+const DEFAULT_SETTINGS = {
+  theme: 'dark',
+  language: 'English',
+  isCreator: false,
+  preferences: {
+    musicAutoplay: true,
+    audioQuality: 'high',
+    crossfade: false,
+    normalizeAudio: true,
+    repeatMode: 'off',
+    videoAutoplay: true,
+    videoQuality: 'auto',
+    captions: true,
+    highQualityUpload: true,
+    dataSaver: false,
+    pushNotifications: true,
+    emailNotifications: true,
+    pushLikes: true,
+    pushComments: true,
+    pushFollows: true,
+    pushMessages: true,
+    reducedMotion: false,
+    screenTimeReminders: false,
+    quietMode: false
+  }
+};
 
-  const [userSettings, setUserSettings] = useState({
-    username: 'Guest',
-    email: '',
-    bio: '',
-    profileImage: '',
-    verified: false,
-    isCreator: false,
-    privacy: {
-      profileVisibility: 'public',
-      allowComments: true,
-      allowDirectMessages: true,
-      allowDownloads: true,
-      privateAccount: false,
-      hideViewHistory: false,
-    },
-    preferences: {
-      autoplay: true,
-      highQuality: true,
-      dataSaver: false,
-      notifications: true,
-      language: 'en',
-    },
-    subscription: {
-      plan: 'Free',
-      renewalDate: null,
-      features: []
-    },
-    loginActivity: []
-  });
-
-  const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
-  const [feedbackForm, setFeedbackForm] = useState({ subject: '', message: '' });
-  const [reportForm, setReportForm] = useState({ category: '', description: '', email: '' });
-  const [contactForm, setContactForm] = useState({ name: '', email: '', subject: '', message: '' });
-  const [blockedUsers, setBlockedUsers] = useState([]);
-  const [hiddenWords, setHiddenWords] = useState([]);
-  const [newHiddenWord, setNewHiddenWord] = useState('');
-
-  const themes = [
-  {
-    id: "system",
-    name: "System",
-    icon: <Monitor size={20} />,
-  },
-  {
-    id: "dark",
-    name: "Midnight",
-    icon: <Moon size={20} />,
-    preview: { bg: "#0a0a0f", accent: "#10b981", text: "#ffffff" },
-  },
-  {
-    id: "ocean",
-    name: "Ocean Blue",
-    icon: <Palette size={20} />,
-    preview: { bg: "#0a1628", accent: "#3b82f6", text: "#e2e8f0" },
-  },
-  {
-    id: "purple",
-    name: "Galaxy",
-    icon: <Sparkles size={20} />,
-    preview: { bg: "#0f0520", accent: "#a855f7", text: "#f3e8ff" },
-  },
-  {
-    id: "sunset",
-    name: "Sunset",
-    icon: <Sun size={20} />,
-    preview: { bg: "#1a0a0a", accent: "#f97316", text: "#fef3c7" },
-  },
-  {
-    id: "light",
-    name: "Daylight",
-    icon: <Sun size={20} />,
-    preview: { bg: "#f8fafc", accent: "#0ea5e9", text: "#0f172a" },
-  },
+const TABS = [
+  { id: 'account', label: 'Account', icon: User },
+  { id: 'privacy', label: 'Privacy', icon: Shield },
+  { id: 'preferences', label: 'Preferences', icon: SlidersHorizontal },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'support', label: 'Support', icon: HelpCircle },
+  { id: 'about', label: 'About MintZa', icon: Info }
 ];
 
-  const mainTabs = [
-    { id: 'account', label: 'Account', icon: <User size={22} />, gradient: 'from-blue-500 to-cyan-400' },
-    { id: 'privacy', label: 'Privacy', icon: <Lock size={22} />, gradient: 'from-purple-500 to-pink-400' },
-    { id: 'preferences', label: 'Preferences', icon: <SettingsIcon size={22} />, gradient: 'from-orange-500 to-amber-400' },
-    { id: 'support', label: 'Support', icon: <LifeBuoy size={22} />, gradient: 'from-green-500 to-emerald-400' },
-    { id: 'about', label: 'About', icon: <Globe size={22} />, gradient: 'from-rose-500 to-red-400' },
-  ];
+function GlassCard({ children, className = '' }) {
+  return (
+    <section className={`settings-card ${className}`}>
+      {children}
+    </section>
+  );
+}
 
-  const subTabMeta = {
-    overview: { label: 'Profile', icon: <User size={20} />, parent: 'account' },
-    manage: { label: 'Manage Accounts', icon: <Briefcase size={20} />, parent: 'account' },
-    security: { label: 'Login Activity', icon: <Shield size={20} />, parent: 'account' },
-    password: { label: 'Password', icon: <Lock size={20} />, parent: 'account' },
-    subscription: { label: 'Subscription', icon: <Newspaper size={20} />, parent: 'account' },
-    delete: { label: 'Delete Account', icon: <Trash size={20} />, parent: 'account' },
-    blocked: { label: 'Blocked Accounts', icon: <Ban size={20} />, parent: 'privacy' },
-    hidden: { label: 'Hidden Words', icon: <Filter size={20} />, parent: 'privacy' },
-    data: { label: 'Download Data', icon: <Database size={20} />, parent: 'privacy' },
-    report: { label: 'Report a Problem', icon: <AlertTriangle size={20} />, parent: 'support' },
-    contact: { label: 'Contact Us', icon: <MessageCircle size={20} />, parent: 'support' },
-    feedback: { label: 'Feedback', icon: <Send size={20} />, parent: 'support' },
-  };
+function SectionTitle({ children }) {
+  return <h3 className="settings-section-title">{children}</h3>;
+}
 
-  useEffect(() => {
-    const savedTheme = localStorage.getItem('mintza-theme') || 'dark';
-    applyTheme(savedTheme);
-    if (!api.isReady()) {
-      setApiReady(false);
+function SettingRow({
+  icon: Icon,
+  title,
+  description,
+  children,
+  danger = false
+}) {
+  return (
+    <div className={`settings-row ${danger ? 'settings-danger' : ''}`}>
+      <div className="settings-row-left">
+        {Icon && (
+          <div className="settings-row-icon">
+            <Icon size={19} />
+          </div>
+        )}
+        <div className="settings-row-text">
+          <span className="settings-row-label">{title}</span>
+          {description && (
+            <span className="settings-row-sublabel">{description}</span>
+          )}
+        </div>
+      </div>
+      <div className="settings-row-control">{children}</div>
+    </div>
+  );
+}
+
+function Toggle({ checked, onChange, disabled = false }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={`settings-toggle ${checked ? 'active' : ''}`}
+    >
+      <span />
+    </button>
+  );
+}
+
+function SelectControl({ value, onChange, options }) {
+  return (
+    <select
+      className="settings-select"
+      value={value}
+      onChange={e => onChange(e.target.value)}
+    >
+      {options.map(option => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function ActionButton({
+  children,
+  onClick,
+  variant = 'primary',
+  icon: Icon,
+  disabled = false
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`settings-btn settings-btn-${variant}`}
+    >
+      {Icon && <Icon size={17} />}
+      {children}
+    </button>
+  );
+}
+
+export default function SettingsAndPrivacy() {
+  const [activeTab, setActiveTab] = useState('account');
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [profile, setProfile] = useState({});
+  const [hiddenWords, setHiddenWords] = useState([]);
+  const [blockedUsers, setBlockedUsers] = useState([]);
+  const [newWord, setNewWord] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState('');
+  const [toastError, setToastError] = useState(false);
+
+  const showToast = useCallback((message, error = false) => {
+    setToast(message);
+    setToastError(error);
+    window.setTimeout(() => setToast(''), 3000);
+  }, []);
+
+  const fetchSettings = useCallback(async () => {
+    setLoading(true);
+
+    try {
+      const [settingsRes, profileRes] = await Promise.all([
+        api.get('/api/settings'),
+        api.get('/api/users/me')
+      ]);
+
+      const serverSettings = settingsRes.data?.settings || settingsRes.data || {};
+      const serverProfile = profileRes.data?.user || profileRes.data || {};
+
+      setSettings({
+        ...DEFAULT_SETTINGS,
+        ...serverSettings,
+        preferences: {
+          ...DEFAULT_SETTINGS.preferences,
+          ...(serverSettings.preferences || {})
+        }
+      });
+
+      setProfile(serverProfile);
+    } catch (error) {
+      console.error('Settings loading error:', error);
+      showToast('Could not load all settings. Showing defaults.', true);
+    } finally {
       setLoading(false);
-      return;
     }
-    fetchSettings();
+  }, [showToast]);
+
+  const fetchPrivacyLists = useCallback(async () => {
+    try {
+      const [wordsRes, blockedRes] = await Promise.all([
+        api.get('/api/settings/hidden-words'),
+        api.get('/api/settings/blocked-users')
+      ]);
+
+      setHiddenWords(
+        wordsRes.data?.words || wordsRes.data?.hiddenWords || []
+      );
+
+      setBlockedUsers(
+        blockedRes.data?.users || blockedRes.data?.blockedUsers || []
+      );
+    } catch (error) {
+      console.error('Privacy lists error:', error);
+    }
   }, []);
 
   useEffect(() => {
-    if (activeSubTab === 'security') fetchLoginActivity();
-    if (activeSubTab === 'blocked') fetchBlockedUsers();
-    if (activeSubTab === 'hidden') fetchHiddenWords();
-  }, [activeSubTab]);
+    fetchSettings();
+    fetchPrivacyLists();
+  }, [fetchSettings, fetchPrivacyLists]);
 
-  const applyTheme = (themeId) => {
-  const root = document.documentElement;
+  const updatePreference = async (key, value) => {
+    const previous = settings.preferences[key];
 
-  const palettes = {
-    dark: {
-      bg: '#0a0a0f',
-      surface: '#12121a',
-      card: '#181824',
-      text: '#ffffff',
-      muted: '#a1a1aa',
-      border: '#2a2a38',
-      accent: '#10b981',
-    },
-    ocean: {
-      bg: '#0a1628',
-      surface: '#10243d',
-      card: '#16304d',
-      text: '#e2e8f0',
-      muted: '#94a3b8',
-      border: '#294665',
-      accent: '#3b82f6',
-    },
-    purple: {
-      bg: '#0f0520',
-      surface: '#1b1030',
-      card: '#261640',
-      text: '#f3e8ff',
-      muted: '#c4b5fd',
-      border: '#493064',
-      accent: '#a855f7',
-    },
-    sunset: {
-      bg: '#1a0a0a',
-      surface: '#291313',
-      card: '#351b18',
-      text: '#fef3c7',
-      muted: '#d6a99a',
-      border: '#593027',
-      accent: '#f97316',
-    },
-    light: {
-      bg: '#f8fafc',
-      surface: '#ffffff',
-      card: '#ffffff',
-      text: '#0f172a',
-      muted: '#64748b',
-      border: '#e2e8f0',
-      accent: '#0ea5e9',
-    },
-  };
+    setSettings(current => ({
+      ...current,
+      preferences: {
+        ...current.preferences,
+        [key]: value
+      }
+    }));
 
-  let selectedTheme = themeId;
+    setSaving(true);
 
-  if (themeId === 'system') {
-    selectedTheme = window.matchMedia('(prefers-color-scheme: light)').matches
-      ? 'light'
-      : 'dark';
-  }
-
-  const palette = palettes[selectedTheme] || palettes.dark;
-
-  root.dataset.theme = selectedTheme;
-
-  root.style.setProperty('--bg-primary', palette.bg);
-  root.style.setProperty('--bg-secondary', palette.surface);
-  root.style.setProperty('--bg-tertiary', palette.card);
-  root.style.setProperty('--text-primary', palette.text);
-  root.style.setProperty('--text-secondary', palette.muted);
-  root.style.setProperty('--text-dim', palette.muted);
-  root.style.setProperty('--border', palette.border);
-  root.style.setProperty('--accent', palette.accent);
-
-  localStorage.setItem('mintza-theme', themeId);
-  setCurrentTheme(themeId);
-};
-
-  const showToast = (message, type = 'success') => {
-    setToast({ message, type, id: Date.now() });
-    setTimeout(() => setToast(null), 3000);
-  };
-
-  const navigateTo = (tab, sub = null) => {
-    setPageTransition('exit');
-    setTimeout(() => {
-      setActiveTab(tab);
-      setActiveSubTab(sub);
-      setPageTransition('enter');
-      setTimeout(() => setPageTransition('idle'), 300);
-    }, 150);
-  };
-
-  const goBack = () => {
-    setPageTransition('exit-reverse');
-    setTimeout(() => {
-      if (activeSubTab) { setActiveSubTab(null); }
-      else if (activeTab) { setActiveTab(null); }
-      else { window.history.back(); }
-      setSearchQuery('');
-      setPageTransition('enter-reverse');
-      setTimeout(() => setPageTransition('idle'), 300);
-    }, 150);
-  };
-
-  const fetchSettings = async () => {
-    const res = await api.get('/api/settings');
-    if (res?.data) {
-      const { settings, subscription } = res.data;
-      setUserSettings(prev => ({
-        ...prev,
-        ...settings,
-        subscription: subscription || prev.subscription,
-        preferences: settings.preferences || prev.preferences,
-        privacy: settings.privacy || prev.privacy
+    try {
+      await api.patch('/api/settings/preferences', {
+        [key]: value
+      });
+    } catch (error) {
+      setSettings(current => ({
+        ...current,
+        preferences: {
+          ...current.preferences,
+          [key]: previous
+        }
       }));
-      setApiReady(true);
-    } else {
-      setApiReady(false);
+      showToast('Could not save preference.', true);
+    } finally {
+      setSaving(false);
     }
-    setLoading(false);
   };
 
-  const updatePrivacy = async (key, value) => {
-    const res = await api.patch('/api/settings/privacy', { [key]: value });
-    if (!res?.error) {
-      setUserSettings(prev => ({ ...prev, privacy: { ...prev.privacy, [key]: value } }));
-      showToast('Updated');
-    } else showToast('Failed to update', 'error');
-  };
+  const updateTheme = async theme => {
+    const previous = settings.theme;
 
-  const updatePreferences = async (key, value) => {
-    const res = await api.patch('/api/settings/preferences', { [key]: value });
-    if (!res?.error) {
-      setUserSettings(prev => ({ ...prev, preferences: { ...prev.preferences, [key]: value } }));
-      showToast('Updated');
-    } else showToast('Failed to update', 'error');
-  };
+    setSettings(current => ({ ...current, theme }));
 
-  const updateProfile = async (data) => {
-    const res = await api.patch('/api/settings/profile', data);
-    if (!res?.error) {
-      setUserSettings(prev => ({ ...prev, ...data }));
-      showToast('Profile saved');
-    } else showToast('Failed to save', 'error');
-  };
-
-  const changePassword = async () => {
-    if (passwordForm.newPassword !== passwordForm.confirmPassword) { showToast("Passwords don't match", 'error'); return; }
-    if (passwordForm.newPassword.length < 8) { showToast('Min 8 characters', 'error'); return; }
-    const res = await api.post('/api/settings/change-password', {
-      currentPassword: passwordForm.currentPassword, newPassword: passwordForm.newPassword
-    });
-    if (!res?.error) {
-      showToast('Password changed');
-      setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
-    } else showToast(res?.msg || 'Failed', 'error');
-  };
-
-  const downloadData = async () => {
-    showToast('Preparing data...');
-    const res = await api.getBlob('/api/settings/download-data');
-    if (res) {
-      const url = window.URL.createObjectURL(new Blob([res.data]));
-      const a = document.createElement('a'); a.href = url; a.download = 'mintza-data.zip';
-      document.body.appendChild(a); a.click(); a.remove();
-      showToast('Download started');
-    } else showToast('Failed to download', 'error');
-  };
-
-  const fetchLoginActivity = async () => {
-    const res = await api.get('/api/settings/login-activity');
-    if (res?.data) setUserSettings(prev => ({ ...prev, loginActivity: res.data.sessions || [] }));
-  };
-
-  const revokeSession = async (id) => {
-    const res = await api.delete(`/api/settings/login-activity/${id}`);
-    if (!res?.error) {
-      setUserSettings(prev => ({ ...prev, loginActivity: prev.loginActivity.filter(s => s._id !== id) }));
-      showToast('Revoked');
-    } else showToast('Failed', 'error');
-  };
-
-  const fetchBlockedUsers = async () => {
-    const res = await api.get('/api/settings/blocked');
-    if (res?.data) setBlockedUsers(res.data.users || []);
-  };
-
-  const unblockUser = async (id) => {
-    const res = await api.delete(`/api/settings/blocked/${id}`);
-    if (!res?.error) {
-      setBlockedUsers(prev => prev.filter(u => u._id !== id));
-      showToast('Unblocked');
-    } else showToast('Failed', 'error');
-  };
-
-  const fetchHiddenWords = async () => {
-    const res = await api.get('/api/settings/hidden-words');
-    if (res?.data) setHiddenWords(res.data.words || []);
+    try {
+      await api.patch('/api/settings', { theme });
+      document.documentElement.dataset.theme = theme;
+      showToast('Theme updated');
+    } catch (error) {
+      setSettings(current => ({ ...current, theme: previous }));
+      showToast('Could not save theme.', true);
+    }
   };
 
   const addHiddenWord = async () => {
-    if (!newHiddenWord.trim()) return;
-    const res = await api.post('/api/settings/hidden-words', { word: newHiddenWord.trim() });
-    if (!res?.error) {
-      setHiddenWords(prev => [...prev, newHiddenWord.trim()]);
-      setNewHiddenWord('');
-      showToast('Added');
-    } else showToast('Failed', 'error');
+    const word = newWord.trim();
+    if (!word) return;
+
+    try {
+      await api.post('/api/settings/hidden-words', { word });
+      setHiddenWords(current => [...current, word]);
+      setNewWord('');
+      showToast('Hidden word added');
+    } catch (error) {
+      showToast('Could not add hidden word.', true);
+    }
   };
 
-  const removeHiddenWord = async (word) => {
-    const res = await api.delete(`/api/settings/hidden-words/${encodeURIComponent(word)}`);
-    if (!res?.error) {
-      setHiddenWords(prev => prev.filter(w => w !== word));
-      showToast('Removed');
-    } else showToast('Failed', 'error');
+  const removeHiddenWord = async word => {
+    try {
+      await api.delete(
+        `/api/settings/hidden-words/${encodeURIComponent(word)}`
+      );
+      setHiddenWords(current => current.filter(item => item !== word));
+      showToast('Hidden word removed');
+    } catch (error) {
+      showToast('Could not remove hidden word.', true);
+    }
   };
 
-  const submitFeedback = async () => {
-    if (!feedbackForm.subject || !feedbackForm.message) { showToast('Fill all fields', 'error'); return; }
-    const res = await api.post('/api/support/feedback', feedbackForm);
-    if (!res?.error) { showToast('Sent'); setFeedbackForm({ subject: '', message: '' }); }
-    else showToast('Failed', 'error');
+  const clearHiddenWords = async () => {
+    if (!window.confirm('Remove all hidden words?')) return;
+
+    try {
+      await Promise.all(
+        hiddenWords.map(word =>
+          api.delete(
+            `/api/settings/hidden-words/${encodeURIComponent(word)}`
+          )
+        )
+      );
+
+      setHiddenWords([]);
+      showToast('All hidden words removed');
+    } catch (error) {
+      showToast('Some words could not be removed.', true);
+      fetchPrivacyLists();
+    }
   };
 
-  const submitReport = async () => {
-    if (!reportForm.category || !reportForm.description) { showToast('Fill required fields', 'error'); return; }
-    const res = await api.post('/api/support/report', reportForm);
-    if (!res?.error) { showToast('Reported'); setReportForm({ category: '', description: '', email: '' }); }
-    else showToast('Failed', 'error');
+  const unblockUser = async user => {
+    const id = user._id || user.id;
+
+    try {
+      await api.delete(`/api/settings/blocked-users/${id}`);
+      setBlockedUsers(current =>
+        current.filter(item => (item._id || item.id) !== id)
+      );
+      showToast('User unblocked');
+    } catch (error) {
+      showToast('Could not unblock user.', true);
+    }
   };
 
-  const submitContact = async () => {
-    if (!contactForm.name || !contactForm.email || !contactForm.message) { showToast('Fill required fields', 'error'); return; }
-    const res = await api.post('/api/support/contact', contactForm);
-    if (!res?.error) { showToast('Sent'); setContactForm({ name: '', email: '', subject: '', message: '' }); }
-    else showToast('Failed', 'error');
+  const downloadData = async () => {
+    try {
+      const response = await api.get('/api/settings/download-data', {
+        responseType: 'blob'
+      });
+
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'mintza-account-data.json';
+      link.click();
+      URL.revokeObjectURL(url);
+
+      showToast('Your data download has started');
+    } catch (error) {
+      showToast('Could not download account data.', true);
+    }
   };
 
-  const handleLogout = async () => {
-    await api.post('/api/auth/logout', {});
-    localStorage.removeItem('mintza-theme');
-    localStorage.removeItem('token');
+  const logout = () => {
+    if (!window.confirm('Are you sure you want to log out?')) return;
+    localStorage.removeItem('mintza_token');
     window.location.href = '/login';
   };
 
-  const deleteAccount = async () => {
-    if (!window.confirm('Are you sure? This is permanent.')) return;
-    if (!window.confirm('FINAL WARNING: All data will be deleted.')) return;
-    const res = await api.delete('/api/settings/account');
-    if (!res?.error) { localStorage.clear(); window.location.href = '/login'; }
-    else showToast('Failed', 'error');
+  const apply = type => {
+    window.location.href = `/verify?type=${type}`;
   };
 
-  const getAllSearchableItems = () => {
-    const items = [
-      { label: 'Profile', tab: 'account', sub: 'overview', icon: <User size={16} />, type: 'subtab' },
-      { label: 'Manage Accounts', tab: 'account', sub: 'manage', icon: <Briefcase size={16} />, type: 'subtab' },
-      { label: 'Login Activity', tab: 'account', sub: 'security', icon: <Shield size={16} />, type: 'subtab' },
-      { label: 'Change Password', tab: 'account', sub: 'password', icon: <Lock size={16} />, type: 'subtab' },
-      { label: 'Subscription', tab: 'account', sub: 'subscription', icon: <Newspaper size={16} />, type: 'subtab' },
-      { label: 'Delete Account', tab: 'account', sub: 'delete', icon: <Trash size={16} />, type: 'subtab' },
-      { label: 'Private Account', tab: 'privacy', sub: null, icon: <ShieldAlert size={16} />, type: 'toggle' },
-      { label: 'Profile Visibility', tab: 'privacy', sub: null, icon: <Eye size={16} />, type: 'toggle' },
-      { label: 'Allow Comments', tab: 'privacy', sub: null, icon: <MessageCircle size={16} />, type: 'toggle' },
-      { label: 'Direct Messages', tab: 'privacy', sub: null, icon: <Mail size={16} />, type: 'toggle' },
-      { label: 'Allow Downloads', tab: 'privacy', sub: null, icon: <Download size={16} />, type: 'toggle' },
-      { label: 'Blocked Accounts', tab: 'privacy', sub: 'blocked', icon: <Ban size={16} />, type: 'subtab' },
-      { label: 'Hidden Words', tab: 'privacy', sub: 'hidden', icon: <Filter size={16} />, type: 'subtab' },
-      { label: 'View History', tab: 'privacy', sub: null, icon: <History size={16} />, type: 'toggle' },
-      { label: 'Download Your Data', tab: 'privacy', sub: 'data', icon: <Database size={16} />, type: 'subtab' },
-      { label: 'Theme', tab: 'preferences', sub: null, icon: <Palette size={16} />, type: 'action', action: 'theme' },
-      { label: 'Autoplay', tab: 'preferences', sub: null, icon: <Video size={16} />, type: 'toggle' },
-      { label: 'High Quality Upload', tab: 'preferences', sub: null, icon: <Monitor size={16} />, type: 'toggle' },
-      { label: 'Data Saver', tab: 'preferences', sub: null, icon: <Smartphone size={16} />, type: 'toggle' },
-      { label: 'Notifications', tab: 'preferences', sub: null, icon: <Bell size={16} />, type: 'toggle' },
-      { label: 'Report a Problem', tab: 'support', sub: 'report', icon: <AlertTriangle size={16} />, type: 'subtab' },
-      { label: 'Help Center', tab: 'support', sub: null, icon: <BookOpen size={16} />, type: 'external', url: 'https://help.mintza.com' },
-      { label: 'Community Guidelines', tab: 'support', sub: null, icon: <ShieldAlert size={16} />, type: 'external', url: 'https://mintza.com/guidelines' },
-      { label: 'Contact Us', tab: 'support', sub: 'contact', icon: <MessageCircle size={16} />, type: 'subtab' },
-      { label: 'Send Feedback', tab: 'support', sub: 'feedback', icon: <Send size={16} />, type: 'subtab' },
-      { label: 'Terms of Service', tab: 'about', sub: null, icon: <FileText size={16} />, type: 'external', url: 'https://mintza.com/terms' },
-      { label: 'Privacy Policy', tab: 'about', sub: null, icon: <Copyright size={16} />, type: 'external', url: 'https://mintza.com/privacy' },
-      { label: 'Cookie Policy', tab: 'about', sub: null, icon: <Cookie size={16} />, type: 'external', url: 'https://mintza.com/cookies' },
-      { label: 'Copyright Policy', tab: 'about', sub: null, icon: <ShieldAlert size={16} />, type: 'external', url: 'https://mintza.com/copyright' },
-      { label: 'About MintZa', tab: 'about', sub: null, icon: <Globe size={16} />, type: 'external', url: 'https://about.mintza.com' },
-      { label: 'Careers', tab: 'about', sub: null, icon: <Briefcase size={16} />, type: 'external', url: 'https://careers.mintza.com' },
-      { label: 'Developers', tab: 'about', sub: null, icon: <Code size={16} />, type: 'external', url: 'https://developers.mintza.com' },
-    ];
-    if (!searchQuery) return [];
-    return items.filter(i => i.label.toLowerCase().includes(searchQuery.toLowerCase()));
-  };
+  const pref = settings.preferences;
 
-  const searchResults = getAllSearchableItems();
+  const renderAccount = () => (
+    <>
+      <SectionTitle>Account information</SectionTitle>
+      <GlassCard>
+        <SettingRow icon={User} title="Username" description={profile.username || 'Your MintZa username'}>
+          <span>{profile.username || '—'}</span>
+        </SettingRow>
+        <SettingRow icon={Mail} title="Email address" description="Your registered email">
+          <span>{profile.email || '—'}</span>
+        </SettingRow>
+        <SettingRow icon={Camera} title="Profile">
+          <ActionButton onClick={() => window.location.href = '/edit-profile'} icon={ExternalLink}>
+            Edit profile
+          </ActionButton>
+        </SettingRow>
+      </GlassCard>
 
-  const handleSearchClick = (item) => {
-    setSearchQuery('');
-    if (item.type === 'external') window.open(item.url, '_blank', 'noopener,noreferrer');
-    else if (item.type === 'subtab') navigateTo(item.tab, item.sub);
-    else if (item.action === 'theme') setShowThemeModal(true);
-    else navigateTo(item.tab);
-  };
+      <SectionTitle>Security</SectionTitle>
+      <GlassCard>
+        <SettingRow icon={KeyRound} title="Password" description="Keep your account secure">
+          <ActionButton onClick={() => window.location.href = '/change-password'} variant="secondary">
+            Change
+          </ActionButton>
+        </SettingRow>
+        <SettingRow icon={ShieldCheck} title="Login activity" description="Review your account sessions">
+          <ActionButton onClick={() => window.location.href = '/login-activity'} variant="secondary">
+            View
+          </ActionButton>
+        </SettingRow>
+      </GlassCard>
 
-  const Toggle = ({ value, onChange }) => (
-    <button
-      onClick={() => onChange(!value)}
-      className="toggle-switch"
-      data-active={value}
-      aria-label="Toggle"
-    >
-      <div className="toggle-knob" />
-    </button>
-  );
-
-  const GlassCard = ({ children, className = '', hover = true, glow = false }) => (
-    <div
-      className={`glass-card ${hover ? 'glass-card-hover' : ''} ${glow ? 'glass-card-glow' : ''} ${className}`}
-    >
-      {children}
-    </div>
-  );
-
-  const Row = ({ icon, label, subLabel, children, onClick, danger, external }) => (
-    <button
-      onClick={onClick}
-      className={`settings-row ${danger ? 'settings-row-danger' : ''}`}
-    >
-      <div className="settings-row-left">
-        <div className={`settings-row-icon ${danger ? 'settings-row-icon-danger' : ''}`}>
-          {icon}
+      <SectionTitle>Creator community</SectionTitle>
+      <GlassCard>
+        <div className="settings-feature-intro">
+          <Sparkles size={25} />
+          <div>
+            <strong>Join the MintZa Creator Community</strong>
+            <p>Grow your audience and share your creativity with MintZa.</p>
+          </div>
         </div>
-        <div className="settings-row-text">
-          <span className={`settings-row-label ${danger ? 'settings-row-label-danger' : ''}`}>{label}</span>
-          {subLabel && <span className="settings-row-sublabel">{subLabel}</span>}
+        <div className="settings-application-buttons">
+          <ActionButton onClick={() => apply('creator')} icon={Video}>
+            Apply as a Content Creator
+          </ActionButton>
+          <ActionButton onClick={() => apply('musician')} icon={Music} variant="secondary">
+            Apply as a Musician
+          </ActionButton>
         </div>
-      </div>
-      <div className="settings-row-right">
-        {children}
-        {external && <ExternalLink size={14} className="text-[var(--text-dim)]" />}
-        {!children && !external && <ChevronRight size={18} className="settings-row-chevron" />}
-      </div>
-    </button>
-  );
-
-  const Divider = () => <div className="settings-divider" />;
-
-  const SectionLabel = ({ children, className = '' }) => (
-    <h3 className={`settings-section-label ${className}`}>{children}</h3>
-  );
-
-  const InputField = ({ label, type = 'text', value, onChange, placeholder, rows, select, children }) => {
-    return (
-      <div className="settings-field">
-        {label && <label className="settings-field-label">{label}</label>}
-        {select ? (
-          <select value={value} onChange={onChange} className="settings-input settings-select">
-            {children}
-          </select>
-        ) : rows ? (
-          <textarea value={value} onChange={onChange} placeholder={placeholder} rows={rows} className="settings-input settings-textarea" />
-        ) : (
-          <input type={type} value={value} onChange={onChange} placeholder={placeholder} className="settings-input" />
+        {settings.isCreator && (
+          <ActionButton onClick={() => window.location.href = '/creator-dashboard'} icon={ExternalLink}>
+            Open Creator Dashboard
+          </ActionButton>
         )}
-      </div>
-    );
-  };
+      </GlassCard>
 
-  const Btn = ({ children, onClick, variant = 'primary', disabled, className = '', icon: Icon }) => {
-    return (
-      <button
-        onClick={onClick}
-        disabled={disabled}
-        className={`settings-btn settings-btn-${variant} ${className}`}
-      >
-        {Icon && <Icon size={18} className="settings-btn-icon" />}
-        <span>{children}</span>
-      </button>
-    );
-  };
-
-  const OfflineBanner = () => (
-    <div className="offline-banner">
-      <div className="offline-banner-icon">
-        <WifiOff size={18} />
-      </div>
-      <div className="offline-banner-text">
-        <p className="offline-banner-title">Offline mode</p>
-        <p className="offline-banner-subtitle">Settings saved locally. Syncs when connected.</p>
-      </div>
-    </div>
+      <SectionTitle>Account actions</SectionTitle>
+      <GlassCard>
+        <SettingRow icon={Download} title="Download your data" description="Get a copy of your MintZa data">
+          <ActionButton onClick={downloadData} variant="secondary">
+            Download
+          </ActionButton>
+        </SettingRow>
+        <SettingRow icon={LogOut} title="Log out" description="Sign out of this device">
+          <ActionButton onClick={logout} variant="danger" icon={LogOut}>
+            Log out
+          </ActionButton>
+        </SettingRow>
+      </GlassCard>
+    </>
   );
 
-  const EmptyState = ({ icon: Icon, title, subtitle }) => (
-    <div className="empty-state">
-      <div className="empty-state-icon">
-        <Icon size={36} />
-      </div>
-      <p className="empty-state-title">{title}</p>
-      {subtitle && <p className="empty-state-subtitle">{subtitle}</p>}
-    </div>
-  );
+  const renderPrivacy = () => (
+    <>
+      <SectionTitle>Privacy controls</SectionTitle>
+      <GlassCard>
+        <SettingRow icon={Lock} title="Private account" description="Only approved followers can see your private content">
+          <Toggle
+            checked={!!settings.privateAccount}
+            onChange={value => {
+              setSettings(current => ({ ...current, privateAccount: value }));
+              api.patch('/api/settings', { privateAccount: value })
+                .catch(() => showToast('Could not save privacy setting.', true));
+            }}
+          />
+        </SettingRow>
+        <SettingRow icon={Eye} title="Activity status" description="Allow others to see when you are active">
+          <Toggle
+            checked={settings.showActivity !== false}
+            onChange={value => {
+              setSettings(current => ({ ...current, showActivity: value }));
+              api.patch('/api/settings', { showActivity: value })
+                .catch(() => showToast('Could not save activity setting.', true));
+            }}
+          />
+        </SettingRow>
+        <SettingRow icon={MessageCircle} title="Allow message requests" description="Let people send you message requests">
+          <Toggle
+            checked={settings.allowMessageRequests !== false}
+            onChange={value => {
+              setSettings(current => ({ ...current, allowMessageRequests: value }));
+              api.patch('/api/settings', { allowMessageRequests: value })
+                .catch(() => showToast('Could not save message setting.', true));
+            }}
+          />
+        </SettingRow>
+      </GlassCard>
 
-  const renderThemeModal = () => showThemeModal && (
-    <div className="modal-overlay" onClick={() => setShowThemeModal(false)}>
-      <div className="modal-sheet" onClick={e => e.stopPropagation()}>
-        <div className="modal-handle" />
-        <div className="modal-header">
-          <h3 className="modal-title">Theme</h3>
-          <button onClick={() => setShowThemeModal(false)} className="modal-close">
-            <X size={18} />
-          </button>
-        </div>
-        <div className="modal-body">
-          {themes.map(theme => (
-            <button key={theme.id} onClick={() => { applyTheme(theme.id); setShowThemeModal(false); }}
-              className={`theme-option ${currentTheme === theme.id ? 'theme-option-active' : ''}`}
+      <SectionTitle>Blocked accounts</SectionTitle>
+      <GlassCard>
+        {blockedUsers.length === 0 ? (
+          <p className="settings-empty">You haven't blocked anyone.</p>
+        ) : (
+          blockedUsers.map(user => (
+            <SettingRow
+              key={user._id || user.id}
+              icon={User}
+              title={user.username || user.name || 'User'}
             >
-              {theme.preview ? (
-                <div className="theme-preview" style={{ background: theme.preview.bg, borderColor: theme.preview.accent }}>
-                  <div className="theme-preview-accent" style={{ background: theme.preview.accent }} />
-                  <div className="theme-preview-line" style={{ background: theme.preview.text, opacity: 0.3 }} />
-                  <div className="theme-preview-line theme-preview-line-short" style={{ background: theme.preview.text, opacity: 0.2 }} />
-                </div>
-              ) : (
-                <div className="theme-preview" style={{ background: 'var(--bg-tertiary)', borderColor: 'var(--border)' }}>
-                  <div className="theme-preview-accent" style={{ background: 'var(--accent)' }} />
-                  <div className="theme-preview-line" style={{ background: 'var(--text-primary)', opacity: 0.3 }} />
-                  <div className="theme-preview-line theme-preview-line-short" style={{ background: 'var(--text-primary)', opacity: 0.2 }} />
-                </div>
-              )}
-              <div className="theme-option-content">
-                <span className="theme-option-name">{theme.name}</span>
-                <span className="theme-option-id">{theme.id}</span>
-              </div>
-              {currentTheme === theme.id && (
-                <div className="theme-option-check">
-                  <Check size={14} />
-                </div>
-              )}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-
-  const renderOverview = () => (
-    <div className="settings-content-spacing">
-      <div className="profile-header">
-        <div className="profile-avatar-wrapper">
-          <div className="profile-avatar">
-            {userSettings.profileImage ? (
-              <img src={userSettings.profileImage} alt="" className="profile-avatar-img" />
-            ) : (
-              <span className="profile-avatar-text">{userSettings.username?.[0]?.toUpperCase() || 'G'}</span>
-            )}
-          </div>
-          <button className="profile-avatar-edit">
-            <Sparkles size={14} />
-          </button>
-        </div>
-        <div className="profile-info">
-          <div className="profile-name-row">
-            <span className="profile-name">{userSettings.username}</span>
-            {userSettings.verified && <CheckCircle size={18} className="profile-verified" />}
-          </div>
-          <p className="profile-email">{userSettings.email || 'Add your email'}</p>
-        </div>
-      </div>
-
-      <div className="settings-fields-stack">
-        <InputField value={userSettings.username} onChange={e => setUserSettings(p => ({ ...p, username: e.target.value }))} placeholder="Username" />
-        <InputField type="email" value={userSettings.email} onChange={e => setUserSettings(p => ({ ...p, email: e.target.value }))} placeholder="Email" />
-        <InputField value={userSettings.bio} onChange={e => setUserSettings(p => ({ ...p, bio: e.target.value }))} placeholder="Tell us about yourself..." rows={3} />
-      </div>
-
-      <Btn onClick={() => updateProfile({ username: userSettings.username, email: userSettings.email, bio: userSettings.bio })}>
-        {apiReady ? 'Save Changes' : 'Save Locally'}
-      </Btn>
-    </div>
-  );
-
-  const renderManage = () => (
-    <div className="settings-content-spacing">
-      <GlassCard hover={false} glow>
-        <div className="manage-account-card">
-          <div className="manage-account-avatar">
-            {userSettings.username?.[0]?.toUpperCase() || 'G'}
-          </div>
-          <div className="manage-account-info">
-            <div className="manage-account-name">{userSettings.username}</div>
-            <div className="manage-account-email">{userSettings.email || 'No email'}</div>
-          </div>
-          <span className="manage-account-badge">Active</span>
-        </div>
+              <ActionButton variant="secondary" onClick={() => unblockUser(user)}>
+                Unblock
+              </ActionButton>
+            </SettingRow>
+          ))
+        )}
       </GlassCard>
 
+      <SectionTitle>Hidden words</SectionTitle>
       <GlassCard>
-        <button onClick={() => { localStorage.removeItem('token'); window.location.href = '/login'; }} className="settings-full-btn">
-          <div className="settings-row-icon"><UserPlus size={18} /></div>
-          <span className="settings-full-btn-text">Log in to Another Account</span>
-        </button>
-      </GlassCard>
-
-      {userSettings.isCreator && (
-        <GlassCard>
-          <button onClick={() => window.location.href = '/creatordashboard'} className="settings-full-btn">
-            <div className="settings-row-icon"><LayoutDashboard size={18} /></div>
-            <div className="settings-full-btn-content">
-              <span className="settings-full-btn-text">Creator Dashboard</span>
-              <span className="settings-full-btn-sub">Analytics, payouts & more</span>
-            </div>
-            <ChevronRight size={18} className="settings-row-chevron" />
-          </button>
-        </GlassCard>
-      )}
-    </div>
-  );
-
-  const renderSecurity = () => (
-    <div className="settings-content-spacing">
-      <div className="settings-row-between">
-        <span className="settings-subtext">Active sessions</span>
-        <button onClick={fetchLoginActivity} className="settings-link-btn">
-          <RefreshCw size={14} /> Refresh
-        </button>
-      </div>
-
-      {userSettings.loginActivity.length === 0 ? (
-        <EmptyState icon={Shield} title="No sessions loaded" subtitle="Tap refresh to load active sessions" />
-      ) : (
-        <GlassCard>
-          {userSettings.loginActivity.map((s, i) => (
-            <React.Fragment key={s._id || i}>
-              <div className="session-item">
-                <div className="session-left">
-                  <div className="session-icon"><Smartphone size={18} /></div>
-                  <div className="session-info">
-                    <div className="session-name">{s.device || 'Unknown'}</div>
-                    <div className="session-meta">{s.ip} · {new Date(s.createdAt).toLocaleString()}</div>
-                  </div>
-                </div>
-                {s.current ? (
-                  <span className="session-badge">This device</span>
-                ) : (
-                  <button onClick={() => revokeSession(s._id)} className="session-revoke-btn">Revoke</button>
-                )}
-              </div>
-              {i < userSettings.loginActivity.length - 1 && <Divider />}
-            </React.Fragment>
-          ))}
-        </GlassCard>
-      )}
-
-      <div className="warning-banner">
-        <div className="warning-banner-icon"><AlertTriangle size={16} /></div>
-        <div className="warning-banner-text">
-          <p className="warning-banner-title">Suspicious activity?</p>
-          <p className="warning-banner-sub">Revoke unknown sessions and <button onClick={() => navigateTo('account', 'password')} className="settings-inline-link">change your password</button>.</p>
+        <p className="settings-help">
+          Hide posts and comments containing words you choose.
+        </p>
+        <div className="settings-input-row">
+          <input
+            value={newWord}
+            onChange={e => setNewWord(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && addHiddenWord()}
+            placeholder="Enter a word or phrase"
+          />
+          <ActionButton onClick={addHiddenWord}>Add</ActionButton>
         </div>
-      </div>
-    </div>
-  );
-
-  const renderPassword = () => (
-    <div className="settings-content-spacing">
-      <div className="settings-fields-stack">
-        <InputField label="Current Password" type="password" value={passwordForm.currentPassword} onChange={e => setPasswordForm(p => ({ ...p, currentPassword: e.target.value }))} placeholder="Current password" />
-        <InputField label="New Password" type="password" value={passwordForm.newPassword} onChange={e => setPasswordForm(p => ({ ...p, newPassword: e.target.value }))} placeholder="New password" />
-        <InputField label="Confirm" type="password" value={passwordForm.confirmPassword} onChange={e => setPasswordForm(p => ({ ...p, confirmPassword: e.target.value }))} placeholder="Confirm new password" />
-      </div>
-
-      <div className="password-requirements">
-        {[
-          { l: '8+ characters', m: passwordForm.newPassword.length >= 8 },
-          { l: 'Contains a number', m: /\d/.test(passwordForm.newPassword) },
-          { l: 'Uppercase letter', m: /[A-Z]/.test(passwordForm.newPassword) },
-          { l: 'Passwords match', m: passwordForm.newPassword.length > 0 && passwordForm.newPassword === passwordForm.confirmPassword },
-        ].map((r, i) => (
-          <div key={i} className={`password-req ${r.m ? 'password-req-met' : ''}`}>
-            <div className="password-req-dot">{r.m && <Check size={10} />}</div>
-            <span>{r.l}</span>
-          </div>
-        ))}
-      </div>
-
-      <Btn onClick={changePassword} icon={<Shield size={18} />}>Update Password</Btn>
-    </div>
-  );
-
-  const renderSubscription = () => (
-    <div className="settings-content-spacing">
-      <GlassCard hover={false} glow>
-        <div className="subscription-hero">
-          <div className="subscription-hero-icon">
-            <Zap size={28} />
-          </div>
-          <div className="subscription-hero-info">
-            <div className="subscription-hero-title">{userSettings.subscription.plan} Plan</div>
-            {userSettings.subscription.renewalDate && <div className="subscription-hero-date">Renews {new Date(userSettings.subscription.renewalDate).toLocaleDateString()}</div>}
-          </div>
-          <span className="subscription-hero-badge">{userSettings.subscription.plan}</span>
-        </div>
-      </GlassCard>
-
-      <Btn variant="premium" onClick={() => window.location.href = '/subscription'} icon={<Zap size={18} />}>
-        {userSettings.subscription.plan === 'Free' ? 'Upgrade to Premium' : 'Manage Subscription'}
-      </Btn>
-
-      <div className="info-banner">
-        <div className="info-banner-icon"><Info size={14} /></div>
-        <p className="info-banner-text">Manage your plan, view invoices, and claim exclusive perks on the subscription page.</p>
-      </div>
-    </div>
-  );
-
-  const renderDelete = () => (
-    <div className="settings-content-spacing">
-      <div className="danger-zone">
-        <div className="danger-zone-header">
-          <div className="danger-zone-icon"><AlertTriangle size={20} /></div>
-          <h3 className="danger-zone-title">Danger Zone</h3>
-        </div>
-        <p className="danger-zone-desc">This is permanent and cannot be undone.</p>
-        <ul className="danger-zone-list">
-          {['All videos, comments, and likes removed', 'Followers and following deleted', 'Username released', 'Cannot re-sign up for 30 days'].map((t, i) => (
-            <li key={i} className="danger-zone-item">
-              <X size={10} className="danger-zone-item-icon" />
-              <span>{t}</span>
-            </li>
-          ))}
-        </ul>
-        <Btn variant="danger" onClick={deleteAccount} icon={<Trash size={18} />}>Delete My Account</Btn>
-      </div>
-
-      <GlassCard>
-        <Row icon={<EyeOff size={20} />} label="Deactivate instead" subLabel="Temporarily hide your account" onClick={() => setActiveSubTab(null)} />
-        <Divider />
-        <Row icon={<Download size={20} />} label="Download your data" subLabel="Get a copy first" onClick={() => navigateTo('privacy', 'data')} />
-        <Divider />
-        <Row icon={<MessageCircle size={20} />} label="Contact support" onClick={() => navigateTo('support', 'contact')} />
-      </GlassCard>
-    </div>
-  );
-
-  const renderBlocked = () => (
-    <div className="settings-content-spacing">
-      <p className="settings-subtext">Blocked users can't view your profile or contact you.</p>
-      {blockedUsers.length === 0 ? (
-        <EmptyState icon={Ban} title="No blocked accounts" subtitle="Users you block will appear here" />
-      ) : (
-        <GlassCard>
-          {blockedUsers.map((u, i) => (
-            <React.Fragment key={u._id || i}>
-              <div className="blocked-item">
-                <div className="blocked-left">
-                  <div className="blocked-avatar">{u.username?.[0]?.toUpperCase() || '?'}</div>
-                  <div className="blocked-info">
-                    <div className="blocked-name">{u.username}</div>
-                    <div className="blocked-date">{new Date(u.blockedAt).toLocaleDateString()}</div>
-                  </div>
-                </div>
-                <button onClick={() => unblockUser(u._id)} className="settings-action-btn">Unblock</button>
-              </div>
-              {i < blockedUsers.length - 1 && <Divider />}
-            </React.Fragment>
-          ))}
-        </GlassCard>
-      )}
-    </div>
-  );
-
-  const renderHidden = () => (
-    <div className="settings-content-spacing">
-      <p className="settings-subtext">Comments containing these words will be filtered.</p>
-      <div className="hidden-word-input-row">
-        <input
-          type="text"
-          value={newHiddenWord}
-          onChange={e => setNewHiddenWord(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && addHiddenWord()}
-          placeholder="Add a word..."
-          className="settings-input settings-input-flex"
-        />
-        <button onClick={addHiddenWord} className="settings-icon-btn settings-icon-btn-accent">
-          <Plus size={20} />
-        </button>
-      </div>
-      {hiddenWords.length === 0 ? (
-        <EmptyState icon={Filter} title="No hidden words yet" subtitle="Add words to filter from comments" />
-      ) : (
-        <>
-          <div className="settings-row-between">
-            <span className="settings-subtext">{hiddenWords.length} word{hiddenWords.length !== 1 ? 's' : ''}</span>
-            <button onClick={() => { if (window.confirm('Clear all?')) { setHiddenWords([]); showToast('Cleared'); } }} className="settings-danger-link">Clear All</button>
-          </div>
-          <div className="hidden-words-grid">
-            {hiddenWords.map((w, i) => (
-              <span key={i} className="hidden-word-chip">
-                {w}
-                <button onClick={() => removeHiddenWord(w)} className="hidden-word-chip-remove">
+        {hiddenWords.length === 0 ? (
+          <p className="settings-empty">No hidden words yet.</p>
+        ) : (
+          <div className="settings-chip-list">
+            {hiddenWords.map(word => (
+              <span className="settings-chip" key={word}>
+                {word}
+                <button onClick={() => removeHiddenWord(word)} aria-label={`Remove ${word}`}>
                   <X size={14} />
                 </button>
               </span>
             ))}
           </div>
-        </>
-      )}
-    </div>
+        )}
+        {hiddenWords.length > 0 && (
+          <ActionButton onClick={clearHiddenWords} variant="danger" icon={Trash2}>
+            Clear all hidden words
+          </ActionButton>
+        )}
+      </GlassCard>
+
+      <SectionTitle>Data and privacy</SectionTitle>
+      <GlassCard>
+        <SettingRow icon={Download} title="Download your information" description="Request a copy of your account data">
+          <ActionButton onClick={downloadData} variant="secondary">
+            Download
+          </ActionButton>
+        </SettingRow>
+        <SettingRow icon={Trash2} title="Delete account" description="Permanently request account deletion" danger>
+          <ActionButton
+            variant="danger"
+            onClick={() => {
+              if (window.confirm('Continue to account deletion?')) {
+                window.location.href = '/delete-account';
+              }
+            }}
+          >
+            Continue
+          </ActionButton>
+        </SettingRow>
+      </GlassCard>
+    </>
   );
 
-  const renderData = () => (
-    <div className="settings-content-spacing">
-      <GlassCard hover={false} glow>
-        <div className="data-download-card">
-          <div className="data-download-header">
-            <div className="data-download-icon"><Database size={22} /></div>
-            <div>
-              <h3 className="data-download-title">Download Your Data</h3>
-              <p className="data-download-subtitle">Get a copy of everything on MintZa</p>
-            </div>
-          </div>
-          <ul className="data-download-list">
-            {['Profile & settings', 'Videos & thumbnails', 'Comments & likes', 'Messages', 'Login history'].map((t, i) => (
-              <li key={i} className="data-download-item">
-                <Check size={12} className="data-download-check" />
-                <span>{t}</span>
-              </li>
-            ))}
-          </ul>
-          <Btn onClick={downloadData} icon={<Download size={18} />}>Request Download</Btn>
+  const renderPreferences = () => (
+    <>
+      <SectionTitle>Appearance and accessibility</SectionTitle>
+      <GlassCard>
+        <SettingRow icon={Palette} title="App theme" description="Choose your MintZa appearance">
+          <SelectControl
+            value={settings.theme || 'dark'}
+            onChange={updateTheme}
+            options={[
+              { value: 'dark', label: 'Dark' },
+              { value: 'light', label: 'Light' },
+              { value: 'ocean', label: 'Ocean' },
+              { value: 'purple', label: 'Purple' },
+              { value: 'sunset', label: 'Sunset' },
+              { value: 'system', label: 'System' }
+            ]}
+          />
+        </SettingRow>
+        <SettingRow icon={Globe} title="Language">
+          <SelectControl
+            value={pref.language || 'English'}
+            onChange={value => updatePreference('language', value)}
+            options={[
+              { value: 'English', label: 'English' },
+              { value: 'Spanish', label: 'Spanish' },
+              { value: 'French', label: 'French' },
+              { value: 'German', label: 'German' },
+              { value: 'Portuguese', label: 'Portuguese' }
+            ]}
+          />
+        </SettingRow>
+        <SettingRow icon={Accessibility} title="Reduce motion" description="Reduce animations and movement">
+          <Toggle checked={!!pref.reducedMotion} onChange={v => updatePreference('reducedMotion', v)} />
+        </SettingRow>
+      </GlassCard>
+
+      <SectionTitle>Music and audio</SectionTitle>
+      <GlassCard>
+        <SettingRow icon={Play} title="Music autoplay" description="Automatically play the next track">
+          <Toggle checked={!!pref.musicAutoplay} onChange={v => updatePreference('musicAutoplay', v)} />
+        </SettingRow>
+        <SettingRow icon={Headphones} title="Audio quality">
+          <SelectControl
+            value={pref.audioQuality || 'high'}
+            onChange={v => updatePreference('audioQuality', v)}
+            options={[
+              { value: 'low', label: 'Low' },
+              { value: 'normal', label: 'Normal' },
+              { value: 'high', label: 'High' },
+              { value: 'lossless', label: 'Lossless' }
+            ]}
+          />
+        </SettingRow>
+        <SettingRow icon={Volume2} title="Crossfade" description="Blend the end of one track into the next">
+          <Toggle checked={!!pref.crossfade} onChange={v => updatePreference('crossfade', v)} />
+        </SettingRow>
+        <SettingRow icon={Volume2} title="Volume normalisation" description="Keep volume levels consistent">
+          <Toggle checked={!!pref.normalizeAudio} onChange={v => updatePreference('normalizeAudio', v)} />
+        </SettingRow>
+        <SettingRow icon={Repeat} title="Repeat mode">
+          <SelectControl
+            value={pref.repeatMode || 'off'}
+            onChange={v => updatePreference('repeatMode', v)}
+            options={[
+              { value: 'off', label: 'Off' },
+              { value: 'all', label: 'Repeat all' },
+              { value: 'one', label: 'Repeat one' }
+            ]}
+          />
+        </SettingRow>
+      </GlassCard>
+
+      <SectionTitle>Video preferences</SectionTitle>
+      <GlassCard>
+        <SettingRow icon={Video} title="Video autoplay" description="Automatically play videos in your feed">
+          <Toggle checked={!!pref.videoAutoplay} onChange={v => updatePreference('videoAutoplay', v)} />
+        </SettingRow>
+        <SettingRow icon={Video} title="Video quality">
+          <SelectControl
+            value={pref.videoQuality || 'auto'}
+            onChange={v => updatePreference('videoQuality', v)}
+            options={[
+              { value: 'auto', label: 'Automatic' },
+              { value: '480p', label: '480p' },
+              { value: '720p', label: '720p HD' },
+              { value: '1080p', label: '1080p Full HD' }
+            ]}
+          />
+        </SettingRow>
+        <SettingRow icon={FileText} title="Captions" description="Show captions when available">
+          <Toggle checked={!!pref.captions} onChange={v => updatePreference('captions', v)} />
+        </SettingRow>
+        <SettingRow icon={Upload} title="High-quality uploads" description="Upload media at higher quality">
+          <Toggle checked={!!pref.highQualityUpload} onChange={v => updatePreference('highQualityUpload', v)} />
+        </SettingRow>
+        <SettingRow icon={Smartphone} title="Data saver" description="Reduce mobile data usage">
+          <Toggle checked={!!pref.dataSaver} onChange={v => updatePreference('dataSaver', v)} />
+        </SettingRow>
+      </GlassCard>
+
+      <SectionTitle>Wellbeing</SectionTitle>
+      <GlassCard>
+        <SettingRow icon={Clock} title="Screen-time reminders" description="Enable reminders to take a break">
+          <Toggle checked={!!pref.screenTimeReminders} onChange={v => updatePreference('screenTimeReminders', v)} />
+        </SettingRow>
+        <SettingRow icon={Moon} title="Quiet mode" description="Reduce interruptions during your downtime">
+          <Toggle checked={!!pref.quietMode} onChange={v => updatePreference('quietMode', v)} />
+        </SettingRow>
+      </GlassCard>
+    </>
+  );
+
+  const renderNotifications = () => (
+    <>
+      <SectionTitle>Notification settings</SectionTitle>
+      <GlassCard>
+        <SettingRow icon={Bell} title="Push notifications" description="Master control for push notifications">
+          <Toggle checked={!!pref.pushNotifications} onChange={v => updatePreference('pushNotifications', v)} />
+        </SettingRow>
+        <SettingRow icon={Heart} title="Likes" description="When someone likes your content">
+          <Toggle disabled={!pref.pushNotifications} checked={!!pref.pushLikes} onChange={v => updatePreference('pushLikes', v)} />
+        </SettingRow>
+        <SettingRow icon={MessageCircle} title="Comments" description="When someone comments on your content">
+          <Toggle disabled={!pref.pushNotifications} checked={!!pref.pushComments} onChange={v => updatePreference('pushComments', v)} />
+        </SettingRow>
+        <SettingRow icon={Users} title="New followers" description="When someone follows you">
+          <Toggle disabled={!pref.pushNotifications} checked={!!pref.pushFollows} onChange={v => updatePreference('pushFollows', v)} />
+        </SettingRow>
+        <SettingRow icon={Mail} title="Messages" description="When you receive a new message">
+          <Toggle disabled={!pref.pushNotifications} checked={!!pref.pushMessages} onChange={v => updatePreference('pushMessages', v)} />
+        </SettingRow>
+        <SettingRow icon={Mail} title="Email notifications" description="Receive updates by email">
+          <Toggle checked={!!pref.emailNotifications} onChange={v => updatePreference('emailNotifications', v)} />
+        </SettingRow>
+      </GlassCard>
+    </>
+  );
+
+  const renderSupport = () => (
+    <>
+      <SectionTitle>Help and support</SectionTitle>
+      <GlassCard>
+        <SettingRow icon={HelpCircle} title="Help centre" description="Find answers to common questions">
+          <ActionButton onClick={() => window.location.href = '/help'} icon={ExternalLink} variant="secondary">
+            Open
+          </ActionButton>
+        </SettingRow>
+        <SettingRow icon={MessageCircle} title="Contact support" description="Get help from the MintZa team">
+          <ActionButton onClick={() => window.location.href = '/contact'} variant="secondary">
+            Contact
+          </ActionButton>
+        </SettingRow>
+        <SettingRow icon={AlertTriangle} title="Report a problem" description="Tell us about a bug or issue">
+          <ActionButton onClick={() => window.location.href = '/report'} variant="secondary">
+            Report
+          </ActionButton>
+        </SettingRow>
+        <SettingRow icon={FileText} title="Send feedback" description="Help us improve MintZa">
+          <ActionButton onClick={() => window.location.href = '/feedback'} variant="secondary">
+            Feedback
+          </ActionButton>
+        </SettingRow>
+      </GlassCard>
+    </>
+  );
+
+  const renderAbout = () => (
+    <>
+      <SectionTitle>About MintZa</SectionTitle>
+      <GlassCard>
+        <div className="settings-about">
+          <div className="settings-logo">M</div>
+          <h2>MintZa</h2>
+          <p>Music. Creativity. Community.</p>
+          <span>Version 1.0.0</span>
         </div>
+        <SettingRow icon={FileText} title="Terms of service">
+          <ActionButton onClick={() => window.location.href = '/terms'} variant="secondary">
+            View
+          </ActionButton>
+        </SettingRow>
+        <SettingRow icon={Shield} title="Privacy policy">
+          <ActionButton onClick={() => window.location.href = '/privacy-policy'} variant="secondary">
+            View
+          </ActionButton>
+        </SettingRow>
+        <SettingRow icon={Info} title="Licences and acknowledgements">
+          <ActionButton onClick={() => window.location.href = '/licenses'} variant="secondary">
+            View
+          </ActionButton>
+        </SettingRow>
       </GlassCard>
-
-      <div className="info-banner">
-        <div className="info-banner-icon"><Info size={14} /></div>
-        <p className="info-banner-text">May take up to 24 hours. You'll be notified when ready.</p>
-      </div>
-    </div>
+    </>
   );
 
-  const renderReport = () => (
-    <div className="settings-content-spacing">
-      <InputField label="Category *" select value={reportForm.category} onChange={e => setReportForm(p => ({ ...p, category: e.target.value }))}>
-        <option value="">Select category</option>
-        <option value="bug">Bug / Technical</option>
-        <option value="account">Account</option>
-        <option value="content">Content</option>
-        <option value="harassment">Harassment</option>
-        <option value="copyright">Copyright</option>
-        <option value="other">Other</option>
-      </InputField>
-      <InputField label="Description *" value={reportForm.description} onChange={e => setReportForm(p => ({ ...p, description: e.target.value }))} placeholder="Describe the issue..." rows={5} />
-      <InputField label="Email (optional)" type="email" value={reportForm.email} onChange={e => setReportForm(p => ({ ...p, email: e.target.value }))} placeholder="For follow-up" />
-      <Btn onClick={submitReport} icon={<Flag size={18} />}>Submit Report</Btn>
-    </div>
-  );
-
-  const renderContact = () => (
-    <div className="settings-content-spacing">
-      <InputField label="Name *" value={contactForm.name} onChange={e => setContactForm(p => ({ ...p, name: e.target.value }))} placeholder="Your name" />
-      <InputField label="Email *" type="email" value={contactForm.email} onChange={e => setContactForm(p => ({ ...p, email: e.target.value }))} placeholder="you@email.com" />
-      <InputField label="Subject" value={contactForm.subject} onChange={e => setContactForm(p => ({ ...p, subject: e.target.value }))} placeholder="What's this about?" />
-      <InputField label="Message *" value={contactForm.message} onChange={e => setContactForm(p => ({ ...p, message: e.target.value }))} placeholder="Tell us more..." rows={5} />
-      <Btn onClick={submitContact} icon={<Send size={18} />}>Send Message</Btn>
-
-      <GlassCard hover={false}>
-        {[
-          { icon: <Mail size={16} />, l: 'Email', v: 'support@mintza.com' },
-          { icon: <AtSign size={16} />, l: 'X / Twitter', v: '@MintZaHelp' },
-        ].map((c, i) => (
-          <React.Fragment key={i}>
-            <div className="contact-info-item">
-              <div className="contact-info-icon">{c.icon}</div>
-              <div>
-                <div className="contact-info-label">{c.l}</div>
-                <div className="contact-info-value">{c.v}</div>
-              </div>
-            </div>
-            {i < 1 && <Divider />}
-          </React.Fragment>
-        ))}
-      </GlassCard>
-    </div>
-  );
-
-  const renderFeedback = () => (
-    <div className="settings-content-spacing">
-      <InputField label="Subject *" value={feedbackForm.subject} onChange={e => setFeedbackForm(p => ({ ...p, subject: e.target.value }))} placeholder="What's your feedback about?" />
-      <InputField label="Message *" value={feedbackForm.message} onChange={e => setFeedbackForm(p => ({ ...p, message: e.target.value }))} placeholder="Tell us what you think..." rows={5} />
-      <Btn onClick={submitFeedback} icon={<Send size={18} />}>Submit Feedback</Btn>
-    </div>
-  );
-
-  const renderSubTabContent = () => {
-    const map = { overview: renderOverview, manage: renderManage, security: renderSecurity, password: renderPassword, subscription: renderSubscription, delete: renderDelete, blocked: renderBlocked, hidden: renderHidden, data: renderData, report: renderReport, contact: renderContact, feedback: renderFeedback };
-    return map[activeSubTab]?.() || null;
-  };
-
-  const renderAccountTab = () => (
-    <div className="settings-content-spacing">
-      <SectionLabel>Account</SectionLabel>
-      <GlassCard>
-        <Row icon={<User size={20} />} label="Profile" subLabel="Name, email, bio" onClick={() => navigateTo('account', 'overview')} />
-        <Divider />
-        <Row icon={<Briefcase size={20} />} label="Manage Accounts" subLabel="Switch or add accounts" onClick={() => navigateTo('account', 'manage')} />
-      </GlassCard>
-
-      <SectionLabel>Security</SectionLabel>
-      <GlassCard>
-        <Row icon={<Shield size={20} />} label="Login Activity" subLabel="Active sessions" onClick={() => navigateTo('account', 'security')} />
-        <Divider />
-        <Row icon={<Lock size={20} />} label="Password" subLabel="Change your password" onClick={() => navigateTo('account', 'password')} />
-      </GlassCard>
-
-      <SectionLabel>Subscription</SectionLabel>
-      <GlassCard>
-        <Row icon={<Newspaper size={20} />} label="Premium Plan" subLabel={userSettings.subscription.plan === 'Free' ? 'Upgrade for more features' : `${userSettings.subscription.plan} plan active`} onClick={() => navigateTo('account', 'subscription')} />
-      </GlassCard>
-
-      <SectionLabel className="section-label-danger">Danger</SectionLabel>
-      <GlassCard>
-        <Row icon={<Trash size={20} />} label="Delete Account" subLabel="Permanently delete" danger onClick={() => navigateTo('account', 'delete')} />
-      </GlassCard>
-    </div>
-  );
-
-  const renderPrivacyTab = () => (
-    <div className="settings-content-spacing">
-      <SectionLabel>Visibility</SectionLabel>
-      <GlassCard>
-        <Row icon={<ShieldAlert size={20} />} label="Private Account" subLabel="Only followers see content">
-          <Toggle value={userSettings.privacy.privateAccount} onChange={v => updatePrivacy('privateAccount', v)} />
-        </Row>
-        <Divider />
-        <Row icon={<Eye size={20} />} label="Profile Visibility" subLabel={userSettings.privacy.profileVisibility} onClick={() => {
-          const n = userSettings.privacy.profileVisibility === 'public' ? 'followers' : userSettings.privacy.profileVisibility === 'followers' ? 'private' : 'public';
-          updatePrivacy('profileVisibility', n);
-        }} />
-      </GlassCard>
-
-      <SectionLabel>Interactions</SectionLabel>
-      <GlassCard>
-        <Row icon={<MessageCircle size={20} />} label="Comments" subLabel="Allow comments on your videos">
-          <Toggle value={userSettings.privacy.allowComments} onChange={v => updatePrivacy('allowComments', v)} />
-        </Row>
-        <Divider />
-        <Row icon={<Hash size={20} />} label="Mentions & Tags" subLabel="Let others mention you"><Toggle value={true} onChange={() => {}} /></Row>
-        <Divider />
-        <Row icon={<Mail size={20} />} label="Direct Messages" subLabel="Allow DMs">
-          <Toggle value={userSettings.privacy.allowDirectMessages} onChange={v => updatePrivacy('allowDirectMessages', v)} />
-        </Row>
-        <Divider />
-        <Row icon={<Download size={20} />} label="Downloads" subLabel="Let others download">
-          <Toggle value={userSettings.privacy.allowDownloads} onChange={v => updatePrivacy('allowDownloads', v)} />
-        </Row>
-      </GlassCard>
-
-      <SectionLabel>Content & Data</SectionLabel>
-      <GlassCard>
-        <Row icon={<Ban size={20} />} label="Blocked Accounts" subLabel={`${blockedUsers.length} blocked`} onClick={() => navigateTo('privacy', 'blocked')} />
-        <Divider />
-        <Row icon={<Filter size={20} />} label="Hidden Words" subLabel={`${hiddenWords.length} filtered`} onClick={() => navigateTo('privacy', 'hidden')} />
-        <Divider />
-        <Row icon={<History size={20} />} label="View History" subLabel="Track watched videos">
-          <Toggle value={!userSettings.privacy.hideViewHistory} onChange={v => updatePrivacy('hideViewHistory', !v)} />
-        </Row>
-        <Divider />
-        <Row icon={<Database size={20} />} label="Download Your Data" subLabel="Get a copy of everything" onClick={() => navigateTo('privacy', 'data')} />
-      </GlassCard>
-    </div>
-  );
-
-  const renderPreferencesTab = () => (
-    <div className="settings-content-spacing">
-      <SectionLabel>Appearance</SectionLabel>
-      <GlassCard>
-        <Row icon={<Palette size={20} />} label="Theme" subLabel={themes.find(t => t.id === currentTheme)?.name || 'Midnight'} onClick={() => setShowThemeModal(true)} />
-      </GlassCard>
-
-      <SectionLabel>Playback</SectionLabel>
-      <GlassCard>
-        <Row icon={<Video size={20} />} label="Autoplay" subLabel="Play videos while scrolling"><Toggle value={userSettings.preferences.autoplay} onChange={v => updatePreferences('autoplay', v)} /></Row>
-        <Divider />
-        <Row icon={<Monitor size={20} />} label="High Quality Upload" subLabel="Upload in highest quality"><Toggle value={userSettings.preferences.highQuality} onChange={v => updatePreferences('highQuality', v)} /></Row>
-        <Divider />
-        <Row icon={<Smartphone size={20} />} label="Data Saver" subLabel="Lower quality, less data"><Toggle value={userSettings.preferences.dataSaver} onChange={v => updatePreferences('dataSaver', v)} /></Row>
-      </GlassCard>
-
-      <SectionLabel>Notifications</SectionLabel>
-      <GlassCard>
-        <Row icon={<Bell size={20} />} label="Push Notifications" subLabel="Likes, comments, follows"><Toggle value={userSettings.preferences.notifications} onChange={v => updatePreferences('notifications', v)} /></Row>
-      </GlassCard>
-    </div>
-  );
-
-  const renderSupportTab = () => (
-    <div className="settings-content-spacing">
-      <SectionLabel>Help</SectionLabel>
-      <GlassCard>
-        <Row icon={<AlertTriangle size={20} />} label="Report a Problem" subLabel="Something not working?" onClick={() => navigateTo('support', 'report')} />
-        <Divider />
-        <Row icon={<BookOpen size={20} />} label="Help Center" subLabel="FAQs and guides" onClick={() => window.open('https://help.mintza.com', '_blank', 'noopener,noreferrer')} external />
-        {userSettings.isCreator && (<><Divider /><Row icon={<LayoutDashboard size={20} />} label="Creator Dashboard" subLabel="Analytics, earnings & tools" onClick={() => window.location.href = '/creatordashboard'} /></>)}
-      </GlassCard>
-
-      <SectionLabel>Policies</SectionLabel>
-      <GlassCard>
-        <Row icon={<ShieldAlert size={20} />} label="Community Guidelines" onClick={() => window.open('https://mintza.com/guidelines', '_blank', 'noopener,noreferrer')} external />
-        <Divider />
-        <Row icon={<Eye size={20} />} label="Transparency Center" onClick={() => window.open('https://mintza.com/transparency', '_blank', 'noopener,noreferrer')} external />
-      </GlassCard>
-
-      <SectionLabel>Contact & Feedback</SectionLabel>
-      <GlassCard>
-        <Row icon={<MessageCircle size={20} />} label="Contact Us" subLabel="Talk to our team" onClick={() => navigateTo('support', 'contact')} />
-        <Divider />
-        <Row icon={<Send size={20} />} label="Send Feedback" subLabel="Share your thoughts" onClick={() => navigateTo('support', 'feedback')} />
-      </GlassCard>
-    </div>
-  );
-
-  const renderAboutTab = () => {
-    const sections = [
-      { title: 'Legal', links: [
-        { label: 'Terms of Service', icon: <FileText size={20} />, url: 'https://mintza.com/terms' },
-        { label: 'Privacy Policy', icon: <Copyright size={20} />, url: 'https://mintza.com/privacy' },
-        { label: 'Cookie Policy', icon: <Cookie size={20} />, url: 'https://mintza.com/cookies' },
-        { label: 'Copyright Policy', icon: <ShieldAlert size={20} />, url: 'https://mintza.com/copyright' },
-      ]},
-      { title: 'Company', links: [
-        { label: 'About MintZa', icon: <Globe size={20} />, url: 'https://about.mintza.com' },
-        { label: 'Newsroom', icon: <Newspaper size={20} />, url: 'https://news.mintza.com' },
-        { label: 'Careers', icon: <Briefcase size={20} />, url: 'https://careers.mintza.com' },
-      ]},
-      { title: 'Business', links: [
-        { label: 'Brand Resources', icon: <Pkg size={20} />, url: 'https://brand.mintza.com' },
-        { label: 'Advertisers', icon: <Megaphone size={20} />, url: 'https://advertisers.mintza.com' },
-        { label: 'Developers', icon: <Code size={20} />, url: 'https://developers.mintza.com' },
-      ]},
-      { title: 'Community', links: [
-        { label: 'Community Rules', icon: <Users size={20} />, url: 'https://community.mintza.com' },
-        { label: 'Blog', icon: <FileText size={20} />, url: 'https://blog.mintza.com' },
-      ]},
-    ];
-    return (
-      <div className="settings-content-spacing">
-        {sections.map((s, i) => (
-          <div key={i}>
-            <SectionLabel>{s.title}</SectionLabel>
-            <GlassCard>
-              {s.links.map((l, j) => (
-                <React.Fragment key={j}>
-                  <Row icon={l.icon} label={l.label} onClick={() => window.open(l.url, '_blank', 'noopener,noreferrer')} external />
-                  {j < s.links.length - 1 && <Divider />}
-                </React.Fragment>
-              ))}
-            </GlassCard>
-          </div>
-        ))}
-        <div className="settings-footer-text">
-          <p>MintZa v1.0.0 · © {new Date().getFullYear()} MintZa Inc.</p>
-        </div>
-      </div>
-    );
-  };
-
-  const renderTabContent = () => {
-    const map = { account: renderAccountTab, privacy: renderPrivacyTab, preferences: renderPreferencesTab, support: renderSupportTab, about: renderAboutTab };
-    return map[activeTab]?.() || null;
-  };
-
-  const renderSearchResults = () => (
-    <div className="settings-content-spacing">
-      <span className="settings-result-count">{searchResults.length} result{searchResults.length !== 1 ? 's' : ''}</span>
-      {searchResults.length === 0 ? (
-        <EmptyState icon={SearchIcon} title={`No results for "${searchQuery}"`} subtitle="Try a different search term" />
-      ) : (
-        <GlassCard>
-          {searchResults.map((item, idx) => (
-            <React.Fragment key={idx}>
-              <Row icon={item.icon} label={item.label} onClick={() => handleSearchClick(item)} external={item.type === 'external'} />
-              {idx < searchResults.length - 1 && <Divider />}
-            </React.Fragment>
-          ))}
-        </GlassCard>
-      )}
-    </div>
-  );
-
-  const getTransitionClass = () => {
-    switch (pageTransition) {
-      case 'exit': return 'page-exit-right';
-      case 'enter': return 'page-enter-right';
-      case 'exit-reverse': return 'page-exit-left';
-      case 'enter-reverse': return 'page-enter-left';
-      default: return '';
+  const renderTab = () => {
+    switch (activeTab) {
+      case 'account': return renderAccount();
+      case 'privacy': return renderPrivacy();
+      case 'preferences': return renderPreferences();
+      case 'notifications': return renderNotifications();
+      case 'support': return renderSupport();
+      case 'about': return renderAbout();
+      default: return renderAccount();
     }
   };
 
-  const renderHeader = (left) => (
-    <header className="settings-header">
-      <div className="settings-header-inner">
-        {left}
-        <div className="flex-1" />
-        {activeTab && (
-          <div className="settings-header-search">
-            <input type="text" placeholder="Search..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-              className="settings-search-input" />
-            {searchQuery && <button onClick={() => setSearchQuery('')} className="settings-search-clear"><X size={14} /></button>}
-          </div>
-        )}
-      </div>
-    </header>
-  );
-
-  const renderFooter = () => (
-    <footer className="settings-footer">
-      <div className="settings-footer-inner">
-        <button onClick={handleLogout} className="settings-logout-btn">
-          <LogOut size={18} />
-          <span>Log Out</span>
-        </button>
-        <span className="settings-version">v1.0.0</span>
-      </div>
-    </footer>
-  );
-
-  const renderToast = () => toast && (
-    <div className="toast-container">
-      <div className={`toast toast-${toast.type}`}>
-        {toast.type !== 'error' && <Check size={16} className="toast-icon" />}
-        <span>{toast.message}</span>
-      </div>
-    </div>
-  );
-
   if (loading) {
     return (
-      <div className="loading-screen">
-        <div className="loading-spinner" />
-      </div>
-    );
-  }
-
-  if (activeSubTab) {
-    const meta = subTabMeta[activeSubTab] || {};
-    const parent = mainTabs.find(t => t.id === activeTab);
-    return (
-      <div className={`settings-page ${getTransitionClass()}`}>
-        {renderHeader(
-          <>
-            <button onClick={goBack} className="settings-back-btn">
-              <ArrowLeft size={20} />
-            </button>
-            <div className="settings-breadcrumb">
-              {parent && <span className="settings-breadcrumb-parent">{parent.label}</span>}
-              {parent && <ChevronRight size={12} className="settings-breadcrumb-sep" />}
-              <span className="settings-breadcrumb-current">{meta.label || activeSubTab}</span>
-            </div>
-          </>
-        )}
-        <main className="settings-main">
-          <div className="settings-container">
-            {!apiReady && <OfflineBanner />}
-            {searchQuery ? renderSearchResults() : renderSubTabContent()}
-          </div>
-        </main>
-        {renderFooter()}
-        {renderThemeModal()}{renderToast()}
-      </div>
-    );
-  }
-
-  if (activeTab) {
-    const tab = mainTabs.find(t => t.id === activeTab);
-    return (
-      <div className={`settings-page ${getTransitionClass()}`}>
-        {renderHeader(
-          <>
-            <button onClick={goBack} className="settings-back-btn">
-              <ArrowLeft size={20} />
-            </button>
-            <span className="settings-page-title">{tab.label}</span>
-          </>
-        )}
-        <main className="settings-main">
-          <div className="settings-container">
-            {!apiReady && <OfflineBanner />}
-            {searchQuery ? renderSearchResults() : renderTabContent()}
-          </div>
-        </main>
-        {renderFooter()}
-        {renderThemeModal()}{renderToast()}
+      <div className="settings-loading">
+        <RefreshCw className="settings-spinner" size={28} />
+        <p>Loading your settings...</p>
       </div>
     );
   }
 
   return (
-    <div className={`settings-page ${getTransitionClass()}`}>
+    <div className="settings-page">
       <header className="settings-header">
-        <div className="settings-header-inner settings-header-main">
-          <div className="settings-header-left">
-            <button onClick={goBack} className="settings-back-btn">
-              <ArrowLeft size={20} />
-            </button>
-            <div className="settings-logo">
-              <div className="settings-logo-icon">
-                <span>M</span>
-              </div>
-              <span className="settings-logo-text">Settings</span>
-            </div>
-          </div>
-          <div className="settings-header-search">
-            <input type="text" placeholder="Search..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-              className="settings-search-input" />
-            <SearchIcon size={16} className="settings-search-icon" />
-            {searchQuery && <button onClick={() => setSearchQuery('')} className="settings-search-clear"><X size={16} /></button>}
-          </div>
+        <div>
+          <h1>Settings & Privacy</h1>
+          <p>Manage your MintZa account and experience.</p>
         </div>
+        <button
+          className="settings-refresh"
+          onClick={() => {
+            fetchSettings();
+            fetchPrivacyLists();
+          }}
+          aria-label="Refresh settings"
+        >
+          <RefreshCw size={18} />
+        </button>
       </header>
 
-      <main className="settings-main">
-        <div className="settings-container">
-          {searchQuery ? renderSearchResults() : (
-            <>
-              {!apiReady && <OfflineBanner />}
+      <div className="settings-layout">
+        <nav className="settings-sidebar" aria-label="Settings sections">
+          {TABS.map(tab => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`settings-tab ${activeTab === tab.id ? 'active' : ''}`}
+              >
+                <Icon size={19} />
+                <span>{tab.label}</span>
+                <ChevronRight size={16} />
+              </button>
+            );
+          })}
+        </nav>
 
-              {userSettings.isCreator && (
-                <GlassCard className="mb-6" glow>
-                  <button onClick={() => window.location.href = '/creatordashboard'} className="settings-full-btn settings-full-btn-featured">
-                    <div className="settings-row-icon settings-row-icon-featured"><LayoutDashboard size={20} /></div>
-                    <div className="settings-full-btn-content">
-                      <span className="settings-full-btn-text">Creator Dashboard</span>
-                      <span className="settings-full-btn-sub">Analytics, payouts & tools</span>
-                    </div>
-                    <ChevronRight size={18} className="settings-row-chevron" />
-                  </button>
-                </GlassCard>
-              )}
-
-              <div className="settings-tabs-grid">
-                {mainTabs.map((tab) => (
-                  <button key={tab.id} onClick={() => navigateTo(tab.id)} className="settings-tab-card">
-                    <div className={`settings-tab-icon bg-gradient-to-br ${tab.gradient}`}>
-                      {React.cloneElement(tab.icon, { size: 22, className: 'text-white' })}
-                    </div>
-                    <span className="settings-tab-label">{tab.label}</span>
-                  </button>
-                ))}
-              </div>
-
-              <SectionLabel>Quick Actions</SectionLabel>
-              <GlassCard>
-                <Row icon={<Palette size={20} />} label="Theme" subLabel={themes.find(t => t.id === currentTheme)?.name || 'Midnight'} onClick={() => setShowThemeModal(true)} />
-                <Divider />
-                <Row icon={<Lock size={20} />} label="Password" subLabel="Keep your account secure" onClick={() => navigateTo('account', 'password')} />
-                {userSettings.subscription.plan === 'Free' && (<><Divider /><Row icon={<Zap size={20} />} label="Upgrade to Premium" subLabel="Unlock all features" onClick={() => window.location.href = '/subscription'} /></>)}
-              </GlassCard>
-            </>
+        <main className="settings-main">
+          {renderTab()}
+          {saving && (
+            <p className="settings-saving">
+              <RefreshCw size={14} /> Saving...
+            </p>
           )}
+        </main>
+      </div>
+
+      {toast && (
+        <div className={`settings-toast ${toastError ? 'error' : ''}`}>
+          {!toastError && <Check size={17} />}
+          {toastError && <AlertTriangle size={17} />}
+          {toast}
         </div>
-      </main>
-
-      <footer className="settings-footer">
-        <div className="settings-footer-inner">
-          <button onClick={handleLogout} className="settings-logout-btn">
-            <LogOut size={18} />
-            <span>Log Out</span>
-          </button>
-          <span className="settings-version">v1.0.0 · © {new Date().getFullYear()}</span>
-        </div>
-      </footer>
-
-      {renderThemeModal()}{renderToast()}
-
-      
+      )}
     </div>
   );
-};
-
-export default SettingsAndPrivacy;
+}
