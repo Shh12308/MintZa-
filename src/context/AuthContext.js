@@ -80,11 +80,12 @@ export const AuthProvider = ({ children }) => {
   const data = await res.json();
 
   console.log("LOGIN DEBUG:", {
-    status: res.status,
-    hasToken: Boolean(data.token),
-    hasUser: Boolean(data.user),
-    responseKeys: Object.keys(data),
-  });
+  status: res.status,
+  error: data.error || data.message || null,
+  hasToken: Boolean(data.token),
+  hasUser: Boolean(data.user),
+  responseKeys: Object.keys(data),
+});
 
   if (!res.ok) {
     throw new Error(data.error || data.message || "Login failed");
