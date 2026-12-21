@@ -3281,4 +3281,57 @@ input:focus, textarea:focus, select:focus {
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
   }
+       /* =========================================
+   GLOBAL THEME APPLICATION
+   ========================================= */
+
+html,
+body,
+#root {
+  min-height: 100%;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  transition:
+    background-color 250ms ease,
+    color 250ms ease;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+/* Common reusable surfaces */
+.theme-surface {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+.theme-card {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+}
+
+.theme-input {
+  background: var(--bg-element);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+}
+
+.theme-input::placeholder {
+  color: var(--text-muted);
+}
+
+.theme-border {
+  border-color: var(--border-color);
+}
+
+.theme-muted {
+  color: var(--text-secondary);
+}
+
+.theme-accent {
+  color: var(--accent-color);
+}
 }
