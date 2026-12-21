@@ -71,28 +71,41 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const login = async (email, password) => {
-    const res = await fetch(`${BACKEND}/api/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
+  const res = await fetch(`${BACKEND}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
 
-    const data = await res.json();
+  const data = await res.json();
 
-    if (!res.ok) {
-      throw new Error(data.error || data.message || "Login failed");
-    }
+  console.log("LOGIN DEBUG:", {
+    status: res.status,
+    hasToken: Boolean(data.token),
+    hasUser: Boolean(data.user),
+    responseKeys: Object.keys(data),
+  });
 
-    if (!data.token || !data.user) {
-      throw new Error("Login response did not include a user and token");
-    }
+  if (!res.ok) {
+    throw new Error(data.error || data.message || "Login failed");
+  }
 
-    localStorage.setItem("mintza_token", data.token);
-    localStorage.setItem("activeAccount", JSON.stringify(data.user));
-    setUser(data.user);
+  if (!data.token || !data.user) {
+    throw new Error("Backend did not return the authentication token.");
+  }
 
-    return data;
-  };
+  localStorage.setItem("mintza_token", data.token);
+  localStorage.setItem("activeAccount", JSON.stringify(data.user));
+
+  console.log(
+    "TOKEN SAVED:",
+    Boolean(localStorage.getItem("mintza_token"))
+  );
+
+  setUser(data.user);
+
+  return data;
+};
 
   const logout = () => {
     localStorage.removeItem("mintza_token");
