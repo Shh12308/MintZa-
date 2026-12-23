@@ -11,16 +11,8 @@ import {
   Heart,
   Play,
   Pause,
-  SkipBack,
-  SkipForward,
-  Shuffle,
-  Repeat,
-  Repeat1,
-  Volume2,
-  VolumeX,
   ListMusic,
   Upload,
-  MoreHorizontal,
   Clock3,
   Music2,
   ChevronLeft,
@@ -178,21 +170,8 @@ export default function Music() {
     tracks = [],
     currentTrack,
     playing,
-    progress,
-    duration,
-    seek,
-    volume,
-    changeVolume,
-    shuffle,
-    setShuffle,
-    repeat,
-    setRepeat,
     handleTrackSelect,
-    nextTrack,
-    prevTrack,
-    togglePlay,
     showFull,
-    setShowFull,
     favorites = [],
     addToFavorites,
     removeFromFavorites,
@@ -219,7 +198,9 @@ export default function Music() {
     if (query) {
       result = result.filter((track) =>
         [track.title, track.artist, track.album, track.genre]
-          .some((value) => String(value || "").toLowerCase().includes(query))
+          .some((value) =>
+            String(value || "").toLowerCase().includes(query)
+          )
       );
     }
 
@@ -231,51 +212,62 @@ export default function Music() {
     }
 
     if (likedOnly) {
-      result = result.filter((track) => favoriteIds.includes(track.id));
+      result = result.filter((track) =>
+        favoriteIds.includes(track.id)
+      );
     }
 
     result.sort((a, b) => {
       const av = a?.[sortBy] ?? "";
       const bv = b?.[sortBy] ?? "";
-      const result = typeof av === "number" && typeof bv === "number"
+
+      return typeof av === "number" && typeof bv === "number"
         ? av - bv
         : String(av).localeCompare(String(bv), undefined, {
             numeric: true,
             sensitivity: "base",
           });
-
-      return result;
     });
 
     return result;
   }, [allTracks, searchQuery, filter, sortBy, likedOnly, favoriteIds]);
 
   const genres = useMemo(
-    () => [...new Set(
-      allTracks.map((track) => String(track.genre || "").trim()).filter(Boolean)
-    )].sort(),
+    () =>
+      [...new Set(
+        allTracks
+          .map((track) => String(track.genre || "").trim())
+          .filter(Boolean)
+      )].sort(),
     [allTracks]
   );
 
   const playTrack = (track) => {
-    const index = allTracks.findIndex((item) => item.id === track.id);
-    if (index !== -1) handleTrackSelect?.(track, index);
+    const index = allTracks.findIndex(
+      (item) => item.id === track.id
+    );
+
+    if (index !== -1) {
+      handleTrackSelect?.(track, index);
+    }
   };
 
   const toggleFavorite = (id) => {
-    if (isFavorite(id)) removeFromFavorites?.(id);
-    else addToFavorites?.(id);
+    if (isFavorite(id)) {
+      removeFromFavorites?.(id);
+    } else {
+      addToFavorites?.(id);
+    }
   };
 
-  if (showFull) return <NowPlaying />;
-
-  const currentDuration = Number(duration) || Number(currentTrack?.duration) || 0;
-  const currentProgress = Number(progress) || 0;
+  // NowPlaying is the only player UI.
+  if (showFull) {
+    return <NowPlaying />;
+  }
 
   return (
     <div className="min-h-screen bg-black text-white">
-      {/* Main app layout */}
-      <div className="flex gap-2 p-2 pb-40 md:h-[calc(100dvh-100px)] md:pb-0">
+      <div className="flex gap-2 p-2 pb-24 md:h-[calc(100dvh-100px)] md:pb-0">
         {/* Desktop sidebar */}
         <aside className="hidden w-[245px] shrink-0 flex-col gap-2 md:flex">
           <div className="rounded-lg bg-[#121212] p-3">
@@ -286,15 +278,20 @@ export default function Music() {
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1ed760] text-black">
                 <Music2 size={21} />
               </span>
-              <span>Spotify<span className="text-[#1ed760]">.</span></span>
+              <span>
+                Spotify<span className="text-[#1ed760]">.</span>
+              </span>
             </Link>
 
             <NavItem to="/" icon={Home} active={location.pathname === "/"}>
               Home
             </NavItem>
+
             <button
               type="button"
-              onClick={() => document.getElementById("music-search")?.focus()}
+              onClick={() =>
+                document.getElementById("music-search")?.focus()
+              }
               className="flex w-full items-center gap-4 rounded-md px-3 py-3 text-sm font-semibold text-[#b3b3b3] transition hover:text-white"
             >
               <Search size={23} />
@@ -316,6 +313,7 @@ export default function Music() {
                 <Library size={23} />
                 Your Library
               </button>
+
               <Link
                 to="/uploadm"
                 title="Upload music"
@@ -433,7 +431,6 @@ export default function Music() {
           </header>
 
           <div className="px-4 pb-8 sm:px-6">
-            {/* Greeting */}
             <section className="mb-7">
               <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
                 {likedOnly ? "Liked Songs" : "Your music"}
@@ -444,7 +441,6 @@ export default function Music() {
               </p>
             </section>
 
-            {/* Quick access cards */}
             {!searchQuery && filter === "all" && !likedOnly && (
               <section className="mb-8 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 <button
@@ -543,7 +539,11 @@ export default function Music() {
                   title={view === "list" ? "Show album grid" : "Show track list"}
                   className="rounded-full p-2 text-[#b3b3b3] hover:bg-[#282828] hover:text-white"
                 >
-                  {view === "list" ? <ListMusic size={20} /> : <Library size={20} />}
+                  {view === "list" ? (
+                    <ListMusic size={20} />
+                  ) : (
+                    <Library size={20} />
+                  )}
                 </button>
               </div>
             </div>
@@ -561,7 +561,10 @@ export default function Music() {
 
               {loading ? (
                 <div className="flex min-h-60 flex-col items-center justify-center gap-3 text-[#b3b3b3]">
-                  <RefreshCw size={28} className="animate-spin text-[#1ed760]" />
+                  <RefreshCw
+                    size={28}
+                    className="animate-spin text-[#1ed760]"
+                  />
                   <p>Loading your music…</p>
                 </div>
               ) : error ? (
@@ -634,7 +637,11 @@ export default function Music() {
                             {current && playing ? (
                               <Pause size={23} fill="currentColor" />
                             ) : (
-                              <Play size={23} fill="currentColor" className="ml-0.5" />
+                              <Play
+                                size={23}
+                                fill="currentColor"
+                                className="ml-0.5"
+                              />
                             )}
                           </button>
                         </div>
@@ -656,7 +663,9 @@ export default function Music() {
                           <button
                             type="button"
                             onClick={() => toggleFavorite(track.id)}
-                            aria-label={isFavorite(track.id) ? "Unlike track" : "Like track"}
+                            aria-label={
+                              isFavorite(track.id) ? "Unlike track" : "Like track"
+                            }
                             className={`shrink-0 ${
                               isFavorite(track.id)
                                 ? "text-[#1ed760]"
@@ -665,7 +674,9 @@ export default function Music() {
                           >
                             <Heart
                               size={17}
-                              fill={isFavorite(track.id) ? "currentColor" : "none"}
+                              fill={
+                                isFavorite(track.id) ? "currentColor" : "none"
+                              }
                             />
                           </button>
                         </div>
@@ -683,6 +694,7 @@ export default function Music() {
                       <Clock3 size={16} />
                     </span>
                   </div>
+
                   {filteredTracks.map((track, index) => (
                     <TrackRow
                       key={track.id || `${track.title}-${index}`}
@@ -702,154 +714,7 @@ export default function Music() {
         </main>
       </div>
 
-      {/* Persistent Spotify-style player */}
-      {currentTrack && (
-        <footer className="fixed inset-x-0 bottom-[58px] z-40 border-t border-[#282828] bg-[#090909] px-3 py-3 md:bottom-0 md:px-4 md:py-3">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:grid-cols-[minmax(0,1fr)_minmax(180px,1.4fr)_minmax(100px,1fr)]">
-            {/* Track info */}
-            <button
-              type="button"
-              onClick={() => setShowFull(true)}
-              className="flex min-w-0 items-center gap-3 text-left"
-            >
-              <Cover
-                track={currentTrack}
-                className="h-12 w-12 shrink-0 rounded-sm md:h-14 md:w-14"
-              />
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold hover:underline">
-                  {currentTrack.title || "Untitled Track"}
-                </span>
-                <span className="block truncate text-xs text-[#b3b3b3]">
-                  {currentTrack.artist || "Unknown Artist"}
-                </span>
-              </span>
-            </button>
-
-            {/* Playback controls */}
-            <div className="flex flex-col items-center">
-              <div className="flex items-center gap-3 sm:gap-5">
-                <button
-                  type="button"
-                  onClick={() => setShuffle(!shuffle)}
-                  title="Shuffle"
-                  className={`hidden sm:block ${
-                    shuffle ? "text-[#1ed760]" : "text-[#b3b3b3] hover:text-white"
-                  }`}
-                >
-                  <Shuffle size={17} />
-                </button>
-                <button
-                  type="button"
-                  onClick={prevTrack}
-                  title="Previous track"
-                  className="text-[#b3b3b3] hover:text-white"
-                >
-                  <SkipBack size={21} fill="currentColor" />
-                </button>
-                <button
-                  type="button"
-                  onClick={togglePlay}
-                  title={playing ? "Pause" : "Play"}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-black transition hover:scale-105"
-                >
-                  {playing ? (
-                    <Pause size={20} fill="currentColor" />
-                  ) : (
-                    <Play size={20} fill="currentColor" className="ml-0.5" />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={nextTrack}
-                  title="Next track"
-                  className="text-[#b3b3b3] hover:text-white"
-                >
-                  <SkipForward size={21} fill="currentColor" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRepeat(!repeat)}
-                  title="Repeat"
-                  className={`hidden sm:block ${
-                    repeat ? "text-[#1ed760]" : "text-[#b3b3b3] hover:text-white"
-                  }`}
-                >
-                  {repeat === "one" ? <Repeat1 size={17} /> : <Repeat size={17} />}
-                </button>
-              </div>
-
-              <div className="mt-2 hidden w-full max-w-xl items-center gap-2 sm:flex">
-                <span className="w-9 text-right text-[10px] tabular-nums text-[#b3b3b3]">
-                  {formatTime(currentProgress)}
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={currentDuration || 100}
-                  value={Math.min(currentProgress, currentDuration || 100)}
-                  onChange={(e) => seek(Number(e.target.value))}
-                  aria-label="Track progress"
-                  className="h-1 min-w-0 flex-1 cursor-pointer accent-white hover:accent-[#1ed760]"
-                />
-                <span className="w-9 text-[10px] tabular-nums text-[#b3b3b3]">
-                  {formatTime(currentDuration)}
-                </span>
-              </div>
-            </div>
-
-            {/* Volume / full player */}
-            <div className="hidden items-center justify-end gap-3 md:flex">
-              <button
-                type="button"
-                onClick={() => setShowFull(true)}
-                title="Open full player"
-                className="text-[#b3b3b3] hover:text-white"
-              >
-                <MoreHorizontal size={21} />
-              </button>
-              <button
-                type="button"
-                onClick={() => changeVolume(volume > 0 ? 0 : 0.7)}
-                title={volume > 0 ? "Mute" : "Unmute"}
-                className="text-[#b3b3b3] hover:text-white"
-              >
-                {volume > 0 ? <Volume2 size={19} /> : <VolumeX size={19} />}
-              </button>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.01}
-                value={volume ?? 0.7}
-                onChange={(e) => changeVolume(Number(e.target.value))}
-                aria-label="Volume"
-                className="w-24 cursor-pointer accent-white hover:accent-[#1ed760]"
-              />
-            </div>
-          </div>
-
-          {/* Mobile progress */}
-          <div className="mt-2 flex items-center gap-2 sm:hidden">
-            <span className="text-[10px] text-[#b3b3b3]">
-              {formatTime(currentProgress)}
-            </span>
-            <input
-              type="range"
-              min={0}
-              max={currentDuration || 100}
-              value={Math.min(currentProgress, currentDuration || 100)}
-              onChange={(e) => seek(Number(e.target.value))}
-              aria-label="Track progress"
-              className="h-1 min-w-0 flex-1 cursor-pointer accent-[#1ed760]"
-            />
-            <span className="text-[10px] text-[#b3b3b3]">
-              {formatTime(currentDuration)}
-            </span>
-          </div>
-        </footer>
-      )}
-
+      {/* No separate footer player here. NowPlaying is the only player component. */}
       <BottomNav />
     </div>
   );
