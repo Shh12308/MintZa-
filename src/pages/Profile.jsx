@@ -37,6 +37,7 @@ import {
   Volume2,
   Plus,
 } from "lucide-react";
+import ConnectionsList from './pages/ConnectionsList';
 
 import {
   useMusicPlayer,
@@ -594,334 +595,38 @@ function FollowListModal({
   type,
   onNavigate,
 }) {
-  const [users, setUsers] =
-    useState([]);
-
-  const [loading, setLoading] =
-    useState(false);
-
-  const [error, setError] =
-    useState("");
+  const navigate = useNavigate();
 
   useEffect(() => {
-    if (
-      !isOpen ||
-      !profile?.id ||
-      !type
-    ) {
+    if (!isOpen || !profile?.id || !type) {
       return;
     }
 
-    let cancelled = false;
+    const connectionType =
+      type === "followers" ? "followers" : "following";
 
-    const loadUsers =
-      async () => {
-        setLoading(true);
-        setError("");
+    // Close the old modal and open the ConnectionsList page.
+    onClose();
 
-        try {
-          const response =
-            type ===
-            "followers"
-              ? await fetchFollowers(
-                  profile.id
-                )
-              : await fetchFollowing(
-                  profile.id
-                );
-
-          if (cancelled) {
-            return;
-          }
-
-          const list =
-            response?.users ||
-            response?.data ||
-            response?.followers ||
-            response?.following ||
-            [];
-
-          setUsers(
-            Array.isArray(list)
-              ? list
-              : []
-          );
-        } catch (err) {
-          if (cancelled) {
-            return;
-          }
-
-          console.error(
-            `Failed to load ${type}:`,
-            err
-          );
-
-          setError(
-            getErrorMessage(
-              err,
-              `Failed to load ${type}.`
-            )
-          );
-        } finally {
-          if (!cancelled) {
-            setLoading(false);
-          }
-        }
-      };
-
-    loadUsers();
-
-    return () => {
-      cancelled = true;
-    };
+    if (onNavigate) {
+      onNavigate(
+        `/users/${profile.id}/${connectionType}`
+      );
+    } else {
+      navigate(
+        `/users/${profile.id}/${connectionType}`
+      );
+    }
   }, [
     isOpen,
     profile?.id,
     type,
+    navigate,
+    onClose,
+    onNavigate,
   ]);
 
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const handleEscape = (
-      event
-    ) => {
-      if (
-        event.key === "Escape"
-      ) {
-        onClose();
-      }
-    };
-
-    document.addEventListener(
-      "keydown",
-      handleEscape
-    );
-
-    return () => {
-      document.removeEventListener(
-        "keydown",
-        handleEscape
-      );
-    };
-  }, [isOpen, onClose]);
-
-  if (
-    !isOpen ||
-    !profile
-  ) {
-    return null;
-  }
-
-  const title =
-    type === "followers"
-      ? "Followers"
-      : "Following";
-
-  return (
-    <div
-      className="fixed inset-0 z-[95] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
-      onMouseDown={(
-        event
-      ) => {
-        if (
-          event.target ===
-          event.currentTarget
-        ) {
-          onClose();
-        }
-      }}
-    >
-      <div className="w-full max-w-md bg-[#111113] border border-white/10 rounded-2xl overflow-hidden shadow-2xl max-h-[80vh] flex flex-col">
-        {/* HEADER */}
-
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
-          <h2 className="text-lg font-bold text-white">
-            {title}
-          </h2>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 text-gray-400 hover:text-white hover:bg-white/10 rounded-full transition"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        {/* CONTENT */}
-
-        <div className="overflow-y-auto">
-          {loading && (
-            <div className="flex flex-col items-center justify-center py-16">
-              <div className="w-8 h-8 border-2 border-gray-700 border-t-blue-500 rounded-full animate-spin mb-4" />
-
-              <p className="text-sm text-gray-500">
-                Loading{" "}
-                {title.toLowerCase()}
-                ...
-              </p>
-            </div>
-          )}
-
-          {!loading &&
-            error && (
-              <div className="px-5 py-12 text-center">
-                <p className="text-red-400 text-sm">
-                  {error}
-                </p>
-              </div>
-            )}
-
-          {!loading &&
-            !error &&
-            users.length ===
-              0 && (
-              <div className="px-5 py-16 text-center">
-                <Users
-                  size={40}
-                  className="mx-auto text-gray-700 mb-4"
-                />
-
-                <p className="text-gray-400 text-sm">
-                  {type ===
-                  "followers"
-                    ? "No followers yet"
-                    : "Not following anyone yet"}
-                </p>
-              </div>
-            )}
-
-          {!loading &&
-            !error &&
-            users.length >
-              0 && (
-              <div className="py-2">
-                {users.map(
-                  (user) => {
-                    const displayName =
-                      user.display_name ||
-                      user.displayName ||
-                      user.name ||
-                      user.username ||
-                      "User";
-
-                    const username =
-                      user.username ||
-                      user.user_name ||
-                      "";
-
-                    const avatar =
-                      user.profile_url ||
-                      user.profile_pic ||
-                      user.profile_picture ||
-                      user.avatar_url ||
-                      user.avatar ||
-                      null;
-
-                    const verified =
-                      user.is_verified ===
-                        true ||
-                      user.is_verified ===
-                        1 ||
-                      user.is_verified ===
-                        "1" ||
-                      user.verified ===
-                        true;
-
-                    return (
-                      <button
-                        type="button"
-                        key={
-                          user.id
-                        }
-                        onClick={() => {
-                          onClose();
-
-                          onNavigate(
-                            username,
-                            user.id
-                          );
-                        }}
-                        className="w-full flex items-center gap-3 px-5 py-3 hover:bg-white/5 transition text-left"
-                      >
-                        {/* AVATAR */}
-
-                        <div className="w-11 h-11 rounded-full overflow-hidden bg-gradient-to-br from-blue-600 to-purple-600 flex-shrink-0">
-                          {avatar ? (
-                            <img
-                              src={
-                                avatar
-                              }
-                              alt={
-                                displayName
-                              }
-                              className="w-full h-full object-cover"
-                              onError={(
-                                event
-                              ) => {
-                                event.currentTarget.style.display =
-                                  "none";
-                              }}
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-white font-bold">
-                              {displayName
-                                .charAt(
-                                  0
-                                )
-                                .toUpperCase()}
-                            </div>
-                          )}
-                        </div>
-
-                        {/* USER INFO */}
-
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <p className="text-white font-semibold text-sm truncate">
-                              {
-                                displayName
-                              }
-                            </p>
-
-                            {verified && (
-                              <Verified
-                                size={
-                                  14
-                                }
-                                className="text-blue-400 flex-shrink-0"
-                                fill="currentColor"
-                              />
-                            )}
-                          </div>
-
-                          <p className="text-gray-500 text-xs truncate">
-                            @
-                            {
-                              username
-                            }
-                          </p>
-                        </div>
-
-                        <ExternalLink
-                          size={
-                            16
-                          }
-                          className="text-gray-600 flex-shrink-0"
-                        />
-                      </button>
-                    );
-                  }
-                )}
-              </div>
-            )}
-        </div>
-      </div>
-    </div>
-  );
+  return null;
 }
 
 // ============================================================
