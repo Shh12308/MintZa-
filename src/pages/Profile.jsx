@@ -118,11 +118,10 @@ const api = async (config) => {
 // PROFILE API
 // ============================================================
 
-const fetchProfile = () =>
-  api({
-    url: "/api/users/profile",
-    method: "GET",
-  });
+const fetchProfile = () => api({
+url: “/api/users/me”,
+method: “GET”
+});
 
 const updateProfile = (data) =>
   api({
