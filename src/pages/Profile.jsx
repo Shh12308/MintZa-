@@ -37,7 +37,7 @@ import {
   Volume2,
   Plus,
 } from "lucide-react";
-import ConnectionsList from './pages/ConnectionsList';
+import ConnectionsList from './ConnectionsList';
 
 import {
   useMusicPlayer,
