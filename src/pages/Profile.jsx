@@ -602,20 +602,17 @@ function FollowListModal({
       return;
     }
 
-    const connectionType =
-      type === "followers" ? "followers" : "following";
+    const path =
+      type === "followers"
+        ? `/followers/${profile.id}`
+        : `/following/${profile.id}`;
 
-    // Close the old modal and open the ConnectionsList page.
     onClose();
 
     if (onNavigate) {
-      onNavigate(
-        `/users/${profile.id}/${connectionType}`
-      );
+      onNavigate(path);
     } else {
-      navigate(
-        `/users/${profile.id}/${connectionType}`
-      );
+      navigate(path);
     }
   }, [
     isOpen,
@@ -3100,18 +3097,15 @@ export default function MyProfilePage() {
       ====================================================== */}
 
       <FollowListModal
-        isOpen={Boolean(
-          followList
-        )}
-        onClose={() =>
-          setFollowList(null)
-        }
-        profile={profile}
-        type={followList}
-        onNavigate={
-          handleNavigateUser
-        }
-      />
+  isOpen={Boolean(followList)}
+  onClose={() => setFollowList(null)}
+  profile={profile}
+  type={followList}
+  onNavigate={(path) => {
+    setFollowList(null);
+    navigate(path);
+  }}
+/>
 
       {/* ======================================================
           EDIT PROFILE MODAL
