@@ -119,8 +119,8 @@ const api = async (config) => {
 // ============================================================
 
 const fetchProfile = () => api({
-url: “/api/users/me”,
-method: “GET”
+url: "/api/users/me",
+method: "GET"
 });
 
 const updateProfile = (data) =>
