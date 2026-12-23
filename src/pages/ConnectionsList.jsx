@@ -232,14 +232,16 @@ export default function ConnectionsList() {
    */
 
   useEffect(() => {
-    setUsers([]);
-    setTotal(0);
-    setHasMore(false);
-    setSearchQuery('');
-    setSelectionMode(false);
+  if (authLoading) return;
 
-    fetchUsers(0);
-  }, [fetchUsers]);
+  setUsers([]);
+  setTotal(0);
+  setHasMore(false);
+  setSearchQuery('');
+  setSelectionMode(false);
+
+  fetchUsers(0);
+}, [authLoading, fetchUsers]);
 
   /*
    * RESET SELECTION IF VIEWING SOMEONE ELSE'S ACCOUNT
