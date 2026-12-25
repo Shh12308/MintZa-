@@ -8,7 +8,7 @@ import {
   useNavigate,
 } from "react-router-dom";
 import axios from "axios";
-import EditProfile from "./EditProfile";
+import EditProfile from "../components/EditProfile";
 
 import {
   Play,
