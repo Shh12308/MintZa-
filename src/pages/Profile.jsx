@@ -8,6 +8,7 @@ import {
   useNavigate,
 } from "react-router-dom";
 import axios from "axios";
+import EditProfile from "./EditProfile";
 
 import {
   Play,
@@ -656,6 +657,8 @@ function NowPlaying() {
     touchStartY,
     setTouchStartY,
   ] = useState(null);
+
+  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
 
   const [
     touchEndY,
@@ -3111,32 +3114,22 @@ export default function MyProfilePage() {
           EDIT PROFILE MODAL
       ====================================================== */}
 
-      <EditProfileModal
-        isOpen={
-          showEditProfile
-        }
-        onClose={() =>
-          setShowEditProfile(
-            false
-          )
-        }
-        profile={profile}
-        onSave={
-          handleSaveProfile
-        }
-        onUploadProfilePic={
-          handleUploadProfilePic
-        }
-        onUploadCoverPhoto={
-          handleUploadCoverPhoto
-        }
-        uploadingProfilePic={
-          uploadingProfilePic
-        }
-        uploadingCoverPhoto={
-          uploadingCoverPhoto
-        }
-      />
+      <EditProfile
+  isOpen={isEditProfileOpen}
+  onClose={() => setIsEditProfileOpen(false)}
+  profile={profile}
+  onSave={async (updatedData) => {
+    await api({
+      url: "/api/users/profile",
+      method: "PUT",
+      data: updatedData,
+    });
+
+    await fetchProfile();
+  }}
+  onUploadProfilePic={handleUploadProfilePic}
+  onUploadCoverPhoto={handleUploadCoverPhoto}
+/>
 
       {/* ======================================================
           FULL MUSIC PLAYER
