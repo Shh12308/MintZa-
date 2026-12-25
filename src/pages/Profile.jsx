@@ -1838,11 +1838,6 @@ export default function MyProfilePage() {
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
 
   const [
-    showEditProfile,
-    setShowEditProfile,
-  ] = useState(false);
-
-  const [
     followList,
     setFollowList,
   ] = useState(null);
@@ -2035,61 +2030,28 @@ export default function MyProfilePage() {
   // SAVE PROFILE
   // ==========================================================
 
-  const handleSaveProfile =
-    async (data) => {
-      try {
-        await updateProfile({
-          display_name:
-            data.displayName.trim(),
+  const handleSaveProfile = async (data) => {
+  try {
+    await updateProfile({
+      display_name: data.displayName.trim(),
+      bio: data.bio.trim(),
+      location: data.location.trim(),
+      website: data.website.trim(),
+    });
 
-          bio:
-            data.bio.trim(),
+    await loadProfile({ silent: true });
 
-          location:
-            data.location.trim(),
+  } catch (err) {
+    const status = err?.response?.status;
 
-          website:
-            data.website.trim(),
-        });
+    if (status === 401) {
+      localStorage.removeItem("mintza_token");
+      navigate("/auth", { replace: true });
+    }
 
-        setProfile(
-          (previous) =>
-            previous
-              ? {
-                  ...previous,
-
-                  displayName:
-                    data.displayName.trim(),
-
-                  bio:
-                    data.bio.trim(),
-
-                  location:
-                    data.location.trim(),
-
-                  website:
-                    data.website.trim(),
-                }
-              : previous
-        );
-      } catch (err) {
-        const status =
-          err?.response?.status;
-
-        if (status === 401) {
-          localStorage.removeItem(
-            "mintza_token"
-          );
-
-          navigate("/auth", {
-            replace: true,
-          });
-
-          throw err;
-        }
-
-        throw err;
-      }
+    throw err;
+  }
+};
     };
 
   // ==========================================================
@@ -3120,17 +3082,11 @@ export default function MyProfilePage() {
   isOpen={isEditProfileOpen}
   onClose={() => setIsEditProfileOpen(false)}
   profile={profile}
-  onSave={async (updatedData) => {
-    await api({
-      url: "/api/users/profile",
-      method: "PUT",
-      data: updatedData,
-    });
-
-    await fetchProfile();
-  }}
+  onSave={handleSaveProfile}
   onUploadProfilePic={handleUploadProfilePic}
   onUploadCoverPhoto={handleUploadCoverPhoto}
+  uploadingProfilePic={uploadingProfilePic}
+  uploadingCoverPhoto={uploadingCoverPhoto}
 />
 
       {/* ======================================================
