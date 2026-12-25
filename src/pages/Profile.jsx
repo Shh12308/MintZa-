@@ -1835,6 +1835,8 @@ export default function MyProfilePage() {
     setActiveTab,
   ] = useState("videos");
 
+  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+
   const [
     showEditProfile,
     setShowEditProfile,
