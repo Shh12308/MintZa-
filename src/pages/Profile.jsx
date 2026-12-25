@@ -2051,7 +2051,6 @@ export default function MyProfilePage() {
 
     throw err;
   }
-};
     };
 
   // ==========================================================
@@ -2481,9 +2480,7 @@ export default function MyProfilePage() {
             <button
               type="button"
               onClick={() =>
-                setShowEditProfile(
-                  true
-                )
+                setIsEditProfileOpen(true)
               }
               className="relative flex-shrink-0 group"
             >
@@ -2551,9 +2548,7 @@ export default function MyProfilePage() {
                   <button
                     type="button"
                     onClick={() =>
-                      setShowEditProfile(
-                        true
-                      )
+                      setIsEditProfileOpen(true)
                     }
                     className="px-5 py-2 bg-white text-black hover:bg-gray-200 rounded-lg font-semibold text-sm transition"
                   >
