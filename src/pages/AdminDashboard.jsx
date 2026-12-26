@@ -17,18 +17,24 @@ const apiUrl = (path) => {
 // API HELPERS
 // ------------------------------------------------------------
 
-const token = localStorage.getItem("mintza_token");
 
-const response = await fetch(`${API_BASE}${path}`, {
-  ...options,
-  credentials: "include",
-  headers: {
-    "Content-Type": "application/json",
-    Accept: "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...options.headers,
-  },
-});
+ // ------------------------------------------------------------
+// API HELPERS
+// ------------------------------------------------------------
+
+async function apiRequest(path, options = {}) {
+  const token = localStorage.getItem("mintza_token");
+
+  const response = await fetch(apiUrl(path), {
+    ...options,
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers,
+    },
+  });
 
   let data = null;
 
