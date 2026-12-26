@@ -27,41 +27,54 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     let cancelled = false;
 
-    const fetchUser = async () => {
-      const tokenEntry = getTokenEntry();
+    
+const fetchUser = async () => {
+  const tokenEntry = getTokenEntry();
 
-      if (!tokenEntry) {
-        if (!cancelled) setLoading(false);
-        return;
+  if (!tokenEntry) {
+    if (!cancelled) setLoading(false);
+    return;
+  }
+
+  const { key: tokenKey, token } = tokenEntry;
+
+  try {
+    const res = await fetch(`${BACKEND}/api/auth/me`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    // Only delete the token if the server explicitly rejects it.
+    if (res.status === 401 || res.status === 403) {
+      if (!cancelled) {
+        setUser(null);
+        localStorage.removeItem(tokenKey);
       }
+      return;
+    }
 
-      const { key: tokenKey, token } = tokenEntry;
+    // Network/server errors should NOT delete the token.
+    if (!res.ok) {
+      throw new Error(`Session validation failed (${res.status})`);
+    }
 
-      try {
-        const res = await fetch(`${BACKEND}/api/auth/me`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+    const data = await res.json();
 
-        if (!res.ok) {
-          throw new Error(`Session validation failed (${res.status})`);
-        }
+    if (!cancelled) {
+      setUser(data.user || null);
+    }
+  } catch (err) {
+    console.error("Failed to restore authenticated session:", err);
 
-        const data = await res.json();
-
-        if (!cancelled) {
-          setUser(data.user || null);
-        }
-      } catch (err) {
-        console.error("Failed to restore authenticated session:", err);
-
-        if (!cancelled) {
-          setUser(null);
-          localStorage.removeItem(tokenKey);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
+    // Keep the token. A temporary connection problem isn't a logout.
+    if (!cancelled) {
+      setUser(null);
+    }
+  } finally {
+    if (!cancelled) setLoading(false);
+  }
+};
 
     fetchUser();
 
