@@ -1016,7 +1016,7 @@ export default function AdminDashboard() {
                               <button
                                 onClick={() => setBanModal({
   open: true,
-  userId: user.id,
+  userId: u.id,
   reason: "",
   duration: "7"
 })}
@@ -1104,7 +1104,7 @@ export default function AdminDashboard() {
         <button
           onClick={() => setBanModal({
   open: true,
-  userId: u.id,
+  userId: banModal.userId,
   reason: "",
   duration: "7"
 })}
