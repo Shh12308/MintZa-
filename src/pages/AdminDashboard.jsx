@@ -575,23 +575,6 @@ export default function AdminDashboard() {
   // ACTIONS
   // ----------------------------------------------------------
 
-  const banUser = async (userId) => {
-    try {
-      await apiPost(`/api/admin/users/${userId}/ban`);
-
-      setUsers((prev) =>
-        prev.map((u) =>
-          u.id === userId ? { ...u, banned: true } : u
-        )
-      );
-
-      alert("User banned.");
-    } catch (err) {
-      console.error(err);
-      alert(err.message || "Failed to ban user.");
-    }
-  };
-
   const unbanUser = async (userId) => {
     try {
       await apiPost(`/api/admin/users/${userId}/unban`);
@@ -1133,25 +1116,30 @@ export default function AdminDashboard() {
         <button
           disabled={!banModal.reason.trim()}
           onClick={async () => {
-            try {
-              await apiPost(
-                `/api/admin/users/${banModal.userId}/ban`,
-                {
-                  reason: banModal.reason,
-                  duration: Number(banModal.duration)
-                }
-              );
+  try {
+    await apiPost(
+      `/api/admin/users/${banModal.userId}/ban`,
+      {
+        reason: banModal.reason.trim(),
+        duration: Number(banModal.duration)
+      }
+    );
 
-              setBanModal({
-                open: false, userId: null, reason: "", duration: "7"
-              });
+    setBanModal({
+      open: false,
+      userId: null,
+      reason: "",
+      duration: "7"
+    });
 
-              fetchUsers();
-              alert("User banned successfully");
-            } catch (error) {
-              alert(error.message);
-            }
-          }}
+    await loadTabData();
+
+    alert("User banned successfully.");
+  } catch (error) {
+    console.error("[BAN ERROR]", error);
+    alert(error.message);
+  }
+}}
           className="rounded-lg bg-red-600 px-4 py-2 disabled:opacity-50"
         >
           Confirm Ban
