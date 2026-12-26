@@ -1,8 +1,8 @@
-
 import React, { Suspense, useEffect } from "react";
 import { BrowserRouter } from "react-router-dom";
 
 import "./styles/global.css";
+import { AccountStatusProvider } from "./context/AccountStatusContext";
 
 import ErrorBoundary from "./components/ErrorBoundary";
 import { InternetStatusProvider } from "./context/InternetStatusContext";
@@ -38,6 +38,7 @@ function App() {
         <UnifiedVideoProvider>
           <GameProvider>
             <ErrorBoundary>
+               <AccountStatusProvider>
               <BrowserRouter>
                 <StoryProvider>
                   <Suspense fallback={<LoadingSpinner />}>
@@ -48,6 +49,7 @@ function App() {
                 </StoryProvider>
               </BrowserRouter>
             </ErrorBoundary>
+             </AccountStatusProvider>
           </GameProvider>
         </UnifiedVideoProvider>
       </MusicPlayerProvider>
