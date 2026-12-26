@@ -338,6 +338,13 @@ export default function AdminDashboard() {
   const [livestreams, setLivestreams] = useState([]);
   const [payouts, setPayouts] = useState([]);
 
+  const [banModal, setBanModal] = useState({
+  open: false,
+  userId: null,
+  reason: "",
+  duration: "7"
+});
+  
   // Loading/error
   const [loading, setLoading] = useState(false);
   const [dataError, setDataError] = useState("");
@@ -1024,9 +1031,12 @@ export default function AdminDashboard() {
 
                             {!u.banned ? (
                               <button
-                                onClick={() =>
-                                  banUser(u.id)
-                                }
+                                onClick={() => setBanModal({
+  open: true,
+  userId: user.id,
+  reason: "",
+  duration: "7"
+})}
                                 className="px-2 py-1 bg-red-100 text-red-700 rounded text-xs"
                               >
                                 Ban
@@ -1075,6 +1085,79 @@ export default function AdminDashboard() {
               CONTENT
           ------------------------------------------------ */}
 
+          {banModal.open && (
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+    <div className="w-full max-w-md rounded-2xl bg-gray-900 p-6 text-white">
+
+      <h2 className="mb-4 text-xl font-bold">Ban User</h2>
+
+      <label className="mb-2 block">Reason for ban</label>
+      <textarea
+        value={banModal.reason}
+        onChange={(e) =>
+          setBanModal({ ...banModal, reason: e.target.value })
+        }
+        placeholder="Explain why this user is being banned..."
+        className="w-full rounded-lg bg-gray-800 p-3"
+        rows={4}
+      />
+
+      <label className="mb-2 mt-4 block">Ban duration</label>
+      <select
+        value={banModal.duration}
+        onChange={(e) =>
+          setBanModal({ ...banModal, duration: e.target.value })
+        }
+        className="w-full rounded-lg bg-gray-800 p-3"
+      >
+        <option value="1">1 day</option>
+        <option value="7">7 days</option>
+        <option value="30">30 days</option>
+        <option value="90">90 days</option>
+        <option value="0">Permanent</option>
+      </select>
+
+      <div className="mt-6 flex justify-end gap-3">
+        <button
+          onClick={() => setBanModal({
+            open: false, userId: null, reason: "", duration: "7"
+          })}
+          className="rounded-lg bg-gray-700 px-4 py-2"
+        >
+          Cancel
+        </button>
+
+        <button
+          disabled={!banModal.reason.trim()}
+          onClick={async () => {
+            try {
+              await apiPost(
+                `/api/admin/users/${banModal.userId}/ban`,
+                {
+                  reason: banModal.reason,
+                  duration: Number(banModal.duration)
+                }
+              );
+
+              setBanModal({
+                open: false, userId: null, reason: "", duration: "7"
+              });
+
+              fetchUsers();
+              alert("User banned successfully");
+            } catch (error) {
+              alert(error.message);
+            }
+          }}
+          className="rounded-lg bg-red-600 px-4 py-2 disabled:opacity-50"
+        >
+          Confirm Ban
+        </button>
+      </div>
+    </div>
+  </div>
+)}
+          
           {!loading && tab === "content" && (
             <>
               {content.length === 0 ? (
