@@ -49,7 +49,7 @@ function App() {
                 </StoryProvider>
               </BrowserRouter>
             </ErrorBoundary>
-             </AccountStatusProvider>
+          </AccountStatusProvider>
           </GameProvider>
         </UnifiedVideoProvider>
       </MusicPlayerProvider>
