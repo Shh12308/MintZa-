@@ -583,14 +583,21 @@ const createStoryCollection = async () => {
       // REQUEST
       // --------------------------------------------------------
 
-      const response = await fetch(
-        "/api/stories",
-        {
-          method: "POST",
-          credentials: "include",
-          body: formData,
-        }
-      );
+      const token = localStorage.getItem("mintza_token");
+
+const response = await fetch(
+  `${BACKEND.replace(/\/$/, "")}/api/stories`,
+  {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      ...(token
+        ? { Authorization: `Bearer ${token}` }
+        : {}),
+    },
+    body: formData,
+  }
+);
 
       const data =
         await response.json();
