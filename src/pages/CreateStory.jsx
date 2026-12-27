@@ -1005,27 +1005,25 @@ const response = await fetch(
                 />
               </div>
 
-              {loadingCollections ? (
-                <div className="rounded-2xl bg-white/5 px-4 py-4 text-sm text-white/40">
-                  Loading your Stories...
-                </div>
-              ) : collectionsError ? (
-                <div className="rounded-2xl border border-red-400/20 bg-red-400/10 px-4 py-4">
-                  <p className="text-sm text-red-200">
-                    {collectionsError}
-                  </p>
+            {loadingCollections ? (
+  <div className="rounded-2xl bg-white/5 px-4 py-4 text-sm text-white/40">
+    Loading your Stories...
+  </div>
+) : collectionsError ? (
+  <div className="rounded-2xl border border-red-400/20 bg-red-400/10 px-4 py-4">
+    <p className="text-sm text-red-200">
+      {collectionsError}
+    </p>
 
-                  <button
-                    type="button"
-                    onClick={
-                      loadStoryCollections
-                    }
-                    className="mt-3 text-xs font-semibold text-white underline"
-                  >
-                    Try again
-                  </button>
-                </div>
-              {storyCollections.length === 0 ? (
+    <button
+      type="button"
+      onClick={loadStoryCollections}
+      className="mt-3 text-xs font-semibold text-white underline"
+    >
+      Try again
+    </button>
+  </div>
+) : storyCollections.length === 0 ? (
   <div className="rounded-2xl bg-white/5 px-4 py-4">
     <p className="text-sm text-white/60">
       You don't have any Stories yet.
@@ -1044,86 +1042,56 @@ const response = await fetch(
     </button>
   </div>
 ) : (
-                <div className="space-y-2">
-                  {storyCollections.map(
-                    (collection) => {
-                      const selected =
-                        selectedCollections.includes(
-                          collection.id
-                        );
+  <div className="space-y-2">
+    {storyCollections.map((collection) => {
+      const selected = selectedCollections.includes(collection.id);
+      const isPublic = collection.visibility === "public";
 
-                      const isPublic =
-                        collection.visibility ===
-                        "public";
+      return (
+        <button
+          key={collection.id}
+          type="button"
+          onClick={() => toggleCollection(collection.id)}
+          className={`w-full flex items-center gap-3 rounded-2xl border p-3 text-left transition ${
+            selected
+              ? "border-white/30 bg-white/10"
+              : "border-white/10 bg-white/[0.02] hover:bg-white/[0.06]"
+          }`}
+        >
+          <div
+            className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+              selected
+                ? "bg-white text-black"
+                : "bg-white/5 text-white/60"
+            }`}
+          >
+            {isPublic ? <Globe size={18} /> : <Lock size={18} />}
+          </div>
 
-                      return (
-                        <button
-                          key={
-                            collection.id
-                          }
-                          type="button"
-                          onClick={() =>
-                            toggleCollection(
-                              collection.id
-                            )
-                          }
-                          className={`w-full flex items-center gap-3 rounded-2xl border p-3 text-left transition ${
-                            selected
-                              ? "border-white/30 bg-white/10"
-                              : "border-white/10 bg-white/[0.02] hover:bg-white/[0.06]"
-                          }`}
-                        >
-                          <div
-                            className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                              selected
-                                ? "bg-white text-black"
-                                : "bg-white/5 text-white/60"
-                            }`}
-                          >
-                            {isPublic ? (
-                              <Globe
-                                size={18}
-                              />
-                            ) : (
-                              <Lock
-                                size={18}
-                              />
-                            )}
-                          </div>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold text-sm truncate">
+              {collection.name}
+            </p>
 
-                          <div className="min-w-0 flex-1">
-                            <p className="font-semibold text-sm truncate">
-                              {
-                                collection.name
-                              }
-                            </p>
+            <p className="text-xs text-white/35">
+              {isPublic ? "Public" : "Private"}
+            </p>
+          </div>
 
-                            <p className="text-xs text-white/35">
-                              {isPublic
-                                ? "Public"
-                                : "Private"}
-                            </p>
-                          </div>
-
-                          <div
-                            className={`w-6 h-6 rounded-full border flex items-center justify-center ${
-                              selected
-                                ? "border-white bg-white text-black"
-                                : "border-white/20"
-                            }`}
-                          >
-                            {selected && (
-                              <Check
-                                size={14}
-                              />
-                            )}
-                          </div>
-                        </button>
-                      );
-                    }
-                  )}
-                </div>
-              )}
+          <div
+            className={`w-6 h-6 rounded-full border flex items-center justify-center ${
+              selected
+                ? "border-white bg-white text-black"
+                : "border-white/20"
+            }`}
+          >
+            {selected && <Check size={14} />}
+          </div>
+        </button>
+      );
+    })}
+  </div>
+)}
 
               {selectedCollections.length >
                 0 && (
