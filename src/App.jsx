@@ -1,3 +1,4 @@
+
 import React, { Suspense, useEffect } from "react";
 import { BrowserRouter } from "react-router-dom";
 
@@ -13,10 +14,8 @@ import { GameProvider } from "./context/GameContext";
 import { UnifiedVideoProvider } from "./context/UnifiedVideoContext";
 
 import GlobalMusicPlayer from "./components/GlobalMusicPlayer";
-
 import { StoryProvider } from "./components/stories/StoryContext";
 
-// Global theme utility
 import { applyTheme } from "./utils/theme";
 
 const AppRoutes = React.lazy(
@@ -24,7 +23,6 @@ const AppRoutes = React.lazy(
 );
 
 function App() {
-  // Apply the saved theme across the entire platform
   useEffect(() => {
     const savedTheme =
       localStorage.getItem("mintza-theme") || "dark";
@@ -38,18 +36,18 @@ function App() {
         <UnifiedVideoProvider>
           <GameProvider>
             <ErrorBoundary>
-               <AccountStatusProvider>
               <BrowserRouter>
-                <StoryProvider>
-                  <Suspense fallback={<LoadingSpinner />}>
-                    <AppRoutes />
-                  </Suspense>
+                <AccountStatusProvider>
+                  <StoryProvider>
+                    <Suspense fallback={<LoadingSpinner />}>
+                      <AppRoutes />
+                    </Suspense>
 
-                  <GlobalMusicPlayer />
-                </StoryProvider>
+                    <GlobalMusicPlayer />
+                  </StoryProvider>
+                </AccountStatusProvider>
               </BrowserRouter>
             </ErrorBoundary>
-          </AccountStatusProvider>
           </GameProvider>
         </UnifiedVideoProvider>
       </MusicPlayerProvider>
