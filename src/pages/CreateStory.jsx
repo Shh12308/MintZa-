@@ -138,28 +138,70 @@ const [creatingCollection, setCreatingCollection] = useState(false);
     loadStoryCollections();
   }, []);
 
-  const loadStoryCollections = async () => {
-    setLoadingCollections(true);
-    setCollectionsError("");
 
-    try {
-      const token = localStorage.getItem("mintza_token");
+const loadStoryCollections = async () => {
+  setLoadingCollections(true);
+  setCollectionsError("");
 
-const response = await fetch(
-  `${BACKEND.replace(/\/$/, "")}/api/story-collections`,
-  {
-    method: "GET",
-    credentials: "include",
-    headers: {
-      Accept: "application/json",
-      ...(token
-        ? { Authorization: `Bearer ${token}` }
-        : {}),
-    },
+  try {
+    const token = localStorage.getItem("mintza_token");
+
+    const response = await fetch(
+      `${BACKEND.replace(/\/$/, "")}/api/story-collections`,
+      {
+        method: "GET",
+        credentials: "include",
+        headers: {
+          Accept: "application/json",
+          ...(token
+            ? { Authorization: `Bearer ${token}` }
+            : {}),
+        },
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data?.error || "Failed to load your Stories."
+      );
+    }
+
+    const collections = Array.isArray(data)
+      ? data
+      : Array.isArray(data.collections)
+      ? data.collections
+      : [];
+
+    setStoryCollections(collections);
+
+    if (collections.length > 0) {
+      const publicCollection = collections.find(
+        (collection) => collection.visibility === "public"
+      );
+
+      if (publicCollection) {
+        setSelectedCollections([publicCollection.id]);
+      } else {
+        setSelectedCollections([collections[0].id]);
+      }
+    }
+  } catch (error) {
+    console.error(
+      "[CreateStory] Failed to load collections:",
+      error
+    );
+
+    setCollectionsError(
+      error.message || "Failed to load your Stories."
+    );
+  } finally {
+    setLoadingCollections(false);
   }
-);
+};
 
-      const createStoryCollection = async () => {
+const createStoryCollection = async () => {
   if (!newCollectionName.trim()) return;
 
   setCreatingCollection(true);
@@ -197,7 +239,9 @@ const response = await fetch(
     const collection = data.collection;
 
     if (!collection?.id) {
-      throw new Error("The server did not return the new collection.");
+      throw new Error(
+        "The server did not return the new collection."
+      );
     }
 
     setStoryCollections((current) => [
@@ -212,71 +256,12 @@ const response = await fetch(
 
     setNewCollectionName("");
     setShowCreateCollection(false);
-
   } catch (error) {
     setCollectionsError(error.message);
   } finally {
     setCreatingCollection(false);
   }
 };
-      
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data?.error ||
-            "Failed to load your Stories."
-        );
-      }
-
-      const collections =
-        Array.isArray(data)
-          ? data
-          : Array.isArray(data.collections)
-          ? data.collections
-          : [];
-
-      setStoryCollections(collections);
-
-      // --------------------------------------------------------
-      // DEFAULT SELECTION
-      //
-      // If there is a public collection, select it.
-      // Otherwise select the first available collection.
-      // --------------------------------------------------------
-
-      if (collections.length > 0) {
-        const publicCollection =
-          collections.find(
-            (collection) =>
-              collection.visibility === "public"
-          );
-
-        if (publicCollection) {
-          setSelectedCollections([
-            publicCollection.id,
-          ]);
-        } else {
-          setSelectedCollections([
-            collections[0].id,
-          ]);
-        }
-      }
-    } catch (error) {
-      console.error(
-        "[CreateStory] Failed to load collections:",
-        error
-      );
-
-      setCollectionsError(
-        error.message ||
-          "Failed to load your Stories."
-      );
-    } finally {
-      setLoadingCollections(false);
-    }
-  };
 
   // ============================================================
   // COLLECTION SELECTION
