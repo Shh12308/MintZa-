@@ -741,7 +741,7 @@ export default function AdminDashboard() {
 
   const dismissReport = async (reportId) => {
     try {
-      await apiPost(`/api/admin/reports/${r.report_type}/${r.report_id}/dismiss`);
+      await apiPost(`/api/admin/reports/${report.report_type}/${report.report_id}/dismiss`);
 
       setReports((prev) =>
         prev.filter((r) => r.id !== reportId)
