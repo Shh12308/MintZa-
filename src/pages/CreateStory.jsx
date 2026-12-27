@@ -705,11 +705,12 @@ const response = await fetch(
             type="button"
             onClick={publishStory}
             disabled={
-              isPublishing ||
-              loadingCollections ||
-              (!media && !text.trim()) ||
-              selectedCollections.length === 0
-            }
+  isPublishing ||
+  (!media && !text.trim()) ||
+  (!loadingCollections &&
+    storyCollections.length > 0 &&
+    selectedCollections.length === 0)
+}
             className="px-4 py-2 rounded-full bg-white text-black text-sm font-bold disabled:opacity-30 disabled:cursor-not-allowed hover:scale-105 transition"
           >
             {isPublishing
