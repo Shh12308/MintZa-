@@ -1139,6 +1139,55 @@ const response = await fetch(
               </p>
             </div>
 
+            {showCreateCollection && (
+  <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4 space-y-3">
+    <h3 className="font-semibold text-sm">
+      Create a Story Collection
+    </h3>
+
+    <input
+      type="text"
+      value={newCollectionName}
+      onChange={(event) =>
+        setNewCollectionName(event.target.value)
+      }
+      placeholder="Collection name..."
+      maxLength={40}
+      className="w-full rounded-xl bg-black/30 border border-white/10 p-3 text-sm text-white outline-none focus:border-cyan-400"
+    />
+
+    <select
+      value={newCollectionVisibility}
+      onChange={(event) =>
+        setNewCollectionVisibility(event.target.value)
+      }
+      className="w-full rounded-xl bg-black/30 border border-white/10 p-3 text-sm text-white outline-none"
+    >
+      <option value="public">Public</option>
+      <option value="private">Private</option>
+    </select>
+
+    <div className="flex gap-2">
+      <button
+        type="button"
+        onClick={() => setShowCreateCollection(false)}
+        className="flex-1 rounded-xl border border-white/10 py-3 text-sm"
+      >
+        Cancel
+      </button>
+
+      <button
+        type="button"
+        onClick={createStoryCollection}
+        disabled={!newCollectionName.trim() || creatingCollection}
+        className="flex-1 rounded-xl bg-white py-3 text-sm font-bold text-black disabled:opacity-40"
+      >
+        {creatingCollection ? "Creating..." : "Create"}
+      </button>
+    </div>
+  </div>
+)}
+
             {/* ==================================================
                 BACKGROUNDS
             ================================================== */}
