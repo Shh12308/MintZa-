@@ -22,6 +22,7 @@ import {
   Lock,
   AlertCircle,
 } from "lucide-react";
+import { BACKEND } from "../utils/api";
 
 const STORY_BACKGROUNDS = [
   "linear-gradient(135deg, #0f172a, #06b6d4)",
@@ -137,16 +138,21 @@ export default function CreateStory() {
     setCollectionsError("");
 
     try {
-      const response = await fetch(
-        "/api/story-collections",
-        {
-          method: "GET",
-          credentials: "include",
-          headers: {
-            Accept: "application/json",
-          },
-        }
-      );
+      const token = localStorage.getItem("mintza_token");
+
+const response = await fetch(
+  `${BACKEND.replace(/\/$/, "")}/api/story-collections`,
+  {
+    method: "GET",
+    credentials: "include",
+    headers: {
+      Accept: "application/json",
+      ...(token
+        ? { Authorization: `Bearer ${token}` }
+        : {}),
+    },
+  }
+);
 
       const data = await response.json();
 
