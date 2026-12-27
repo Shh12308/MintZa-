@@ -76,6 +76,11 @@ export default function CreateStory() {
   const [selectedEmoji, setSelectedEmoji] =
     useState("");
 
+  const [showCreateCollection, setShowCreateCollection] = useState(false);
+const [newCollectionName, setNewCollectionName] = useState("");
+const [newCollectionVisibility, setNewCollectionVisibility] = useState("public");
+const [creatingCollection, setCreatingCollection] = useState(false);
+
   const [cameraOpen, setCameraOpen] =
     useState(false);
 
@@ -153,6 +158,58 @@ const response = await fetch(
     },
   }
 );
+
+      const createStoryCollection = async () => {
+  if (!newCollectionName.trim()) return;
+
+  setCreatingCollection(true);
+  setCollectionsError("");
+
+  try {
+    const token = localStorage.getItem("mintza_token");
+
+    const response = await fetch(
+      `${BACKEND.replace(/\/$/, "")}/api/story-collections`,
+      {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          name: newCollectionName.trim(),
+          visibility: newCollectionVisibility,
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data?.error || "Could not create collection.");
+    }
+
+    const collection = data.collection;
+
+    setStoryCollections((current) => [
+      collection,
+      ...current,
+    ]);
+
+    setSelectedCollections((current) => [
+      ...current,
+      collection.id,
+    ]);
+
+    setNewCollectionName("");
+    setShowCreateCollection(false);
+  } catch (error) {
+    setCollectionsError(error.message);
+  } finally {
+    setCreatingCollection(false);
+  }
+};
 
       const data = await response.json();
 
@@ -968,18 +1025,25 @@ const response = await fetch(
                     Try again
                   </button>
                 </div>
-              ) : storyCollections.length ===
-                0 ? (
-                <div className="rounded-2xl bg-white/5 px-4 py-4">
-                  <p className="text-sm text-white/60">
-                    You don't have any Stories yet.
-                  </p>
+              {storyCollections.length === 0 ? (
+  <div className="rounded-2xl bg-white/5 px-4 py-4">
+    <p className="text-sm text-white/60">
+      You don't have any Stories yet.
+    </p>
 
-                  <p className="text-xs text-white/30 mt-1">
-                    Create a Story collection first.
-                  </p>
-                </div>
-              ) : (
+    <p className="text-xs text-white/30 mt-1">
+      Create your first Story collection below.
+    </p>
+
+    <button
+      type="button"
+      onClick={() => setShowCreateCollection(true)}
+      className="mt-4 w-full rounded-xl bg-white py-3 text-sm font-bold text-black hover:bg-cyan-100 transition"
+    >
+      + Create Collection
+    </button>
+  </div>
+) : (
                 <div className="space-y-2">
                   {storyCollections.map(
                     (collection) => {
