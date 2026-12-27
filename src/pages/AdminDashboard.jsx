@@ -727,30 +727,42 @@ export default function AdminDashboard() {
   };
 
   const removeReportContent = async (report) => {
-    try {
-      await apiPost(`/api/admin/reports/${report.id}/remove`);
+  try {
+    await apiPost(
+      `/api/admin/reports/${report.report_type}/${report.report_id}/remove`
+    );
 
-      setReports((prev) =>
-        prev.filter((r) => r.id !== report.id)
-      );
-    } catch (err) {
-      console.error(err);
-      alert(err.message || "Failed to remove reported content.");
-    }
-  };
+    setReports((prev) =>
+      prev.filter(
+        (r) =>
+          !(r.report_type === report.report_type &&
+            r.report_id === report.report_id)
+      )
+    );
+  } catch (err) {
+    console.error(err);
+    alert(err.message || "Failed to remove reported content.");
+  }
+};
 
-  const dismissReport = async (reportId) => {
-    try {
-      await apiPost(`/api/admin/reports/${report.report_type}/${report.report_id}/dismiss`);
+const dismissReport = async (report) => {
+  try {
+    await apiPost(
+      `/api/admin/reports/${report.report_type}/${report.report_id}/dismiss`
+    );
 
-      setReports((prev) =>
-        prev.filter((r) => r.id !== reportId)
-      );
-    } catch (err) {
-      console.error(err);
-      alert(err.message || "Failed to dismiss report.");
-    }
-  };
+    setReports((prev) =>
+      prev.filter(
+        (r) =>
+          !(r.report_type === report.report_type &&
+            r.report_id === report.report_id)
+      )
+    );
+  } catch (err) {
+    console.error(err);
+    alert(err.message || "Failed to dismiss report.");
+  }
+};
 
   const toggleMaintenance = async () => {
     try {
@@ -1373,9 +1385,7 @@ export default function AdminDashboard() {
                         </button>
 
                         <button
-                          onClick={() =>
-                            dismissReport(r.id)
-                          }
+                         onClick={() => dismissReport(r)}
                           className="px-3 py-1 bg-gray-200 rounded text-xs"
                         >
                           Dismiss
