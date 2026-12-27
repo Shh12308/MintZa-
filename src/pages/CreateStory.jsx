@@ -175,7 +175,9 @@ const response = await fetch(
         credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(token
+            ? { Authorization: `Bearer ${token}` }
+            : {}),
         },
         body: JSON.stringify({
           name: newCollectionName.trim(),
@@ -187,10 +189,16 @@ const response = await fetch(
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data?.error || "Could not create collection.");
+      throw new Error(
+        data?.error || "Could not create collection."
+      );
     }
 
     const collection = data.collection;
+
+    if (!collection?.id) {
+      throw new Error("The server did not return the new collection.");
+    }
 
     setStoryCollections((current) => [
       collection,
@@ -204,12 +212,14 @@ const response = await fetch(
 
     setNewCollectionName("");
     setShowCreateCollection(false);
+
   } catch (error) {
     setCollectionsError(error.message);
   } finally {
     setCreatingCollection(false);
   }
 };
+      
 
       const data = await response.json();
 
