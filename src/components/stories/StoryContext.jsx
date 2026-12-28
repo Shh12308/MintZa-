@@ -1,156 +1,109 @@
+
 import React, {
   createContext,
   useContext,
   useEffect,
   useMemo,
   useState,
+  useCallback,
 } from "react";
+
+import { BACKEND } from "../../utils/api";
 
 const StoryContext = createContext(null);
 
-const STORAGE_KEY = "mintza_stories_v1";
-
-const MOCK_STORIES = [
-  {
-    id: "story-1",
-    user: {
-      id: "user-1",
-      username: "Alex",
-      avatar: "https://i.pravatar.cc/150?img=12",
-    },
-    media: {
-      type: "image",
-      url: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1200",
-    },
-    createdAt: Date.now() - 1000 * 60 * 5,
-    expiresAt: Date.now() + 1000 * 60 * 60 * 23,
-    caption: "",
-    privacy: "followers",
-    viewed: false,
-    music: null,
-    mood: null,
-    stickers: [],
-    mentions: [],
-    hashtags: [],
-    interactive: null,
-    effects: [],
-  },
-  {
-    id: "story-2",
-    user: {
-      id: "user-2",
-      username: "Jamie",
-      avatar: "https://i.pravatar.cc/150?img=32",
-    },
-    media: {
-      type: "image",
-      url: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1200",
-    },
-    createdAt: Date.now() - 1000 * 60 * 20,
-    expiresAt: Date.now() + 1000 * 60 * 60 * 22,
-    caption: "Beach day 🌊",
-    privacy: "followers",
-    viewed: false,
-    music: null,
-    mood: null,
-    stickers: [],
-    mentions: [],
-    hashtags: [],
-    interactive: null,
-    effects: [],
-  },
-  {
-    id: "story-3",
-    user: {
-      id: "user-3",
-      username: "Taylor",
-      avatar: "https://i.pravatar.cc/150?img=47",
-    },
-    media: {
-      type: "image",
-      url: "https://images.unsplash.com/photo-1493246507139-91e8fad9978e?w=1200",
-    },
-    createdAt: Date.now() - 1000 * 60 * 40,
-    expiresAt: Date.now() + 1000 * 60 * 60 * 21,
-    caption: "",
-    privacy: "followers",
-    viewed: true,
-    music: null,
-    mood: "😊",
-    stickers: [],
-    mentions: [],
-    hashtags: [],
-    interactive: null,
-    effects: [],
-  },
-];
-
 export function StoryProvider({ children }) {
-  const [stories, setStories] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+  const [stories, setStories] = useState([]);
+  const [currentStoryId, setCurrentStoryId] = useState(null);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [draft, setDraft] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-      if (saved) {
-        return JSON.parse(saved);
+  const loadStories = useCallback(async () => {
+    const token = localStorage.getItem("mintza_token");
+
+    if (!token) {
+      setStories([]);
+      setLoading(false);
+      setError("Please sign in to view Stories.");
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `${BACKEND.replace(/\/$/, "")}/api/stories/my`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          credentials: "include",
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to load Stories.");
       }
 
-      return MOCK_STORIES;
-    } catch {
-      return MOCK_STORIES;
+      const formattedStories = (data.stories || []).map((item) => ({
+        id: String(item.id),
+
+        user: {
+          id: String(item.user_id),
+          username: item.username || item.display_name || "User",
+          avatar: item.profile_url || "",
+        },
+
+        media: {
+          type: item.media_type || "text",
+          url: item.media_url || "",
+        },
+
+        textContent: item.text_content || "",
+
+        caption: item.caption || "",
+
+        createdAt: new Date(item.created_at).getTime(),
+
+        expiresAt: new Date(item.expires_at).getTime(),
+
+        duration: item.duration || 15,
+
+        privacy: item.visibility || "private",
+
+        viewed: false,
+
+        music: null,
+        mood: null,
+        stickers: [],
+        mentions: [],
+        hashtags: [],
+        interactive: null,
+        effects: [],
+      }));
+
+      setStories(formattedStories);
+      setError("");
+
+    } catch (err) {
+      console.error("[STORIES] Load error:", err);
+      setError(err.message || "Unable to load Stories.");
+    } finally {
+      setLoading(false);
     }
-  });
-
-  const [currentStoryId, setCurrentStoryId] =
-    useState(null);
-
-  const [composerOpen, setComposerOpen] =
-    useState(false);
-
-  const [draft, setDraft] = useState(null);
-
-  // Remove expired stories locally.
-  useEffect(() => {
-    const cleanup = () => {
-      const now = Date.now();
-
-      setStories((current) =>
-        current.filter(
-          (story) =>
-            !story.expiresAt ||
-            story.expiresAt > now
-        )
-      );
-    };
-
-    cleanup();
-
-    const timer = setInterval(
-      cleanup,
-      60 * 1000
-    );
-
-    return () => clearInterval(timer);
   }, []);
 
-  // Persist mock/local stories.
   useEffect(() => {
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(stories)
-      );
-    } catch {
-      // Storage may be unavailable.
-    }
-  }, [stories]);
+    loadStories();
+  }, [loadStories]);
 
   const activeStories = useMemo(() => {
     const now = Date.now();
 
     return stories.filter(
-      (story) =>
-        !story.expiresAt ||
-        story.expiresAt > now
+      (story) => !story.expiresAt || story.expiresAt > now
     );
   }, [stories]);
 
@@ -180,49 +133,16 @@ export function StoryProvider({ children }) {
     }));
   };
 
-  const publishStory = () => {
-    if (!draft?.media) {
-      return false;
-    }
-
-    const now = Date.now();
-
-    const newStory = {
-      ...draft,
-
-      id: `story-${now}`,
-
-      user: {
-        id: "me",
-        username: "You",
-        avatar:
-          "https://i.pravatar.cc/150?img=11",
-      },
-
-      createdAt: now,
-
-      expiresAt:
-        now + 24 * 60 * 60 * 1000,
-
-      viewed: false,
-    };
-
-    setStories((current) => [
-      newStory,
-      ...current,
-    ]);
-
+  const publishStory = async () => {
+    await loadStories();
     setDraft(null);
     setComposerOpen(false);
-
-    return newStory;
+    return true;
   };
 
   const deleteStory = (storyId) => {
     setStories((current) =>
-      current.filter(
-        (story) => story.id !== storyId
-      )
+      current.filter((story) => story.id !== String(storyId))
     );
 
     if (currentStoryId === storyId) {
@@ -233,18 +153,15 @@ export function StoryProvider({ children }) {
   const markViewed = (storyId) => {
     setStories((current) =>
       current.map((story) =>
-        story.id === storyId
-          ? {
-              ...story,
-              viewed: true,
-            }
+        story.id === String(storyId)
+          ? { ...story, viewed: true }
           : story
       )
     );
   };
 
   const openStory = (storyId) => {
-    setCurrentStoryId(storyId);
+    setCurrentStoryId(String(storyId));
     markViewed(storyId);
   };
 
@@ -254,21 +171,19 @@ export function StoryProvider({ children }) {
 
   const value = {
     stories: activeStories,
-
     currentStoryId,
     composerOpen,
     draft,
-
+    loading,
+    error,
+    loadStories,
     setComposerOpen,
     setDraft,
-
     createDraft,
     updateDraft,
     publishStory,
-
     deleteStory,
     markViewed,
-
     openStory,
     closeStory,
   };
@@ -284,9 +199,7 @@ export function useStories() {
   const context = useContext(StoryContext);
 
   if (!context) {
-    throw new Error(
-      "useStories must be used inside StoryProvider"
-    );
+    throw new Error("useStories must be used inside StoryProvider");
   }
 
   return context;
