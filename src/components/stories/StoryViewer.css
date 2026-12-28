@@ -1,3 +1,4 @@
+
 .mintza-story-viewer {
   position: fixed;
   inset: 0;
@@ -42,12 +43,7 @@
   font-weight: 800;
   line-height: 1.35;
   color: #fff;
-  background: linear-gradient(
-    135deg,
-    #6d28d9,
-    #db2777,
-    #f97316
-  );
+  background: linear-gradient(135deg, #6d28d9, #db2777, #f97316);
 }
 
 .mintza-viewer-gradient {
@@ -61,21 +57,13 @@
 .mintza-viewer-gradient.top {
   top: 0;
   height: 180px;
-  background: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0.7),
-    transparent
-  );
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent);
 }
 
 .mintza-viewer-gradient.bottom {
   bottom: 0;
   height: 200px;
-  background: linear-gradient(
-    to top,
-    rgba(0, 0, 0, 0.75),
-    transparent
-  );
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.75), transparent);
 }
 
 .mintza-viewer-top {
@@ -292,7 +280,7 @@
   }
 
   .mintza-viewer-top {
-    padding: 12px 12px;
+    padding: 12px;
   }
 
   .mintza-viewer-actions {
@@ -311,6 +299,4 @@
   .mintza-reply input {
     height: 42px;
   }
-}
-
 }
