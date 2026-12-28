@@ -209,8 +209,6 @@ export default function StoryViewer() {
 
   return (
     <div className="mintza-story-viewer">
-      
-
       <div className="mintza-viewer-background">
         {story.media?.type === "video" && story.media?.url ? (
           <video
@@ -222,7 +220,10 @@ export default function StoryViewer() {
             muted={muted}
             controls={false}
             onError={(event) => {
-              console.error("[STORIES] Video failed:", event.currentTarget.error);
+              console.error(
+                "[STORIES] Video failed:",
+                event.currentTarget.error
+              );
             }}
           />
         ) : story.media?.type === "text" ? (
@@ -234,7 +235,9 @@ export default function StoryViewer() {
             key={story.id}
             src={story.media.url}
             alt="Story"
-            onLoad={() => console.log("[STORIES] Image loaded:", story.id)}
+            onLoad={() =>
+              console.log("[STORIES] Image loaded:", story.id)
+            }
             onError={(event) => {
               console.error(
                 "[STORIES] Image failed:",
@@ -250,31 +253,10 @@ export default function StoryViewer() {
         )}
       </div>
 
-                {story.media.type === "video" ? (
-          <video
-            src={story.media.url}
-            autoPlay
-            loop
-            playsInline
-            muted={muted}
-          />
-        ) : story.media.type === "text" ? (
-          <div className="mintza-story-text">
-            {story.textContent}
-          </div>
-        ) : (
-          <img
-            src={story.media.url}
-            alt=""
-          />
-        )}
-            </div>
-
       <div className="mintza-viewer-gradient top" />
       <div className="mintza-viewer-gradient bottom" />
 
       {/* Progress */}
-
       <div className="mintza-viewer-top">
         <div className="mintza-progress">
           {stories
@@ -282,35 +264,23 @@ export default function StoryViewer() {
               (item) =>
                 String(item.user.id) === String(userId)
             )
-            .map((item) => {
-              const userStories = stories.filter(
-                (entry) =>
-                  String(entry.user.id) === String(userId)
-              );
-
-              const index = userStories.findIndex(
-                (entry) => entry.id === item.id
-              );
-
-              return (
-                <div key={item.id}>
-                  <span
-                    style={{
-                      width:
-                        index < currentIndex
-                          ? "100%"
-                          : index === currentIndex
-                          ? `${progress}%`
-                          : "0%",
-                    }}
-                  />
-                </div>
-              );
-            })}
+            .map((item, index) => (
+              <div key={item.id}>
+                <span
+                  style={{
+                    width:
+                      index < currentIndex
+                        ? "100%"
+                        : index === currentIndex
+                        ? `${progress}%`
+                        : "0%",
+                  }}
+                />
+              </div>
+            ))}
         </div>
 
         {/* User */}
-
         <div className="mintza-viewer-user">
           <img
             src={story.user.avatar}
@@ -364,7 +334,6 @@ export default function StoryViewer() {
       </div>
 
       {/* Navigation */}
-
       <button
         type="button"
         className="mintza-tap-zone left"
@@ -380,7 +349,6 @@ export default function StoryViewer() {
       />
 
       {/* Caption */}
-
       {story.caption && (
         <div className="mintza-viewer-caption">
           {story.caption}
@@ -388,7 +356,6 @@ export default function StoryViewer() {
       )}
 
       {/* Music */}
-
       {story.music && (
         <div className="mintza-viewer-music">
           <MusicIcon />
@@ -401,7 +368,6 @@ export default function StoryViewer() {
       )}
 
       {/* Bottom reply */}
-
       <div className="mintza-viewer-bottom">
         <div className="mintza-reply">
           <input
