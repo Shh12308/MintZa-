@@ -1,8 +1,11 @@
+
 import React, {
   useEffect,
   useMemo,
   useState,
 } from "react";
+
+import { useParams } from "react-router-dom";
 
 import {
   X,
@@ -20,27 +23,55 @@ import { useStories } from "./StoryContext";
 const DURATION = 5000;
 
 export default function StoryViewer() {
-  const { stories, currentStoryId, closeStory, markViewed, loading, error } = useStories();
+  const { userId } = useParams();
 
-  const [paused, setPaused] =
-    useState(false);
+  const {
+    stories,
+    currentStoryId,
+    closeStory,
+    markViewed,
+    openStory,
+    loading,
+    error,
+  } = useStories();
 
-  const [muted, setMuted] =
-    useState(true);
+  const [paused, setPaused] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const [progress, setProgress] = useState(0);
+  const [reply, setReply] = useState("");
 
-  const [progress, setProgress] =
-    useState(0);
+  // Find the first Story belonging to the requested user.
+  const firstUserStory = useMemo(
+    () =>
+      stories.find(
+        (item) =>
+          String(item.user.id) === String(userId)
+      ),
+    [stories, userId]
+  );
 
-  const [reply, setReply] =
-    useState("");
+  // Automatically open that user's first Story.
+  useEffect(() => {
+    if (loading || !firstUserStory) return;
+
+    if (currentStoryId !== firstUserStory.id) {
+      openStory(firstUserStory.id);
+    }
+  }, [
+    loading,
+    firstUserStory,
+    currentStoryId,
+    openStory,
+  ]);
 
   const currentIndex = useMemo(
     () =>
       stories.findIndex(
         (story) =>
-          story.id === currentStoryId
+          story.id === currentStoryId &&
+          String(story.user.id) === String(userId)
       ),
-    [stories, currentStoryId]
+    [stories, currentStoryId, userId]
   );
 
   const story =
@@ -49,31 +80,41 @@ export default function StoryViewer() {
       : null;
 
   const next = () => {
-    if (
-      currentIndex >=
-      stories.length - 1
-    ) {
+    if (currentIndex < 0) return;
+
+    const nextStory = stories
+      .slice(currentIndex + 1)
+      .find(
+        (item) =>
+          String(item.user.id) === String(userId)
+      );
+
+    if (!nextStory) {
       closeStory();
       return;
     }
 
-    markViewed(
-      stories[currentIndex + 1].id
-    );
-
+    openStory(nextStory.id);
     setProgress(0);
   };
 
   const previous = () => {
-    if (currentIndex <= 0) {
+    if (currentIndex < 0) return;
+
+    const previousStory = stories
+      .slice(0, currentIndex)
+      .reverse()
+      .find(
+        (item) =>
+          String(item.user.id) === String(userId)
+      );
+
+    if (!previousStory) {
       setProgress(0);
       return;
     }
 
-    markViewed(
-      stories[currentIndex - 1].id
-    );
-
+    openStory(previousStory.id);
     setProgress(0);
   };
 
@@ -81,25 +122,20 @@ export default function StoryViewer() {
     if (!story) return;
 
     markViewed(story.id);
-  }, [story?.id]);
+  }, [story?.id, markViewed]);
 
   useEffect(() => {
     if (!story || paused) return;
 
-    const started =
-      Date.now();
+    const started = Date.now();
 
     const timer = setInterval(() => {
-      const elapsed =
-        Date.now() - started;
+      const elapsed = Date.now() - started;
 
-      const value =
-        Math.min(
-          100,
-          (elapsed /
-            DURATION) *
-            100
-        );
+      const value = Math.min(
+        100,
+        (elapsed / DURATION) * 100
+      );
 
       setProgress(value);
 
@@ -109,14 +145,10 @@ export default function StoryViewer() {
       }
     }, 40);
 
-    return () =>
-      clearInterval(timer);
+    return () => clearInterval(timer);
 
     // eslint-disable-next-line
-  }, [
-    story?.id,
-    paused,
-  ]);
+  }, [story?.id, paused]);
 
   useEffect(() => {
     const keyboard = (event) => {
@@ -124,15 +156,11 @@ export default function StoryViewer() {
         closeStory();
       }
 
-      if (
-        event.key === "ArrowRight"
-      ) {
+      if (event.key === "ArrowRight") {
         next();
       }
 
-      if (
-        event.key === "ArrowLeft"
-      ) {
+      if (event.key === "ArrowLeft") {
         previous();
       }
 
@@ -141,29 +169,48 @@ export default function StoryViewer() {
       }
     };
 
-    window.addEventListener(
-      "keydown",
-      keyboard
-    );
+    window.addEventListener("keydown", keyboard);
 
     return () =>
-      window.removeEventListener(
-        "keydown",
-        keyboard
-      );
+      window.removeEventListener("keydown", keyboard);
 
     // eslint-disable-next-line
   }, [currentIndex]);
 
+  if (loading) {
+    return (
+      <div className="mintza-story-viewer">
+        <p>Loading Stories...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="mintza-story-viewer">
+        <p>{error}</p>
+        <button type="button" onClick={closeStory}>
+          Close
+        </button>
+      </div>
+    );
+  }
+
   if (!story) {
-    return null;
+    return (
+      <div className="mintza-story-viewer">
+        <p>No active Stories found for this user.</p>
+        <button type="button" onClick={closeStory}>
+          Close
+        </button>
+      </div>
+    );
   }
 
   return (
     <div className="mintza-story-viewer">
       <div className="mintza-viewer-background">
-        {story.media.type ===
-        "video" ? (
+        {story.media.type === "video" ? (
           <video
             src={story.media.url}
             autoPlay
@@ -171,6 +218,10 @@ export default function StoryViewer() {
             playsInline
             muted={muted}
           />
+        ) : story.media.type === "text" ? (
+          <div className="mintza-story-text">
+            {story.textContent}
+          </div>
         ) : (
           <img
             src={story.media.url}
@@ -180,33 +231,42 @@ export default function StoryViewer() {
       </div>
 
       <div className="mintza-viewer-gradient top" />
-
       <div className="mintza-viewer-gradient bottom" />
 
       {/* Progress */}
 
       <div className="mintza-viewer-top">
         <div className="mintza-progress">
-          {stories.map(
-            (item, index) => (
-              <div
-                key={item.id}
-              >
-                <span
-                  style={{
-                    width:
-                      index <
-                      currentIndex
-                        ? "100%"
-                        : index ===
-                            currentIndex
+          {stories
+            .filter(
+              (item) =>
+                String(item.user.id) === String(userId)
+            )
+            .map((item) => {
+              const userStories = stories.filter(
+                (entry) =>
+                  String(entry.user.id) === String(userId)
+              );
+
+              const index = userStories.findIndex(
+                (entry) => entry.id === item.id
+              );
+
+              return (
+                <div key={item.id}>
+                  <span
+                    style={{
+                      width:
+                        index < currentIndex
+                          ? "100%"
+                          : index === currentIndex
                           ? `${progress}%`
                           : "0%",
-                  }}
-                />
-              </div>
-            )
-          )}
+                    }}
+                  />
+                </div>
+              );
+            })}
         </div>
 
         {/* User */}
@@ -218,23 +278,15 @@ export default function StoryViewer() {
           />
 
           <div>
-            <strong>
-              {story.user.username}
-            </strong>
-
-            <span>
-              Just now
-            </span>
+            <strong>{story.user.username}</strong>
+            <span>Just now</span>
           </div>
 
           <div className="mintza-viewer-actions">
             <button
               type="button"
               onClick={() =>
-                setPaused(
-                  (value) =>
-                    !value
-                )
+                setPaused((value) => !value)
               }
             >
               {paused ? (
@@ -247,10 +299,7 @@ export default function StoryViewer() {
             <button
               type="button"
               onClick={() =>
-                setMuted(
-                  (value) =>
-                    !value
-                )
+                setMuted((value) => !value)
               }
             >
               {muted ? (
@@ -305,13 +354,8 @@ export default function StoryViewer() {
           <MusicIcon />
 
           <div>
-            <strong>
-              {story.music.title}
-            </strong>
-
-            <span>
-              {story.music.artist}
-            </span>
+            <strong>{story.music.title}</strong>
+            <span>{story.music.artist}</span>
           </div>
         </div>
       )}
@@ -323,9 +367,7 @@ export default function StoryViewer() {
           <input
             value={reply}
             onChange={(event) =>
-              setReply(
-                event.target.value
-              )
+              setReply(event.target.value)
             }
             placeholder={`Reply to ${story.user.username}...`}
           />
