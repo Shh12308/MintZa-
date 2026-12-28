@@ -1,281 +1,193 @@
-import React, {
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
 
-import { useParams } from "react-router-dom";
-
-import "./StoryViewer.css";
+import React, { useEffect, useMemo, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
 import {
   X,
-  Pause,
-  Play,
+  ChevronLeft,
+  ChevronRight,
+  MoreHorizontal,
   Volume2,
   VolumeX,
-  MoreVertical,
-  Heart,
-  Send,
 } from "lucide-react";
 
 import { useStories } from "./StoryContext";
-
-const DURATION = 5000;
+import "./StoryViewer.css";
 
 export default function StoryViewer() {
   const { userId } = useParams();
+  const navigate = useNavigate();
 
   const {
     stories,
-    currentStoryId,
-    closeStory,
-    markViewed,
-    openStory,
-    loadUserStories,
     loading,
     error,
+    loadUserStories,
+    markViewed,
+    closeStory,
   } = useStories();
 
+  const [currentIndex, setCurrentIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(true);
   const [progress, setProgress] = useState(0);
-  const [reply, setReply] = useState("");
-
-  // Load the selected user's Stories.
-  useEffect(() => {
-    if (!userId) return;
-
-    loadUserStories(userId);
-  }, [userId, loadUserStories]);
-
-  // Find the first Story belonging to this user.
-  const firstUserStory = useMemo(
-    () =>
-      stories.find(
-        (item) =>
-          String(item.user.id) === String(userId)
-      ),
-    [stories, userId]
-  );
-
-  // Automatically open the first Story after loading.
-  useEffect(() => {
-    if (loading || error || !firstUserStory) return;
-
-    if (currentStoryId !== firstUserStory.id) {
-      openStory(firstUserStory.id);
-    }
-  }, [
-    loading,
-    error,
-    firstUserStory,
-    currentStoryId,
-    openStory,
-  ]);
 
   const userStories = useMemo(
     () =>
-      stories.filter(
-        (item) =>
-          String(item.user.id) === String(userId)
-      ),
+      stories
+        .filter((story) => story.user?.id === String(userId))
+        .sort((a, b) => a.createdAt - b.createdAt),
     [stories, userId]
   );
 
-  const currentIndex = useMemo(
-    () =>
-      userStories.findIndex(
-        (story) => story.id === currentStoryId
-      ),
-    [userStories, currentStoryId]
-  );
+  const currentStory = userStories[currentIndex];
 
-  const story =
-    currentIndex >= 0
-      ? userStories[currentIndex]
-      : null;
-
-  const next = () => {
-    if (currentIndex < 0) return;
-
-    const nextStory = userStories[currentIndex + 1];
-
-    if (!nextStory) {
-      closeStory();
-      return;
-    }
-
-    openStory(nextStory.id);
-    setProgress(0);
-  };
-
-  const previous = () => {
-    if (currentIndex <= 0) {
-      setProgress(0);
-      return;
-    }
-
-    const previousStory = userStories[currentIndex - 1];
-
-    openStory(previousStory.id);
-    setProgress(0);
-  };
-
-  // Mark the current Story as viewed.
   useEffect(() => {
-    if (!story) return;
+    setCurrentIndex(0);
+    setProgress(0);
+    loadUserStories(userId);
+  }, [userId, loadUserStories]);
 
-    markViewed(story.id);
-  }, [story?.id, markViewed]);
-
-  // Story progress timer.
   useEffect(() => {
-    if (!story || paused) return;
+    if (!currentStory || paused) return;
 
-    const started = Date.now();
+    const duration = 5000;
+    const interval = 50;
+    let elapsed = 0;
 
     const timer = setInterval(() => {
-      const elapsed = Date.now() - started;
+      elapsed += interval;
+      setProgress(Math.min((elapsed / duration) * 100, 100));
 
-      const value = Math.min(
-        100,
-        (elapsed / DURATION) * 100
-      );
-
-      setProgress(value);
-
-      if (value >= 100) {
+      if (elapsed >= duration) {
         clearInterval(timer);
-        next();
+        goNext();
       }
-    }, 40);
+    }, interval);
 
     return () => clearInterval(timer);
+  }, [currentIndex, currentStory, paused]);
 
-    // eslint-disable-next-line
-  }, [story?.id, paused]);
-
-  // Reset progress when changing Stories.
   useEffect(() => {
-    setProgress(0);
-  }, [story?.id]);
+    if (currentStory?.id) {
+      markViewed(currentStory.id);
+    }
+  }, [currentStory?.id, markViewed]);
 
-  // Keyboard controls.
-  useEffect(() => {
-    const keyboard = (event) => {
-      if (event.key === "Escape") {
-        closeStory();
-      }
+  function closeViewer() {
+    closeStory();
+    navigate(-1);
+  }
 
-      if (event.key === "ArrowRight") {
-        next();
-      }
+  function goNext() {
+    if (currentIndex < userStories.length - 1) {
+      setCurrentIndex((index) => index + 1);
+      setProgress(0);
+    } else {
+      closeViewer();
+    }
+  }
 
-      if (event.key === "ArrowLeft") {
-        previous();
-      }
+  function goPrevious() {
+    if (currentIndex > 0) {
+      setCurrentIndex((index) => index - 1);
+      setProgress(0);
+    }
+  }
 
-      if (event.key === " ") {
-        event.preventDefault();
-        setPaused((value) => !value);
-      }
-    };
+  function handleImageError(event) {
+    const img = event.currentTarget;
 
-    window.addEventListener("keydown", keyboard);
+    console.error("[STORIES] Image failed:", {
+      src: img.src,
+      currentSrc: img.currentSrc,
+      naturalWidth: img.naturalWidth,
+      naturalHeight: img.naturalHeight,
+    });
+  }
 
-    return () =>
-      window.removeEventListener("keydown", keyboard);
+  function handleAvatarError(event) {
+    const img = event.currentTarget;
 
-    // eslint-disable-next-line
-  }, [currentIndex, userStories]);
+    console.error("[STORIES] Avatar failed:", {
+      src: img.src,
+      currentSrc: img.currentSrc,
+      naturalWidth: img.naturalWidth,
+      naturalHeight: img.naturalHeight,
+    });
+  }
 
-  if (loading) {
+  function handleVideoError(event) {
+    const video = event.currentTarget;
+
+    console.error("[STORIES] Video failed:", {
+      src: video.src,
+      currentSrc: video.currentSrc,
+      error: video.error?.message,
+      code: video.error?.code,
+    });
+  }
+
+  if (loading && !currentStory) {
     return (
       <div className="mintza-story-viewer">
-        <p>Loading Stories...</p>
+        <div className="mintza-story-loading">Loading Stories...</div>
       </div>
     );
   }
 
-  if (error) {
+  if (error && !currentStory) {
     return (
       <div className="mintza-story-viewer">
-        <p>{error}</p>
-
-        <button type="button" onClick={closeStory}>
-          Close
+        <button
+          className="mintza-story-close"
+          onClick={closeViewer}
+          aria-label="Close Stories"
+        >
+          <X />
         </button>
+
+        <div className="mintza-story-loading">
+          {error}
+        </div>
       </div>
     );
   }
 
-  if (!story) {
+  if (!currentStory) {
     return (
       <div className="mintza-story-viewer">
-        <p>No active Stories found for this user.</p>
-
-        <button type="button" onClick={closeStory}>
-          Close
+        <button
+          className="mintza-story-close"
+          onClick={closeViewer}
+          aria-label="Close Stories"
+        >
+          <X />
         </button>
+
+        <div className="mintza-story-loading">
+          No Stories available.
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="mintza-story-viewer">
-      <div className="mintza-viewer-background">
-        {story.media?.type === "video" && story.media?.url ? (
-          <video
-            key={story.id}
-            src={story.media.url}
-            autoPlay
-            loop
-            playsInline
-            muted={muted}
-            controls={false}
-            onError={(event) => {
-  const img = event.currentTarget;
-
-  console.error("[STORIES] Image failed:", {
-    src: img.src,
-    currentSrc: img.currentSrc,
-    naturalWidth: img.naturalWidth,
-    naturalHeight: img.naturalHeight,
-  });
-}}
-          />
-        ) : story.media?.type === "text" ? (
-          <div className="mintza-story-text">
-            {story.textContent || " "}
-          </div>
-        ) : story.media?.url ? (
-          <img
-            key={story.id}
-            src={story.media.url}
-            alt="Story"
-            onError={(event) => {
-              console.error(
-                "[STORIES] Image failed:",
-                event.currentTarget.error
-              );
-            }}
-          />
-        ) : (
-          <div className="mintza-story-text">
-            Story media unavailable
-          </div>
-        )}
-      </div>
-
-      <div className="mintza-viewer-gradient top" />
-      <div className="mintza-viewer-gradient bottom" />
-
-      {/* Progress */}
-      <div className="mintza-viewer-top">
-        <div className="mintza-progress">
-          {userStories.map((item, index) => (
-            <div key={item.id}>
-              <span
+    <div
+      className="mintza-story-viewer"
+      onMouseDown={() => setPaused(true)}
+      onMouseUp={() => setPaused(false)}
+      onTouchStart={() => setPaused(true)}
+      onTouchEnd={() => setPaused(false)}
+    >
+      <div className="mintza-story-container">
+        <div className="mintza-story-progress">
+          {userStories.map((story, index) => (
+            <div
+              className="mintza-story-progress-track"
+              key={story.id}
+            >
+              <div
+                className="mintza-story-progress-fill"
                 style={{
                   width:
                     index < currentIndex
@@ -289,121 +201,108 @@ export default function StoryViewer() {
           ))}
         </div>
 
-        {/* User */}
-        <div className="mintza-viewer-user">
-          <img
-            src={story.user.avatar}
-            alt=""
-          />
+        <div className="mintza-story-header">
+          <div className="mintza-story-user">
+            {currentStory.user?.avatar ? (
+              <img
+                src={currentStory.user.avatar}
+                alt=""
+                onError={handleAvatarError}
+              />
+            ) : (
+              <div className="mintza-story-avatar-placeholder">
+                {currentStory.user?.username?.charAt(0)?.toUpperCase() || "U"}
+              </div>
+            )}
 
-          <div>
-            <strong>{story.user.username}</strong>
-            <span>Just now</span>
+            <div className="mintza-story-user-info">
+              <strong>
+                {currentStory.user?.username || "User"}
+              </strong>
+
+              <span>
+                {currentStory.createdAt
+                  ? new Date(currentStory.createdAt).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })
+                  : ""}
+              </span>
+            </div>
           </div>
 
-          <div className="mintza-viewer-actions">
+          <div className="mintza-story-actions">
             <button
-              type="button"
-              onClick={() =>
-                setPaused((value) => !value)
-              }
+              onClick={() => setMuted((value) => !value)}
+              aria-label={muted ? "Unmute" : "Mute"}
             >
-              {paused ? (
-                <Play size={17} />
-              ) : (
-                <Pause size={17} />
-              )}
+              {muted ? <VolumeX /> : <Volume2 />}
+            </button>
+
+            <button aria-label="More options">
+              <MoreHorizontal />
             </button>
 
             <button
-              type="button"
-              onClick={() =>
-                setMuted((value) => !value)
-              }
+              onClick={closeViewer}
+              aria-label="Close Stories"
             >
-              {muted ? (
-                <VolumeX size={17} />
-              ) : (
-                <Volume2 size={17} />
-              )}
-            </button>
-
-            <button type="button">
-              <MoreVertical size={17} />
-            </button>
-
-            <button
-              type="button"
-              onClick={closeStory}
-            >
-              <X size={19} />
+              <X />
             </button>
           </div>
         </div>
-      </div>
 
-      {/* Navigation */}
-      <button
-        type="button"
-        className="mintza-tap-zone left"
-        onClick={previous}
-        aria-label="Previous Story"
-      />
+        <div className="mintza-story-media">
+          {currentStory.media?.type === "image" && currentStory.media.url && (
+            <img
+              key={currentStory.id}
+              src={currentStory.media.url}
+              alt="Story"
+              onError={handleImageError}
+            />
+          )}
 
-      <button
-        type="button"
-        className="mintza-tap-zone right"
-        onClick={next}
-        aria-label="Next Story"
-      />
+          {currentStory.media?.type === "video" && currentStory.media.url && (
+            <video
+              key={currentStory.id}
+              src={currentStory.media.url}
+              autoPlay
+              playsInline
+              muted={muted}
+              onError={handleVideoError}
+            />
+          )}
 
-      {/* Caption */}
-      {story.caption && (
-        <div className="mintza-viewer-caption">
-          {story.caption}
+          {currentStory.media?.type === "text" && (
+            <div className="mintza-story-text">
+              {currentStory.textContent}
+            </div>
+          )}
+
+          {currentStory.caption && (
+            <div className="mintza-story-caption">
+              {currentStory.caption}
+            </div>
+          )}
         </div>
-      )}
 
-      {/* Music */}
-      {story.music && (
-        <div className="mintza-viewer-music">
-          <MusicIcon />
+        <button
+          className="mintza-story-navigation mintza-story-previous"
+          onClick={goPrevious}
+          aria-label="Previous Story"
+          disabled={currentIndex === 0}
+        >
+          <ChevronLeft />
+        </button>
 
-          <div>
-            <strong>{story.music.title}</strong>
-            <span>{story.music.artist}</span>
-          </div>
-        </div>
-      )}
-
-      {/* Bottom reply */}
-      <div className="mintza-viewer-bottom">
-        <div className="mintza-reply">
-          <input
-            value={reply}
-            onChange={(event) =>
-              setReply(event.target.value)
-            }
-            placeholder={`Reply to ${story.user.username}...`}
-          />
-
-          <button type="button">
-            <Heart size={20} />
-          </button>
-
-          <button type="button">
-            <Send size={18} />
-          </button>
-        </div>
+        <button
+          className="mintza-story-navigation mintza-story-next"
+          onClick={goNext}
+          aria-label="Next Story"
+        >
+          <ChevronRight />
+        </button>
       </div>
     </div>
-  );
-}
-
-function MusicIcon() {
-  return (
-    <span className="mintza-music-icon">
-      ♪
-    </span>
   );
 }
