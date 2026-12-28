@@ -209,7 +209,46 @@ export default function StoryViewer() {
 
   return (
     <div className="mintza-story-viewer">
-      <div className="mintza-viewer-background">
+      
+<div className="mintza-viewer-background">
+  {story.media?.type === "video" && story.media?.url ? (
+    <video
+      key={story.id}
+      src={story.media.url}
+      autoPlay
+      loop
+      playsInline
+      muted={muted}
+      controls={false}
+      onError={(event) => {
+        console.error("[STORIES] Video failed:", event.currentTarget.error);
+      }}
+    />
+  ) : story.media?.type === "text" ? (
+    <div className="mintza-story-text">
+      {story.textContent || " "}
+    </div>
+  ) : story.media?.url ? (
+    <img
+      key={story.id}
+      src={story.media.url}
+      alt="Story"
+      onLoad={() => console.log("[STORIES] Image loaded:", story.id)}
+      onError={(event) => {
+        console.error(
+          "[STORIES] Image failed:",
+          story.media.url,
+          event.currentTarget.error
+        );
+      }}
+    />
+  ) : (
+    <div className="mintza-story-text">
+      Story media unavailable
+    </div>
+  )}
+</div>
+
         {story.media.type === "video" ? (
           <video
             src={story.media.url}
