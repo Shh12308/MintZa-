@@ -1,4 +1,3 @@
-
 import React, {
   useEffect,
   useMemo,
@@ -7,6 +6,7 @@ import React, {
 
 import { useParams } from "react-router-dom";
 
+import "./StoryViewer.css";
 import {
   X,
   Pause,
