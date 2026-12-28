@@ -30,6 +30,8 @@ export function StoryProvider({ children }) {
       return;
     }
 
+    setLoading(true);
+
     try {
       const response = await fetch(
         `${BACKEND.replace(/\/$/, "")}/api/stories/my`,
@@ -62,17 +64,11 @@ export function StoryProvider({ children }) {
         },
 
         textContent: item.text_content || "",
-
         caption: item.caption || "",
-
         createdAt: new Date(item.created_at).getTime(),
-
         expiresAt: new Date(item.expires_at).getTime(),
-
         duration: item.duration || 15,
-
         privacy: item.visibility || "private",
-
         viewed: false,
 
         music: null,
@@ -86,7 +82,6 @@ export function StoryProvider({ children }) {
 
       setStories(formattedStories);
       setError("");
-
     } catch (err) {
       console.error("[STORIES] Load error:", err);
       setError(err.message || "Unable to load Stories.");
@@ -107,7 +102,7 @@ export function StoryProvider({ children }) {
     );
   }, [stories]);
 
-  const createDraft = (values = {}) => {
+  const createDraft = useCallback((values = {}) => {
     setDraft({
       id: `draft-${Date.now()}`,
       media: null,
@@ -124,33 +119,33 @@ export function StoryProvider({ children }) {
     });
 
     setComposerOpen(true);
-  };
+  }, []);
 
-  const updateDraft = (updates) => {
+  const updateDraft = useCallback((updates) => {
     setDraft((current) => ({
       ...current,
       ...updates,
     }));
-  };
+  }, []);
 
-  const publishStory = async () => {
+  const publishStory = useCallback(async () => {
     await loadStories();
     setDraft(null);
     setComposerOpen(false);
     return true;
-  };
+  }, [loadStories]);
 
-  const deleteStory = (storyId) => {
+  const deleteStory = useCallback((storyId) => {
     setStories((current) =>
       current.filter((story) => story.id !== String(storyId))
     );
 
-    if (currentStoryId === storyId) {
-      setCurrentStoryId(null);
-    }
-  };
+    setCurrentStoryId((current) =>
+      current === String(storyId) ? null : current
+    );
+  }, []);
 
-  const markViewed = (storyId) => {
+  const markViewed = useCallback((storyId) => {
     setStories((current) =>
       current.map((story) =>
         story.id === String(storyId)
@@ -158,16 +153,16 @@ export function StoryProvider({ children }) {
           : story
       )
     );
-  };
+  }, []);
 
-  const openStory = (storyId) => {
+  const openStory = useCallback((storyId) => {
     setCurrentStoryId(String(storyId));
     markViewed(storyId);
-  };
+  }, [markViewed]);
 
-  const closeStory = () => {
+  const closeStory = useCallback(() => {
     setCurrentStoryId(null);
-  };
+  }, []);
 
   const value = {
     stories: activeStories,
