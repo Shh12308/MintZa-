@@ -250,7 +250,7 @@ export default function StoryViewer() {
         )}
       </div>
 
-        {story.media.type === "video" ? (
+                {story.media.type === "video" ? (
           <video
             src={story.media.url}
             autoPlay
@@ -268,7 +268,7 @@ export default function StoryViewer() {
             alt=""
           />
         )}
-      </div>
+            </div>
 
       <div className="mintza-viewer-gradient top" />
       <div className="mintza-viewer-gradient bottom" />
