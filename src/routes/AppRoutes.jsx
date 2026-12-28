@@ -34,11 +34,11 @@ const Home = lazy(
 );
 
 const PrivacyPolicy = lazy(
-  () => import("../pages/PrivacyPolicy")
+  () => import("../pages/Privacy")
 );
 
 const TermsPage = lazy(
-  () => import("../pages/TermsPage")
+  () => import("../pages/Terms")
 );
 
 const NotFound = lazy(
