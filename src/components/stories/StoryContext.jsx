@@ -20,6 +20,39 @@ export function StoryProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const formatStories = useCallback((items) => {
+    return (items || []).map((item) => ({
+      id: String(item.id),
+
+      user: {
+        id: String(item.user_id),
+        username: item.username || item.display_name || "User",
+        avatar: item.profile_url || "",
+      },
+
+      media: {
+        type: item.media_type || "text",
+        url: item.media_url || "",
+      },
+
+      textContent: item.text_content || "",
+      caption: item.caption || "",
+      createdAt: new Date(item.created_at).getTime(),
+      expiresAt: new Date(item.expires_at).getTime(),
+      duration: item.duration || 15,
+      privacy: item.visibility || "private",
+      viewed: false,
+
+      music: null,
+      mood: null,
+      stickers: [],
+      mentions: [],
+      hashtags: [],
+      interactive: null,
+      effects: [],
+    }));
+  }, []);
+
   const loadStories = useCallback(async () => {
     const token = localStorage.getItem("mintza_token");
 
@@ -49,38 +82,7 @@ export function StoryProvider({ children }) {
         throw new Error(data.error || "Failed to load Stories.");
       }
 
-      const formattedStories = (data.stories || []).map((item) => ({
-        id: String(item.id),
-
-        user: {
-          id: String(item.user_id),
-          username: item.username || item.display_name || "User",
-          avatar: item.profile_url || "",
-        },
-
-        media: {
-          type: item.media_type || "text",
-          url: item.media_url || "",
-        },
-
-        textContent: item.text_content || "",
-        caption: item.caption || "",
-        createdAt: new Date(item.created_at).getTime(),
-        expiresAt: new Date(item.expires_at).getTime(),
-        duration: item.duration || 15,
-        privacy: item.visibility || "private",
-        viewed: false,
-
-        music: null,
-        mood: null,
-        stickers: [],
-        mentions: [],
-        hashtags: [],
-        interactive: null,
-        effects: [],
-      }));
-
-      setStories(formattedStories);
+      setStories(formatStories(data.stories));
       setError("");
     } catch (err) {
       console.error("[STORIES] Load error:", err);
@@ -88,7 +90,59 @@ export function StoryProvider({ children }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [formatStories]);
+
+  const loadUserStories = useCallback(async (userId) => {
+    const token = localStorage.getItem("mintza_token");
+
+    if (!token) {
+      setError("Please sign in to view Stories.");
+      return false;
+    }
+
+    setLoading(true);
+    setError("");
+    setCurrentStoryId(null);
+
+    try {
+      const response = await fetch(
+        `${BACKEND.replace(/\/$/, "")}/api/stories/user/${encodeURIComponent(userId)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          credentials: "include",
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to load Stories.");
+      }
+
+      const formattedStories = formatStories(data.stories);
+
+      setStories((current) => {
+        const otherUsersStories = current.filter(
+          (story) => story.user.id !== String(userId)
+        );
+
+        return [
+          ...otherUsersStories,
+          ...formattedStories,
+        ];
+      });
+
+      return formattedStories.length > 0;
+    } catch (err) {
+      console.error("[STORIES] User Stories error:", err);
+      setError(err.message || "Unable to load Stories.");
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  }, [formatStories]);
 
   useEffect(() => {
     loadStories();
@@ -172,6 +226,7 @@ export function StoryProvider({ children }) {
     loading,
     error,
     loadStories,
+    loadUserStories,
     setComposerOpen,
     setDraft,
     createDraft,
