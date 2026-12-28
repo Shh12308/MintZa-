@@ -20,12 +20,7 @@ import { useStories } from "./StoryContext";
 const DURATION = 5000;
 
 export default function StoryViewer() {
-  const {
-    stories,
-    currentStoryId,
-    closeStory,
-    markViewed,
-  } = useStories();
+  const { stories, currentStoryId, closeStory, markViewed, loading, error } = useStories();
 
   const [paused, setPaused] =
     useState(false);
