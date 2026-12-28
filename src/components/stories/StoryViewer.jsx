@@ -234,11 +234,15 @@ export default function StoryViewer() {
             muted={muted}
             controls={false}
             onError={(event) => {
-              console.error(
-                "[STORIES] Video failed:",
-                event.currentTarget.error
-              );
-            }}
+  const img = event.currentTarget;
+
+  console.error("[STORIES] Image failed:", {
+    src: img.src,
+    currentSrc: img.currentSrc,
+    naturalWidth: img.naturalWidth,
+    naturalHeight: img.naturalHeight,
+  });
+}}
           />
         ) : story.media?.type === "text" ? (
           <div className="mintza-story-text">
