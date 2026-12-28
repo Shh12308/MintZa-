@@ -33,6 +33,14 @@ const Home = lazy(
   () => import("../pages/MintZaHome")
 );
 
+const PrivacyPolicy = lazy(
+  () => import("../pages/PrivacyPolicy")
+);
+
+const TermsPage = lazy(
+  () => import("../pages/TermsPage")
+);
+
 const NotFound = lazy(
   () => import("../pages/NotFound")
 );
@@ -458,6 +466,20 @@ function AppRoutes() {
           path="/sound/:soundId"
           element={<SoundPage />}
         />
+
+        {/* ======================================================
+    LEGAL PAGES
+====================================================== */}
+
+<Route
+  path="/privacy"
+  element={<PrivacyPolicy />}
+/>
+
+<Route
+  path="/terms"
+  element={<TermsPage />}
+/>
 
         {/* ======================================================
             WATCH
