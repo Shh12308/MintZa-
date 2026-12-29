@@ -232,6 +232,66 @@
   gap: 10px;
 }
 
+
+.mintza-story-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.mintza-story-avatar-link {
+  display: block;
+  text-decoration: none;
+}
+
+.mintza-story-live-badge,
+.mintza-story-private-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  color: white;
+  font-size: 9px;
+  font-weight: 800;
+  text-decoration: none;
+  letter-spacing: 0.4px;
+}
+
+.mintza-story-live-badge {
+  background: #dc2626;
+}
+
+.mintza-story-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: white;
+  animation: mintza-live-pulse 1.2s infinite;
+}
+
+.mintza-story-private-badge {
+  background: #7137c8;
+}
+
+.mintza-stories-watch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+}
+
+@keyframes mintza-live-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+
 .mintza-reply input {
   flex: 1;
   min-width: 0;
