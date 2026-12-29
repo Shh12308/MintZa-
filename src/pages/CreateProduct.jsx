@@ -128,7 +128,11 @@ const CreateProduct = () => {
 
       navigate("/");
     } catch (error) {
-      console.error("Create product error:", error);
+      console.error("Create product error:", {
+  status: error?.status,
+  response: error?.response?.data || error?.response,
+  message: error?.message,
+});
 
       alert(
         error?.message ||
