@@ -1,3 +1,4 @@
+
 import React, {
   useCallback,
   useEffect,
@@ -16,9 +17,11 @@ import {
   Heart,
   Maximize,
   Minimize,
+  X,
+  Volume2,
 } from "lucide-react";
 
-import { getAgoraToken } from "../utils/api";
+import { getAgoraToken } from "../utils/agoraToken";
 
 const REACTIONS = ["❤️", "😂", "🔥", "👏", "😍", "👍"];
 
@@ -33,7 +36,10 @@ export default function CallModal({
   initialUid,
 }) {
   const [client] = useState(() =>
-    AgoraRTC.createClient({ mode: "rtc", codec: "vp8" })
+    AgoraRTC.createClient({
+      mode: "rtc",
+      codec: "vp8",
+    })
   );
 
   const [joined, setJoined] = useState(false);
@@ -50,14 +56,17 @@ export default function CallModal({
   const containerRef = useRef(null);
   const localVideoRef = useRef(null);
   const remoteVideoRefs = useRef({});
+
   const localAudioTrackRef = useRef(null);
   const localVideoTrackRef = useRef(null);
   const screenTrackRef = useRef(null);
+  const screenAudioTrackRef = useRef(null);
 
   const mountedRef = useRef(false);
   const joiningRef = useRef(false);
   const joinedRef = useRef(false);
   const endingRef = useRef(false);
+
   const cameraWasEnabledRef = useRef(false);
   const screenSharingRef = useRef(false);
   const joinCallRef = useRef(null);
@@ -71,15 +80,22 @@ export default function CallModal({
     callingUser?.displayName ||
     "Contact";
 
+  const avatar =
+    callingUser?.avatar ||
+    callingUser?.profile_url ||
+    callingUser?.profileImage ||
+    "";
+
   const getRemoteName = useCallback(
     (user) =>
       user?.name ||
       user?.username ||
-      (user?.uid != null ? `Participant ${user.uid}` : "Participant"),
+      (user?.uid != null
+        ? `Participant ${user.uid}`
+        : "Participant"),
     []
   );
 
-  // Keep refs synchronized so async callbacks don't depend on stale state.
   useEffect(() => {
     joinedRef.current = joined;
   }, [joined]);
@@ -89,9 +105,10 @@ export default function CallModal({
   }, [screenSharing]);
 
   const playRemoteVideo = useCallback((user) => {
-    const element = remoteVideoRefs.current[String(user.uid)];
+    const element =
+      remoteVideoRefs.current[String(user.uid)];
 
-    if (element && user.videoTrack) {
+    if (element && user.videoTrack && user.hasVideo) {
       try {
         user.videoTrack.play(element);
       } catch (err) {
@@ -117,35 +134,48 @@ export default function CallModal({
     try {
       let token = initialToken || null;
       let uid = initialUid ?? null;
+      let appId = process.env.REACT_APP_AGORA_APP_ID;
 
       if (!token) {
-        const tokenData = await getAgoraToken(channelName, type);
+        const tokenData = await getAgoraToken(
+          channelName,
+          uid
+        );
 
         token =
           tokenData?.token ||
           tokenData?.rtcToken ||
           tokenData?.data?.token;
 
-        if (uid == null) {
-          uid =
-            tokenData?.uid ??
-            tokenData?.data?.uid ??
-            null;
-        }
+        uid =
+          tokenData?.uid ??
+          tokenData?.data?.uid ??
+          uid;
+
+        appId =
+          tokenData?.appId ||
+          tokenData?.data?.appId ||
+          appId;
       }
 
       if (!token) {
-        throw new Error("Could not obtain a call token.");
+        throw new Error(
+          "Could not obtain an Agora call token."
+        );
       }
 
-      if (!import.meta.env.VITE_AGORA_APP_ID) {
-        throw new Error("Agora App ID is not configured.");
+      if (!appId) {
+        throw new Error(
+          "Agora App ID is not configured."
+        );
       }
 
-      if (!mountedRef.current || endingRef.current) return;
+      if (!mountedRef.current || endingRef.current) {
+        return;
+      }
 
       await client.join(
-        import.meta.env.VITE_AGORA_APP_ID,
+        appId,
         channelName,
         token,
         uid
@@ -181,9 +211,14 @@ export default function CallModal({
       }
 
       if (!mountedRef.current || endingRef.current) {
-        tracksToPublish.forEach((track) => track.close());
+        tracksToPublish.forEach((track) => {
+          track.stop();
+          track.close();
+        });
+
         localAudioTrackRef.current = null;
         localVideoTrackRef.current = null;
+
         await client.leave().catch(() => {});
         return;
       }
@@ -198,21 +233,28 @@ export default function CallModal({
       joinedRef.current = true;
       setJoined(true);
       setMicEnabled(true);
-      setCameraEnabled(Boolean(localVideoTrackRef.current));
+      setCameraEnabled(
+        Boolean(localVideoTrackRef.current)
+      );
 
-      if (localVideoTrackRef.current && localVideoRef.current) {
-        localVideoTrackRef.current.play(localVideoRef.current);
+      if (
+        localVideoTrackRef.current &&
+        localVideoRef.current
+      ) {
+        localVideoTrackRef.current.play(
+          localVideoRef.current
+        );
       }
     } catch (err) {
       console.error("Unable to join call:", err);
 
       if (mountedRef.current && !endingRef.current) {
         setError(
-          err?.message || "Unable to join the call. Please try again."
+          err?.message ||
+            "Unable to join the call. Please try again."
         );
       }
 
-      // If joining succeeded but publishing failed, release the session.
       if (joinedSuccessfully) {
         await client.leave().catch(() => {});
       }
@@ -225,14 +267,12 @@ export default function CallModal({
   }, [
     client,
     channelName,
-    type,
     initialToken,
     initialUid,
     isVideoCall,
     cameraEnabled,
   ]);
 
-  // Update the callable function without restarting the client listeners.
   useEffect(() => {
     joinCallRef.current = joinCall;
   }, [joinCall]);
@@ -241,7 +281,10 @@ export default function CallModal({
     mountedRef.current = true;
     endingRef.current = false;
 
-    const handleUserPublished = async (user, mediaType) => {
+    const handleUserPublished = async (
+      user,
+      mediaType
+    ) => {
       try {
         await client.subscribe(user, mediaType);
 
@@ -268,14 +311,22 @@ export default function CallModal({
         });
 
         if (mediaType === "video") {
-          requestAnimationFrame(() => playRemoteVideo(user));
+          requestAnimationFrame(() => {
+            playRemoteVideo(user);
+          });
         }
       } catch (err) {
-        console.error("Could not subscribe to remote user:", err);
+        console.error(
+          "Could not subscribe to remote user:",
+          err
+        );
       }
     };
 
-    const handleUserUnpublished = (user, mediaType) => {
+    const handleUserUnpublished = (
+      user,
+      mediaType
+    ) => {
       if (mediaType === "video") {
         user.videoTrack?.stop();
       }
@@ -285,9 +336,23 @@ export default function CallModal({
       }
 
       setRemoteUsers((previous) =>
-        previous.map((item) =>
-          item.uid === user.uid ? { ...item } : item
-        )
+        previous.map((item) => {
+          if (item.uid !== user.uid) {
+            return item;
+          }
+
+          return {
+            ...item,
+            hasVideo:
+              mediaType === "video"
+                ? false
+                : item.hasVideo,
+            hasAudio:
+              mediaType === "audio"
+                ? false
+                : item.hasAudio,
+          };
+        })
       );
     };
 
@@ -298,7 +363,9 @@ export default function CallModal({
       delete remoteVideoRefs.current[String(user.uid)];
 
       setRemoteUsers((previous) =>
-        previous.filter((item) => item.uid !== user.uid)
+        previous.filter(
+          (item) => item.uid !== user.uid
+        )
       );
 
       setActiveSpeaker((previous) =>
@@ -323,18 +390,25 @@ export default function CallModal({
 
     client.enableAudioVolumeIndicator();
 
-    // Recover existing participants if this client already has any.
     client.remoteUsers.forEach((user) => {
       if (user.hasAudio) {
         user.audioTrack?.play();
       }
 
-      if (user.hasVideo) {
+      if (user.hasVideo || user.hasAudio) {
         setRemoteUsers((previous) =>
-          previous.some((item) => item.uid === user.uid)
+          previous.some(
+            (item) => item.uid === user.uid
+          )
             ? previous
             : [...previous, user]
         );
+
+        if (user.hasVideo) {
+          requestAnimationFrame(() => {
+            playRemoteVideo(user);
+          });
+        }
       }
     });
 
@@ -356,31 +430,38 @@ export default function CallModal({
       const cleanup = async () => {
         const tracks = [
           screenTrackRef.current,
+          screenAudioTrackRef.current,
           localVideoTrackRef.current,
           localAudioTrackRef.current,
         ];
 
         screenTrackRef.current = null;
+        screenAudioTrackRef.current = null;
         localVideoTrackRef.current = null;
         localAudioTrackRef.current = null;
 
-        for (const track of tracks) {
+        tracks.forEach((track) => {
           if (track) {
             try {
               track.stop();
               track.close();
             } catch (err) {
-              console.warn("Track cleanup failed:", err);
+              console.warn(
+                "Track cleanup failed:",
+                err
+              );
             }
           }
-        }
+        });
 
         client.remoteUsers.forEach((user) => {
           user.audioTrack?.stop();
           user.videoTrack?.stop();
         });
 
-        if (client.connectionState !== "DISCONNECTED") {
+        if (
+          client.connectionState !== "DISCONNECTED"
+        ) {
           await client.leave().catch((err) => {
             console.warn("Agora leave failed:", err);
           });
@@ -392,17 +473,24 @@ export default function CallModal({
   }, [client, playRemoteVideo]);
 
   useEffect(() => {
-    if (localVideoTrackRef.current && localVideoRef.current) {
-      if (cameraEnabled && !screenSharing) {
-        localVideoTrackRef.current.play(localVideoRef.current);
-      }
+    if (
+      localVideoTrackRef.current &&
+      localVideoRef.current &&
+      cameraEnabled &&
+      !screenSharing
+    ) {
+      localVideoTrackRef.current.play(
+        localVideoRef.current
+      );
     }
   }, [cameraEnabled, joined, screenSharing]);
 
   useEffect(() => {
     remoteUsers.forEach((user) => {
       if (user.hasVideo && user.videoTrack) {
-        requestAnimationFrame(() => playRemoteVideo(user));
+        requestAnimationFrame(() => {
+          playRemoteVideo(user);
+        });
       }
     });
   }, [remoteUsers, playRemoteVideo]);
@@ -414,88 +502,103 @@ export default function CallModal({
 
     try {
       const nextEnabled = !micEnabled;
+
       await track.setEnabled(nextEnabled);
+
       setMicEnabled(nextEnabled);
     } catch (err) {
-      console.error("Could not toggle microphone:", err);
-      setError("Unable to change microphone settings.");
+      console.error(
+        "Could not toggle microphone:",
+        err
+      );
+
+      setError(
+        "Unable to change microphone settings."
+      );
     }
   }, [micEnabled]);
 
   const toggleCamera = useCallback(async () => {
-    if (!isVideoCall || !joinedRef.current || screenSharingRef.current) {
+    if (
+      !isVideoCall ||
+      !joinedRef.current ||
+      screenSharingRef.current
+    ) {
       return;
     }
 
     try {
-      if (localVideoTrackRef.current) {
+      if (localVideoTrackRef.current && cameraEnabled) {
         const track = localVideoTrackRef.current;
 
-        if (cameraEnabled) {
-          await client.unpublish(track).catch(() => {});
-          track.stop();
-          track.close();
+        await client.unpublish(track).catch(() => {});
 
-          localVideoTrackRef.current = null;
-          setCameraEnabled(false);
-        } else {
-          const newTrack =
-            await AgoraRTC.createCameraVideoTrack();
+        track.stop();
+        track.close();
 
-          if (!mountedRef.current || endingRef.current) {
-            newTrack.close();
-            return;
-          }
-
-          localVideoTrackRef.current = newTrack;
-          await client.publish(newTrack);
-          setCameraEnabled(true);
-
-          requestAnimationFrame(() => {
-            if (localVideoRef.current && mountedRef.current) {
-              newTrack.play(localVideoRef.current);
-            }
-          });
-        }
-      } else {
-        const newTrack =
-          await AgoraRTC.createCameraVideoTrack();
-
-        if (!mountedRef.current || endingRef.current) {
-          newTrack.close();
-          return;
-        }
-
-        localVideoTrackRef.current = newTrack;
-        await client.publish(newTrack);
-        setCameraEnabled(true);
-
-        requestAnimationFrame(() => {
-          if (localVideoRef.current && mountedRef.current) {
-            newTrack.play(localVideoRef.current);
-          }
-        });
+        localVideoTrackRef.current = null;
+        setCameraEnabled(false);
+        return;
       }
+
+      const newTrack =
+        await AgoraRTC.createCameraVideoTrack();
+
+      if (!mountedRef.current || endingRef.current) {
+        newTrack.close();
+        return;
+      }
+
+      localVideoTrackRef.current = newTrack;
+
+      await client.publish(newTrack);
+
+      setCameraEnabled(true);
+
+      requestAnimationFrame(() => {
+        if (
+          localVideoRef.current &&
+          mountedRef.current
+        ) {
+          newTrack.play(localVideoRef.current);
+        }
+      });
     } catch (err) {
       console.error("Could not toggle camera:", err);
+
       setError("Unable to change camera settings.");
     }
   }, [cameraEnabled, client, isVideoCall]);
 
   const stopScreenShare = useCallback(async () => {
     const screenTrack = screenTrackRef.current;
+    const screenAudioTrack =
+      screenAudioTrackRef.current;
 
     screenTrackRef.current = null;
+    screenAudioTrackRef.current = null;
+
     screenSharingRef.current = false;
     setScreenSharing(false);
 
-    if (screenTrack) {
+    const tracks = [
+      screenTrack,
+      screenAudioTrack,
+    ].filter(Boolean);
+
+    if (tracks.length) {
       try {
-        await client.unpublish(screenTrack).catch(() => {});
-        screenTrack.stop();
-        screenTrack.close();
+        await client.unpublish(tracks).catch(() => {});
+
+        tracks.forEach((track) => {
+          track.stop();
+          track.close();
+        });
       } catch (err) {
-        console.warn("Could not stop screen sharing:", err);
+        console.warn(
+          "Could not stop screen sharing:",
+          err
+        );
       }
     }
 
@@ -516,29 +619,46 @@ export default function CallModal({
         }
 
         localVideoTrackRef.current = cameraTrack;
+
         await client.publish(cameraTrack);
+
         setCameraEnabled(true);
 
         requestAnimationFrame(() => {
-          if (localVideoRef.current && mountedRef.current) {
+          if (
+            localVideoRef.current &&
+            mountedRef.current
+          ) {
             cameraTrack.play(localVideoRef.current);
           }
         });
       } catch (err) {
-        console.error("Could not restore camera:", err);
+        console.error(
+          "Could not restore camera:",
+          err
+        );
+
         setCameraEnabled(false);
-        setError("Screen sharing stopped, but the camera could not be restored.");
+
+        setError(
+          "Screen sharing stopped, but the camera could not be restored."
+        );
       }
     }
   }, [client]);
 
   const toggleScreenShare = useCallback(async () => {
-    if (!joinedRef.current || !isVideoCall) return;
+    if (!joinedRef.current || !isVideoCall) {
+      return;
+    }
 
     if (screenSharingRef.current) {
       await stopScreenShare();
       return;
     }
+
+    let screenTrack = null;
+    let screenAudioTrack = null;
 
     try {
       cameraWasEnabledRef.current = cameraEnabled;
@@ -549,34 +669,38 @@ export default function CallModal({
           "auto"
         );
 
-      const screenTrack = Array.isArray(screenResult)
+      screenTrack = Array.isArray(screenResult)
         ? screenResult[0]
         : screenResult;
 
-      const screenAudioTrack = Array.isArray(screenResult)
+      screenAudioTrack = Array.isArray(screenResult)
         ? screenResult[1]
         : null;
 
       if (!mountedRef.current || endingRef.current) {
-        screenTrack.close();
+        screenTrack?.close();
         screenAudioTrack?.close();
         return;
       }
 
       screenTrackRef.current = screenTrack;
+      screenAudioTrackRef.current =
+        screenAudioTrack || null;
 
       if (localVideoTrackRef.current) {
-        const cameraTrack = localVideoTrackRef.current;
+        const cameraTrack =
+          localVideoTrackRef.current;
 
         await client.unpublish(cameraTrack).catch(() => {});
+
         cameraTrack.stop();
         cameraTrack.close();
+
         localVideoTrackRef.current = null;
       }
 
       const tracksToPublish = [screenTrack];
 
-      // Publish shared system audio if the browser provides it.
       if (screenAudioTrack) {
         tracksToPublish.push(screenAudioTrack);
       }
@@ -585,31 +709,39 @@ export default function CallModal({
 
       if (!mountedRef.current || endingRef.current) {
         await client.unpublish(tracksToPublish).catch(() => {});
-        screenTrack.close();
-        screenAudioTrack?.close();
+
+        tracksToPublish.forEach((track) => {
+          track.stop();
+          track.close();
+        });
+
         screenTrackRef.current = null;
+        screenAudioTrackRef.current = null;
+
         return;
       }
 
       screenSharingRef.current = true;
       setScreenSharing(true);
       setCameraEnabled(false);
+      setError("");
 
       screenTrack.on("track-ended", () => {
         void stopScreenShare();
       });
-
-      setError("");
     } catch (err) {
       console.error("Could not share screen:", err);
 
       if (mountedRef.current) {
         setError(
-          err?.message || "Screen sharing could not be started."
+          err?.message ||
+            "Screen sharing could not be started."
         );
       }
 
-      await stopScreenShare();
+      if (screenTrack || screenAudioTrack) {
+        await stopScreenShare();
+      }
     }
   }, [
     cameraEnabled,
@@ -626,29 +758,36 @@ export default function CallModal({
     try {
       const tracks = [
         screenTrackRef.current,
+        screenAudioTrackRef.current,
         localVideoTrackRef.current,
         localAudioTrackRef.current,
       ];
 
       screenTrackRef.current = null;
+      screenAudioTrackRef.current = null;
       localVideoTrackRef.current = null;
       localAudioTrackRef.current = null;
 
       screenSharingRef.current = false;
       joinedRef.current = false;
 
-      for (const track of tracks) {
+      tracks.forEach((track) => {
         if (track) {
           try {
             track.stop();
             track.close();
           } catch (err) {
-            console.warn("Track cleanup failed:", err);
+            console.warn(
+              "Track cleanup failed:",
+              err
+            );
           }
         }
-      }
+      });
 
-      if (client.connectionState !== "DISCONNECTED") {
+      if (
+        client.connectionState !== "DISCONNECTED"
+      ) {
         await client.leave();
       }
     } catch (err) {
@@ -660,13 +799,62 @@ export default function CallModal({
     }
   }, [client, onClose]);
 
-  const returnToChat = useCallback(() => {
-    if (onBackToChat) {
-      onBackToChat();
-    } else {
-      onClose?.();
+  const returnToChat = useCallback(async () => {
+    if (endingRef.current) return;
+
+    endingRef.current = true;
+
+    try {
+      const tracks = [
+        screenTrackRef.current,
+        screenAudioTrackRef.current,
+        localVideoTrackRef.current,
+        localAudioTrackRef.current,
+      ];
+
+      screenTrackRef.current = null;
+      screenAudioTrackRef.current = null;
+      localVideoTrackRef.current = null;
+      localAudioTrackRef.current = null;
+
+      screenSharingRef.current = false;
+      joinedRef.current = false;
+
+      tracks.forEach((track) => {
+        if (track) {
+          try {
+            track.stop();
+            track.close();
+          } catch (err) {
+            console.warn(
+              "Call track cleanup failed:",
+              err
+            );
+          }
+        }
+      });
+
+      if (
+        client.connectionState !== "DISCONNECTED"
+      ) {
+        await client.leave();
+      }
+    } catch (err) {
+      console.error(
+        "Could not return to chat:",
+        err
+      );
+    } finally {
+      setJoined(false);
+      setScreenSharing(false);
+
+      if (onBackToChat) {
+        onBackToChat();
+      } else {
+        onClose?.();
+      }
     }
-  }, [onBackToChat, onClose]);
+  }, [client, onBackToChat, onClose]);
 
   const sendReaction = useCallback((reaction) => {
     setFloatingReaction(reaction);
@@ -691,14 +879,22 @@ export default function CallModal({
         await document.exitFullscreen?.();
       }
     } catch (err) {
-      console.error("Fullscreen unavailable:", err);
-      setError("Fullscreen is not available in this browser.");
+      console.error(
+        "Fullscreen unavailable:",
+        err
+      );
+
+      setError(
+        "Fullscreen is not available in this browser."
+      );
     }
   }, []);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
-      setFullscreen(Boolean(document.fullscreenElement));
+      setFullscreen(
+        Boolean(document.fullscreenElement)
+      );
     };
 
     document.addEventListener(
@@ -714,17 +910,30 @@ export default function CallModal({
     };
   }, []);
 
+  const participantCount = remoteUsers.length + 1;
+
   return (
     <div
       ref={containerRef}
-      className="fixed inset-0 z-[9999] flex flex-col overflow-hidden bg-[#101114] text-white"
+      className="fixed inset-0 z-[9999] flex flex-col overflow-hidden bg-[#08090d] text-white"
     >
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-black/80" />
+      {/* Ambient background */}
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(100,75,180,0.22),_transparent_55%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/80" />
 
+      {/* Header */}
       <header className="relative z-20 flex items-center justify-between gap-3 px-4 py-4 sm:px-7">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 text-lg font-semibold ring-1 ring-white/10">
-            {displayName.slice(0, 1).toUpperCase()}
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-violet-500 to-blue-500 text-lg font-bold ring-2 ring-white/20">
+            {avatar ? (
+              <img
+                src={avatar}
+                alt={displayName}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              displayName.slice(0, 1).toUpperCase()
+            )}
           </div>
 
           <div className="min-w-0">
@@ -732,11 +941,11 @@ export default function CallModal({
               {isGroup ? "Group call" : displayName}
             </h2>
 
-            <p className="text-xs text-white/65">
+            <p className="text-xs text-white/60">
               {error
                 ? "Connection issue"
                 : joined
-                  ? `${remoteUsers.length + 1} participant${remoteUsers.length === 0 ? "" : "s"}`
+                  ? `${participantCount} participant${participantCount === 1 ? "" : "s"}`
                   : "Connecting…"}
             </p>
           </div>
@@ -744,7 +953,11 @@ export default function CallModal({
 
         <div className="flex items-center gap-2">
           {screenSharing && (
-            <span className="rounded-full bg-green-500/20 px-3 py-1.5 text-xs font-medium text-green-200">
+            <span className="rounded-full border border-green-400/20 bg-green-500/15 px-3 py-1.5 text-xs font-medium text-green-200">
+              <MonitorUp
+                size={13}
+                className="mr-1 inline"
+              />
               Sharing screen
             </span>
           )}
@@ -753,12 +966,22 @@ export default function CallModal({
             type="button"
             onClick={toggleFullscreen}
             className="rounded-full bg-white/10 p-2.5 transition hover:bg-white/20"
-            aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-            title={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+            aria-label={
+              fullscreen
+                ? "Exit fullscreen"
+                : "Enter fullscreen"
+            }
+            title={
+              fullscreen
+                ? "Exit fullscreen"
+                : "Enter fullscreen"
+            }
           >
-            {fullscreen
-              ? <Minimize size={19} />
-              : <Maximize size={19} />}
+            {fullscreen ? (
+              <Minimize size={19} />
+            ) : (
+              <Maximize size={19} />
+            )}
           </button>
 
           <button
@@ -773,22 +996,25 @@ export default function CallModal({
         </div>
       </header>
 
+      {/* Error message */}
       {error && (
         <div
           role="alert"
-          className="relative z-20 mx-4 rounded-xl border border-red-300/20 bg-red-500/15 px-4 py-3 text-sm text-red-100 sm:mx-7"
+          className="relative z-20 mx-4 flex items-center justify-between gap-3 rounded-xl border border-red-300/20 bg-red-500/15 px-4 py-3 text-sm text-red-100 sm:mx-7"
         >
-          {error}
+          <span>{error}</span>
+
           <button
             type="button"
             onClick={() => setError("")}
-            className="ml-3 underline"
+            aria-label="Dismiss error"
           >
-            Dismiss
+            <X size={17} />
           </button>
         </div>
       )}
 
+      {/* Main call area */}
       <main className="relative z-10 flex min-h-0 flex-1 items-center justify-center p-3 sm:p-6">
         {remoteUsers.length > 0 ? (
           <div
@@ -800,6 +1026,7 @@ export default function CallModal({
           >
             {remoteUsers.map((user) => {
               const name = getRemoteName(user);
+
               const hasVideo = Boolean(
                 user.hasVideo && user.videoTrack
               );
@@ -807,11 +1034,13 @@ export default function CallModal({
               return (
                 <div
                   key={String(user.uid)}
-                  className="relative min-h-0 overflow-hidden rounded-[28px] bg-[#22252c] ring-1 ring-white/10"
+                  className="relative min-h-0 overflow-hidden rounded-[28px] bg-[#20232b] shadow-2xl ring-1 ring-white/10"
                 >
                   <div
                     ref={(element) => {
-                      remoteVideoRefs.current[String(user.uid)] = element;
+                      remoteVideoRefs.current[
+                        String(user.uid)
+                      ] = element;
 
                       if (element && hasVideo) {
                         playRemoteVideo(user);
@@ -823,24 +1052,35 @@ export default function CallModal({
                   />
 
                   {!hasVideo && (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
-                      <div className="flex h-28 w-28 items-center justify-center rounded-full bg-white/10 text-4xl font-semibold ring-1 ring-white/10">
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-gradient-to-br from-[#25283a] to-[#11131a]">
+                      <div className="flex h-28 w-28 items-center justify-center rounded-full bg-white/10 text-4xl font-semibold ring-1 ring-white/15">
                         {name.slice(0, 1).toUpperCase()}
                       </div>
-                      <p className="text-sm text-white/75">
+
+                      <p className="text-sm text-white/80">
                         {name}
                       </p>
+
                       <p className="text-xs text-white/45">
                         Camera off
                       </p>
                     </div>
                   )}
 
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-5">
-                    <span className="rounded-full bg-black/30 px-3 py-1.5 text-sm backdrop-blur-md">
-                      {user.uid === activeSpeaker ? "Speaking · " : ""}
+                  <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 to-transparent p-5">
+                    <span className="rounded-full bg-black/40 px-3 py-1.5 text-sm backdrop-blur-md">
+                      {user.uid === activeSpeaker
+                        ? "Speaking · "
+                        : ""}
                       {name}
                     </span>
+
+                    {user.uid === activeSpeaker && (
+                      <span className="flex items-center gap-1 rounded-full bg-green-500/20 px-2.5 py-1.5 text-xs text-green-200">
+                        <Volume2 size={13} />
+                        Speaking
+                      </span>
+                    )}
                   </div>
                 </div>
               );
@@ -848,8 +1088,17 @@ export default function CallModal({
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center gap-5 text-center">
-            <div className="relative flex h-36 w-36 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/40 to-blue-500/30 text-5xl font-semibold ring-1 ring-white/15 sm:h-44 sm:w-44">
-              {displayName.slice(0, 1).toUpperCase()}
+            <div className="relative flex h-36 w-36 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-violet-500/50 to-blue-500/40 text-5xl font-semibold ring-1 ring-white/20 shadow-[0_0_80px_rgba(120,90,255,0.15)] sm:h-44 sm:w-44">
+              {avatar ? (
+                <img
+                  src={avatar}
+                  alt={displayName}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                displayName.slice(0, 1).toUpperCase()
+              )}
+
               <span
                 className={`absolute inset-0 rounded-full ring-2 ${
                   joined
@@ -863,6 +1112,7 @@ export default function CallModal({
               <h1 className="text-2xl font-semibold">
                 {displayName}
               </h1>
+
               <p className="mt-2 text-sm text-white/60">
                 {error
                   ? "Unable to connect"
@@ -874,6 +1124,7 @@ export default function CallModal({
           </div>
         )}
 
+        {/* Local video preview */}
         {isVideoCall && (
           <div className="absolute bottom-5 right-4 z-20 h-36 w-28 overflow-hidden rounded-2xl bg-[#292c33] shadow-2xl ring-1 ring-white/20 sm:bottom-7 sm:right-7 sm:h-48 sm:w-36">
             {cameraEnabled && !screenSharing ? (
@@ -883,21 +1134,27 @@ export default function CallModal({
               />
             ) : (
               <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-white/65">
-                {screenSharing
-                  ? <MonitorUp size={26} />
-                  : <VideoOff size={26} />}
+                {screenSharing ? (
+                  <MonitorUp size={26} />
+                ) : (
+                  <VideoOff size={26} />
+                )}
+
                 <span className="text-xs">
-                  {screenSharing ? "Sharing screen" : "Camera off"}
+                  {screenSharing
+                    ? "Sharing screen"
+                    : "Camera off"}
                 </span>
               </div>
             )}
 
-            <span className="absolute bottom-2 left-2 rounded-full bg-black/45 px-2 py-1 text-[10px] backdrop-blur">
+            <span className="absolute bottom-2 left-2 rounded-full bg-black/50 px-2 py-1 text-[10px] backdrop-blur">
               You
             </span>
           </div>
         )}
 
+        {/* Floating reaction */}
         {floatingReaction && (
           <div className="pointer-events-none absolute left-1/2 top-1/3 z-30 -translate-x-1/2 animate-bounce text-6xl">
             {floatingReaction}
@@ -905,6 +1162,7 @@ export default function CallModal({
         )}
       </main>
 
+      {/* Reaction picker */}
       {showReactions && (
         <div className="relative z-30 mx-auto mb-3 flex items-center gap-2 rounded-full border border-white/10 bg-[#292b32]/95 p-2 shadow-xl backdrop-blur-xl">
           {REACTIONS.map((reaction) => (
@@ -921,6 +1179,7 @@ export default function CallModal({
         </div>
       )}
 
+      {/* Call controls */}
       <footer className="relative z-20 px-4 pb-7 pt-3 sm:px-7 sm:pb-9">
         <div className="mx-auto flex max-w-xl items-center justify-center gap-3 sm:gap-5">
           <button
@@ -932,12 +1191,22 @@ export default function CallModal({
                 ? "bg-white/15 hover:bg-white/25"
                 : "bg-white text-black hover:bg-white/85"
             }`}
-            aria-label={micEnabled ? "Mute microphone" : "Unmute microphone"}
-            title={micEnabled ? "Mute microphone" : "Unmute microphone"}
+            aria-label={
+              micEnabled
+                ? "Mute microphone"
+                : "Unmute microphone"
+            }
+            title={
+              micEnabled
+                ? "Mute microphone"
+                : "Unmute microphone"
+            }
           >
-            {micEnabled
-              ? <Mic size={23} />
-              : <MicOff size={23} />}
+            {micEnabled ? (
+              <Mic size={23} />
+            ) : (
+              <MicOff size={23} />
+            )}
           </button>
 
           {isVideoCall && (
@@ -950,12 +1219,22 @@ export default function CallModal({
                   ? "bg-white/15 hover:bg-white/25"
                   : "bg-white text-black hover:bg-white/85"
               }`}
-              aria-label={cameraEnabled ? "Turn camera off" : "Turn camera on"}
-              title={cameraEnabled ? "Turn camera off" : "Turn camera on"}
+              aria-label={
+                cameraEnabled
+                  ? "Turn camera off"
+                  : "Turn camera on"
+              }
+              title={
+                cameraEnabled
+                  ? "Turn camera off"
+                  : "Turn camera on"
+              }
             >
-              {cameraEnabled
-                ? <Video size={23} />
-                : <VideoOff size={23} />}
+              {cameraEnabled ? (
+                <Video size={23} />
+              ) : (
+                <VideoOff size={23} />
+              )}
             </button>
           )}
 
@@ -969,8 +1248,16 @@ export default function CallModal({
                   ? "bg-blue-500 hover:bg-blue-400"
                   : "bg-white/15 hover:bg-white/25"
               }`}
-              aria-label={screenSharing ? "Stop screen sharing" : "Share screen"}
-              title={screenSharing ? "Stop screen sharing" : "Share screen"}
+              aria-label={
+                screenSharing
+                  ? "Stop screen sharing"
+                  : "Share screen"
+              }
+              title={
+                screenSharing
+                  ? "Stop screen sharing"
+                  : "Share screen"
+              }
             >
               <MonitorUp size={22} />
             </button>
@@ -978,7 +1265,9 @@ export default function CallModal({
 
           <button
             type="button"
-            onClick={() => setShowReactions((previous) => !previous)}
+            onClick={() =>
+              setShowReactions((previous) => !previous)
+            }
             className="flex h-14 w-14 items-center justify-center rounded-full bg-white/15 transition hover:bg-white/25"
             aria-label="Reactions"
             title="Reactions"
@@ -1008,7 +1297,9 @@ export default function CallModal({
         </div>
 
         <p className="mt-4 text-center text-xs text-white/45">
-          {joined ? "Call connected" : "Connecting securely…"}
+          {joined
+            ? "Call connected"
+            : "Connecting securely…"}
         </p>
       </footer>
     </div>
