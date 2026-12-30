@@ -452,6 +452,45 @@ const pendingShortIndexRef = useRef(null);
   }, 180);
 }, [currentIndex, isAdFree, shortsSinceLastAd]);
 
+  const closeShortsAd = useCallback(() => {
+  const nextIndex = pendingShortIndexRef.current;
+
+  setShowShortsAd(false);
+  setShortsAd(null);
+  setShortsAdSkippable(false);
+  setShortsAdCountdown(0);
+  pendingShortIndexRef.current = null;
+
+  // The next Short becomes the first one counted after the ad.
+  setShortsSinceLastAd(1);
+
+  if (nextIndex !== null) {
+    animateToSlide(nextIndex, true);
+  }
+}, [animateToSlide]);
+
+useEffect(() => {
+  if (!showShortsAd || !shortsAd) return;
+
+  const skipAfter = Number(shortsAd.skipAfterSeconds) || 5;
+
+  setShortsAdCountdown(skipAfter);
+  setShortsAdSkippable(false);
+
+  const timer = setInterval(() => {
+    setShortsAdCountdown((previous) => {
+      if (previous <= 1) {
+        setShortsAdSkippable(true);
+        clearInterval(timer);
+        return 0;
+      }
+      return previous - 1;
+    });
+  }, 1000);
+
+  return () => clearInterval(timer);
+}, [showShortsAd, shortsAd]);
+  
   const snapBack = useCallback(() => {
     setIsAnimating(true);
     setTranslateY(0);
