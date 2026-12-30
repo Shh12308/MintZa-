@@ -296,38 +296,55 @@ export default function NowPlaying() {
     [currentTrack?.id]
   );
 
-const audioAds = (backendAds || []).filter(
-  (ad) =>
-    ad.mediaType === "audio" &&
-    ad.mediaUrl
-);
+const triggerAd = useCallback(async () => {
+  if (adTriggeringRef.current || showAd) return;
 
-if (!audioAds.length) {
-  if (wasPlayingBeforeAd.current) {
+  adTriggeringRef.current = true;
+  wasPlayingBeforeAd.current = playing;
+
+  if (playing) {
     togglePlay();
-    wasPlayingBeforeAd.current = false;
   }
 
-  adTriggeringRef.current = false;
-  return;
-}
+  try {
+    const backendAds = await fetchAds();
 
-const selectedAd =
-  audioAds[Math.floor(Math.random() * audioAds.length)];
+    const audioAds = (backendAds || []).filter(
+      (ad) => ad.mediaType === "audio" && ad.mediaUrl
+    );
 
-setCurrentAd(selectedAd);
-setShowAd(true);
+    if (!audioAds.length) {
+      if (wasPlayingBeforeAd.current) {
+        togglePlay();
+        wasPlayingBeforeAd.current = false;
+      }
+      return;
+    }
+
+    const selectedAd =
+      audioAds[Math.floor(Math.random() * audioAds.length)];
+
+    setCurrentAd(selectedAd);
+    setShowAd(true);
 
     reportAdImpression(selectedAd.id);
+  } catch (error) {
+    console.error("Failed to start audio advert:", error);
 
+    if (wasPlayingBeforeAd.current) {
+      togglePlay();
+      wasPlayingBeforeAd.current = false;
+    }
+  } finally {
     adTriggeringRef.current = false;
-  }, [
-    showAd,
-    playing,
-    togglePlay,
-    fetchAds,
-    reportAdImpression,
-  ]);
+  }
+}, [
+  showAd,
+  playing,
+  togglePlay,
+  fetchAds,
+  reportAdImpression,
+]);
 
   const closeAd = useCallback(() => {
     if (adTimerRef.current) {
