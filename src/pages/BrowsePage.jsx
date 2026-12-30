@@ -362,6 +362,13 @@ const BrowsePage = ({ addToCart }) => {
               const price = Number(product.price);
               const validPrice = Number.isFinite(price) && price >= 0;
 
+            console.log("PRODUCT CART DEBUG:", {
+  product,
+  price: product.price,
+  validPrice,
+  addToCartType: typeof addToCart,
+});
+            
               return (
                 <Grid
                   item
