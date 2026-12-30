@@ -1374,6 +1374,51 @@ useEffect(() => {
         })}
       </div>
 
+            {showShortsAd && shortsAd && (
+        <div
+          className="absolute inset-0 flex flex-col items-center justify-center"
+          style={{
+            background: "#000",
+            zIndex: 100,
+          }}
+        >
+          <div className="absolute top-5 left-5 right-5 flex items-center justify-between">
+            <span className="text-sm font-semibold text-white">
+              Sponsored
+            </span>
+
+            <span className="text-xs text-white">
+              {shortsAdSkippable
+                ? "You can skip this ad"
+                : `Skip in ${shortsAdCountdown}s`}
+            </span>
+          </div>
+
+          <video
+            ref={shortsAdVideoRef}
+            src={shortsAd.mediaUrl}
+            className="w-full h-full object-contain"
+            autoPlay
+            playsInline
+            onEnded={closeShortsAd}
+          />
+
+          {shortsAdSkippable && (
+            <button
+              onClick={closeShortsAd}
+              className="absolute bottom-10 right-5 px-6 py-3 rounded-full font-semibold text-white"
+              style={{
+                background: "var(--accent-color)",
+                border: "none",
+                cursor: "pointer",
+              }}
+            >
+              Skip Ad
+            </button>
+          )}
+        </div>
+      )}
+
       {activeModal === "comments" && (
         <>
           <div className="absolute inset-0 overlay-fade" style={{ background: "rgba(0,0,0,0.5)", zIndex: 50 }} onClick={() => setActiveModal(null)} />
