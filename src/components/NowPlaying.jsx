@@ -5,6 +5,7 @@ import React, {
   useCallback,
 } from "react";
 import { BACKEND } from "../utils/api";
+import { usePremium } from "../context/PremiumContext";
 import { useMusicPlayer } from "../context/MusicPlayerContext";
 import {
   ChevronDown,
@@ -108,11 +109,14 @@ export default function NowPlaying() {
   // STATE
   // ============================================================
 
-  const [userSubscription, setUserSubscription] = useState(null);
-  const [isLoadingSubscription, setIsLoadingSubscription] =
-    useState(true);
-  const [isPremium, setIsPremium] = useState(false);
+    const {
+    isPlus,
+    isElite,
+    loading: isLoadingSubscription,
+  } = usePremium();
 
+  const isPremium = isPlus || isElite;
+  
   const [songsSinceLastAd, setSongsSinceLastAd] = useState(0);
   const [showAd, setShowAd] = useState(false);
   const [adCountdown, setAdCountdown] = useState(
@@ -188,85 +192,6 @@ export default function NowPlaying() {
       setToast("");
       toastTimerRef.current = null;
     }, 2200);
-  }, []);
-
-  // ============================================================
-  // SUBSCRIPTION
-  // ============================================================
-
-  const fetchUserSubscription = useCallback(async () => {
-    try {
-      const token =
-        localStorage.getItem("mintza_token") ||
-        localStorage.getItem("token");
-
-      if (!token) {
-        setIsPremium(false);
-        setIsLoadingSubscription(false);
-        return;
-      }
-
-      const response = await fetch(`${BACKEND}/api/user/me`, {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-      });
-
-      if (!response.ok) {
-        if (response.status === 401 || response.status === 403) {
-          setIsPremium(false);
-
-          setUserSubscription({
-            plan: "free",
-            role: "user",
-          });
-        }
-
-        return;
-      }
-
-      const data = await response.json();
-      const user = data.user || data;
-
-      const plan = user.subscription_plan || "free";
-      const role = user.role || "user";
-      const expires = user.subscription_expires || null;
-
-      setUserSubscription({
-        plan,
-        role,
-        expires,
-      });
-
-      const hasPremiumRole =
-        AD_CONFIG.PREMIUM_ROLES.includes(
-          role.toLowerCase()
-        );
-
-      const hasPremiumPlan =
-        plan.toLowerCase() !== "free";
-
-      const notExpired = expires
-        ? new Date(expires) > new Date()
-        : false;
-
-      setIsPremium(
-        hasPremiumRole ||
-          (hasPremiumPlan && notExpired)
-      );
-    } catch (error) {
-      console.error(
-        "Failed to fetch subscription:",
-        error
-      );
-
-      setIsPremium(false);
-    } finally {
-      setIsLoadingSubscription(false);
-    }
   }, []);
 
   // ============================================================
@@ -938,10 +863,6 @@ export default function NowPlaying() {
     isLoadingSubscription,
     triggerAd,
   ]);
-
-  useEffect(() => {
-    fetchUserSubscription();
-  }, [fetchUserSubscription]);
 
   // ============================================================
   // AD TIMER
