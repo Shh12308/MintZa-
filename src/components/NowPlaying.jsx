@@ -144,6 +144,7 @@ export default function NowPlaying() {
   const touchCurrentY = useRef(null);
 
   const adTimerRef = useRef(null);
+  const adAudioRef = useRef(null);
   const prevTrackIdRef = useRef(null);
   const wasPlayingBeforeAd = useRef(false);
   const songsSinceLastAdRef = useRef(0);
@@ -295,36 +296,27 @@ export default function NowPlaying() {
     [currentTrack?.id]
   );
 
-  const triggerAd = useCallback(async () => {
-    if (adTriggeringRef.current || showAd) {
-      return;
-    }
+const audioAds = (backendAds || []).filter(
+  (ad) =>
+    ad.mediaType === "audio" &&
+    ad.mediaUrl
+);
 
-    adTriggeringRef.current = true;
+if (!audioAds.length) {
+  if (wasPlayingBeforeAd.current) {
+    togglePlay();
+    wasPlayingBeforeAd.current = false;
+  }
 
-    wasPlayingBeforeAd.current = playing;
+  adTriggeringRef.current = false;
+  return;
+}
 
-    if (playing) {
-      togglePlay();
-    }
+const selectedAd =
+  audioAds[Math.floor(Math.random() * audioAds.length)];
 
-    const backendAds = await fetchAds();
-
-    const selectedAd =
-      backendAds?.length > 0
-        ? backendAds[
-            Math.floor(
-              Math.random() * backendAds.length
-            )
-          ]
-        : SAMPLE_ADS[
-            Math.floor(
-              Math.random() * SAMPLE_ADS.length
-            )
-          ];
-
-    setCurrentAd(selectedAd);
-    setShowAd(true);
+setCurrentAd(selectedAd);
+setShowAd(true);
 
     reportAdImpression(selectedAd.id);
 
@@ -923,6 +915,27 @@ export default function NowPlaying() {
     };
   }, [showAd, closeAd]);
 
+useEffect(() => {
+  if (!showAd || !currentAd?.mediaUrl) return;
+
+  const audio = adAudioRef.current;
+  if (!audio) return;
+
+  audio.src = currentAd.mediaUrl;
+  audio.load();
+
+  audio.play().catch((error) => {
+    console.error("Audio advert playback failed:", error);
+  });
+
+  return () => {
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+  };
+}, [showAd, currentAd]);
+
+
   // ============================================================
   // BODY LOCK
   // ============================================================
@@ -1035,147 +1048,131 @@ export default function NowPlaying() {
   // AD SCREEN
   // ============================================================
 
-  if (showAd && currentAd) {
-    return (
-      <div className="fixed inset-0 z-[100] overflow-hidden bg-black text-white select-none">
-        <div className="absolute inset-0">
-          <img
-            src={currentAd.imageUrl}
-            alt=""
-            className="h-full w-full scale-125 object-cover blur-[90px] opacity-30"
-          />
 
-          <div className="absolute inset-0 bg-black/70" />
+if (showAd && currentAd) {
+  return (
+    <div className="fixed inset-0 z-[100] overflow-hidden bg-black text-white select-none">
 
-          <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/65 to-black" />
+      <audio
+        ref={adAudioRef}
+        onEnded={closeAd}
+        preload="auto"
+      />
+
+      <div className="absolute inset-0">
+        <div className="absolute inset-0 bg-gradient-to-b from-emerald-950/60 via-black to-black" />
+        <div className="absolute inset-0 flex items-center justify-center opacity-10">
+          <Disc3 size={300} />
         </div>
+      </div>
 
-        <div className="absolute left-0 right-0 top-0 z-50 h-[3px] bg-white/10">
-          <div
-            className="h-full rounded-r-full transition-[width] duration-1000 linear"
-            style={{
-              width: `${adProgress}%`,
-              backgroundColor:
-                currentAd.brandColor ||
-                GREEN,
-            }}
-          />
-        </div>
-
-        <header
-          className="relative z-10 flex items-center justify-between px-5"
+      <div className="absolute left-0 right-0 top-0 z-50 h-[3px] bg-white/10">
+        <div
+          className="h-full rounded-r-full transition-[width] duration-1000 linear"
           style={{
-            paddingTop:
-              "max(1.25rem, env(safe-area-inset-top))",
+            width: `${adProgress}%`,
+            backgroundColor: GREEN,
           }}
-        >
-          <div className="flex items-center gap-2">
-            <span
-              className="h-2 w-2 rounded-full"
-              style={{
-                backgroundColor:
-                  currentAd.brandColor ||
-                  GREEN,
-              }}
-            />
+        />
+      </div>
 
-            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/45">
-              {currentAd.advertiser ||
-                "Sponsored"}
+      <header
+        className="relative z-10 flex items-center justify-between px-5"
+        style={{
+          paddingTop: "max(1.25rem, env(safe-area-inset-top))",
+        }}
+      >
+        <div className="flex items-center gap-2">
+          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/45">
+            {currentAd.advertiser || "Sponsored"}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5">
+            <Clock size={12} className="text-white/60" />
+            <span className="font-mono text-xs">
+              {formatAdTime(adCountdown)}
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 backdrop-blur-xl">
-              <Clock
-                size={12}
-                className="text-white/60"
-              />
-
-              <span className="font-mono text-xs">
-                {formatAdTime(
-                  adCountdown
-                )}
-              </span>
-            </div>
-
-            {adSkippable && (
-              <button
-                onClick={closeAd}
-                className="flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-bold text-black transition active:scale-95"
-              >
-                <X size={13} />
-                Skip
-              </button>
-            )}
-          </div>
-        </header>
-
-        <main className="relative z-10 flex h-full flex-col items-center justify-center px-7 pb-20">
-          <div className="w-full max-w-[370px]">
-            <div className="aspect-square overflow-hidden rounded-2xl shadow-[0_30px_100px_rgba(0,0,0,0.7)]">
-              <img
-                src={currentAd.imageUrl}
-                alt={currentAd.title}
-                className="h-full w-full object-cover"
-              />
-            </div>
-
-            <div className="mt-8">
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/35">
-                Sponsored
-              </p>
-
-              <h2 className="mt-2 text-3xl font-black tracking-tight">
-                {currentAd.title}
-              </h2>
-
-              <p className="mt-3 text-[15px] leading-6 text-white/50">
-                {currentAd.description}
-              </p>
-            </div>
-
+          {adSkippable && (
             <button
-              onClick={handleAdCtaClick}
-              className="mt-7 w-full rounded-full py-4 text-sm font-bold transition hover:scale-[1.01] active:scale-[0.98]"
-              style={{
-                backgroundColor:
-                  currentAd.brandColor ||
-                  GREEN,
-
-                color: "#000",
-              }}
+              onClick={closeAd}
+              className="flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-bold text-black"
             >
-              {currentAd.ctaText ||
-                "Learn More"}
+              <X size={13} />
+              Skip
             </button>
+          )}
+        </div>
+      </header>
 
-            {!adSkippable && (
-              <p className="mt-5 text-center text-[11px] text-white/25">
-                Skip available in{" "}
-                {adCountdown}s
-              </p>
-            )}
+      <main className="relative z-10 flex h-full flex-col items-center justify-center px-7 pb-20">
+        <div className="w-full max-w-[370px] text-center">
+
+          <div className="mx-auto flex h-48 w-48 items-center justify-center rounded-full border border-emerald-400/20 bg-emerald-500/10 shadow-[0_0_100px_rgba(16,185,129,0.15)]">
+            <Disc3
+              size={110}
+              className="animate-spin text-emerald-400"
+              style={{ animationDuration: "8s" }}
+            />
           </div>
-        </main>
 
-        <div
-          className="absolute bottom-0 left-0 right-0 z-20 text-center"
-          style={{
-            paddingBottom:
-              "max(1.5rem, env(safe-area-inset-bottom))",
-          }}
-        >
+          <p className="mt-10 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-400">
+            Audio Advertisement
+          </p>
+
+          <h2 className="mt-3 text-3xl font-black tracking-tight">
+            {currentAd.title}
+          </h2>
+
+          <p className="mt-3 text-[15px] leading-6 text-white/50">
+            {currentAd.description}
+          </p>
+
+          <div className="mt-8 flex items-center justify-center gap-1">
+            {[...Array(24)].map((_, i) => (
+              <div
+                key={i}
+                className="w-1 rounded-full bg-emerald-400/70 animate-pulse"
+                style={{
+                  height: `${12 + Math.abs(Math.sin(i * 0.7)) * 35}px`,
+                  animationDelay: `${i * 50}ms`,
+                }}
+              />
+            ))}
+          </div>
+
           <button
             onClick={handleAdCtaClick}
-            className="text-[11px] font-medium text-white/30 underline underline-offset-4"
+            className="mt-9 w-full rounded-full bg-emerald-400 py-4 text-sm font-bold text-black transition hover:scale-[1.01] active:scale-[0.98]"
           >
-            Go ad-free with Premium
+            {currentAd.ctaText || "Learn More"}
           </button>
+
+          {!adSkippable && (
+            <p className="mt-5 text-center text-[11px] text-white/35">
+              Skip available in {adCountdown}s
+            </p>
+          )}
         </div>
+      </main>
+
+      <div
+        className="absolute bottom-0 left-0 right-0 z-20 text-center"
+        style={{
+          paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
+        }}
+      >
+        <p className="text-[11px] font-medium text-white/30">
+          Go ad-free with MintZa Plus
+        </p>
       </div>
-    );
-  }
+    </div>
+  );
+}
 
   // ============================================================
   // NOW PLAYING
