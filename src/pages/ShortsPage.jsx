@@ -121,7 +121,7 @@ const [showShortsAd, setShowShortsAd] = useState(false);
 const [shortsAd, setShortsAd] = useState(null);
 const [shortsAdSkippable, setShortsAdSkippable] = useState(false);
 const [shortsAdCountdown, setShortsAdCountdown] = useState(0);
-const [shortsSinceLastAd, setShortsSinceLastAd] = useState(0);
+const [shortsSinceLastAd, setShortsSinceLastAd] = useState(1);
 
 const shortsAdVideoRef = useRef(null);
 const pendingShortIndexRef = useRef(null);
@@ -388,18 +388,69 @@ const pendingShortIndexRef = useRef(null);
     setTranslateY(adj);
   }, [currentIndex, videos.length, activeModal, isAnimating]);
 
-  const animateToSlide = useCallback((ni) => {
-    setIsAnimating(true);
-    setTranslateY((ni > currentIndex ? -1 : 1) * window.innerHeight);
-    setTimeout(() => {
-      if (isMountedRef.current) {
-        setCurrentIndex(ni);
-        setTranslateY(0);
-        setIsAnimating(false);
-        setProgress(0);
+  const animateToSlide = useCallback(async (ni, bypassAd = false) => {
+  // Show a video ad after every 5 Shorts for Free members.
+  if (
+    !isAdFree &&
+    !bypassAd &&
+    ni > currentIndex &&
+    shortsSinceLastAd >= 5
+  ) {
+    try {
+      const res = await axios.get(`${BACKEND}/api/ads/shorts`, {
+        headers: getAuthHeaders(),
+      });
+
+      const ads = (res.data?.ads || []).filter(
+        (ad) => ad.mediaUrl && ad.mediaType === "video"
+      );
+
+      if (ads.length > 0) {
+        const selectedAd = ads[Math.floor(Math.random() * ads.length)];
+
+        videoRefs.current[currentIndex]?.pause();
+        pendingShortIndexRef.current = ni;
+        setShortsAd(selectedAd);
+        setShortsAdSkippable(false);
+        setShortsAdCountdown(
+          Number(selectedAd.durationSeconds) || 15
+        );
+        setShowShortsAd(true);
+
+        const token = localStorage.getItem("mintza_token");
+        if (token) {
+          axios.post(
+            `${BACKEND}/api/ads/impression`,
+            { adId: selectedAd.id, placement: "shorts" },
+            { headers: getAuthHeaders() }
+          ).catch(() => {});
+        }
+
+        return;
       }
-    }, 180);
-  }, [currentIndex]);
+    } catch (err) {
+      console.error("Shorts ad fetch failed:", err);
+    }
+
+    setShortsSinceLastAd(0);
+  }
+
+  setIsAnimating(true);
+  setTranslateY((ni > currentIndex ? -1 : 1) * window.innerHeight);
+
+  setTimeout(() => {
+    if (isMountedRef.current) {
+      setCurrentIndex(ni);
+      setTranslateY(0);
+      setIsAnimating(false);
+      setProgress(0);
+
+      if (ni > currentIndex && !bypassAd) {
+        setShortsSinceLastAd((prev) => prev + 1);
+      }
+    }
+  }, 180);
+}, [currentIndex, isAdFree, shortsSinceLastAd]);
 
   const snapBack = useCallback(() => {
     setIsAnimating(true);
