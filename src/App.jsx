@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 
 import "./styles/global.css";
 import { AccountStatusProvider } from "./context/AccountStatusContext";
+import { CartProvider } from "./context/CartContext";
 
 import ErrorBoundary from "./components/ErrorBoundary";
 import { InternetStatusProvider } from "./context/InternetStatusContext";
@@ -31,27 +32,29 @@ function App() {
   }, []);
 
   return (
-    <InternetStatusProvider>
-      <MusicPlayerProvider>
-        <UnifiedVideoProvider>
-          <GameProvider>
-            <ErrorBoundary>
-              <BrowserRouter>
-                <AccountStatusProvider>
-                  <StoryProvider>
-                    <Suspense fallback={<LoadingSpinner />}>
-                      <AppRoutes />
-                    </Suspense>
+    <CartProvider>
+      <InternetStatusProvider>
+        <MusicPlayerProvider>
+          <UnifiedVideoProvider>
+            <GameProvider>
+              <ErrorBoundary>
+                <BrowserRouter>
+                  <AccountStatusProvider>
+                    <StoryProvider>
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <AppRoutes />
+                      </Suspense>
 
-                    <GlobalMusicPlayer />
-                  </StoryProvider>
-                </AccountStatusProvider>
-              </BrowserRouter>
-            </ErrorBoundary>
-          </GameProvider>
-        </UnifiedVideoProvider>
-      </MusicPlayerProvider>
-    </InternetStatusProvider>
+                      <GlobalMusicPlayer />
+                    </StoryProvider>
+                  </AccountStatusProvider>
+                </BrowserRouter>
+              </ErrorBoundary>
+            </GameProvider>
+          </UnifiedVideoProvider>
+        </MusicPlayerProvider>
+      </InternetStatusProvider>
+    </CartProvider>
   );
 }
 
