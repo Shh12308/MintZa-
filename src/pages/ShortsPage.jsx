@@ -9,6 +9,7 @@ import {
   Reply, Repeat, Download, Users, QrCode, Link2, Mail, Phone,
   Plus, Eye
 } from "lucide-react";
+import { usePremium } from "../context/PremiumContext";
 import { BACKEND} from "../utils/api"
 
 const GIPHY_API_KEY = process.env.REACT_APP_GIPHY_API_KEY || "dc6zaTOxFJmzC"; // public beta key fallback
@@ -113,6 +114,17 @@ function Toast({ message, type, onClose }) {
 export default function ShortsPage() {
   const navigate = useNavigate();
   const { id } = useParams();
+  const { isPlus, isElite } = usePremium();
+const isAdFree = isPlus || isElite;
+
+const [showShortsAd, setShowShortsAd] = useState(false);
+const [shortsAd, setShortsAd] = useState(null);
+const [shortsAdSkippable, setShortsAdSkippable] = useState(false);
+const [shortsAdCountdown, setShortsAdCountdown] = useState(0);
+const [shortsSinceLastAd, setShortsSinceLastAd] = useState(0);
+
+const shortsAdVideoRef = useRef(null);
+const pendingShortIndexRef = useRef(null);
   const [videos, setVideos] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
