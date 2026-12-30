@@ -16,19 +16,22 @@ import {
   InputAdornment,
   Stack,
 } from "@mui/material";
-import { alpha } from "@mui/material/styles";
 import SearchIcon from "@mui/icons-material/Search";
 import ShoppingCartOutlinedIcon from "@mui/icons-material/ShoppingCartOutlined";
 import LocalFireDepartmentOutlinedIcon from "@mui/icons-material/LocalFireDepartmentOutlined";
 import RefreshIcon from "@mui/icons-material/Refresh";
+
 import { getProducts } from "../utils/api";
+import { useCart } from "../context/CartContext";
 
 const FALLBACK_IMAGE =
   "https://placehold.co/600x600/181818/aaaaaa?text=No+Image";
 
 const categories = ["All", "Physical", "Digital"];
 
-const BrowsePage = ({ addToCart }) => {
+const BrowsePage = () => {
+  const { addToCart } = useCart();
+
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -39,7 +42,7 @@ const BrowsePage = ({ addToCart }) => {
   const [retry, setRetry] = useState(0);
   const [cartMessage, setCartMessage] = useState("");
 
-  // Debounce search to avoid making an API request on every keystroke.
+  // Debounce search.
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(search.trim());
@@ -48,7 +51,7 @@ const BrowsePage = ({ addToCart }) => {
     return () => clearTimeout(timer);
   }, [search]);
 
-  // Load products and ignore outdated responses.
+  // Load products.
   useEffect(() => {
     let active = true;
 
@@ -80,7 +83,9 @@ const BrowsePage = ({ addToCart }) => {
                 : null;
 
         if (!data) {
-          throw new Error("Unexpected product response from the server.");
+          throw new Error(
+            "Unexpected product response from the server."
+          );
         }
 
         if (active) {
@@ -90,7 +95,9 @@ const BrowsePage = ({ addToCart }) => {
         console.error("Failed to load products:", err);
 
         if (active) {
-          setError("We couldn't load the products. Please try again.");
+          setError(
+            "We couldn't load the products. Please try again."
+          );
           setProducts([]);
         }
       } finally {
@@ -107,7 +114,7 @@ const BrowsePage = ({ addToCart }) => {
     };
   }, [filter, debouncedSearch, retry]);
 
-  // Sort without changing the original API data.
+  // Sort products.
   const visibleProducts = useMemo(() => {
     const result = [...products];
 
@@ -124,7 +131,9 @@ const BrowsePage = ({ addToCart }) => {
 
       case "name":
         return result.sort((a, b) =>
-          String(a.name || "").localeCompare(String(b.name || ""))
+          String(a.name || "").localeCompare(
+            String(b.name || "")
+          )
         );
 
       default:
@@ -132,18 +141,34 @@ const BrowsePage = ({ addToCart }) => {
     }
   }, [products, sort]);
 
+  // Add product to shared cart.
   const handleAddToCart = (product) => {
     try {
       if (typeof addToCart !== "function") {
-        console.error("addToCart is not configured.");
+        console.error("Cart is not configured.");
         return;
       }
 
-      addToCart(product);
-      setCartMessage(`${product.name || "Product"} added to cart`);
-      setTimeout(() => setCartMessage(""), 2500);
+      if (product.id == null && product._id == null) {
+        console.error("Cannot add product without an ID:", product);
+        return;
+      }
+
+      addToCart({
+        ...product,
+        id: product.id ?? product._id,
+      });
+
+      setCartMessage(
+        `${product.name || "Product"} added to cart`
+      );
+
+      setTimeout(() => {
+        setCartMessage("");
+      }, 2500);
     } catch (err) {
       console.error("Failed to add product to cart:", err);
+      setCartMessage("Unable to add product to cart.");
     }
   };
 
@@ -216,8 +241,12 @@ const BrowsePage = ({ addToCart }) => {
                 borderRadius: 3,
                 color: "#fff",
                 "& fieldset": { borderColor: "#333" },
-                "&:hover fieldset": { borderColor: "#ff3b69" },
-                "&.Mui-focused fieldset": { borderColor: "#ff3b69" },
+                "&:hover fieldset": {
+                  borderColor: "#ff3b69",
+                },
+                "&.Mui-focused fieldset": {
+                  borderColor: "#ff3b69",
+                },
               },
             }}
             slotProps={{
@@ -246,12 +275,17 @@ const BrowsePage = ({ addToCart }) => {
                 sx={{
                   flexShrink: 0,
                   fontWeight: 700,
-                  color: filter === category ? "#fff" : "#bbb",
+                  color:
+                    filter === category ? "#fff" : "#bbb",
                   bgcolor:
-                    filter === category ? "#ff3b69" : "#252525",
+                    filter === category
+                      ? "#ff3b69"
+                      : "#252525",
                   "&:hover": {
                     bgcolor:
-                      filter === category ? "#e72d5a" : "#353535",
+                      filter === category
+                        ? "#e72d5a"
+                        : "#353535",
                   },
                 }}
               />
@@ -273,6 +307,7 @@ const BrowsePage = ({ addToCart }) => {
             <Typography variant="h6" sx={{ fontWeight: 800 }}>
               For you
             </Typography>
+
             <Typography variant="caption" color="text.secondary">
               {loading
                 ? "Finding products..."
@@ -294,13 +329,23 @@ const BrowsePage = ({ addToCart }) => {
                 borderRadius: 2,
                 "& fieldset": { borderColor: "#333" },
               },
-              "& .MuiSvgIcon-root": { color: "#aaa" },
+              "& .MuiSvgIcon-root": {
+                color: "#aaa",
+              },
             }}
           >
-            <MenuItem value="recommended">Recommended</MenuItem>
-            <MenuItem value="price-low">Price: Low to high</MenuItem>
-            <MenuItem value="price-high">Price: High to low</MenuItem>
-            <MenuItem value="name">Name: A to Z</MenuItem>
+            <MenuItem value="recommended">
+              Recommended
+            </MenuItem>
+            <MenuItem value="price-low">
+              Price: Low to high
+            </MenuItem>
+            <MenuItem value="price-high">
+              Price: High to low
+            </MenuItem>
+            <MenuItem value="name">
+              Name: A to Z
+            </MenuItem>
           </TextField>
         </Stack>
 
@@ -308,6 +353,7 @@ const BrowsePage = ({ addToCart }) => {
         {loading && products.length === 0 && (
           <Box sx={{ textAlign: "center", py: 10 }}>
             <CircularProgress sx={{ color: "#ff3b69" }} />
+
             <Typography sx={{ mt: 2 }} color="text.secondary">
               Loading your next favorite find...
             </Typography>
@@ -318,9 +364,12 @@ const BrowsePage = ({ addToCart }) => {
         {!loading && error && (
           <Box sx={{ textAlign: "center", py: 8 }}>
             <Typography variant="h6">{error}</Typography>
+
             <Button
               startIcon={<RefreshIcon />}
-              onClick={() => setRetry((value) => value + 1)}
+              onClick={() =>
+                setRetry((value) => value + 1)
+              }
               sx={{ mt: 2, color: "#ff6b8e" }}
             >
               Try again
@@ -331,13 +380,21 @@ const BrowsePage = ({ addToCart }) => {
         {/* Empty state */}
         {!loading && !error && visibleProducts.length === 0 && (
           <Box sx={{ textAlign: "center", py: 10 }}>
-            <SearchIcon sx={{ fontSize: 48, color: "#666" }} />
+            <SearchIcon
+              sx={{ fontSize: 48, color: "#666" }}
+            />
+
             <Typography variant="h6" sx={{ mt: 1 }}>
               No products found
             </Typography>
-            <Typography color="text.secondary" sx={{ mt: 1 }}>
+
+            <Typography
+              color="text.secondary"
+              sx={{ mt: 1 }}
+            >
               Try another search or explore a different category.
             </Typography>
+
             <Button
               onClick={() => {
                 setSearch("");
@@ -355,20 +412,17 @@ const BrowsePage = ({ addToCart }) => {
           <Grid container spacing={{ xs: 1.2, sm: 2, md: 2.5 }}>
             {visibleProducts.map((product, index) => {
               const image =
-                Array.isArray(product.images) && product.images.length
+                Array.isArray(product.images) &&
+                product.images.length
                   ? product.images[0]
-                  : product.image || product.image_url || FALLBACK_IMAGE;
+                  : product.image ||
+                    product.image_url ||
+                    FALLBACK_IMAGE;
 
               const price = Number(product.price);
-              const validPrice = Number.isFinite(price) && price >= 0;
+              const validPrice =
+                Number.isFinite(price) && price >= 0;
 
-            console.log("PRODUCT CART DEBUG:", {
-  product,
-  price: product.price,
-  validPrice,
-  addToCartType: typeof addToCart,
-});
-            
               return (
                 <Grid
                   item
@@ -376,7 +430,11 @@ const BrowsePage = ({ addToCart }) => {
                   sm={4}
                   md={3}
                   lg={2.4}
-                  key={product.id ?? product._id ?? `${product.name}-${index}`}
+                  key={
+                    product.id ??
+                    product._id ??
+                    `${product.name}-${index}`
+                  }
                 >
                   <Card
                     sx={{
@@ -388,14 +446,23 @@ const BrowsePage = ({ addToCart }) => {
                       color: "#fff",
                       border: "1px solid #292929",
                       borderRadius: { xs: 2, sm: 3 },
-                      transition: "transform 0.2s, border-color 0.2s",
+                      transition:
+                        "transform 0.2s, border-color 0.2s",
                       "&:hover": {
-                        transform: { xs: "none", sm: "translateY(-4px)" },
+                        transform: {
+                          xs: "none",
+                          sm: "translateY(-4px)",
+                        },
                         borderColor: "#555",
                       },
                     }}
                   >
-                    <Box sx={{ position: "relative", bgcolor: "#252525" }}>
+                    <Box
+                      sx={{
+                        position: "relative",
+                        bgcolor: "#252525",
+                      }}
+                    >
                       <CardMedia
                         component="img"
                         image={image}
@@ -434,7 +501,9 @@ const BrowsePage = ({ addToCart }) => {
                       sx={{
                         p: { xs: 1.2, sm: 1.6 },
                         flexGrow: 1,
-                        "&:last-child": { pb: 1.5 },
+                        "&:last-child": {
+                          pb: 1.5,
+                        },
                       }}
                     >
                       <Typography
@@ -473,7 +542,10 @@ const BrowsePage = ({ addToCart }) => {
                       <Box sx={{ mt: 1.3, mb: 1.2 }}>
                         <Typography
                           sx={{
-                            fontSize: { xs: "1.2rem", sm: "1.45rem" },
+                            fontSize: {
+                              xs: "1.2rem",
+                              sm: "1.45rem",
+                            },
                             fontWeight: 900,
                             color: "#ff6688",
                             letterSpacing: -0.5,
@@ -493,7 +565,10 @@ const BrowsePage = ({ addToCart }) => {
                           variant="caption"
                           color="text.secondary"
                           sx={{
-                            display: { xs: "none", sm: "-webkit-box" },
+                            display: {
+                              xs: "none",
+                              sm: "-webkit-box",
+                            },
                             WebkitLineClamp: 2,
                             WebkitBoxOrient: "vertical",
                             overflow: "hidden",
@@ -508,21 +583,31 @@ const BrowsePage = ({ addToCart }) => {
                         fullWidth
                         size="small"
                         variant="contained"
-                        startIcon={<ShoppingCartOutlinedIcon />}
+                        startIcon={
+                          <ShoppingCartOutlinedIcon />
+                        }
                         disabled={
                           !validPrice ||
-                          typeof addToCart !== "function"
+                          (product.id == null &&
+                            product._id == null)
                         }
-                        onClick={() => handleAddToCart(product)}
+                        onClick={() =>
+                          handleAddToCart(product)
+                        }
                         sx={{
                           mt: "auto",
                           py: 1,
                           borderRadius: 2,
                           fontWeight: 800,
-                          fontSize: { xs: 11, sm: 13 },
+                          fontSize: {
+                            xs: 11,
+                            sm: 13,
+                          },
                           textTransform: "none",
                           bgcolor: "#ff3b69",
-                          "&:hover": { bgcolor: "#e52d59" },
+                          "&:hover": {
+                            bgcolor: "#e52d59",
+                          },
                           "&.Mui-disabled": {
                             bgcolor: "#383838",
                             color: "#888",
@@ -539,7 +624,7 @@ const BrowsePage = ({ addToCart }) => {
           </Grid>
         )}
 
-        {/* Small indicator while updating search or filters */}
+        {/* Updating indicator */}
         {loading && products.length > 0 && (
           <Box
             sx={{
@@ -548,11 +633,14 @@ const BrowsePage = ({ addToCart }) => {
               py: 3,
             }}
           >
-            <CircularProgress size={24} sx={{ color: "#ff3b69" }} />
+            <CircularProgress
+              size={24}
+              sx={{ color: "#ff3b69" }}
+            />
           </Box>
         )}
 
-        {/* Add-to-cart feedback */}
+        {/* Cart feedback */}
         {cartMessage && (
           <Box
             role="status"
