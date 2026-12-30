@@ -878,80 +878,54 @@ const triggerAd = useCallback(async () => {
   // ============================================================
 
   useEffect(() => {
-    if (!showAd) return;
-
-    setAdCountdown(
-      AD_CONFIG.AD_DURATION
-    );
-
-    setAdSkippable(false);
-    setAdProgress(0);
-
-    adTimerRef.current = setInterval(() => {
-      setAdCountdown((previous) => {
-        const next = previous - 1;
-
-        const progressValue =
-          ((AD_CONFIG.AD_DURATION -
-            next) /
-            AD_CONFIG.AD_DURATION) *
-          100;
-
-        setAdProgress(
-          Math.min(100, progressValue)
-        );
-
-        if (next <= 0) {
-          clearInterval(
-            adTimerRef.current
-          );
-
-          adTimerRef.current = null;
-
-          closeAd();
-
-          return 0;
-        }
-
-        if (next <= 5) {
-          setAdSkippable(true);
-        }
-
-        return next;
-      });
-    }, 1000);
-
-    return () => {
-      if (adTimerRef.current) {
-        clearInterval(
-          adTimerRef.current
-        );
-
-        adTimerRef.current = null;
-      }
-    };
-  }, [showAd, closeAd]);
-
-useEffect(() => {
-  if (!showAd || !currentAd?.mediaUrl) return;
+  if (!showAd || !currentAd) return;
 
   const audio = adAudioRef.current;
-  if (!audio) return;
+  let elapsed = 0;
+  let adDuration =
+    Number(currentAd.durationSeconds) || AD_CONFIG.AD_DURATION;
 
-  audio.src = currentAd.mediaUrl;
-  audio.load();
+  setAdCountdown(adDuration);
+  setAdSkippable(false);
+  setAdProgress(0);
 
-  audio.play().catch((error) => {
-    console.error("Audio advert playback failed:", error);
-  });
+  const updateDuration = () => {
+    if (Number.isFinite(audio?.duration) && audio.duration > 0) {
+      adDuration = audio.duration;
+      setAdCountdown(Math.ceil(adDuration));
+    }
+  };
+
+  audio?.addEventListener("loadedmetadata", updateDuration);
+
+  const skipAfter =
+    Number(currentAd.skipAfterSeconds ?? 5);
+
+  adTimerRef.current = setInterval(() => {
+    elapsed += 1;
+
+    setAdCountdown(
+      Math.max(0, Math.ceil(adDuration - elapsed))
+    );
+
+    setAdProgress(
+      Math.min(100, (elapsed / adDuration) * 100)
+    );
+
+    if (elapsed >= skipAfter) {
+      setAdSkippable(true);
+    }
+  }, 1000);
 
   return () => {
-    audio.pause();
-    audio.removeAttribute("src");
-    audio.load();
+    if (adTimerRef.current) {
+      clearInterval(adTimerRef.current);
+      adTimerRef.current = null;
+    }
+
+    audio?.removeEventListener("loadedmetadata", updateDuration);
   };
 }, [showAd, currentAd]);
-
 
   // ============================================================
   // BODY LOCK
