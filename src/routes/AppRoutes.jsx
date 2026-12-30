@@ -125,6 +125,10 @@ const CreatorDashboard = lazy(
   () => import("../pages/CreatorDashboard")
 );
 
+const CartPage = lazy(
+  () => import("../pages/CartPage")
+);
+
 const MusicUploadPage = lazy(
   () => import("../pages/UploadMusicPage")
 );
@@ -735,6 +739,11 @@ function AppRoutes() {
           path="/games"
           element={<GamesHub />}
         />
+
+        <Route
+  path="/cart"
+  element={<CartPage />}
+/>
 
         <Route
           path="/games/clicker"
