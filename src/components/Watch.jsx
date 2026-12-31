@@ -2950,7 +2950,7 @@ useEffect(() => {
                 <video
                   ref={videoAdRef}
                   src={currentVideoAd.mediaUrl}
-                  className="w-full h-full object-contain"
+                  className="relative z-0 w-full h-full object-contain"
                   autoPlay
                   playsInline
                   onEnded={closeVideoAd}
@@ -2974,7 +2974,7 @@ onTimeUpdate={(e) => {
                 {videoAdSkippable && (
                   <button
                     onClick={closeVideoAd}
-                    className="absolute bottom-6 right-6 rounded-lg bg-white px-5 py-3 font-semibold text-black"
+                    className="absolute z-[110] bottom-6 right-6 rounded-lg bg-white px-6 py-4 font-bold text-black shadow-xl cursor-pointer pointer-events-auto"
                   >
                     Skip Ad
                   </button>
