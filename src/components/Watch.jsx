@@ -2972,18 +2972,12 @@ const pendingVideoRef = useRef(null);
                   className="w-full h-full object-contain"
                   autoPlay
                   playsInline
-                  onEnded={() => {
-                    setShowVideoAd(false);
-                    setCurrentVideoAd(null);
-                  }}
+                  onEnded={closeVideoAd}
                 />
 
                 {videoAdSkippable && (
                   <button
-                    onClick={() => {
-                      setShowVideoAd(false);
-                      setCurrentVideoAd(null);
-                    }}
+                    onClick={closeVideoAd}
                     className="absolute bottom-6 right-6 rounded-lg bg-white px-5 py-3 font-semibold text-black"
                   >
                     Skip Ad
