@@ -1566,78 +1566,72 @@ const pendingVideoRef = useRef(null);
   /* ==========================================================
      VIDEO LOADING
   ========================================================== */
+useEffect(() => {
+  if (!routeId) return;
 
-  
-  useEffect(() => {
-    if (!routeId) return;
+  if (!/^\d+$/.test(String(routeId))) {
+    navigate('/', { replace: true });
+    return;
+  }
 
-    if (!/^\d+$/.test(String(routeId))) {
-      navigate('/', { replace: true });
-      return;
-    }
+  const videoAlreadyLoaded =
+    currentVideo &&
+    String(currentVideo.id) === String(routeId);
 
-    if (
-      currentVideo &&
-      String(currentVideo.id) === String(routeId)
-    ) {
-      return;
-    }
+  let cancelled = false;
 
-    let cancelled = false;
+  const loadVideoWithAd = async () => {
+    if (!isAdFree) {
+      try {
+        const response = await fetch(
+          `${BACKEND}/api/ads/video`,
+          {
+            headers: authHeaders(),
+            credentials: 'include',
+          }
+        );
 
-    const loadVideoWithAd = async () => {
-      if (!isAdFree) {
-        try {
-          const response = await fetch(
-            `${BACKEND}/api/ads/video`,
-            {
-              headers: authHeaders(),
-              credentials: 'include',
-            }
+        if (response.ok) {
+          const data = await response.json();
+          const ads = (data.ads || []).filter(
+            (ad) =>
+              ad.mediaUrl &&
+              ad.mediaType === 'video'
           );
 
-          if (response.ok) {
-            const data = await response.json();
-            const ads = (data.ads || []).filter(
-              (ad) =>
-                ad.mediaUrl &&
-                ad.mediaType === 'video'
+          if (!cancelled && ads.length > 0) {
+            const selectedAd =
+              ads[Math.floor(Math.random() * ads.length)];
+
+            setCurrentVideoAd(selectedAd);
+            setVideoAdSkippable(false);
+            setVideoAdCountdown(
+              Number(selectedAd.skipAfterSeconds) || 5
             );
-
-            if (!cancelled && ads.length > 0) {
-              const selectedAd =
-                ads[Math.floor(Math.random() * ads.length)];
-
-              setCurrentVideoAd(selectedAd);
-              setVideoAdSkippable(false);
-              setVideoAdCountdown(
-                Number(selectedAd.skipAfterSeconds) || 5
-              );
-              setShowVideoAd(true);
-            }
+            setShowVideoAd(true);
           }
-        } catch (err) {
-          console.error('Video ad fetch failed:', err);
         }
+      } catch (err) {
+        console.error('Video ad fetch failed:', err);
       }
+    }
 
-      if (!cancelled) {
-        loadVideoById(routeId);
-      }
-    };
+    if (!cancelled && !videoAlreadyLoaded) {
+      loadVideoById(routeId);
+    }
+  };
 
-    loadVideoWithAd();
+  loadVideoWithAd();
 
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    routeId,
-    currentVideo,
-    navigate,
-    loadVideoById,
-    isAdFree,
-  ]);
+  return () => {
+    cancelled = true;
+  };
+}, [
+  routeId,
+  navigate,
+  loadVideoById,
+  isAdFree,
+]);
 
     // Pause the main video while an advert is playing.
   useEffect(() => {
