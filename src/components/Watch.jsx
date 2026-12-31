@@ -1567,39 +1567,78 @@ const pendingVideoRef = useRef(null);
      VIDEO LOADING
   ========================================================== */
 
+  
   useEffect(() => {
     if (!routeId) return;
 
-    /*
-     * Do not allow things such as:
-     *
-     * /watch/recommended
-     *
-     * to hit a numeric video endpoint.
-     */
     if (!/^\d+$/.test(String(routeId))) {
-      navigate('/', {
-        replace: true,
-      });
-
+      navigate('/', { replace: true });
       return;
     }
 
     if (
       currentVideo &&
-      String(currentVideo.id) ===
-        String(routeId)
+      String(currentVideo.id) === String(routeId)
     ) {
       return;
     }
 
-    loadVideoById(routeId);
+    let cancelled = false;
+
+    const loadVideoWithAd = async () => {
+      if (!isAdFree) {
+        try {
+          const response = await fetch(
+            `${BACKEND}/api/ads/video`,
+            {
+              headers: authHeaders(),
+              credentials: 'include',
+            }
+          );
+
+          if (response.ok) {
+            const data = await response.json();
+            const ads = (data.ads || []).filter(
+              (ad) =>
+                ad.mediaUrl &&
+                ad.mediaType === 'video'
+            );
+
+            if (!cancelled && ads.length > 0) {
+              const selectedAd =
+                ads[Math.floor(Math.random() * ads.length)];
+
+              setCurrentVideoAd(selectedAd);
+              setVideoAdSkippable(false);
+              setVideoAdCountdown(
+                Number(selectedAd.skipAfterSeconds) || 5
+              );
+              setShowVideoAd(true);
+            }
+          }
+        } catch (err) {
+          console.error('Video ad fetch failed:', err);
+        }
+      }
+
+      if (!cancelled) {
+        loadVideoById(routeId);
+      }
+    };
+
+    loadVideoWithAd();
+
+    return () => {
+      cancelled = true;
+    };
   }, [
     routeId,
     currentVideo,
     navigate,
     loadVideoById,
+    isAdFree,
   ]);
+
 
   /* ==========================================================
      LOAD RECOMMENDATIONS
