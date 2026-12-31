@@ -309,6 +309,224 @@ function CallRecordingCard({ call }) {
 // MAIN DASHBOARD
 // ------------------------------------------------------------
 
+
+function AdminVideoAdForm() {
+  const [title, setTitle] = useState("");
+  const [advertiser, setAdvertiser] = useState("");
+  const [description, setDescription] = useState("");
+  const [placement, setPlacement] = useState("video_player");
+  const [skipAfterSeconds, setSkipAfterSeconds] = useState("5");
+  const [durationSeconds, setDurationSeconds] = useState("");
+  const [priority, setPriority] = useState("0");
+  const [video, setVideo] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setMessage("");
+    setError("");
+
+    if (!video) {
+      setError("Please select an MP4 or WebM video.");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("video", video);
+    formData.append("title", title);
+    formData.append("advertiser", advertiser);
+    formData.append("description", description);
+    formData.append("placement", placement);
+    formData.append("skipAfterSeconds", skipAfterSeconds);
+    formData.append("durationSeconds", durationSeconds);
+    formData.append("priority", priority);
+
+    const token = localStorage.getItem("mintza_token");
+
+    setUploading(true);
+
+    try {
+      const response = await fetch(
+        apiUrl("/api/admin/ads/video"),
+        {
+          method: "POST",
+          credentials: "include",
+          headers: token
+            ? { Authorization: `Bearer ${token}` }
+            : {},
+          body: formData,
+        }
+      );
+
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(
+          data?.error || `Upload failed (${response.status})`
+        );
+      }
+
+      setMessage("Video advert uploaded successfully.");
+      setTitle("");
+      setAdvertiser("");
+      setDescription("");
+      setPlacement("video_player");
+      setSkipAfterSeconds("5");
+      setDurationSeconds("");
+      setPriority("0");
+      setVideo(null);
+
+      e.target.reset();
+    } catch (err) {
+      setError(err.message || "Video advert upload failed.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="max-w-2xl space-y-5">
+      <div>
+        <h2 className="text-xl font-bold">Upload Video Advert</h2>
+        <p className="text-sm text-gray-500 mt-1">
+          Upload an MP4 or WebM advert. Maximum file size: 100 MB.
+        </p>
+      </div>
+
+      {message && (
+        <div className="p-3 rounded bg-green-50 text-green-700">
+          {message}
+        </div>
+      )}
+
+      {error && (
+        <div className="p-3 rounded bg-red-50 text-red-700">
+          {error}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="block text-sm font-medium mb-1">
+            Advert title *
+          </label>
+          <input
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="w-full border rounded p-2"
+            placeholder="Advert title"
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium mb-1">
+            Advertiser
+          </label>
+          <input
+            value={advertiser}
+            onChange={(e) => setAdvertiser(e.target.value)}
+            className="w-full border rounded p-2"
+            placeholder="Company or advertiser name"
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium mb-1">
+            Description
+          </label>
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className="w-full border rounded p-2"
+            rows={3}
+            placeholder="Optional description"
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium mb-1">
+            Advert placement *
+          </label>
+          <select
+            value={placement}
+            onChange={(e) => setPlacement(e.target.value)}
+            className="w-full border rounded p-2"
+          >
+            <option value="video_player">Regular videos</option>
+            <option value="shorts">Shorts</option>
+          </select>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-sm font-medium mb-1">
+              Skip after (seconds)
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={skipAfterSeconds}
+              onChange={(e) => setSkipAfterSeconds(e.target.value)}
+              className="w-full border rounded p-2"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">
+              Duration (seconds)
+            </label>
+            <input
+              type="number"
+              min="1"
+              value={durationSeconds}
+              onChange={(e) => setDurationSeconds(e.target.value)}
+              className="w-full border rounded p-2"
+              placeholder="Optional"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">
+              Priority
+            </label>
+            <input
+              type="number"
+              value={priority}
+              onChange={(e) => setPriority(e.target.value)}
+              className="w-full border rounded p-2"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium mb-1">
+            Video file *
+          </label>
+          <input
+            required
+            type="file"
+            accept="video/mp4,video/webm"
+            onChange={(e) => setVideo(e.target.files?.[0] || null)}
+            className="w-full border rounded p-2"
+          />
+        </div>
+
+        <button
+          type="submit"
+          disabled={uploading}
+          className="px-5 py-3 rounded bg-yellow-400 text-black font-semibold disabled:opacity-50"
+        >
+          {uploading ? "Uploading video..." : "Upload Advert"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+
 export default function AdminDashboard() {
   const { admin, checking, error: authError } = useAdminAuth();
 
