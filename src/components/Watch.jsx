@@ -1639,6 +1639,32 @@ const pendingVideoRef = useRef(null);
     isAdFree,
   ]);
 
+    // Pause the main video while an advert is playing.
+  useEffect(() => {
+    if (!showVideoAd || !currentVideoAd) return;
+
+    videoRef.current?.pause();
+
+    const skipAfter =
+      Number(currentVideoAd.skipAfterSeconds) || 5;
+
+    setVideoAdCountdown(skipAfter);
+    setVideoAdSkippable(false);
+
+    const timer = setInterval(() => {
+      setVideoAdCountdown((previous) => {
+        if (previous <= 1) {
+          clearInterval(timer);
+          setVideoAdSkippable(true);
+          return 0;
+        }
+
+        return previous - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [showVideoAd, currentVideoAd]);
 
   /* ==========================================================
      LOAD RECOMMENDATIONS
