@@ -2869,6 +2869,46 @@ const pendingVideoRef = useRef(null);
               />
             )}
 
+                        {showVideoAd && currentVideoAd && (
+              <div className="absolute inset-0 z-[90] flex flex-col items-center justify-center bg-black">
+                <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
+                  <span className="text-sm font-semibold text-white">
+                    Sponsored
+                  </span>
+
+                  <span className="text-xs text-white">
+                    {videoAdSkippable
+                      ? "You can skip this ad"
+                      : `Skip in ${videoAdCountdown}s`}
+                  </span>
+                </div>
+
+                <video
+                  ref={videoAdRef}
+                  src={currentVideoAd.mediaUrl}
+                  className="w-full h-full object-contain"
+                  autoPlay
+                  playsInline
+                  onEnded={() => {
+                    setShowVideoAd(false);
+                    setCurrentVideoAd(null);
+                  }}
+                />
+
+                {videoAdSkippable && (
+                  <button
+                    onClick={() => {
+                      setShowVideoAd(false);
+                      setCurrentVideoAd(null);
+                    }}
+                    className="absolute bottom-6 right-6 rounded-lg bg-white px-5 py-3 font-semibold text-black"
+                  >
+                    Skip Ad
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* ==================================================
                 ERROR
             ================================================== */}
