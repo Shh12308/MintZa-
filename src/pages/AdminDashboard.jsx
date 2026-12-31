@@ -13,11 +13,6 @@ const apiUrl = (path) => {
   return `${API_BASE}${cleanPath}`;
 };
 
-// ------------------------------------------------------------
-// API HELPERS
-// ------------------------------------------------------------
-
-
  // ------------------------------------------------------------
 // API HELPERS
 // ------------------------------------------------------------
@@ -836,6 +831,7 @@ const dismissReport = async (report) => {
   const navigation = [
     ["users", "Users"],
     ["content", "Content Media"],
+    ["ads", "Adverts"],
     ["livestreams", "Livestreams"],
     ["messages", "Messages"],
     ["reports", "Reports"],
