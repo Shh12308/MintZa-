@@ -2744,7 +2744,7 @@ const pendingVideoRef = useRef(null);
                   activeVideo.subtitles ||
                   []
                 }
-                autoplay
+                autoplay={!showVideoAd}
                 onContainerInteract={
                   handlePlayerTap
                 }
