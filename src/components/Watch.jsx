@@ -1930,6 +1930,24 @@ const pendingVideoRef = useRef(null);
     }
   }, []);
 
+    const closeVideoAd = useCallback(() => {
+    setShowVideoAd(false);
+    setCurrentVideoAd(null);
+    setVideoAdSkippable(false);
+    setVideoAdCountdown(0);
+
+    if (videoAdRef.current) {
+      videoAdRef.current.pause();
+      videoAdRef.current.currentTime = 0;
+    }
+
+    if (videoRef.current) {
+      videoRef.current.play().catch(() => {
+        setIsPlaying(false);
+      });
+    }
+  }, []);
+
   /* ==========================================================
      SEEK
   ========================================================== */
