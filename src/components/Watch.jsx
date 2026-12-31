@@ -1634,31 +1634,18 @@ useEffect(() => {
 ]);
 
     // Pause the main video while an advert is playing.
-  useEffect(() => {
-    if (!showVideoAd || !currentVideoAd) return;
+// Pause the main video while an advert is playing.
+useEffect(() => {
+  if (!showVideoAd || !currentVideoAd) return;
 
-    videoRef.current?.pause();
+  videoRef.current?.pause();
 
-    const skipAfter =
-      Number(currentVideoAd.skipAfterSeconds) || 5;
+  const skipAfter =
+    Number(currentVideoAd.skipAfterSeconds) || 5;
 
-    setVideoAdCountdown(skipAfter);
-    setVideoAdSkippable(false);
-
-    const timer = setInterval(() => {
-      setVideoAdCountdown((previous) => {
-        if (previous <= 1) {
-          clearInterval(timer);
-          setVideoAdSkippable(true);
-          return 0;
-        }
-
-        return previous - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [showVideoAd, currentVideoAd]);
+  setVideoAdCountdown(skipAfter);
+  setVideoAdSkippable(false);
+}, [showVideoAd, currentVideoAd]);
 
   /* ==========================================================
      LOAD RECOMMENDATIONS
@@ -2967,6 +2954,21 @@ useEffect(() => {
                   autoPlay
                   playsInline
                   onEnded={closeVideoAd}
+onTimeUpdate={(e) => {
+  const skipAfter =
+    Number(currentVideoAd.skipAfterSeconds) || 5;
+
+  const remaining = Math.max(
+    0,
+    Math.ceil(skipAfter - e.currentTarget.currentTime)
+  );
+
+  setVideoAdCountdown(remaining);
+
+  if (remaining === 0) {
+    setVideoAdSkippable(true);
+  }
+}}
                 />
 
                 {videoAdSkippable && (
