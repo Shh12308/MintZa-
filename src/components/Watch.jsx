@@ -2948,12 +2948,20 @@ useEffect(() => {
                 </div>
 
                 <video
-                  ref={videoAdRef}
-                  src={currentVideoAd.mediaUrl}
-                  className="relative z-0 w-full h-full object-contain"
-                  autoPlay
-                  playsInline
-                  onEnded={closeVideoAd}
+  ref={videoAdRef}
+  src={currentVideoAd.mediaUrl}
+  className="relative z-0 w-full h-full object-contain"
+  autoPlay
+  muted
+  playsInline
+  webkit-playsinline="true"
+  preload="auto"
+  onEnded={closeVideoAd}
+  onCanPlay={(e) => {
+    e.currentTarget.play().catch((err) => {
+      console.error("Advert autoplay failed:", err);
+    });
+  }}
 onTimeUpdate={(e) => {
   const skipAfter =
     Number(currentVideoAd.skipAfterSeconds) || 5;
