@@ -1418,6 +1418,12 @@ export default function Watch() {
 const isAdFree = isPlus || isElite;
 
   const videoRef = useRef(null);
+  const [showVideoAd, setShowVideoAd] = useState(false);
+const [currentVideoAd, setCurrentVideoAd] = useState(null);
+const [videoAdSkippable, setVideoAdSkippable] = useState(false);
+const [videoAdCountdown, setVideoAdCountdown] = useState(0);
+const videoAdRef = useRef(null);
+const pendingVideoRef = useRef(null);
   const containerRef = useRef(null);
   const progressRef = useRef(null);
 
