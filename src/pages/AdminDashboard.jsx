@@ -1148,6 +1148,7 @@ const dismissReport = async (report) => {
         <section className="bg-white rounded p-4 shadow min-h-[400px]">
 
           {loading && <LoadingState />}
+{!loading && tab === "ads" && <AdminVideoAdForm />}
 
           {/* ------------------------------------------------
               USERS
