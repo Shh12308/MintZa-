@@ -6,6 +6,8 @@ import React, {
   useCallback,
 } from 'react';
 
+import { usePremium } from '../context/PremiumContext';
+
 import VidstackPlayer from './VidstackPlayer';
 import { useUnifiedVideo } from '../context/UnifiedVideoContext';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -1412,6 +1414,8 @@ export default function Watch() {
 
   const auth = useAuth();
   const user = auth?.user;
+  const { isPlus, isElite } = usePremium();
+const isAdFree = isPlus || isElite;
 
   const videoRef = useRef(null);
   const containerRef = useRef(null);
