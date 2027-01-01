@@ -1446,6 +1446,37 @@ useEffect(() => {
             onEnded={closeShortsAd}
           />
 
+          {shortsAd.ctaLink && (
+  <button
+    onClick={() => {
+      window.open(
+        shortsAd.ctaLink,
+        "_blank",
+        "noopener,noreferrer"
+      );
+
+      const token = localStorage.getItem("mintza_token");
+
+      if (token) {
+        axios.post(
+          `${BACKEND}/api/ads/click`,
+          {
+            adId: shortsAd.id,
+            placement: "shorts"
+          },
+          { headers: getAuthHeaders() }
+        ).catch((err) => {
+          console.error("Shorts advert click tracking failed:", err);
+        });
+      }
+    }}
+    className="absolute bottom-10 left-5 px-6 py-3 rounded-full font-semibold text-black bg-white shadow-xl"
+    style={{ zIndex: 110 }}
+  >
+    {shortsAd.ctaText || "Learn More"}
+  </button>
+)}
+
           {shortsAdSkippable && (
             <button
               onClick={closeShortsAd}
