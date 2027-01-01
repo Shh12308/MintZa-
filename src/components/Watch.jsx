@@ -1633,7 +1633,7 @@ useEffect(() => {
   isAdFree,
 ]);
 
-    // Pause the main video while an advert is playing.
+  
 // Pause the main video while an advert is playing.
 useEffect(() => {
   if (!showVideoAd || !currentVideoAd) return;
@@ -1659,6 +1659,16 @@ useEffect(() => {
 
   if (Hls.isSupported()) {
     const hls = new Hls();
+
+    hls.on(Hls.Events.ERROR, (event, data) => {
+  console.error("MUX HLS ERROR:", {
+    type: data.type,
+    details: data.details,
+    fatal: data.fatal,
+    url: data.url,
+    response: data.response,
+  });
+});
 
     hls.loadSource(streamUrl);
     hls.attachMedia(video);
