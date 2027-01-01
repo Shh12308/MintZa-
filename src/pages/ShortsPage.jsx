@@ -1441,6 +1441,7 @@ useEffect(() => {
             src={shortsAd.mediaUrl}
             className="w-full h-full object-contain"
             autoPlay
+            muted
             playsInline
             onEnded={closeShortsAd}
           />
