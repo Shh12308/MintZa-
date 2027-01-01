@@ -1647,6 +1647,48 @@ useEffect(() => {
   setVideoAdSkippable(false);
 }, [showVideoAd, currentVideoAd]);
 
+  // Play Mux HLS advert streams.
+useEffect(() => {
+  const video = videoAdRef.current;
+
+  if (!showVideoAd || !currentVideoAd?.mediaUrl || !video) {
+    return;
+  }
+
+  const streamUrl = currentVideoAd.mediaUrl;
+
+  if (Hls.isSupported()) {
+    const hls = new Hls();
+
+    hls.loadSource(streamUrl);
+    hls.attachMedia(video);
+
+    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+      video.play().catch((err) => {
+        console.error("Advert playback failed:", err);
+      });
+    });
+
+    return () => {
+      hls.destroy();
+    };
+  }
+
+  if (video.canPlayType("application/vnd.apple.mpegurl")) {
+    video.src = streamUrl;
+    video.play().catch((err) => {
+      console.error("Native HLS advert playback failed:", err);
+    });
+
+    return () => {
+      video.removeAttribute("src");
+      video.load();
+    };
+  }
+
+  console.error("This browser does not support HLS playback.");
+}, [showVideoAd, currentVideoAd]);
+
   /* ==========================================================
      LOAD RECOMMENDATIONS
   ========================================================== */
