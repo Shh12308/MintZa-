@@ -310,6 +310,7 @@ function CallRecordingCard({ call }) {
 // ------------------------------------------------------------
 
 
+
 function AdminVideoAdForm() {
   const [title, setTitle] = useState("");
   const [advertiser, setAdvertiser] = useState("");
@@ -322,160 +323,99 @@ function AdminVideoAdForm() {
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [muxTesting, setMuxTesting] = useState(false);
-const [muxTestMessage, setMuxTestMessage] = useState("");
-const [muxTestError, setMuxTestError] = useState("");
 
-const testMuxConnection = async () => {
-  setMuxTesting(true);
-  setMuxTestMessage("");
-  setMuxTestError("");
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setMessage("");
+    setError("");
 
-  try {
-    const token = localStorage.getItem("mintza_token");
+    if (!video) {
+      setError("Please select an MP4 or WebM video.");
+      return;
+    }
 
-    const response = await fetch(
-      apiUrl("/api/admin/mux/direct-upload"),
-      {
-        method: "POST",
-        credentials: "include",
-        headers: token
-          ? { Authorization: `Bearer ${token}` }
-          : {},
-      }
-    );
+    setUploading(true);
 
-    const data = await response.json().catch(() => null);
+    try {
+      const token = localStorage.getItem("mintza_token");
 
-    if (!response.ok) {
-      throw new Error(
-        data?.error || `Request failed (${response.status})`
+      // Create the advert and request a Mux upload URL.
+      const response = await fetch(
+        apiUrl("/api/admin/mux/direct-upload"),
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            title,
+            advertiser,
+            description,
+            placement,
+            skipAfterSeconds,
+            durationSeconds,
+            priority,
+          }),
+        }
       );
-    }
 
-    if (!data?.uploadUrl || !data?.uploadId) {
-      throw new Error("Mux did not return an upload URL.");
-    }
+      const data = await response.json().catch(() => null);
 
-    setMuxTestMessage("Mux connection successful. Upload URL received.");
-  } catch (err) {
-    setMuxTestError(err.message || "Mux connection test failed.");
-  } finally {
-    setMuxTesting(false);
-  }
-};
+      if (!response.ok) {
+        throw new Error(
+          data?.error || `Could not create upload (${response.status})`
+        );
+      }
 
-  
-const handleSubmit = async (e) => {
-  e.preventDefault();
-  setMessage("");
-  setError("");
+      if (!data?.uploadUrl || !data?.adId) {
+        throw new Error("Mux did not return the required upload details.");
+      }
 
-  if (!video) {
-    setError("Please select an MP4 or WebM video.");
-    return;
-  }
-
-  setUploading(true);
-
-  try {
-    const token = localStorage.getItem("mintza_token");
-
-    // Ask Railway to create the advert and a secure Mux upload URL.
-    const response = await fetch(
-      apiUrl("/api/admin/mux/direct-upload"),
-      {
-        method: "POST",
-        credentials: "include",
+      // Upload the video directly to Mux.
+      const uploadResponse = await fetch(data.uploadUrl, {
+        method: "PUT",
         headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          "Content-Type": video.type,
         },
-        body: JSON.stringify({
-          title,
-          advertiser,
-          description,
-          placement,
-          skipAfterSeconds,
-          durationSeconds,
-          priority,
-        }),
+        body: video,
+      });
+
+      if (!uploadResponse.ok) {
+        throw new Error(
+          `Video upload failed (${uploadResponse.status}). The advert remains inactive.`
+        );
       }
-    );
 
-    const data = await response.json().catch(() => null);
-
-    if (!response.ok) {
-      throw new Error(
-        data?.error || `Could not create upload (${response.status})`
+      setMessage(
+        "Video uploaded to Mux successfully. It will become active after processing finishes."
       );
+
+      setTitle("");
+      setAdvertiser("");
+      setDescription("");
+      setPlacement("video_player");
+      setSkipAfterSeconds("5");
+      setDurationSeconds("");
+      setPriority("0");
+      setVideo(null);
+
+      e.target.reset();
+
+    } catch (err) {
+      setError(err.message || "Video advert upload failed.");
+    } finally {
+      setUploading(false);
     }
-
-    if (!data?.uploadUrl || !data?.adId) {
-      throw new Error("Mux did not return the required upload details.");
-    }
-
-    // Upload the video directly to Mux.
-    const uploadResponse = await fetch(data.uploadUrl, {
-      method: "PUT",
-      headers: {
-        "Content-Type": video.type,
-      },
-      body: video,
-    });
-
-    if (!uploadResponse.ok) {
-      throw new Error(
-        `Video upload failed (${uploadResponse.status}). The advert remains inactive.`
-      );
-    }
-
-    setMessage(
-      "Video uploaded to Mux successfully. It will become active after processing finishes."
-    );
-
-    setTitle("");
-    setAdvertiser("");
-    setDescription("");
-    setPlacement("video_player");
-    setSkipAfterSeconds("5");
-    setDurationSeconds("");
-    setPriority("0");
-    setVideo(null);
-
-    e.target.reset();
-
-  } catch (err) {
-    setError(err.message || "Video advert upload failed.");
-  } finally {
-    setUploading(false);
-  }
-};
+  };
 
   return (
     <div className="max-w-2xl space-y-5">
-      <div className="mb-5 space-y-2">
-  <button
-    type="button"
-    onClick={testMuxConnection}
-    disabled={muxTesting}
-    className="px-4 py-2 rounded bg-blue-600 text-white font-semibold disabled:opacity-50"
-  >
-    {muxTesting ? "Testing Mux..." : "Test Mux Connection"}
-  </button>
-
-  {muxTestMessage && (
-    <p className="text-sm text-green-700">{muxTestMessage}</p>
-  )}
-
-  {muxTestError && (
-    <p className="text-sm text-red-700">{muxTestError}</p>
-  )}
-</div>
       <div>
         <h2 className="text-xl font-bold">Upload Video Advert</h2>
         <p className="text-sm text-gray-500 mt-1">
-          Upload an MP4 or WebM advert. Maximum file size: 100 MB.
+          Upload an MP4 or WebM advert directly to Mux.
         </p>
       </div>
 
@@ -609,7 +549,6 @@ const handleSubmit = async (e) => {
     </div>
   );
 }
-
 
 export default function AdminDashboard() {
   const { admin, checking, error: authError } = useAdminAuth();
