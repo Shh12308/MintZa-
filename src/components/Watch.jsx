@@ -3031,6 +3031,36 @@ onTimeUpdate={(e) => {
 }}
                 />
 
+                {currentVideoAd.ctaLink && (
+  <button
+    onClick={() => {
+      window.open(
+        currentVideoAd.ctaLink,
+        "_blank",
+        "noopener,noreferrer"
+      );
+
+      const token = localStorage.getItem("mintza_token");
+
+      if (token) {
+        fetch(`${BACKEND}/api/ads/click`, {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({
+            adId: currentVideoAd.id,
+            placement: "video_player"
+          })
+        }).catch((err) => {
+          console.error("Advert click tracking failed:", err);
+        });
+      }
+    }}
+    className="absolute z-[110] bottom-6 left-6 rounded-lg bg-white px-6 py-3 font-bold text-black shadow-xl"
+  >
+    {currentVideoAd.ctaText || "Learn More"}
+  </button>
+)}
+
                 {videoAdSkippable && (
                   <button
                     onClick={closeVideoAd}
