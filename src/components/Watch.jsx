@@ -7,7 +7,7 @@ import React, {
 } from 'react';
 
 import { usePremium } from '../context/PremiumContext';
-
+import Hls from 'hls.js';
 import VidstackPlayer from './VidstackPlayer';
 import { useUnifiedVideo } from '../context/UnifiedVideoContext';
 import { useNavigate, useParams } from 'react-router-dom';
