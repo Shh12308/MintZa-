@@ -491,6 +491,47 @@ useEffect(() => {
 
   return () => clearInterval(timer);
 }, [showShortsAd, shortsAd]);
+
+  // Play Mux HLS advert streams in Shorts.
+useEffect(() => {
+  const video = shortsAdVideoRef.current;
+
+  if (!showShortsAd || !shortsAd?.mediaUrl || !video) {
+    return;
+  }
+
+  const streamUrl = shortsAd.mediaUrl;
+
+  if (Hls.isSupported()) {
+    const hls = new Hls();
+
+    hls.loadSource(streamUrl);
+    hls.attachMedia(video);
+
+    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+      video.play().catch((err) => {
+        console.error("Shorts advert playback failed:", err);
+      });
+    });
+
+    return () => hls.destroy();
+  }
+
+  if (video.canPlayType("application/vnd.apple.mpegurl")) {
+    video.src = streamUrl;
+
+    video.play().catch((err) => {
+      console.error("Native Shorts advert playback failed:", err);
+    });
+
+    return () => {
+      video.removeAttribute("src");
+      video.load();
+    };
+  }
+
+  console.error("This browser does not support HLS playback.");
+}, [showShortsAd, shortsAd]);
   
   const snapBack = useCallback(() => {
     setIsAnimating(true);
