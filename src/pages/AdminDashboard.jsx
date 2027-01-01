@@ -365,68 +365,92 @@ const testMuxConnection = async () => {
   }
 };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setMessage("");
-    setError("");
+  
+const handleSubmit = async (e) => {
+  e.preventDefault();
+  setMessage("");
+  setError("");
 
-    if (!video) {
-      setError("Please select an MP4 or WebM video.");
-      return;
-    }
+  if (!video) {
+    setError("Please select an MP4 or WebM video.");
+    return;
+  }
 
-    const formData = new FormData();
-    formData.append("video", video);
-    formData.append("title", title);
-    formData.append("advertiser", advertiser);
-    formData.append("description", description);
-    formData.append("placement", placement);
-    formData.append("skipAfterSeconds", skipAfterSeconds);
-    formData.append("durationSeconds", durationSeconds);
-    formData.append("priority", priority);
+  setUploading(true);
 
+  try {
     const token = localStorage.getItem("mintza_token");
 
-    setUploading(true);
-
-    try {
-      const response = await fetch(
-        apiUrl("/api/admin/ads/video"),
-        {
-          method: "POST",
-          credentials: "include",
-          headers: token
-            ? { Authorization: `Bearer ${token}` }
-            : {},
-          body: formData,
-        }
-      );
-
-      const data = await response.json().catch(() => null);
-
-      if (!response.ok) {
-        throw new Error(
-          data?.error || `Upload failed (${response.status})`
-        );
+    // Ask Railway to create the advert and a secure Mux upload URL.
+    const response = await fetch(
+      apiUrl("/api/admin/mux/direct-upload"),
+      {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          title,
+          advertiser,
+          description,
+          placement,
+          skipAfterSeconds,
+          durationSeconds,
+          priority,
+        }),
       }
+    );
 
-      setMessage("Video advert uploaded successfully.");
-      setTitle("");
-      setAdvertiser("");
-      setDescription("");
-      setPlacement("video_player");
-      setSkipAfterSeconds("5");
-      setDurationSeconds("");
-      setPriority("0");
-      setVideo(null);
+    const data = await response.json().catch(() => null);
 
-      e.target.reset();
-    } catch (err) {
-      setError(err.message || "Video advert upload failed.");
-    } finally {
-      setUploading(false);
+    if (!response.ok) {
+      throw new Error(
+        data?.error || `Could not create upload (${response.status})`
+      );
     }
-  };
+
+    if (!data?.uploadUrl || !data?.adId) {
+      throw new Error("Mux did not return the required upload details.");
+    }
+
+    // Upload the video directly to Mux.
+    const uploadResponse = await fetch(data.uploadUrl, {
+      method: "PUT",
+      headers: {
+        "Content-Type": video.type,
+      },
+      body: video,
+    });
+
+    if (!uploadResponse.ok) {
+      throw new Error(
+        `Video upload failed (${uploadResponse.status}). The advert remains inactive.`
+      );
+    }
+
+    setMessage(
+      "Video uploaded to Mux successfully. It will become active after processing finishes."
+    );
+
+    setTitle("");
+    setAdvertiser("");
+    setDescription("");
+    setPlacement("video_player");
+    setSkipAfterSeconds("5");
+    setDurationSeconds("");
+    setPriority("0");
+    setVideo(null);
+
+    e.target.reset();
+
+  } catch (err) {
+    setError(err.message || "Video advert upload failed.");
+  } finally {
+    setUploading(false);
+  }
+};
 
   return (
     <div className="max-w-2xl space-y-5">
