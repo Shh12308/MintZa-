@@ -314,6 +314,8 @@ function CallRecordingCard({ call }) {
 function AdminVideoAdForm() {
   const [title, setTitle] = useState("");
   const [advertiser, setAdvertiser] = useState("");
+  const [ctaText, setCtaText] = useState("Learn More");
+const [ctaLink, setCtaLink] = useState("");
   const [description, setDescription] = useState("");
   const [placement, setPlacement] = useState("video_player");
   const [skipAfterSeconds, setSkipAfterSeconds] = useState("5");
@@ -352,6 +354,8 @@ function AdminVideoAdForm() {
           body: JSON.stringify({
             title,
             advertiser,
+            ctaText,
+ctaLink,
             description,
             placement,
             skipAfterSeconds,
