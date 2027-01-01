@@ -1634,7 +1634,7 @@ useEffect(() => {
 ]);
 
   
-// Pause the main video while an advert is playing.
+// Pause the main video and run an independent advert skip timer.
 useEffect(() => {
   if (!showVideoAd || !currentVideoAd) return;
 
@@ -1645,58 +1645,20 @@ useEffect(() => {
 
   setVideoAdCountdown(skipAfter);
   setVideoAdSkippable(false);
-}, [showVideoAd, currentVideoAd]);
 
-  // Play Mux HLS advert streams.
-useEffect(() => {
-  const video = videoAdRef.current;
+  const timer = setInterval(() => {
+    setVideoAdCountdown((previous) => {
+      if (previous <= 1) {
+        clearInterval(timer);
+        setVideoAdSkippable(true);
+        return 0;
+      }
 
-  if (!showVideoAd || !currentVideoAd?.mediaUrl || !video) {
-    return;
-  }
-
-  const streamUrl = currentVideoAd.mediaUrl;
-
-  if (Hls.isSupported()) {
-    const hls = new Hls();
-
-    hls.on(Hls.Events.ERROR, (event, data) => {
-  console.error("MUX HLS ERROR:", {
-    type: data.type,
-    details: data.details,
-    fatal: data.fatal,
-    url: data.url,
-    response: data.response,
-  });
-});
-
-    hls.loadSource(streamUrl);
-    hls.attachMedia(video);
-
-    hls.on(Hls.Events.MANIFEST_PARSED, () => {
-      video.play().catch((err) => {
-        console.error("Advert playback failed:", err);
-      });
+      return previous - 1;
     });
+  }, 1000);
 
-    return () => {
-      hls.destroy();
-    };
-  }
-
-  if (video.canPlayType("application/vnd.apple.mpegurl")) {
-    video.src = streamUrl;
-    video.play().catch((err) => {
-      console.error("Native HLS advert playback failed:", err);
-    });
-
-    return () => {
-      video.removeAttribute("src");
-      video.load();
-    };
-  }
-
-  console.error("This browser does not support HLS playback.");
+  return () => clearInterval(timer);
 }, [showVideoAd, currentVideoAd]);
 
   /* ==========================================================
