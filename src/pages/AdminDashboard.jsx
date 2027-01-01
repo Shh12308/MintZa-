@@ -375,45 +375,6 @@ const testMuxConnection = async () => {
       return;
     }
 
-    const testMuxConnection = async () => {
-  setMuxTesting(true);
-  setMuxTestMessage("");
-  setMuxTestError("");
-
-  try {
-    const token = localStorage.getItem("mintza_token");
-
-    const response = await fetch(
-      apiUrl("/api/admin/mux/direct-upload"),
-      {
-        method: "POST",
-        credentials: "include",
-        headers: token
-          ? { Authorization: `Bearer ${token}` }
-          : {},
-      }
-    );
-
-    const data = await response.json().catch(() => null);
-
-    if (!response.ok) {
-      throw new Error(
-        data?.error || `Request failed (${response.status})`
-      );
-    }
-
-    if (!data?.uploadUrl || !data?.uploadId) {
-      throw new Error("Mux did not return an upload URL.");
-    }
-
-    setMuxTestMessage("Mux connection successful. Upload URL received.");
-  } catch (err) {
-    setMuxTestError(err.message || "Mux connection test failed.");
-  } finally {
-    setMuxTesting(false);
-  }
-};
-
     const formData = new FormData();
     formData.append("video", video);
     formData.append("title", title);
