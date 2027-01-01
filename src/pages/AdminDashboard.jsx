@@ -336,6 +336,45 @@ const [muxTestError, setMuxTestError] = useState("");
       return;
     }
 
+    const testMuxConnection = async () => {
+  setMuxTesting(true);
+  setMuxTestMessage("");
+  setMuxTestError("");
+
+  try {
+    const token = localStorage.getItem("mintza_token");
+
+    const response = await fetch(
+      apiUrl("/api/admin/mux/direct-upload"),
+      {
+        method: "POST",
+        credentials: "include",
+        headers: token
+          ? { Authorization: `Bearer ${token}` }
+          : {},
+      }
+    );
+
+    const data = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      throw new Error(
+        data?.error || `Request failed (${response.status})`
+      );
+    }
+
+    if (!data?.uploadUrl || !data?.uploadId) {
+      throw new Error("Mux did not return an upload URL.");
+    }
+
+    setMuxTestMessage("Mux connection successful. Upload URL received.");
+  } catch (err) {
+    setMuxTestError(err.message || "Mux connection test failed.");
+  } finally {
+    setMuxTesting(false);
+  }
+};
+
     const formData = new FormData();
     formData.append("video", video);
     formData.append("title", title);
@@ -391,6 +430,24 @@ const [muxTestError, setMuxTestError] = useState("");
 
   return (
     <div className="max-w-2xl space-y-5">
+      <div className="mb-5 space-y-2">
+  <button
+    type="button"
+    onClick={testMuxConnection}
+    disabled={muxTesting}
+    className="px-4 py-2 rounded bg-blue-600 text-white font-semibold disabled:opacity-50"
+  >
+    {muxTesting ? "Testing Mux..." : "Test Mux Connection"}
+  </button>
+
+  {muxTestMessage && (
+    <p className="text-sm text-green-700">{muxTestMessage}</p>
+  )}
+
+  {muxTestError && (
+    <p className="text-sm text-red-700">{muxTestError}</p>
+  )}
+</div>
       <div>
         <h2 className="text-xl font-bold">Upload Video Advert</h2>
         <p className="text-sm text-gray-500 mt-1">
