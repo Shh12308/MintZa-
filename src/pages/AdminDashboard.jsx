@@ -462,6 +462,37 @@ ctaLink,
         </div>
 
         <div>
+  <label className="block text-sm font-medium mb-1">
+    Advert Button Text
+  </label>
+  <select
+    value={ctaText}
+    onChange={(e) => setCtaText(e.target.value)}
+    className="w-full border rounded p-2"
+  >
+    <option value="Learn More">Learn More</option>
+    <option value="Shop Now">Shop Now</option>
+    <option value="Download">Download</option>
+    <option value="Sign Up">Sign Up</option>
+    <option value="Play Now">Play Now</option>
+    <option value="Book Now">Book Now</option>
+  </select>
+</div>
+
+<div>
+  <label className="block text-sm font-medium mb-1">
+    Advert Destination URL
+  </label>
+  <input
+    type="url"
+    value={ctaLink}
+    onChange={(e) => setCtaLink(e.target.value)}
+    className="w-full border rounded p-2"
+    placeholder="https://example.com"
+  />
+</div>
+
+        <div>
           <label className="block text-sm font-medium mb-1">
             Description
           </label>
