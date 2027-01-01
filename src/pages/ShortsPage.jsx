@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { usePremium } from "../context/PremiumContext";
 import { BACKEND} from "../utils/api"
+import Hls from "hls.js";
 
 const GIPHY_API_KEY = process.env.REACT_APP_GIPHY_API_KEY || "dc6zaTOxFJmzC"; // public beta key fallback
 const GIPHY_BASE = "https://api.giphy.com/v1/gifs";
