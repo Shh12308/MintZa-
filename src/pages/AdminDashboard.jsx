@@ -322,7 +322,10 @@ function AdminVideoAdForm() {
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-
+  const [muxTesting, setMuxTesting] = useState(false);
+const [muxTestMessage, setMuxTestMessage] = useState("");
+const [muxTestError, setMuxTestError] = useState("");
+  
   const handleSubmit = async (e) => {
     e.preventDefault();
     setMessage("");
