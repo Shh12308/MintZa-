@@ -2976,21 +2976,6 @@ useEffect(() => {
       console.error("Advert autoplay failed:", err);
     });
   }}
-onTimeUpdate={(e) => {
-  const skipAfter =
-    Number(currentVideoAd.skipAfterSeconds) || 5;
-
-  const remaining = Math.max(
-    0,
-    Math.ceil(skipAfter - e.currentTarget.currentTime)
-  );
-
-  setVideoAdCountdown(remaining);
-
-  if (remaining === 0) {
-    setVideoAdSkippable(true);
-  }
-}}
                 />
 
                 {currentVideoAd.ctaLink && (
