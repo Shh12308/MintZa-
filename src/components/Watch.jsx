@@ -1661,6 +1661,53 @@ useEffect(() => {
   return () => clearInterval(timer);
 }, [showVideoAd, currentVideoAd]);
 
+  // Play Mux HLS advert streams in Watch.
+useEffect(() => {
+  const video = videoAdRef.current;
+
+  if (!showVideoAd || !currentVideoAd?.mediaUrl || !video) {
+    return;
+  }
+
+  const streamUrl = currentVideoAd.mediaUrl;
+
+  if (Hls.isSupported()) {
+    const hls = new Hls();
+
+    hls.on(Hls.Events.ERROR, (event, data) => {
+      if (data.fatal) {
+        console.error("Watch advert HLS error:", data);
+      }
+    });
+
+    hls.loadSource(streamUrl);
+    hls.attachMedia(video);
+
+    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+      video.play().catch((err) => {
+        console.error("Watch advert playback failed:", err);
+      });
+    });
+
+    return () => hls.destroy();
+  }
+
+  if (video.canPlayType("application/vnd.apple.mpegurl")) {
+    video.src = streamUrl;
+
+    video.play().catch((err) => {
+      console.error("Native Watch advert playback failed:", err);
+    });
+
+    return () => {
+      video.removeAttribute("src");
+      video.load();
+    };
+  }
+
+  console.error("This browser does not support HLS playback.");
+}, [showVideoAd, currentVideoAd]);
+
   /* ==========================================================
      LOAD RECOMMENDATIONS
   ========================================================== */
@@ -2970,12 +3017,7 @@ useEffect(() => {
   playsInline
   webkit-playsinline="true"
   preload="auto"
-  onEnded={closeVideoAd}
-  onCanPlay={(e) => {
-    e.currentTarget.play().catch((err) => {
-      console.error("Advert autoplay failed:", err);
-    });
-  }}
+  onEnded={closeVideoAd}qq
                 />
 
                 {currentVideoAd.ctaLink && (
