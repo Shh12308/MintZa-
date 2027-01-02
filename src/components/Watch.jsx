@@ -3010,14 +3010,13 @@ useEffect(() => {
 
                 <video
   ref={videoAdRef}
-  src={currentVideoAd.mediaUrl}
   className="relative z-0 w-full h-full object-contain pointer-events-none"
   autoPlay
   muted
   playsInline
   webkit-playsinline="true"
   preload="auto"
-  onEnded={closeVideoAd}qq
+  onEnded={closeVideoAd}
                 />
 
                 {currentVideoAd.ctaLink && (
