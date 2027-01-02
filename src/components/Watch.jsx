@@ -2120,50 +2120,38 @@ useEffect(() => {
   ========================================================== */
 
   const toggleFullscreen = useCallback(() => {
-    try {
-      if (
-        document.fullscreenElement ||
-        document.webkitFullscreenElement
-      ) {
-        const exit =
-          document.exitFullscreen ||
-          document.webkitExitFullscreen;
+  try {
+    if (
+      document.fullscreenElement ||
+      document.webkitFullscreenElement
+    ) {
+      const exit =
+        document.exitFullscreen ||
+        document.webkitExitFullscreen;
 
-        if (exit) {
-          exit.call(document);
-        }
-
-        return;
+      if (exit) {
+        exit.call(document);
       }
 
-      const video = videoRef.current;
-
-      if (
-        video?.webkitEnterFullscreen
-      ) {
-        video.webkitEnterFullscreen();
-        return;
-      }
-
-      const container =
-        containerRef.current;
-
-      if (!container) return;
-
-      const request =
-        container.requestFullscreen ||
-        container.webkitRequestFullscreen;
-
-      if (request) {
-        request.call(container);
-      }
-    } catch (error) {
-      console.warn(
-        'Fullscreen failed:',
-        error
-      );
+      return;
     }
-  }, []);
+
+    // Fullscreen the whole player container, including advert overlays.
+    const container = containerRef.current;
+
+    if (!container) return;
+
+    const request =
+      container.requestFullscreen ||
+      container.webkitRequestFullscreen;
+
+    if (request) {
+      request.call(container);
+    }
+  } catch (error) {
+    console.warn("Fullscreen failed:", error);
+  }
+}, []);
 
   /* ==========================================================
      DOUBLE TAP / DOUBLE CLICK
